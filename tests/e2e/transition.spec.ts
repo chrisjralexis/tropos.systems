@@ -438,3 +438,25 @@ test('reporting periods: calendar default, a publisher records the institution\'
   const r = await new AxeBuilder({ page }).include('[aria-label="Reporting periods"]').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
 });
+
+test('Journey H (C.9.6.3): executive dashboard → period → summary → analytics and methodology → back keeps jurisdiction and period', async ({ page }) => {
+  await as(page, 'transition.viewer@example.invalid', '#/dashboard/GD');
+  const headline = page.getByRole('group', { name: 'Headline indicators' });
+  await expect(headline.locator('.tile')).toHaveCount(3);
+  await expect(page.getByText(/Renewables generated .* of electricity/)).toBeVisible();
+  await expect(page.getByText(/Reporting coverage: \d+ of \d+ datasets published/)).toBeVisible();
+  // Raw identifiers are secondary: present, but inside a collapsed section.
+  await expect(page.getByText('Sources and identifiers used for', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Datasets used:/)).toBeHidden();
+  const period = await page.getByLabel('Period').inputValue();
+  const card = page.locator('section.card').filter({ hasText: 'Reporting coverage' });
+  await card.getByRole('link', { name: 'Monthly analytics' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/analytics/GD\\?period=${period}`));
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/dashboard\/GD/);
+  await expect(page.getByLabel('Period')).toHaveValue(period);
+  await card.getByRole('link', { name: 'Methodology' }).click();
+  await expect(page).toHaveURL(/#\/methodology\/GD/);
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+});

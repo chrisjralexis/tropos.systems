@@ -39,6 +39,19 @@ export function Dashboard({ client, code }: { client: Client; code: string }) {
       </div>
     );
   };
+  // C.9.6.3 (E3): an executive reading order. A one-sentence summary built only from published indicator values (never
+  // inferred), three headline indicators, the rest secondary; raw dataset identifiers move to an expandable section.
+  const ind = (k: string) => x.indicators.find((v: any) => v.indicator === k && v.value != null);
+  const pct = (k: string) => { const i = ind(k); return i ? `${i.status === 'partial' ? 'at least ' : ''}${i.value.toLocaleString('en-GB')} %` : null; };
+  const re = pct('re_generation_share'); const sup = ind('electricity_supplied'); const co2 = ind('power_sector_co2');
+  const summary = x.period ? [
+    re ? `Renewables generated ${re} of electricity` : 'The renewable generation share is not available for this period',
+    sup ? `${sup.value.toLocaleString('en-GB')} ${sup.unit} was supplied` : null,
+    co2 ? `power-sector CO₂ is estimated at ${co2.value.toLocaleString('en-GB')} ${co2.unit}` : null,
+  ].filter(Boolean).join('; ') + '.' : null;
+  const published = (x.reportingStatus ?? []).filter((r: any) => r.latestPublishedPeriod).length;
+  const synthetic = (x.reportingStatus ?? []).some((r: any) => r.synthetic);
+  const qs = x.period ? `?period=${encodeURIComponent(x.period)}` : '';
   return (
     <>
       <section className="card">
@@ -46,19 +59,29 @@ export function Dashboard({ client, code }: { client: Client; code: string }) {
           <div><h2>National energy dashboard · {x.period ?? 'no published period'}{x.granularity === 'monthly' ? ' (month)' : ''}</h2><div className="sub">Systems: {x.systems.map((s: any) => s.name).join(', ')}. Published data only.</div></div>
           {selector}
         </div>
+        {summary ? <p style={{ fontSize: 16, margin: '10px 0 6px' }}>{summary}{synthetic ? <> <span className="pill warn">SYNTHETIC</span></> : null}</p> : null}
+        <div className="sub">Reporting coverage: {published} of {(x.reportingStatus ?? []).length} datasets published{x.dataBasis?.label ? ` · ${x.dataBasis.label}` : ''}.
+          {' '}<a href={`#/analytics/${code}${qs}`}>Monthly analytics</a> · <a href={`#/quality/${code}`}>Data quality</a> · <a href={`#/methodology/${code}`}>Methodology</a></div>
         <Basis b={x.dataBasis} />
         {x.periodNotes?.length ? <ul className="sub">{x.periodNotes.map((t: string) => <li key={t}>{t}</li>)}</ul> : null}
-        {x.datasetsUsed?.length ? <div className="sub">Datasets used: {x.datasetsUsed.map((u: any) => `${u.kind} ${u.period} v${u.version}`).join(' · ')} · register {x.dataBasis?.methodRegister}</div> : null}
       </section>
-      <div className="grid">
-        {tile('re_generation_share', 'Renewable generation share')}{tile('re_supply_share', 'Renewable share of supply')}{tile('re_capacity_share', 'Renewable capacity share')}{tile('fossil_generation_share', 'Fossil-fuel share of generation')}
-        {tile('electricity_supplied', 'Electricity supplied')}{tile('storage_capacity', 'Battery storage')}{tile('diesel_generation_co2', 'CO₂ from diesel generation (estimate)')}{tile('power_sector_co2', 'Power-sector CO₂ (estimate)')}{tile('ev_stock', 'Electric vehicles')}
+      <div className="grid" role="group" aria-label="Headline indicators" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,280px),1fr))' }}>
+        {tile('re_generation_share', 'Renewable generation share')}{tile('electricity_supplied', 'Electricity supplied')}{tile('power_sector_co2', 'Power-sector CO₂ (estimate)')}
       </div>
       {x.period ? <MixChart mix={x.generationMix} period={x.period} /> : null}
       <TrendChart trend={x.trend} />
+      <h2 style={{ margin: '18px 0 8px', fontSize: 15 }}>More indicators</h2>
+      <div className="grid" role="group" aria-label="Other indicators">
+        {tile('re_supply_share', 'Renewable share of supply')}{tile('re_capacity_share', 'Renewable capacity share')}{tile('fossil_generation_share', 'Fossil-fuel share of generation')}
+        {tile('storage_capacity', 'Battery storage')}{tile('diesel_generation_co2', 'CO₂ from diesel generation (estimate)')}{tile('ev_stock', 'Electric vehicles')}
+      </div>
       <section className="card"><h2>Reporting status</h2>
         <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Dataset</th><th>Latest published period</th><th>Version</th><th>Data</th></tr></thead>
           <tbody>{x.reportingStatus.map((r: any) => <tr key={r.kind}><td>{r.kind}</td><td>{r.latestPublishedPeriod ?? '—'}</td><td>{r.version ?? '—'}</td><td>{r.synthetic == null ? '—' : r.synthetic ? <span className="pill warn">SYNTHETIC</span> : 'submitted'}</td></tr>)}</tbody></table></div>
+        {x.datasetsUsed?.length ? (
+          <details style={{ marginTop: 10 }}><summary>Sources and identifiers used for {x.period}</summary>
+            <div className="sub" style={{ marginTop: 6 }}>Datasets used: {x.datasetsUsed.map((u: any) => `${u.kind} ${u.period} v${u.version}`).join(' · ')} · method register {x.dataBasis?.methodRegister}</div>
+          </details>) : null}
       </section>
     </>
   );
