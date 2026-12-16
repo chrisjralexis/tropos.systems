@@ -8,7 +8,13 @@
 // Every capture uses the same persona, viewport and reporting period, with
 // animations and transitions disabled and the caret hidden. A manifest.json
 // records revision, persona, viewport, URL and capture time for each image.
+//
+// C.9.6.1 (C961-09): each persona signs in ONCE (one persistent tab per product and persona, resized for each width),
+// so the capture never trips the API's sign-in rate limit, which stays as it is. Every capture is classified
+// (scripts/gallery-validate.mjs): a sign-in, rate-limit, error, no-access or empty page is saved under invalid/ with
+// its reasons, never as gallery evidence, and the run exits 1. Pass --allow-invalid to finish with exit 0 anyway.
 import { chromium } from 'playwright';
+import { classifyCapture } from './gallery-validate.mjs';
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,7 +26,10 @@ const ids = arg('ids')?.split(',');
 const widths = (arg('widths') ?? '1440,768,390').split(',').map(Number);
 const host = process.env.GALLERY_HOST ?? 'http://localhost';
 const port = { ops: 3000, energy: 5174, driver: 8081, transition: 5176, website: 4600 };
-const revision = execSync('git rev-parse --short HEAD').toString().trim();
+// C961-09: the revision is the one the RUNNING demo reports (/v1/meta "build"), not this checkout's, so a "before" set
+// captured from an older worktree is labelled with the revision it actually shows.
+const served = await fetch('http://127.0.0.1:4000/v1/meta').then((r) => r.json()).then((m) => m.build?.revision ?? m.build ?? null).catch(() => null);
+const revision = (typeof served === 'string' && served) || execSync('git rev-parse --short HEAD').toString().trim();
 mkdirSync(outDir, { recursive: true });
 
 const FREEZE = `*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}`;
@@ -97,7 +106,31 @@ const screens = [
   ['website-energy', 'website', 'public', `${host}:${port.website}/energy.html`],
 ];
 
+// Expected visible content per screen (identity check), and screens that need no sign-in.
+const EXPECT = {
+  'energy-portfolio': 'Sites needing attention', 'energy-commissioning': '← Portfolio', 'energy-report-preview': /sample reports/i,
+  'driver-station': 'REAP Charge · True Blue', 'driver-receipt': /receipt/i, 'experience-centre': /Experience Centre/i,
+};
+for (const [id] of screens) if (/^energy-site-/.test(id)) EXPECT[id] = '← Portfolio';
+const PUBLIC = new Set(['experience-centre', 'design-system', 'energy-report-preview']);
+const allowInvalid = process.argv.includes('--allow-invalid');
+mkdirSync(path.join(outDir, 'invalid'), { recursive: true });
+const stripPersona = (u) => { const x = new URL(u); x.searchParams.delete('as'); return x.toString(); };
+
 const browser = await chromium.launch();
+const sessions = new Map(); // `${product}|${persona}` → { ctx, page, signedIn, statuses, errors }
+const sessionFor = async (key, width, height) => {
+  let s = sessions.get(key);
+  if (!s) {
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light', timezoneId: 'America/Grenada', locale: 'en-GB' });
+    const page = await ctx.newPage();
+    s = { ctx, page, signedIn: false, statuses: [], errors: [] };
+    page.on('pageerror', (e) => s.errors.push(e.message));
+    page.on('response', (r) => { const u = r.url(); if (/:4000\/|\/api\/v1\//.test(u)) s.statuses.push(r.status()); });
+    sessions.set(key, s);
+  } else await s.page.setViewportSize({ width, height });
+  return s;
+};
 const manifest = { revision, capturedAt: new Date().toISOString(), data: 'synthetic demo data only', host, widths, shots: [] };
 try {
   for (const [id, product, persona, url, steps] of screens) {
@@ -108,33 +141,46 @@ try {
     const journey = /^driver-(active|complete|receipt|connector)$/.test(id);
     for (const width of journey ? widths.filter((w) => w < 768).slice(0, 1) : widths) {
       const height = width >= 1024 ? 900 : width >= 768 ? 1024 : 844;
-      const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light', timezoneId: 'America/Grenada', locale: 'en-GB' });
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(e.message));
+      const pub = PUBLIC.has(id) || ['experience', 'website'].includes(product);
+      const sess = await sessionFor(pub ? `public|${id}` : `${product}|${persona}`, width, height);
+      const { page } = sess;
+      sess.statuses.length = 0; sess.errors.length = 0;
+      const file = `${id}-${width}.png`;
       try {
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        // Sign in once per persona: later captures reuse the tab's session instead of signing in again.
+        const target = sess.signedIn ? stripPersona(url) : url;
+        await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 });
         await page.addStyleTag({ content: FREEZE }).catch(() => {});
         if (steps) await driverTo(page, steps); else await settle(page, 1800);
+        const signOut = page.getByRole('button', { name: 'Sign out' }).first();
+        if (!pub && product !== 'driver') await signOut.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
         await page.addStyleTag({ content: FREEZE }).catch(() => {});
+        const signOutVisible = await signOut.isVisible().catch(() => false);
+        if (signOutVisible || product === 'driver') sess.signedIn = true;
+        const text = await page.evaluate(() => document.body?.innerText ?? '');
+        const driverSignInVisible = product === 'driver' ? await page.getByText('Sign in', { exact: true }).first().isVisible().catch(() => false) : false;
+        const verdict = classifyCapture({ id, product: pub ? 'public' : product, text, signOutVisible, driverSignInVisible, apiStatuses: [...sess.statuses], expect: EXPECT[id], pageErrors: [...sess.errors] });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-        const file = `${id}-${width}.png`;
-        await page.screenshot({ path: path.join(outDir, file), fullPage: product !== 'driver' });
-        manifest.shots.push({ file, id, product, persona, width, url: page.url(), overflow, errors, at: new Date().toISOString() });
-        console.log(`${file}${overflow ? '  OVERFLOW' : ''}${errors.length ? `  errors=${errors.length}` : ''}`);
+        const rel = verdict.valid ? file : path.join('invalid', file);
+        await page.screenshot({ path: path.join(outDir, rel), fullPage: product !== 'driver' });
+        manifest.shots.push({ file: rel, id, product, persona, width, url: page.url(), overflow, errors: [...sess.errors], valid: verdict.valid, reasons: verdict.reasons, apiErrors: sess.statuses.filter((x) => x >= 400), at: new Date().toISOString() });
+        console.log(`${rel}${overflow ? '  OVERFLOW' : ''}${verdict.valid ? '' : `  INVALID: ${verdict.reasons.join('; ')}`}`);
       } catch (e) {
-        manifest.shots.push({ id, product, persona, width, url, failed: e.message.split('\n')[0] });
+        manifest.shots.push({ id, product, persona, width, url, valid: false, failed: e.message.split('\n')[0] });
         console.log(`${id}-${width} FAILED ${e.message.split('\n')[0]}`);
       } finally {
         if (id === 'driver-active') { await page.getByText('Stop charging', { exact: true }).click().catch(() => {}); await page.waitForTimeout(4000); }
-        await ctx.close();
       }
     }
   }
 } finally {
+  for (const x of sessions.values()) await x.ctx.close().catch(() => {});
   await browser.close();
   // --ids re-captures a subset: merge into an existing manifest instead of replacing it.
   const mf = path.join(outDir, 'manifest.json');
   if (ids && existsSync(mf)) { const old = JSON.parse(readFileSync(mf, 'utf8')); old.shots = old.shots.filter((x) => !ids.includes(x.id)).concat(manifest.shots); old.recapturedAt = manifest.capturedAt; writeFileSync(mf, JSON.stringify(old, null, 2)); }
   else writeFileSync(mf, JSON.stringify(manifest, null, 2));
 }
+const invalid = manifest.shots.filter((x) => x.valid === false);
+console.log(`\n${manifest.shots.length - invalid.length} valid, ${invalid.length} invalid or failed${invalid.length ? ` (see ${path.join(outDir, 'invalid')} and manifest.json)` : ''}`);
+if (invalid.length && !allowInvalid) process.exit(1);
