@@ -70,7 +70,10 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       count(*) n, count(*) FILTER (WHERE quality='missing') missing
     FROM energy_intervals WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY energy_site_id`, [ids, from.toISOString(), to.toISOString()])).rows;
   const devices = (await q.query<Row>('SELECT * FROM energy_devices WHERE energy_site_id = ANY($1) ORDER BY id', [ids])).rows;
-  const latest = (await q.query<Row>(`SELECT energy_site_id, max(interval_start) t, max(received_at) r FROM energy_intervals WHERE energy_site_id = ANY($1) AND quality <> 'missing' GROUP BY 1`, [ids])).rows;
+  // C.9.6.3 (C963-11): the latest received interval and its generation value, so "generating now", "zero output" and
+  // "no recent data" are told apart (historical generation in the period is not evidence of current operation).
+  const latest = (await q.query<Row>(`SELECT DISTINCT ON (energy_site_id) energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p FROM energy_intervals
+    WHERE energy_site_id = ANY($1) AND quality <> 'missing' ORDER BY energy_site_id, interval_start DESC`, [ids])).rows;
   const alarms = (await q.query<Row>('SELECT energy_site_id, count(*) n FROM alarms WHERE energy_site_id = ANY($1) AND cleared_at IS NULL GROUP BY 1', [ids])).rows;
   const integ = (await q.query<Row>('SELECT adapter, status FROM integration_connections WHERE tenant_id = ANY($1)', [[...new Set(sites.map((s) => s.tenant_id))]])).rows;
   return sites.map((s) => {
@@ -113,7 +116,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       // Telemetry freshness: latest complete 15-min interval. live ≤ 2 h, stale beyond, unavailable if none.
       ...(() => { const l = latest.find((x) => x.energy_site_id === s.id); const at = l?.t ? new Date(l.t as string) : null;
         const ageH = at ? (to.getTime() > Date.now() ? Date.now() - at.getTime() : to.getTime() - at.getTime()) / 3_600_000 : null;
-        return { latestIntervalAt: at ? at.toISOString() : null, telemetryFreshness: ageH == null ? 'unavailable' : ageH <= 2.25 ? 'live' : 'stale' }; })(),
+        return { latestIntervalAt: at ? at.toISOString() : null, telemetryFreshness: ageH == null ? 'unavailable' : ageH <= 2.25 ? 'live' : 'stale', latestGenerationKwh: l?.g == null ? null : num(l.g), latestProvenance: (l?.p as string | undefined) ?? null }; })(),
       openAlarms: num(alarms.find((x) => x.energy_site_id === s.id)?.n),
       devices: devices.filter((d) => d.energy_site_id === s.id).map((d) => ({
         id: d.id as string, kind: d.kind as string, manufacturer: d.manufacturer as string, model: d.model as string, adapter: d.adapter as string,

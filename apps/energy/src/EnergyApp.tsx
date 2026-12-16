@@ -469,6 +469,8 @@ export function EnergyApp() {
         ? <ReportingConsentCard client={client} toast={(m, tone) => toast(m, tone)} tenants={[...new Map((me?.tenants ?? []).filter((t) => t.role === 'org_admin').map((t) => [t.id, { id: t.id, name: t.name }])).values()]} />
         : null}
     </>),
+    // C.9.6.3: the answers an asset manager needs first lead the overview, above the period tiles and chart.
+    siteGlance: d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
@@ -476,7 +478,6 @@ export function EnergyApp() {
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
       <Stack>
         {/* C.9.5: Overview stays concise; onboarding and commissioning have their own tab, linked from a summary. */}
-        {tab === 'overview' ? <SiteStatus site={d} /> : null}
         {tab === 'overview' ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}
         {tab === 'commissioning' ? <CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} /> : null}
         {tab === 'commissioning' ? <OnboardingCard siteId={d.id} fetcher={fetcher} /> : null}

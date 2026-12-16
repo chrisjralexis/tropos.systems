@@ -1,14 +1,41 @@
-// C.9.6.1 (package B): "Site at a glance" — the six questions an asset manager asks first, answered from the site
+// C.9.6.1 (package B), C.9.6.3: "Site at a glance" — the questions an asset manager asks first, answered from the site
 // summary the page already holds (no new request): Is it operating? Is it performing? Does it need attention? Is the
 // data reliable? What should I do? What is the financial impact? Unknown stays unknown ("—" with the reason); a
 // planned facility is "not applicable", never zero (ADR-0008). Each answer links to the tab where it can be acted on.
 import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 
-type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'>;
+type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
+  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance'> & { timezone?: string };
 export type Answer = { q: string; a: string; tone: Tone; detail: string; tab?: string };
 
-export function siteAnswers(s: Site): Answer[] {
+const DAYLIGHT = [6, 18]; // local hours, as in the data-based availability KPI
+const localHour = (iso: string, tz: string) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso)));
+const ago = (iso: string, now: number) => { const h = (now - Date.parse(iso)) / 3_600_000; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`; };
+
+/**
+ * C.9.6.3 (C963-11): "in service" (the commissioning lifecycle), "generating now" (the latest received interval) and
+ * "generated in the period" are different questions. Generation earlier in the period is never taken as evidence that
+ * the facility is operating now; a measured zero in daylight, a night-time zero, stale data and no telemetry are each
+ * shown for what they are.
+ */
+export function currentOperation(s: Site, now = Date.now()): Answer {
+  const q = 'Is it generating now?';
+  if (s.lifecycle === 'planned') return { q, a: 'Not applicable', tone: 'neutral', detail: 'Planned facility, not in service', tab: 'commissioning' };
+  const fresh = s.telemetryFreshness ?? (s.latestIntervalAt ? 'stale' : 'unavailable');
+  if (fresh === 'unavailable' || !s.latestIntervalAt) return { q, a: 'Unknown — no telemetry', tone: 'warn', detail: 'Commissioned, but Tropos has received no interval data; current operation cannot be confirmed', tab: 'data' };
+  const sim = s.latestProvenance === 'simulated' ? 'simulated data · ' : '';
+  if (fresh === 'stale') return { q, a: 'Unknown — data stale', tone: 'warn', detail: `${sim}last interval ${ago(s.latestIntervalAt, now)}; current state cannot be confirmed`, tab: 'data' };
+  const h = localHour(s.latestIntervalAt, s.timezone ?? 'America/Grenada');
+  const day = h >= DAYLIGHT[0]! && h < DAYLIGHT[1]!;
+  if (s.latestGenerationKwh == null) return { q, a: 'No generation channel', tone: 'warn', detail: `${sim}recent data arrives, but without generation values`, tab: 'data' };
+  if (s.latestGenerationKwh > 0) return { q, a: 'Generating', tone: 'ok', detail: `${sim}${(s.latestGenerationKwh * 4).toFixed(1)} kW average in the latest 15 minutes (${ago(s.latestIntervalAt, now)})`, tab: 'performance' };
+  return day
+    ? { q, a: 'Zero output in daylight', tone: 'danger', detail: `${sim}latest interval reports 0 kWh during daylight; check inverters and alarms`, tab: 'maintenance' }
+    : { q, a: 'Night — none expected', tone: 'neutral', detail: `${sim}latest interval is outside daylight hours (0 kWh is expected)`, tab: 'performance' };
+}
+
+export function siteAnswers(s: Site, now = Date.now()): Answer[] {
   const planned = s.lifecycle === 'planned';
   const na = (q: string, tab?: string): Answer => ({ q, a: 'Not applicable', tone: 'neutral', detail: 'Planned facility, not in service', tab });
   const simulated = s.provenance?.generation === 'simulated';
@@ -17,24 +44,30 @@ export function siteAnswers(s: Site): Answer[] {
   const ratio = up ? up.ratio : null;
   const label = (r: number) => (up?.basis === 'irradiance-adjusted' ? `PR ${Math.round(r * 100)} %` : `${Math.round(r * 100)} % of expected`);
   const flagged = up != null && up.severity !== 'none';
+  const now0 = currentOperation(s, now);
+  const fresh = s.telemetryFreshness ?? 'unavailable';
   const out: Answer[] = [];
-  out.push(planned ? { q: 'Is it operating?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${s.commissionedOn}` : 'Not yet commissioned', tab: 'commissioning' }
-    : s.generationKwh == null ? { q: 'Is it operating?', a: 'Unknown', tone: 'warn', detail: 'No generation data in this period — not zero', tab: 'data' }
-    : { q: 'Is it operating?', a: 'Yes', tone: 'ok', detail: `${fmtNumber(s.generationKwh, 0)} kWh generated in the period`, tab: 'performance' });
-  out.push(planned ? na('Is it performing?') : ratio == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: 'Not assessed: no generation data or expectation for this period', tab: 'performance' }
-    : flagged ? { q: 'Is it performing?', a: label(ratio), tone: up!.severity === 'investigate' ? 'danger' : 'warn', detail: up!.basis === 'irradiance-adjusted' ? 'Below the performance-ratio threshold' : 'Below the expected-yield model (an estimate)', tab: 'performance' }
-    : { q: 'Is it performing?', a: label(ratio), tone: 'ok', detail: up!.basis === 'irradiance-adjusted' ? 'Performance ratio within threshold' : 'Within the expected-yield model (an estimate)', tab: 'performance' });
+  out.push(planned ? { q: 'Is it in service?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${s.commissionedOn} (a plan, not a date of operation)` : 'Not yet commissioned', tab: 'commissioning' }
+    : { q: 'Is it in service?', a: 'Commissioned', tone: 'ok', detail: s.commissionedOn ? `In service since ${s.commissionedOn}` : 'Commissioning date not recorded', tab: 'commissioning' });
+  out.push(now0);
+  out.push(planned ? na('Is it performing?') : s.generationKwh == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: 'No generation data in this period — not zero; not assessed', tab: 'data' }
+    : ratio == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: `${fmtNumber(s.generationKwh, 0)} kWh generated in the period; no expectation to compare with`, tab: 'performance' }
+    : flagged ? { q: 'Is it performing?', a: label(ratio), tone: up!.severity === 'investigate' ? 'danger' : 'warn', detail: `${fmtNumber(s.generationKwh, 0)} kWh in the period · ${up!.basis === 'irradiance-adjusted' ? 'below the performance-ratio threshold' : 'below the expected-yield model (an estimate)'}`, tab: 'performance' }
+    : { q: 'Is it performing?', a: label(ratio), tone: 'ok', detail: `${fmtNumber(s.generationKwh, 0)} kWh in the period · ${up!.basis === 'irradiance-adjusted' ? 'performance ratio within threshold' : 'within the expected-yield model (an estimate)'}`, tab: 'performance' });
   out.push(s.openAlarms > 0 ? { q: 'Does it need attention?', a: `${s.openAlarms} open alarm${s.openAlarms === 1 ? '' : 's'}`, tone: 'danger', detail: 'Review and raise a work order', tab: 'maintenance' }
-    : planned ? na('Does it need attention?', 'commissioning') : { q: 'Does it need attention?', a: 'No open alarms', tone: 'ok', detail: 'Based on alarms Tropos received', tab: 'maintenance' });
+    : planned ? na('Does it need attention?', 'commissioning')
+    : fresh !== 'live' ? { q: 'Does it need attention?', a: 'No alarms received', tone: 'warn', detail: 'Without recent data, faults may not have been detected', tab: 'maintenance' }
+    : { q: 'Does it need attention?', a: 'No open alarms', tone: 'ok', detail: 'Based on alarms Tropos received', tab: 'maintenance' });
   out.push(planned ? na('Is the data reliable?') : {
-    q: 'Is the data reliable?', a: `${Math.round(s.dataCompleteness * 100)} % complete`, tab: 'data',
-    tone: s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
-    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received`,
+    q: 'Is the data reliable?', a: `${Math.round(s.dataCompleteness * 100)} % complete${fresh === 'stale' ? ' · stale' : fresh === 'unavailable' ? ' · none received' : ''}`, tab: 'data',
+    tone: fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
+    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received in the period${s.latestIntervalAt ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
   });
   const action = planned ? { a: 'Complete commissioning', tab: 'commissioning', tone: 'info' as Tone }
+    : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger' as Tone }
     : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger' as Tone }
+    : fresh !== 'live' || s.generationKwh == null || s.dataCompleteness < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn' as Tone }
     : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn' as Tone }
-    : s.generationKwh == null || s.dataCompleteness < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn' as Tone }
     : { a: 'No action needed', tab: 'reports', tone: 'ok' as Tone };
   out.push({ q: 'What should I do?', a: action.a, tone: action.tone, detail: 'The first of the above that applies', tab: action.tab });
   out.push(planned ? na('What is the financial impact?') : s.estimatedSavings == null ? { q: 'What is the financial impact?', a: '—', tone: 'neutral', detail: 'Not shared with your role, or no tariff recorded' }

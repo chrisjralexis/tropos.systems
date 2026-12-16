@@ -140,6 +140,7 @@ export function Template({ v }: { v: V }) {
                   ))}
                 </nav>
               ) : null}
+              {v.siteGlance ?? null}
               <div style={{ "display": v.show.tiles ? "grid" : "none", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,170px),1fr))", "gap": "12px" }}>
                 {(v.siteTiles ?? []).map((t: any, t$i: number) => (
                   <Fragment key={t$i}>

@@ -100,6 +100,8 @@ export interface EnergySiteSummaryDto {
   /** null when the caller's role may not see financial figures (e.g. O&M technician). */
   estimatedSavings: Money | null;
   dataCompleteness: number;
+  /** C.9.6.3: latest received interval (any period), how fresh it is, and its generation value (null = channel not reported; 0 = measured zero). */
+  latestIntervalAt?: string | null; telemetryFreshness?: 'live' | 'stale' | 'unavailable'; latestGenerationKwh?: number | null; latestProvenance?: string | null;
   openAlarms: number;
   devices: { id: string; kind: string; manufacturer: string; model: string; adapter: string; integrationStatus: string }[];
   source: ValueSource;
