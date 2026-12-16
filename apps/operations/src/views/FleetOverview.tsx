@@ -36,7 +36,7 @@ export function FleetOverview({ v }: { v: V }) {
           Fleet readiness
         </div>
         <div style={{ "marginTop": "4px", "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-          {v.fleetSub ?? "28 vehicles across two depots · departure window 05:30 – 07:00"}
+          {v.fleetSub ?? "—"}
         </div>
         <div style={{ "marginTop": "16px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(150px,1fr))", "gap": "10px" }}>
           {(v.statusBoard ?? []).map((b: any, b$i: number) => (

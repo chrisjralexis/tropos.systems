@@ -202,8 +202,14 @@ export class OpsApp extends Component<OpsProps, any> {
 
   // Provenance: every KPI says MEASURED / REPORTED / CALCULATED / ESTIMATED, or NO DATA with "—".
   provenance(m) {
+    // C.9.6.3 (C962-08): a figure is MEASURED only when a real meter, charger or vehicle produced it. The design
+    // prototype's figures are SAMPLE values; in the sandbox and staging every charger and payment is simulated, so a
+    // "measured" figure there is SIMULATED. Only a production deployment shows MEASURED.
+    const synthetic = !this.liveMode() ? 'sample' : AUTH.profile === 'production' ? null : 'simulated';
     const P = {
-      measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter, charger or vehicle' },
+      measured: synthetic === 'sample' ? { bg: '#F3F1EC', fg: '#54576A', label: 'SAMPLE', title: 'Illustrative figure from the design prototype; not Tropos data' }
+        : synthetic === 'simulated' ? { bg: '#FDF6E7', fg: '#7A4E06', label: 'SIMULATED', title: 'Produced by the charging simulator (synthetic), not by a real meter, charger or vehicle' }
+        : { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter, charger or vehicle' },
       reported: { bg: '#EEF1FE', fg: '#2B54D8', label: 'REPORTED', title: 'Supplied by a third party or a person' },
       calculated: { bg: '#F3F1EC', fg: '#54576A', label: 'CALCULATED', title: 'Derived from measured or reported inputs' },
       estimated: { bg: '#FDF6E7', fg: '#7A4E06', label: 'ESTIMATED', title: 'Model or assumption based' },
@@ -233,7 +239,8 @@ export class OpsApp extends Component<OpsProps, any> {
         return Object.assign({}, k, extra, { src: p.label, srcTitle: p.title, pBg: p.bg, pFg: p.fg });
       });
     });
-    m.provKey = ['measured', 'reported', 'calculated', 'estimated', 'unavailable'].map((k) => ({ label: P[k].label, bg: P[k].bg, fg: P[k].fg, note: k === 'unavailable' ? 'shown as —' : '' }));
+    m.provKey = ['measured', 'reported', 'calculated', 'estimated', 'unavailable'].map((k) => ({ label: P[k].label, bg: P[k].bg, fg: P[k].fg, note: k === 'unavailable' ? 'shown as —' : k === 'measured' && synthetic ? (synthetic === 'sample' ? 'design sample, not data' : 'synthetic, not a real meter') : '' }));
+    m.calculatedFromSynthetic = !!synthetic; // CALCULATED figures derived from simulated inputs inherit that status (see the legend)
     return m;
   }
 

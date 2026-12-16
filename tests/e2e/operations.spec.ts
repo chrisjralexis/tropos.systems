@@ -588,3 +588,13 @@ test('C.2.2D: fleet manager registers a vehicle and checks a CSV file; problems 
   const r = await new AxeBuilder({ page }).include('[data-testid="console"]').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
+
+test('C.9.6.3 (C962-08): in the sandbox, figures that would be metered are labelled SIMULATED, never MEASURED', async ({ page }) => {
+  await page.goto(`${OPS}/?role=fleet&view=fleet-overview`);
+  await signedIn(page);
+  await expect(page.getByText('Fleet readiness').first()).toBeVisible();
+  await expect(page.getByText('MEASURED', { exact: true })).toHaveCount(0);
+  await expect(page.locator('main')).toContainText(/CHARGING NOW\s*SIMULATED/);
+  await expect(page.locator('main')).toContainText(/ENERGY · MONTH\s*SIMULATED/);
+  await expect(page.locator('main')).not.toContainText('28 vehicles across two depots');
+});
