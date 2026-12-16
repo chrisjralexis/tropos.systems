@@ -1,6 +1,6 @@
 {
-  "revision": "a06bda9",
-  "generatedAt": "2026-12-12T02:40:54.450Z",
+  "revision": "1fcd7e7",
+  "generatedAt": "2026-12-16T04:16:37.087Z",
   "source": "Tropos reporting engine, synthetic demo",
   "samples": [
     {
@@ -10,8 +10,8 @@
       "note": "Operating C&I rooftop (synthetic telemetry)",
       "file": "esite_harbour_cold-performance.html",
       "url": "/v1/energy/sites/esite_harbour_cold/report?format=html&kind=performance",
-      "sha256": "6baccbf3810e383776591f37d5097490ba48d86084a2e7ada932c2d8506bbb3e",
-      "bytes": 16906
+      "sha256": "4e1fa99bf94935e023ac99c4e598cec4de66a8d23204bb8a0904928705f5504a",
+      "bytes": 16918
     },
     {
       "site": "esite_harbour_cold",
@@ -20,8 +20,8 @@
       "note": "Twelve months to date (synthetic telemetry)",
       "file": "esite_harbour_cold-annual.html",
       "url": "/v1/energy/sites/esite_harbour_cold/report?format=html&kind=annual",
-      "sha256": "ff8c04520e4a4f1a4de90daeb7a0b8ba3c0db32070969961656f0436c7baddb7",
-      "bytes": 19808
+      "sha256": "e664fccdf8cb12ae1137d3e2ae5c03fd0b9e7a5aa97cf8c1f23d56da23708b75",
+      "bytes": 19859
     },
     {
       "site": "esite_harbour_cold",
@@ -30,8 +30,8 @@
       "note": "Alarms, work orders and warranty claims",
       "file": "esite_harbour_cold-maintenance.html",
       "url": "/v1/energy/sites/esite_harbour_cold/report?format=html&kind=maintenance",
-      "sha256": "0ed3a51c3be8c6c88fc93cf72bdfb7bfb9aad9e1028aa9b94b119c2095a99731",
-      "bytes": 6304
+      "sha256": "4a8cc4511dd5052a784133190139c447c2b415fff2bdb5d2a3ed9ac2b64a723c",
+      "bytes": 6305
     },
     {
       "site": "esite_harbour_cold",
@@ -40,8 +40,8 @@
       "note": "Findings, evidence and resolution status",
       "file": "esite_harbour_cold-inspection.html",
       "url": "/v1/energy/sites/esite_harbour_cold/report?format=html&kind=inspection",
-      "sha256": "6a5b8b62a72e37cd69e25f936d8e526c89bd9889fcbae603406fa2072a2c5503",
-      "bytes": 5913
+      "sha256": "b18a24f72152f268ff05ca56ec773a113b3da60ffc78a0d03ba02b0860b2138f",
+      "bytes": 5914
     },
     {
       "site": "esite_reap_200kwac",
@@ -50,8 +50,8 @@
       "note": "Planned asset: the engine reports no generation and no revenue",
       "file": "esite_reap_200kwac-performance.html",
       "url": "/v1/energy/sites/esite_reap_200kwac/report?format=html&kind=performance",
-      "sha256": "a1ce9b6b3e40dbae074b488b96a680efcf93721479b5677ede5dbef16a010a34",
-      "bytes": 7046
+      "sha256": "7ff263b871c4742cd61d221910566a47477e97391520a610db58dd5c00c5df93",
+      "bytes": 6875
     }
   ]
 }
