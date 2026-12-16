@@ -125,7 +125,8 @@ describe('C961-06: durable ledger and recovery of an interrupted execution', () 
     try { return await rv(reviewId, 'execute', U.admin2, { confirm: 'delete-orphans' }); }
     finally { h.deps.db.sys = realSys; h.deps.objects.deleteIfMatch = realDel; }
   };
-  const lapse = (id: string) => sys(`UPDATE storage_orphan_reviews SET lease_until = now() - interval '1 minute' WHERE id=$1`, [id]);
+  // C.9.6.3: recovery also waits RECOVERY_MARGIN_MS after the lease (clock skew), so a lapsed lease is set well in the past.
+  const lapse = (id: string, minutes = 10) => sys(`UPDATE storage_orphan_reviews SET lease_until = now() - make_interval(mins => $2) WHERE id=$1`, [id, minutes]);
 
   it('an interruption after deletion is recorded as deleting; recovery marks it absent and leaves the rest untouched', async () => {
     if (!local()) return;
@@ -205,5 +206,50 @@ describe('C961-06: durable ledger and recovery of an interrupted execution', () 
     const final = (await h.req('GET', `/v1/admin/storage/orphan-reviews/${r.reviewId}`, { as: U.admin })).json;
     expect(final).toMatchObject({ status: 'executed', recoveredBy: 'usr_admin' });
     expect(final.ledger.some((l: any) => l.state === 'deleted')).toBe(false);
+  });
+
+  it('C963-09: recovery waits for the lease plus a clock-skew margin; just-lapsed is not enough', async () => {
+    if (!local()) return;
+    for (const k of ['ten_c961/doc_margin_a']) { await h.deps.objects.put(k, enc(k), 'text/plain'); await at(k, old()); }
+    const r = await approved();
+    expect((await crashAfter(r.reviewId, 'before_delete')).status).toBe(500);
+    await lapse(r.reviewId, 1);
+    const early = await rv(r.reviewId, 'recover', U.admin, { confirm: 'recover-interrupted' });
+    expect(early.status).toBe(409);
+    expect(early.json.error.message).toMatch(/may still be running/);
+    await lapse(r.reviewId, 3);
+    expect((await rv(r.reviewId, 'recover', U.admin, { confirm: 'recover-interrupted' })).status).toBe(200);
+  });
+
+  it('C963-09: an executor paused after committing its intent does not send the delete once its lease is too short', async () => {
+    if (!local()) return;
+    for (const k of ['ten_c961/doc_pause_a', 'ten_c961/doc_pause_b']) { await h.deps.objects.put(k, enc(k), 'text/plain'); await at(k, old()); }
+    const r = await approved();
+    const { reconcileClock } = await import('../src/modules/storage-reconcile');
+    const realNow = reconcileClock.now; const realHead = h.deps.objects.head.bind(h.deps.objects); const realDel = h.deps.objects.deleteIfMatch.bind(h.deps.objects);
+    let offset = 0; let heads = 0; let deletes = 0;
+    reconcileClock.now = () => Date.now() + offset;
+    // The process freezes for 4 minutes right after re-validating the first object (inside the intent transaction).
+    h.deps.objects.head = async (k) => { const out = await realHead(k); if (++heads === 1) offset = 4 * 60_000; return out; };
+    h.deps.objects.deleteIfMatch = async (k, e) => { deletes++; return realDel(k, e); };
+    try {
+      const ex = await rv(r.reviewId, 'execute', U.admin2, { confirm: 'delete-orphans' });
+      expect(ex.status, JSON.stringify(ex.json)).toBe(200);
+      const first = ex.json.ledger.find((l: any) => l.key === r.candidates[0].key);
+      expect(first).toMatchObject({ state: 'ambiguous', reason: expect.stringMatching(/not sent/) });
+      expect(await h.deps.objects.get(r.candidates[0].key)).not.toBeNull();
+    } finally { reconcileClock.now = realNow; h.deps.objects.head = realHead; h.deps.objects.deleteIfMatch = realDel; }
+    // Only the objects after the pause (with a fresh lease) were sent.
+    expect(deletes).toBe(r.candidates.length - 1);
+  });
+
+  it('C963-09: recovery never claims certainty about an object that was mid-deletion', async () => {
+    if (!local()) return;
+    for (const k of ['ten_c961/doc_claim_a']) { await h.deps.objects.put(k, enc(k), 'text/plain'); await at(k, old()); }
+    const r = await approved();
+    expect((await crashAfter(r.reviewId, 'before_delete')).status).toBe(500);
+    await lapse(r.reviewId);
+    const rec = (await rv(r.reviewId, 'recover', U.admin, { confirm: 'recover-interrupted' })).json;
+    expect(rec.ledger.find((l: any) => l.key === r.candidates[0].key).reason).toMatch(/cannot be ruled out/);
   });
 });

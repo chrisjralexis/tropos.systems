@@ -37,6 +37,20 @@ const APPROVABLE_MIN_AGE = 24;
 const Req = z.object({ dryRun: z.boolean().default(true), minAgeHours: z.number().int().min(1).max(24 * 365).default(24), confirm: z.string().optional(), limit: z.number().int().min(1).max(5000).default(1000) }).strict();
 const keyOf = (ref: string) => ref.replace(/^(local|s3):\/\//, '');
 const LEASE_MS = 5 * 60_000;
+/**
+ * C.9.6.3 (C963-09): fencing of the external delete. Database fencing (execution_token) cannot fence an object store:
+ * a request already sent by an executor that lost its lease could still land after recovery. Two bounds narrow that:
+ * an executor only SENDS a delete while at least DELETE_BUDGET_MS of its lease remains (the store request times out
+ * after 60 s, objects.ts), so every request it starts legitimately has ended before its lease ends; and recovery only
+ * takes over once the lease has been lapsed for RECOVERY_MARGIN_MS (clock skew between hosts). What remains is an
+ * executor process frozen between that check and the network send for longer than both: that is NOT fenced by the
+ * store, so recovery never claims certainty about an object that was mid-deletion. S3 deletion stays disabled until
+ * the provider's conditional delete is verified (S3_CONDITIONAL_DELETE, owner action OA-C961-01).
+ */
+export const DELETE_BUDGET_MS = 90_000;
+export const RECOVERY_MARGIN_MS = 2 * 60_000;
+/** Wall clock for leases (process liveness, not the business clock); replaceable in tests to simulate a pause. */
+export const reconcileClock = { now: () => Date.now() };
 // Reviews stored before C.9.6.1 have no etag/size: they cannot be executed (the object cannot be identified).
 type Candidate = { key: string; lastModified: string; ageHours: number; etag?: string; size?: number };
 type Outcome = { key: string; outcome: 'deleted' | 'excluded' | 'kept' | 'already_absent' | 'ambiguous' | 'not_attempted' | 'absent_after_interruption' | 'present_after_interruption'; reason?: string };
@@ -46,7 +60,7 @@ const reviewDto = (r: Row, full: boolean, now: Date) => {
   const candidates = r.candidates as Candidate[];
   const expired = ['open', 'approved'].includes(r.status as string) && new Date(r.expires_at as string).getTime() <= now.getTime();
   // The lease is wall-clock time (process liveness), not the business clock.
-  const interrupted = r.status === 'executing' && (!r.lease_until || new Date(r.lease_until as string).getTime() <= Date.now());
+  const interrupted = r.status === 'executing' && (!r.lease_until || new Date(r.lease_until as string).getTime() <= reconcileClock.now());
   return {
     id: r.id as string, store: r.store as string, minAgeHours: Number(r.min_age_hours), status: expired ? 'expired' : interrupted ? 'interrupted' : r.status as string,
     candidateCount: candidates.length, excludedKeys: r.excluded_keys as string[], summary: r.summary,
@@ -177,7 +191,7 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
         await q.query(`INSERT INTO storage_orphan_review_items (review_id, object_key, state) VALUES ($1,$2,$3)`, [r.id, cand.key, excluded.has(cand.key) ? 'excluded' : 'pending']);
       }
       await q.query(`UPDATE storage_orphan_reviews SET status='executing', executed_by=$2, execution_token=$3, lease_until=$4 WHERE id=$1`,
-        [r.id, p.userId, token, new Date(Date.now() + LEASE_MS).toISOString()]);
+        [r.id, p.userId, token, new Date(reconcileClock.now() + LEASE_MS).toISOString()]);
       return r;
     });
     // Records an outcome only while this execution still owns the review; false means recovery has taken over.
@@ -187,13 +201,14 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
     let stopped = false;
     for (const cand of r.candidates as Candidate[]) {
       // 1. Re-validate and record the intent to delete, committed before the store is touched.
-      let step: { stop: true } | { settled: true } | { delete: true; etag: string };
+      let step: { stop: true } | { settled: true } | { delete: true; etag: string; leaseUntil: number };
       try {
         step = await deps.db.sys(async (q) => {
+          const leaseUntil = reconcileClock.now() + LEASE_MS;
           // Serialise with any other reconciliation of the same key (advisory lock released at commit).
           await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`storage-orphan:${cand.key}`]);
           const live = (await q.query<Row>(`UPDATE storage_orphan_reviews SET lease_until=$3 WHERE id=$1 AND status='executing' AND execution_token=$2 RETURNING id`,
-            [r.id, token, new Date(Date.now() + LEASE_MS).toISOString()])).rows[0];
+            [r.id, token, new Date(leaseUntil).toISOString()])).rows[0];
           if (!live) return { stop: true as const }; // recovered or otherwise taken over: never continue deleting
           const item = (await q.query<Row>(`SELECT state FROM storage_orphan_review_items WHERE review_id=$1 AND object_key=$2 FOR UPDATE`, [r.id, cand.key])).rows[0];
           if (item?.state !== 'pending') return { settled: true as const };
@@ -209,7 +224,7 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
           if (!head) return keep('already_absent');
           if (head.etag !== cand.etag || head.size !== cand.size || head.lastModified.getTime() !== new Date(cand.lastModified).getTime()) return keep('kept', 'the object changed after the review');
           await q.query(`UPDATE storage_orphan_review_items SET state='deleting', updated_at=now() WHERE review_id=$1 AND object_key=$2`, [r.id, cand.key]);
-          return { delete: true as const, etag: cand.etag };
+          return { delete: true as const, etag: cand.etag, leaseUntil };
         });
       } catch (e) {
         if (!(await settle(cand.key, 'ambiguous', `re-validation failed: ${(e as Error).message}`))) { stopped = true; break; }
@@ -219,6 +234,11 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
       if ('settled' in step) continue;
       // 2. Conditional deletion, then record the outcome. A crash leaves the ledger at 'deleting' for recovery.
       let outcome: [Outcome['outcome'], string?];
+      // C963-09: never send a delete unless the whole request (with its timeout) fits inside the lease still held.
+      if (step.leaseUntil - reconcileClock.now() < DELETE_BUDGET_MS) {
+        if (!(await settle(cand.key, 'ambiguous', 'the executor was paused before sending the delete; it was not sent (lease too short to finish safely)'))) { stopped = true; break; }
+        continue;
+      }
       try {
         const res = await deps.objects.deleteIfMatch(cand.key, step.etag);
         if (res === 'changed') outcome = ['kept', 'the object changed after the review (conditional delete refused)'];
@@ -272,7 +292,9 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
       const r = (await q.query<Row>('SELECT * FROM storage_orphan_reviews WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!r) throw notFound('orphan review');
       if (r.status !== 'executing') throw new ApiError('conflict', `this review is ${r.status}; only an interrupted execution is recovered`);
-      if (r.lease_until && new Date(r.lease_until as string).getTime() > Date.now()) throw new ApiError('conflict', 'this execution is still running (its lease has not lapsed); try again later');
+      if (r.lease_until && new Date(r.lease_until as string).getTime() + RECOVERY_MARGIN_MS > reconcileClock.now()) {
+        throw new ApiError('conflict', `this execution may still be running (its lease has not been lapsed for ${RECOVERY_MARGIN_MS / 60_000} minutes); try again later`);
+      }
       await q.query(`UPDATE storage_orphan_reviews SET execution_token=$2, lease_until=NULL WHERE id=$1`, [id, token]);
       return r;
     });
@@ -285,7 +307,7 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
           const h = await deps.objects.head(item.key);
           const cand = (r.candidates as Candidate[]).find((x) => x.key === item.key);
           if (!h) { state = 'absent_after_interruption'; reason = 'absent when recovered; deletion was in progress (not confirmed by the executor)'; }
-          else { state = 'present_after_interruption'; reason = h.etag === cand?.etag ? 'still present and unchanged; not retried — a new review is needed' : 'present with a different identity; kept'; }
+          else { state = 'present_after_interruption'; reason = h.etag === cand?.etag ? 'still present and unchanged at recovery; not retried — a new review is needed. A delete the interrupted executor had already sent cannot be ruled out by the store, so check again before relying on it' : 'present with a different identity; kept'; }
         } catch (e) { state = 'ambiguous'; reason = `store did not answer during recovery: ${(e as Error).message}`; }
         await deps.db.sys((q) => q.query(`UPDATE storage_orphan_review_items SET state=$3, reason=$4, updated_at=now() WHERE review_id=$1 AND object_key=$2`, [id, item.key, state, reason]));
       }
