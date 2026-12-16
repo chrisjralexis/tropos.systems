@@ -6,7 +6,7 @@ import { harness, U } from './helpers';
 import { reportHtml } from '../src/services/energy-report';
 
 let h: Awaited<ReturnType<typeof harness>>;
-let app: { request: (url: string, init?: RequestInit) => Promise<Response> };
+let app: ReturnType<typeof import("../src/http/app").createApp>;
 const get = async (site: string, kind: string, format = 'html') => {
   const r = await app.request(`/v1/energy/sites/${site}/report?format=${format}&kind=${kind}`, { headers: { authorization: `Bearer ${await h.token(U.energyMgr)}` } });
   expect(r.status, await r.clone().text()).toBe(200);
