@@ -47,6 +47,8 @@ export const USERS: readonly UserFixture[] = [
   ...['A. Charles', 'R. Baptiste', 'T. Andall', 'K. Bain', 'S. Noel'].map((n, i): UserFixture => ({ id: `usr_drv_0${i + 1}`, email: `driver${i + 1}@example.invalid`, displayName: `${n} (synthetic)`, memberships: [{ tenantId: 'ten_public', role: 'driver' }] })),
   { id: 'usr_ministry', email: 'ministry@example.invalid', displayName: 'Ministry Analyst', memberships: [{ tenantId: 'ten_mot', role: 'gov_analyst' }] },
   { id: 'usr_energymgr', email: 'energy.manager@example.invalid', displayName: 'REAP Asset Manager', memberships: [{ tenantId: 'ten_reap', role: 'energy_manager' }, { tenantId: 'ten_coral', role: 'energy_manager' }, { tenantId: 'ten_harbour', role: 'energy_manager' }] },
+  // Second REAP engineering person (C.9.6.2): reviews and approves reports another person prepared (two-person rule).
+  { id: 'usr_reviewer', email: 'engineering.reviewer@example.invalid', displayName: 'REAP Engineering Reviewer (synthetic)', memberships: [{ tenantId: 'ten_reap', role: 'energy_manager' }, { tenantId: 'ten_coral', role: 'energy_manager' }, { tenantId: 'ten_harbour', role: 'energy_manager' }] },
   { id: 'usr_harbour', email: 'facilities@example.invalid', displayName: 'Harbour Foods Facilities', memberships: [{ tenantId: 'ten_harbour', role: 'energy_owner' }] },
   { id: 'usr_tech', email: 'technician@example.invalid', displayName: 'REAP O&M Technician', memberships: [{ tenantId: 'ten_harbour', role: 'om_technician', siteIds: ['esite_harbour_cold'] }] },
   { id: 'usr_admin', email: 'admin@example.invalid', displayName: 'Tropos Platform Admin', memberships: [{ tenantId: 'ten_platform', role: 'platform_admin' }] },

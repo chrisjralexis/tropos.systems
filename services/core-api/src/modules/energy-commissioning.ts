@@ -251,6 +251,11 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
       await q.query(`UPDATE energy_commissioning_corrections SET status=$2, decided_by=$3, decided_at=$4, decision_note=$5, applied_txid=CASE WHEN $2='applied' THEN txid_current() ELSE NULL END WHERE id=$1`,
         [k.id, d.decision, p.userId, deps.now().toISOString(), d.note]);
       if (d.decision === 'applied') await q.query(`UPDATE energy_sites SET commissioned_on=NULL, commissioning_basis=NULL WHERE id=$1`, [k0.energy_site_id]);
+      // C962-05: the attestation behind a cleared legacy-attested date is superseded (kept, linked to this correction),
+      // so the facility can be attested again or commissioned through a record.
+      if (d.decision === 'applied' && k.from_basis === 'legacy_attested') {
+        await q.query(`UPDATE energy_legacy_commissioning SET status='superseded', superseded_by_correction=$2, superseded_at=$3 WHERE energy_site_id=$1 AND status='confirmed'`, [k0.energy_site_id, k.id, deps.now().toISOString()]);
+      }
       await audit(q, c, { tenantId: k0.tenant_id as string, action: `energy.commissioning.correction_${d.decision}`, category: 'energy', targetType: 'energy_site', targetId: k0.energy_site_id as string,
         detail: { correctionId: k.id, fromCommissionedOn: k.from_commissioned_on, fromBasis: k.from_basis } });
       return (await q.query<Row>(`SELECT ${CORR_COLS} FROM energy_commissioning_corrections WHERE id=$1`, [k.id])).rows[0]!;

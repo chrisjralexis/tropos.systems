@@ -69,6 +69,10 @@
       "count": 1,
       "pattern": "count of owner memberships of the organisation that owns a site the caller was just allowed to read (siteAllowed energy.read); returns a number only (Phase 6)"
     },
+    "src/modules/energy-reports.ts": {
+      "count": 13,
+      "pattern": "C.9.6.2 report lifecycle: load site/report/revision → canView()/canPrepare() (siteAllowed on energy.read/energy.write) before returning or acting; non-preparers see issued/superseded only; snapshot capture with full financial visibility (stored, never returned to viewers without reports.tenant in that tenant); users' display names for document control; data-access audit"
+    },
     "src/modules/energy-services.ts": {
       "count": 1,
       "pattern": "C.9.3.11 (AI-C93-01): copilotStillAuthorised() — read-only, after the AI provider answers: users.disabled_at, the requester's memberships in ONE tenant (with tenant status) and active support grants for that tenant, for ONE user (the caller). Returns only a boolean; withholds the answer if the requester's own access was withdrawn during the call."
@@ -98,8 +102,8 @@
       "pattern": "Phase C.8.7 platform AI controls: platform administrators only (requirePlatform). Budget upsert and removal, versioned price insert, the emergency switch and resolution of unknown usage, each audited."
     },
     "src/modules/maintenance.ts": {
-      "count": 12,
-      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor)"
+      "count": 15,
+      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues)"
     },
     "src/modules/network.ts": {
       "count": 5,

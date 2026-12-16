@@ -33,6 +33,7 @@ import { registerFleetOnboarding } from '../modules/fleet-onboarding';
 import { registerFleet } from '../modules/fleet';
 import { registerIdentity } from '../modules/identity';
 import { registerAssets } from '../modules/assets';
+import { registerEnergyReports } from '../modules/energy-reports';
 import { createChargingService, type ChargingService } from '../services/charging';
 import { registerAdmin, registerJobsAdmin, registerOnboarding } from '../modules/admin';
 import { registerPrivacy } from '../modules/privacy';
@@ -178,6 +179,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerFleetOnboarding(app, deps);
   registerIdentity(app, deps);
   registerAssets(app, deps);
+  registerEnergyReports(app, deps);
   registerEnergyOnboarding(app, deps);
   registerEnergyCommissioning(app, deps);
   registerStorageReconcile(app, deps);

@@ -109,8 +109,11 @@ describe('C961-04 · lifecycle invariants for direct writes', () => {
     const k = (await post(`/v1/energy/sites/${s}/commissioning-corrections`, U.energyMgr, { reason: 'In-service date was attested for the wrong roof.' })).json;
     expect((await post(`/v1/energy/commissioning-corrections/${k.id}/decision`, U.harbour, { decision: 'applied', note: 'Confirmed with the owner.' })).status).toBe(200);
     expect((await sys(`SELECT commissioned_on FROM energy_sites WHERE id=$1`, [s]))[0].commissioned_on).toBeNull();
-    expect((await sys(`SELECT status FROM energy_legacy_commissioning WHERE id=$1`, [a.id]))[0].status).toBe('confirmed'); // history kept
-    expect((await attest(s)).status).toBe(409); // a second live attestation is not possible
+    // C.9.6.2 (C962-05): the confirmed attestation is kept, marked superseded by the applied correction (its attestation
+    // and confirmation are unchanged), so the facility can be re-commissioned or re-attested.
+    const [old] = await sys(`SELECT status, superseded_by_correction, confirmed_by FROM energy_legacy_commissioning WHERE id=$1`, [a.id]);
+    expect(old).toMatchObject({ status: 'superseded', superseded_by_correction: k.id });
+    expect(old.confirmed_by).toBeTruthy();
     const d = (await post(`/v1/energy/sites/${s}/commissioning`, U.energyMgr, { items: ALL_PASS })).json;
     expect((await post(`/v1/energy/commissioning/${d.id}/submit`, U.energyMgr, {})).status).toBe(200);
     const day = new Date(h.deps.now().getTime() - 86_400_000).toISOString().slice(0, 10);

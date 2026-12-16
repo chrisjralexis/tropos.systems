@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await h.close(); });
 
-const T = 'ten_c91_solar', ADMIN = 'c91.solar.admin@example.invalid', MGR = 'c91.solar.manager@example.invalid', OWNER = 'c91.solar.owner@example.invalid', SITE = 'esite_c91_roof';
+const T = 'ten_c91_solar', ADMIN = 'c91.solar.admin@example.invalid', MGR = 'c91.solar.manager@example.invalid', OWNER = 'c91.solar.owner@example.invalid', REVIEWER = 'c91.solar.reviewer@example.invalid', SITE = 'esite_c91_roof';
 const raw = async (as: string, method: string, path: string, body: string, type: string) => {
   const r = await fetchApp(path, { method, headers: { authorization: `Bearer ${await h.token(as)}`, 'content-type': type }, body: method === 'GET' ? undefined : body });
   return { status: r.status, headers: r.headers, text: await r.text() };
@@ -119,13 +119,29 @@ describe('C.9.1 Energy journey: new customer to first acknowledged report', () =
     const sha = rep.headers.get('x-report-sha256')!;
     expect(sha).toMatch(/^[a-f0-9]{64}$/);
     expect(rep.text).toContain('SYNTHETIC C.9.1 rooftop');
-    const ack = await h.req('POST', `/v1/energy/sites/${SITE}/report/acknowledgements`, { as: OWNER, body: { from: '2026-11-01', to: '2026-12-01', kind: 'performance', status: 'accepted', reportSha256: sha } });
+    expect(rep.headers.get('x-report-sha256')).toBe(sha);
+    // C.9.6.2: the customer acknowledges a controlled, issued revision: prepared by the manager, approved by a second
+    // engineering person (the preparer cannot approve), issued (nothing is sent), then acknowledged by the owner.
+    const ri = await h.req('POST', '/v1/invitations', { as: ADMIN, body: { tenantId: T, email: REVIEWER, role: 'energy_manager' } });
+    expect((await h.req('POST', '/v1/invitations/accept', { body: { token: ri.json.token, displayName: 'SYNTHETIC engineering reviewer' } })).status).toBe(201);
+    const draft = await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: MGR, body: { kind: 'performance', from: '2026-11-01', to: '2026-12-01' } });
+    expect(draft.status, JSON.stringify(draft.json)).toBe(201);
+    const rv = draft.json.revisionId;
+    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: OWNER, body: { status: 'accepted' } })).status).toBe(404); // drafts are invisible to the customer
+    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: MGR })).status).toBe(200);
+    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: MGR, body: { decision: 'approved' } })).status).toBe(403);
+    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: REVIEWER, body: { decision: 'approved' } })).status).toBe(200);
+    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/issue`, { as: MGR })).status).toBe(200);
+    const ack = await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: OWNER, body: { status: 'accepted' } });
     expect(ack.status, JSON.stringify(ack.json)).toBe(201);
     const list = await h.req('GET', `/v1/energy/sites/${SITE}/report/acknowledgements`, { as: MGR });
     expect(JSON.stringify(list.json)).toContain('accepted');
+    expect(list.json.data[0].revisionId).toBe(rv);
 
     // Cross-tenant negative: another organisation sees none of it.
     expect((await h.req('GET', `/v1/energy/sites/${SITE}`, { as: U.harbour })).status).toBe(404);
     expect((await h.req('GET', `/v1/energy/sites/${SITE}/report/acknowledgements`, { as: U.harbour })).status).toBe(404);
+    expect((await h.req('GET', `/v1/energy/sites/${SITE}/reports`, { as: U.harbour })).status).toBe(404);
+    expect((await h.req('GET', `/v1/energy/report-revisions/${rv}/document`, { as: U.harbour })).status).toBe(404);
   });
 });

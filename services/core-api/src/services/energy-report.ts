@@ -11,8 +11,22 @@ export interface ReportFinding { defectClass: string; severity: string; equipmen
 export interface ReportInspection { id: string; kind: string; title: string; performedOn: string; standard: string | null; status: string; validityNote: string | null; irradianceWm2: number | null; findings: ReportFinding[] }
 export interface Recommendation { title: string; why: string; data: string; assumptions: string; limitations: string; implications: string; priority: 'high' | 'medium' | 'low'; control: false }
 
+/** C.9.6.2: the controlled-document block of a report revision (reference, revision, status, people, digest). */
+export interface ReportControl {
+  reference: string; revision: number; state: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
+  preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
+  contentSha256: string; synthetic: boolean;
+}
+export const RENDERER_VERSION = 'tropos.energy.report/2.0';
+
 export interface ReportInput {
   kind?: ReportKind;
+  /** C.9.6.2: present for a controlled report revision; absent for an ad-hoc preview. */
+  control?: ReportControl;
+  /** C.9.6.2: tariff assumptions behind estimated savings (financial; removed from restricted variants). */
+  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null } | null;
+  /** C.9.6.2: methodology and renderer identifiers captured in the snapshot. */
+  methodology?: string;
   clientName?: string | null;
   timezone?: string;
   dataBasis?: DataBasis;
@@ -128,6 +142,46 @@ export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections
   return out;
 }
 
+export const REPORT_CSS = `@page{size:A4;margin:16mm}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
+header{background:#0E2E30;color:#F6F5F2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:700;letter-spacing:.06em}.brand i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E3E52C;margin-right:8px}
+.chip{font:500 10px 'JetBrains Mono',monospace;background:#2E2410;color:#D8C79C;border:1px solid #55400F;padding:3px 7px;border-radius:5px}
+.chip.ok{background:#0F3A2E;color:#BFE8D4;border-color:#1F6B52}
+main{padding:18px 22px}h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.06em;color:#174C4F}
+h3{font-size:12px;margin:10px 0 4px}section{break-inside:avoid-page}
+.sub{color:#54576A;margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #EFEDE8;vertical-align:top}
+th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6E7A}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.tile{border:1px solid #EFEDE8;border-radius:8px;padding:8px 10px}
+.tile b{display:block;font-size:16px}.tile span{font:500 9px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6E7A}
+.legend span{margin-right:12px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.note{background:#FDF6E7;border:1px solid #EBD9B4;color:#7A4E06;padding:8px 10px;border-radius:8px;margin-top:8px}
+.rec{border-left:3px solid #00918A;padding:4px 10px;margin:8px 0}.rec.high{border-color:#B3261E}.rec.medium{border-color:#B5650A}.rec dl{margin:4px 0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}.rec dt{color:#6B6E7A}.rec dd{margin:0}
+footer{color:#6B6E7A;font-size:10px;padding:10px 22px;border-top:1px solid #EFEDE8}
+`;
+
+export const STATE_TEXT: Record<ReportControl['state'], string> = {
+  draft: 'Draft — not reviewed, approved or issued', in_review: 'In review — not approved or issued', changes_requested: 'Returned for changes — not approved or issued',
+  approved: 'Approved — not yet issued', issued: 'Issued', superseded: 'Superseded by a later revision', withdrawn: 'Withdrawn',
+};
+function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt'>): string {
+  const c = r.control;
+  const rows: [string, string][] = c ? [
+    ['Reference', `${c.reference} · revision ${c.revision}`],
+    ['Status', STATE_TEXT[c.state] + (c.synthetic ? ' (synthetic demonstration record)' : '')],
+    ['Prepared', `${c.preparedBy} · ${c.preparedAt.slice(0, 16).replace('T', ' ')} UTC`],
+    ['Reviewed and approved', c.approvedBy ? `${c.approvedBy} · ${(c.approvedAt ?? '').slice(0, 16).replace('T', ' ')} UTC` : 'Not yet'],
+    ['Issued', c.issuedBy ? `${c.issuedBy} · ${(c.issuedAt ?? '').slice(0, 16).replace('T', ' ')} UTC` : 'Not issued'],
+    ['Content digest', `SHA-256 ${c.contentSha256} of the report's material content (an integrity check, not a digital signature)`],
+    ['Approval boundary', 'Approval is recorded in Tropos by the named reviewer. Tropos adds no signature, stamp or professional certification; any professional sign-off required by contract or regulation happens outside Tropos. Issuing does not send the report anywhere.'],
+    ['Data', `Material content captured ${r.generatedAt.slice(0, 16).replace('T', ' ')} UTC; later changes to the data appear only in a new revision.`],
+  ] : [
+    ['Status', '<strong>Preview — generated from current data; not a controlled report, not reviewed, approved or issued</strong>'],
+    ['Revision', `Generated ${r.generatedAt.slice(0, 16).replace('T', ' ')} UTC from the data held at that time; regenerating may change figures as data arrives`],
+    ['Review and approval', 'Controlled reports are prepared, reviewed by a second person, approved and issued in the Reports workspace. Tropos adds no signature, stamp or professional certification and does not send reports.'],
+  ];
+  return `<table><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${k === 'Status' && !c ? v : esc(v)}</td></tr>`).join('')}</tbody></table>`;
+}
+
 export function reportHtml(r: ReportInput): string {
   const kind = r.kind ?? 'performance';
   const basis = r.dataBasis ?? 'synthetic';
@@ -149,25 +203,10 @@ export function reportHtml(r: ReportInput): string {
     : 'No alarms or maintenance recorded in this period.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(TITLES[kind])} — ${esc(s.name)}</title>
 <style>
-@page{size:A4;margin:16mm}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
-header{background:#0E2E30;color:#F6F5F2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
-.brand{font-weight:700;letter-spacing:.06em}.brand i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E3E52C;margin-right:8px}
-.chip{font:500 10px 'JetBrains Mono',monospace;background:#2E2410;color:#D8C79C;border:1px solid #55400F;padding:3px 7px;border-radius:5px}
-.chip.ok{background:#0F3A2E;color:#BFE8D4;border-color:#1F6B52}
-main{padding:18px 22px}h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.06em;color:#174C4F}
-h3{font-size:12px;margin:10px 0 4px}section{break-inside:avoid-page}
-.sub{color:#54576A;margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #EFEDE8;vertical-align:top}
-th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6E7A}td.n{text-align:right;font-variant-numeric:tabular-nums}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.tile{border:1px solid #EFEDE8;border-radius:8px;padding:8px 10px}
-.tile b{display:block;font-size:16px}.tile span{font:500 9px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6E7A}
-.legend span{margin-right:12px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.note{background:#FDF6E7;border:1px solid #EBD9B4;color:#7A4E06;padding:8px 10px;border-radius:8px;margin-top:8px}
-.rec{border-left:3px solid #00918A;padding:4px 10px;margin:8px 0}.rec.high{border-color:#B3261E}.rec.medium{border-color:#B5650A}.rec dl{margin:4px 0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}.rec dt{color:#6B6E7A}.rec dd{margin:0}
-footer{color:#6B6E7A;font-size:10px;padding:10px 22px;border-top:1px solid #EFEDE8}
-</style></head><body>
+${REPORT_CSS}</style></head><body>
 <header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip${basis === 'measured' ? ' ok' : ''}">${esc(BASIS_CHIP[basis])}</span></header>
 <main>
-<p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}</p>
+<p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
 <p class="sub">${esc(s.portfolio)} · ${esc(s.segment)} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(s.commissionedOn)}` : ''}<br>
 Reporting period ${esc(s.period.from.slice(0, 10))} to ${esc(s.period.to.slice(0, 10))} (${esc(tz)}) · generated ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))} UTC</p>
@@ -207,12 +246,8 @@ ${(r.warranty ?? []).map((w) => `<tr><td>${esc(w.deviceId)}</td><td>${esc(w.faul
 ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec ${x.priority}"><strong>${esc(x.title)}</strong> <span class="sub">(${x.priority} priority)</span><dl>
 <dt>Why</dt><dd>${esc(x.why)}</dd><dt>Data</dt><dd>${esc(x.data)}</dd><dt>Assumptions</dt><dd>${esc(x.assumptions)}</dd><dt>Limitations</dt><dd>${esc(x.limitations)}</dd><dt>Implications</dt><dd>${esc(x.implications)}</dd></dl></div>`).join('')}
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p>`) : ''}
-${section('Document control', `<table><tbody>
-<tr><th>Status</th><td><strong>Draft — generated by Tropos, not reviewed, approved or issued</strong></td></tr>
-<tr><th>Revision</th><td>Generated ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))} UTC from the data held at that time; regenerating may change figures as data arrives</td></tr>
-<tr><th>Review and approval</th><td>A REAP engineer reviews and approves a report before it is issued to a customer. Tropos adds no signature, stamp or professional certification and does not issue or send reports.</td></tr>
-<tr><th>Customer acknowledgement</th><td>Recorded separately in Tropos (accepted or disputed, with the report's SHA-256)</td></tr>
-</tbody></table>`)}
+${section('Document control', controlRows(r))}
+${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.</p>`) : ''}
 ${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${incomplete ? `${incomplete} of ${r.daily.length} days were incomplete (gaps in 15-minute data or a partial period). Totals include only data received; gaps are not filled.` : r.daily.length ? 'All days in the period were complete.' : 'No interval data was received in this period.'}
 Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means the inputs do not exist and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
@@ -229,6 +264,7 @@ export function reportCsv(r: ReportInput): string {
   const q = csvCell; // shared formula-safe encoder (Phase 6.6)
   const lines: unknown[][] = [
     [`# Tropos Energy ${TITLES[r.kind ?? 'performance'].toLowerCase()} (data basis: ${r.dataBasis ?? 'synthetic'})`],
+    ...(r.control ? [['reference', r.control.reference], ['revision', r.control.revision], ['status', r.control.state], ['content_sha256', r.control.contentSha256]] : [['status', 'preview (not a controlled report)']]),
     ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],

@@ -9,7 +9,7 @@ import { audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, re
 import { recordSecurityEvent } from '../services/security';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
-import { canSeeMoney, SITE_SQL, summarise } from './energy';
+import { SITE_SQL, summarise } from './energy';
 import { ADAPTERS, adapter } from '../integrations/energy/vendors';
 import { generateIntervals } from '../integrations/energy/synthetic';
 import { reportCsv, reportHtml, type ReportInput, type ReportKind } from '../services/energy-report';
@@ -337,15 +337,24 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   app.post('/v1/documents/:id/delete', async (c) => {
     const p = requireAuth(c);
     const d = await docFor(p, c.req.param('id'), true);
-    await deps.db.tx({ tenantIds: [d.tenant_id as string], userId: p.userId }, async (q) => {
-      await q.query('UPDATE documents SET deleted_at=$2 WHERE id=$1', [d.id, deps.now().toISOString()]);
-      await audit(q, c, { tenantId: d.tenant_id as string, action: 'document.deleted', category: 'energy', targetType: 'document', targetId: d.id as string });
-    });
+    try {
+      await deps.db.tx({ tenantIds: [d.tenant_id as string], userId: p.userId }, async (q) => {
+        await q.query('UPDATE documents SET deleted_at=$2 WHERE id=$1', [d.id, deps.now().toISOString()]);
+        await audit(q, c, { tenantId: d.tenant_id as string, action: 'document.deleted', category: 'energy', targetType: 'document', targetId: d.id as string });
+      });
+    } catch (e) {
+      // C.9.6.2 (C962-03): commissioning evidence is retained by the database while a submitted or accepted record, or a
+      // confirmed attestation, relies on it. Disposal follows the owner-approved retention procedure, not this endpoint.
+      if ((e as { code?: string }).code === '23514') throw new ApiError('conflict', 'This document is commissioning evidence and is retained while the commissioning record or attestation relies on it.');
+      throw e;
+    }
     return c.json({ id: d.id, deleted: true, note: 'Removed from listings; the stored object is retained until the retention sweep.' });
   });
 
-  // Client performance report — HTML (print to PDF) or CSV. The x-report-sha256 header is the digest of the
-  // CSV form for the same site, kind and period: the customer acknowledges exactly that content.
+  // Ad-hoc report PREVIEW — HTML (print to PDF) or CSV, generated from current data. It is not a controlled report:
+  // controlled reports (reference, revisions, review, approval, issue, acknowledgement) live in energy-reports.ts.
+  // C962-10: the x-report-sha256 header is the digest of exactly the variant this viewer receives, so a viewer who
+  // may not see financial figures never receives a digest that commits to them.
   const ReportQ = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional(), format: z.enum(['html', 'csv']).default('html'), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance') });
   type ReportReq = { from?: string; to?: string; kind: ReportKind };
   async function buildReport(p: Principal, siteId: string, rq: ReportReq) {
@@ -355,13 +364,12 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id FROM energy_sites WHERE id=$1', [siteId]))).rows[0];
     if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
-    // The digest covers the report's full material content, independent of who views it, so every viewer
-    // acknowledges the same version. What a viewer sees is then reduced to what their role may see.
-    const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, true, rq.kind);
+    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
+    const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, money, rq.kind);
     if (!built) throw notFound('energy site');
-    const sha256 = createHash('sha256').update(reportCsv(built.input)).digest('hex');
-    const input = canSeeMoney(p) ? built.input : { ...built.input, showMoney: false, site: { ...built.input.site, estimatedSavings: null } };
-    return { ...built, input, from, to, csv: reportCsv(input), sha256 };
+    const input = money ? built.input : { ...built.input, showMoney: false, site: { ...built.input.site, estimatedSavings: null }, kpis: built.input.kpis?.map((k) => (k.id === 'estimated_savings' ? { ...k, value: null } : k)) };
+    const csv = reportCsv(input);
+    return { ...built, input, from, to, csv, sha256: createHash('sha256').update(csv).digest('hex') };
   }
   app.get('/v1/energy/sites/:id/report', async (c) => {
     const p = requireAuth(c);
@@ -374,26 +382,11 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     return c.body(reportHtml(input), 200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `inline; filename="${fname}.html"`, 'x-report-sha256': sha256, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" });
   });
 
-  // Customer acknowledgement of a report. The digest the customer saw must still match the current content,
-  // so an acknowledgement can never attach to figures that changed after they were reviewed.
-  const ReportAck = z.object({ from: z.iso.date(), to: z.iso.date(), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance'),
-    status: z.enum(['accepted', 'disputed']), note: z.string().max(2000).optional(), reportSha256: z.string().regex(/^[a-f0-9]{64}$/) });
-  app.post('/v1/energy/sites/:id/report/acknowledgements', async (c) => {
-    const p = requireAuth(c);
-    if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
-    const req = await body(c, ReportAck);
-    if (req.status === 'disputed' && !req.note?.trim()) throw new ApiError('unprocessable', 'say what is disputed');
-    const r = await buildReport(p, c.req.param('id'), req);
-    if (r.sha256 !== req.reportSha256) throw new ApiError('conflict', 'the report has changed since it was viewed; open it again before acknowledging');
-    const id = newId('rack');
-    const tenantId = r.s.tenant_id as string;
-    await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, async (q) => {
-      await q.query(`INSERT INTO report_acknowledgements (id,tenant_id,energy_site_id,kind,period_from,period_to,status,note,report_sha256,acknowledged_by,acknowledged_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [id, tenantId, r.s.id, req.kind, req.from, req.to, req.status, req.note ?? null, r.sha256, p.userId, deps.now().toISOString()]);
-      await audit(q, c, { tenantId, action: `energy.report.${req.status}`, category: 'energy', targetType: 'energy_site', targetId: r.s.id as string, detail: { kind: req.kind, from: req.from, to: req.to, sha256: r.sha256 } });
-    });
-    if (req.status === 'disputed') deps.alerts.alert(`energy.report_disputed.${id}`, `Customer disputed the ${req.kind} report for ${r.s.id} (${req.from} to ${req.to})`, { site: r.s.id as string, ack: id });
-    return c.json({ id, status: req.status, reportSha256: r.sha256 }, 201);
+  // C.9.6.2: acknowledgement of an uncontrolled preview is retired. Customers acknowledge or dispute a specific issued
+  // revision (POST /v1/energy/report-revisions/{id}/acknowledgements). Earlier acknowledgements stay readable below.
+  app.post('/v1/energy/sites/:id/report/acknowledgements', (c) => {
+    requireAuth(c);
+    return c.json({ error: { code: 'gone', message: 'Acknowledge a specific issued report revision instead: POST /v1/energy/report-revisions/{id}/acknowledgements.' } }, 410);
   });
   app.get('/v1/energy/sites/:id/report/acknowledgements', async (c) => {
     const p = requireAuth(c);
@@ -404,7 +397,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
       WHERE a.energy_site_id=$1 ORDER BY a.acknowledged_at DESC LIMIT 200`, [site.id]))).rows;
     const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
     return c.json({ data: rows.map((a) => ({ id: a.id, kind: a.kind, from: d(a.period_from), to: d(a.period_to), status: a.status, note: a.note ?? null,
-      reportSha256: a.report_sha256, acknowledgedByUserId: a.acknowledged_by, acknowledgedAt: iso(a.acknowledged_at) })) });
+      reportSha256: a.report_sha256, revisionId: (a.revision_id as string | null) ?? null, acknowledgedByUserId: a.acknowledged_by, acknowledgedAt: iso(a.acknowledged_at) })) });
   });
 
   // Customer acknowledgement of completed maintenance. Read access to the site's work orders is enough:

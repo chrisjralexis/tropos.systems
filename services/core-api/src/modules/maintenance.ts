@@ -3,17 +3,16 @@
 //   • technician assignment, restricted to people who may work orders at that site
 //   • alarm acknowledgement and "raise a work order from an alarm"
 //   • per-device service history (work orders, alarms, documents)
-//   • scheduled client reports → stored as documents (daily job)
+//   • scheduled client reports → draft revisions of controlled reports (daily job; never issued automatically)
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { createHash } from 'node:crypto';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, requireAuth, systemActor } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
-import { reportHtml, type ReportKind } from '../services/energy-report';
-import { buildReportInput } from './assets';
+import { type ReportKind } from '../services/energy-report';
+import { createReportDraft, periodSnapshot } from './energy-reports';
 import { notify } from './driver';
 
 type Row = Record<string, unknown>;
@@ -51,7 +50,11 @@ export async function generateMaintenance(deps: Deps): Promise<number> {
   return created;
 }
 
-/** Produce due scheduled client reports as stored documents. */
+/**
+ * Due scheduled client reports. C.9.6.2: a schedule only PREPARES a draft revision of a controlled report, with the
+ * person who created the schedule as preparer. It never approves, issues or sends anything: the draft goes through
+ * review by a different person and an explicit issue before a customer can see it.
+ */
 export async function runScheduledReports(deps: Deps): Promise<number> {
   const today = deps.now().toISOString().slice(0, 10);
   const due = (await deps.db.sys((q) => q.query<Row>(`SELECT * FROM report_schedules WHERE active AND next_run_on <= $1`, [today]))).rows;
@@ -60,20 +63,25 @@ export async function runScheduledReports(deps: Deps): Promise<number> {
     const months = r.cadence === 'annual' ? 12 : r.cadence === 'quarterly' ? 3 : 1;
     const to = new Date(`${today.slice(0, 8)}01T00:00:00Z`);
     const from = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() - months, 1));
-    const kind = (r.report_kind as ReportKind) ?? 'performance';
-    const built = await buildReportInput(deps, null, r.energy_site_id as string, from, to, true, kind);
-    const html = built ? reportHtml(built.input) : null;
-    if (!html) continue;
-    const bytes = new TextEncoder().encode(html);
-    const id = newId('doc');
-    const key = `${String(r.tenant_id).replace(/[^a-z0-9_]/g, '')}/${id}`;
-    await deps.objects.put(key, bytes, 'text/html');
     const next = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() + months, 1)).toISOString().slice(0, 10);
+    const kind = (r.report_kind as ReportKind) ?? 'performance';
+    const actor = systemActor(`reports-${today}`);
+    const preparer = (r.created_by as string | null) ?? null;
+    const preparerOk = preparer ? (await deps.db.sys((q) => q.query<Row>('SELECT 1 FROM users WHERE id=$1 AND disabled_at IS NULL', [preparer]))).rows.length > 0 : false;
+    const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND period_from=$3 AND period_to=$4`, [r.energy_site_id, kind, day(from), day(to)]))).rows[0];
+    if (!preparerOk || existing) {
+      await deps.db.sys(async (q) => {
+        await q.query(`UPDATE report_schedules SET next_run_on=$2 WHERE id=$1`, [r.id, next]);
+        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.skipped', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { kind, reason: existing ? 'report_exists' : 'no_active_preparer', reportId: existing?.id ?? null } });
+      });
+      continue;
+    }
+    let snapshot;
+    try { snapshot = await periodSnapshot(deps, r.energy_site_id as string, kind, from, to); } catch { continue; }
     await deps.db.sys(async (q) => {
-      await q.query(`INSERT INTO documents (id,tenant_id,owner_type,owner_id,kind,storage_ref,sha256,filename,content_type,size_bytes,uploaded_by,state,created_at) VALUES ($1,$2,'energy_site',$3,'client_report',$4,$5,$6,'text/html',$7,NULL,'stored',$8)`,
-        [id, r.tenant_id, r.energy_site_id, `${deps.objects.kind}://${key}`, createHash('sha256').update(bytes).digest('hex'), `${kind}-report-${r.energy_site_id}-${day(from)}.html`, bytes.length, deps.now().toISOString()]);
-      await q.query(`UPDATE report_schedules SET next_run_on=$2, last_document_id=$3 WHERE id=$1`, [r.id, next, id]);
-      await audit(q, systemActor(`reports-${today}`), { tenantId: r.tenant_id as string, action: 'report.scheduled.generated', category: 'energy', targetType: 'document', targetId: id, detail: { kind, cadence: r.cadence, delivery: 'download' } });
+      const rep = await createReportDraft(deps, q, { tenantId: r.tenant_id as string, siteId: r.energy_site_id as string, kind, from: day(from), to: day(to), userId: preparer!, snapshot });
+      await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, rep.id]);
+      await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.draft_created', category: 'energy', targetType: 'energy_report', targetId: rep.id, detail: { kind, cadence: r.cadence, reference: rep.reference, delivery: 'none' } });
     });
     made++;
   }

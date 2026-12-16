@@ -131,8 +131,11 @@ describe('§15.3 evidence eligibility', () => {
     // The scan passes: submission succeeds.
     await sys(`UPDATE documents SET state='stored', scan_status='clean' WHERE id=$1`, [pending]);
     expect((await post(`/v1/energy/commissioning/${d.json.id}/submit`, U.energyMgr, {})).status).toBe(200);
-    // Evidence deleted between submission and acceptance: acceptance refused, with the reason.
-    await sys(`UPDATE documents SET deleted_at=now() WHERE id=$1`, [pending]);
+    // C.9.6.2 (C962-03): evidence of a submitted record cannot be deleted at all; the database refuses it.
+    await expect(sys(`UPDATE documents SET deleted_at=now() WHERE id=$1`, [pending])).rejects.toThrow(/retained/);
+    expect((await post(`/v1/documents/${pending}/delete`, U.energyMgr, {})).status).toBe(409);
+    // Defence in depth: if a reviewed disposal procedure removes it anyway, acceptance is still refused, with the reason.
+    await h.deps.db.sys(async (q) => { await q.query(`SELECT set_config('tropos.evidence_disposal', $1, true)`, [pending]); await q.query(`UPDATE documents SET deleted_at=now() WHERE id=$1`, [pending]); });
     const acc = await post(`/v1/energy/commissioning/${d.json.id}/decision`, U.harbour, { decision: 'accepted', operationalAcceptanceDate: yesterday() });
     expect(acc.status).toBe(422);
     expect(acc.json.error.message).toMatch(/no longer eligible/);

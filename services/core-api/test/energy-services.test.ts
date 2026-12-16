@@ -200,14 +200,15 @@ describe('branded client report family', () => {
     expect((await h.req('GET', `/v1/energy/sites/${SITE}/report?kind=inspection`, { as: U.host })).status).toBe(404);
     expect((await h.req('GET', `/v1/energy/sites/${SITE}/report?kind=annual&from=2024-01-01&to=2026-11-01`, { as: U.energyMgr })).status).toBe(400);
   });
-  it('an annual inspection schedule prepares a stored document; delivery is download-only', async () => {
+  it('an annual maintenance schedule prepares a draft report; delivery is download-only', async () => {
     const s = await h.req('POST', '/v1/reports/schedules', { as: U.energyMgr, body: { energySiteId: SITE, cadence: 'annual', kind: 'maintenance' } });
     expect(s.status).toBe(201);
     expect(s.json).toMatchObject({ kind: 'maintenance', delivery: 'download' });
     const { runScheduledReports } = await import('../src/modules/maintenance');
     h.advance(12 * 86_400_000);
     expect(await runScheduledReports(h.deps)).toBeGreaterThan(0);
-    const docs = (await h.deps.db.sys((q) => q.query<any>(`SELECT filename FROM documents WHERE owner_id=$1 AND kind='client_report' ORDER BY created_at DESC`, [SITE]))).rows;
-    expect(docs.some((d: any) => d.filename.startsWith('maintenance-report-'))).toBe(true);
+    const reps = (await h.deps.db.sys((q) => q.query<any>(`SELECT r.kind, v.state FROM energy_reports r JOIN energy_report_revisions v ON v.report_id=r.id WHERE r.energy_site_id=$1`, [SITE]))).rows;
+    expect(reps).toContainEqual({ kind: 'maintenance', state: 'draft' });
+    expect((await h.deps.db.sys((q) => q.query<any>(`SELECT 1 FROM documents WHERE owner_id=$1 AND kind='client_report'`, [SITE]))).rows).toHaveLength(0);
   });
 });

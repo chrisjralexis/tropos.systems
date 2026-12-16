@@ -59,6 +59,7 @@ export const U = {
   host: 'host@example.invalid',
   ministry: 'ministry@example.invalid',
   energyMgr: 'energy.manager@example.invalid',
+  reviewer: 'engineering.reviewer@example.invalid',
   harbour: 'facilities@example.invalid',
   tech: 'technician@example.invalid',
   admin: 'admin@example.invalid',
