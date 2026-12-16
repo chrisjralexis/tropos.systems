@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 116. **Migrations:** 61.
+**Tables:** 116. **Migrations:** 62.
 
 ## Contents
 
@@ -1247,7 +1247,7 @@ Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_co
 
 C.9.4.4: commissioning checklist and operational acceptance (preparer and acceptor differ); never deleted.
 
-Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL) · Triggers: energy_commissioning_records_guard → energy_commissioning_records_guard()
+Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL) · Triggers: energy_commissioning_acceptance_results → energy_commissioning_acceptance_results(), energy_commissioning_records_guard → energy_commissioning_records_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1353,13 +1353,13 @@ Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning
 
 **Keys:** FK FOREIGN KEY (attested_by) REFERENCES users(id); FK FOREIGN KEY (confirmed_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (evidence_document_id) REFERENCES documents(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index energy_legacy_commissioning_one_live (partial: (status = ANY (ARRAY['pending'::text, 'confirmed'::text])))
 
-**Checks:** (((decision_note IS NULL) OR (length(decision_note) <= 2000))); ((evidence_level = ANY (ARRAY['records_on_file'::text, 'incomplete'::text]))); ((id ~ '^elc_[A-Za-z0-9_-]+$'::text)); (((length(statement) >= 20) AND (length(statement) <= 2000))); ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text]))); ((((status = 'pending'::text) = (confirmed_at IS NULL)) AND ((status = 'pending'::text) OR single_person_pre_0060 OR (confirmed_by IS NOT NULL)))); (((evidence_level <> 'records_on_file'::text) OR (evidence_document_id IS NOT NULL))); (((confirmed_by IS NULL) OR (confirmed_by <> attested_by)))
+**Checks:** (((decision_note IS NULL) OR (length(decision_note) <= 2000))); ((evidence_level = ANY (ARRAY['records_on_file'::text, 'incomplete'::text]))); ((id ~ '^elc_[A-Za-z0-9_-]+$'::text)); (((length(statement) >= 20) AND (length(statement) <= 2000))); ((status = ANY (ARRAY['pending'::text, 'confirmed'::text, 'rejected'::text]))); ((((status = 'pending'::text) AND (confirmed_by IS NULL) AND (confirmed_at IS NULL) AND (NOT single_person_pre_0060)) OR ((status = 'confirmed'::text) AND single_person_pre_0060 AND (confirmed_by IS NULL) AND (confirmed_at IS NULL)) OR ((status = ANY (ARRAY['confirmed'::text, 'rejected'::text])) AND (NOT single_person_pre_0060) AND (confirmed_by IS NOT NULL) AND (confirmed_at IS NOT NULL)))); (((evidence_level <> 'records_on_file'::text) OR (evidence_document_id IS NOT NULL))); (((confirmed_by IS NULL) OR (confirmed_by <> attested_by)))
 
 ### energy_sites
 
 Solar / storage facilities: dc_kwp, ac_kw, time zone, reference yield and tariffs (minor units per kWh). lifecycle planned = no telemetry expected.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: energy_sites_commissioning_guard → energy_sites_commissioning_guard()
+Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1386,6 +1386,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: energy_site
 | `location_precision` | text |  | `'surveyed'::text` |  |
 | `target_commissioning_on` | date | yes |  | C.9.5 F1: planned commissioning target; never makes a facility operating. |
 | `commissioning_basis` | text | yes |  |  |
+| `registered_as_planned` | boolean |  | `false` | C.9.6.1 C961-02: the facility was registered in Tropos as planned (a target date was ever recorded); permanent. |
 
 **Keys:** FK FOREIGN KEY (portfolio_id) REFERENCES portfolios(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 

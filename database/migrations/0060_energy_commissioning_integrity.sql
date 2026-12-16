@@ -79,7 +79,12 @@ ALTER TABLE energy_legacy_commissioning
 UPDATE energy_legacy_commissioning SET status = 'confirmed', single_person_pre_0060 = true;
 ALTER TABLE energy_legacy_commissioning
   ADD CONSTRAINT energy_legacy_two_person CHECK (confirmed_by IS NULL OR confirmed_by <> attested_by),
-  ADD CONSTRAINT energy_legacy_decided CHECK ((status = 'pending') = (confirmed_at IS NULL) AND (status = 'pending' OR single_person_pre_0060 OR confirmed_by IS NOT NULL)),
+  -- C.9.6.1 (C961-01): attestations recorded under 0059 are kept as confirmed single-person records with NO confirmer
+  -- and NO confirmation time (none exists; inventing one would falsify history). Every later decision has both.
+  ADD CONSTRAINT energy_legacy_decided CHECK (
+    (status = 'pending' AND confirmed_by IS NULL AND confirmed_at IS NULL AND NOT single_person_pre_0060)
+    OR (status = 'confirmed' AND single_person_pre_0060 AND confirmed_by IS NULL AND confirmed_at IS NULL)
+    OR (status IN ('confirmed', 'rejected') AND NOT single_person_pre_0060 AND confirmed_by IS NOT NULL AND confirmed_at IS NOT NULL)),
   ADD CONSTRAINT energy_legacy_records_have_evidence CHECK (evidence_level <> 'records_on_file' OR evidence_document_id IS NOT NULL);
 ALTER TABLE energy_legacy_commissioning DROP CONSTRAINT energy_legacy_commissioning_energy_site_id_key;
 CREATE UNIQUE INDEX energy_legacy_commissioning_one_live ON energy_legacy_commissioning (energy_site_id) WHERE status IN ('pending', 'confirmed');

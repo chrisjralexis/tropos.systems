@@ -67,10 +67,10 @@ const guarded = async <T>(fn: () => Promise<T>): Promise<T> => {
     throw e;
   }
 };
-const lockSite = async (q: Q, id: string) => (await q.query<Row>('SELECT id, tenant_id, created_at, commissioned_on::text AS commissioned_on, commissioning_basis, target_commissioning_on::text AS target_commissioning_on FROM energy_sites WHERE id=$1 FOR UPDATE', [id])).rows[0]!;
+const lockSite = async (q: Q, id: string) => (await q.query<Row>('SELECT id, tenant_id, created_at, commissioned_on::text AS commissioned_on, commissioning_basis, target_commissioning_on::text AS target_commissioning_on, registered_as_planned FROM energy_sites WHERE id=$1 FOR UPDATE', [id])).rows[0]!;
 const evidenceRefs = (items: { evidenceDocumentId?: string | null }[]) => [...new Set(items.map((i) => i.evidenceDocumentId).filter(Boolean) as string[])];
 // final=false (draft): awaiting scan is allowed; final=true (submit/accept): stored and clean (or unscanned dev profile).
-const evidenceProblems = async (q: Q, tenantId: string, siteId: string, refs: string[], final: boolean) => {
+const evidenceProblems = async (q: Q, tenantId: string, siteId: string, refs: string[], final: boolean, allowUnscanned = false) => {
   if (!refs.length) return [];
   const docs = (await q.query<Row>('SELECT id, tenant_id, owner_type, owner_id, state, scan_status, deleted_at FROM documents WHERE id = ANY($1)', [refs])).rows;
   const out: string[] = [];
@@ -80,6 +80,7 @@ const evidenceProblems = async (q: Q, tenantId: string, siteId: string, refs: st
     else if (d.deleted_at) out.push(`${ref} was deleted`);
     else if (d.state === 'rejected' || d.scan_status === 'infected') out.push(`${ref} was rejected by the malware scan`);
     else if (final && d.state !== 'stored') out.push(`${ref} is not available yet (${d.state}, scan ${d.scan_status})`);
+    else if (final && d.scan_status === 'not_scanned' && !allowUnscanned) out.push(`${ref} was never malware-scanned; only scanned documents can be final evidence here`);
     else if (final && !['clean', 'not_scanned'].includes(d.scan_status as string)) out.push(`${ref} has not passed the malware scan (${d.scan_status})`);
   }
   return out;
@@ -96,6 +97,11 @@ const correctionDto = (k: Row) => ({
 });
 
 export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
+  // C.9.6.1 (C961-03): documents that were never scanned count as final evidence only in a development or test
+  // profile that runs without a scanner. The database enforces the same rule; this transaction-local setting is the
+  // only way to relax it, and staging and production never set it.
+  const allowUnscanned = ['development', 'test'].includes(deps.cfg.TROPOS_ENV) && deps.scanner.kind === 'none';
+  const evidenceMode = async (q: Q) => { if (allowUnscanned) await q.query(`SELECT set_config('tropos.allow_unscanned_evidence', 'on', true)`); };
   const ctx = (tenantId: string, p: Principal) => ({ tenantIds: [tenantId], userId: p.userId });
   const siteOf = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, commissioned_on::text AS commissioned_on, target_commissioning_on::text AS target_commissioning_on, commissioning_basis FROM energy_sites WHERE id=$1', [id]))).rows[0];
   const canDecide = (p: Principal, s: Row) => p.memberships.some((m) => m.tenantId === s.tenant_id && ACCEPTOR_ROLES.has(m.role));
@@ -142,7 +148,7 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     const out = await guarded(() => deps.db.tx(ctx(s.tenant_id as string, p), async (q) => {
       const cur = await lockSite(q, s.id as string);
       if (cur.commissioned_on) throw new ApiError('conflict', 'this facility already has a commissioning date; it is never moved');
-      if (cur.target_commissioning_on) throw new ApiError('conflict', 'this facility was registered as planned (it has a target date); a new installation is commissioned through a commissioning record');
+      if (cur.target_commissioning_on || cur.registered_as_planned) throw new ApiError('conflict', 'this facility was registered as planned (it has a target date); a new installation is commissioned through a commissioning record');
       const registered = new Date(cur.created_at as string).toISOString().slice(0, 10);
       if (req.inServiceOn >= registered) throw new ApiError('unprocessable', `the in-service date must precede the facility's registration in Tropos (${registered}); later installations use a commissioning record`);
       if ((await q.query<Row>(`SELECT 1 FROM energy_commissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted','accepted')`, [s.id])).rows[0]) {
@@ -152,7 +158,7 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
         throw new ApiError('conflict', 'a legacy attestation for this facility is already pending or confirmed');
       }
       if (req.evidenceDocumentId) {
-        const bad = await evidenceProblems(q, s.tenant_id as string, s.id as string, [req.evidenceDocumentId], true);
+        const bad = await evidenceProblems(q, s.tenant_id as string, s.id as string, [req.evidenceDocumentId], true, allowUnscanned);
         if (bad.length) throw new ApiError('unprocessable', `evidence: ${bad.join('; ')}`);
       }
       const id = newId('elc');
@@ -179,14 +185,17 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     if (d.decision === 'rejected' && (!d.note || d.note.length < 5)) throw new ApiError('bad_request', 'a rejection needs the reason (note)');
     const out = await guarded(() => deps.db.tx(ctx(l0.tenant_id as string, p), async (q) => {
       const site = await lockSite(q, l0.energy_site_id as string);
+      await evidenceMode(q);
       const l = (await q.query<Row>(`SELECT ${LEGACY_COLS} FROM energy_legacy_commissioning WHERE id=$1 FOR UPDATE`, [l0.id])).rows[0]!;
       if (l.status !== 'pending') throw new ApiError('conflict', `this attestation is ${l.status}; only a pending attestation can be decided`);
       if (l.attested_by === p.userId) throw new ApiError('forbidden', 'the person who attested cannot confirm or reject their own attestation');
       const at = deps.now().toISOString();
       if (d.decision === 'confirmed') {
         if (site.commissioned_on) throw new ApiError('conflict', 'this facility already has a commissioning date; it is never moved');
+        // C961-02: eligibility is re-checked at confirmation, not only when the attestation was filed.
+        if (site.registered_as_planned || site.target_commissioning_on) throw new ApiError('conflict', 'this facility has since been recorded as a planned installation; the attestation can only be rejected');
         if (l.evidence_document_id) {
-          const bad = await evidenceProblems(q, l0.tenant_id as string, l0.energy_site_id as string, [l.evidence_document_id as string], true);
+          const bad = await evidenceProblems(q, l0.tenant_id as string, l0.energy_site_id as string, [l.evidence_document_id as string], true, allowUnscanned);
           if (bad.length) throw new ApiError('unprocessable', `evidence: ${bad.join('; ')}`);
         }
       }
@@ -300,12 +309,13 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     if (r0.prepared_by !== p.userId) throw new ApiError('forbidden', 'only the person preparing the record can submit it');
     await guarded(() => deps.db.tx(ctx(r0.tenant_id as string, p), async (q) => {
       await lockSite(q, r0.energy_site_id as string);
+      await evidenceMode(q);
       const r = await lockOpen(q, r0.id as string);
       if (r.status !== 'draft') throw new ApiError('conflict', `this record is ${r.status}; only a draft can be submitted`);
       const items = merged(r.checklist);
       const untested = items.filter((i) => i.result === 'not_tested').map((i) => i.key);
       if (untested.length) throw new ApiError('unprocessable', `every item needs a result before submission (pass, fail or not applicable): ${untested.join(', ')}`);
-      const bad = await evidenceProblems(q, r.tenant_id as string, r.energy_site_id as string, evidenceRefs(items), true);
+      const bad = await evidenceProblems(q, r.tenant_id as string, r.energy_site_id as string, evidenceRefs(items), true, allowUnscanned);
       if (bad.length) throw new ApiError('unprocessable', `evidence is not ready for submission: ${bad.join('; ')}`);
       await q.query(`UPDATE energy_commissioning_records SET status='submitted', submitted_at=$2 WHERE id=$1`, [r.id, deps.now().toISOString()]);
       await audit(q, c, { tenantId: r.tenant_id as string, action: 'energy.commissioning.submitted', category: 'energy', targetType: 'energy_site', targetId: r.energy_site_id as string, detail: { recordId: r.id } });
@@ -326,6 +336,7 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     } else if (!d.note || d.note.trim().length < 5) throw new ApiError('bad_request', 'a rejection needs the reason (note)');
     const out = await guarded(() => deps.db.tx(ctx(r.tenant_id as string, p), async (q) => {
       const site = await lockSite(q, r.energy_site_id as string);
+      await evidenceMode(q);
       const locked = await lockOpen(q, r.id as string);
       if (locked.status !== 'submitted') throw new ApiError('conflict', `this record is ${locked.status}; only a submitted record can be decided`);
       if (d.decision === 'accepted') {
@@ -333,7 +344,7 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
         if (items.some((i) => i.result === 'fail' || i.result === 'not_tested')) {
           throw new ApiError('unprocessable', 'a record with a failed or untested item cannot be accepted; reject it with the corrective action needed');
         }
-        const bad = await evidenceProblems(q, r.tenant_id as string, r.energy_site_id as string, evidenceRefs(items), true);
+        const bad = await evidenceProblems(q, r.tenant_id as string, r.energy_site_id as string, evidenceRefs(items), true, allowUnscanned);
         if (bad.length) throw new ApiError('unprocessable', `evidence changed after submission and is no longer eligible: ${bad.join('; ')}. Reject the record so it can be corrected.`);
       }
       await q.query(`UPDATE energy_commissioning_records SET status=$2, decided_by=$3, decided_at=$4, decision_note=$5, operational_acceptance_date=$6 WHERE id=$1`,
