@@ -170,6 +170,28 @@ launcher sequencing, and a comprehensive design-system inventory.
 measured across every screen. Critical paths unchanged: private staging about 12–21 engineer-days after the owner gates;
 first Energy pilot about 15–30, now with OA-C961-01 and OA-C961-03 as owner inputs.
 
+## C.9.6.2 and C.9.6.3 changes and totals
+
+Closed: **B31** (report review states, two-person approval, issue, supersede, withdraw, acknowledgement), **B32**
+(commissioning acceptance summary report), **B34** (portfolio maintenance and due-date view, without SLA claims),
+C962-01..10 and C963-01..12 ([report](c9.6.3-report.md)). **B33** partly advanced: Transition executive dashboard
+reading order done; Operations enterprise and fleet dashboards still unchanged.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B27 | Design System 2.0 on remaining screens | Unchanged (new screens use DS 2.0) | 15–25 |
+| B33 | Operations enterprise and fleet dashboards | Partial (Transition done) | 3–5 |
+| B35 | Orphan deletion on S3 | Refused until OA-C961-02 | 0.5 after verification |
+| B36 | Report approval matrix by report kind and reviewer qualification, once REAP defines it (OA-C963-01) | Not built (any `reports.approve` holder other than the preparer can approve) | 1–2 |
+| B37 | Contractual response and resolution targets on work orders, once REAP defines an SLA (OA-C963-03) | Not built (by design) | 2–3 |
+| B38 | Retention schedule enforcement and disposal tooling for the approved procedure (OA-C963-02) | Not built (disposal is a reviewed database change) | 1–2 |
+| A22 | ClamAV image | **Deployment blocker retained**; candidate digest with 0 HIGH identified, rehearsal pending | 0.5 |
+| A20, A21 | Manual accessibility review; physical-device Driver testing | Not done | unchanged |
+
+**Totals after C.9.6.3.** Group A about 22–41 (unchanged). Group B about 35–58 (B31, B32, B34 closed; B36–B38 added,
+all waiting on owner policy). Critical paths unchanged: private staging about 12–21 engineer-days after the Gate 2
+decisions; first Energy pilot about 15–30 after Gates 2–3, now also needing OA-C963-01 and OA-C963-02.
+
 ## D · Technical debt (known)
 
 | Item | Note |

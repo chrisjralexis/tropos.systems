@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9.6.1, 16 December 2026 ([report](qa/c9.6.1-report.md)). Earlier: [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
+**Last updated:** Phase C.9.6.3, 16 December 2026 ([report](qa/c9.6.3-report.md), which also closes C.9.6.2). Earlier: [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
 **Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
@@ -13,12 +13,31 @@
 |---|---|---|---|
 | **Tropos Core** (API, PostgreSQL with RLS) | Tenancy and RLS; **database TLS required in staging and production (C.9.0)**; **resolved deployment configuration validated in CI (C.9.0)**; invitations (organisations and Transition) with renewal; roles; audit; entitlements; jobs with retry and failure view; **transactional message outbox** (encrypted invitation links, retries, rate limits, admin view); server-side OIDC sign-in through the web servers, tested in a browser with a mock IdP; backup and restore verified; container images; OpenAPI contract and privileged-path inventory enforced by tests | Development sign-in in the demo. A production identity provider is not selected. **C.9.4:** document uploads are idempotent (Idempotency-Key). E-mail provider **off**: an **SMTP reference adapter (C.9.0)** exists, tested against a fake server only | A chosen e-mail provider, bounce webhook (doc 77) |
 | **Tropos Operations** | **First tariff of a site published from the UI (C.9.0)**; platform AI controls (budgets, removal, usage resolution); invitation acceptance in the browser (C.7.5); messages panel for platform administrators; charging network, sessions, tariffs, disputes and refunds (simulated payments); support cases with assignment, history, resolution and stale-update protection; charger maintenance from alarm to closed work order; fleet (vehicles, CSV import, assignments, readiness); organisation onboarding, subscriptions, users and roles; platform console (approvals, incidents, jobs); reporting consent; Getting started checklist | Chargers (simulator; CSMS frames ingested); payments (sandbox). **C.9.4:** saved, versioned advisory fleet plans with accept/reject and audit (advice only) | Host revenue-share onboarding |
-| **Tropos Energy** | Monitoring, analytics with **hand-verified KPIs and honest provenance (C.9.0)**, **Energy Copilot card (C.9.0, demo model)**, reports with sign-off, work orders with an enforced lifecycle, inspections, documents, **reporting consent for Energy-only customers (C.7.4)**, accessibility at all swept widths | Vendor connectors built read-only and off (Huawei; SolarEdge, Victron, Fronius simulated). **C.9.4:** commissioning checklist and two-person operational acceptance | Weather-adjusted performance; live connector verification (pilot P1, [91](91-pilot-packages.md)); Solis, Sungrow, Growatt, Sigenergy planned |
+| **Tropos Energy** | **C.9.6.3:** controlled report lifecycle with two-person approval and customer acknowledgement; portfolio maintenance and due-date view. Monitoring, analytics with **hand-verified KPIs and honest provenance (C.9.0)**, **Energy Copilot card (C.9.0, demo model)**, reports with sign-off, work orders with an enforced lifecycle, inspections, documents, **reporting consent for Energy-only customers (C.7.4)**, accessibility at all swept widths | Vendor connectors built read-only and off (Huawei; SolarEdge, Victron, Fronius simulated). **C.9.4:** commissioning checklist and two-person operational acceptance | Weather-adjusted performance; live connector verification (pilot P1, [91](91-pilot-packages.md)); Solis, Sungrow, Growatt, Sigenergy planned |
 | **Tropos Driver** (Expo; web build tested) | Charging journeys, wallet, map, garage, notifications, interruption messaging; **C.9.4:** charging summary with honest provenance (SIMULATED, missing readings and unpriced sessions shown), manual home-charging log | Payments, OEM telematics | Native device testing and store builds; referrals; car-derived analytics; connected home chargers |
 | **Tropos Transition** | Submissions with validation; review, approval and publication by different people; MRV indicators with a verification matrix; NDC tracker; regional comparison; jurisdiction onboarding; institutional invitations **with an identity provider for brand-new users, renewal and e-mail (C.7.2–C.7.3)**; commercial contributions (disabled by default) | Synthetic demonstration jurisdictions only. **C.9.4:** fiscal-year conventions (calendar default, publisher-recorded) and electricity-system lifecycle | Network losses and demand indicators; an institution's approved methodology |
 | **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9.6.3 (and C.9.6.2) in one paragraph
+
+* **Controlled engineering reports (migrations 0064, 0065):** draft → review → approval by a *different* person →
+  issue → supersede or withdraw, enforced in the API and the database. Approval is bound to the exact renderings the
+  reviewer previewed; customers accept or dispute only the stored document they opened; restricted viewers never see
+  financial values or full digests; schedules create drafts only and pause if their preparer loses authority; snapshots
+  are consistent; commissioning acceptance summaries are a controlled report kind; evidence relied on by an accepted
+  record cannot be deleted or altered, and a reviewed disposal is logged permanently. Approval in software is not
+  professional sign-off (OA-C963-01).
+* **Product:** Energy portfolio **Maintenance and due-date performance** workspace (overdue, due soon, attention queue,
+  filters; no SLA claimed, OA-C963-03); site overview answers "in service" and "generating now" separately; Operations
+  labels synthetic figures SIMULATED; Transition executive dashboard reading order; controlled report samples; validated
+  gallery (166 screens at `a7cf93e`).
+* **Assurance:** storage deletes need 90 s of lease left and recovery waits 2 min after a lapse; populated 0063 → 0065
+  upgrade and backup drill verified on PostgreSQL 16; bundle sizes within budget (Energy +5.8 %).
+* **Not done:** ClamAV image still a deployment blocker (a 0-HIGH candidate digest is identified but not rehearsed,
+  OA-42); S3 deletion refused (OA-C961-02); retention periods, approval matrix and SLA await the owner (OA-C963-01..03);
+  no physical-device or manual accessibility testing; capability percentages unchanged.
 
 ## C.9.6.1 in one paragraph
 

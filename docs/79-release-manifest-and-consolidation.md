@@ -263,3 +263,18 @@ Each step needs REAP's explicit approval. **None has been taken.**
 * **Migrations:** 0054–0058 are additive; each declares `min_app_schema = 0053`, so the 1.0.0-rc.1 image (C.9.3) stays
   compatible for rollback.
 
+
+## 15. C.9.6.2 and C.9.6.3 changes to the release candidate
+
+* **Schema:** migrations now run 0001–0065. 0064 (report lifecycle, commissioning evidence) is additive. **0065 is
+  recorded as `breaking` in `schema_compat`**: approval must now carry the reviewed rendering digest and acknowledgement
+  the stored artifact digest, which an older build does not send. An older image therefore reports not ready
+  (`/readyz` fails closed) against a 0065 database, and rolling back below 0065 needs the backup-restore path
+  ([42](42-deployment.md)). A populated 0063 → 0065 upgrade is tested on PGlite and PostgreSQL 16.
+* **API:** 316 operations in `docs/api/openapi.yaml` (report lifecycle, schedules and resume, portfolio maintenance);
+  the contract test enforces coverage.
+* **Headers:** report previews and documents return `x-report-state`, `x-report-stored` and
+  `x-report-material-sha256`; the web servers forward them and CORS exposes them. A proxy in staging must not strip them.
+* **Third-party image:** a ClamAV candidate digest with 0 HIGH/CRITICAL findings is identified; it replaces the pinned
+  digest only after the malware-scan rehearsal passes (OA-42).
+* **Not done:** no merge, tag, image publication or deployment. The release sequence in §12 is unchanged.
