@@ -82,6 +82,8 @@ export async function seed(db: Db, opts: SeedOptions = {}) {
       ['wo_1', 'ten_harbour', 'esite_harbour_cold', 'alm_1', 'corrective', 'Investigate SG50CX over-voltage trips; check utility voltage logs', 'done', 'usr_tech', ago(9).slice(0, 10), 'usr_energymgr'],
       ['wo_2', 'ten_coral', 'esite_coral_resort', 'alm_3', 'thermal_drone', 'Thermal drone inspection — array block B (string 4)', 'scheduled', null, ago(-5).slice(0, 10), 'usr_energymgr'],
       ['wo_3', 'ten_harbour', 'esite_harbour_cold', null, 'preventive', 'Quarterly module cleaning and torque check', 'open', 'usr_tech', ago(-14).slice(0, 10), 'usr_energymgr'],
+      // C.9.6.3 (B34): a SYNTHETIC overdue corrective job, so the maintenance attention queue has something to show.
+      ['wo_4', 'ten_reap', 'esite_res_morne', 'alm_2', 'corrective', 'Restore monitoring gateway; confirm data backfill (synthetic)', 'in_progress', null, ago(2).slice(0, 10), 'usr_energymgr'],
     ]);
 
     // ── Charging network ────────────────────────────────────────────────

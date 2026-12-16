@@ -121,6 +121,10 @@
       "count": 29,
       "pattern": "platform metadata (counts/states) and approvals/grants/incidents/security tables (revoked from app role); requirePlatform() or org-admin of the tenant C.7.3: transactional message list (recipients redacted; no bodies, links or secrets returned) and cancel (queued only; erases the secret), platform administrators only. C.9.1: user re-activation (platform administrators; reason required; row locked; audited; security event)."
     },
+    "src/modules/portfolio-maintenance.ts": {
+      "count": 1,
+      "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed()"
+    },
     "src/modules/privacy.ts": {
       "count": 12,
       "pattern": "the caller's own data (export, preferences, erasure request); privacy governance for platform admins"

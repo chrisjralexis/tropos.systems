@@ -267,6 +267,60 @@ test('controlled report via the production server: prepared, approved by a secon
   await expect(reports.getByText(/Disputed \(rev 1\)/)).toBeVisible();
 });
 
+test('Journey D (C.9.6.3 B34): portfolio maintenance → overdue work → facility → closure → maintenance report draft', async ({ page }) => {
+  await signIn(page, 'REAP asset manager');
+  await page.getByRole('navigation', { name: 'Portfolio views' }).getByRole('link', { name: 'Maintenance' }).click();
+  await expect(page.getByRole('heading', { name: 'Maintenance', level: 1 })).toBeVisible();
+  await expect(page.getByText(/not contractual service levels/)).toBeVisible();
+  const attention = page.getByRole('table', { name: 'Facilities needing attention' });
+  const row = attention.getByRole('row').filter({ hasText: /overdue/ }).first();
+  await expect(row).toBeVisible();
+  // Filters are kept in the address, so Back and reload return to the same list.
+  await page.getByRole('combobox', { name: 'Due' }).selectOption('overdue');
+  await expect(page).toHaveURL(/#\/maintenance\?due=overdue/);
+  const work = page.getByRole('table', { name: 'Work orders' });
+  await expect(work.getByText('Overdue').first()).toBeVisible();
+  const title = 'Restore monitoring gateway; confirm data backfill (synthetic)';
+  await work.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: /^Alarms & maintenance/ })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('button', { name: 'Close with findings' }).first().click();
+  await page.getByLabel(/Findings for/).fill('Gateway power supply replaced; backfill confirmed for the outage window (synthetic).');
+  await page.getByRole('button', { name: 'Close work order' }).click();
+  await expect(page.getByText(/Findings: Gateway power supply replaced/)).toBeVisible();
+  // Back in maintenance, the closed job is no longer overdue.
+  await page.goto('http://127.0.0.1:5174/#/maintenance?due=overdue');
+  await expect(page.getByRole('table', { name: 'Work orders' }).getByRole('link', { name: title })).toHaveCount(0);
+  // A customer-facing maintenance report is a controlled draft for review, never sent.
+  await page.goto('http://127.0.0.1:5174/#/site/esite_res_morne/reports');
+  const reports = page.getByRole('region', { name: 'Engineering reports' });
+  await reports.getByRole('button', { name: 'Prepare a report' }).click();
+  await page.getByRole('combobox', { name: 'Report' }).selectOption('maintenance');
+  await reports.getByRole('button', { name: 'Prepare draft' }).click();
+  await expect(page.getByRole('region', { name: /TRP-OM-/ }).getByText(/Draft · Rev 1/)).toBeVisible();
+});
+
+test('the portfolio maintenance view is limited to the customer\'s own facility', async ({ page }) => {
+  await page.goto('http://127.0.0.1:5174/?as=facilities%40example.invalid#/maintenance');
+  await expect(page.getByRole('heading', { name: 'Maintenance', level: 1 })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Work orders' })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/Coral Cove|Morne/);
+});
+
+test('maintenance and reports workspaces: no serious accessibility violations and no horizontal scroll at phone and tablet widths', async ({ page }) => {
+  await signIn(page, 'REAP asset manager');
+  for (const [w, hgt] of [[390, 844], [768, 1024]] as const) {
+    await page.setViewportSize({ width: w, height: hgt });
+    for (const hash of ['#/maintenance', '#/site/esite_harbour_cold/reports']) {
+      await page.goto(`http://127.0.0.1:5174/${hash}`);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${w} ${hash}`).toBe(true);
+      const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${w} ${hash}: ${v.id}`)).toEqual([]);
+    }
+  }
+});
+
 test('site sections: deep links, Back, tablet width, and the planned facility shows no telemetry on any tab', async ({ page }) => {
   await signIn(page, 'REAP asset manager');
   await page.getByRole('table').getByRole('link', { name: /Coral Cove/ }).click();

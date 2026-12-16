@@ -110,7 +110,7 @@ export function Template({ v }: { v: V }) {
           {v.isPortfolio ? (
             <>
               <h1 style={{ "margin": "24px 0 4px", "font": "600 24px Archivo,sans-serif", "letterSpacing": "-.01em" }}>
-                Portfolio
+                {v.portfolioTitle ?? 'Portfolio'}
               </h1>
               <p style={{ "margin": "0 0 4px", "font": "400 14px Archivo,sans-serif", "color": "#54576A" }}>
                 {v.portfolioSub}

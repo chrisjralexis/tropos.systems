@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 315.
+**Operations:** 316.
 
 ## System and identity (20)
 
@@ -183,7 +183,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/vehicles` | The caller registers their own vehicle (personal, no telematics). Fleet vehicles are created in Operations |  | 201 400 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 | POST | `/v1/vehicles/{id}/archive` | Remove one of the caller's own vehicles (archived; receipts keep it). Refused while charging or while its data sharing is active |  | 200 404 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 
-## Energy, assets and maintenance (70)
+## Energy, assets and maintenance (71)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -207,6 +207,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/energy/devices/{id}/update` | Update device status, warranty, model or adapter |  | 200 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/kpi-methods` | Energy KPI methodology registry (unit, formula, period, provenance) and versioned emission factors |  | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | POST | `/v1/energy/legacy-commissioning/{id}/decision` | C.9.6 §15.2: confirm or reject (note required) a pending legacy attestation. A different acceptor than the attester (also enforced by the database). Confirmation re-checks the evidence (C.9.6.1: only malware-scanned documents outside development/test) and the facility's eligibility (C961-02: refused once the facility has been recorded as planned; such an attestation can only be rejected), then sets the commissioning date with basis legacy_attested; it never moves an existing date. Facility row locked first. Audited. Others 404. |  | 200 400 401 403 404 409 422 | [energy-commissioning.ts](../../../services/core-api/src/modules/energy-commissioning.ts) |
+| GET | `/v1/energy/maintenance/portfolio` | Portfolio maintenance and due-date performance (workorders.read on each facility): attention queue, indicators from recorded states, due dates and times only (operational due dates, not contractual service levels), recurring corrective work, and work orders with server-side filters (tenantId, portfolio, siteId, kind, state, due, assignee, severity, completedFrom/To), sort and pagination |  | 200 400 403 | [portfolio-maintenance.ts](../../../services/core-api/src/modules/portfolio-maintenance.ts) |
 | POST | `/v1/energy/report-revisions/{id}/acknowledgements` | Customer (reports.acknowledge) accepts or disputes the current issued revision, naming the stored document opened (format and artifactSha256 from x-report-artifact-sha256; C963-07); one decision per person; a dispute needs a note and alerts REAP. Not an engineering approval |  | 201 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/comments` | Add a review comment (3–4000 characters) before issue |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/decision` | Review decision (reports.approve) by a person other than the preparer: approved with reviewedSha256 (the x-report-material-sha256 of the rendering opened; C963-04), or changes_requested with a note |  | 200 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
