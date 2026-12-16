@@ -118,3 +118,16 @@ export async function confirmLegacyForTest(h: Awaited<ReturnType<typeof harness>
     await q.query(`UPDATE energy_sites SET commissioned_on=$2, commissioning_basis='legacy_attested' WHERE id=$1`, [siteId, l.d]);
   });
 }
+
+/** C.9.6.3: approve a report revision as a reviewer does: open it, then approve the rendering opened (C963-04). */
+export async function approveReport(h: Awaited<ReturnType<typeof harness>>, revisionId: string, as: string, extra: Record<string, unknown> = {}) {
+  const doc = await h.req('GET', `/v1/energy/report-revisions/${revisionId}/document`, { as });
+  const reviewedSha256 = doc.headers.get('x-report-material-sha256') ?? undefined;
+  return h.req('POST', `/v1/energy/report-revisions/${revisionId}/decision`, { as, body: { decision: 'approved', ...(reviewedSha256 ? { reviewedSha256 } : {}), ...extra } });
+}
+/** C.9.6.3: acknowledge as a customer does: open the issued document, then accept or dispute that document (C963-07). */
+export async function ackReport(h: Awaited<ReturnType<typeof harness>>, revisionId: string, as: string, status: 'accepted' | 'disputed', note?: string, format: 'html' | 'csv' = 'html') {
+  const doc = await h.req('GET', `/v1/energy/report-revisions/${revisionId}/document?format=${format}`, { as });
+  const artifactSha256 = doc.headers.get('x-report-artifact-sha256') ?? 'f'.repeat(64);
+  return h.req('POST', `/v1/energy/report-revisions/${revisionId}/acknowledgements`, { as, body: { status, ...(note !== undefined ? { note } : {}), format, artifactSha256 } });
+}

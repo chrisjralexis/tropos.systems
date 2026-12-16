@@ -3,7 +3,7 @@
 // applied correction. Each finding is first reproduced against the C.9.6.1 behaviour in its comment, then pinned.
 // Synthetic facilities and people only; no IEC compliance, certificate or statutory approval is ever claimed.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { harness, U } from './helpers';
+import { ackReport, approveReport, harness, U } from './helpers';
 import { COMMISSIONING_ITEMS } from '../src/modules/energy-commissioning';
 import { commissioningReportHtml, type CommissioningReportInput } from '../src/services/commissioning-report';
 
@@ -154,8 +154,8 @@ describe('B32 · commissioning acceptance summary through the controlled lifecyc
     expect((await post(`/v1/energy/sites/${s}/reports`, U.energyMgr, { kind: 'commissioning', commissioningRecordId: rec })).status).toBe(409);
     const rv = d.json.revisionId;
     expect((await post(`/v1/energy/report-revisions/${rv}/submit`, U.energyMgr)).status).toBe(200);
-    expect((await post(`/v1/energy/report-revisions/${rv}/decision`, U.energyMgr, { decision: 'approved' })).status).toBe(403);
-    expect((await post(`/v1/energy/report-revisions/${rv}/decision`, U.reviewer, { decision: 'approved' })).status).toBe(200);
+    expect((await approveReport(h, rv, U.energyMgr)).status).toBe(403);
+    expect((await approveReport(h, rv, U.reviewer)).status).toBe(200);
     expect((await post(`/v1/energy/report-revisions/${rv}/issue`, U.reviewer)).status).toBe(200);
     const html = String((await h.req('GET', `/v1/energy/report-revisions/${rv}/document`, { as: U.harbour })).json);
     expect(html).toMatch(/Commissioning acceptance summary/);
@@ -163,7 +163,7 @@ describe('B32 · commissioning acceptance summary through the controlled lifecyc
     expect(html).toContain(`${ev}.pdf`);
     expect(html).toMatch(/No battery installed/);
     expect(html).not.toMatch(/complies with IEC|compliant with IEC|IEC[- ]certified|certificate of compliance|interconnection approved/i);
-    expect((await post(`/v1/energy/report-revisions/${rv}/acknowledgements`, U.harbour, { status: 'accepted' })).status).toBe(201);
+    expect((await ackReport(h, rv, U.harbour, 'accepted')).status).toBe(201);
   });
 
   it('a summary cannot be prepared from an undecided record, and another organisation sees none of it', async () => {

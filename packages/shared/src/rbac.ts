@@ -45,6 +45,12 @@ export const PERMISSIONS = [
   'workorders.write',
   'reports.aggregate',
   'reports.tenant',
+  // C.9.6.3 (C963-02): controlled engineering report authority. A software permission is not evidence of engineering
+  // competence, certification or licensing; the formal approval matrix is an owner decision (OA-C963-01).
+  'reports.prepare', // prepare, regenerate, submit and comment on a draft revision
+  'reports.approve', // technical review: approve, or return with changes requested (never one's own preparation)
+  'reports.issue', // issue an approved revision, withdraw a revision, start a corrected revision
+  'reports.acknowledge', // customer acceptance or dispute of an issued revision (not engineering approval)
   'audit.read',
   'users.manage',
   'tenants.manage',
@@ -68,12 +74,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   fleet_driver: P('sites.read_public', 'sessions.read_own', 'sessions.start', 'vehicles.read_own', 'consents.manage_own'),
   fleet_manager: P('sites.read_public', 'sites.read', 'sessions.read', 'vehicles.read', 'vehicles.write', 'telemetry.vehicle.read', 'fleet.schedule', 'reports.tenant'),
   charge_operator: P('sites.read_public', 'sites.read', 'sites.write', 'chargers.read', 'chargers.command', 'sessions.read', 'payments.refund', 'payments.reconcile', 'tariffs.write', 'reports.tenant', 'support.manage', 'audit.read', 'workorders.read', 'workorders.write'),
-  site_owner: P('sites.read', 'chargers.read', 'sessions.read', 'energy.read', 'reports.tenant'),
+  site_owner: P('sites.read', 'chargers.read', 'sessions.read', 'energy.read', 'reports.tenant', 'reports.acknowledge'),
   org_admin: P('sites.read', 'sessions.read', 'vehicles.read', 'users.manage', 'reports.tenant', 'audit.read'),
   gov_analyst: P('sites.read_public', 'reports.aggregate'),
   utility_analyst: P('sites.read_public', 'reports.aggregate'),
-  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant'),
-  energy_manager: P('sites.read', 'energy.read', 'energy.write', 'workorders.read', 'workorders.write', 'reports.tenant', 'audit.read'),
+  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant', 'reports.acknowledge'),
+  energy_manager: P('sites.read', 'energy.read', 'energy.write', 'workorders.read', 'workorders.write', 'reports.tenant', 'reports.prepare', 'reports.approve', 'reports.issue', 'audit.read'),
   om_technician: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write'),
   platform_admin: P(...PERMISSIONS.filter((p) => p !== 'energy.control')),
   // Least privilege for finance staff (P-1, R-49): reconciliation of payments with an unknown outcome and the daily

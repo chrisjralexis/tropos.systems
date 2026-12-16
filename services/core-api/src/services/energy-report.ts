@@ -2,7 +2,7 @@
 //   performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection.
 // Every figure carries its provenance and method; the data basis (synthetic / mixed / received) is stated
 // on the cover, never assumed. Recommendations are advisory and say why, what data, assumptions and limits.
-import { formatMoney, KPI_METHODS, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell } from '@tropos/shared';
+import { formatMoney, KPI_METHODS, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
 
 export type ReportKind = 'performance' | 'annual' | 'maintenance' | 'inspection';
 export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'measured';
@@ -17,7 +17,13 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-export const RENDERER_VERSION = 'tropos.energy.report/2.0';
+export const RENDERER_VERSION = 'tropos.energy.report/2.1';
+
+/** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
+ *  inclusive, so the printed dates are exactly the days whose intervals are included. */
+export function periodDays(period: { from: string; to: string }, timeZone: string): { first: string; last: string } {
+  return { first: localDate(new Date(period.from), timeZone), last: localDate(new Date(new Date(period.to).getTime() - 1), timeZone) };
+}
 
 export interface ReportInput {
   kind?: ReportKind;
@@ -209,7 +215,7 @@ ${REPORT_CSS}</style></head><body>
 <p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
 <p class="sub">${esc(s.portfolio)} · ${esc(s.segment)} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(s.commissionedOn)}` : ''}<br>
-Reporting period ${esc(s.period.from.slice(0, 10))} to ${esc(s.period.to.slice(0, 10))} (${esc(tz)}) · generated ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))} UTC</p>
+Reporting period ${esc(periodDays(s.period, tz).first)} to ${esc(periodDays(s.period, tz).last)} inclusive (${esc(tz)}) · generated ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))} UTC</p>
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
 <div class="tile"><span>Data completeness</span><b>${isPlanned ? '—' : pct(s.dataCompleteness)}</b></div>
@@ -265,7 +271,7 @@ export function reportCsv(r: ReportInput): string {
   const lines: unknown[][] = [
     [`# Tropos Energy ${TITLES[r.kind ?? 'performance'].toLowerCase()} (data basis: ${r.dataBasis ?? 'synthetic'})`],
     ...(r.control ? [['reference', r.control.reference], ['revision', r.control.revision], ['status', r.control.state], ['content_sha256', r.control.contentSha256]] : [['status', 'preview (not a controlled report)']]),
-    ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
+    ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],
     ['data_completeness', s.lifecycle === 'planned' ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ['methodology', 'tropos.energy.v1'],

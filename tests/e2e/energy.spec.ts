@@ -240,6 +240,10 @@ test('controlled report via the production server: prepared, approved by a secon
   // A second REAP engineer approves and issues; nothing is sent.
   await as('engineering.reviewer@example.invalid');
   await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  // Approval names the rendering opened (C963-04): Approve is enabled only after the reviewer opens the revision.
+  await expect(detail.getByRole('button', { name: 'Approve' })).toBeDisabled();
+  const [pr] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Preview this revision' }).click()]);
+  await pr.close();
   await detail.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await expect(detail.getByText(/Approved, not issued · Rev 1/)).toBeVisible();
@@ -251,6 +255,7 @@ test('controlled report via the production server: prepared, approved by a secon
   // The customer opens the issued document and disputes that exact revision.
   await as('facilities@example.invalid');
   await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  await expect(detail.getByRole('button', { name: 'Dispute…' })).toBeDisabled(); // open the document first (C963-07)
   const [p2] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'View issued document' }).click()]);
   await expect(p2.locator('body')).toContainText(/REAP Engineering Reviewer/);
   await expect(p2.locator('body')).not.toContainText(/digitally signed|certified by/i);

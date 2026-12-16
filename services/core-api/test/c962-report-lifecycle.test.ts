@@ -5,7 +5,7 @@
 // refuses changes to issued content. Synthetic data only.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { harness, U } from './helpers';
+import { ackReport, approveReport, harness, U } from './helpers';
 import { canonical, restrictSnapshot } from '../src/modules/energy-reports';
 import { runScheduledReports } from '../src/modules/maintenance';
 
@@ -31,7 +31,7 @@ async function issued(from: string, to: string, kind = 'performance') {
   expect(d.status, JSON.stringify(d.json)).toBe(201);
   const rv = d.json.revisionId as string;
   expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: U.energyMgr })).status).toBe(200);
-  expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.reviewer, body: { decision: 'approved' } })).status).toBe(200);
+  expect((await approveReport(h, rv, U.reviewer)).status).toBe(200);
   const i = await h.req('POST', `/v1/energy/report-revisions/${rv}/issue`, { as: U.energyMgr });
   expect(i.status, JSON.stringify(i.json)).toBe(200);
   return { reportId: d.json.id as string, rv, reference: d.json.reference as string };
@@ -50,7 +50,7 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'performance', from: '2026-11-01', to: '2026-10-01' } })).status).toBe(400);
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'commissioning' } })).status).toBe(400);
     const rev = (await sql('SELECT * FROM energy_report_revisions WHERE id=$1', [rv])).rows[0]!;
-    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/2.0' });
+    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/2.1' });
   });
 
   it('only people with energy.write on the site prepare; customers and technicians never see drafts', async () => {
@@ -68,20 +68,20 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
   });
 
   it('the preparer cannot approve; a return needs a reason; the reviewer approves; anything else is refused by state', async () => {
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.reviewer, body: { decision: 'approved' } })).status).toBe(409); // not submitted
+    expect((await approveReport(h, rv, U.reviewer)).status).toBe(409); // not submitted
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/issue`, { as: U.energyMgr })).status).toBe(409);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: U.energyMgr })).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: U.energyMgr })).status).toBe(409);
-    const self = await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.energyMgr, body: { decision: 'approved' } });
+    const self = await approveReport(h, rv, U.energyMgr);
     expect(self.status).toBe(403);
     expect(self.json.error.message).toMatch(/different person/);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.tech, body: { decision: 'approved' } })).status).toBe(404);
+    expect((await approveReport(h, rv, U.tech)).status).toBe(404);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.reviewer, body: { decision: 'changes_requested' } })).status).toBe(422);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.reviewer, body: { decision: 'changes_requested', note: 'Explain the October export dip.' } })).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/comments`, { as: U.energyMgr, body: { note: 'Export dip was a metering outage; noted.' } })).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/regenerate`, { as: U.energyMgr })).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: U.energyMgr })).status).toBe(200);
-    const ok = await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: U.reviewer, body: { decision: 'approved', note: 'Checked.' } });
+    const ok = await approveReport(h, rv, U.reviewer, { note: 'Checked.' });
     expect(ok.status).toBe(200);
     expect(ok.json).toMatchObject({ state: 'approved', approvedBy: 'usr_reviewer', preparedBy: 'usr_energymgr' });
     // The database enforces the same rule if the API is bypassed.
@@ -93,8 +93,8 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     const v = d.json.revisionId;
     expect((await h.req('POST', `/v1/energy/report-revisions/${v}/regenerate`, { as: U.reviewer })).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${v}/submit`, { as: U.reviewer })).status).toBe(200);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${v}/decision`, { as: U.reviewer, body: { decision: 'approved' } })).status).toBe(403);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${v}/decision`, { as: U.energyMgr, body: { decision: 'approved' } })).status).toBe(200);
+    expect((await approveReport(h, v, U.reviewer)).status).toBe(403);
+    expect((await approveReport(h, v, U.energyMgr)).status).toBe(200);
   });
 
   it('issuing stores four artifacts with their digests, sends nothing, and records the history', async () => {
@@ -171,10 +171,10 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
   });
 
   it('the customer accepts or disputes that exact issued revision; others cannot acknowledge', async () => {
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.energyMgr, body: { status: 'accepted' } })).status).toBe(403);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.tech, body: { status: 'accepted' } })).status).toBe(403);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.harbour, body: { status: 'disputed' } })).status).toBe(422);
-    const d = await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.harbour, body: { status: 'disputed', note: 'October export looks low.' } });
+    expect((await ackReport(h, rv, U.energyMgr, 'accepted')).status).toBe(403);
+    expect((await ackReport(h, rv, U.tech, 'accepted')).status).toBe(403);
+    expect((await ackReport(h, rv, U.harbour, 'disputed')).status).toBe(422);
+    const d = await ackReport(h, rv, U.harbour, 'disputed', 'October export looks low.');
     expect(d.status).toBe(201);
     const row = (await sql('SELECT * FROM report_acknowledgements WHERE id=$1', [d.json.id])).rows[0]!;
     const rev = (await sql('SELECT content_sha256 FROM energy_report_revisions WHERE id=$1', [rv])).rows[0]!;
@@ -190,12 +190,12 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     // While revision 2 is prepared, revision 1 stays issued and visible to the customer.
     expect((await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.harbour })).json.revisions.map((r: { state: string }) => r.state)).toEqual(['issued']);
     expect((await h.req('POST', `/v1/energy/report-revisions/${v2}/submit`, { as: U.energyMgr })).status).toBe(200);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${v2}/decision`, { as: U.reviewer, body: { decision: 'approved' } })).status).toBe(200);
+    expect((await approveReport(h, v2, U.reviewer)).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${v2}/issue`, { as: U.reviewer })).status).toBe(200);
     const states = (await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.harbour })).json.revisions.map((r: { revision: number; state: string }) => `${r.revision}:${r.state}`);
     expect(states).toEqual(['1:superseded', '2:issued']);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.harbour, body: { status: 'accepted' } })).status).toBe(409);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${v2}/acknowledgements`, { as: U.harbour, body: { status: 'accepted' } })).status).toBe(201);
+    expect((await ackReport(h, rv, U.harbour, 'accepted')).status).toBe(409);
+    expect((await ackReport(h, v2, U.harbour, 'accepted')).status).toBe(201);
     // The superseded document is still served exactly as issued.
     expect((await rawDoc(U.harbour, rv)).bytes.toString('utf8')).toMatch(/Superseded|Issued/);
     await expect(sql(`UPDATE energy_report_revisions SET state='issued', superseded_at=NULL WHERE id=$1`, [rv])).rejects.toThrow();
@@ -218,25 +218,28 @@ describe('report lifecycle: isolation and automation', () => {
     expect((await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.host })).status).toBe(404);
     expect((await doc(U.host, rv)).status).toBe(404);
     for (const a of ['submit', 'issue', 'regenerate']) expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/${a}`, { as: U.host })).status).toBe(404);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: U.host, body: { status: 'accepted' } })).status).toBe(404);
+    expect((await ackReport(h, rv, U.host, 'accepted')).status).toBe(404);
     expect((await h.req('POST', `/v1/energy/reports/${rid}/revisions`, { as: U.host, body: { reason: 'cross-tenant attempt here' } })).status).toBe(404);
     expect((await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.driver })).status).toBe(404);
     // A platform administrator has no customer data by role alone.
     expect((await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.admin })).status).toBe(404);
   });
 
-  it('a scheduled report only prepares a draft (never approved, issued or sent)', async () => {
-    await sql(`INSERT INTO report_schedules (id, tenant_id, energy_site_id, cadence, next_run_on, created_by) VALUES ('rsch_c962', 'ten_harbour', $1, 'monthly', '2026-11-01', 'usr_energymgr')`, [SITE]);
+  it('a scheduled report only prepares a draft (never approved, issued or sent); an existing report is linked, not duplicated', async () => {
+    // Quarterly: Aug–Oct, a period no other test prepares.
+    await sql(`INSERT INTO report_schedules (id, tenant_id, energy_site_id, cadence, next_run_on, created_by) VALUES ('rsch_c962', 'ten_harbour', $1, 'quarterly', '2026-11-01', 'usr_energymgr')`, [SITE]);
+    // Monthly: October, already prepared by an earlier test.
+    await sql(`INSERT INTO report_schedules (id, tenant_id, energy_site_id, cadence, next_run_on, created_by) VALUES ('rsch_c962m', 'ten_harbour', $1, 'monthly', '2026-11-01', 'usr_energymgr')`, [SITE]);
     const docsBefore = (await sql<{ n: string }>(`SELECT count(*) AS n FROM documents WHERE kind='client_report'`)).rows[0]!.n;
     await runScheduledReports(h.deps);
-    const s = (await sql('SELECT last_report_id FROM report_schedules WHERE id=$1', ['rsch_c962'])).rows[0]!;
-    const revs = (await sql('SELECT state, prepared_by FROM energy_report_revisions WHERE report_id=$1', [s.last_report_id])).rows;
-    if (s.last_report_id) {
-      expect(revs).toEqual([{ state: 'draft', prepared_by: 'usr_energymgr' }]);
-    } else {
-      // The period already had a report (created by an earlier test): the schedule is skipped, never duplicated.
-      expect((await sql(`SELECT 1 FROM audit_events WHERE action='report.scheduled.skipped' AND target_id='rsch_c962'`)).rows.length).toBe(1);
-    }
+    const s = (await sql('SELECT last_report_id, next_run_on::text AS n FROM report_schedules WHERE id=$1', ['rsch_c962'])).rows[0]!;
+    const rep = (await sql('SELECT period_from::text f, period_to::text t FROM energy_reports WHERE id=$1', [s.last_report_id])).rows[0]!;
+    expect(rep).toEqual({ f: '2026-08-01', t: '2026-11-01' });
+    expect(s.n).toBe('2027-02-01');
+    expect((await sql('SELECT state, prepared_by FROM energy_report_revisions WHERE report_id=$1', [s.last_report_id])).rows).toEqual([{ state: 'draft', prepared_by: 'usr_energymgr' }]);
+    const m = (await sql('SELECT last_report_id FROM report_schedules WHERE id=$1', ['rsch_c962m'])).rows[0]!;
+    expect((await sql(`SELECT count(*)::int AS n FROM energy_reports WHERE energy_site_id=$1 AND kind='performance' AND period_from='2026-10-01' AND period_to='2026-11-01'`, [SITE])).rows[0]!.n).toBe(1);
+    expect((await sql(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind='performance' AND period_from='2026-10-01' AND period_to='2026-11-01'`, [SITE])).rows[0]!.id).toBe(m.last_report_id);
     expect((await sql<{ n: string }>(`SELECT count(*) AS n FROM documents WHERE kind='client_report'`)).rows[0]!.n).toBe(docsBefore);
     expect((await sql(`SELECT 1 FROM energy_report_revisions v JOIN energy_reports r ON r.id=v.report_id WHERE r.created_by='usr_energymgr' AND v.state='issued' AND v.issued_by IS NULL`)).rows.length).toBe(0);
   });

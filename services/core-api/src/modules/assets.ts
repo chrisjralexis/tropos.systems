@@ -23,9 +23,13 @@ export const DOC_KINDS = ['datasheet', 'warranty', 'commissioning_report', 'insp
 const DEVICE_KINDS = ['pv_array', 'inverter', 'battery', 'meter', 'ev_charger', 'gateway', 'irradiance_sensor'] as const;
 
 /** Assemble the client-report input for one site and period (shared by downloads and scheduled reports). */
-export async function buildReportInput(deps: Deps, ctx: import('../db/db').DbContext | null, siteId: string, from: Date, to: Date, showMoney: boolean, kind: ReportKind = 'performance') {
+/** Report input for a site and period. `consistent` (system scope only, C.9.6.3 C963-06) reads every input in one
+ *  REPEATABLE READ, read-only transaction, so performance, tariffs, savings, equipment and history all come from the
+ *  same database snapshot even while data is being written. */
+export async function buildReportInput(deps: Deps, ctx: import('../db/db').DbContext | null, siteId: string, from: Date, to: Date, showMoney: boolean, kind: ReportKind = 'performance', consistent = false) {
   const run = <T,>(fn: (q: import('../db/db').Queryable) => Promise<T>) => (ctx ? deps.db.tx(ctx, fn) : deps.db.sys(fn));
   const out = await run(async (q) => {
+    if (consistent && !ctx) await q.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const s = (await q.query<Row>(`${SITE_SQL} WHERE e.id=$1`, [siteId])).rows[0];
     if (!s) return null;
     const tz = String(s.timezone ?? DEFAULT_TIMEZONE);
@@ -393,11 +397,15 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id FROM energy_sites WHERE id=$1', [c.req.param('id')]))).rows[0];
     if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
+    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
     const rows = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT a.* FROM report_acknowledgements a
       WHERE a.energy_site_id=$1 ORDER BY a.acknowledged_at DESC LIMIT 200`, [site.id]))).rows;
     const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);
     return c.json({ data: rows.map((a) => ({ id: a.id, kind: a.kind, from: d(a.period_from), to: d(a.period_to), status: a.status, note: a.note ?? null,
-      reportSha256: a.report_sha256, revisionId: (a.revision_id as string | null) ?? null, acknowledgedByUserId: a.acknowledged_by, acknowledgedAt: iso(a.acknowledged_at) })) });
+      // C963-03: a digest is shown only to a viewer who may see the variant it commits to (pre-0065 rows have no
+      // variant and committed to full content, so they are withheld from viewers without financial visibility).
+      reportSha256: money || a.variant === 'restricted' ? a.report_sha256 : null, variant: (a.variant as string | null) ?? null,
+      revisionId: (a.revision_id as string | null) ?? null, acknowledgedByUserId: a.acknowledged_by, acknowledgedAt: iso(a.acknowledged_at) })) });
   });
 
   // Customer acknowledgement of completed maintenance. Read access to the site's work orders is enough:

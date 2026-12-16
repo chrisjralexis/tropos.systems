@@ -18,9 +18,9 @@ import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, queryParams, requireAuth, localStart } from './common';
+import { audit, body, iso, newId, queryParams, requireAuth, localStart, REPORT_ZONE } from './common';
 import { ApiError, notFound } from '../http/errors';
-import { hasPerm, siteAllowed, type Principal } from '../auth/principal';
+import { hasPerm, loadPrincipal, siteAllowed, type Principal } from '../auth/principal';
 import { buildReportInput } from './assets';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
 import { reportCsv, reportHtml, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
@@ -31,7 +31,6 @@ type Row = Record<string, unknown>;
 type Snapshot = (ReportInput & { kind: ReportKind }) | CommissioningReportInput;
 export const REPORT_KINDS = ['performance', 'annual', 'maintenance', 'inspection', 'commissioning'] as const;
 const KIND_CODE: Record<string, string> = { performance: 'PERF', annual: 'ANN', maintenance: 'OM', inspection: 'INSP', commissioning: 'COMM' };
-const CUSTOMER_ROLES = new Set(['energy_owner', 'site_owner']);
 
 /** Canonical JSON: object keys sorted at every level, so the same content always yields the same digest. */
 export function canonical(v: unknown): string {
@@ -49,11 +48,14 @@ export function restrictSnapshot(s: Snapshot): Snapshot {
 }
 const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && (s.site.estimatedSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
 
-/** Material snapshot of a non-commissioning report, built from current data with full financial visibility. */
-export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: Date, to: Date): Promise<Snapshot> {
-  const built = await buildReportInput(deps, null, siteId, from, to, true, kind);
+/** Material snapshot of a non-commissioning report, built from current data with full financial visibility.
+ *  C.9.6.3: `from`/`to` are LOCAL calendar dates of the site, [from, to) (C963-10); every input, including the tariffs
+ *  behind the savings, is read from one consistent database snapshot (C963-06). */
+export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: string, to: string): Promise<Snapshot> {
+  const tz = String((await deps.db.sys((q) => q.query<Row>('SELECT timezone FROM energy_sites WHERE id=$1', [siteId]))).rows[0]?.timezone ?? REPORT_ZONE);
+  const built = await buildReportInput(deps, null, siteId, localStart(from, tz), localStart(to, tz), true, kind, true);
   if (!built) throw notFound('energy site');
-  const t = (await deps.db.sys((q) => q.query<Row>('SELECT import_tariff_minor_per_kwh, export_credit_minor_per_kwh FROM energy_sites WHERE id=$1', [siteId]))).rows[0] ?? {};
+  const t = built.s;
   const num = (x: unknown) => (x == null ? null : Number(x));
   return { ...built.input, kind, methodology: 'tropos.energy.v1',
     financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: built.input.site.estimatedSavings?.currency ?? null } };
@@ -109,18 +111,59 @@ async function commissioningSnapshot(deps: Deps, siteId: string, ref: { recordId
 
 async function snapshotFor(deps: Deps, r: Row): Promise<Snapshot> {
   if (r.kind === 'commissioning') return commissioningSnapshot(deps, r.energy_site_id as string, { recordId: (r.commissioning_record_id as string) ?? undefined, attestationId: (r.legacy_attestation_id as string) ?? undefined });
-  return periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, localStart(d10(r.period_from)!), localStart(d10(r.period_to)!));
+  return periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, d10(r.period_from)!, d10(r.period_to)!);
 }
 const digests = (snap: Snapshot) => ({ full: sha256(canonical(snap)), restricted: sha256(canonical(restrictSnapshot(snap))) });
 
 /** Rendered document. No byte-order mark: drivers differ on stripping one when reading text, which would break the
- *  stored digest; the served bytes are exactly the stored ones (charset declared in the content type). */
-function render(snap: Snapshot, control: ReportControl, format: 'html' | 'csv'): string {
-  const x = { ...snap, control };
-  const out = snap.kind === 'commissioning'
-    ? (format === 'html' ? commissioningReportHtml(x as CommissioningReportInput) : commissioningReportCsv(x as CommissioningReportInput))
-    : (format === 'html' ? reportHtml(x as ReportInput) : reportCsv(x as ReportInput));
-  return out.replace(/^\uFEFF/, '');
+ *  stored digest; the served bytes are exactly the stored ones (charset declared in the content type). Held in an
+ *  object so a test can stand in a changed renderer, as an application upgrade would (C963-04). */
+export const reportRendering = {
+  render(snap: Snapshot, control: ReportControl, format: 'html' | 'csv'): string {
+    const x = { ...snap, control };
+    const out = snap.kind === 'commissioning'
+      ? (format === 'html' ? commissioningReportHtml(x as CommissioningReportInput) : commissioningReportCsv(x as CommissioningReportInput))
+      : (format === 'html' ? reportHtml(x as ReportInput) : reportCsv(x as ReportInput));
+    return out.replace(/^\uFEFF/, '');
+  },
+};
+const render = (snap: Snapshot, control: ReportControl, format: 'html' | 'csv') => reportRendering.render(snap, control, format);
+
+/**
+ * C963-04: digest of the engineering content as rendered for review. The four renderings (full and restricted, HTML
+ * and CSV) are made with a NEUTRAL document-control block (no status, approver or issue details; people by account
+ * id), so the digest changes only if the material content or its presentation changes, never because of document
+ * control. Approval records it; issue must reproduce it with the running renderer.
+ */
+export function materialDigest(snap: Snapshot, r: Row, synthetic: boolean): string {
+  const neutral = (restricted: boolean): ReportControl => ({ reference: r.reference as string, revision: Number(r.revision), state: 'in_review',
+    preparedBy: r.prepared_by as string, preparedAt: iso(r.prepared_at)!, approvedBy: null, approvedAt: null, issuedBy: null, issuedAt: null,
+    contentSha256: (restricted ? r.content_sha256_restricted : r.content_sha256) as string, synthetic });
+  const parts = (['full', 'restricted'] as const).flatMap((v) => (['html', 'csv'] as const).map((f) =>
+    sha256(render(v === 'full' ? snap : restrictSnapshot(snap), neutral(v === 'restricted'), f))));
+  return sha256(canonical(parts));
+}
+
+/** The principal a user holds NOW (memberships, roles, site scopes), for jobs acting on that user's behalf (C963-05). */
+export async function principalForUser(deps: Deps, userId: string): Promise<Principal | null> {
+  const u = (await deps.db.sys((q) => q.query<Row>('SELECT session_epoch FROM users WHERE id=$1', [userId]))).rows[0];
+  if (!u) return null;
+  return loadPrincipal(deps.db, userId, 'session', Number(u.session_epoch), deps.now());
+}
+
+/**
+ * C.9.6.3 (C963-02): controlled report authority on one facility. Report staff must also see financial figures in the
+ * organisation, because a snapshot holds them. Two-person rule: approve is refused for the revision's preparer.
+ */
+export function reportAuthority(p: Principal, s: Record<string, unknown>) {
+  const t = s.tenant_id as string, id = s.id as string;
+  const on = (perm: Parameters<typeof hasPerm>[1]) => hasPerm(p, perm, t) && siteAllowed(p, perm, t, id);
+  const view = on('energy.read');
+  const money = hasPerm(p, 'reports.tenant', t);
+  const prepare = view && money && on('reports.prepare');
+  const approve = view && money && on('reports.approve');
+  const issue = view && money && on('reports.issue');
+  return { view, money, prepare, approve, issue, staff: prepare || approve || issue, acknowledge: view && on('reports.acknowledge') };
 }
 
 /** Create a report and its first draft revision. Shared by the API and the scheduled job (drafts only). */
@@ -147,23 +190,22 @@ const event = (q: Queryable, revisionId: string, tenantId: string, action: strin
   q.query('INSERT INTO energy_report_events (id, revision_id, tenant_id, action, actor, note, at) VALUES ($1,$2,$3,$4,$5,$6,now())', [newId('rev'), revisionId, tenantId, action, actor, note]);
 
 export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
-  const site = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, record_kind FROM energy_sites WHERE id=$1', [id]))).rows[0];
-  const canView = (p: Principal, s: Row) => hasPerm(p, 'energy.read', s.tenant_id as string) && siteAllowed(p, 'energy.read', s.tenant_id as string, s.id as string);
-  const canPrepare = (p: Principal, s: Row) => hasPerm(p, 'energy.write', s.tenant_id as string) && siteAllowed(p, 'energy.write', s.tenant_id as string, s.id as string);
-  const seesMoney = (p: Principal, tenantId: string) => hasPerm(p, 'reports.tenant', tenantId);
-  const isCustomer = (p: Principal, tenantId: string) => p.memberships.some((m) => m.tenantId === tenantId && CUSTOMER_ROLES.has(m.role));
-  const VISIBLE_TO_CUSTOMERS = new Set(['issued', 'superseded']);
+  const site = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, record_kind, timezone FROM energy_sites WHERE id=$1', [id]))).rows[0];
+  // C963-08: what a customer may see. Drafts and reviews are internal; an issued revision stays visible after it is
+  // superseded or withdrawn, with that status, so nobody unknowingly relies on a replaced or withdrawn report.
+  const customerVisible = (v: Row) => v.state === 'issued' || v.state === 'superseded' || (v.state === 'withdrawn' && v.issued_at != null);
+  const visibleTo = (au: ReturnType<typeof reportAuthority>) => (v: Row) => au.staff || customerVisible(v);
 
-  // A revision and its report, with the site; 404 for anyone who may not view the site (cross-tenant included).
-  const loadRevision = async (p: Principal, vid: string, lock = false) => {
+  // A revision and its report, with the site; 404 for anyone who may not view it (cross-tenant included).
+  const loadRevision = async (p: Principal, vid: string) => {
     const r = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, e.energy_site_id, e.kind, e.reference, e.period_from, e.period_to, e.commissioning_record_id, e.legacy_attestation_id
       FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1`, [vid]))).rows[0];
     if (!r) throw notFound('report revision');
     const s = await site(r.energy_site_id as string);
-    if (!s || !canView(p, s)) throw notFound('report revision');
-    if (!canPrepare(p, s) && !VISIBLE_TO_CUSTOMERS.has(r.state as string)) throw notFound('report revision');
-    void lock;
-    return { r, s };
+    if (!s) throw notFound('report revision');
+    const au = reportAuthority(p, s);
+    if (!au.view || !visibleTo(au)(r)) throw notFound('report revision');
+    return { r, s, au };
   };
   // Pure: names are resolved beforehand (users are read in system scope, never inside a tenant transaction).
   const control = (who: Map<string, string>, r: Row, s: Row, overrides: Partial<ReportControl> = {}, restricted = false): ReportControl => {
@@ -174,6 +216,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       contentSha256: (restricted ? r.content_sha256_restricted : r.content_sha256) as string, synthetic: s.record_kind === 'synthetic', ...overrides };
   };
   const peopleOf = (r: Row, extra: string[] = []) => deps.db.sys((q) => names(q, [r.prepared_by, r.approved_by, r.issued_by, ...extra] as string[]));
+  // C963-03: a viewer without financial visibility sees only restricted digests; full-variant metadata is never sent.
   const revDto = (r: Row, money: boolean) => ({
     id: r.id as string, revision: Number(r.revision), state: r.state as string, reason: (r.reason as string | null) ?? null,
     contentSha256: (money ? r.content_sha256 : r.content_sha256_restricted) as string, variant: money ? 'full' : 'restricted', containsFinancial: !!r.contains_financial,
@@ -182,35 +225,44 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     issuedBy: (r.issued_by as string | null) ?? null, issuedAt: iso(r.issued_at), supersededAt: iso(r.superseded_at),
     withdrawnBy: (r.withdrawn_by as string | null) ?? null, withdrawnAt: iso(r.withdrawn_at), withdrawnReason: (r.withdrawn_reason as string | null) ?? null,
   });
+  const ackDto = (a: Row, money: boolean, nm?: (id: unknown) => string | null) => {
+    const own = money || a.variant === 'restricted';
+    return { id: a.id as string, status: a.status as string, at: iso(a.acknowledged_at), variant: (a.variant as string | null) ?? null, format: (a.artifact_format as string | null) ?? null,
+      ...(nm ? { note: (a.note as string | null) ?? null, by: nm(a.acknowledged_by) } : {}),
+      // The digest of what this person acknowledged, only when the viewer may see that variant.
+      contentSha256: own ? (a.report_sha256 as string) : null, artifactSha256: own ? ((a.artifact_sha256 as string | null) ?? null) : null };
+  };
   const reportDto = (e: Row) => ({ id: e.id as string, reference: e.reference as string, kind: e.kind as string, siteId: e.energy_site_id as string,
     from: d10(e.period_from), to: d10(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, createdAt: iso(e.created_at) });
-  // The 0064 triggers raise 23514 with a precise message; unique violations mean "already exists / concurrently changed".
-  const guarded = async <T,>(fn: () => Promise<T>): Promise<T> => {
+  // The 0064/0065 triggers raise 23514 with a precise message; unique violations mean "already exists / concurrently changed".
+  const guarded = async <T,>(fn: () => Promise<T>, dup = 'this report or revision already exists or was changed at the same time; reload it'): Promise<T> => {
     try { return await fn(); } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === '23514') throw new ApiError('conflict', String((e as Error).message).replace(/^error:\s*/i, ''));
-      if (code === '23505') throw new ApiError('conflict', 'this report or revision already exists or was changed at the same time; reload it');
+      if (code === '23505') throw new ApiError('conflict', dup);
       throw e;
     }
   };
+  const authorityOut = (au: ReturnType<typeof reportAuthority>) => ({ canPrepare: au.prepare, canApprove: au.approve, canIssue: au.issue, canAcknowledge: au.acknowledge, financialVisible: au.money });
 
   app.get('/v1/energy/sites/:id/reports', async (c) => {
     const p = requireAuth(c);
     const s = await site(c.req.param('id'));
-    if (!s || !canView(p, s)) throw notFound('energy site');
-    const prep = canPrepare(p, s); const money = seesMoney(p, s.tenant_id as string);
+    if (!s) throw notFound('energy site');
+    const au = reportAuthority(p, s);
+    if (!au.view) throw notFound('energy site');
     const { reps, revs, acks } = await deps.db.sys(async (q) => {
       const reps = (await q.query<Row>('SELECT * FROM energy_reports WHERE energy_site_id=$1 ORDER BY created_at DESC LIMIT 200', [s.id])).rows;
       const revs = reps.length ? (await q.query<Row>(`SELECT id, report_id, revision, state, reason, content_sha256, content_sha256_restricted, contains_financial, renderer_version, prepared_by, prepared_at, submitted_at, reviewed_by, reviewed_at,
         approved_by, approved_at, issued_by, issued_at, superseded_at, withdrawn_by, withdrawn_at, withdrawn_reason FROM energy_report_revisions WHERE report_id = ANY($1) ORDER BY revision`, [reps.map((r) => r.id)])).rows : [];
-      const acks = revs.length ? (await q.query<Row>('SELECT revision_id, status, acknowledged_at FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((r) => r.id)])).rows : [];
+      const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((r) => r.id)])).rows : [];
       return { reps, revs, acks };
     });
     const data = reps.map((e) => {
-      const rs = revs.filter((v) => v.report_id === e.id && (prep || VISIBLE_TO_CUSTOMERS.has(v.state as string)));
-      return { ...reportDto(e), revisions: rs.map((v) => ({ ...revDto(v, money), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ({ status: a.status, at: iso(a.acknowledged_at) })) })) };
+      const rs = revs.filter((v) => v.report_id === e.id && visibleTo(au)(v));
+      return { ...reportDto(e), revisions: rs.map((v) => ({ ...revDto(v, au.money), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au.money)) })) };
     }).filter((x) => x.revisions.length);
-    return c.json({ data, canPrepare: prep, canAcknowledge: isCustomer(p, s.tenant_id as string), financialVisible: money });
+    return c.json({ data, ...authorityOut(au) });
   });
 
   const Create = z.object({ kind: z.enum(REPORT_KINDS), from: z.iso.date().optional(), to: z.iso.date().optional(), commissioningRecordId: z.string().max(64).optional(), legacyAttestationId: z.string().max(64).optional() }).strict();
@@ -218,13 +270,15 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, Create);
     const s = await site(c.req.param('id'));
-    if (!s || !canView(p, s)) throw notFound('energy site');
-    if (!canPrepare(p, s)) throw new ApiError('forbidden', 'preparing reports needs energy.write on this facility');
+    if (!s) throw notFound('energy site');
+    const au = reportAuthority(p, s);
+    if (!au.view) throw notFound('energy site');
+    if (!au.prepare) throw new ApiError('forbidden', 'preparing reports needs report preparation authority (and financial visibility) on this facility');
     let from: string | null = null, to: string | null = null;
     if (req.kind === 'commissioning') {
       if ((req.commissioningRecordId ? 1 : 0) + (req.legacyAttestationId ? 1 : 0) !== 1) throw new ApiError('bad_request', 'a commissioning summary names one accepted commissioning record or one confirmed attestation');
     } else {
-      if (!req.from || !req.to || !(req.from < req.to)) throw new ApiError('bad_request', 'from and to (from before to) are required');
+      if (!req.from || !req.to || !(req.from < req.to)) throw new ApiError('bad_request', 'from and to (from before to) are required; to is the day after the last day reported');
       if (localStart(req.to).getTime() - localStart(req.from).getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
       from = req.from; to = req.to;
     }
@@ -233,12 +287,12 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     if (existing) throw new ApiError('conflict', `a ${req.kind} report for this period already exists (${existing.id}); open it or start a new revision`);
     const snapshot = req.kind === 'commissioning'
       ? await commissioningSnapshot(deps, s.id as string, { recordId: req.commissioningRecordId, attestationId: req.legacyAttestationId })
-      : await periodSnapshot(deps, s.id as string, req.kind, localStart(from!), localStart(to!));
+      : await periodSnapshot(deps, s.id as string, req.kind, from!, to!);
     const out = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const r = await createReportDraft(deps, q, { tenantId: s.tenant_id as string, siteId: s.id as string, kind: req.kind, from, to, recordId: req.commissioningRecordId, attestationId: req.legacyAttestationId, userId: p.userId, snapshot });
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.report.draft_created', category: 'energy', targetType: 'energy_report', targetId: r.id, detail: { kind: req.kind, reference: r.reference } });
       return r;
-    }));
+    }), 'a report for this period already exists; open it or start a new revision');
     return c.json(out, 201);
   });
 
@@ -246,28 +300,33 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const e = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM energy_reports WHERE id=$1', [c.req.param('rid')]))).rows[0];
     const s = e ? await site(e.energy_site_id as string) : undefined;
-    if (!e || !s || !canView(p, s)) throw notFound('report');
-    const prep = canPrepare(p, s); const money = seesMoney(p, s.tenant_id as string);
+    const au = s ? reportAuthority(p, s) : null;
+    if (!e || !s || !au?.view) throw notFound('report');
     const { revs, events, acks, who } = await deps.db.sys(async (q) => {
-      const revs = (await q.query<Row>('SELECT * FROM energy_report_revisions WHERE report_id=$1 ORDER BY revision', [e.id])).rows.filter((v) => prep || VISIBLE_TO_CUSTOMERS.has(v.state as string));
-      const events = prep && revs.length ? (await q.query<Row>('SELECT * FROM energy_report_events WHERE revision_id = ANY($1) ORDER BY at, id', [revs.map((v) => v.id)])).rows : [];
+      const revs = (await q.query<Row>('SELECT * FROM energy_report_revisions WHERE report_id=$1 ORDER BY revision', [e.id])).rows.filter(visibleTo(au));
+      // Review history (comments, decisions) is internal: report staff only, all of whom see financial figures.
+      const events = au.staff && revs.length ? (await q.query<Row>('SELECT * FROM energy_report_events WHERE revision_id = ANY($1) ORDER BY at, id', [revs.map((v) => v.id)])).rows : [];
       const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((v) => v.id)])).rows : [];
       const who = await names(q, [...revs.flatMap((v) => [v.prepared_by, v.approved_by, v.issued_by, v.withdrawn_by]), ...events.map((x) => x.actor), ...acks.map((a) => a.acknowledged_by)] as string[]);
       return { revs, events, acks, who };
     });
     if (!revs.length) throw notFound('report');
     const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
-    return c.json({ ...reportDto(e), viewerId: p.userId, canPrepare: prep, canAcknowledge: isCustomer(p, s.tenant_id as string), financialVisible: money,
-      revisions: revs.map((v) => ({ ...revDto(v, money), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
+    const current = revs.find((v) => v.state === 'issued');
+    return c.json({ ...reportDto(e), viewerId: p.userId, ...authorityOut(au), currentIssuedRevisionId: (current?.id as string | undefined) ?? null,
+      revisions: revs.map((v) => ({ ...revDto(v, au.money), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
+        replacedBy: v.state === 'superseded' ? ((revs.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null)?.id as string | undefined) ?? null) : null,
         events: events.filter((x) => x.revision_id === v.id).map((x) => ({ action: x.action, actor: nm(x.actor), note: x.note ?? null, at: iso(x.at) })),
-        acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ({ id: a.id, status: a.status, note: a.note ?? null, by: nm(a.acknowledged_by), at: iso(a.acknowledged_at), contentSha256: a.report_sha256 })) })) });
+        acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au.money, nm)) })) });
   });
 
-  // Every state change: lock the report row, then the revision (one lock order), re-check inside the transaction.
-  const change = async (c: Context<Env>, vid: string, fn: (q: Queryable, r: Row, p: Principal, s: Row, who: Map<string, string>) => Promise<string>) => {
+  type Need = 'prepare' | 'approve' | 'issue' | 'staff';
+  const NEED_TEXT: Record<Need, string> = { prepare: 'report preparation authority', approve: 'report approval authority', issue: 'report issue authority', staff: 'report preparation or approval authority' };
+  // Every state change: serialise on the report, lock the revision, re-check inside the transaction.
+  const change = async (c: Context<Env>, vid: string, needs: Need, fn: (q: Queryable, r: Row, p: Principal, s: Row, who: Map<string, string>) => Promise<string>) => {
     const p = requireAuth(c);
-    const { r: before, s } = await loadRevision(p, vid);
-    if (!canPrepare(p, s)) throw new ApiError('forbidden', 'needs energy.write on this facility');
+    const { r: before, s, au } = await loadRevision(p, vid);
+    if (!au[needs]) throw new ApiError('forbidden', `needs ${NEED_TEXT[needs]} on this facility`);
     const who = await peopleOf(before, [p.userId]);
     const action = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const rid = (await q.query<Row>('SELECT report_id FROM energy_report_revisions WHERE id=$1', [vid])).rows[0]!.report_id as string;
@@ -278,51 +337,64 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       return a;
     }));
     const { r } = await loadRevision(p, vid);
-    return c.json({ action, ...revDto(r, seesMoney(p, s.tenant_id as string)) });
+    return c.json({ action, ...revDto(r, reportAuthority(p, s).money) });
   };
   const need = (r: Row, states: string[], what: string) => { if (!states.includes(r.state as string)) throw new ApiError('conflict', `this revision is ${String(r.state).replace('_', ' ')}; ${what}`); };
 
   app.post('/v1/energy/report-revisions/:id/regenerate', async (c) => {
     // The snapshot is built from current data before the transaction (system-scope reads must not nest in it).
-    const { r: cur, s: site0 } = await loadRevision(requireAuth(c), c.req.param('id'));
-    if (!canPrepare(requireAuth(c), site0)) throw new ApiError('forbidden', 'needs energy.write on this facility');
+    const p = requireAuth(c);
+    const { r: cur, au } = await loadRevision(p, c.req.param('id'));
+    if (!au.prepare) throw new ApiError('forbidden', `needs ${NEED_TEXT.prepare} on this facility`);
     const e = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM energy_reports WHERE id=$1', [cur.report_id]))).rows[0]!;
     const snap = await snapshotFor(deps, e); const dg = digests(snap);
-    return change(c, c.req.param('id'), async (q, r, p) => {
-    need(r, ['draft', 'changes_requested'], 'only a draft or a returned revision is regenerated');
-    await q.query(`UPDATE energy_report_revisions SET snapshot=$2, content_sha256=$3, content_sha256_restricted=$4, contains_financial=$5, renderer_version=$6, prepared_by=$7, prepared_at=$8 WHERE id=$1`,
-      [r.id, JSON.stringify(snap), dg.full, dg.restricted, containsFinancial(snap), RENDERER_VERSION, p.userId, deps.now().toISOString()]);
-    await event(q, r.id as string, r.tenant_id as string, 'regenerated', p.userId);
-    return 'regenerated';
+    return change(c, c.req.param('id'), 'prepare', async (q, r, pp) => {
+      need(r, ['draft', 'changes_requested'], 'only a draft or a returned revision is regenerated');
+      await q.query(`UPDATE energy_report_revisions SET snapshot=$2, content_sha256=$3, content_sha256_restricted=$4, contains_financial=$5, renderer_version=$6, prepared_by=$7, prepared_at=$8 WHERE id=$1`,
+        [r.id, JSON.stringify(snap), dg.full, dg.restricted, containsFinancial(snap), RENDERER_VERSION, pp.userId, deps.now().toISOString()]);
+      await event(q, r.id as string, r.tenant_id as string, 'regenerated', pp.userId);
+      return 'regenerated';
+    });
   });
-  });
-  app.post('/v1/energy/report-revisions/:id/submit', (c) => change(c, c.req.param('id'), async (q, r, p) => {
+  app.post('/v1/energy/report-revisions/:id/submit', (c) => change(c, c.req.param('id'), 'prepare', async (q, r, p) => {
     need(r, ['draft', 'changes_requested'], 'only a draft or a returned revision is submitted');
     await q.query(`UPDATE energy_report_revisions SET state='in_review', submitted_at=$2 WHERE id=$1`, [r.id, deps.now().toISOString()]);
     await event(q, r.id as string, r.tenant_id as string, 'submitted', p.userId);
     return 'submitted';
   }));
   const Note = z.object({ note: z.string().trim().min(3).max(4000) }).strict();
-  app.post('/v1/energy/report-revisions/:id/comments', async (c) => { const req = await body(c, Note); return change(c, c.req.param('id'), async (q, r, p) => {
+  app.post('/v1/energy/report-revisions/:id/comments', async (c) => { const req = await body(c, Note); return change(c, c.req.param('id'), 'staff', async (q, r, p) => {
     need(r, ['draft', 'in_review', 'changes_requested', 'approved'], 'comments are added before issue');
     await event(q, r.id as string, r.tenant_id as string, 'comment', p.userId, req.note);
     return 'comment';
   }); });
-  const Decision = z.object({ decision: z.enum(['approved', 'changes_requested']), note: z.string().trim().max(4000).optional() }).strict();
-  app.post('/v1/energy/report-revisions/:id/decision', async (c) => { const req = await body(c, Decision); return change(c, c.req.param('id'), async (q, r, p) => {
+  // C963-04: approval names the rendering the reviewer opened (x-report-material-sha256 of the preview). The server
+  // recomputes it from the immutable snapshot with the running renderer; a mismatch means the presentation changed
+  // after the preview, and the reviewer must look again.
+  const Decision = z.object({ decision: z.enum(['approved', 'changes_requested']), note: z.string().trim().max(4000).optional(),
+    reviewedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+  app.post('/v1/energy/report-revisions/:id/decision', async (c) => { const req = await body(c, Decision); return change(c, c.req.param('id'), 'approve', async (q, r, p, s) => {
     need(r, ['in_review'], 'only a revision in review is decided');
     if (r.prepared_by === p.userId) throw new ApiError('forbidden', 'a different person reviews and approves a report than the one who prepared it');
     if (req.decision === 'changes_requested' && !req.note) throw new ApiError('unprocessable', 'say what needs to change');
     const now = deps.now().toISOString();
-    if (req.decision === 'approved') await q.query(`UPDATE energy_report_revisions SET state='approved', reviewed_by=$2, reviewed_at=$3, approved_by=$2, approved_at=$3 WHERE id=$1`, [r.id, p.userId, now]);
-    else await q.query(`UPDATE energy_report_revisions SET state='changes_requested', reviewed_by=$2, reviewed_at=$3 WHERE id=$1`, [r.id, p.userId, now]);
+    if (req.decision === 'approved') {
+      if (!req.reviewedSha256) throw new ApiError('unprocessable', 'open the revision before approving it (the approval names the rendering reviewed)');
+      const material = materialDigest(r.snapshot as Snapshot, r, s.record_kind === 'synthetic');
+      if (material !== req.reviewedSha256) throw new ApiError('conflict', 'the rendering has changed since you opened it; open the revision again before approving');
+      await q.query(`UPDATE energy_report_revisions SET state='approved', reviewed_by=$2, reviewed_at=$3, approved_by=$2, approved_at=$3, approved_rendering_sha256=$4 WHERE id=$1`, [r.id, p.userId, now, material]);
+    } else await q.query(`UPDATE energy_report_revisions SET state='changes_requested', reviewed_by=$2, reviewed_at=$3 WHERE id=$1`, [r.id, p.userId, now]);
     await event(q, r.id as string, r.tenant_id as string, req.decision, p.userId, req.note ?? null);
     return req.decision;
   }); });
-  app.post('/v1/energy/report-revisions/:id/issue', (c) => change(c, c.req.param('id'), async (q, r, p, s, who) => {
+  app.post('/v1/energy/report-revisions/:id/issue', (c) => change(c, c.req.param('id'), 'issue', async (q, r, p, s, who) => {
     need(r, ['approved'], 'only an approved revision is issued');
-    const now = deps.now().toISOString();
     const snap = r.snapshot as Snapshot;
+    // C963-04: the running renderer must reproduce exactly the engineering content that was approved.
+    if (!r.approved_rendering_sha256 || materialDigest(snap, r, s.record_kind === 'synthetic') !== r.approved_rendering_sha256) {
+      throw new ApiError('conflict', 'the report presentation has changed since approval (for example after an application update); withdraw this revision and start a corrected revision for review');
+    }
+    const now = deps.now().toISOString();
     for (const variant of ['full', 'restricted'] as const) {
       const ctl = control(who, r, s, { state: 'issued', issuedBy: who.get(p.userId) ?? p.userId, issuedAt: now }, variant === 'restricted');
       const sn = variant === 'full' ? snap : restrictSnapshot(snap);
@@ -341,7 +413,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     return 'issued';
   }));
   const Reason = z.object({ reason: z.string().trim().min(10).max(2000) }).strict();
-  app.post('/v1/energy/report-revisions/:id/withdraw', async (c) => { const req = await body(c, Reason); return change(c, c.req.param('id'), async (q, r, p) => {
+  app.post('/v1/energy/report-revisions/:id/withdraw', async (c) => { const req = await body(c, Reason); return change(c, c.req.param('id'), 'issue', async (q, r, p) => {
     need(r, ['draft', 'changes_requested', 'approved', 'issued'], 'this revision cannot be withdrawn');
     await q.query(`UPDATE energy_report_revisions SET state='withdrawn', withdrawn_by=$2, withdrawn_at=$3, withdrawn_reason=$4 WHERE id=$1`, [r.id, p.userId, deps.now().toISOString(), req.reason]);
     await event(q, r.id as string, r.tenant_id as string, 'withdrawn', p.userId, req.reason);
@@ -355,8 +427,9 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const req = await body(c, Reason);
     const e = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM energy_reports WHERE id=$1', [c.req.param('rid')]))).rows[0];
     const s = e ? await site(e.energy_site_id as string) : undefined;
-    if (!e || !s || !canView(p, s)) throw notFound('report');
-    if (!canPrepare(p, s)) throw new ApiError('forbidden', 'needs energy.write on this facility');
+    const au = s ? reportAuthority(p, s) : null;
+    if (!e || !s || !au?.view) throw notFound('report');
+    if (!au.issue || !au.prepare) throw new ApiError('forbidden', 'a corrected revision needs report issue and preparation authority on this facility');
     const snap = await snapshotFor(deps, e);
     const vid = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       await lockReport(q, e.id as string);
@@ -374,9 +447,8 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   app.get('/v1/energy/report-revisions/:id/document', async (c) => {
     const p = requireAuth(c);
     const { format } = queryParams(c, DocQ);
-    const { r, s } = await loadRevision(p, c.req.param('id'));
-    const money = seesMoney(p, s.tenant_id as string);
-    const variant = money ? 'full' : 'restricted';
+    const { r, s, au } = await loadRevision(p, c.req.param('id'));
+    const variant = au.money ? 'full' : 'restricted';
     let content: string; let digest: string;
     const art = (await deps.db.sys((q) => q.query<Row>('SELECT content, sha256 FROM energy_report_artifacts WHERE revision_id=$1 AND variant=$2 AND format=$3', [r.id, variant, format]))).rows[0];
     if (art) {
@@ -384,31 +456,39 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       if (sha256(art.content as string) !== art.sha256) throw new ApiError('internal', 'the stored report failed its integrity check');
       content = art.content as string; digest = art.sha256 as string;
     } else {
-      const ctl = control(await peopleOf(r), r, s, {}, !money);
-      content = render(money ? (r.snapshot as Snapshot) : restrictSnapshot(r.snapshot as Snapshot), ctl, format); digest = sha256(content);
+      const ctl = control(await peopleOf(r), r, s, {}, !au.money);
+      content = render(au.money ? (r.snapshot as Snapshot) : restrictSnapshot(r.snapshot as Snapshot), ctl, format); digest = sha256(content);
     }
     await deps.db.sys((q) => audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.revision_${format}`, category: 'data_access', targetType: 'energy_report_revision', targetId: r.id as string, detail: { variant, state: r.state } }));
     const fname = `${r.reference}-rev${r.revision}${art ? '' : `-${r.state}`}`;
-    const headers = { 'x-report-artifact-sha256': digest, 'x-report-content-sha256': (money ? r.content_sha256 : r.content_sha256_restricted) as string, 'x-report-variant': variant, 'cache-control': 'no-store' };
+    const headers: Record<string, string> = { 'x-report-artifact-sha256': digest, 'x-report-content-sha256': (au.money ? r.content_sha256 : r.content_sha256_restricted) as string, 'x-report-variant': variant,
+      'x-report-state': r.state as string, 'x-report-stored': art ? 'yes' : 'no', 'cache-control': 'no-store' };
+    // Reviewers approve exactly what they opened: the material digest of this rendering (staff only; C963-04).
+    if (au.staff && r.state === 'in_review') headers['x-report-material-sha256'] = materialDigest(r.snapshot as Snapshot, r, s.record_kind === 'synthetic');
     if (format === 'csv') return c.body(content, 200, { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${fname}.csv"` });
     return c.body(content, 200, { ...headers, 'content-type': 'text/html; charset=utf-8', 'content-disposition': `inline; filename="${fname}.html"`, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:" });
   });
 
-  const Ack = z.object({ status: z.enum(['accepted', 'disputed']), note: z.string().trim().max(2000).optional() }).strict();
+  // C963-07: the acknowledgement names the stored document the customer opened (format and its SHA-256, from the
+  // x-report-artifact-sha256 header); one decision per person per revision. It is not engineering approval.
+  const Ack = z.object({ status: z.enum(['accepted', 'disputed']), note: z.string().trim().max(2000).optional(),
+    format: z.enum(['html', 'csv']), artifactSha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
   app.post('/v1/energy/report-revisions/:id/acknowledgements', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Ack);
-    const { r, s } = await loadRevision(p, c.req.param('id'));
-    if (!isCustomer(p, s.tenant_id as string)) throw new ApiError('forbidden', "acknowledgement is made by the customer's representative (asset owner or site owner)");
-    if (r.state !== 'issued') throw new ApiError('conflict', 'only the current issued revision can be acknowledged');
+    const { r, s, au } = await loadRevision(p, c.req.param('id'));
+    if (!au.acknowledge) throw new ApiError('forbidden', "acknowledgement is made by the customer's representative (asset owner or site owner)");
+    if (r.state !== 'issued') throw new ApiError('conflict', r.state === 'superseded' ? 'this revision has been replaced; open the current revision' : r.state === 'withdrawn' ? 'this revision has been withdrawn' : 'only the current issued revision can be acknowledged');
     if (req.status === 'disputed' && !req.note) throw new ApiError('unprocessable', 'say what is disputed');
-    const id = newId('rack'); const money = seesMoney(p, s.tenant_id as string);
+    const variant = au.money ? 'full' : 'restricted';
+    const id = newId('rack');
     await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
-      await q.query(`INSERT INTO report_acknowledgements (id, tenant_id, energy_site_id, kind, period_from, period_to, status, note, report_sha256, acknowledged_by, acknowledged_at, revision_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-        [id, s.tenant_id, s.id, r.kind, d10(r.period_from), d10(r.period_to), req.status, req.note ?? null, money ? r.content_sha256 : r.content_sha256_restricted, p.userId, deps.now().toISOString(), r.id]);
-      await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${req.status}`, category: 'energy', targetType: 'energy_report_revision', targetId: r.id as string, detail: { reference: r.reference, revision: r.revision } });
-    }));
+      await q.query(`INSERT INTO report_acknowledgements (id, tenant_id, energy_site_id, kind, period_from, period_to, status, note, report_sha256, acknowledged_by, acknowledged_at, revision_id, variant, artifact_format, artifact_sha256)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [id, s.tenant_id, s.id, r.kind, d10(r.period_from), d10(r.period_to), req.status, req.note ?? null, au.money ? r.content_sha256 : r.content_sha256_restricted, p.userId, deps.now().toISOString(), r.id, variant, req.format, req.artifactSha256]);
+      await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${req.status}`, category: 'energy', targetType: 'energy_report_revision', targetId: r.id as string, detail: { reference: r.reference, revision: r.revision, variant, format: req.format } });
+    }), 'you have already recorded a decision on this revision');
     if (req.status === 'disputed') deps.alerts.alert(`energy.report_disputed.${id}`, `Customer disputed report ${r.reference} revision ${r.revision}`, { site: s.id as string, ack: id });
-    return c.json({ id, status: req.status, revisionId: r.id, note: req.status === 'accepted' ? 'Acknowledged. This records that the report was received and accepted; it is not an engineering approval.' : 'Dispute recorded. The issued revision is kept; a corrected revision can be prepared and issued.' }, 201);
+    return c.json({ id, status: req.status, revisionId: r.id, variant, format: req.format, note: req.status === 'accepted' ? 'Acknowledged. This records that the report was received and accepted; it is not an engineering approval.' : 'Dispute recorded. The issued revision is kept; a corrected revision can be prepared and issued.' }, 201);
   });
 }

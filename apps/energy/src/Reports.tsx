@@ -8,14 +8,15 @@ import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, 
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type State = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
-type Ack = { id?: string; status: 'accepted' | 'disputed'; note?: string | null; by?: string | null; at: string | null; contentSha256?: string };
-type Revision = { id: string; revision: number; state: State; reason: string | null; contentSha256: string; variant: 'full' | 'restricted'; containsFinancial: boolean;
+type Ack = { id?: string; status: 'accepted' | 'disputed'; note?: string | null; by?: string | null; at: string | null; variant?: string | null; format?: string | null; contentSha256?: string | null };
+type Revision = { id: string; revision: number; state: State; replacedBy?: string | null; reason: string | null; contentSha256: string; variant: 'full' | 'restricted'; containsFinancial: boolean;
   preparedBy: string; preparedByName?: string | null; preparedAt: string | null; submittedAt: string | null; approvedBy: string | null; approvedByName?: string | null; approvedAt: string | null;
   issuedBy: string | null; issuedByName?: string | null; issuedAt: string | null; supersededAt: string | null; withdrawnAt: string | null; withdrawnReason: string | null;
   events?: { action: string; actor: string | null; note: string | null; at: string | null }[]; acknowledgements: Ack[] };
 type Report = { id: string; reference: string; kind: string; siteId: string; from: string | null; to: string | null; commissioningRecordId: string | null; legacyAttestationId: string | null; revisions: Revision[] };
-type List = { data: Report[]; canPrepare: boolean; canAcknowledge: boolean; financialVisible: boolean };
-type Detail = Report & { viewerId: string; canPrepare: boolean; canAcknowledge: boolean; financialVisible: boolean };
+type Authority = { canPrepare: boolean; canApprove: boolean; canIssue: boolean; canAcknowledge: boolean; financialVisible: boolean };
+type List = { data: Report[] } & Authority;
+type Detail = Report & Authority & { viewerId: string; currentIssuedRevisionId: string | null };
 
 export const STATE: Record<State, { label: string; tone: Tone }> = {
   draft: { label: 'Draft', tone: 'info' }, in_review: { label: 'In review', tone: 'pending' }, changes_requested: { label: 'Changes requested', tone: 'warn' },
@@ -30,7 +31,7 @@ const latest = (r: Report) => r.revisions[r.revisions.length - 1]!;
 const short = (sha: string | null | undefined) => (sha ? `${sha.slice(0, 12)}…` : '—');
 const monthStart = (d: Date, back: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)).toISOString().slice(0, 10);
 
-export function ReportsWorkspace({ siteId, fetcher, toast }: { siteId: string; fetcher: Fetcher; toast: (m: string, t?: 'warn') => void }) {
+export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId: string; fetcher: Fetcher; toast: (m: string, t?: 'warn') => void; backHref?: string }) {
   const [list, setList] = useState<List | null>(null);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -117,7 +118,8 @@ export function ReportsWorkspace({ siteId, fetcher, toast }: { siteId: string; f
                 { id: 'ack', header: 'Customer', cell: (r) => { const a = r.revisions.flatMap((v) => v.acknowledgements.map((x) => ({ ...x, rev: v.revision }))).at(-1); return a ? <Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status === 'accepted' ? 'Accepted' : 'Disputed'} (rev {a.rev})</Badge> : '—'; } },
               ]} />
           ) : <EmptyState title={list.canPrepare ? 'No reports yet' : 'No issued reports yet'}>{list.canPrepare ? 'Prepare a draft from current data; it is not visible to the customer until it has been approved by a second person and issued.' : 'Reports appear here once REAP has reviewed, approved and issued them.'}</EmptyState>}
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--tp-color-text-muted)' }}>Issuing records the report in Tropos; it does not e-mail or send it. Tropos adds no signature, engineering stamp or professional certification.</p>
+          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--tp-color-text-muted)' }}>Issuing records the report in Tropos; it does not e-mail or send it. Tropos adds no signature, engineering stamp or professional certification, and a software approval is not evidence of professional competence.</p>
+          {backHref ? <a href={backHref} style={{ fontSize: 13 }}>← Back to the site overview</a> : null}
         </div>
       </Card>
       {open ? <ReportDetail key={open} reportId={open} fetcher={fetcher} toast={toast} onChanged={() => void load()} /> : null}
@@ -131,24 +133,29 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
   const [busy, setBusy] = useState('');
   const [text, setText] = useState<{ kind: 'return' | 'comment' | 'withdraw' | 'revise' | 'dispute'; value: string } | null>(null);
   const [confirm, setConfirm] = useState<null | 'issue' | 'approve'>(null);
+  // What this person has opened in this session: the rendering reviewed (approval names it, C963-04) and the stored
+  // document read (acknowledgement names it, C963-07). Cleared whenever the report changes.
+  const [reviewed, setReviewed] = useState<{ revisionId: string; sha: string } | null>(null);
+  const [read, setRead] = useState<{ revisionId: string; format: 'html' | 'csv'; sha: string } | null>(null);
   const load = async () => {
     const r = await fetcher(`/v1/energy/reports/${reportId}`).catch(() => null);
     if (!r?.ok) { setErr(`This report is unavailable (${r?.status ?? 'network'}).`); return; }
     setD(await r.json() as Detail); setErr('');
   };
-  useEffect(() => { void load(); }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setReviewed(null); setRead(null); void load(); }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <Card title="Report"><ErrorState detail={err} onRetry={() => void load()} /></Card>;
   if (!d) return <Card title="Report"><Skeleton height={20} width="40%" /></Card>;
   const cur = d.revisions[d.revisions.length - 1]!;
   const issued = d.revisions.find((v) => v.state === 'issued');
   const own = cur.preparedBy === d.viewerId;
+  const staff = d.canPrepare || d.canApprove || d.canIssue;
   const post = async (path: string, body: unknown, ok: string, key: string) => {
     setBusy(key);
     try {
       const r = await fetcher(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
       const j = await r.json().catch(() => null) as any;
-      if (!r.ok) { toast(j?.error?.message ?? `Not done (${r.status}).`, 'warn'); return false; }
-      toast(j?.note ?? ok); setText(null); setConfirm(null); await load(); onChanged(); return true;
+      if (!r.ok) { toast(j?.error?.message ?? `Not done (${r.status}).`, 'warn'); if (r.status === 409) { setReviewed(null); await load(); } return false; }
+      toast(j?.note ?? ok); setText(null); setConfirm(null); setReviewed(null); await load(); onChanged(); return true;
     } finally { setBusy(''); }
   };
   const openDoc = async (v: Revision, format: 'html' | 'csv') => {
@@ -156,14 +163,19 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
     try {
       const r = await fetcher(`/v1/energy/report-revisions/${v.id}/document?format=${format}`);
       if (!r.ok) throw new Error(`The document could not be loaded (${r.status}).`);
+      const material = r.headers.get('x-report-material-sha256');
+      const artifact = r.headers.get('x-report-artifact-sha256');
       const url = URL.createObjectURL(new Blob([await r.text()], { type: format === 'html' ? 'text/html;charset=utf-8' : 'text/csv;charset=utf-8' }));
       if (tab) tab.location.href = url;
       else { const a = document.createElement('a'); a.href = url; a.download = `${d.reference}-rev${v.revision}.${format}`; document.body.appendChild(a); a.click(); a.remove(); }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (material) setReviewed({ revisionId: v.id, sha: material });
+      if (artifact && r.headers.get('x-report-stored') === 'yes') setRead({ revisionId: v.id, format, sha: artifact });
     } catch (e) { tab?.close(); toast(e instanceof Error ? e.message : 'The document could not be loaded.', 'warn'); }
   };
   const R = `/v1/energy/report-revisions/${cur.id}`;
-  const textLabel = { return: 'What needs to change? The preparer sees this note.', comment: 'Review comment', withdraw: 'Why is this revision withdrawn? (at least 10 characters)', revise: 'Why is a corrected revision needed? (at least 10 characters)', dispute: 'What is wrong with this report? REAP will follow up.' } as const;
+  const textLabel = { return: 'What needs to change? The preparer sees this note (internal; not shown to the customer).', comment: 'Review comment (internal; not shown to the customer)', withdraw: 'Why is this revision withdrawn? The customer sees this explanation. (at least 10 characters)', revise: 'Why is a corrected revision needed? The customer sees this reason on the new revision. (at least 10 characters)', dispute: 'What is wrong with this report? REAP will follow up.' } as const;
+  const ackBody = (status: 'accepted' | 'disputed', note?: string) => ({ status, ...(note ? { note } : {}), format: read!.format, artifactSha256: read!.sha });
   const submitText = () => {
     if (!text) return;
     const v = text.value.trim();
@@ -171,32 +183,42 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
     if (text.kind === 'comment') return post(`${R}/comments`, { note: v }, 'Comment recorded.', 'comment');
     if (text.kind === 'withdraw') return post(`${R}/withdraw`, { reason: v }, 'Revision withdrawn.', 'withdraw');
     if (text.kind === 'revise') return post(`/v1/energy/reports/${d.id}/revisions`, { reason: v }, 'Corrected revision started as a draft. The issued revision stays current until the new one is issued.', 'revise');
-    return post(`/v1/energy/report-revisions/${issued!.id}/acknowledgements`, { status: 'disputed', note: v }, 'Dispute recorded and sent to REAP.', 'dispute');
+    return post(`/v1/energy/report-revisions/${issued!.id}/acknowledgements`, ackBody('disputed', v), 'Dispute recorded and sent to REAP.', 'dispute');
   };
   const canEdit = d.canPrepare && (cur.state === 'draft' || cur.state === 'changes_requested');
+  const reviewedThis = reviewed?.revisionId === cur.id;
+  const readIssued = !!issued && read?.revisionId === issued.id;
+  const replacement = (v: Revision) => d.revisions.find((x) => x.id === v.replacedBy);
   return (
     <Card title={<><span className="tp-mono">{d.reference}</span> · {KIND[d.kind] ?? d.kind}</>} subtitle={period(d)} actions={<Badge tone={STATE[cur.state].tone} dot>{STATE[cur.state].label} · Rev {cur.revision}</Badge>}>
       <div className="tp-stack">
+        {/* C963-08: nobody should rely on a report that has been replaced or withdrawn without knowing it. */}
+        {cur.state === 'withdrawn' && cur.issuedAt ? <Notice tone="danger" title={`Revision ${cur.revision} was withdrawn on ${when(cur.withdrawnAt)}.`} role="alert">Do not rely on it. {cur.withdrawnReason ? `Reason: ${cur.withdrawnReason}` : ''} The document remains available below as a historical record.</Notice> : null}
+        {!staff && d.revisions.some((v) => v.state === 'superseded') && issued ? <Notice tone="info" title={`Revision ${issued.revision} is the current issued revision.`}>Earlier revisions were replaced; they stay available as history, marked superseded.</Notice> : null}
         {cur.state === 'changes_requested' ? <Notice tone="warn" title="Returned by the reviewer.">{cur.events?.filter((e) => e.action === 'changes_requested').at(-1)?.note ?? 'See the history below.'}</Notice> : null}
-        {cur.state === 'in_review' && d.canPrepare && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
-        {cur.state === 'approved' ? <Notice tone="info" title="Approved, not yet issued.">Issue it to make it visible to the customer. Issuing stores the document and its digest; nothing is sent.</Notice> : null}
+        {cur.state === 'in_review' && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
+        {cur.state === 'in_review' && d.canApprove && !own ? <Notice tone="info" title="Review.">{reviewedThis ? 'You have opened this revision. Approve or return it.' : 'Open the revision first; the approval names exactly the rendering you opened.'}</Notice> : null}
+        {cur.state === 'approved' && staff ? <Notice tone="info" title="Approved, not yet issued.">Issue it to make it visible to the customer. Issuing stores the document and its digest; nothing is sent.</Notice> : null}
+        {d.canAcknowledge && issued && !readIssued ? <Notice tone="info">Open the issued document to accept or dispute it. Your decision is recorded against the document you opened. It is an acknowledgement of receipt and acceptance, not an engineering approval.</Notice> : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <Button onClick={() => void openDoc(cur, 'html')}>{cur.state === 'issued' || cur.state === 'superseded' ? 'View issued document' : 'Preview this revision'}</Button>
+          <Button onClick={() => void openDoc(cur, 'html')}>{cur.issuedAt ? (cur.state === 'issued' ? 'View issued document' : 'View document (historical)') : 'Preview this revision'}</Button>
           <Button onClick={() => void openDoc(cur, 'csv')}>Download CSV</Button>
+          {cur.id !== issued?.id && issued ? <Button onClick={() => void openDoc(issued, 'html')}>View current issued (rev {issued.revision})</Button> : null}
           {canEdit ? <><Button onClick={() => void post(`${R}/regenerate`, {}, 'Regenerated from current data. You are now the preparer.', 'regen')} loading={busy === 'regen'}>Regenerate</Button>
             <Button variant="primary" onClick={() => void post(`${R}/submit`, {}, 'Submitted for review by a second person.', 'submit')} loading={busy === 'submit'}>Submit for review</Button></> : null}
-          {d.canPrepare && cur.state === 'in_review' && !own ? <><Button variant="primary" onClick={() => setConfirm('approve')}>Approve</Button><Button onClick={() => setText({ kind: 'return', value: '' })}>Return with changes…</Button></> : null}
-          {d.canPrepare && cur.state === 'approved' ? <Button variant="primary" onClick={() => setConfirm('issue')}>Issue</Button> : null}
-          {d.canPrepare && ['draft', 'in_review', 'changes_requested', 'approved'].includes(cur.state) ? <Button variant="ghost" onClick={() => setText({ kind: 'comment', value: '' })}>Comment…</Button> : null}
-          {d.canPrepare && (cur.state === 'issued' || cur.state === 'withdrawn' || (cur.state === 'superseded' && !d.revisions.some((v) => ['draft', 'in_review', 'changes_requested', 'approved'].includes(v.state)))) ? <Button onClick={() => setText({ kind: 'revise', value: '' })}>Start corrected revision…</Button> : null}
-          {d.canPrepare && ['draft', 'changes_requested', 'approved', 'issued'].includes(cur.state) ? <Button variant="danger" onClick={() => setText({ kind: 'withdraw', value: '' })}>Withdraw…</Button> : null}
-          {d.canAcknowledge && issued ? <><Button variant="primary" onClick={() => void post(`/v1/energy/report-revisions/${issued.id}/acknowledgements`, { status: 'accepted' }, 'Report accepted.', 'accept')} loading={busy === 'accept'}>Accept revision {issued.revision}</Button>
-            <Button onClick={() => setText({ kind: 'dispute', value: '' })}>Dispute…</Button></> : null}
+          {d.canApprove && cur.state === 'in_review' && !own ? <><Button variant="primary" disabled={!reviewedThis} onClick={() => setConfirm('approve')}>Approve</Button><Button onClick={() => setText({ kind: 'return', value: '' })}>Return with changes…</Button></> : null}
+          {d.canIssue && cur.state === 'approved' ? <Button variant="primary" onClick={() => setConfirm('issue')}>Issue</Button> : null}
+          {staff && ['draft', 'in_review', 'changes_requested', 'approved'].includes(cur.state) ? <Button variant="ghost" onClick={() => setText({ kind: 'comment', value: '' })}>Comment…</Button> : null}
+          {d.canIssue && d.canPrepare && (cur.state === 'issued' || cur.state === 'withdrawn' || (cur.state === 'superseded' && !d.revisions.some((v) => ['draft', 'in_review', 'changes_requested', 'approved'].includes(v.state)))) ? <Button onClick={() => setText({ kind: 'revise', value: '' })}>Start corrected revision…</Button> : null}
+          {d.canIssue && ['draft', 'changes_requested', 'approved', 'issued'].includes(cur.state) ? <Button variant="danger" onClick={() => setText({ kind: 'withdraw', value: '' })}>Withdraw…</Button> : null}
+          {d.canAcknowledge && issued ? <><Button variant="primary" disabled={!readIssued} onClick={() => void post(`/v1/energy/report-revisions/${issued.id}/acknowledgements`, ackBody('accepted'), 'Report accepted.', 'accept')} loading={busy === 'accept'}>Accept revision {issued.revision}</Button>
+            <Button disabled={!readIssued} onClick={() => setText({ kind: 'dispute', value: '' })}>Dispute…</Button></> : null}
         </div>
         {text ? (
           <form onSubmit={(e) => { e.preventDefault(); void submitText(); }} className="tp-stack">
             <Field label={textLabel[text.kind]}>{({ id }) => <TextArea id={id} rows={3} value={text.value} onChange={(e) => setText({ ...text, value: e.target.value })} required minLength={text.kind === 'withdraw' || text.kind === 'revise' ? 10 : 3} maxLength={text.kind === 'comment' ? 4000 : 2000} />}</Field>
+            {text.kind === 'comment' || text.kind === 'return' ? <p style={{ margin: 0, fontSize: 12.5, color: 'var(--tp-color-text-muted)' }}>Review notes are visible to report staff only. Avoid putting customer financial details in free text.</p> : null}
             <div style={{ display: 'flex', gap: 8 }}><Button type="submit" variant="primary" loading={!!busy} disabled={!text.value.trim()}>Send</Button><Button onClick={() => setText(null)}>Cancel</Button></div>
           </form>
         ) : null}
@@ -204,17 +226,17 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         <DataTable rows={[...d.revisions].reverse()} rowKey={(v) => v.id} caption="Revisions"
           columns={[
             { id: 'rev', header: 'Rev', cell: (v) => v.revision, numeric: true },
-            { id: 'state', header: 'Status', cell: (v) => <Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge> },
+            { id: 'state', header: 'Status', cell: (v) => <><Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge>{v.state === 'superseded' && replacement(v) ? <div style={{ fontSize: 12 }}>replaced by rev {replacement(v)!.revision} · {when(v.supersededAt)}</div> : null}{v.state === 'withdrawn' ? <div style={{ fontSize: 12 }}>{when(v.withdrawnAt)}</div> : null}</> },
             { id: 'prep', header: 'Prepared', cell: (v) => <>{v.preparedByName ?? v.preparedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.preparedAt, true)}</span></> },
             { id: 'appr', header: 'Approved', cell: (v) => (v.approvedBy ? <>{v.approvedByName ?? v.approvedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.approvedAt, true)}</span></> : '—') },
             { id: 'iss', header: 'Issued', cell: (v) => (v.issuedBy ? <>{v.issuedByName ?? v.issuedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.issuedAt, true)}</span></> : '—') },
             { id: 'sha', header: 'Content SHA-256', cell: (v) => <span className="tp-mono" title={v.contentSha256} style={{ fontSize: 11 }}>{short(v.contentSha256)}{v.variant === 'restricted' ? ' (restricted)' : ''}</span> },
-            { id: 'ack', header: 'Customer', cell: (v) => (v.acknowledgements.length ? v.acknowledgements.map((a, i) => <div key={i}><Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status}</Badge> {when(a.at)}{a.note ? ` — ${a.note}` : ''}</div>) : '—') },
+            { id: 'ack', header: 'Customer', cell: (v) => (v.acknowledgements.length ? v.acknowledgements.map((a, i) => <div key={i}><Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status}</Badge> {when(a.at)}{a.by ? ` · ${a.by}` : ''}{a.format ? ` · ${a.format.toUpperCase()}` : ''}{a.note ? ` — ${a.note}` : ''}</div>) : '—') },
           ]} />
         {cur.reason ? <p style={{ margin: 0, fontSize: 13 }}><strong>Reason for revision {cur.revision}:</strong> {cur.reason}</p> : null}
         {cur.events?.length ? (
           <details>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Review history (revision {cur.revision})</summary>
+            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Review history (revision {cur.revision}; report staff only)</summary>
             <ol style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 4, fontSize: 13 }}>
               {cur.events.map((e, i) => <li key={i}><span className="tp-mono" style={{ fontSize: 11 }}>{when(e.at, true)}</span> · {ACTION[e.action] ?? e.action}{e.actor ? ` by ${e.actor}` : ''}{e.note ? ` — ${e.note}` : ''}</li>)}
             </ol>
@@ -222,8 +244,8 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         ) : null}
       </div>
       <ConfirmDialog open={confirm === 'approve'} title={`Approve revision ${cur.revision}?`} danger={false} confirmLabel="Approve" busy={!!busy}
-        consequence={<>You confirm you have reviewed this revision. Approval records your name; it is not a signature or professional certification. It is then issued separately.</>}
-        onConfirm={() => void post(`${R}/decision`, { decision: 'approved' }, 'Approved.', 'approve')} onCancel={() => setConfirm(null)} />
+        consequence={<>You confirm you have reviewed the revision you opened. Approval records your name and the rendering reviewed; it is not a signature or professional certification. It is then issued separately.</>}
+        onConfirm={() => void post(`${R}/decision`, { decision: 'approved', reviewedSha256: reviewed?.sha }, 'Approved.', 'approve')} onCancel={() => setConfirm(null)} />
       <ConfirmDialog open={confirm === 'issue'} title={`Issue revision ${cur.revision}?`} danger={false} confirmLabel="Issue" busy={!!busy}
         consequence={<>The document is stored with its SHA-256 and becomes visible to the customer{issued ? `; revision ${issued.revision} becomes superseded` : ''}. Nothing is e-mailed or sent. The issued content cannot be changed afterwards.</>}
         onConfirm={() => void post(`${R}/issue`, {}, 'Issued. Nothing was sent.', 'issue')} onCancel={() => setConfirm(null)} />

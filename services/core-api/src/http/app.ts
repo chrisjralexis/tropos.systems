@@ -95,7 +95,9 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
     }
     await next();
   });
-  app.use('*', cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ['authorization', 'content-type', 'x-correlation-id', 'x-tropos-tenant', 'x-filename', 'idempotency-key'], allowMethods: ['GET', 'POST', 'OPTIONS'], maxAge: 600 }));
+  app.use('*', cors({ origin: (o) => (origins.includes(o) ? o : null), allowHeaders: ['authorization', 'content-type', 'x-correlation-id', 'x-tropos-tenant', 'x-filename', 'idempotency-key'], allowMethods: ['GET', 'POST', 'OPTIONS'], maxAge: 600,
+    // Report integrity headers a browser client must read cross-origin (C.9.6.3: approval and acknowledgement name them).
+    exposeHeaders: ['x-correlation-id', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256', 'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored'] }));
   // 64 KB for JSON APIs; 15 MB only on the document upload route (validated and sniffed there).
   const smallBody = bodyLimit({ maxSize: 64 * 1024, onError: () => { throw new ApiError('bad_request', 'request body too large'); } });
   const uploadBody = bodyLimit({ maxSize: 15 * 1024 * 1024, onError: () => { throw new ApiError('unprocessable', 'file larger than 15 MB'); } });

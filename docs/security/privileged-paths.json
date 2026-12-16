@@ -70,8 +70,8 @@
       "pattern": "count of owner memberships of the organisation that owns a site the caller was just allowed to read (siteAllowed energy.read); returns a number only (Phase 6)"
     },
     "src/modules/energy-reports.ts": {
-      "count": 13,
-      "pattern": "C.9.6.2 report lifecycle: load site/report/revision → canView()/canPrepare() (siteAllowed on energy.read/energy.write) before returning or acting; non-preparers see issued/superseded only; snapshot capture with full financial visibility (stored, never returned to viewers without reports.tenant in that tenant); users' display names for document control; data-access audit"
+      "count": 14,
+      "pattern": "C.9.6.2 report lifecycle: load site/report/revision → canView()/canPrepare() (siteAllowed on energy.read/energy.write) before returning or acting; non-preparers see issued/superseded only; snapshot capture with full financial visibility (stored, never returned to viewers without reports.tenant in that tenant); users' display names for document control; data-access audit; C.9.6.3: preparer's current principal for scheduled runs (principalForUser); per-action authority via reportAuthority()"
     },
     "src/modules/energy-services.ts": {
       "count": 1,
@@ -102,8 +102,8 @@
       "pattern": "Phase C.8.7 platform AI controls: platform administrators only (requirePlatform). Budget upsert and removal, versioned price insert, the emergency switch and resolution of unknown usage, each audited."
     },
     "src/modules/maintenance.ts": {
-      "count": 15,
-      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues)"
+      "count": 18,
+      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues); C.9.6.3 schedules: site lookup then reportAuthority() before create/list/resume; job pauses a schedule whose preparer lost authority"
     },
     "src/modules/network.ts": {
       "count": 5,

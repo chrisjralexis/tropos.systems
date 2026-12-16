@@ -200,10 +200,10 @@ describe('branded client report family', () => {
     expect((await h.req('GET', `/v1/energy/sites/${SITE}/report?kind=inspection`, { as: U.host })).status).toBe(404);
     expect((await h.req('GET', `/v1/energy/sites/${SITE}/report?kind=annual&from=2024-01-01&to=2026-11-01`, { as: U.energyMgr })).status).toBe(400);
   });
-  it('an annual maintenance schedule prepares a draft report; delivery is download-only', async () => {
+  it('an annual maintenance schedule prepares a draft report; nothing is delivered', async () => {
     const s = await h.req('POST', '/v1/reports/schedules', { as: U.energyMgr, body: { energySiteId: SITE, cadence: 'annual', kind: 'maintenance' } });
     expect(s.status).toBe(201);
-    expect(s.json).toMatchObject({ kind: 'maintenance', delivery: 'download' });
+    expect(s.json).toMatchObject({ kind: 'maintenance', delivery: 'none' }); // drafts only; nothing is sent
     const { runScheduledReports } = await import('../src/modules/maintenance');
     h.advance(12 * 86_400_000);
     expect(await runScheduledReports(h.deps)).toBeGreaterThan(0);

@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 122. **Migrations:** 64.
+**Tables:** 123. **Migrations:** 65.
 
 ## Contents
 
@@ -16,7 +16,7 @@
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`evidence_disposals`](#evidence_disposals), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -1388,7 +1388,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_artifacts_tenant
 | `sha256` | text |  |  |  |
 | `created_at` | timestamp with time zone |  |  |  |
 
-**Keys:** FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (revision_id, variant, format)
+**Keys:** FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (revision_id, tenant_id) REFERENCES energy_report_revisions(id, tenant_id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (revision_id, variant, format)
 
 **Checks:** ((format = ANY (ARRAY['html'::text, 'csv'::text]))); ((sha256 ~ '^[a-f0-9]{64}$'::text)); ((variant = ANY (ARRAY['full'::text, 'restricted'::text])))
 
@@ -1396,7 +1396,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_artifacts_tenant
 
 C.9.6.2 B31: permanent review history (comments, decisions, issue, withdrawal).
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (ALL) · Triggers: energy_report_events_guard → energy_report_events_guard()
+Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (ALL) · Triggers: energy_report_event_member → energy_report_event_member(), energy_report_events_guard → energy_report_events_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1408,7 +1408,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (A
 | `note` | text | yes |  |  |
 | `at` | timestamp with time zone |  |  |  |
 
-**Keys:** FK FOREIGN KEY (actor) REFERENCES users(id); FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (actor) REFERENCES users(id); FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (revision_id, tenant_id) REFERENCES energy_report_revisions(id, tenant_id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
 **Checks:** ((action = ANY (ARRAY['created'::text, 'regenerated'::text, 'submitted'::text, 'comment'::text, 'changes_requested'::text, 'approved'::text, 'issued'::text, 'superseded'::text, 'withdrawn'::text, 'revision_started'::text]))); ((id ~ '^rev_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 4000)))
 
@@ -1444,16 +1444,17 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_revisions_tenant
 | `withdrawn_by` | text | yes |  |  |
 | `withdrawn_at` | timestamp with time zone | yes |  |  |
 | `withdrawn_reason` | text | yes |  |  |
+| `approved_rendering_sha256` | text | yes |  | C.9.6.3 C963-04: digest of the renderings reviewed at approval (neutral document control); issue must reproduce it. |
 
-**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (issued_by) REFERENCES users(id); FK FOREIGN KEY (prepared_by) REFERENCES users(id); FK FOREIGN KEY (report_id) REFERENCES energy_reports(id); FK FOREIGN KEY (reviewed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (withdrawn_by) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (report_id, revision); unique index energy_report_one_issued (partial: (state = 'issued'::text)); unique index energy_report_one_open (partial: (state = ANY (ARRAY['draft'::text, 'in_review'::text, 'changes_requested'::text, 'approved'::text]))); unique index energy_report_revisions_report_id_revision_key
+**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (issued_by) REFERENCES users(id); FK FOREIGN KEY (prepared_by) REFERENCES users(id); FK FOREIGN KEY (report_id) REFERENCES energy_reports(id); FK FOREIGN KEY (report_id, tenant_id) REFERENCES energy_reports(id, tenant_id); FK FOREIGN KEY (reviewed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (withdrawn_by) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (id, tenant_id); unique UNIQUE (report_id, revision); unique index energy_report_one_issued (partial: (state = 'issued'::text)); unique index energy_report_one_open (partial: (state = ANY (ARRAY['draft'::text, 'in_review'::text, 'changes_requested'::text, 'approved'::text]))); unique index energy_report_revisions_id_tenant; unique index energy_report_revisions_report_id_revision_key
 
-**Checks:** (((approved_by IS NULL) OR (approved_by <> prepared_by))); (((state <> ALL (ARRAY['approved'::text, 'issued'::text, 'superseded'::text])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((state <> ALL (ARRAY['issued'::text, 'superseded'::text])) OR ((issued_by IS NOT NULL) AND (issued_at IS NOT NULL)))); (((state = 'superseded'::text) = (superseded_at IS NOT NULL))); (((state = 'withdrawn'::text) = ((withdrawn_by IS NOT NULL) AND (withdrawn_at IS NOT NULL) AND (length(COALESCE(withdrawn_reason, ''::text)) >= 10)))); ((content_sha256 ~ '^[a-f0-9]{64}$'::text)); ((content_sha256_restricted ~ '^[a-f0-9]{64}$'::text)); ((id ~ '^rrev_[A-Za-z0-9_-]+$'::text)); (((reason IS NULL) OR ((length(reason) >= 10) AND (length(reason) <= 2000)))); ((revision >= 1)); ((state = ANY (ARRAY['draft'::text, 'in_review'::text, 'changes_requested'::text, 'approved'::text, 'issued'::text, 'superseded'::text, 'withdrawn'::text])))
+**Checks:** ((approved_rendering_sha256 ~ '^[a-f0-9]{64}$'::text)); (((approved_by IS NULL) OR (approved_by <> prepared_by))); (((state <> ALL (ARRAY['approved'::text, 'issued'::text, 'superseded'::text])) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((state <> ALL (ARRAY['issued'::text, 'superseded'::text])) OR ((issued_by IS NOT NULL) AND (issued_at IS NOT NULL)))); (((state = 'superseded'::text) = (superseded_at IS NOT NULL))); (((state = 'withdrawn'::text) = ((withdrawn_by IS NOT NULL) AND (withdrawn_at IS NOT NULL) AND (length(COALESCE(withdrawn_reason, ''::text)) >= 10)))); ((content_sha256 ~ '^[a-f0-9]{64}$'::text)); ((content_sha256_restricted ~ '^[a-f0-9]{64}$'::text)); ((id ~ '^rrev_[A-Za-z0-9_-]+$'::text)); (((reason IS NULL) OR ((length(reason) >= 10) AND (length(reason) <= 2000)))); ((revision >= 1)); ((state = ANY (ARRAY['draft'::text, 'in_review'::text, 'changes_requested'::text, 'approved'::text, 'issued'::text, 'superseded'::text, 'withdrawn'::text])))
 
 ### energy_reports
 
 C.9.6.2 B31: logical engineering report (site, kind, period or commissioning record) with a permanent reference.
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL)
+Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL) · Triggers: energy_report_identity_guard → energy_report_identity_guard(), energy_report_immutable → energy_report_immutable()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1469,7 +1470,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL)
 | `created_by` | text |  |  |  |
 | `created_at` | timestamp with time zone |  |  |  |
 
-**Keys:** FK FOREIGN KEY (commissioning_record_id) REFERENCES energy_commissioning_records(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (legacy_attestation_id) REFERENCES energy_legacy_commissioning(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (reference); unique index energy_reports_one_per_attestation (partial: (legacy_attestation_id IS NOT NULL)); unique index energy_reports_one_per_period (partial: (kind <> 'commissioning'::text)); unique index energy_reports_one_per_record (partial: (commissioning_record_id IS NOT NULL)); unique index energy_reports_reference_key
+**Keys:** FK FOREIGN KEY (commissioning_record_id) REFERENCES energy_commissioning_records(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (legacy_attestation_id) REFERENCES energy_legacy_commissioning(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (id, tenant_id); unique UNIQUE (reference); unique index energy_reports_id_tenant; unique index energy_reports_one_per_attestation (partial: (legacy_attestation_id IS NOT NULL)); unique index energy_reports_one_per_period (partial: (kind <> 'commissioning'::text)); unique index energy_reports_one_per_record (partial: (commissioning_record_id IS NOT NULL)); unique index energy_reports_reference_key
 
 **Checks:** (((kind = 'commissioning'::text) = (num_nonnulls(commissioning_record_id, legacy_attestation_id) = 1))); (((kind = 'commissioning'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_to > period_from)))); ((id ~ '^rpt_[A-Za-z0-9_-]+$'::text)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text]))); ((reference ~ '^TRP-[A-Z0-9-]{6,40}$'::text))
 
@@ -1653,7 +1654,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL)
 
 Client sign-off of a delivered report.
 
-Created in `0018_customer_acknowledgement` · RLS: tenant_isolation (ALL) · Triggers: report_ack_revision_guard → report_ack_revision_guard()
+Created in `0018_customer_acknowledgement` · RLS: tenant_isolation (ALL) · Triggers: report_ack_immutable → report_ack_immutable(), report_ack_revision_guard → report_ack_revision_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1669,10 +1670,13 @@ Created in `0018_customer_acknowledgement` · RLS: tenant_isolation (ALL) · Tri
 | `acknowledged_by` | text |  |  |  |
 | `acknowledged_at` | timestamp with time zone |  |  |  |
 | `revision_id` | text | yes |  |  |
+| `variant` | text | yes |  |  |
+| `artifact_format` | text | yes |  |  |
+| `artifact_sha256` | text | yes |  |  |
 
-**Keys:** FK FOREIGN KEY (acknowledged_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (revision_id, tenant_id) REFERENCES energy_report_revisions(id, tenant_id); FK FOREIGN KEY (acknowledged_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index report_ack_one_per_person (partial: (revision_id IS NOT NULL))
 
-**Checks:** (((revision_id IS NOT NULL) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL)))); ((period_to > period_from)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text]))); ((report_sha256 ~ '^[a-f0-9]{64}$'::text)); ((status = ANY (ARRAY['accepted'::text, 'disputed'::text])))
+**Checks:** (((revision_id IS NOT NULL) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL)))); ((artifact_format = ANY (ARRAY['html'::text, 'csv'::text]))); ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)); ((period_to > period_from)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text]))); ((report_sha256 ~ '^[a-f0-9]{64}$'::text)); ((status = ANY (ARRAY['accepted'::text, 'disputed'::text]))); ((variant = ANY (ARRAY['full'::text, 'restricted'::text])))
 
 ### report_schedules
 
@@ -1694,10 +1698,12 @@ Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
 | `report_kind` | text |  | `'performance'::text` |  |
 | `delivery` | text |  | `'download'::text` |  |
 | `last_report_id` | text | yes |  |  |
+| `paused_at` | timestamp with time zone | yes |  |  |
+| `paused_reason` | text | yes |  |  |
 
 **Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (last_report_id) REFERENCES energy_reports(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
-**Checks:** ((cadence = ANY (ARRAY['monthly'::text, 'quarterly'::text, 'annual'::text]))); ((delivery = 'download'::text)); ((format = ANY (ARRAY['html'::text, 'csv'::text]))); ((report_kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text])))
+**Checks:** ((cadence = ANY (ARRAY['monthly'::text, 'quarterly'::text, 'annual'::text]))); ((delivery = 'download'::text)); ((format = ANY (ARRAY['html'::text, 'csv'::text]))); (((paused_reason IS NULL) OR ((length(paused_reason) >= 10) AND (length(paused_reason) <= 500)))); ((report_kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text])))
 
 ### telemetry_raw
 
@@ -2314,6 +2320,26 @@ Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_led
 **Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); PK PRIMARY KEY (id)
 
 **Checks:** ((kind = ANY (ARRAY['preview'::text, 'submission'::text]))); ((year ~ '^[0-9]{4}$'::text))
+
+### evidence_disposals
+
+C.9.6.3: permanent log of reviewed disposals of commissioning evidence (owner-approved retention procedure only).
+
+Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (ALL) · Triggers: evidence_disposals_permanent → evidence_disposals_permanent()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('evidence_disposals_id_seq'::regclass)` |  |
+| `document_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `held_by` | text |  |  |  |
+| `reason` | text |  |  |  |
+| `actor` | text | yes |  |  |
+| `at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** PK PRIMARY KEY (id)
+
+**Checks:** (((length(reason) >= 10) AND (length(reason) <= 2000)))
 
 ### fleet_plan_items
 

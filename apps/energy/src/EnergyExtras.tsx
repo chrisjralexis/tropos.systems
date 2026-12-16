@@ -208,10 +208,12 @@ const REPORT_KINDS = [
   { kind: 'inspection', label: 'Inspection report' },
 ] as const;
 
+/** Uncontrolled previews (any viewer) and, for report staff, schedules that prepare DRAFTS for review (C.9.6.3). */
 export function ScheduleReport({ client, siteId, canWrite, act }: { client: Client; siteId: string; canWrite: boolean; act: Act }) {
-  const [s, reload, state] = useJson<{ data: { id: string; cadence: string; kind?: string; nextRunOn: string }[] }>(client, `/v1/reports/schedules?energySiteId=${siteId}`, []);
+  type Sched = { id: string; cadence: string; kind?: string; nextRunOn: string; status?: 'active' | 'paused'; pausedReason?: string | null; preparer?: { id: string | null; name: string | null }; lastReport?: { id: string; reference: string | null } | null };
+  const [s, reload, state] = useJson<{ data: Sched[] }>(client, canWrite ? `/v1/reports/schedules?energySiteId=${siteId}` : null, []);
   const [busy, setBusy] = useState('');
-  // Other report kinds open as print-ready HTML (Print → Save as PDF). Delivery is download only.
+  // Previews open as print-ready HTML (Print → Save as PDF). They are NOT controlled reports.
   const open = async (kind: string) => {
     setBusy(kind);
     try {
@@ -224,15 +226,23 @@ export function ScheduleReport({ client, siteId, canWrite, act }: { client: Clie
   const has = (cadence: string) => (s?.data ?? []).some((x) => x.cadence === cadence);
   return (
     <section style={{ ...card, marginTop: '12px' }} aria-labelledby="more-reports">
-      <h2 id="more-reports" style={h2}>More client reports</h2>
-      <p style={{ ...meta, margin: '0 0 10px' }}>Print-ready reports open in a new tab (Print → Save as PDF). Scheduled reports are stored under Documents.</p>
-      <div role="group" aria-label="Other client reports" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {REPORT_KINDS.map((k) => <button key={k.kind} onClick={() => void open(k.kind)} disabled={busy === k.kind} aria-busy={busy === k.kind} style={btn}>{busy === k.kind ? 'Preparing…' : k.label}</button>)}
+      <h2 id="more-reports" style={h2}>Previews and schedules</h2>
+      <p style={{ ...meta, margin: '0 0 10px' }}>A preview is generated from current data and is not a controlled report (not reviewed, approved or issued). Use Engineering reports above for anything a customer relies on.</p>
+      <div role="group" aria-label="Report previews" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+        {REPORT_KINDS.map((k) => <button key={k.kind} onClick={() => void open(k.kind)} disabled={busy === k.kind} aria-busy={busy === k.kind} style={btn}>{busy === k.kind ? 'Preparing…' : `Preview: ${k.label}`}</button>)}
       </div>
-      <DataState state={state} label="Report schedules" retry={reload} />
-      {(s?.data ?? []).map((x) => <div key={x.id} style={meta}>Scheduled {x.cadence} {x.kind && x.kind !== 'performance' ? `${x.kind} ` : ''}report · next on {x.nextRunOn} (stored under Documents; email delivery disabled)</div>)}
-      {canWrite && !has('monthly') ? <button onClick={() => void act('sched', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'monthly' }), 'Monthly report scheduled.').then(reload)} style={{ ...btn, marginTop: '6px', marginRight: '6px' }}>Schedule monthly report</button> : null}
-      {canWrite && !has('annual') ? <button onClick={() => void act('sched-annual', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'annual', kind: 'annual' }), 'Annual review scheduled.').then(reload)} style={{ ...btn, marginTop: '6px' }}>Schedule annual review</button> : null}
+      {canWrite ? (<>
+        <DataState state={state} label="Report schedules" retry={reload} />
+        {(s?.data ?? []).map((x) => (
+          <div key={x.id} style={{ ...meta, marginTop: '6px' }}>
+            {x.status === 'paused' ? <b style={{ color: '#8A5A08' }}>Paused · </b> : null}
+            Scheduled {x.cadence} {x.kind && x.kind !== 'performance' ? `${x.kind} ` : ''}draft · next on {x.nextRunOn} · prepared in the name of {x.preparer?.name ?? '—'}
+            {x.lastReport ? ` · latest ${x.lastReport.reference ?? x.lastReport.id}` : ''}. Drafts are reviewed by a second person; nothing is issued or sent automatically.
+            {x.status === 'paused' ? <> <span>{x.pausedReason}</span> <button onClick={() => void act('resume', () => client.request('POST', `/v1/reports/schedules/${x.id}/resume`, {}), 'Schedule resumed; you are now its preparer.').then(reload)} style={{ ...btn, marginLeft: '6px' }}>Resume as preparer</button></> : null}
+          </div>))}
+        {!has('monthly') ? <button onClick={() => void act('sched', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'monthly' }), 'Monthly draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px', marginRight: '6px' }}>Schedule monthly draft</button> : null}
+        {!has('annual') ? <button onClick={() => void act('sched-annual', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'annual', kind: 'annual' }), 'Annual review draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px' }}>Schedule annual review draft</button> : null}
+      </>) : null}
     </section>
   );
 }

@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 314.
+**Operations:** 315.
 
 ## System and identity (20)
 
@@ -207,9 +207,9 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/energy/devices/{id}/update` | Update device status, warranty, model or adapter |  | 200 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/kpi-methods` | Energy KPI methodology registry (unit, formula, period, provenance) and versioned emission factors |  | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | POST | `/v1/energy/legacy-commissioning/{id}/decision` | C.9.6 §15.2: confirm or reject (note required) a pending legacy attestation. A different acceptor than the attester (also enforced by the database). Confirmation re-checks the evidence (C.9.6.1: only malware-scanned documents outside development/test) and the facility's eligibility (C961-02: refused once the facility has been recorded as planned; such an attestation can only be rejected), then sets the commissioning date with basis legacy_attested; it never moves an existing date. Facility row locked first. Audited. Others 404. |  | 200 400 401 403 404 409 422 | [energy-commissioning.ts](../../../services/core-api/src/modules/energy-commissioning.ts) |
-| POST | `/v1/energy/report-revisions/{id}/acknowledgements` | Customer (energy_owner or site_owner of the organisation) accepts or disputes the current issued revision; records the digest of the variant they see; a dispute needs a note and alerts REAP. Not an engineering approval |  | 201 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| POST | `/v1/energy/report-revisions/{id}/acknowledgements` | Customer (reports.acknowledge) accepts or disputes the current issued revision, naming the stored document opened (format and artifactSha256 from x-report-artifact-sha256; C963-07); one decision per person; a dispute needs a note and alerts REAP. Not an engineering approval |  | 201 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/comments` | Add a review comment (3–4000 characters) before issue |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
-| POST | `/v1/energy/report-revisions/{id}/decision` | Review decision by a person other than the preparer: approved, or changes_requested with a note |  | 200 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| POST | `/v1/energy/report-revisions/{id}/decision` | Review decision (reports.approve) by a person other than the preparer: approved with reviewedSha256 (the x-report-material-sha256 of the rendering opened; C963-04), or changes_requested with a note |  | 200 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | GET | `/v1/energy/report-revisions/{id}/document` | The revision as HTML or CSV: stored artifact once issued (integrity-checked), otherwise rendered from the snapshot with its status. Variant by financial visibility; headers x-report-artifact-sha256, x-report-content-sha256, x-report-variant | format? | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/issue` | Issue an approved revision: stores HTML and CSV, full and restricted variants, with SHA-256; supersedes the previously issued revision. Sends nothing (no e-mail, no external delivery) |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/regenerate` | Recapture the snapshot of a draft or returned revision from current data; the caller becomes the preparer |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
@@ -258,7 +258,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (106)
+## Platform, organisations and reporting (107)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -346,8 +346,9 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/reports/host-statement` | Site-owner statement — hosted-site revenue and host share under the site agreement (json or csv) | format? | 200 | [reports.ts](../../../services/core-api/src/modules/reports.ts) |
 | GET | `/v1/reports/national` | Cross-tenant AGGREGATES only (reports.aggregate); small-cell suppression; no personal identifiers |  | 200 | [reports.ts](../../../services/core-api/src/modules/reports.ts) |
 | GET | `/v1/reports/operator` | Revenue/utilisation for the caller's operated or hosted sites (reports.tenant) |  | 200 | [reports.ts](../../../services/core-api/src/modules/reports.ts) |
-| GET | `/v1/reports/schedules` | Scheduled client reports for an energy site | energySiteId? | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
-| POST | `/v1/reports/schedules` | Schedule a monthly, quarterly or annual client report of a given kind (prepared by the daily job and stored as a client_report document; delivery is download only, email disabled) |  | 201 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| GET | `/v1/reports/schedules` | Report schedules for an energy site (report staff): cadence, kind, preparer, status (active or paused with a reason), latest controlled report | energySiteId? | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| POST | `/v1/reports/schedules` | Schedule a monthly, quarterly or annual DRAFT report of a given kind in the caller's name (reports.prepare); the daily job re-checks that authority, prepares a draft for review by a second person and never approves, issues or sends; periods are whole local months of the site |  | 201 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| POST | `/v1/reports/schedules/{id}/resume` | Resume a schedule paused because its preparer lost authority; the caller (reports.prepare on the facility) becomes its preparer, explicitly |  | 200 403 404 409 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | GET | `/v1/subscription` | Own organisation: plan, bundle, features, subscription status/trial/period, licensed quantities vs measured usage |  | 200 404 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |
 | GET | `/v1/support/cases` | Support inbox (support.manage) |  | 200 | [support.ts](../../../services/core-api/src/modules/support.ts) |
 | POST | `/v1/support/cases` | Report an issue — routed to the site operator |  | 201 | [support.ts](../../../services/core-api/src/modules/support.ts) |

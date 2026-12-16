@@ -591,7 +591,7 @@ paths:
   /v1/energy/report-revisions/{id}/submit:
     post: { summary: 'Submit a draft or returned revision for review', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: submitted }, '403': { description: not a preparer }, '404': { description: not visible }, '409': { description: wrong state } } }
   /v1/energy/report-revisions/{id}/decision:
-    post: { summary: 'Review decision by a person other than the preparer: approved, or changes_requested with a note', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '403': { description: preparer cannot approve }, '404': { description: not visible }, '409': { description: not in review }, '422': { description: return without a note } } }
+    post: { summary: 'Review decision (reports.approve) by a person other than the preparer: approved with reviewedSha256 (the x-report-material-sha256 of the rendering opened; C963-04), or changes_requested with a note', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '403': { description: preparer cannot approve }, '404': { description: not visible }, '409': { description: not in review }, '422': { description: return without a note } } }
   /v1/energy/report-revisions/{id}/comments:
     post: { summary: 'Add a review comment (3–4000 characters) before issue', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '403': { description: not a preparer }, '404': { description: not visible }, '409': { description: wrong state } } }
   /v1/energy/report-revisions/{id}/issue:
@@ -601,7 +601,7 @@ paths:
   /v1/energy/report-revisions/{id}/document:
     get: { summary: 'The revision as HTML or CSV: stored artifact once issued (integrity-checked), otherwise rendered from the snapshot with its status. Variant by financial visibility; headers x-report-artifact-sha256, x-report-content-sha256, x-report-variant', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: format, in: query, schema: { type: string, enum: [html, csv] } }], responses: { '200': { description: document }, '404': { description: not visible } } }
   /v1/energy/report-revisions/{id}/acknowledgements:
-    post: { summary: 'Customer (energy_owner or site_owner of the organisation) accepts or disputes the current issued revision; records the digest of the variant they see; a dispute needs a note and alerts REAP. Not an engineering approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: recorded }, '403': { description: not the customer }, '404': { description: not visible }, '409': { description: not the current issued revision }, '422': { description: dispute without a note } } }
+    post: { summary: 'Customer (reports.acknowledge) accepts or disputes the current issued revision, naming the stored document opened (format and artifactSha256 from x-report-artifact-sha256; C963-07); one decision per person; a dispute needs a note and alerts REAP. Not an engineering approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: recorded }, '403': { description: not the customer }, '404': { description: not visible }, '409': { description: not the current issued revision }, '422': { description: dispute without a note } } }
   /v1/work-orders/{id}/customer-acknowledgement:
     post: { summary: 'Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '409': { description: not completed or already acknowledged } } }
   /v1/integrations/adapters:
@@ -711,9 +711,11 @@ paths:
     post: { summary: 'Acknowledge an energy alarm (site maintainers; audited)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: acknowledged } } }
   /v1/energy/devices/{id}/history:
     get: { summary: 'Equipment service history - work orders, alarms and documents, newest first', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
+  /v1/reports/schedules/{id}/resume:
+    post: { summary: 'Resume a schedule paused because its preparer lost authority; the caller (reports.prepare on the facility) becomes its preparer, explicitly', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: resumed }, '403': { description: not a preparer }, '404': { description: not visible }, '409': { description: not paused } } }
   /v1/reports/schedules:
-    get: { summary: 'Scheduled client reports for an energy site', parameters: [{ name: energySiteId, in: query, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
-    post: { summary: 'Schedule a monthly, quarterly or annual client report of a given kind (prepared by the daily job and stored as a client_report document; delivery is download only, email disabled)', responses: { '201': { description: scheduled } } }
+    get: { summary: 'Report schedules for an energy site (report staff): cadence, kind, preparer, status (active or paused with a reason), latest controlled report', parameters: [{ name: energySiteId, in: query, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
+    post: { summary: 'Schedule a monthly, quarterly or annual DRAFT report of a given kind in the caller''s name (reports.prepare); the daily job re-checks that authority, prepares a draft for review by a second person and never approves, issues or sends; periods are whole local months of the site', responses: { '201': { description: scheduled } } }
   /v1/notifications:
     get: { summary: 'The caller''s in-app notifications (latest 100) with unread count', responses: { '200': { description: ok } } }
   /v1/notifications/read:

@@ -5,7 +5,7 @@
 // onboarding checklist → commissioning → historical CSV import (dry run, confirm) → performance with provenance →
 // inspection with a finding → corrective work order from the finding → document → report → customer acknowledgement.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { harness, U } from './helpers';
+import { ackReport, approveReport, harness, U } from './helpers';
 
 let h: Awaited<ReturnType<typeof harness>>;
 let fetchApp: (p: string, i?: RequestInit) => Promise<Response>;
@@ -127,12 +127,12 @@ describe('C.9.1 Energy journey: new customer to first acknowledged report', () =
     const draft = await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: MGR, body: { kind: 'performance', from: '2026-11-01', to: '2026-12-01' } });
     expect(draft.status, JSON.stringify(draft.json)).toBe(201);
     const rv = draft.json.revisionId;
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: OWNER, body: { status: 'accepted' } })).status).toBe(404); // drafts are invisible to the customer
+    expect((await ackReport(h, rv, OWNER, 'accepted')).status).toBe(404); // drafts are invisible to the customer
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/submit`, { as: MGR })).status).toBe(200);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: MGR, body: { decision: 'approved' } })).status).toBe(403);
-    expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/decision`, { as: REVIEWER, body: { decision: 'approved' } })).status).toBe(200);
+    expect((await approveReport(h, rv, MGR)).status).toBe(403);
+    expect((await approveReport(h, rv, REVIEWER)).status).toBe(200);
     expect((await h.req('POST', `/v1/energy/report-revisions/${rv}/issue`, { as: MGR })).status).toBe(200);
-    const ack = await h.req('POST', `/v1/energy/report-revisions/${rv}/acknowledgements`, { as: OWNER, body: { status: 'accepted' } });
+    const ack = await ackReport(h, rv, OWNER, 'accepted');
     expect(ack.status, JSON.stringify(ack.json)).toBe(201);
     const list = await h.req('GET', `/v1/energy/sites/${SITE}/report/acknowledgements`, { as: MGR });
     expect(JSON.stringify(list.json)).toContain('accepted');

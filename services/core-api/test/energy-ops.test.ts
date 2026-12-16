@@ -96,7 +96,9 @@ describe('maintenance', () => {
   it('scheduled monthly reports prepare a draft controlled report (C.9.6.2: never published unreviewed)', async () => {
     const s = await h.req('POST', '/v1/reports/schedules', { as: U.energyMgr, body: { energySiteId: 'esite_harbour_cold', cadence: 'monthly' } });
     expect(s.status).toBe(201);
-    expect((await h.req('POST', '/v1/reports/schedules', { as: U.harbour, body: { energySiteId: 'esite_harbour_cold', cadence: 'monthly' } })).status).toBe(404);
+    // The customer can see the facility but cannot prepare reports (403); another organisation cannot see it (404).
+    expect((await h.req('POST', '/v1/reports/schedules', { as: U.harbour, body: { energySiteId: 'esite_harbour_cold', cadence: 'monthly' } })).status).toBe(403);
+    expect((await h.req('POST', '/v1/reports/schedules', { as: U.host, body: { energySiteId: 'esite_harbour_cold', cadence: 'monthly' } })).status).toBe(404);
     h.advance(12 * 86_400_000); // into next month
     expect(await runScheduledReports(h.deps)).toBe(1);
     const docs = await h.req('GET', '/v1/documents?ownerType=energy_site&ownerId=esite_harbour_cold', { as: U.harbour });

@@ -108,3 +108,18 @@ test('C.4.3 GOV-01: the proxy passes a Transition CSV of ~100 KB, and refuses on
   assert.equal(big.status, 413);
   assert.match((await big.json()).error.message, /larger than 2 MB/);
 });
+
+test('C.9.6.3: report integrity headers survive the same-origin proxy (approval and acknowledgement name them)', async (t) => {
+  const names = ['x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256', 'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored'];
+  const core = http.createServer((req, res) => {
+    for (const n of names) res.setHeader(n, `${n}-value`);
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    res.end('<p>report</p>');
+  });
+  const coreBase = await listen(core);
+  const front = http.createServer((req, res) => proxyApi(req, res, new URL(req.url, 'http://local').pathname, coreBase));
+  const frontBase = await listen(front);
+  t.after(() => { core.close(); front.close(); });
+  const r = await fetch(`${frontBase}/api/v1/energy/report-revisions/rrev_x/document`);
+  for (const n of names) assert.equal(r.headers.get(n), `${n}-value`, n);
+});

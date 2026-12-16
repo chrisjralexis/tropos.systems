@@ -70,8 +70,10 @@ export async function proxyApi(req, res, pathname, apiBase) {
     // No redirect may carry a bearer token or request body to another destination.
     const r = await fetch(target, { method: req.method, headers: fwd, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body, redirect: 'error' });
     const out = { ...securityHeaders, ...hsts(), 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };
-    // x-report-sha256: the digest a client acknowledges a report against (must survive the proxy).
-    for (const h of ['x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256']) { const v = r.headers.get(h); if (v) out[h] = v; }
+    // Report integrity headers must survive the proxy: approval names x-report-material-sha256 and acknowledgement names
+    // x-report-artifact-sha256 (C.9.6.3); the others tell the client which variant and state it received.
+    for (const h of ['x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256',
+      'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored']) { const v = r.headers.get(h); if (v) out[h] = v; }
     res.writeHead(r.status, out);
     res.end(Buffer.from(await r.arrayBuffer()));
   } catch {

@@ -8,11 +8,12 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth, systemActor } from './common';
+import { audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
+import { localDate } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { type ReportKind } from '../services/energy-report';
-import { createReportDraft, periodSnapshot } from './energy-reports';
+import { createReportDraft, periodSnapshot, principalForUser, reportAuthority } from './energy-reports';
 import { notify } from './driver';
 
 type Row = Record<string, unknown>;
@@ -51,39 +52,59 @@ export async function generateMaintenance(deps: Deps): Promise<number> {
 }
 
 /**
- * Due scheduled client reports. C.9.6.2: a schedule only PREPARES a draft revision of a controlled report, with the
- * person who created the schedule as preparer. It never approves, issues or sends anything: the draft goes through
- * review by a different person and an explicit issue before a customer can see it.
+ * Due scheduled client reports. C.9.6.2: a schedule only PREPARES a draft revision of a controlled report; it never
+ * approves, issues or sends anything. C.9.6.3 (C963-05): the person who created the schedule is the preparer, and the
+ * job re-checks that person's CURRENT authority (active account, membership, role, site scope, organisation status)
+ * before every run. If it no longer holds, the schedule is paused with a reason and an alert, never re-assigned to
+ * someone else. C963-10: periods are whole LOCAL months of the site, [first day, first day of the next period).
  */
 export async function runScheduledReports(deps: Deps): Promise<number> {
-  const today = deps.now().toISOString().slice(0, 10);
-  const due = (await deps.db.sys((q) => q.query<Row>(`SELECT * FROM report_schedules WHERE active AND next_run_on <= $1`, [today]))).rows;
+  const due = (await deps.db.sys((q) => q.query<Row>(`SELECT r.*, e.timezone, e.tenant_id AS site_tenant FROM report_schedules r JOIN energy_sites e ON e.id = r.energy_site_id
+    WHERE r.active AND r.paused_at IS NULL ORDER BY r.id`))).rows;
   let made = 0;
   for (const r of due) {
+    const tz = String(r.timezone ?? REPORT_ZONE);
+    const today = localDate(deps.now(), tz);
+    if (day(r.next_run_on as string)! > today) continue;
     const months = r.cadence === 'annual' ? 12 : r.cadence === 'quarterly' ? 3 : 1;
-    const to = new Date(`${today.slice(0, 8)}01T00:00:00Z`);
-    const from = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() - months, 1));
-    const next = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() + months, 1)).toISOString().slice(0, 10);
+    const to = `${today.slice(0, 7)}-01`;
+    const shift = (ymd: string, m: number) => { const d = new Date(`${ymd}T12:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1)).toISOString().slice(0, 10); };
+    const from = shift(to, -months);
+    const next = shift(to, months);
     const kind = (r.report_kind as ReportKind) ?? 'performance';
     const actor = systemActor(`reports-${today}`);
-    const preparer = (r.created_by as string | null) ?? null;
-    const preparerOk = preparer ? (await deps.db.sys((q) => q.query<Row>('SELECT 1 FROM users WHERE id=$1 AND disabled_at IS NULL', [preparer]))).rows.length > 0 : false;
-    const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND period_from=$3 AND period_to=$4`, [r.energy_site_id, kind, day(from), day(to)]))).rows[0];
-    if (!preparerOk || existing) {
+    const pause = async (reason: string) => {
       await deps.db.sys(async (q) => {
-        await q.query(`UPDATE report_schedules SET next_run_on=$2 WHERE id=$1`, [r.id, next]);
-        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.skipped', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { kind, reason: existing ? 'report_exists' : 'no_active_preparer', reportId: existing?.id ?? null } });
+        await q.query(`UPDATE report_schedules SET paused_at=$2, paused_reason=$3 WHERE id=$1 AND paused_at IS NULL`, [r.id, deps.now().toISOString(), reason]);
+        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.paused', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { reason } });
+      });
+      deps.alerts.alert(`energy.report_schedule_paused.${r.id}`, `Report schedule ${r.id} paused: ${reason}`, { schedule: r.id as string, site: r.energy_site_id as string });
+    };
+    const preparer = (r.created_by as string | null) ?? null;
+    const p = preparer ? await principalForUser(deps, preparer) : null;
+    if (!p) { await pause('The person who set up this schedule no longer has an active account.'); continue; }
+    if (!reportAuthority(p, { id: r.energy_site_id, tenant_id: r.site_tenant }).prepare) { await pause('The person who set up this schedule no longer holds report preparation authority for this facility.'); continue; }
+    const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND period_from=$3 AND period_to=$4`, [r.energy_site_id, kind, from, to]))).rows[0];
+    if (existing) {
+      // A manual report for the same period already exists (or a concurrent run made it): link it, never duplicate.
+      await deps.db.sys(async (q) => {
+        await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, existing.id]);
+        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.skipped', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { kind, reason: 'report_exists', reportId: existing.id } });
       });
       continue;
     }
     let snapshot;
     try { snapshot = await periodSnapshot(deps, r.energy_site_id as string, kind, from, to); } catch { continue; }
-    await deps.db.sys(async (q) => {
-      const rep = await createReportDraft(deps, q, { tenantId: r.tenant_id as string, siteId: r.energy_site_id as string, kind, from: day(from), to: day(to), userId: preparer!, snapshot });
-      await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, rep.id]);
-      await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.draft_created', category: 'energy', targetType: 'energy_report', targetId: rep.id, detail: { kind, cadence: r.cadence, reference: rep.reference, delivery: 'none' } });
-    });
-    made++;
+    try {
+      await deps.db.sys(async (q) => {
+        const rep = await createReportDraft(deps, q, { tenantId: r.tenant_id as string, siteId: r.energy_site_id as string, kind, from, to, userId: preparer!, snapshot });
+        await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, rep.id]);
+        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.draft_created', category: 'energy', targetType: 'energy_report', targetId: rep.id, detail: { kind, cadence: r.cadence, reference: rep.reference, delivery: 'none' } });
+      });
+      made++;
+    } catch (e) {
+      if ((e as { code?: string }).code !== '23505') throw e; // a concurrent run or manual draft won the race: nothing to do
+    }
   }
   return made;
 }
@@ -203,26 +224,50 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     return c.json({ device: { id: d.id, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status, warrantyUntil: day(d.warranty_until as string), installedOn: day(d.installed_on as string) }, events });
   });
 
-  // ── Scheduled client reports ──
+  // ── Scheduled client reports (drafts only; C.9.6.3: the creator is the preparer and must hold that authority) ──
   const SchedIn = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), cadence: z.enum(['monthly', 'quarterly', 'annual']), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance') });
+  const schedSite = async (p: Principal, id: string) => {
+    const s = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, timezone FROM energy_sites WHERE id=$1', [id]))).rows[0];
+    if (!s || !reportAuthority(p, s).view) throw notFound('energy site');
+    return s;
+  };
+  const firstOfNextMonth = (tz: string) => { const t = localDate(deps.now(), tz); const d = new Date(`${t.slice(0, 7)}-01T12:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10); };
   app.post('/v1/reports/schedules', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, SchedIn);
-    const s = await energySiteFor(p, req.energySiteId, 'energy.write');
+    const s = await schedSite(p, req.energySiteId);
+    if (!reportAuthority(p, s).prepare) throw new ApiError('forbidden', 'a report schedule prepares drafts in your name; it needs report preparation authority on this facility');
     const id = newId('rsc');
-    const n = deps.now();
-    const next = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
-    await deps.db.tx({ tenantIds: [s.tenantId], userId: p.userId }, async (q) => {
-      await q.query(`INSERT INTO report_schedules (id,tenant_id,energy_site_id,cadence,report_kind,next_run_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, s.tenantId, s.id, req.cadence, req.kind, next, p.userId]);
-      await audit(q, c, { tenantId: s.tenantId, action: 'report.schedule.created', category: 'energy', targetType: 'report_schedule', targetId: id });
+    const next = firstOfNextMonth(String(s.timezone ?? REPORT_ZONE));
+    await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
+      await q.query(`INSERT INTO report_schedules (id,tenant_id,energy_site_id,cadence,report_kind,next_run_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, s.tenant_id, s.id, req.cadence, req.kind, next, p.userId]);
+      await audit(q, c, { tenantId: s.tenant_id as string, action: 'report.schedule.created', category: 'energy', targetType: 'report_schedule', targetId: id });
     });
-    return c.json({ id, cadence: req.cadence, kind: req.kind, delivery: 'download', nextRunOn: next, note: 'Reports are prepared and stored for download; email delivery is disabled until a mail provider is approved.' }, 201);
+    return c.json({ id, cadence: req.cadence, kind: req.kind, delivery: 'none', nextRunOn: next, note: 'Each run prepares a DRAFT report in your name for review by a second person. Nothing is approved, issued or sent automatically.' }, 201);
   });
   app.get('/v1/reports/schedules', async (c) => {
     const p = requireAuth(c);
-    if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
-    const s = await energySiteFor(p, c.req.query('energySiteId') ?? '', 'workorders.read').catch(async () => energySiteFor(p, c.req.query('energySiteId') ?? '', 'energy.write'));
-    const rows = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>('SELECT * FROM report_schedules WHERE energy_site_id=$1 AND active ORDER BY id', [s.id]))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, cadence: r.cadence, kind: r.report_kind, delivery: r.delivery, nextRunOn: day(r.next_run_on as string), lastDocumentId: r.last_document_id ?? null })) });
+    const s = await schedSite(p, c.req.query('energySiteId') ?? '');
+    if (!reportAuthority(p, s).staff) throw new ApiError('forbidden', 'report schedules are visible to report staff');
+    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT r.*, e.reference AS last_reference, u.display_name AS preparer_name FROM report_schedules r
+      LEFT JOIN energy_reports e ON e.id = r.last_report_id LEFT JOIN users u ON u.id = r.created_by WHERE r.energy_site_id=$1 AND r.active ORDER BY r.id`, [s.id]))).rows;
+    return c.json({ data: rows.map((r) => ({ id: r.id, cadence: r.cadence, kind: r.report_kind, delivery: 'none', nextRunOn: day(r.next_run_on as string),
+      preparer: { id: r.created_by ?? null, name: r.preparer_name ?? null }, status: r.paused_at ? 'paused' : 'active', pausedAt: iso(r.paused_at), pausedReason: r.paused_reason ?? null,
+      lastReport: r.last_report_id ? { id: r.last_report_id, reference: r.last_reference ?? null } : null,
+      /** @deprecated C.9.6.2 schedules no longer store documents; kept for earlier runs. */ lastDocumentId: r.last_document_id ?? null })) });
+  });
+  // Resuming a paused schedule makes the caller its preparer, explicitly (never assigned silently).
+  app.post('/v1/reports/schedules/:id/resume', async (c) => {
+    const p = requireAuth(c);
+    const r = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM report_schedules WHERE id=$1 AND active', [c.req.param('id')]))).rows[0];
+    if (!r) throw notFound('report schedule');
+    const s = await schedSite(p, r.energy_site_id as string);
+    if (!reportAuthority(p, s).prepare) throw new ApiError('forbidden', 'resuming makes you the preparer; it needs report preparation authority on this facility');
+    if (!r.paused_at) throw new ApiError('conflict', 'this schedule is not paused');
+    await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
+      await q.query(`UPDATE report_schedules SET paused_at=NULL, paused_reason=NULL, created_by=$2 WHERE id=$1`, [r.id, p.userId]);
+      await audit(q, c, { tenantId: s.tenant_id as string, action: 'report.schedule.resumed', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { previousPreparer: r.created_by ?? null } });
+    });
+    return c.json({ id: r.id, status: 'active', preparer: p.userId });
   });
 }

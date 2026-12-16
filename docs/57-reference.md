@@ -7,21 +7,21 @@
 
 Rows are roles, columns are permissions; ● = granted. Enforcement: `hasPerm` / `siteAllowed` in the Core API and PostgreSQL row-level security.
 
-| Role | `sites.read_public` | `sites.read` | `sites.write` | `chargers.read` | `chargers.command` | `sessions.read_own` | `sessions.read` | `sessions.start` | `payments.refund` | `payments.reconcile` | `tariffs.write` | `vehicles.read_own` | `vehicles.read` | `vehicles.write` | `telemetry.vehicle.read` | `consents.manage_own` | `fleet.schedule` | `energy.read` | `energy.write` | `energy.control` | `workorders.read` | `workorders.write` | `reports.aggregate` | `reports.tenant` | `audit.read` | `users.manage` | `tenants.manage` | `support.manage` |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| `driver` | ● |  |  |  |  | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
-| `fleet_driver` | ● |  |  |  |  | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
-| `fleet_manager` | ● | ● |  |  |  |  | ● |  |  |  |  |  | ● | ● | ● |  | ● |  |  |  |  |  |  | ● |  |  |  |  |
-| `charge_operator` | ● | ● | ● | ● | ● |  | ● |  | ● | ● | ● |  |  |  |  |  |  |  |  |  | ● | ● |  | ● | ● |  |  | ● |
-| `site_owner` |  | ● |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  | ● |  |  |  |  |
-| `org_admin` |  | ● |  |  |  |  | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● | ● | ● |  |  |
-| `gov_analyst` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
-| `utility_analyst` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
-| `energy_owner` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  | ● |  |  | ● |  |  |  |  |
-| `energy_manager` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● | ● |  | ● | ● |  | ● | ● |  |  |  |
-| `om_technician` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |  |
-| `platform_admin` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  | ● | ● | ● | ● | ● | ● | ● | ● |
-| `finance_reconciler` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Role | `sites.read_public` | `sites.read` | `sites.write` | `chargers.read` | `chargers.command` | `sessions.read_own` | `sessions.read` | `sessions.start` | `payments.refund` | `payments.reconcile` | `tariffs.write` | `vehicles.read_own` | `vehicles.read` | `vehicles.write` | `telemetry.vehicle.read` | `consents.manage_own` | `fleet.schedule` | `energy.read` | `energy.write` | `energy.control` | `workorders.read` | `workorders.write` | `reports.aggregate` | `reports.tenant` | `reports.prepare` | `reports.approve` | `reports.issue` | `reports.acknowledge` | `audit.read` | `users.manage` | `tenants.manage` | `support.manage` |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `driver` | ● |  |  |  |  | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `fleet_driver` | ● |  |  |  |  | ● |  | ● |  |  |  | ● |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `fleet_manager` | ● | ● |  |  |  |  | ● |  |  |  |  |  | ● | ● | ● |  | ● |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
+| `charge_operator` | ● | ● | ● | ● | ● |  | ● |  | ● | ● | ● |  |  |  |  |  |  |  |  |  | ● | ● |  | ● |  |  |  |  | ● |  |  | ● |
+| `site_owner` |  | ● |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  | ● |  |  |  | ● |  |  |  |  |
+| `org_admin` |  | ● |  |  |  |  | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  | ● | ● |  |  |
+| `gov_analyst` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `utility_analyst` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `energy_owner` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  | ● |  |  | ● |  |  |  | ● |  |  |  |  |
+| `energy_manager` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● | ● |  | ● | ● |  | ● | ● | ● | ● |  | ● |  |  |  |
+| `om_technician` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |  |  |  |  |  |
+| `platform_admin` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `finance_reconciler` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 
 Platform-scope permissions (apply across organisations, never to customer data): `tenants.manage`, `users.manage`, `audit.read`, `reports.aggregate`, `sites.read_public`.
 Grantable through a time-limited, approved support grant: `sites.read`, `chargers.read`, `sessions.read`, `vehicles.read`, `energy.read`, `workorders.read`, `reports.tenant`, `support.manage`, `payments.refund`.
