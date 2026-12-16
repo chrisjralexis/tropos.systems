@@ -216,37 +216,50 @@ test('invalid CSV: line-numbered problems and nothing is written', async ({ page
   await expect(page.getByRole('button', { name: /^Import/ })).toHaveCount(0);
 });
 
-test('report sign-off: dispute via the production server, data changes, old sign-off is superseded, new version accepted', async ({ page, request }) => {
-  // Production-style server (built app, same-origin proxy): the digest header must survive the proxy.
-  await page.goto('http://127.0.0.1:5175/');
-  await page.getByRole('button', { name: /Harbour Foods facilities/ }).click();
-  await page.getByRole('table').getByRole('link', { name: /Harbour Foods/ }).click();
-  await tab(page, 'Reports');
-  const card = page.getByRole('region', { name: 'Monthly report sign-off' });
-  await expect(card.getByRole('button', { name: 'Accept' })).toBeDisabled();
-  const [p1] = await Promise.all([page.waitForEvent('popup'), card.getByRole('button', { name: /^Review .* report$/ }).click()]);
+test('controlled report via the production server: prepared, approved by a second person, issued, then disputed by the customer', async ({ page }) => {
+  // C.9.6.2 (B31). Production-style server (built app, same-origin proxy). Each persona is a separate sign-in.
+  const as = (email: string) => page.goto(`http://127.0.0.1:5175/?as=${encodeURIComponent(email)}#/site/esite_harbour_cold/reports`);
+  const reports = page.getByRole('region', { name: 'Engineering reports' });
+  await as('energy.manager@example.invalid');
+  await reports.getByRole('button', { name: 'Prepare a report' }).click();
+  await reports.getByRole('button', { name: 'Prepare draft' }).click();
+  const detail = page.getByRole('region', { name: /TRP-PERF-/ });
+  await expect(detail.getByText(/Draft · Rev 1/)).toBeVisible();
+  // The preview opens and says it is not issued.
+  const [p1] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Preview this revision' }).click()]);
+  await expect(p1.locator('body')).toContainText(/Draft/);
   await p1.close();
-  await card.getByRole('button', { name: 'Dispute…' }).click();
-  await card.getByLabel(/What is wrong with the/).fill('Export figures look low for the second week');
-  await card.getByRole('button', { name: 'Send dispute' }).click();
-  await expect(card.getByText('Dispute sent to REAP.')).toBeVisible();
-  await expect(card.getByText(/disputed.*This is the current version/)).toBeVisible();
+  await detail.getByRole('button', { name: 'Submit for review' }).click();
+  await expect(detail.getByText(/You prepared this revision, so a different person reviews and approves it/)).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 
-  // REAP corrects last month's data: the report's material content changes.
-  const now = new Date();
-  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 5)).toISOString().slice(0, 10);
-  const { token } = await (await request.post('http://127.0.0.1:4000/v1/auth/dev-login', { data: { email: 'energy.manager@example.invalid' } })).json();
-  const imp = await request.post('http://127.0.0.1:4000/v1/energy/sites/esite_harbour_cold/import', { headers: { authorization: `Bearer ${token}`, 'content-type': 'text/csv' }, data: `timestamp,generation_kwh\n${day} 10:00,9.75\n` });
-  expect(imp.ok()).toBeTruthy();
+  // The customer does not see a report in review.
+  await as('facilities@example.invalid');
+  await expect(reports.getByText('No issued reports yet')).toBeVisible();
 
-  await page.reload(); // stays on the site page (hash route)
-  await expect(card.getByText(/the report has changed since it was disputed/)).toBeVisible();
-  await expect(card.getByText(/History: .*disputed.*earlier version/)).toBeVisible();
-  const [p2] = await Promise.all([page.waitForEvent('popup'), card.getByRole('button', { name: /^Review .* report$/ }).click()]);
+  // A second REAP engineer approves and issues; nothing is sent.
+  await as('engineering.reviewer@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  await detail.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await expect(detail.getByText(/Approved, not issued · Rev 1/)).toBeVisible();
+  await detail.getByRole('button', { name: 'Issue' }).click();
+  await expect(page.getByRole('dialog')).toContainText(/Nothing is e-mailed or sent/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Issue' }).click();
+  await expect(detail.getByText(/Issued · Rev 1/)).toBeVisible();
+
+  // The customer opens the issued document and disputes that exact revision.
+  await as('facilities@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  const [p2] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'View issued document' }).click()]);
+  await expect(p2.locator('body')).toContainText(/REAP Engineering Reviewer/);
+  await expect(p2.locator('body')).not.toContainText(/digitally signed|certified by/i);
   await p2.close();
-  await card.getByRole('button', { name: 'Accept' }).click();
-  await expect(card.getByText(/report accepted\./)).toBeVisible();
-  await expect(card.getByText(/accepted.*This is the current version/)).toBeVisible();
+  await detail.getByRole('button', { name: 'Dispute…' }).click();
+  await detail.getByLabel(/What is wrong with this report/).fill('Export figures look low for the second week');
+  await detail.getByRole('button', { name: 'Send' }).click();
+  await expect(detail.getByRole('table', { name: 'Revisions' })).toContainText(/disputed/);
+  await expect(reports.getByText(/Disputed \(rev 1\)/)).toBeVisible();
 });
 
 test('site sections: deep links, Back, tablet width, and the planned facility shows no telemetry on any tab', async ({ page }) => {
@@ -279,7 +292,7 @@ test('Experience Centre persona links sign in as that persona and open the reque
   // A different persona link replaces the demo session (no silent carry-over of the previous persona).
   await page.goto('http://127.0.0.1:5174/?as=facilities%40example.invalid#/site/esite_harbour_cold/reports');
   await expect(page.getByText(/Energy client/).first()).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Monthly report sign-off' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Engineering reports' })).toBeVisible();
   await expect(page).not.toHaveURL(/\?as=/);
 });
 
@@ -348,19 +361,22 @@ test('Phase 6.6: a value typed for one site (ingestion day) does not carry over 
   await expect(page.getByLabel('Day', { exact: true })).toHaveValue(initial);
 });
 
-test("Phase 6.6: a late report-acknowledgement answer for the previous site is not shown on the next site", async ({ page }) => {
+test("Phase 6.6 (C.9.6.2): a late reports answer for the previous site is not shown on the next site", async ({ page }) => {
   await signIn(page, 'REAP asset manager');
   let release!: () => void; const held = new Promise<void>((ok) => { release = ok; });
   // The previous site's answer is held, then arrives with a recognisable record.
-  await page.route(/\/v1\/energy\/sites\/esite_harbour_cold\/report\/acknowledgements/, async (r) => { await held;
-    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 'ack_x', from: '2020-01-01', to: '2020-01-31', kind: 'performance', status: 'accepted', note: 'HARBOUR-ONLY-ACK' }] }) }); });
+  let asked = false;
+  await page.route(/\/v1\/energy\/sites\/esite_harbour_cold\/reports$/, async (r) => { asked = true; await held;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ canPrepare: true, canAcknowledge: false, financialVisible: true, data: [{ id: 'rpt_x', reference: 'TRP-PERF-202001-HARBOUR', kind: 'performance', siteId: 'esite_harbour_cold', from: '2020-01-01', to: '2020-02-01', commissioningRecordId: null, legacyAttestationId: null,
+      revisions: [{ id: 'rrev_x', revision: 1, state: 'issued', reason: null, contentSha256: 'a'.repeat(64), variant: 'full', containsFinancial: true, preparedBy: 'u', preparedAt: null, submittedAt: null, approvedBy: null, approvedAt: null, issuedBy: null, issuedAt: null, supersededAt: null, withdrawnAt: null, withdrawnReason: null, acknowledgements: [] }] }] }) }); });
   await page.evaluate(() => { location.hash = '#/site/esite_harbour_cold/reports'; });
   await expect(page.getByRole('heading', { name: /Harbour Foods/ }).first()).toBeVisible();
   await page.evaluate(() => { location.hash = '#/site/esite_coral_resort/reports'; });
   await expect(page.getByRole('heading', { name: /Coral Cove/ }).first()).toBeVisible();
+  expect(asked).toBe(true);
   release();
   await page.waitForTimeout(1000);
-  await expect(page.getByText(/HARBOUR-ONLY-ACK/)).toHaveCount(0);
+  await expect(page.getByText(/TRP-PERF-202001-HARBOUR/)).toHaveCount(0);
 });
 
 test('Phase 6.6: a temporary failure of the account request does not sign the person out', async ({ page }) => {

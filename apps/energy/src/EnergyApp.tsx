@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
-import { AlarmActions, DocumentsCard, EnergyDataCard, ReportAcknowledgementCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
+import { ReportsWorkspace } from './Reports';
+import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { SiteStatus } from './SiteStatus';
@@ -36,6 +37,7 @@ const store = {
 const ROLE_LABEL: Record<string, string> = { energy_manager: 'Asset manager', energy_owner: 'Energy client', om_technician: 'O&M technician', site_owner: 'Site owner', platform_admin: 'Platform admin' };
 export const ACCOUNTS = [
   { email: 'energy.manager@example.invalid', label: 'REAP asset manager', note: 'All REAP-managed client portfolios', scope: 'all sites' },
+  { email: 'engineering.reviewer@example.invalid', label: 'REAP engineering reviewer', note: 'Reviews and approves reports another person prepared', scope: 'all sites' },
   { email: 'host@example.invalid', label: 'Coral Cove Resort (fictional)', note: 'Solar + battery + EV charging host', scope: '1 site' },
   { email: 'facilities@example.invalid', label: 'Harbour Foods facilities (fictional)', note: 'Single C&I site', scope: '1 site' },
   { email: 'technician@example.invalid', label: 'REAP O&M technician', note: 'Granted one site only', scope: '1 site · limited' },
@@ -471,7 +473,8 @@ export function EnergyApp() {
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
         {tab === 'performance' && !isPlanned ? <CopilotCard client={client} siteId={d.id} /> : null}
         {tab === 'data' ? <EnergyDataCard siteId={d.id} siteName={d.name} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}
-        {tab === 'reports' ? <ReportAcknowledgementCard siteId={d.id} fetcher={fetcher} canAcknowledge={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'site_owner')} /> : null}
+        {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}
+        {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} /> : null}
         {tab === 'documents' ? <DocumentsCard client={client} siteId={d.id} canWrite={writeEnergy || writeWo} act={act} download={downloadDoc} upload={(file, kind) => uploadFile('energy_site', d.id, file, kind)} /> : null}
         {tab === 'maintenance' ? <MaintenanceCard client={client} siteId={d.id} canWrite={writeWo} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} workOrders={workOrders.map((w) => ({ id: w.id, title: w.title, state: w.state }))} /> : null}
         {tab === 'maintenance' ? <AlarmActions client={client} siteId={d.id} canWrite={writeWo} act={act} alarms={(d.alarms ?? []).map((a) => ({ id: a.id, message: a.message, severity: a.severity, open: !a.clearedAt, deviceId: a.deviceId }))} /> : null}

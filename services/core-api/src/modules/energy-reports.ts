@@ -257,7 +257,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     });
     if (!revs.length) throw notFound('report');
     const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
-    return c.json({ ...reportDto(e), canPrepare: prep, canAcknowledge: isCustomer(p, s.tenant_id as string), financialVisible: money,
+    return c.json({ ...reportDto(e), viewerId: p.userId, canPrepare: prep, canAcknowledge: isCustomer(p, s.tenant_id as string), financialVisible: money,
       revisions: revs.map((v) => ({ ...revDto(v, money), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
         events: events.filter((x) => x.revision_id === v.id).map((x) => ({ action: x.action, actor: nm(x.actor), note: x.note ?? null, at: iso(x.at) })),
         acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ({ id: a.id, status: a.status, note: a.note ?? null, by: nm(a.acknowledged_by), at: iso(a.acknowledged_at), contentSha256: a.report_sha256 })) })) });

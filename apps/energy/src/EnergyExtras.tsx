@@ -1,7 +1,6 @@
 // Tropos Energy — asset-management panels added in Phase 3 (documents, maintenance, alarms,
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { RequestGate } from './load';
+import { useEffect, useState, type ReactNode } from 'react';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
@@ -319,92 +318,3 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
   );
 }
 
-/** The client reviews a month's performance report and accepts or disputes exactly that version. A sign-off for an
- *  earlier version is shown as history, never as current, and the new version can be signed off. */
-export function ReportAcknowledgementCard({ siteId, fetcher, canAcknowledge }: { siteId: string; fetcher: Fetcher; canAcknowledge: boolean }) {
-  const now = new Date();
-  const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
-  const month = new Date(from + 'T00:00:00Z').toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  type Ack = { id: string; kind: string; from: string; to: string; status: string; note: string | null; acknowledgedAt: string; reportSha256: string };
-  const [list, setList] = useState<Ack[] | null>(null);
-  const [current, setCurrent] = useState<string | null>(null); // digest of the report as it is now
-  const [reviewed, setReviewed] = useState<string | null>(null); // digest the client opened in this session
-  const [dispute, setDispute] = useState<string | null>(null);
-  const [busy, setBusy] = useState('');
-  const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
-  const q = `from=${from}&to=${to}&kind=performance`;
-  // Phase 6.5: answers are applied only for the site still selected. A late answer for the previous site would
-  // otherwise set that site's report digest here, and an acknowledgement would then cite the wrong report.
-  const gate = useRef(new RequestGate());
-  const load = async () => {
-    const current = gate.current.begin();
-    try {
-      const [a, r] = await Promise.all([fetcher(`/v1/energy/sites/${siteId}/report/acknowledgements`), fetcher(`/v1/energy/sites/${siteId}/report?${q}&format=csv`)]);
-      const list0 = a.ok ? ((await a.json()) as any).data : null;
-      if (!current()) return;
-      setList(list0);
-      setCurrent(r.ok ? r.headers.get('x-report-sha256') : null);
-      if (!a.ok) setMsg({ text: `Acknowledgements could not be loaded (${a.status}); none are shown, which does not mean there are none.`, tone: 'warn' });
-      else if (!r.ok) setMsg({ text: `The ${month} report could not be loaded (${r.status}).`, tone: 'warn' });
-    } catch { if (current()) setMsg({ text: 'Reports are unavailable right now. Try again shortly.', tone: 'warn' }); }
-  };
-  useEffect(() => { setList(null); setCurrent(null); setReviewed(null); setDispute(null); setMsg(null); void load(); const g = gate.current; return () => g.invalidate(); }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const view = async () => {
-    setBusy('view'); setMsg(null);
-    // Open the tab synchronously (pop-up blockers allow it), then fill it.
-    const tab = window.open('', '_blank');
-    try {
-      const r = await fetcher(`/v1/energy/sites/${siteId}/report?${q}`);
-      if (!r.ok) throw new Error(`The report could not be loaded (${r.status}).`);
-      const sha = r.headers.get('x-report-sha256');
-      const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/html;charset=utf-8' }));
-      if (tab) tab.location.href = url;
-      else { const a = document.createElement('a'); a.href = url; a.download = `report-${siteId}-${from}.html`; document.body.appendChild(a); a.click(); a.remove(); setMsg({ text: 'Your browser blocked the new tab, so the report was downloaded instead.', tone: 'warn' }); }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setReviewed(sha); setCurrent(sha);
-    } catch (e) { tab?.close(); setMsg({ text: e instanceof Error ? e.message : 'The report could not be loaded.', tone: 'warn' }); } finally { setBusy(''); }
-  };
-  const ack = async (status: 'accepted' | 'disputed') => {
-    if (status === 'disputed' && !dispute?.trim()) return;
-    setBusy(status); setMsg(null);
-    try {
-      const r = await fetcher(`/v1/energy/sites/${siteId}/report/acknowledgements`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from, to, kind: 'performance', status, note: status === 'disputed' ? dispute!.trim() : undefined, reportSha256: reviewed }) });
-      const j: any = await r.json().catch(() => ({}));
-      if (r.status === 409) { setReviewed(null); throw new Error('The report changed after you opened it. Review the new version before signing off.'); }
-      if (!r.ok) throw new Error(j?.error?.message ?? `Failed (${r.status})`);
-      setMsg({ text: status === 'accepted' ? `${month} report accepted.` : 'Dispute sent to REAP.', tone: 'ok' }); setDispute(null); setReviewed(null); await load();
-    } catch (e) { setMsg({ text: e instanceof Error ? e.message : 'Failed', tone: 'warn' }); } finally { setBusy(''); }
-  };
-  const forMonth = (list ?? []).filter((a) => a.from === from && a.kind === 'performance');
-  const latest = forMonth[0];
-  const isCurrent = !!latest && !!current && latest.reportSha256 === current;
-  const superseded = !!latest && !!current && latest.reportSha256 !== current;
-  return (
-    <section style={card} aria-labelledby="report-ack">
-      <h2 id="report-ack" style={h2}>Monthly report sign-off</h2>
-      <p style={{ ...meta, margin: '0 0 10px' }}>The client confirms each month's performance report. A sign-off applies to the exact version reviewed; if the figures change, the new version needs its own review.</p>
-      {list == null && !msg ? <p role="status" style={meta}>Loading…</p> : null}
-      {isCurrent ? <p style={{ ...meta, margin: '0 0 8px', color: latest!.status === 'accepted' ? '#0A6E55' : '#8A5A08' }}><b>{month}: {latest!.status}</b>{latest!.note ? ` — ${latest!.note}` : ''} ({latest!.acknowledgedAt.slice(0, 10)}). This is the current version.</p> : null}
-      {superseded ? <p role="status" style={{ ...meta, margin: '0 0 8px', color: '#8A5A08' }}>{month}: the report has changed since it was {latest!.status} on {latest!.acknowledgedAt.slice(0, 10)}. {canAcknowledge ? 'Please review the new version.' : 'Awaiting the client\'s review of the new version.'}</p> : null}
-      {!isCurrent && list != null ? (canAcknowledge ? (
-        <div style={{ display: 'grid', gap: '8px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            <button onClick={() => void view()} disabled={!!busy} style={btn}>{busy === 'view' ? 'Opening…' : `Review ${month} report`}</button>
-            <button onClick={() => void ack('accepted')} disabled={!reviewed || !!busy} style={dark} aria-describedby={!reviewed ? 'review-first' : undefined}>Accept</button>
-            <button onClick={() => setDispute(dispute == null ? '' : null)} disabled={!reviewed || !!busy} style={btn} aria-expanded={dispute != null}>Dispute…</button>
-          </div>
-          {!reviewed ? <p id="review-first" style={{ ...meta, margin: 0 }}>Open the report first; Accept and Dispute then apply to that version.</p> : null}
-          {dispute != null ? (
-            <form onSubmit={(e) => { e.preventDefault(); void ack('disputed'); }} style={{ display: 'grid', gap: '6px' }}>
-              <label style={lbl}>What is wrong with the {month} report? REAP will follow up.<textarea value={dispute} onChange={(e) => setDispute(e.target.value)} required minLength={5} maxLength={2000} rows={3} style={{ ...input, padding: '8px 10px' }} /></label>
-              <div style={{ display: 'flex', gap: '6px' }}><button type="submit" disabled={!dispute.trim() || !!busy} style={dark}>Send dispute</button><button type="button" onClick={() => setDispute(null)} style={btn}>Cancel</button></div>
-            </form>
-          ) : null}
-        </div>
-      ) : !superseded ? <p style={{ ...meta, margin: 0 }}>{month}: awaiting the client's review.</p> : null) : null}
-      {msg ? <p role={msg.tone === 'warn' ? 'alert' : 'status'} style={{ ...meta, marginTop: '8px', color: msg.tone === 'warn' ? '#8E2B20' : '#0A6E55' }}>{msg.text}</p> : null}
-      {(list ?? []).filter((a) => !(isCurrent && a === latest)).slice(0, 5).map((a) => <div key={a.id} style={meta}>History: {a.from} to {a.to} · {a.kind} · {a.status}{a.note ? ` — ${a.note}` : ''} · {a.acknowledgedAt.slice(0, 10)}{current && a.from === from && a.reportSha256 !== current ? ' · earlier version' : ''}</div>)}
-    </section>
-  );
-}
