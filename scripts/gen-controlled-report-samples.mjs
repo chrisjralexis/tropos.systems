@@ -22,6 +22,7 @@ const MGR = 'energy.manager@example.invalid', REV = 'engineering.reviewer@exampl
 const call = async (as, method, p, body) => {
   const r = await fetch(`${api}${p}`, { method, headers: { authorization: `Bearer ${await token(as)}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
+  if (r.status === 409 && /already exists/.test(text)) throw new Error('These samples need a freshly started demo (its in-memory data resets on restart): stop the demo, run `npm run demo`, then run this script once.');
   if (!r.ok) throw new Error(`${method} ${p} as ${as} → ${r.status} ${text.slice(0, 300)}`);
   return { headers: r.headers, text, json: (() => { try { return JSON.parse(text); } catch { return null; } })() };
 };
@@ -82,10 +83,10 @@ const esc = (x) => String(x ?? '—').replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 writeFileSync(path.join(out, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tropos Energy · controlled report samples</title><style>body{font:14px/1.5 Archivo,system-ui,sans-serif;background:#F6F5F2;color:#14151A;margin:0}
 header{background:#0E2E30;color:#F6F5F2;padding:20px 24px}header b{color:#E3E52C}main{max-width:1040px;margin:0 auto;padding:20px 16px}table{width:100%;border-collapse:collapse;background:#fff}
-th,td{text-align:left;padding:8px;border-bottom:1px solid #E4E2DD;vertical-align:top}code{font-size:11px;word-break:break-all}.n{color:#5F6270;font-size:12.5px}.w{background:#FDF6E7;border:1px solid #E9D6A6;padding:10px 12px;border-radius:8px}</style></head>
+th,td{text-align:left;padding:8px;border-bottom:1px solid #E4E2DD;vertical-align:top}code{font-size:11px;word-break:break-all}.n{color:#5F6270;font-size:12.5px}.w{background:#FDF6E7;border:1px solid #E9D6A6;padding:10px 12px;border-radius:8px}.scroll{overflow-x:auto}@media (max-width:640px){table,thead,tbody,tr,th,td{display:block}thead{display:none}tr{border-bottom:2px solid #E4E2DD;padding:6px 0}td{border:0;padding:4px 8px}}</style></head>
 <body><header><b>Tropos Energy</b> · controlled report samples (synthetic)</header><main>
 <p class="w">Every document here was produced by the controlled report lifecycle on the synthetic demo at revision <code>${esc(revision)}</code>: prepared by one fictional person, reviewed and approved by another, issued in Tropos and never sent. They are not reports issued to any real customer, and they carry no signature, licence or engineering stamp.</p>
-<table><thead><tr><th>Document</th><th>State · variant</th><th>Viewer</th><th>Digests (SHA-256)</th></tr></thead><tbody>
+<div class="scroll"><table><thead><tr><th>Document</th><th>State · variant</th><th>Viewer</th><th>Digests (SHA-256)</th></tr></thead><tbody>
 ${rows.map((r) => `<tr><td><a href="${esc(r.file)}">${esc(r.title)}</a><div class="n">${esc(r.note)}</div></td><td>${esc(r.state)} · ${esc(r.variant)}${r.stored === 'yes' ? ' · stored artifact' : ' · rendered from snapshot'}</td><td class="n">${esc(r.viewer)}</td><td><code>file ${esc(r.sha256)}</code><br><code>content ${esc(r.content)}</code></td></tr>`).join('\n')}
-</tbody></table><p class="n"><a href="../index.html">← Uncontrolled previews</a></p></main></body></html>\n`);
+</tbody></table></div><p class="n"><a href="../index.html">← Uncontrolled previews</a></p></main></body></html>\n`);
 console.log(`wrote ${rows.length} samples to ${out}`);
