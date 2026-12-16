@@ -1,0 +1,68 @@
+# Tropos Energy performance report (data basis: synthetic)
+reference,TRP-PERF-202611-AAC8B6
+revision,1
+status,issued
+content_sha256,01417c28ff45eb3393f13e1eae0763bfd1096f5cb95071c482aad60efa74075b
+site_id,esite_harbour_cold
+site,Harbour Foods — cold store PV
+lifecycle,operating
+period_from,2026-11-01T04:00:00.000Z
+period_to,2026-12-01T04:00:00.000Z
+period_first_day,2026-11-01
+period_last_day,2026-11-30
+timezone,America/Grenada
+dc_kwp,250
+generation_kwh,21246.662
+generation_provenance,simulated
+consumption_kwh,75799.842
+grid_import_kwh,54672.618
+grid_export_kwh,119.440
+grid_export_provenance,simulated
+performance_ratio,
+self_consumption,0.9944
+self_sufficiency,0.2787
+data_completeness,0.6465
+emission_factor_id,gd-grid-cm-2014
+methodology,tropos.energy.v1
+
+kpi,value,unit,provenance,note
+generation,21246.7,kWh,simulated,covers 65 % of the period; missing intervals are not counted as zero
+specific_yield,84.99,kWh/kWp,simulated,covers 65 % of the period; missing intervals are not counted as zero
+performance_ratio,,%,unavailable,needs measured irradiation for every interval — not shown without it
+expected_generation,21820.3,kWh,estimated,
+performance_deviation,-2.63,%,simulated,
+generation_losses,573.7,kWh,simulated,
+plant_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 64 %)
+inverter_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 64 %)
+grid_import,54672.6,kWh,simulated,covers 65 % of the period; missing intervals are not counted as zero
+grid_export,119.4,kWh,simulated,covers 65 % of the period; missing intervals are not counted as zero
+self_consumption,99.44,%,simulated,
+peak_demand,210.5,kW,simulated,covers 65 % of the period; missing intervals are not counted as zero
+battery_round_trip,,%,unavailable,no battery data
+battery_cycles,,cycles,unavailable,
+estimated_savings,2117500,currency,simulated,minor currency units; site tariffs are placeholders until confirmed
+avoided_emissions,13470,kg CO₂,simulated,
+data_completeness,64.65,%,calculated,
+fault_history,1,count,simulated,"critical 0, major 1, minor 0, info 0; mean time to clear 144 h"
+
+day_local,generation_kwh,consumption_kwh,complete
+2026-11-11,167.262,1523.554,no
+2026-11-12,1245.820,4050.337,yes
+2026-11-13,1213.373,4038.948,yes
+2026-11-14,843.974,3603.553,yes
+2026-11-15,1075.309,3592.697,yes
+2026-11-16,998.803,4057.501,yes
+2026-11-17,1075.056,4048.845,yes
+2026-11-18,1287.171,4041.792,yes
+2026-11-19,955.167,4094.303,yes
+2026-11-20,1074.826,4039.279,yes
+2026-11-21,894.077,3577.606,yes
+2026-11-22,1217.991,3617.694,yes
+2026-11-23,1289.672,4068.991,yes
+2026-11-24,1221.138,4057.959,yes
+2026-11-25,1114.164,4064.217,yes
+2026-11-26,1233.221,4033.821,yes
+2026-11-27,870.114,4052.792,yes
+2026-11-28,976.190,3550.819,yes
+2026-11-29,1296.031,3634.758,yes
+2026-11-30,1197.303,4050.373,yes

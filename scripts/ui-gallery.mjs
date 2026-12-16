@@ -105,15 +105,24 @@ const screens = [
   ['transition-reports', 'transition', 'transition.publisher', as('transition', 'transition.publisher@example.invalid', '#/reports/GD')],
   ['website-home', 'website', 'public', `${host}:${port.website}/`],
   ['website-energy', 'website', 'public', `${host}:${port.website}/energy.html`],
+  // C.9.6.3: maintenance workspace, controlled reports for the customer and the reviewer, controlled samples.
+  ['energy-maintenance', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/maintenance')],
+  ['energy-maintenance-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/maintenance')],
+  ['energy-reports-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/site/esite_harbour_cold/reports')],
+  ['energy-reports-reviewer', 'energy', 'engineering.reviewer', as('energy', 'engineering.reviewer@example.invalid', '#/site/esite_harbour_cold/reports')],
+  ['energy-reports-restricted', 'energy', 'technician', as('energy', 'technician@example.invalid', '#/site/esite_harbour_cold/reports')],
+  ['energy-commissioning-report', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/site/esite_sample_fictional/reports')],
+  ['energy-report-controlled-samples', 'energy', 'public', `${host}:${port.energy}/reports/samples/controlled/index.html`],
 ];
 
 // Expected visible content per screen (identity check), and screens that need no sign-in.
 const EXPECT = {
   'energy-portfolio': 'Sites needing attention', 'energy-commissioning': '← Portfolio', 'energy-report-preview': /sample reports/i,
+  'energy-maintenance': 'Needs attention', 'energy-maintenance-customer': 'Maintenance and due-date performance', 'energy-report-controlled-samples': /controlled report samples/i,
   'driver-station': 'REAP Charge · True Blue', 'driver-receipt': /receipt/i, 'experience-centre': /Experience Centre/i,
 };
-for (const [id] of screens) if (/^energy-site-/.test(id)) EXPECT[id] = '← Portfolio';
-const PUBLIC = new Set(['experience-centre', 'design-system', 'energy-report-preview']);
+for (const [id] of screens) if (/^energy-site-|^energy-reports-|^energy-commissioning-report/.test(id)) EXPECT[id] = '← Portfolio';
+const PUBLIC = new Set(['experience-centre', 'design-system', 'energy-report-preview', 'energy-report-controlled-samples']);
 const allowInvalid = process.argv.includes('--allow-invalid');
 mkdirSync(path.join(outDir, 'invalid'), { recursive: true });
 const stripPersona = (u) => { const x = new URL(u); x.searchParams.delete('as'); return x.toString(); };
