@@ -127,9 +127,15 @@ const sessionFor = async (key, width, height) => {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light', timezoneId: 'America/Grenada', locale: 'en-GB' });
     const page = await ctx.newPage();
     page.setDefaultTimeout(DEFAULT_TIMEOUT);
-    s = { ctx, page, signedIn: false, statuses: [], errors: [] };
+    s = { ctx, page, signedIn: false, statuses: [], errors: [], disabled: [] };
     page.on('pageerror', (e) => s.errors.push(e.message));
-    page.on('response', (r) => { const u = r.url(); if (/:4000\/|\/api\/v1\//.test(u)) s.statuses.push(r.status()); });
+    // A capability that is deliberately off (e.g. cross-product reporting: 503 capability_disabled) is expected
+    // behaviour the screen explains, not a failure of the capture.
+    page.on('response', async (r) => {
+      const u = r.url(); if (!/:4000\/|\/api\/v1\//.test(u)) return;
+      if (r.status() === 503 && /"code":"capability_disabled"/.test(await r.text().catch(() => ''))) { s.disabled.push(u.replace(/^https?:\/\/[^/]+/, '')); return; }
+      s.statuses.push(r.status());
+    });
     sessions.set(key, s);
   } else await s.page.setViewportSize({ width, height });
   return s;
@@ -147,7 +153,7 @@ try {
       const pub = PUBLIC.has(id) || ['experience', 'website'].includes(product);
       const sess = await sessionFor(pub ? `public|${id}` : `${product}|${persona}`, width, height);
       const { page } = sess;
-      sess.statuses.length = 0; sess.errors.length = 0;
+      sess.statuses.length = 0; sess.errors.length = 0; sess.disabled.length = 0;
       const file = `${id}-${width}.png`;
       try {
         // Sign in once per persona: later captures reuse the tab's session instead of signing in again.
@@ -169,7 +175,7 @@ try {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         const rel = verdict.valid ? file : path.join('invalid', file);
         await page.screenshot({ path: path.join(outDir, rel), fullPage: product !== 'driver' });
-        manifest.shots.push({ file: rel, id, product, persona, width, url: page.url(), overflow, errors: [...sess.errors], valid: verdict.valid, reasons: verdict.reasons, apiErrors: sess.statuses.filter((x) => x >= 400), at: new Date().toISOString() });
+        manifest.shots.push({ file: rel, id, product, persona, width, url: page.url(), overflow, errors: [...sess.errors], valid: verdict.valid, reasons: verdict.reasons, apiErrors: sess.statuses.filter((x) => x >= 400), disabledCapabilities: [...new Set(sess.disabled)], at: new Date().toISOString() });
         console.log(`${rel}${overflow ? '  OVERFLOW' : ''}${verdict.valid ? '' : `  INVALID: ${verdict.reasons.join('; ')}`}`);
       } catch (e) {
         manifest.shots.push({ id, product, persona, width, url, valid: false, failed: e.message.split('\n')[0] });

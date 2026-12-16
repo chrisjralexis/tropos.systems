@@ -42,3 +42,8 @@ export function sumMoney(items: (MoneyLike | null | undefined)[]): { total: numb
   if (!present.length) return { total: null, currency: null, missing, mixed: false };
   return { total: present.reduce((a, x) => a + x.amountMinor, 0) / 100, currency: currencies[0]!, missing, mixed: false };
 }
+
+/** C.9.6.1: the console's display currency ('EC$' or 'USD') as the ISO code sessions carry ('XCD', 'USD'). Comparing
+ *  the display label with an ISO code matched nothing, so the operator revenue chart counted every EC$ session as
+ *  "another currency" and never drew a bar. */
+export const isoCurrency = (display: string): string => (display === 'EC$' ? 'XCD' : display);

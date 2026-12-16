@@ -31,7 +31,7 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
   'portfolio', 'departments', 'access', 'national', 'host-site', 'admin', 'health', 'audit', 'driver', 'energy',
   'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers']);
 
-import { ago, dayHm, dur, getDisplayZone, hm, kwhS, major, monthToDate, pct, setDisplayZone, sumMoney } from './model/format';
+import { ago, dayHm, dur, getDisplayZone, hm, isoCurrency, kwhS, major, monthToDate, pct, setDisplayZone, sumMoney } from './model/format';
 import { revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type PaymentRecord, type SiteRevenue } from './model/finance';
 import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
@@ -264,7 +264,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').slice(0, 2).map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
     ].slice(0, 4);
     // One currency per chart; sessions billed in another currency are not converted or added (counted separately).
-    const rbd = revenueByDay(sessions, cur);
+    const rbd = revenueByDay(sessions, isoCurrency(cur));
     const perDay = rbd.values;
     const max = Math.max(1, ...perDay);
     o.revBars = perDay.map((v, i) => ({ h: Math.max(2, Math.round((v / max) * 100)) + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
@@ -310,8 +310,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       const r = sessionRow(x, money);
       const k = r.tone === 'ok' ? ST.ready : r.tone === 'bad' ? ST.offline : ST.waiting;
       // A cost in another currency than the console's says so (never shown as if it were the console currency).
-      return { id: r.id, driver: r.driver, charger: r.charger, start: r.start, dur: r.dur, kwh: r.kwh, cost: r.currency && r.currency !== cur ? `${r.currency} ${r.cost}` : r.cost,
-        rawCost: x.gross && x.gross.currency === cur ? x.gross.amountMinor / 100 : 0, payment: r.payment, pBg: k[0], pDot: k[1], pFg: k[2] };
+      return { id: r.id, driver: r.driver, charger: r.charger, start: r.start, dur: r.dur, kwh: r.kwh, cost: r.currency && r.currency !== isoCurrency(cur) ? `${r.currency} ${r.cost}` : r.cost,
+        rawCost: x.gross && x.gross.currency === isoCurrency(cur) ? x.gross.amountMinor / 100 : 0, payment: r.payment, pBg: k[0], pDot: k[1], pFg: k[2] };
     });
 
     // Disputes: real cases; refund/decline via the decision API (outbox-backed refunds).
