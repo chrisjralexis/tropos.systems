@@ -105,10 +105,10 @@ export function FleetOverview({ v }: { v: V }) {
           </div>
           <div style={{ "marginTop": "10px", "display": "flex", "justifyContent": "space-between", "font": "400 10.5px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
             <span>
-              {v.chartFrom ?? "30 Aug"}
+              {v.chartFrom ?? ""}
             </span>
             <span>
-              {v.chartTo ?? "12 Sep"}
+              {v.chartTo ?? ""}
             </span>
           </div>
         </div>

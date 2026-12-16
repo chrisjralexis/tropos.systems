@@ -264,9 +264,12 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').slice(0, 2).map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
     ].slice(0, 4);
     // One currency per chart; sessions billed in another currency are not converted or added (counted separately).
-    const perDay = revenueByDay(sessions, cur).values;
+    const rbd = revenueByDay(sessions, cur);
+    const perDay = rbd.values;
     const max = Math.max(1, ...perDay);
     o.revBars = perDay.map((v, i) => ({ h: Math.max(2, Math.round((v / max) * 100)) + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
+    // C.9.6.1: the overview chart uses the real day keys and values (labelled axis), never invented dates.
+    o.revSeries = { keys: rbd.keys, values: perDay, otherCurrency: rbd.otherCurrency, currency: cur };
 
     o.chargers = chargers.map((c) => {
       const conn = c.connectors;
@@ -681,7 +684,10 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.schedule = (d.schedule.data as any[]).map((r) => {
       const [bg, fg] = col[r.status] ?? ['#2B54D8', '#fff'];
       const left = pctOf(r.start), right = pctOf(r.end);
+      const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: getDisplayZone() }) : '—');
       return { vehicle: `${r.plate} · ${r.model}`, charger: `${r.depot ?? 'Depot'} · ${r.chargerKw} kW${r.kwSource.startsWith('assumed') ? ' (assumed)' : ''}`,
+        // C.9.6.1: the table alternative states the window and departure in words, not only as bar positions.
+        window: r.start ? `${hm(r.start)}–${hm(r.end)}` : '—', departure: hm(r.departureAt), status: r.status,
         left: left.toFixed(1) + '%', width: r.start ? Math.max(3, right - left).toFixed(1) + '%' : '0%', deadline: pctOf(r.departureAt).toFixed(1) + '%', color: bg,
         // Phase 6.6: with no charging window there is no bar behind the label, so the label takes the status colour (readable on the page) instead of white.
         textColor: r.start || bg === '#E4E2DD' ? fg : bg,

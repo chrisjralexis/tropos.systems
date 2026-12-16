@@ -902,6 +902,8 @@ export class OpsApp extends Component<OpsProps, any> {
         { label: 'UPTIME 30D', value: '98.6%', note: 'target 99.0%', color: '#85631C' },
       ],
       revBars,
+      // Design mode: the sample series is dated with the actual last 14 days and labelled as a sample.
+      revSeries: { keys: Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10)), values: revH.map((h) => h * 25), otherCurrency: 0, currency: cur, sample: true },
       opAlerts: [
         { title: 'GA-03 faulted — EVSE overtemperature', body: 'Grand Anse · since 11:04 · 2 failed session starts', dot: '#C13B2E', tag: 'FAULT' },
         { title: 'AIR-01 no heartbeat for 46 minutes', body: 'Maurice Bishop Airport · last message 12:56', dot: '#C13B2E', tag: 'OFFLINE' },
