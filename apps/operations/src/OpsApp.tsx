@@ -494,7 +494,7 @@ export class OpsApp extends Component<OpsProps, any> {
 
     const shownTag = (tag: string) => (this.liveMode() ? (tag === 'MVP' ? '' : 'PREVIEW') : tag);
     const nav = this.navFor(s.role).map(([id, label, tag]: any) => ({
-      label, tag: shownTag(tag),
+      id, label, tag: shownTag(tag),
       go: () => { this.setState({ view: id, fvEdit: null, refundKind: null }); this.syncUrl(s.role, id); },
       current: s.view === id ? 'page' : undefined,
       bg: s.view === id ? '#F1F3FE' : 'transparent',
