@@ -56,11 +56,11 @@ export default function AnalyticsScreen() {
             ))}
           </View>
           {summary.bars.length ? (
-            <View style={styles.chart} accessibilityLabel={`Energy by month: ${summary.bars.map((b) => `${b.label} ${b.kwh == null ? 'unknown' : `${b.kwh.toFixed(0)} kWh`}${b.partial ? ' (so far)' : ''}`).join(', ')}`}>
+            <View style={[styles.chart, summary.bars.length > 12 ? { gap: 2 } : summary.bars.length > 6 ? { gap: 4 } : null]} accessibilityLabel={`Energy by month: ${summary.bars.map((b) => `${b.fullLabel} ${b.kwh == null ? 'unknown' : `${b.kwh.toFixed(0)} kWh`}${b.partial ? ' (so far)' : ''}`).join(', ')}`}>
               {summary.bars.map((b) => (
-                <View key={b.label} style={styles.barColumn}>
+                <View key={b.month} style={[styles.barColumn, { overflow: 'visible' }]}>
                   {b.kwh == null ? <Text style={styles.barLabel}>—</Text> : <View style={[styles.bar, { height: b.height, backgroundColor: b.current ? colors.teal : '#9FBFBB' }]} />}
-                  <Text style={styles.barLabel}>{b.partial ? `${b.label}*` : b.label}</Text>
+                  <Text style={[styles.barLabel, { minWidth: 36, textAlign: 'center' }]} numberOfLines={1}>{b.showLabel ? (b.partial ? `${b.label}*` : b.label) : ' '}</Text>
                 </View>
               ))}
             </View>

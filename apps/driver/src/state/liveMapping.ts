@@ -159,11 +159,15 @@ import type { ChargingSummary } from '@tropos/api-client';
 export type SummaryTile = { label: string; value: string; note: string };
 /** C.9.4.6: tag follows the server's provenance; sandbox sessions are never shown as MEASURED. */
 export type SummaryTag = 'MEASURED' | 'SIMULATED' | 'MIXED';
-export type SummaryView = { tag: SummaryTag | null; tiles: SummaryTile[]; bars: { label: string; kwh: number | null; height: number; current: boolean; partial: boolean }[]; quality: string[]; basis: string };
+export type SummaryBar = { month: string; label: string; fullLabel: string; showLabel: boolean; kwh: number | null; height: number; current: boolean; partial: boolean };
+export type SummaryView = { tag: SummaryTag | null; tiles: SummaryTile[]; bars: SummaryBar[]; quality: string[]; basis: string };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** Unknown is "—", never 0 (ADR-0008); currencies are listed separately, never added together. */
-export function chargingSummaryView(s: ChargingSummary | null, barMaxPx = 84, lastMonths = 6): SummaryView {
+/** Unknown is "—", never 0 (ADR-0008); currencies are listed separately, never added together.
+ *  C.9.6.1 (C961-08): the chart shows every month of the selected period (3, 6, 12 or 24), not a fixed six; pass
+ *  lastMonths only to deliberately show fewer. Over 12 months, axis labels are thinned (every sixth month, with the
+ *  year) so they stay legible at 320 px; every bar keeps its full label for screen readers. */
+export function chargingSummaryView(s: ChargingSummary | null, barMaxPx = 84, lastMonths?: number): SummaryView {
   const dash = '—';
   if (!s) return { tag: null, tiles: [{ label: 'SESSIONS', value: dash, note: 'Could not load your charging records' }], bars: [], quality: [], basis: '' };
   const money = (minor: number) => (minor / 100).toFixed(2);
@@ -177,10 +181,15 @@ export function chargingSummaryView(s: ChargingSummary | null, barMaxPx = 84, la
     { label: 'SPENT', value: spend.length ? spend.map((c) => `${c.currency} ${money(c.grossMinor)}`).join(' · ') : (s.sessions ? dash : '0.00'),
       note: refunds.length ? `Before refunds. Refunded: ${refunds.map((c) => `${c.currency} ${money(c.refundedMinor)}`).join(' · ')}` : 'Session prices before refunds, by currency' },
   ];
-  const recent = s.monthly.slice(-lastMonths);
+  const recent = lastMonths == null ? s.monthly : s.monthly.slice(-lastMonths);
   const max = Math.max(0, ...recent.map((m) => m.energyKwh ?? 0));
-  const bars = recent.map((m, i) => ({
-    label: MONTHS[Number(m.month.slice(5, 7)) - 1] ?? m.month, kwh: m.energyKwh,
+  const n = recent.length;
+  const step = n <= 6 ? 1 : n <= 12 ? 2 : 6;
+  const bars = recent.map((m, i): SummaryBar => ({
+    month: m.month,
+    label: (MONTHS[Number(m.month.slice(5, 7)) - 1] ?? m.month) + (n > 12 ? ` ’${m.month.slice(2, 4)}` : ''),
+    fullLabel: `${MONTHS[Number(m.month.slice(5, 7)) - 1] ?? m.month} ${m.month.slice(0, 4)}`,
+    showLabel: (n - 1 - i) % step === 0, kwh: m.energyKwh,
     height: m.energyKwh != null && max > 0 ? Math.max(3, Math.round((m.energyKwh / max) * barMaxPx)) : m.energyKwh == null ? 0 : 3,
     current: i === recent.length - 1, partial: !!m.partial,
   }));

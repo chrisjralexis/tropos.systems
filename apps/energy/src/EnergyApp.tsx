@@ -91,6 +91,16 @@ const parseRoute = (): Route => {
   const tab = (SITE_TABS.find(([id]) => id === m[2])?.[0] ?? 'overview') as SiteTab;
   return { name: 'site', id: m[1]!, tab };
 };
+// C.9.6.1 (C961-07): the portfolio's filters live in its hash (#/?q=…&life=…&att=…). Opening a facility remembers that
+// hash, and "Back to portfolio" restores it, so filters survive portfolio → facility → back. Kept for the tab only
+// (sessionStorage, best effort); a facility opened from a deep link returns to the unfiltered portfolio.
+const RETURN_KEY = 'tropos.energy.portfolioReturn';
+const openSite = (id: string) => { location.hash = `#/site/${id}`; };
+const portfolioReturn = () => {
+  let h = '';
+  try { h = sessionStorage.getItem(RETURN_KEY) ?? ''; } catch { /* storage unavailable */ }
+  return /^#\/(\?[\w=&%.+-]*)?$/.test(h) ? h : '';
+};
 const errText = (e: unknown) => (e instanceof TroposApiError ? `${e.status === 404 ? 'Not found or not shared with your account.' : e.message}${e.correlationId ? ` (ref ${e.correlationId.slice(0, 8)})` : ''}` : 'Tropos Core could not be reached.');
 
 
@@ -132,7 +142,15 @@ export function EnergyApp() {
     ? createTroposClient({ baseUrl: API, getToken: () => holder.accessToken(), onUnauthorized: async () => { const ok = await holder.refresh(); if (!ok) setToken(null); return ok; }, timeoutMs: 20_000 })
     : createTroposClient({ baseUrl: API, getToken: () => token, timeoutMs: 20_000 }), [token, auth.mode]);
 
-  useEffect(() => { const f = () => { setRoute(parseRoute()); setUi((u) => ({ ...u, dayIx: null, asTable: false, form: null })); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => {
+    const f = (e: HashChangeEvent) => {
+      // C961-07: plain links into a facility (portfolio table, attention list) also remember the filtered portfolio.
+      const from = e.oldURL ? new URL(e.oldURL).hash : '';
+      if (location.hash.startsWith('#/site/') && !from.startsWith('#/site/')) { try { sessionStorage.setItem(RETURN_KEY, from); } catch { /* storage unavailable */ } }
+      setRoute(parseRoute()); setUi((u) => ({ ...u, dayIx: null, asTable: false, form: null }));
+    };
+    addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
+  }, []);
   useEffect(() => {
     if (!token) { setMe(null); return; }
     client.me().then((m) => setMe({ name: m.user.displayName, roles: [...new Set(m.memberships.map((x) => x.role))].join(', '), permissions: m.permissions, tenants: m.memberships.map((x) => ({ id: x.tenantId, name: x.tenantName, role: x.role })) }))
@@ -224,7 +242,7 @@ export function EnergyApp() {
       kwp: s.dcKwp.toFixed(1), gen: planned ? '—' : fmtKwh(s.generationKwh), yield: planned || s.specificYield == null ? '—' : s.specificYield.toFixed(1),
       pr: pct(s.performanceRatio), selfSuff: planned ? '—' : pct(s.selfSufficiency), data: planned ? '—' : pct(s.dataCompleteness),
       alarms: s.openAlarms ? `${s.openAlarms} alarm${s.openAlarms === 1 ? '' : 's'}` : '0', alBg: s.openAlarms ? '#FDF1EF' : '#F3F1EC', alFg: s.openAlarms ? '#8E2B20' : '#5F6270',
-      open: () => { location.hash = `#/site/${s.id}`; }, ...status(s),
+      open: () => openSite(s.id), ...status(s),
     };
   });
 
@@ -369,10 +387,10 @@ export function EnergyApp() {
       : ACCOUNTS.map((a) => ({ ...a, pick: () => signIn(a.email) })),
     userLine: me ? `${me.name} · ${me.roles.split(', ').map((r) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ')).join(', ')}` : '',
     signOut,
-    portfolioWorkspace: token && !siteId ? <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={(id) => { location.hash = `#/site/${id}`; }} /> : null,
+    portfolioWorkspace: token && !siteId ? <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} /> : null,
     portfolioSub: pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
-    backToPortfolio: () => { location.hash = ''; },
+    backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: d ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${d.id}/${id}`, current: id === tab, count: id === 'maintenance' ? (d.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
     show: {
       tiles: tab === 'overview' || tab === 'performance', chart: tab === 'overview' || tab === 'performance', recommendation: tab === 'performance',

@@ -15,17 +15,34 @@ describe('chargingSummaryView', () => {
     expect(v.tiles[0]!.value).toBe('—');
     expect(v.tag).toBeNull();
   });
-  it('lists each currency separately and scales the last six months', () => {
+  it('lists each currency separately and scales every month of the period (C961-08: was a fixed six)', () => {
     const v = chargingSummaryView({ ...base, sessions: 4, sessionsWithEnergy: 4, provenance: 'measured', energyKwh: 80, averageKwhPerSession: 20, averageDurationMinutes: 42, sessionsPerMonth: 0.333,
       spendByCurrency: [{ currency: 'USD', sessions: 1, pricedSessions: 1, grossMinor: 1250, refundedMinor: 0 }, { currency: 'XCD', sessions: 3, pricedSessions: 3, grossMinor: 9000, refundedMinor: 500 }],
       monthly: Array.from({ length: 12 }, (_, i) => month(i, i === 11 ? 80 : i === 10 ? 40 : 0)) });
     expect(v.tag).toBe('MEASURED');
     expect(v.tiles.find((t) => t.label === 'SPENT')!.value).toBe('USD 12.50 · XCD 90.00');
     expect(v.tiles.find((t) => t.label === 'SPENT')!.note).toBe('Before refunds. Refunded: XCD 5.00');
-    expect(v.bars).toHaveLength(6);
-    expect(v.bars.at(-1)).toMatchObject({ label: 'Dec', height: 84, current: true, partial: true });
+    expect(v.bars).toHaveLength(12);
+    expect(v.bars.at(-1)).toMatchObject({ label: 'Dec', fullLabel: 'Dec 2026', height: 84, current: true, partial: true, showLabel: true });
     expect(v.bars.at(-2)!.height).toBe(42);
     expect(v.quality).toContain('This month is still in progress.');
+  });
+  it('C961-08: 3, 12 and 24-month periods show 3, 12 and 24 bars with unique keys and legible labels', () => {
+    const series = (n: number) => Array.from({ length: n }, (_, i) => {
+      const d = new Date(Date.UTC(2025, 0 + i, 1));
+      return { month: d.toISOString().slice(0, 7), partial: i === n - 1, sessions: 1, energyKwh: 10 + i, sessionsMissingEnergy: 0, spendByCurrency: [] };
+    });
+    for (const n of [3, 6, 12, 24]) {
+      const v = chargingSummaryView({ ...base, sessions: n, monthly: series(n) });
+      expect(v.bars, `${n} months`).toHaveLength(n);
+      expect(new Set(v.bars.map((b) => b.month)).size).toBe(n);
+      expect(v.bars.at(-1)!.showLabel).toBe(true);
+      expect(v.bars.filter((b) => b.showLabel).length).toBeLessThanOrEqual(6);
+    }
+    const two = chargingSummaryView({ ...base, sessions: 24, monthly: series(24) });
+    expect(two.bars[0]!.fullLabel).toBe('Jan 2025');
+    expect(two.bars.at(-1)!.label).toBe('Dec ’26');
+    expect(chargingSummaryView({ ...base, monthly: series(24) }, 84, 6).bars).toHaveLength(6);
   });
   it('no sessions: average duration is "—", not 0', () => {
     const v = chargingSummaryView({ ...base });
