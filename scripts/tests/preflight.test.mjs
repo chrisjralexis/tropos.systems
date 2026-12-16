@@ -42,3 +42,49 @@ test('a folder that is not the repository is refused with the fix', async () => 
   const r = await runPreflight({ root: path.join(root, 'docs'), env: {} });
   assert.ok(r.some((x) => x.level === 'fail' && /not the Tropos repository root/.test(x.title)));
 });
+
+// ── C.9.6.1 (C961-11): dependency state by content, and what the launcher may offer ──
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync as readF } from 'node:fs';
+import os from 'node:os';
+import { dependencyState, launcherDecision } from '../preflight.mjs';
+
+const fixture = (lock, installed) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'c961-preflight-'));
+  if (lock !== undefined) writeFileSync(path.join(dir, 'package-lock.json'), typeof lock === 'string' ? lock : JSON.stringify(lock));
+  if (installed !== undefined) { mkdirSync(path.join(dir, 'node_modules'), { recursive: true }); writeFileSync(path.join(dir, 'node_modules/.package-lock.json'), typeof installed === 'string' ? installed : JSON.stringify(installed)); }
+  return dir;
+};
+const LOCK = { lockfileVersion: 3, packages: { '': {}, 'node_modules/a': { version: '1.0.0' }, 'node_modules/@esbuild/darwin-arm64': { version: '0.1.0', optional: true }, 'node_modules/w': { link: true } } };
+
+test('C961-11 dependency state: missing, installed, stale by content (not file times), damaged, no lockfile', () => {
+  assert.equal(dependencyState(fixture(LOCK)).state, 'missing');
+  assert.equal(dependencyState(fixture(LOCK, { packages: { 'node_modules/a': { version: '1.0.0' } } })).state, 'installed'); // optional platform build absent: fine
+  const stale = dependencyState(fixture(LOCK, { packages: { 'node_modules/a': { version: '0.9.0' } } }));
+  assert.equal(stale.state, 'stale');
+  assert.match(stale.detail, /a 0\.9\.0 → 1\.0\.0/);
+  assert.equal(dependencyState(fixture(LOCK, '{not json')).state, 'stale');
+  assert.equal(dependencyState(fixture(undefined)).state, 'no_lockfile');
+  assert.equal(dependencyState(fixture('{oops')).state, 'unreadable');
+});
+
+test('C961-11 launcher: install is offered only when dependencies are the sole blocking problem', () => {
+  const ok = { section: 'Tools', level: 'ok', title: 'Node.js v22' };
+  assert.equal(launcherDecision([ok]), 'ready');
+  assert.equal(launcherDecision([ok, { level: 'warn', code: 'deps_missing' }]), 'install');
+  assert.equal(launcherDecision([ok, { level: 'fail', code: 'deps_stale' }]), 'reinstall');
+  // A fatal non-dependency problem wins: nothing is offered.
+  for (const fatal of [{ level: 'fail', title: 'Node.js v18 is too old' }, { level: 'fail', title: ':4000 is in use' }, { level: 'fail', title: 'TROPOS_ENV=production' }, { level: 'fail', title: 'package-lock.json is missing' }])
+    assert.equal(launcherDecision([ok, fatal, { level: 'warn', code: 'deps_missing' }]), 'blocked', fatal.title);
+});
+
+test('C961-11 the launcher acts on the decision, never uses sudo, never restores or deletes files', () => {
+  const sh = readF(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../start-tropos-demo.command'), 'utf8');
+  const code = sh.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.match(code, /--launcher-state/);
+  assert.doesNotMatch(code, /\bsudo\b|git (checkout|restore|reset|clean)|rm -rf|xcodebuild -license|kill /);
+  // npm ci appears only inside the install|reinstall branch, after an explicit y.
+  const branch = code.slice(code.indexOf('install|reinstall)'), code.indexOf('blocked)'));
+  assert.equal((code.match(/npm ci \|\|/g) ?? []).length, 1);
+  assert.match(branch, /npm ci \|\|/);
+  assert.match(branch, /\[ "\$yn" != "y" \]/);
+});

@@ -7,8 +7,12 @@
 //   --expect <commit>   also check that the checkout is at this commit (the approved release revision)
 //   --json              machine-readable output
 //   --after-install     also require installed dependencies (used by the macOS launcher before `npm run demo`)
+//   --launcher-state    print one word for the launcher (C.9.6.1, C961-11): ready | install | reinstall | blocked.
+//                       `install`/`reinstall` only when dependencies are the ONLY blocking problem; anything else
+//                       (old Node.js, missing npm, wrong folder, busy ports, production profile) is `blocked`, and
+//                       the launcher then offers nothing to install.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync, statfsSync } from 'node:fs';
+import { existsSync, readFileSync, statfsSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,6 +63,39 @@ const whoHolds = (port) => {
   return line ? line.split(/\s+/).slice(0, 2).join(' pid ') : null;
 };
 
+/**
+ * C961-11: compares what is installed with the committed lockfile by content, not by file times (a checkout or a
+ * copy changes times without changing dependencies). npm records the installed tree in node_modules/.package-lock.json.
+ * Optional packages (platform-specific builds) are skipped: they are legitimately absent on other platforms.
+ */
+export function dependencyState(root) {
+  const lockPath = path.join(root, 'package-lock.json');
+  if (!existsSync(lockPath)) return { state: 'no_lockfile' };
+  let lock;
+  try { lock = JSON.parse(readFileSync(lockPath, 'utf8')); } catch (e) { return { state: 'unreadable', detail: `not valid JSON (${e.message.split('\n')[0]})` }; }
+  const instPath = path.join(root, 'node_modules/.package-lock.json');
+  if (!existsSync(instPath)) return { state: 'missing', lockfileVersion: lock.lockfileVersion };
+  let inst;
+  try { inst = JSON.parse(readFileSync(instPath, 'utf8')); } catch { return { state: 'stale', lockfileVersion: lock.lockfileVersion, detail: 'the installed record is damaged' }; }
+  const want = Object.entries(lock.packages ?? {}).filter(([k, v]) => k.startsWith('node_modules/') && !v.optional && !v.link);
+  const have = inst.packages ?? {};
+  const differ = want.filter(([k, v]) => have[k]?.version !== v.version);
+  if (differ.length) {
+    const [k, v] = differ[0];
+    return { state: 'stale', lockfileVersion: lock.lockfileVersion, detail: `${differ.length} package(s) differ, e.g. ${k.replace(/^.*node_modules\//, '')} ${have[k]?.version ?? 'not installed'} → ${v.version}` };
+  }
+  return { state: 'installed', lockfileVersion: lock.lockfileVersion };
+}
+
+/** C961-11: what the launcher may do. Installing is offered only when dependencies are the sole blocking problem. */
+export function launcherDecision(results) {
+  const blocking = results.filter((r) => r.level === 'fail' && r.code !== 'deps_missing' && r.code !== 'deps_stale');
+  if (blocking.length) return 'blocked';
+  if (results.some((r) => r.code === 'deps_missing')) return 'install';
+  if (results.some((r) => r.code === 'deps_stale')) return 'reinstall';
+  return 'ready';
+}
+
 export async function runPreflight({ root, expect, afterInstall = false, env = process.env } = {}) {
   const out = [];
   const add = (section, r) => out.push({ section, ...r });
@@ -100,14 +137,13 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
         if (dirty.ok && dirty.out) add('Repository', { level: 'warn', title: `${dirty.out.split('\n').length} file(s) changed locally`, fix: 'Your own changes are kept. If you did not mean to change anything, review with `git status` before updating.' });
       }
     }
-    const lock = path.join(root, 'package-lock.json');
-    if (!existsSync(lock)) add('Dependencies', { level: 'fail', title: 'package-lock.json is missing', fix: 'Restore it from Git (`git checkout -- package-lock.json`). Do not regenerate it; `npm ci` installs exactly what it lists.' });
+    const dep = dependencyState(root);
+    if (dep.state === 'no_lockfile') add('Dependencies', { level: 'fail', title: 'package-lock.json is missing', fix: 'It is part of the repository; `git restore package-lock.json` brings back the committed file (it is missing, so nothing of yours is overwritten). Do not regenerate it with `npm install`.' });
+    else if (dep.state === 'unreadable') add('Dependencies', { level: 'fail', title: 'package-lock.json cannot be read', fix: `${dep.detail}. Check \`git status\` and \`git diff package-lock.json\`; do not regenerate it.` });
     else {
-      const lv = JSON.parse(readFileSync(lock, 'utf8')).lockfileVersion;
-      add('Dependencies', { level: 'ok', title: `Committed lockfile present (lockfileVersion ${lv})` });
-      const inst = path.join(root, 'node_modules/.package-lock.json');
-      if (!existsSync(inst)) add('Dependencies', { level: afterInstall ? 'fail' : 'warn', title: 'Dependencies are not installed yet', fix: 'Run `npm ci` in the repository root (installs exactly the committed lockfile; a few minutes the first time).' });
-      else if (statSync(inst).mtimeMs + 1000 < statSync(lock).mtimeMs) add('Dependencies', { level: 'warn', title: 'Installed dependencies are older than the lockfile', fix: 'Run `npm ci` again after updating the checkout.' });
+      add('Dependencies', { level: 'ok', title: `Committed lockfile present (lockfileVersion ${dep.lockfileVersion})` });
+      if (dep.state === 'missing') add('Dependencies', { level: afterInstall ? 'fail' : 'warn', code: 'deps_missing', title: 'Dependencies are not installed yet', fix: 'Run `npm ci` in the repository root (installs exactly the committed lockfile; a few minutes the first time).' });
+      else if (dep.state === 'stale') add('Dependencies', { level: afterInstall ? 'fail' : 'warn', code: 'deps_stale', title: `Installed dependencies do not match the lockfile (${dep.detail})`, fix: 'Run `npm ci` again: it replaces node_modules with exactly the committed lockfile. Your files are not touched.' });
       else add('Dependencies', { level: 'ok', title: 'Dependencies installed from the lockfile' });
     }
   }
@@ -144,6 +180,7 @@ if (isMain) {
   const expect = argv.includes('--expect') ? argv[argv.indexOf('--expect') + 1] : undefined;
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const results = await runPreflight({ root, expect, afterInstall: argv.includes('--after-install') });
+  if (argv.includes('--launcher-state')) { process.stdout.write(launcherDecision(results) + '\n'); process.exit(0); }
   if (argv.includes('--json')) process.stdout.write(JSON.stringify(results, null, 2) + '\n');
   else {
     const icon = { ok: '✓', warn: '!', fail: '✗' };
@@ -155,7 +192,7 @@ if (isMain) {
       if (r.fix && r.level !== 'ok') console.log(`        → ${r.fix}`);
     }
     const fails = results.filter((r) => r.level === 'fail').length; const warns = results.filter((r) => r.level === 'warn').length;
-    console.log(fails ? `\n  ${fails} problem(s) must be fixed before the demo can run.${warns ? ` ${warns} warning(s).` : ''}\n` : `\n  Ready.${warns ? ` ${warns} warning(s) above.` : ''} Next: ${existsSync(path.join(root, 'node_modules/.package-lock.json')) ? '`npm run demo`' : '`npm ci`, then `npm run demo`'}\n`);
+    console.log(fails ? `\n  ${fails} problem(s) must be fixed before the demo can run.${warns ? ` ${warns} warning(s).` : ''}\n` : `\n  Ready.${warns ? ` ${warns} warning(s) above.` : ''} Next: ${launcherDecision(results) === 'ready' ? '`npm run demo`' : '`npm ci`, then `npm run demo`'}\n`);
   }
   process.exit(results.some((r) => r.level === 'fail') ? 1 : 0);
 }
