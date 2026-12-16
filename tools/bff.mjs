@@ -216,3 +216,15 @@ export async function handleBff(req, res, pathname, opts) {
   }
   return true;
 }
+
+/**
+ * C.9.6.1: idle keep-alive connections stay open longer than browsers keep them pooled (Firefox: 115 s), so a browser
+ * never reuses a socket the server has already closed. Node's default (5 s) left a window in which a navigation sent
+ * on a just-closed pooled connection could go unanswered (the probable cause of the Firefox CI timeout loading
+ * Transition after the server had been idle for about two minutes). headersTimeout must exceed keepAliveTimeout.
+ */
+export function keepAlive(server) {
+  server.keepAliveTimeout = 120_000;
+  server.headersTimeout = 125_000;
+  return server;
+}

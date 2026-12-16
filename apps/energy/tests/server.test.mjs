@@ -22,3 +22,10 @@ test('traversal and dotfiles refused; mutating methods only on /api and /bff', a
   assert.equal((await fetch(base + '/', { method: 'POST' })).status, 405);
   assert.equal((await fetch(base + '/bff/session', { method: 'POST', body: '{}' })).status, 403);
 });
+
+test('C.9.6.1: idle keep-alive connections outlive browser connection pools (no reuse of a closed socket)', async () => {
+  const { keepAlive } = await import('../../../tools/bff.mjs');
+  const s = keepAlive(createServer());
+  assert.ok(s.keepAliveTimeout >= 115_000, 'longer than Firefox keeps idle connections');
+  assert.ok(s.headersTimeout > s.keepAliveTimeout);
+});

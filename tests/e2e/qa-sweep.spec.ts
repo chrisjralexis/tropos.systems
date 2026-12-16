@@ -141,7 +141,10 @@ for (const width of WIDTHS) {
       ['transition.publisher', ['review/GD', 'methodology/GD']],
       ['transition.regional', ['regional']],
     ] as const) {
-      await page.goto(`${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`);
+      // C.9.6.1: a navigation that is never answered fails here within a minute and says so, instead of consuming the
+      // test's ten-minute budget (Firefox CI, run 48930901410).
+      await page.goto(`${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`, { timeout: 60_000 })
+        .catch((e) => { throw new Error(`Transition did not answer the navigation for ${as} within 60 s: ${(e as Error).message.split('\n')[0]}`); });
       await page.waitForTimeout(800);
       for (const s of sections) {
         cur = `${as}:${s}`;
