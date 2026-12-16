@@ -162,6 +162,10 @@ test('live build: analytics sample figures are tagged SAMPLE, never MEASURED or 
   await page.getByText('Garage', { exact: true }).click();
   await page.getByText('Open my EV', { exact: true }).click();
   await page.getByText('Driving and charging analytics', { exact: true }).click();
+  // C.9.6.1: the design samples are a collapsed "future" section; the screen opens on the person's own records.
+  await expect(page.getByText('Coming later: driving analytics', { exact: true })).toBeVisible();
+  await expect(page.getByText('SAMPLE', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show design preview (sample figures)' }).click();
   await expect(page.getByText('NOT AVAILABLE IN THE BETA', { exact: true })).toBeVisible();
   await expect(page.getByText('SAMPLE', { exact: true }).first()).toBeVisible();
   // C.9.3 / C.9.4.6: the only provenance tag allowed outside SAMPLE is on the server-computed charging summary panel,

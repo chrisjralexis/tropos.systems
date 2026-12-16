@@ -6,7 +6,7 @@ import { useApp } from '../state/AppState';
 import { LiveDeferred } from '../components/live';
 import { ScreenHeader } from '../components/ui';
 import { chargingSummaryView } from '../state/liveMapping';
-import { ChipGroup } from '../components/ds';
+import { Button, ChipGroup } from '../components/ds';
 
 const MONTHS = [{ id: '3', label: '3 months' }, { id: '6', label: '6 months' }, { id: '12', label: '12 months' }, { id: '24', label: '24 months' }] as const;
 
@@ -20,6 +20,10 @@ export default function AnalyticsScreen() {
   const tagOf = (measured: boolean) => (live ? 'SAMPLE' : measured ? 'MEASURED' : 'ESTIMATED');
   const measuredStyle = (measured: boolean) => !live && measured;
   const insets = useSafeAreaInsets();
+  // C.9.6.1: in the live build the design samples are a collapsed "future" section, closed by default, so the
+  // screen opens on the person's own records and never leads with sample figures.
+  const [showFuture, setShowFuture] = React.useState(false);
+  const samplesShown = !live || showFuture;
 
   return (
     <ScrollView
@@ -70,6 +74,14 @@ export default function AnalyticsScreen() {
         </View>
       ) : null}
 
+      {live ? (
+        <View style={styles.panel} accessibilityLabel="Coming later: driving analytics">
+          <Text style={styles.panelTitle}>Coming later: driving analytics</Text>
+          <Text style={styles.panelNote}>Efficiency, cost per km and where the energy came from need data from your car, which the beta does not read. A design preview with sample figures is available; none of it is your data.</Text>
+          <Button variant="secondary" label={showFuture ? 'Hide design preview' : 'Show design preview (sample figures)'} onPress={() => setShowFuture((x) => !x)} style={{ marginTop: 10 }} />
+        </View>
+      ) : null}
+      {samplesShown ? (<>
       <LiveDeferred
         what="Driving analytics"
         body="Driving analytics from your car (efficiency, cost per km, where the energy came from) is not available in the beta. The figures below are design samples, not your data."
@@ -154,6 +166,7 @@ export default function AnalyticsScreen() {
           because your household supply is not metered separately.
         </Text>
       </View>
+      </>) : null}
     </ScrollView>
   );
 }
