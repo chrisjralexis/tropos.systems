@@ -64,6 +64,9 @@ const Env = z.object({
   S3_ENDPOINT: z.string().optional(),
   S3_BUCKET: z.string().optional(),
   S3_REGION: z.string().optional(),
+  // C.9.6.1 (C961-05): set to if-match only after verifying the provider refuses a DELETE whose If-Match ETag does not
+  // match (HTTP 412). Until then, destructive orphan reconciliation is refused on S3.
+  S3_CONDITIONAL_DELETE: z.enum(['unverified', 'if-match']).default('unverified'),
   /** Signing secret for payment-provider webhooks (simulator uses a fixed dev value). */
   PAYMENT_WEBHOOK_SECRET: z.string().default('dev-only-webhook-secret-change-me-0000'),
   /** Upload malware scanning: none (documents marked not_scanned) | clamav (clamd INSTREAM). Required in production. */

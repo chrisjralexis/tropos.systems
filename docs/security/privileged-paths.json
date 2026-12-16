@@ -146,8 +146,8 @@
       "pattern": "public site registry and simulator heartbeat"
     },
     "src/modules/storage-reconcile.ts": {
-      "count": 9,
-      "pattern": "C.9.5/C.9.6 orphan reconciliation (platform admin only, checked first in every route): read document storage_refs and upload claims across tenants (keys only); store, approve, cancel and execute the platform-only review set (no application-role grant); per-key re-validation under an advisory lock before deleting; audit writes with tenant null"
+      "count": 14,
+      "pattern": "C.9.5/C.9.6 orphan reconciliation (platform admin only, checked first in every route): read document storage_refs and upload claims across tenants (keys only); store, approve, cancel and execute the platform-only review set (no application-role grant); per-key re-validation under an advisory lock before deleting; C.9.6.1 durable per-key ledger (intent committed before the store call, outcome after, fenced by the execution token) and inspection-only recovery of an interrupted execution; audit writes with tenant null"
     },
     "src/modules/support.ts": {
       "count": 13,

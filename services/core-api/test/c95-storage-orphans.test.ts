@@ -85,7 +85,7 @@ describe('object storage orphan reconciliation (C.9.5, C.9.6 §15.5)', () => {
     expect([x.status, y.status].sort()).toEqual([200, 409]);
     const out = (x.status === 200 ? x : y).json;
     const by = Object.fromEntries(out.result.map((o: any) => [o.key, o]));
-    expect(by['ten_c95/doc_orphan_old'].outcome).toBe('deleted');
+    expect(by['ten_c95/doc_orphan_old'].outcome, JSON.stringify(out.result)).toBe('deleted');
     expect(by['ten_c95/doc_late_ref']).toMatchObject({ outcome: 'kept', reason: expect.stringMatching(/document now refers/) });
     expect(by['ten_c95/doc_rewritten']).toMatchObject({ outcome: 'kept', reason: expect.stringMatching(/changed after the review/) });
     expect(by['ten_c95/doc_excluded'].outcome).toBe('excluded');

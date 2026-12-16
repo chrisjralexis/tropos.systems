@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 116. **Migrations:** 62.
+**Tables:** 117. **Migrations:** 63.
 
 ## Contents
 
@@ -16,7 +16,7 @@
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_sites`](#energy_sites), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -2717,6 +2717,24 @@ Created in `0009_platform_admin` · RLS: off · Triggers: security_events_no_upd
 
 **Checks:** ((severity = ANY (ARRAY['info'::text, 'warning'::text, 'high'::text])))
 
+### storage_orphan_review_items
+
+C.9.6.1 C961-06: durable per-object reconciliation ledger; the intent to delete is committed before the store is called.
+
+Created in `0063_storage_reconcile_ledger` · RLS: off · Triggers: storage_orphan_review_items_guard → storage_orphan_review_items_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `review_id` | text |  |  |  |
+| `object_key` | text |  |  |  |
+| `state` | text |  |  |  |
+| `reason` | text | yes |  |  |
+| `updated_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** FK FOREIGN KEY (review_id) REFERENCES storage_orphan_reviews(id); PK PRIMARY KEY (review_id, object_key)
+
+**Checks:** ((state = ANY (ARRAY['pending'::text, 'deleting'::text, 'deleted'::text, 'excluded'::text, 'kept'::text, 'already_absent'::text, 'ambiguous'::text, 'not_attempted'::text, 'absent_after_interruption'::text, 'present_after_interruption'::text])))
+
 ### storage_orphan_reviews
 
 C.9.6 §15.5: reviewed, time-limited orphan candidate set; approved by a second platform admin; executed once.
@@ -2740,10 +2758,14 @@ Created in `0061_storage_orphan_reviews` · RLS: off · Triggers: storage_orphan
 | `executed_by` | text | yes |  |  |
 | `executed_at` | timestamp with time zone | yes |  |  |
 | `result` | jsonb | yes |  |  |
+| `execution_token` | text | yes |  |  |
+| `lease_until` | timestamp with time zone | yes |  |  |
+| `recovered_by` | text | yes |  |  |
+| `recovered_at` | timestamp with time zone | yes |  |  |
 
-**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (executed_by) REFERENCES users(id); PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (executed_by) REFERENCES users(id); FK FOREIGN KEY (recovered_by) REFERENCES users(id); PK PRIMARY KEY (id)
 
-**Checks:** (((approved_by IS NULL) OR (approved_by <> created_by))); (((status <> ALL (ARRAY['approved'::text, 'executing'::text, 'executed'::text])) OR ((approved_by IS NOT NULL) AND (min_age_hours >= 24)))); (((status = 'executed'::text) = (result IS NOT NULL))); ((id ~ '^sor_[A-Za-z0-9_-]+$'::text)); ((min_age_hours >= 1)); ((status = ANY (ARRAY['open'::text, 'approved'::text, 'executing'::text, 'executed'::text, 'cancelled'::text]))); ((store = ANY (ARRAY['local'::text, 's3'::text])))
+**Checks:** (((approved_by IS NULL) OR (approved_by <> created_by))); (((status <> ALL (ARRAY['approved'::text, 'executing'::text, 'executed'::text])) OR ((approved_by IS NOT NULL) AND (min_age_hours >= 24)))); (((status = 'executed'::text) = (result IS NOT NULL))); ((id ~ '^sor_[A-Za-z0-9_-]+$'::text)); ((min_age_hours >= 1)); (((recovered_at IS NULL) OR (status = 'executed'::text))); (((recovered_by IS NULL) = (recovered_at IS NULL))); ((status = ANY (ARRAY['open'::text, 'approved'::text, 'executing'::text, 'executed'::text, 'cancelled'::text]))); ((store = ANY (ARRAY['local'::text, 's3'::text])))
 
 ### storage_upload_intents
 
