@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9.6, 12 December 2026 ([report](qa/phase-c9.6-report.md)). Earlier: [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
+**Last updated:** Phase C.9.6.1, 16 December 2026 ([report](qa/c9.6.1-report.md)). Earlier: [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
 **Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
@@ -19,6 +19,24 @@
 | **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9.6.1 in one paragraph
+
+* **Release-candidate fixes (migrations 0060 amended, 0062, 0063):** a populated 0059 database now upgrades (0060 had
+  never been applied persistently; [evidence](qa/c9.6.1-migration-0060-amendment.md)); a facility registered as planned
+  stays so permanently and its legacy attestation can no longer be confirmed; unscanned evidence is final only in
+  development and test; acceptance refuses failed or untested items; orphan deletion is bound to the object's identity,
+  written to a durable ledger before the store is called, recovered by inspection only, and refused on S3 until the
+  provider is verified (OA-C961-02).
+* **Product:** Energy site-at-a-glance and filters that survive the return trip; reports that say *not applicable* and
+  *not assessed* instead of 0; Operations operator overview and charging schedule rebuilt on Design System 2.0 with a
+  scaled revenue chart and table alternatives; Driver chart shows the whole chosen period and keeps design samples in a
+  collapsed future section; Transition shell split into modules; website leads with customer questions; launcher offers
+  `npm ci` only when dependencies are the sole problem; validated screenshot gallery.
+* **Not done:** Design System adoption is 72 % on the 13 priority screens and **16 % across every screen** (new,
+  comprehensive measure), far from 85 %; Transition executive dashboard and fleet/enterprise dashboards not rebuilt;
+  no physical-device or manual accessibility testing; ClamAV image remains a deployment blocker; capability percentages
+  unchanged.
 
 ## C.9.6 in one paragraph
 

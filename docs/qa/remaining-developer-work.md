@@ -150,6 +150,26 @@ A4 e-mail, A6/A13 hosting and acceptance, A10/A14 release, now with A22) at abou
 gates. The **first Energy pilot** remains about **15–30 engineer-days** after the gates; C.9.6 removes two pilot risks
 (single-person legacy attestation; evidence that had not passed the malware scan) and adds sample customer reports.
 
+## C.9.6.1 changes and totals
+
+Closed in C.9.6.1: release-candidate findings C961-01 to C961-12 ([report](c9.6.1-report.md)): migration 0060 upgrade
+(amended, never applied persistently), planned-facility provenance and confirmation re-check (0062), unscanned evidence
+outside development, acceptance with failed or untested items, storage object identity and a durable ledger with
+inspection-only recovery (0063), Energy return path, Driver chart period, gallery validation, report semantics,
+launcher sequencing, and a comprehensive design-system inventory.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B27 | Design System 2.0 on remaining screens | **Partial. Priority screens 62 % → 72 %; comprehensive inventory (every React file) 14 % → 16 %. Target 85 % not met.** Largest remaining: Operations views (≈870 legacy patterns), Energy template (≈250), Driver native screens (≈165), Transition (≈134) | 15–25 (larger than earlier estimates: the narrow measure hid most of it) |
+| B33 | Operations and Transition dashboards | **Partial:** operator overview and charging schedule rebuilt on DS 2.0; Transition modularised (1065 → 203 lines in the shell) but its executive dashboard is not rebuilt; fleet and enterprise dashboards unchanged | 4–6 |
+| B31, B32, B34 | Report review states; commissioning summary report; work-order SLA view | Unchanged (reserved for C.9.6.2) | 6–10 |
+| B35 | Orphan deletion on S3 | Refused until the provider's conditional delete is verified (OA-C961-02) | 0.5 after verification |
+| A22 | ClamAV image | **Deployment blocker retained** | unchanged |
+
+**Totals after C.9.6.1.** Group A unchanged (about 22–41). Group B about 40–65, larger than after C.9.6 because B27 is now
+measured across every screen. Critical paths unchanged: private staging about 12–21 engineer-days after the owner gates;
+first Energy pilot about 15–30, now with OA-C961-01 and OA-C961-03 as owner inputs.
+
 ## D · Technical debt (known)
 
 | Item | Note |
