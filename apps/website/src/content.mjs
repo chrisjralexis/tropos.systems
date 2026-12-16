@@ -64,6 +64,13 @@ export const PAGES = [
     lede: 'Tropos brings renewable energy assets, EV charging and fleets, drivers and institutional energy-transition data onto one secure platform, engineered for small grids, mixed equipment and island realities.',
     heroArt: 'ecosystem',
     sections: [
+      // C.9.6.1 (package F): lead with the problems customers bring, in their words; each answer states only what the
+      // software does today. No customer, result, saving or guarantee is claimed.
+      { type: 'pillars', h: 'The questions Tropos is built to answer', items: [
+        { h: '“Is my solar plant really performing?”', p: 'Generation is compared with an expected-yield model for days with data, gaps in the data are shown as gaps, and every figure says whether it was measured, calculated or estimated. A planned plant is never shown as operating.' },
+        { h: '“Which charger needs attention, and why?”', p: 'Faulted and silent chargers, open disputes and payment mismatches come first, each with the record behind it and a way to act. Revenue is never added across currencies.' },
+        { h: '“Can we publish this figure?”', p: 'Indicators carry their numerator, denominator, method and review status. Nothing is published without review and approval, and synthetic data can never be released as official.' },
+      ] },
       { type: 'pillars', h: 'One platform for the energy and mobility transition', items: [
         { h: 'Renewable asset performance', p: 'Solar and battery monitoring that explains every figure: measured, calculated, estimated or simulated.' },
         { h: 'EV charging and fleets', p: 'Charging networks, tariffs, sessions, fleets and drivers, with payments reconciled to the cent.' },

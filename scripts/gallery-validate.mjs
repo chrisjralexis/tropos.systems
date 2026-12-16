@@ -29,7 +29,8 @@ export function classifyCapture(c) {
   if (c.apiStatuses.some((s) => s >= 500)) reasons.push(`API server error (${[...new Set(c.apiStatuses.filter((s) => s >= 500))].join(', ')})`);
   if (SIGNED_IN_PRODUCTS.has(c.product) && !c.signOutVisible) reasons.push('not signed in (no "Sign out")');
   if (c.product === 'driver' && c.driverSignInVisible) reasons.push('Driver sign-in screen');
-  if (c.expect && !(typeof c.expect === 'string' ? c.text.includes(c.expect) : c.expect.test(c.text))) reasons.push(`expected content missing: ${String(c.expect)}`);
+  // innerText applies CSS text-transform (metric labels are upper-case), so plain-text expectations ignore case.
+  if (c.expect && !(typeof c.expect === 'string' ? c.text.toLowerCase().includes(c.expect.toLowerCase()) : c.expect.test(c.text))) reasons.push(`expected content missing: ${String(c.expect)}`);
   if (c.text.trim().length < 40) reasons.push('page is (almost) empty');
   if (c.pageErrors?.length) reasons.push(`script error: ${c.pageErrors[0].slice(0, 80)}`);
   return { valid: reasons.length === 0, reasons: [...new Set(reasons)] };

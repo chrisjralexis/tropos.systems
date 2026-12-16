@@ -40,12 +40,13 @@ const as = (app, who, hash = '') => `${host}:${port[app]}/?as=${encodeURICompone
 const driverTo = async (page, steps) => {
   await settle(page, 1500);
   const signIn = page.getByText('Sign in', { exact: true });
-  if (await signIn.isVisible().catch(() => false)) { await signIn.click(); await page.getByText('Continue', { exact: true }).click(); await settle(page, 1500); }
+  if (await signIn.isVisible().catch(() => false)) { await signIn.click({ timeout: 15000 }); await page.getByText('Continue', { exact: true }).click({ timeout: 15000 }); await settle(page, 1500); }
   // A step is the visible text to click, or { text, last, wait } for repeated labels and timed states (C.9.6 journeys).
   for (const s of steps) {
     const st = typeof s === 'string' ? { text: s } : s;
     const loc = page.getByText(st.text, { exact: true });
-    await (st.last ? loc.last() : loc.first()).click();
+    // C.9.6.1: bounded — a missing label fails this capture instead of hanging the whole run.
+    await (st.last ? loc.last() : loc.first()).click({ timeout: 15000 });
     await settle(page, st.wait ?? 1200);
   }
 };
@@ -118,12 +119,14 @@ mkdirSync(path.join(outDir, 'invalid'), { recursive: true });
 const stripPersona = (u) => { const x = new URL(u); x.searchParams.delete('as'); return x.toString(); };
 
 const browser = await chromium.launch();
+const DEFAULT_TIMEOUT = 20000;
 const sessions = new Map(); // `${product}|${persona}` → { ctx, page, signedIn, statuses, errors }
 const sessionFor = async (key, width, height) => {
   let s = sessions.get(key);
   if (!s) {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: 'light', timezoneId: 'America/Grenada', locale: 'en-GB' });
     const page = await ctx.newPage();
+    page.setDefaultTimeout(DEFAULT_TIMEOUT);
     s = { ctx, page, signedIn: false, statuses: [], errors: [] };
     page.on('pageerror', (e) => s.errors.push(e.message));
     page.on('response', (r) => { const u = r.url(); if (/:4000\/|\/api\/v1\//.test(u)) s.statuses.push(r.status()); });
@@ -153,9 +156,12 @@ try {
         await page.addStyleTag({ content: FREEZE }).catch(() => {});
         if (steps) await driverTo(page, steps); else await settle(page, 1800);
         const signOut = page.getByRole('button', { name: 'Sign out' }).first();
-        if (!pub && product !== 'driver') await signOut.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+        if (!pub && product !== 'driver') await page.locator('button:has-text("Sign out"), [data-testid="data-notice"]:has-text("signed in as")').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
         await page.addStyleTag({ content: FREEZE }).catch(() => {});
-        const signOutVisible = await signOut.isVisible().catch(() => false);
+        // Signed in: a visible "Sign out", or (Operations) the account-menu button / "signed in as" notice.
+        const signOutVisible = await signOut.isVisible().catch(() => false)
+          || await page.getByRole('button', { name: /account menu for/i }).first().isVisible().catch(() => false)
+          || await page.getByTestId('data-notice').filter({ hasText: /signed in as/i }).first().isVisible().catch(() => false);
         if (signOutVisible || product === 'driver') sess.signedIn = true;
         const text = await page.evaluate(() => document.body?.innerText ?? '');
         const driverSignInVisible = product === 'driver' ? await page.getByText('Sign in', { exact: true }).first().isVisible().catch(() => false) : false;

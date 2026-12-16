@@ -26,3 +26,7 @@ test('error, unreachable, no-access, empty and Driver sign-in screens are reject
   // Public pages need no sign-in.
   assert.equal(classifyCapture({ id: 'website-home', product: 'website', text: 'REAP Tropos — energy and mobility software for small island states', signOutVisible: false, apiStatuses: [] }).valid, true);
 });
+
+test('expected text is matched regardless of CSS upper-casing (innerText applies text-transform)', () => {
+  assert.equal(classifyCapture({ ...ok, text: 'PORTFOLIO OPERATING CAPACITY 462.2 SITES NEEDING ATTENTION 1 Sign out' }).valid, true);
+});
