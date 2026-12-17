@@ -267,6 +267,51 @@ test('controlled report via the production server: prepared, approved by a secon
   await expect(reports.getByText(/Disputed \(rev 1\)/)).toBeVisible();
 });
 
+test('C.9R Journeys 5–6: a correction keeps the original, states its status, and keeps internal reasons from customers', async ({ page }) => {
+  // Continues from the disputed revision 1 above (same server, synthetic data).
+  const as = (email: string) => page.goto(`http://127.0.0.1:5175/?as=${encodeURIComponent(email)}#/site/esite_harbour_cold/reports`);
+  const reports = page.getByRole('region', { name: 'Engineering reports' });
+  const detail = page.getByRole('region', { name: /TRP-PERF-/ });
+  const INTERNAL = 'SYNTHETIC internal: export meter CT ratio mis-keyed by REAP';
+  await as('energy.manager@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  await detail.getByRole('button', { name: 'Start corrected revision…' }).click();
+  await detail.getByLabel(/Why is a corrected revision needed\? Internal/).fill(INTERNAL);
+  await detail.getByLabel(/Notice for the customer/).fill('Corrected after your query about export figures.');
+  await detail.getByRole('button', { name: 'Send' }).click();
+  await expect(detail.getByText(/Draft · Rev 2/)).toBeVisible();
+  await expect(detail.getByText(/Internal reason for revision 2/)).toBeVisible();
+  await detail.getByRole('button', { name: 'Submit for review' }).click();
+
+  await as('engineering.reviewer@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  const [pr] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Preview this revision' }).click()]);
+  await pr.close();
+  await detail.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await detail.getByRole('button', { name: 'Issue', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Issue', exact: true }).click();
+  await expect(detail.getByText(/Issued · Rev 2/)).toBeVisible();
+
+  // Customer with financial visibility: the notice written for them, the status of revision 1, never the internal reason.
+  await as('facilities@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  await expect(detail.getByText('Corrected after your query about export figures.')).toBeVisible();
+  await expect(detail.getByTestId('revision-status-notice')).toContainText(/Superseded on .* by revision 2\. .*do not rely on it/);
+  await expect(page.locator('body')).not.toContainText('mis-keyed');
+  const [orig] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Open original (superseded)' }).click()]);
+  await expect(orig.locator('body')).toContainText(/Revision 1|Rev 1|revision 1/i);
+  await orig.close();
+
+  // Restricted viewer (REAP technician, no financial visibility): status sentence only.
+  await as('technician@example.invalid');
+  await reports.getByRole('button', { name: /^TRP-PERF-/ }).first().click();
+  await expect(detail.getByTestId('revision-status-notice')).toContainText(/Superseded/);
+  await expect(page.locator('body')).not.toContainText('mis-keyed');
+  await expect(page.locator('body')).not.toContainText('Corrected after your query');
+  await expect(page.locator('body')).not.toContainText('Export figures look low'); // another person's dispute note
+});
+
 test('Journey D (C.9.6.3 B34): portfolio maintenance → overdue work → facility → closure → maintenance report draft', async ({ page }) => {
   await signIn(page, 'REAP asset manager');
   await page.getByRole('navigation', { name: 'Portfolio views' }).getByRole('link', { name: 'Maintenance' }).click();

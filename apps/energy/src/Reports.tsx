@@ -232,10 +232,12 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         <DataTable rows={[...d.revisions].reverse()} rowKey={(v) => v.id} caption="Revisions"
           columns={[
             { id: 'rev', header: 'Rev', cell: (v) => v.revision, numeric: true },
-            { id: 'state', header: 'Status', cell: (v) => <><Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge>{v.state === 'superseded' && replacement(v) ? <div style={{ fontSize: 12 }}>replaced by rev {replacement(v)!.revision} · {when(v.supersededAt)}</div> : null}{v.state === 'withdrawn' ? <div style={{ fontSize: 12 }}>{when(v.withdrawnAt)}</div> : null}</> },
+            { id: 'state', header: 'Status', cell: (v) => <><Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge>{v.state === 'superseded' && replacement(v) ? <div style={{ fontSize: 12 }}>replaced by rev {replacement(v)!.revision} · {when(v.supersededAt)}</div> : null}{v.state === 'withdrawn' ? <div style={{ fontSize: 12 }}>{when(v.withdrawnAt)}</div> : null}{v.statusNotice ? <div style={{ fontSize: 12 }} data-testid="revision-status-notice">{v.statusNotice}</div> : null}</> },
             { id: 'prep', header: 'Prepared', cell: (v) => <>{v.preparedByName ?? v.preparedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.preparedAt, true)}</span></> },
             { id: 'appr', header: 'Approved', cell: (v) => (v.approvedBy ? <>{v.approvedByName ?? v.approvedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.approvedAt, true)}</span></> : '—') },
             { id: 'iss', header: 'Issued', cell: (v) => (v.issuedBy ? <>{v.issuedByName ?? v.issuedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.issuedAt, true)}</span></> : '—') },
+            // C.9R RC-04: an earlier issued revision opens as its unchanged original, labelled with its current status.
+            { id: 'doc', header: 'Document', cell: (v) => (v.issuedAt && v.id !== cur.id ? <Button size="sm" onClick={() => void openDoc(v, 'html')}>{`Open original (${STATE[v.state].label.toLowerCase()})`}</Button> : '—') },
             { id: 'sha', header: 'Content SHA-256', cell: (v) => <span className="tp-mono" title={v.contentSha256} style={{ fontSize: 11 }}>{short(v.contentSha256)}{v.variant === 'restricted' ? ' (restricted)' : ''}</span> },
             { id: 'ack', header: 'Customer', cell: (v) => (v.acknowledgements.length ? v.acknowledgements.map((a, i) => <div key={i}><Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status}</Badge> {when(a.at)}{a.by ? ` · ${a.by}` : ''}{a.format ? ` · ${a.format.toUpperCase()}` : ''}{a.note ? ` — ${a.note}` : a.noteWithheld ? ' — note not shown to your role' : ''}</div>) : '—') },
           ]} />

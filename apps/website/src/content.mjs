@@ -113,6 +113,8 @@ export const PAGES = [
         ['live', 'Alarms, work orders with an enforced lifecycle, preventive maintenance, inspections and documents'],
         ['live', 'Client reports with a two-person review: the preparer cannot approve, approval is tied to the reviewed document, and corrections are issued as new revisions'],
         ['live', 'Portfolio maintenance view: due, overdue and completed work across every site, by assignee and severity'],
+        ['live', 'Replaced or withdrawn reports say so before they are opened; the original issued document is kept unchanged'],
+        ['planned', 'First live pilot with two or three operating installations: read-only monitoring, reconciliation against the vendor portal, reviewed monthly reports (in preparation)'],
         ['live', 'Manufacturer-independent historical data import (validated CSV)'],
         ['verify', 'Huawei FusionSolar and SolarEdge connections (read-only; awaiting pilot accounts)'],
         ['planned', 'Further inverter brands, forecasting and anomaly detection'],
