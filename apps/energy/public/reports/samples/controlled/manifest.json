@@ -1,7 +1,7 @@
 {
-  "generatedFrom": "a7cf93e",
+  "generatedFrom": "ae1d699",
   "api": "http://127.0.0.1:4000",
-  "generatedAt": "2026-12-16T18:46:34.916Z",
+  "generatedAt": "2026-12-17T04:10:24.535Z",
   "synthetic": true,
   "sent": false,
   "samples": [
@@ -13,9 +13,9 @@
       "state": "draft",
       "variant": "full",
       "stored": "no",
-      "artifact": "198cefd0b532a3db72e9e232cc5fcf06cf558271ee0e878adb5a9ab4d9222f85",
-      "content": "a2a1c6fa6b7673cf20d3adeb89edce168b31bec10996476536b8903985bd1d73",
-      "sha256": "198cefd0b532a3db72e9e232cc5fcf06cf558271ee0e878adb5a9ab4d9222f85"
+      "artifact": "8e36845e750e76c4a40eafd1974fb86a5807c6cf07f325ec1a41febde8088ebe",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "8e36845e750e76c4a40eafd1974fb86a5807c6cf07f325ec1a41febde8088ebe"
     },
     {
       "file": "02-performance-approved.html",
@@ -25,9 +25,9 @@
       "state": "approved",
       "variant": "full",
       "stored": "no",
-      "artifact": "b144729408dc9d01f7c1bae84f1e78ef6c8e7fe3152288385399c8d1be0208ed",
-      "content": "a2a1c6fa6b7673cf20d3adeb89edce168b31bec10996476536b8903985bd1d73",
-      "sha256": "b144729408dc9d01f7c1bae84f1e78ef6c8e7fe3152288385399c8d1be0208ed"
+      "artifact": "a61d465cec2fd3da94c787124e534ca3528eb6fcc919a0c2f077a65af33ee7ff",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "a61d465cec2fd3da94c787124e534ca3528eb6fcc919a0c2f077a65af33ee7ff"
     },
     {
       "file": "03-performance-issued-full.html",
@@ -37,9 +37,9 @@
       "state": "issued",
       "variant": "full",
       "stored": "yes",
-      "artifact": "64ed9d074630f460523cc7de03a898b709758c917b0e8bf6b96c20ba25d5fae9",
-      "content": "a2a1c6fa6b7673cf20d3adeb89edce168b31bec10996476536b8903985bd1d73",
-      "sha256": "64ed9d074630f460523cc7de03a898b709758c917b0e8bf6b96c20ba25d5fae9"
+      "artifact": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce"
     },
     {
       "file": "04-performance-issued-restricted.html",
@@ -49,9 +49,9 @@
       "state": "issued",
       "variant": "restricted",
       "stored": "yes",
-      "artifact": "27f8b447f1459fb04577a87ffb21335c4636f9950b1cd8adf6a8581b4cd31b38",
-      "content": "d6dc6883d1deb8988da63ddc6711634014a86a4ff822720172dc597788d41fee",
-      "sha256": "27f8b447f1459fb04577a87ffb21335c4636f9950b1cd8adf6a8581b4cd31b38"
+      "artifact": "1116280ac203116b22d69b1aff407cae6d30268c7b93275ebe47c86957fa91e8",
+      "content": "e44065de99d2a0878fff17e4e94bbe331b3bd79aa969ef6da30a2307250a5e1c",
+      "sha256": "1116280ac203116b22d69b1aff407cae6d30268c7b93275ebe47c86957fa91e8"
     },
     {
       "file": "04b-performance-issued-full.csv",
@@ -61,9 +61,9 @@
       "state": "issued",
       "variant": "full",
       "stored": "yes",
-      "artifact": "e33d68cdafe2a78ca960961c1cee8fc0e73285e5984be57bf3c6be764ec7ca69",
-      "content": "a2a1c6fa6b7673cf20d3adeb89edce168b31bec10996476536b8903985bd1d73",
-      "sha256": "e33d68cdafe2a78ca960961c1cee8fc0e73285e5984be57bf3c6be764ec7ca69"
+      "artifact": "94429cc23fabfd9dded1873aa21939c715fb31bf17400de702a6724d007d4f0f",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "94429cc23fabfd9dded1873aa21939c715fb31bf17400de702a6724d007d4f0f"
     },
     {
       "file": "05-performance-superseded-rev1.html",
@@ -73,9 +73,9 @@
       "state": "superseded",
       "variant": "full",
       "stored": "yes",
-      "artifact": "64ed9d074630f460523cc7de03a898b709758c917b0e8bf6b96c20ba25d5fae9",
-      "content": "a2a1c6fa6b7673cf20d3adeb89edce168b31bec10996476536b8903985bd1d73",
-      "sha256": "64ed9d074630f460523cc7de03a898b709758c917b0e8bf6b96c20ba25d5fae9"
+      "artifact": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce"
     },
     {
       "file": "06-performance-corrected-rev2.html",
@@ -85,9 +85,9 @@
       "state": "issued",
       "variant": "full",
       "stored": "yes",
-      "artifact": "eb348481f02045c99ce5b16819d36fd54c23be7732438ecf18c5277887a7c2e8",
-      "content": "6e7cd10dc49acd679b3ecb581c18b71b1eb74bbf7e2886f055a5b15eea5caa7c",
-      "sha256": "eb348481f02045c99ce5b16819d36fd54c23be7732438ecf18c5277887a7c2e8"
+      "artifact": "fcedfb6b27fd635145b3f2da9f025a9416de43189ca6a03b0ebc4e40f07d19ce",
+      "content": "6576374eec60d68a3e089c77d3ef73d352d6a68d7eb6a2f1ff31dbe9eefe9f23",
+      "sha256": "fcedfb6b27fd635145b3f2da9f025a9416de43189ca6a03b0ebc4e40f07d19ce"
     },
     {
       "file": "07-maintenance-draft.html",
@@ -97,9 +97,9 @@
       "state": "draft",
       "variant": "full",
       "stored": "no",
-      "artifact": "f9a2a8dcd345597a6d16e1e3e0cca1a36d23db404f6711bbfd8595a557306f05",
-      "content": "3c0b769265b75757d890b3d819dbaf6319b30b16f13cbb651a2369c82e831dd8",
-      "sha256": "f9a2a8dcd345597a6d16e1e3e0cca1a36d23db404f6711bbfd8595a557306f05"
+      "artifact": "01bffd7ce4efbd1140c2f6fa4dd93fda33ae8dd26ee8669b9e4978f6dc075efd",
+      "content": "70805c6e29742337c8a69b3db97c4a3672ab1d078fad0d3cfbb3eea85fbd6bc8",
+      "sha256": "01bffd7ce4efbd1140c2f6fa4dd93fda33ae8dd26ee8669b9e4978f6dc075efd"
     },
     {
       "file": "08-inspection-draft.html",
@@ -109,9 +109,9 @@
       "state": "draft",
       "variant": "full",
       "stored": "no",
-      "artifact": "f1200cb05b150c8b71e1dd87ae863dbb2ce70516930014e47fde4082a42fcf09",
-      "content": "f46833639085de5fd6ee24b17dc4d7e0bdb62924caf7c21ee177bf02761277a5",
-      "sha256": "f1200cb05b150c8b71e1dd87ae863dbb2ce70516930014e47fde4082a42fcf09"
+      "artifact": "a6a8502802be0a89b04d858dad056596feb17d12e38f44b9883037e8577c0bc7",
+      "content": "c1b49cd27507103781cc3b897c423d6859a5ce498a958f6a93538f3d85443dbc",
+      "sha256": "a6a8502802be0a89b04d858dad056596feb17d12e38f44b9883037e8577c0bc7"
     },
     {
       "file": "09-commissioning-summary-issued.html",
@@ -121,9 +121,9 @@
       "state": "issued",
       "variant": "full",
       "stored": "yes",
-      "artifact": "6ee7ba53a5b485c745b8b23a6dca56c37fdaca7895713abae69e769a9c090b0d",
-      "content": "edf6bb73b8639489df581650b63bd780f51a11776402dbf470c26fcc18b22e76",
-      "sha256": "6ee7ba53a5b485c745b8b23a6dca56c37fdaca7895713abae69e769a9c090b0d"
+      "artifact": "eafafd5af148a6afbe96992baf09dc7fad67369d8716aa33cb452b2669947680",
+      "content": "26d3fb1b0e7df4f93269f449e66f61a710726615691aaf4225fa2ce79f584460",
+      "sha256": "eafafd5af148a6afbe96992baf09dc7fad67369d8716aa33cb452b2669947680"
     }
   ]
 }
