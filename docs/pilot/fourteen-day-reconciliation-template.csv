@@ -1,0 +1,5 @@
+# Tropos Energy · fourteen-day parallel-monitoring reconciliation record (C.9A). TEMPLATE: no results; fill in during the pilot.
+# One row per site per local calendar day. Acceptance: daily generation within 2 % of the reference portal, or every material difference explained.
+# difference_kwh = tropos_kwh − portal_kwh; difference_pct = difference_kwh / portal_kwh × 100 (blank when portal_kwh is blank or 0).
+# completeness_pct = intervals received / intervals expected for the day (15-minute: 96). Missing data is blank, never 0.
+site_id,site_name,local_date,timezone,tropos_kwh,portal_kwh,portal_source,difference_kwh,difference_pct,within_2pct,tropos_intervals_received,tropos_intervals_expected,completeness_pct,duplicate_intervals,exceptions,explanation,reviewer,reviewed_on,resolution_status

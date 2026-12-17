@@ -90,3 +90,25 @@ describe('import API → data appears in client reports (workflow 5)', () => {
     expect((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-11-10&to=2026-11-11', { as: U.host })).status).toBe(404);
   });
 });
+
+// C.9R F5: the CSV fallback for the first pilot — the cases the C.9A protocol depends on and earlier tests did not name.
+describe('C.9R F5 · CSV fallback edge cases', () => {
+  it('unexpected and unit-suffixed headers are reported as ignored, never guessed into kWh', () => {
+    const csv = 'timestamp,generation_kwh,generation_wh,ac_power_w,Notes\n2026-11-10T10:00:00-04:00,3.2,3200,12800,ok\n';
+    const { report, intervals } = parseEnergyCsv(csv, { zone: Z, intervalMinutes: 15, mode: 'interval' });
+    expect(report.errors).toEqual([]);
+    expect(report.columns).toEqual(['generation']);
+    expect(report.ignoredColumns).toEqual(['generation_wh', 'ac_power_w', 'Notes']);
+    expect(intervals[0]!.values.generation).toBe(3.2);
+  });
+
+  it('a file with any rejected row writes nothing (no partial import); the report names every bad line', async () => {
+    const lines = ['timestamp,generation_kwh', '2026-11-12 10:00,1.0', '2026-11-12 10:15,-0.5', '2026-11-12 10:30,1.1', 'not-a-time,1.2', '2026-11-12 10:30,1.3'];
+    const r = await post(U.energyMgr, 'esite_harbour_csv', lines.join('\n') + '\n');
+    expect(r.status).toBe(422);
+    expect(r.json.written).toBe(0);
+    expect(r.json.report.errors.map((e: any) => e.line)).toEqual(expect.arrayContaining([3, 5, 6]));
+    const exp = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-11-12&to=2026-11-13', { as: U.energyMgr })).json);
+    expect(exp.split('\r\n').filter((l) => /^\d{4}/.test(l))).toHaveLength(0);
+  });
+});
