@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 316.
+**Operations:** 317.
 
 ## System and identity (20)
 
@@ -183,7 +183,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/vehicles` | The caller registers their own vehicle (personal, no telematics). Fleet vehicles are created in Operations |  | 201 400 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 | POST | `/v1/vehicles/{id}/archive` | Remove one of the caller's own vehicles (archived; receipts keep it). Refused while charging or while its data sharing is active |  | 200 404 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 
-## Energy, assets and maintenance (71)
+## Energy, assets and maintenance (72)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -214,10 +214,11 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/energy/report-revisions/{id}/document` | The revision as HTML or CSV: stored artifact once issued (integrity-checked), otherwise rendered from the snapshot with its status. Variant by financial visibility; headers x-report-artifact-sha256, x-report-content-sha256, x-report-variant | format? | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/issue` | Issue an approved revision: stores HTML and CSV, full and restricted variants, with SHA-256; supersedes the previously issued revision. Sends nothing (no e-mail, no external delivery) |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/regenerate` | Recapture the snapshot of a draft or returned revision from current data; the caller becomes the preparer |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| GET | `/v1/energy/report-revisions/{id}/status` | Current status of a revision beside its unchanged original (C.9R RC-04): state, status sentence, current issued revision, customer notices (financial viewers), original artifact digests for the viewer variant, checkedAt. Signed-in viewers of the report only; not a public verification service |  | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/report-revisions/{id}/submit` | Submit a draft or returned revision for review |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
-| POST | `/v1/energy/report-revisions/{id}/withdraw` | Withdraw a revision with a reason (10–2000 characters); final |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| POST | `/v1/energy/report-revisions/{id}/withdraw` | Withdraw a revision: reason (10–2000 characters, internal: report staff only) and optional customerNotice (10–1000, for customer viewers with financial visibility; RC-03); final. Nothing is sent externally |  | 200 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | GET | `/v1/energy/reports/{rid}` | One report with its revisions, review history (preparers only) and acknowledgements |  | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
-| POST | `/v1/energy/reports/{rid}/revisions` | Start a corrected revision (reason 10–2000 characters) after issue or withdrawal; the issued revision stays current until the new one is issued |  | 201 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| POST | `/v1/energy/reports/{rid}/revisions` | Start a corrected revision after issue or withdrawal: reason (10–2000 characters, internal: report staff only) and optional customerNotice (10–1000, shown to customer viewers with financial visibility; RC-03). The issued revision stays current until the new one is issued |  | 201 403 404 409 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | GET | `/v1/energy/sites` | Energy portfolio KPIs for visible sites (energy.read; site grants honoured) | from?, to? | 200 | [energy.ts](../../../services/core-api/src/modules/energy.ts) |
 | POST | `/v1/energy/sites` | Create an energy site (energy.write); portfolio created if new. C.9.5 F1: a new site is planned; targetCommissioningOn records the planned date only. commissionedOn is refused (400): the actual date comes from an accepted commissioning record or a legacy attestation. |  | 201 400 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/sites/{id}` | Site KPIs, time series (bucket=day\|hour, America/Grenada), alarms, work orders, integration status |  | 200 404 | [energy.ts](../../../services/core-api/src/modules/energy.ts) |

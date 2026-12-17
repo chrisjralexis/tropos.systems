@@ -7,16 +7,16 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 123. **Migrations:** 65.
+**Tables:** 125. **Migrations:** 67.
 
 ## Contents
 
 - **Tropos Transition:** [`transition_agencies`](#transition_agencies), [`transition_datasets`](#transition_datasets), [`transition_invitations`](#transition_invitations), [`transition_jurisdictions`](#transition_jurisdictions), [`transition_legacy_releases`](#transition_legacy_releases), [`transition_members`](#transition_members), [`transition_method_confirmations`](#transition_method_confirmations), [`transition_method_decisions`](#transition_method_decisions), [`transition_ndc_targets`](#transition_ndc_targets), [`transition_observations`](#transition_observations), [`transition_policy_items`](#transition_policy_items), [`transition_projects`](#transition_projects), [`transition_regional_members`](#transition_regional_members), [`transition_releases`](#transition_releases), [`transition_reporting_conventions`](#transition_reporting_conventions), [`transition_reviews`](#transition_reviews), [`transition_systems`](#transition_systems)
 - **Payments, wallet and money:** [`ledger_entries`](#ledger_entries), [`payment_disputes`](#payment_disputes), [`payment_operations`](#payment_operations), [`payment_recon_cases`](#payment_recon_cases), [`payment_recon_events`](#payment_recon_events), [`payment_webhooks`](#payment_webhooks), [`payments`](#payments), [`receipt_sequences`](#receipt_sequences), [`refunds`](#refunds), [`site_agreements`](#site_agreements), [`subscription_limits`](#subscription_limits), [`subscriptions`](#subscriptions), [`tariff_versions`](#tariff_versions), [`usage_snapshots`](#usage_snapshots), [`wallets`](#wallets)
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
-- **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
+- **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_notices`](#energy_report_notices), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`evidence_disposals`](#evidence_disposals), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -1412,6 +1412,26 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (A
 
 **Checks:** ((action = ANY (ARRAY['created'::text, 'regenerated'::text, 'submitted'::text, 'comment'::text, 'changes_requested'::text, 'approved'::text, 'issued'::text, 'superseded'::text, 'withdrawn'::text, 'revision_started'::text]))); ((id ~ '^rev_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 4000)))
 
+### energy_report_notices
+
+C.9R RC-03: customer-facing notices for withdrawn or corrected report revisions; internal reasons stay staff-only.
+
+Created in `0067_report_customer_notices` · RLS: energy_report_notices_tenant (ALL) · Triggers: energy_report_notices_permanent → energy_report_notices_permanent()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `revision_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `kind` | text |  |  |  |
+| `body` | text |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** FK FOREIGN KEY (revision_id, tenant_id) REFERENCES energy_report_revisions(id, tenant_id); PK PRIMARY KEY (id)
+
+**Checks:** (((length(btrim(body)) >= 10) AND (length(btrim(body)) <= 1000))); ((kind = ANY (ARRAY['withdrawal'::text, 'correction'::text])))
+
 ### energy_report_revisions
 
 C.9.6.2 B31: controlled revision with an immutable material snapshot; preparer and approver differ; never deleted.
@@ -2321,6 +2341,30 @@ Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_led
 
 **Checks:** ((kind = ANY (ARRAY['preview'::text, 'submission'::text]))); ((year ~ '^[0-9]{4}$'::text))
 
+### evidence_disposal_authorisations
+
+C.9R RC-01: permanent authorisation for each disposal of retained evidence (reference, reason, requester, approver, login).
+
+Created in `0066_evidence_disposal_authority` · RLS: evidence_disposal_authorisations_tenant (ALL) · Triggers: evidence_disposal_authorisations_permanent → evidence_disposals_permanent()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('evidence_disposal_authorisations_id_seq'::regclass)` |  |
+| `document_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `held_by` | text |  |  |  |
+| `authorisation_ref` | text |  |  |  |
+| `reason` | text |  |  |  |
+| `requested_by` | text |  |  |  |
+| `approved_by` | text |  |  |  |
+| `executed_by_login` | text |  | `SESSION_USER` |  |
+| `txid` | bigint |  | `txid_current()` |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** PK PRIMARY KEY (id)
+
+**Checks:** (((length(btrim(approved_by)) >= 2) AND (length(btrim(approved_by)) <= 200))); (((length(btrim(authorisation_ref)) >= 3) AND (length(btrim(authorisation_ref)) <= 200))); ((lower(btrim(requested_by)) <> lower(btrim(approved_by)))); (((length(btrim(reason)) >= 10) AND (length(btrim(reason)) <= 2000))); (((length(btrim(requested_by)) >= 2) AND (length(btrim(requested_by)) <= 200)))
+
 ### evidence_disposals
 
 C.9.6.3: permanent log of reviewed disposals of commissioning evidence (owner-approved retention procedure only).
@@ -2336,8 +2380,9 @@ Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (
 | `reason` | text |  |  |  |
 | `actor` | text | yes |  |  |
 | `at` | timestamp with time zone |  | `now()` |  |
+| `authorisation_id` | bigint | yes |  |  |
 
-**Keys:** PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (authorisation_id) REFERENCES evidence_disposal_authorisations(id); PK PRIMARY KEY (id)
 
 **Checks:** (((length(reason) >= 10) AND (length(reason) <= 2000)))
 

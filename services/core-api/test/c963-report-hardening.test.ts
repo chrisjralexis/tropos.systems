@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { permissionsFor } from '@tropos/shared';
-import { ackReport, approveReport, harness, U } from './helpers';
+import { ackReport, approveReport, disposeEvidenceAsCustodian, harness, U } from './helpers';
 import { reportRendering } from '../src/modules/energy-reports';
 import { periodDays } from '../src/services/energy-report';
 import { localStart } from '../src/modules/common';
@@ -203,12 +203,14 @@ describe('C963-07 / C963-08 · acknowledgement binding, withdrawal and supersess
     await expect(sys(`UPDATE report_acknowledgements SET status='disputed' WHERE id=$1`, [ok.json.id])).rejects.toThrow(/permanent/); // and a trigger
   });
 
-  it('a withdrawn issued revision stays visible to the customer, marked withdrawn with its reason, and cannot be acknowledged', async () => {
+  it('a withdrawn issued revision stays visible to the customer, marked withdrawn with a status notice, and cannot be acknowledged', async () => {
     const { rid, rv } = await issued();
     const before = (await h.req('GET', `/v1/energy/report-revisions/${rv}/document`, { as: U.harbour }));
-    expect((await post(`/v1/energy/report-revisions/${rv}/withdraw`, U.energyMgr, { reason: 'SYNTHETIC: meter data for the period was found to be duplicated.' })).status).toBe(200);
+    expect((await post(`/v1/energy/report-revisions/${rv}/withdraw`, U.energyMgr, { reason: 'SYNTHETIC: meter data for the period was found to be duplicated.', customerNotice: 'SYNTHETIC: withdrawn while metering data is checked.' })).status).toBe(200);
     const d = (await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.harbour })).json;
-    expect(d.revisions.at(-1)).toMatchObject({ state: 'withdrawn', withdrawnReason: expect.stringMatching(/duplicated/) });
+    // C.9R RC-03: the internal reason stays with report staff; the customer sees the notice written for them.
+    expect(d.revisions.at(-1)).toMatchObject({ state: 'withdrawn', withdrawnReason: null, statusNotice: expect.stringMatching(/^Withdrawn on .*do not rely on it/), customerNotices: [{ kind: 'withdrawal', body: expect.stringMatching(/metering data is checked/) }] });
+    expect((await h.req('GET', `/v1/energy/reports/${rid}`, { as: U.energyMgr })).json.revisions.at(-1).withdrawnReason).toMatch(/duplicated/);
     expect(d.currentIssuedRevisionId).toBeNull();
     const after = await h.req('GET', `/v1/energy/report-revisions/${rv}/document`, { as: U.harbour });
     expect(after.headers.get('x-report-state')).toBe('withdrawn');
@@ -289,11 +291,9 @@ describe('C1 · evidence relied on by commissioning keeps its bytes and classifi
     await expect(sys(`UPDATE documents SET sha256=$2 WHERE id=$1`, [id, 'f'.repeat(64)])).rejects.toThrow(/retained/);
     await expect(sys(`UPDATE documents SET kind='other' WHERE id=$1`, [id])).rejects.toThrow(/retained/);
     await expect(sys(`UPDATE documents SET storage_ref='t/replaced' WHERE id=$1`, [id])).rejects.toThrow(/retained/);
-    await expect(h.deps.db.sys(async (q) => { await q.query(`SELECT set_config('tropos.evidence_disposal', $1, true)`, [id]); await q.query(`UPDATE documents SET deleted_at=now() WHERE id=$1`, [id]); })).rejects.toThrow(/must state its reason/);
-    await h.deps.db.sys(async (q) => {
-      await q.query(`SELECT set_config('tropos.evidence_disposal', $1, true), set_config('tropos.evidence_disposal_reason', 'SYNTHETIC: retention period ended under the approved policy', true)`, [id]);
-      await q.query(`UPDATE documents SET deleted_at=now() WHERE id=$1`, [id]);
-    });
+    // C.9R RC-01: the former session-setting route is gone; only a custodian disposal with a reference, reason and two people.
+    await expect(disposeEvidenceAsCustodian(h, { documentId: id, tenantId: 'ten_harbour', reason: 'short' })).rejects.toThrow();
+    await disposeEvidenceAsCustodian(h, { documentId: id, tenantId: 'ten_harbour', reason: 'SYNTHETIC: retention period ended under the approved policy' });
     const [log] = await sys('SELECT reason, held_by FROM evidence_disposals WHERE document_id=$1', [id]);
     expect(log.reason).toMatch(/retention period ended/);
     await expect(sys('DELETE FROM evidence_disposals WHERE document_id=$1', [id])).rejects.toThrow(/permanent/);

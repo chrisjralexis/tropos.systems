@@ -216,19 +216,37 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       contentSha256: (restricted ? r.content_sha256_restricted : r.content_sha256) as string, synthetic: s.record_kind === 'synthetic', ...overrides };
   };
   const peopleOf = (r: Row, extra: string[] = []) => deps.db.sys((q) => names(q, [r.prepared_by, r.approved_by, r.issued_by, ...extra] as string[]));
+  // C.9R RC-04: the current status of a revision, in words, for anyone holding or opening an earlier issued document.
+  // The original artifact is never changed; this sentence travels beside it.
+  const statusNotice = (v: Row, all: Row[]) => {
+    const rep = all.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null && x.report_id === v.report_id);
+    const keep = 'This is the original issued document, kept unchanged as a record; do not rely on it.';
+    if (v.state === 'superseded') return `Superseded${v.superseded_at ? ` on ${d10(v.superseded_at)}` : ''}${rep ? ` by revision ${rep.revision}` : ''}. ${keep}${rep ? ` Use revision ${rep.revision}.` : ''}`;
+    if (v.state === 'withdrawn' && v.issued_at != null) return `Withdrawn on ${d10(v.withdrawn_at)}. ${keep}${rep ? ` Revision ${rep.revision} has since been issued.` : ''}`;
+    return null;
+  };
   // C963-03: a viewer without financial visibility sees only restricted digests; full-variant metadata is never sent.
-  const revDto = (r: Row, money: boolean) => ({
-    id: r.id as string, revision: Number(r.revision), state: r.state as string, reason: (r.reason as string | null) ?? null,
-    contentSha256: (money ? r.content_sha256 : r.content_sha256_restricted) as string, variant: money ? 'full' : 'restricted', containsFinancial: !!r.contains_financial,
+  // C.9R RC-03: free text is classified, never scanned. Reasons and withdrawal reasons are internal (report staff only);
+  // customer-facing notices written for the customer go to viewers with financial visibility; restricted viewers get
+  // the standard status sentence only.
+  type Au = ReturnType<typeof reportAuthority>;
+  const revDto = (r: Row, au: Au, notices: Row[] = [], all: Row[] = []) => ({
+    id: r.id as string, revision: Number(r.revision), state: r.state as string, reason: au.staff ? ((r.reason as string | null) ?? null) : null,
+    customerNotices: au.staff || au.money ? notices.filter((x) => x.revision_id === r.id).map((x) => ({ kind: x.kind as string, body: x.body as string, at: iso(x.created_at) })) : [],
+    statusNotice: statusNotice(r, all),
+    contentSha256: (au.money ? r.content_sha256 : r.content_sha256_restricted) as string, variant: au.money ? 'full' : 'restricted', containsFinancial: !!r.contains_financial,
     rendererVersion: r.renderer_version as string, preparedBy: r.prepared_by as string, preparedAt: iso(r.prepared_at), submittedAt: iso(r.submitted_at),
     reviewedBy: (r.reviewed_by as string | null) ?? null, reviewedAt: iso(r.reviewed_at), approvedBy: (r.approved_by as string | null) ?? null, approvedAt: iso(r.approved_at),
     issuedBy: (r.issued_by as string | null) ?? null, issuedAt: iso(r.issued_at), supersededAt: iso(r.superseded_at),
-    withdrawnBy: (r.withdrawn_by as string | null) ?? null, withdrawnAt: iso(r.withdrawn_at), withdrawnReason: (r.withdrawn_reason as string | null) ?? null,
+    withdrawnBy: (r.withdrawn_by as string | null) ?? null, withdrawnAt: iso(r.withdrawn_at), withdrawnReason: au.staff ? ((r.withdrawn_reason as string | null) ?? null) : null,
   });
-  const ackDto = (a: Row, money: boolean, nm?: (id: unknown) => string | null) => {
+  // RC-03: an acknowledgement note is seen by its author, report staff and viewers with financial visibility.
+  const ackDto = (a: Row, au: Au, viewerId: string, nm?: (id: unknown) => string | null) => {
+    const money = au.money;
     const own = money || a.variant === 'restricted';
+    const noteVisible = au.staff || money || a.acknowledged_by === viewerId;
     return { id: a.id as string, status: a.status as string, at: iso(a.acknowledged_at), variant: (a.variant as string | null) ?? null, format: (a.artifact_format as string | null) ?? null,
-      ...(nm ? { note: (a.note as string | null) ?? null, by: nm(a.acknowledged_by) } : {}),
+      ...(nm ? { note: noteVisible ? ((a.note as string | null) ?? null) : null, noteWithheld: !noteVisible && a.note != null, by: nm(a.acknowledged_by) } : {}),
       // The digest of what this person acknowledged, only when the viewer may see that variant.
       contentSha256: own ? (a.report_sha256 as string) : null, artifactSha256: own ? ((a.artifact_sha256 as string | null) ?? null) : null };
   };
@@ -251,16 +269,17 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     if (!s) throw notFound('energy site');
     const au = reportAuthority(p, s);
     if (!au.view) throw notFound('energy site');
-    const { reps, revs, acks } = await deps.db.sys(async (q) => {
+    const { reps, revs, acks, notices } = await deps.db.sys(async (q) => {
       const reps = (await q.query<Row>('SELECT * FROM energy_reports WHERE energy_site_id=$1 ORDER BY created_at DESC LIMIT 200', [s.id])).rows;
       const revs = reps.length ? (await q.query<Row>(`SELECT id, report_id, revision, state, reason, content_sha256, content_sha256_restricted, contains_financial, renderer_version, prepared_by, prepared_at, submitted_at, reviewed_by, reviewed_at,
         approved_by, approved_at, issued_by, issued_at, superseded_at, withdrawn_by, withdrawn_at, withdrawn_reason FROM energy_report_revisions WHERE report_id = ANY($1) ORDER BY revision`, [reps.map((r) => r.id)])).rows : [];
       const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((r) => r.id)])).rows : [];
-      return { reps, revs, acks };
+      const notices = revs.length ? (await q.query<Row>('SELECT * FROM energy_report_notices WHERE revision_id = ANY($1) ORDER BY created_at, id', [revs.map((r) => r.id)])).rows : [];
+      return { reps, revs, acks, notices };
     });
     const data = reps.map((e) => {
       const rs = revs.filter((v) => v.report_id === e.id && visibleTo(au)(v));
-      return { ...reportDto(e), revisions: rs.map((v) => ({ ...revDto(v, au.money), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au.money)) })) };
+      return { ...reportDto(e), revisions: rs.map((v) => ({ ...revDto(v, au, notices, rs), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au, p.userId)) })) };
     }).filter((x) => x.revisions.length);
     return c.json({ data, ...authorityOut(au) });
   });
@@ -302,22 +321,23 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const s = e ? await site(e.energy_site_id as string) : undefined;
     const au = s ? reportAuthority(p, s) : null;
     if (!e || !s || !au?.view) throw notFound('report');
-    const { revs, events, acks, who } = await deps.db.sys(async (q) => {
+    const { revs, events, acks, notices, who } = await deps.db.sys(async (q) => {
       const revs = (await q.query<Row>('SELECT * FROM energy_report_revisions WHERE report_id=$1 ORDER BY revision', [e.id])).rows.filter(visibleTo(au));
       // Review history (comments, decisions) is internal: report staff only, all of whom see financial figures.
       const events = au.staff && revs.length ? (await q.query<Row>('SELECT * FROM energy_report_events WHERE revision_id = ANY($1) ORDER BY at, id', [revs.map((v) => v.id)])).rows : [];
       const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((v) => v.id)])).rows : [];
+      const notices = revs.length ? (await q.query<Row>('SELECT * FROM energy_report_notices WHERE revision_id = ANY($1) ORDER BY created_at, id', [revs.map((v) => v.id)])).rows : [];
       const who = await names(q, [...revs.flatMap((v) => [v.prepared_by, v.approved_by, v.issued_by, v.withdrawn_by]), ...events.map((x) => x.actor), ...acks.map((a) => a.acknowledged_by)] as string[]);
-      return { revs, events, acks, who };
+      return { revs, events, acks, notices, who };
     });
     if (!revs.length) throw notFound('report');
     const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
     const current = revs.find((v) => v.state === 'issued');
     return c.json({ ...reportDto(e), viewerId: p.userId, ...authorityOut(au), currentIssuedRevisionId: (current?.id as string | undefined) ?? null,
-      revisions: revs.map((v) => ({ ...revDto(v, au.money), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
+      revisions: revs.map((v) => ({ ...revDto(v, au, notices, revs), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
         replacedBy: v.state === 'superseded' ? ((revs.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null)?.id as string | undefined) ?? null) : null,
         events: events.filter((x) => x.revision_id === v.id).map((x) => ({ action: x.action, actor: nm(x.actor), note: x.note ?? null, at: iso(x.at) })),
-        acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au.money, nm)) })) });
+        acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au, p.userId, nm)) })) });
   });
 
   type Need = 'prepare' | 'approve' | 'issue' | 'staff';
@@ -337,7 +357,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       return a;
     }));
     const { r } = await loadRevision(p, vid);
-    return c.json({ action, ...revDto(r, reportAuthority(p, s).money) });
+    return c.json({ action, ...revDto(r, reportAuthority(p, s)) });
   };
   const need = (r: Row, states: string[], what: string) => { if (!states.includes(r.state as string)) throw new ApiError('conflict', `this revision is ${String(r.state).replace('_', ' ')}; ${what}`); };
 
@@ -412,11 +432,16 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     await event(q, r.id as string, r.tenant_id as string, 'issued', p.userId, 'Issued in Tropos; nothing was sent.');
     return 'issued';
   }));
-  const Reason = z.object({ reason: z.string().trim().min(10).max(2000) }).strict();
+  // RC-03: `reason` is internal (report staff only). `customerNotice` is optional text written FOR the customer; it is
+  // shown to customer viewers with financial visibility, never to restricted viewers.
+  const Reason = z.object({ reason: z.string().trim().min(10).max(2000), customerNotice: z.string().trim().min(10).max(1000).optional() }).strict();
+  const addNotice = (q: Queryable, revisionId: string, tenantId: string, kind: 'withdrawal' | 'correction', text: string | undefined, userId: string) =>
+    text ? q.query('INSERT INTO energy_report_notices (id, revision_id, tenant_id, kind, body, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [newId('rnt'), revisionId, tenantId, kind, text, userId]) : Promise.resolve();
   app.post('/v1/energy/report-revisions/:id/withdraw', async (c) => { const req = await body(c, Reason); return change(c, c.req.param('id'), 'issue', async (q, r, p) => {
     need(r, ['draft', 'changes_requested', 'approved', 'issued'], 'this revision cannot be withdrawn');
     await q.query(`UPDATE energy_report_revisions SET state='withdrawn', withdrawn_by=$2, withdrawn_at=$3, withdrawn_reason=$4 WHERE id=$1`, [r.id, p.userId, deps.now().toISOString(), req.reason]);
     await event(q, r.id as string, r.tenant_id as string, 'withdrawn', p.userId, req.reason);
+    await addNotice(q, r.id as string, r.tenant_id as string, 'withdrawal', req.customerNotice, p.userId);
     return 'withdrawn';
   }); });
 
@@ -437,7 +462,9 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       if (revs.some((v) => ['draft', 'in_review', 'changes_requested', 'approved'].includes(v.state as string))) throw new ApiError('conflict', 'a revision of this report is already in preparation');
       if (!revs.some((v) => ['issued', 'withdrawn', 'superseded'].includes(v.state as string))) throw new ApiError('conflict', 'nothing to revise yet');
       const id = await insertRevision(deps, q, { reportId: e.id as string, tenantId: s.tenant_id as string, revision: Math.max(...revs.map((v) => Number(v.revision))) + 1, snapshot: snap, userId: p.userId, reason: req.reason });
-      await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.report.revision_started', category: 'energy', targetType: 'energy_report', targetId: e.id as string, detail: { reason: req.reason } });
+      await addNotice(q, id, s.tenant_id as string, 'correction', req.customerNotice, p.userId);
+      // RC-03: the internal reason is not copied into the audit log (a customer administrator can read the log).
+      await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.report.revision_started', category: 'energy', targetType: 'energy_report', targetId: e.id as string, detail: { revisionId: id, customerNotice: !!req.customerNotice } });
       return id;
     }));
     return c.json({ id: vid, reportId: e.id }, 201);
@@ -471,6 +498,33 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
 
   // C963-07: the acknowledgement names the stored document the customer opened (format and its SHA-256, from the
   // x-report-artifact-sha256 header); one decision per person per revision. It is not engineering approval.
+  // C.9R RC-04: the CURRENT status of one revision and of the original document stored for it. The stored artifact is
+  // never rewritten when a revision is later withdrawn or superseded; this answer travels beside it. A copy downloaded
+  // earlier cannot be changed remotely: whoever holds one checks it here (signed in, same visibility rules; no public
+  // verification service exists).
+  app.get('/v1/energy/report-revisions/:id/status', async (c) => {
+    const p = requireAuth(c);
+    const { r, au } = await loadRevision(p, c.req.param('id'));
+    const { all, arts, notices } = await deps.db.sys(async (q) => ({
+      all: (await q.query<Row>('SELECT id, report_id, revision, state, issued_at, superseded_at, withdrawn_at FROM energy_report_revisions WHERE report_id=$1 ORDER BY revision', [r.report_id])).rows.filter(visibleTo(au)),
+      arts: (await q.query<Row>('SELECT format, sha256 FROM energy_report_artifacts WHERE revision_id=$1 AND variant=$2 ORDER BY format', [r.id, au.money ? 'full' : 'restricted'])).rows,
+      notices: (await q.query<Row>('SELECT * FROM energy_report_notices WHERE revision_id=$1 ORDER BY created_at, id', [r.id])).rows,
+    }));
+    const current = all.find((v) => v.state === 'issued');
+    const me = { ...r, report_id: r.report_id };
+    return c.json({
+      revisionId: r.id, reference: r.reference, revision: Number(r.revision), state: r.state, issuedAt: iso(r.issued_at), supersededAt: iso(r.superseded_at), withdrawnAt: iso(r.withdrawn_at),
+      currentIssuedRevisionId: (current?.id as string | undefined) ?? null, currentIssuedRevision: current ? Number(current.revision) : null,
+      reliable: r.state === 'issued',
+      statusNotice: statusNotice(me, all) ?? (r.state === 'issued' ? 'Issued and current.' : 'Not issued: a working revision, not a report to rely on.'),
+      customerNotices: au.staff || au.money ? notices.map((x) => ({ kind: x.kind as string, body: x.body as string, at: iso(x.created_at) })) : [],
+      variant: au.money ? 'full' : 'restricted',
+      originalArtifacts: arts.map((a) => ({ format: a.format as string, sha256: a.sha256 as string })),
+      checkedAt: deps.now().toISOString(),
+      note: 'The original issued file is never modified. A copy downloaded earlier cannot be changed remotely; compare its SHA-256 with originalArtifacts and rely only on the current issued revision.',
+    });
+  });
+
   const Ack = z.object({ status: z.enum(['accepted', 'disputed']), note: z.string().trim().max(2000).optional(),
     format: z.enum(['html', 'csv']), artifactSha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
   app.post('/v1/energy/report-revisions/:id/acknowledgements', async (c) => {
@@ -489,6 +543,8 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${req.status}`, category: 'energy', targetType: 'energy_report_revision', targetId: r.id as string, detail: { reference: r.reference, revision: r.revision, variant, format: req.format } });
     }), 'you have already recorded a decision on this revision');
     if (req.status === 'disputed') deps.alerts.alert(`energy.report_disputed.${id}`, `Customer disputed report ${r.reference} revision ${r.revision}`, { site: s.id as string, ack: id });
-    return c.json({ id, status: req.status, revisionId: r.id, variant, format: req.format, note: req.status === 'accepted' ? 'Acknowledged. This records that the report was received and accepted; it is not an engineering approval.' : 'Dispute recorded. The issued revision is kept; a corrected revision can be prepared and issued.' }, 201);
+    return c.json({ id, status: req.status, revisionId: r.id, variant, format: req.format, note: req.status === 'accepted'
+      ? `Accepted: your explicit decision is recorded against revision ${r.revision} (${req.format.toUpperCase()}, ${variant} version) exactly as stored. It does not show that the document was read in full, and it is not an engineering approval.`
+      : `Dispute recorded against revision ${r.revision} exactly as stored. It does not show that the document was read in full. The issued revision is kept; a corrected revision can be prepared and issued.` }, 201);
   });
 }

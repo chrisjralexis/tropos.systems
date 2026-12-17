@@ -15,6 +15,17 @@ CREATE DATABASE tropos OWNER tropos_owner;
 -- CREATE ROLE tropos_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
 -- GRANT tropos_app TO tropos_owner;
 -- ALTER ROLE tropos_owner NOCREATEROLE;
+-- (C.9R) also pre-create the evidence custodian role used by migration 0066:
+-- CREATE ROLE tropos_evidence_custodian NOLOGIN NOSUPERUSER NOBYPASSRLS;
+
+-- B2. (C.9R RC-01) Evidence custodian login, only when the owner approves the retention procedure (OA-C963-02).
+-- Disposal of retained commissioning evidence is possible ONLY from a login granted tropos_evidence_custodian; the
+-- application login (tropos_owner) must never be granted it. Create it with a password held by the custodian, use it
+-- only for an approved, two-person disposal, and record the reference:
+-- CREATE ROLE tropos_custodian_<initials> LOGIN PASSWORD :'custodian_password' NOSUPERUSER NOBYPASSRLS VALID UNTIL '<date>';
+-- GRANT tropos_evidence_custodian TO tropos_custodian_<initials>;
+-- Then, connected as that login:  SELECT tropos_dispose_evidence('<document id>', '<organisation id>',
+--   '<authorisation reference>', '<reason, 10+ characters>', '<requested by>', '<approved by>');
 
 -- C. Connection hygiene (adjust to the plan's connection limit: API replicas × DB_POOL_MAX + worker + migrations + 5)
 ALTER ROLE tropos_owner CONNECTION LIMIT 60;

@@ -131,3 +131,22 @@ export async function ackReport(h: Awaited<ReturnType<typeof harness>>, revision
   const artifactSha256 = doc.headers.get('x-report-artifact-sha256') ?? 'f'.repeat(64);
   return h.req('POST', `/v1/energy/report-revisions/${revisionId}/acknowledgements`, { as, body: { status, ...(note !== undefined ? { note } : {}), format, artifactSha256 } });
 }
+
+/**
+ * C.9R RC-01: dispose of retained evidence as an evidence custodian, never as the application. On PostgreSQL this opens
+ * a separate connection as a synthetic custodian login (a member of tropos_evidence_custodian, created for the test);
+ * the application's own login is not a member. PGlite is single-user (superuser), so it calls the function directly.
+ */
+export async function disposeEvidenceAsCustodian(h: Awaited<ReturnType<typeof harness>>, a: { documentId: string; tenantId: string; reference?: string; reason?: string; requestedBy?: string; approvedBy?: string }) {
+  const args = [a.documentId, a.tenantId, a.reference ?? 'SYNTHETIC-DISPOSAL-001', a.reason ?? 'SYNTHETIC reviewed disposal for the test', a.requestedBy ?? 'Synthetic requester', a.approvedBy ?? 'Synthetic approver'];
+  const sql = 'SELECT tropos_dispose_evidence($1::text,$2::text,$3::text,$4::text,$5::text,$6::text) AS id';
+  const pgUrl = process.env.TEST_DATABASE_URL;
+  if (!pgUrl) return h.deps.db.sys(async (q) => (await q.query<{ id: string }>(sql, args)).rows[0]!.id);
+  await h.deps.db.exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tropos_test_custodian') THEN CREATE ROLE tropos_test_custodian LOGIN PASSWORD 'synthetic-test-only'; END IF; END $$;`);
+  await h.deps.db.exec('GRANT tropos_evidence_custodian TO tropos_test_custodian');
+  const pg = await import('pg');
+  const u = new URL(pgUrl); u.username = 'tropos_test_custodian'; u.password = 'synthetic-test-only';
+  const c = new pg.default.Client({ connectionString: u.toString() });
+  await c.connect();
+  try { return (await c.query(sql, args)).rows[0].id as string; } finally { await c.end(); }
+}

@@ -8,10 +8,11 @@ import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, 
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type State = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
-type Ack = { id?: string; status: 'accepted' | 'disputed'; note?: string | null; by?: string | null; at: string | null; variant?: string | null; format?: string | null; contentSha256?: string | null };
+type Ack = { id?: string; status: 'accepted' | 'disputed'; note?: string | null; noteWithheld?: boolean; by?: string | null; at: string | null; variant?: string | null; format?: string | null; contentSha256?: string | null };
 type Revision = { id: string; revision: number; state: State; replacedBy?: string | null; reason: string | null; contentSha256: string; variant: 'full' | 'restricted'; containsFinancial: boolean;
   preparedBy: string; preparedByName?: string | null; preparedAt: string | null; submittedAt: string | null; approvedBy: string | null; approvedByName?: string | null; approvedAt: string | null;
   issuedBy: string | null; issuedByName?: string | null; issuedAt: string | null; supersededAt: string | null; withdrawnAt: string | null; withdrawnReason: string | null;
+  statusNotice?: string | null; customerNotices?: { kind: 'withdrawal' | 'correction'; body: string; at: string | null }[];
   events?: { action: string; actor: string | null; note: string | null; at: string | null }[]; acknowledgements: Ack[] };
 type Report = { id: string; reference: string; kind: string; siteId: string; from: string | null; to: string | null; commissioningRecordId: string | null; legacyAttestationId: string | null; revisions: Revision[] };
 type Authority = { canPrepare: boolean; canApprove: boolean; canIssue: boolean; canAcknowledge: boolean; financialVisible: boolean };
@@ -131,7 +132,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
-  const [text, setText] = useState<{ kind: 'return' | 'comment' | 'withdraw' | 'revise' | 'dispute'; value: string } | null>(null);
+  const [text, setText] = useState<{ kind: 'return' | 'comment' | 'withdraw' | 'revise' | 'dispute'; value: string; notice?: string } | null>(null);
   const [confirm, setConfirm] = useState<null | 'issue' | 'approve'>(null);
   // What this person has opened in this session: the rendering reviewed (approval names it, C963-04) and the stored
   // document read (acknowledgement names it, C963-07). Cleared whenever the report changes.
@@ -174,15 +175,16 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
     } catch (e) { tab?.close(); toast(e instanceof Error ? e.message : 'The document could not be loaded.', 'warn'); }
   };
   const R = `/v1/energy/report-revisions/${cur.id}`;
-  const textLabel = { return: 'What needs to change? The preparer sees this note (internal; not shown to the customer).', comment: 'Review comment (internal; not shown to the customer)', withdraw: 'Why is this revision withdrawn? The customer sees this explanation. (at least 10 characters)', revise: 'Why is a corrected revision needed? The customer sees this reason on the new revision. (at least 10 characters)', dispute: 'What is wrong with this report? REAP will follow up.' } as const;
+  const textLabel = { return: 'What needs to change? The preparer sees this note (internal; not shown to the customer).', comment: 'Review comment (internal; not shown to the customer)', withdraw: 'Why is this revision withdrawn? Internal: report staff only. (at least 10 characters)', revise: 'Why is a corrected revision needed? Internal: report staff only. (at least 10 characters)', dispute: 'What is wrong with this report? REAP will follow up.' } as const;
   const ackBody = (status: 'accepted' | 'disputed', note?: string) => ({ status, ...(note ? { note } : {}), format: read!.format, artifactSha256: read!.sha });
   const submitText = () => {
     if (!text) return;
     const v = text.value.trim();
     if (text.kind === 'return') return post(`${R}/decision`, { decision: 'changes_requested', note: v }, 'Returned to the preparer.', 'return');
     if (text.kind === 'comment') return post(`${R}/comments`, { note: v }, 'Comment recorded.', 'comment');
-    if (text.kind === 'withdraw') return post(`${R}/withdraw`, { reason: v }, 'Revision withdrawn.', 'withdraw');
-    if (text.kind === 'revise') return post(`/v1/energy/reports/${d.id}/revisions`, { reason: v }, 'Corrected revision started as a draft. The issued revision stays current until the new one is issued.', 'revise');
+    const cn = text.notice?.trim() ? { customerNotice: text.notice.trim() } : {};
+    if (text.kind === 'withdraw') return post(`${R}/withdraw`, { reason: v, ...cn }, 'Revision withdrawn.', 'withdraw');
+    if (text.kind === 'revise') return post(`/v1/energy/reports/${d.id}/revisions`, { reason: v, ...cn }, 'Corrected revision started as a draft. The issued revision stays current until the new one is issued.', 'revise');
     return post(`/v1/energy/report-revisions/${issued!.id}/acknowledgements`, ackBody('disputed', v), 'Dispute recorded and sent to REAP.', 'dispute');
   };
   const canEdit = d.canPrepare && (cur.state === 'draft' || cur.state === 'changes_requested');
@@ -193,13 +195,16 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
     <Card title={<><span className="tp-mono">{d.reference}</span> · {KIND[d.kind] ?? d.kind}</>} subtitle={period(d)} actions={<Badge tone={STATE[cur.state].tone} dot>{STATE[cur.state].label} · Rev {cur.revision}</Badge>}>
       <div className="tp-stack">
         {/* C963-08: nobody should rely on a report that has been replaced or withdrawn without knowing it. */}
-        {cur.state === 'withdrawn' && cur.issuedAt ? <Notice tone="danger" title={`Revision ${cur.revision} was withdrawn on ${when(cur.withdrawnAt)}.`} role="alert">Do not rely on it. {cur.withdrawnReason ? `Reason: ${cur.withdrawnReason}` : ''} The document remains available below as a historical record.</Notice> : null}
+        {/* C.9R RC-04: the status of an earlier issued document, stated before anyone opens or downloads it. */}
+        {cur.state === 'withdrawn' && cur.issuedAt ? <Notice tone="danger" title={`Revision ${cur.revision} was withdrawn on ${when(cur.withdrawnAt)}.`} role="alert">{cur.statusNotice ?? 'Do not rely on it.'} {staff && cur.withdrawnReason ? `Internal reason: ${cur.withdrawnReason}` : ''}{(cur.customerNotices ?? []).filter((n) => n.kind === 'withdrawal').map((n, i) => <span key={i}> Notice from REAP: {n.body}</span>)}</Notice> : null}
+        {cur.state === 'superseded' ? <Notice tone="warn" title={`Revision ${cur.revision} has been superseded.`} role="alert">{cur.statusNotice ?? 'Use the current issued revision.'}</Notice> : null}
+        {(cur.customerNotices ?? []).filter((n) => n.kind === 'correction').map((n, i) => <Notice key={i} tone="info" title="Notice from REAP about this correction">{n.body}</Notice>)}
         {!staff && d.revisions.some((v) => v.state === 'superseded') && issued ? <Notice tone="info" title={`Revision ${issued.revision} is the current issued revision.`}>Earlier revisions were replaced; they stay available as history, marked superseded.</Notice> : null}
         {cur.state === 'changes_requested' ? <Notice tone="warn" title="Returned by the reviewer.">{cur.events?.filter((e) => e.action === 'changes_requested').at(-1)?.note ?? 'See the history below.'}</Notice> : null}
         {cur.state === 'in_review' && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
         {cur.state === 'in_review' && d.canApprove && !own ? <Notice tone="info" title="Review.">{reviewedThis ? 'You have opened this revision. Approve or return it.' : 'Open the revision first; the approval names exactly the rendering you opened.'}</Notice> : null}
         {cur.state === 'approved' && staff ? <Notice tone="info" title="Approved, not yet issued.">Issue it to make it visible to the customer. Issuing stores the document and its digest; nothing is sent.</Notice> : null}
-        {d.canAcknowledge && issued && !readIssued ? <Notice tone="info">Open the issued document to accept or dispute it. Your decision is recorded against the document you opened. It is an acknowledgement of receipt and acceptance, not an engineering approval.</Notice> : null}
+        {d.canAcknowledge && issued && !readIssued ? <Notice tone="info">Open the issued document to accept or dispute it. Your decision is recorded against the exact document you opened. Opening it does not record that you read it; accepting is your explicit decision, and it is not an engineering approval.</Notice> : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Button onClick={() => void openDoc(cur, 'html')}>{cur.issuedAt ? (cur.state === 'issued' ? 'View issued document' : 'View document (historical)') : 'Preview this revision'}</Button>
@@ -218,6 +223,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         {text ? (
           <form onSubmit={(e) => { e.preventDefault(); void submitText(); }} className="tp-stack">
             <Field label={textLabel[text.kind]}>{({ id }) => <TextArea id={id} rows={3} value={text.value} onChange={(e) => setText({ ...text, value: e.target.value })} required minLength={text.kind === 'withdraw' || text.kind === 'revise' ? 10 : 3} maxLength={text.kind === 'comment' ? 4000 : 2000} />}</Field>
+            {text.kind === 'withdraw' || text.kind === 'revise' ? <Field label="Notice for the customer (optional; shown to customer users with financial access, never to restricted viewers)" hint="Write only what the customer should read. Without it, customers see the standard status sentence.">{({ id }) => <TextArea id={id} rows={2} value={text.notice ?? ''} onChange={(e) => setText({ ...text, notice: e.target.value })} minLength={10} maxLength={1000} />}</Field> : null}
             {text.kind === 'comment' || text.kind === 'return' ? <p style={{ margin: 0, fontSize: 12.5, color: 'var(--tp-color-text-muted)' }}>Review notes are visible to report staff only. Avoid putting customer financial details in free text.</p> : null}
             <div style={{ display: 'flex', gap: 8 }}><Button type="submit" variant="primary" loading={!!busy} disabled={!text.value.trim()}>Send</Button><Button onClick={() => setText(null)}>Cancel</Button></div>
           </form>
@@ -231,9 +237,9 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
             { id: 'appr', header: 'Approved', cell: (v) => (v.approvedBy ? <>{v.approvedByName ?? v.approvedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.approvedAt, true)}</span></> : '—') },
             { id: 'iss', header: 'Issued', cell: (v) => (v.issuedBy ? <>{v.issuedByName ?? v.issuedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.issuedAt, true)}</span></> : '—') },
             { id: 'sha', header: 'Content SHA-256', cell: (v) => <span className="tp-mono" title={v.contentSha256} style={{ fontSize: 11 }}>{short(v.contentSha256)}{v.variant === 'restricted' ? ' (restricted)' : ''}</span> },
-            { id: 'ack', header: 'Customer', cell: (v) => (v.acknowledgements.length ? v.acknowledgements.map((a, i) => <div key={i}><Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status}</Badge> {when(a.at)}{a.by ? ` · ${a.by}` : ''}{a.format ? ` · ${a.format.toUpperCase()}` : ''}{a.note ? ` — ${a.note}` : ''}</div>) : '—') },
+            { id: 'ack', header: 'Customer', cell: (v) => (v.acknowledgements.length ? v.acknowledgements.map((a, i) => <div key={i}><Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status}</Badge> {when(a.at)}{a.by ? ` · ${a.by}` : ''}{a.format ? ` · ${a.format.toUpperCase()}` : ''}{a.note ? ` — ${a.note}` : a.noteWithheld ? ' — note not shown to your role' : ''}</div>) : '—') },
           ]} />
-        {cur.reason ? <p style={{ margin: 0, fontSize: 13 }}><strong>Reason for revision {cur.revision}:</strong> {cur.reason}</p> : null}
+        {cur.reason ? <p style={{ margin: 0, fontSize: 13 }}><strong>Internal reason for revision {cur.revision}</strong> (report staff only): {cur.reason}</p> : null}
         {cur.events?.length ? (
           <details>
             <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Review history (revision {cur.revision}; report staff only)</summary>

@@ -15,16 +15,27 @@ technical controls described below; the retention periods and who may authorise 
 Uploaded documents that are **not** relied on by any of the above can be deleted in the normal way. Not every upload
 is permanent.
 
-## The reviewed-disposal path (never automatic)
+## The reviewed-disposal path (never automatic; C.9R RC-01)
 
-A retained evidence document can be removed only by a reviewed database change run by an authorised operator, in one
-transaction, that sets both:
+Until C.9R a disposal was unlocked by two custom session settings. Any database role, including the application role,
+could set them, so they did not demonstrate authority (reproduced on PostgreSQL 16). Migration 0066 removes that route.
 
-* `tropos.evidence_disposal` to the document's id, and
-* `tropos.evidence_disposal_reason` to a written reason of at least 10 characters.
+The only path now is the database function `tropos_dispose_evidence(document, organisation, authorisation reference,
+reason, requested by, approved by)`:
 
-The database then writes a permanent row to `evidence_disposals` (document, tenant, the record holding it, reason,
-acting user) before allowing the change. The application never sets these values and offers no button for it.
+* it runs only for a login that has been granted `tropos_evidence_custodian`. The application's login is not granted
+  it, so neither request handling nor the application's privileged system path can dispose of evidence;
+* the reference (the owner's ticket or signed form), a reason of at least 10 characters and two different named people
+  are required; the organisation must match the document's;
+* it soft-deletes only the named document. Its bytes, identity and classification still cannot change, and hard
+  deletion stays refused;
+* each disposal is recorded in `evidence_disposal_authorisations` (with the database login that ran it) and in
+  `evidence_disposals`. Neither can be changed or deleted.
+
+How a custodian login is created is in `deploy/managed-db-setup.sql` (block B2). No such login exists until the owner
+approves the procedure. **Residual:** the application's login owns the schema (it runs migrations), so whoever holds
+that credential can still change the database directly; separating the migration login from the runtime login is
+recommended for production (see the C.9R report).
 
 ## Decisions REAP needs to make (OA-C963-02)
 
