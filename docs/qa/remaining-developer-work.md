@@ -218,7 +218,7 @@ New:
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B42 | CI-C9R-01 Firefox first-navigation timeout: cause not reproduced (2 of 51 completed runs); diagnostics and a bounded proxy upstream added. Re-assess with the pending-request evidence at the next occurrence | Residual risk recorded ([C.9V §3](c9v-release-governance-report.md)) | 0.5–2 |
+| B42 | CI-C9R-01 Firefox first-navigation timeout: cause not reproduced (2 of 51 completed runs); diagnostics and a bounded proxy upstream added. Re-assess with the pending-request evidence at the next occurrence | **Accepted by the owner for the internal release candidate** (17 Dec); cross-browser stays required; re-open only on new evidence of a release-integrity problem ([C.9V §3](c9v-release-governance-report.md)) | 0.5–2 |
 | B43 | C.9F.1 Field foundations (ADR-0009, docs/98) | Planned; after approved consolidation | 25–40 |
 | B44 | C.9E.1 Edge foundations (ADR-0010, docs/98) | Planned; after approved consolidation | 20–35 |
 | B45 | C.9EF integration and C.9H packages | Planned | 10–18 |

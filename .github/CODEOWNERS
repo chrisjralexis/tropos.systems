@@ -1,0 +1,36 @@
+# Tropos code owners (C.9V, development stage).
+#
+# One accountable owner for now: @chrisjralexis. This makes ownership visible on every pull request. It does NOT create
+# independent approval: the owner usually opens the pull requests, and GitHub does not let an author approve their own,
+# so "require review from code owners" is deliberately NOT enforced (docs/qa/c9v-owner-approval-package.md §3).
+# When an independent reviewer is appointed, add them to the security-sensitive lines below and switch that rule on.
+# GitHub reads this file from the pull request's BASE branch: it takes effect for PRs into main only after the
+# consolidation merge has put it on main.
+
+*                                         @chrisjralexis
+
+# Release governance: required checks, versions, publication gate, CI, deployment
+/release/                                 @chrisjralexis
+/.github/                                 @chrisjralexis
+/deploy/                                  @chrisjralexis
+/scripts/release-checks.mjs               @chrisjralexis
+/scripts/check-release-governance.mjs     @chrisjralexis
+/scripts/check-versions.mjs               @chrisjralexis
+
+# Security-sensitive: identity, permissions, tenant isolation, database, evidence and controlled reports
+# (future: add the independent reviewer here)
+/database/migrations/                     @chrisjralexis
+/services/core-api/src/auth/              @chrisjralexis
+/services/core-api/src/db/                @chrisjralexis
+/packages/shared/src/rbac.ts              @chrisjralexis
+/services/core-api/src/modules/energy-reports.ts     @chrisjralexis
+/services/core-api/src/modules/energy-commissioning.ts @chrisjralexis
+/services/core-api/src/modules/assets.ts  @chrisjralexis
+/services/core-api/src/storage/           @chrisjralexis
+/docs/security/                           @chrisjralexis
+/tools/bff.mjs                            @chrisjralexis
+
+# Field synchronisation and Edge identity / equipment communication (paths created in C.9F.1 / C.9E.1)
+/apps/field/                              @chrisjralexis
+/services/edge-agent/                     @chrisjralexis
+/packages/edge-protocol/                  @chrisjralexis

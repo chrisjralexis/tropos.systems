@@ -31,6 +31,11 @@ historical record of how it was built.
 - One required-check inventory, `release/required-checks.json`, used by the release gate and checked against CI by
   `scripts/check-release-governance.mjs`.
 - `/v1/meta` reports the ecosystem version, channel, API contract version and expected schema.
+- Development-stage governance:
+  - owner-only `.github/CODEOWNERS`;
+  - importable GitHub rulesets (`release/github/`), checked against the required-check inventory;
+  - full-history exposure assessment (docs/qa/c9v-exposure-assessment.md);
+  - release notes `release/notes/v1.0.0-rc.1.md`.
 
 ### Security (C.9V)
 - VG-01: the release publication gate now requires all seven CI jobs, including the malware scanner rehearsal; it reads

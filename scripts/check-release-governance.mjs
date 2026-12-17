@@ -17,7 +17,7 @@ export const INVENTORY = 'release/required-checks.json';
 /** C.9R baseline: removing any of these needs a reviewed change to this file, not just to the inventory. */
 export const FLOOR = ['checks', 'api-postgres', 'container', 'clamav-rehearsal', 'docker-transition', 'e2e', 'cross-browser'];
 
-export function checkGovernance({ inventory, ciYaml, publishYaml, baseInventory }) {
+export function checkGovernance({ inventory, ciYaml, publishYaml, baseInventory, rulesetMain }) {
   const p = [];
   if (inventory?.schema !== 1 || !Array.isArray(inventory.checks)) return ['release/required-checks.json: unreadable (schema 1 with a checks array expected)'];
   if (inventory.workflow !== '.github/workflows/ci.yml') p.push(`inventory names workflow ${inventory.workflow}; the release gate trusts only .github/workflows/ci.yml`);
@@ -38,6 +38,14 @@ export function checkGovernance({ inventory, ciYaml, publishYaml, baseInventory 
     if (!publishYaml.includes(INVENTORY)) p.push(`publish workflow does not read ${INVENTORY}`);
     if (/REQUIRED_CHECKS:\s*\|/.test(publishYaml)) p.push('publish workflow embeds its own REQUIRED_CHECKS list; it must read the inventory');
     for (const c of inventory.checks) if (publishYaml.includes(c.name)) p.push(`publish workflow hard-codes the check name "${c.name}"`);
+  }
+  // C.9V: the GitHub ruleset for main (release/github/ruleset-main.json, applied by the owner) requires exactly the
+  // inventory's checks, by exact name, so the enforced protection cannot drift from the release gate.
+  if (rulesetMain) {
+    const rule = (rulesetMain.rules ?? []).find((r) => r.type === 'required_status_checks');
+    const ctx = (rule?.parameters?.required_status_checks ?? []).map((c) => c.context).sort();
+    const want = inventory.checks.map((c) => c.name).sort();
+    if (JSON.stringify(ctx) !== JSON.stringify(want)) p.push(`release/github/ruleset-main.json requires ${ctx.length} check(s) that differ from the inventory's ${want.length}`);
   }
   if (baseInventory?.checks) {
     const now = new Set(inventory.checks.map((c) => c.job));
@@ -60,7 +68,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let baseInventory = null;
   if (base) { try { baseInventory = JSON.parse(execFileSync('git', ['show', `${base}:${INVENTORY}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* the base has no inventory yet */ } }
   const problems = checkGovernance({ inventory: JSON.parse(read(INVENTORY)), ciYaml: read('.github/workflows/ci.yml'),
-    publishYaml: existsSync('deploy/publish-image-workflow.example.yml') ? read('deploy/publish-image-workflow.example.yml') : null, baseInventory });
+    publishYaml: existsSync('deploy/publish-image-workflow.example.yml') ? read('deploy/publish-image-workflow.example.yml') : null, baseInventory,
+    rulesetMain: existsSync('release/github/ruleset-main.json') ? JSON.parse(read('release/github/ruleset-main.json')) : null });
   if (problems.length) { for (const x of problems) console.error(`✗ ${x}`); process.exit(1); }
   console.log(`release governance: ${JSON.parse(read(INVENTORY)).checks.length} required CI jobs, consistent with ci.yml and the publication gate${baseInventory ? `; not weaker than ${base}` : ''}`);
 }

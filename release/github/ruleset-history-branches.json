@@ -1,0 +1,8 @@
+{
+  "name": "Preserve release and historical branches (C.9V)",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/release/**/*", "refs/heads/feature/tropos-*", "refs/heads/handoff/**/*", "refs/heads/tropos-operations-handoff"], "exclude": [] } },
+  "bypass_actors": [],
+  "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" } ]
+}

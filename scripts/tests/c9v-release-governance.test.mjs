@@ -137,3 +137,18 @@ test('VG-01: release-checks verify refuses a run without the malware scanner reh
   assert.equal(r.status, 1);
   assert.match(r.stderr, /clamav-rehearsal is missing from every inventory \(refusing to publish\)/);
 });
+
+test('C.9V: the main ruleset to apply in GitHub requires exactly the inventory checks', () => {
+  const ruleset = JSON.parse(readFileSync('release/github/ruleset-main.json', 'utf8'));
+  assert.deepEqual(checkGovernance({ inventory, ciYaml, publishYaml, rulesetMain: ruleset }), []);
+  const six = clone(ruleset);
+  six.rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks = inventory.checks.filter((c) => c.name !== MALWARE).map((c) => ({ context: c.name }));
+  assert.match(checkGovernance({ inventory, ciYaml, publishYaml, rulesetMain: six }).join(), /ruleset-main.json requires 6 check\(s\) that differ/);
+  const pr = ruleset.rules.find((r) => r.type === 'pull_request').parameters;
+  assert.equal(pr.required_approving_review_count, 0);          // owner-only development: no second reviewer exists yet
+  assert.equal(pr.require_code_owner_review, false);            // an author cannot approve their own PR
+  assert.deepEqual(pr.allowed_merge_methods, ['squash']);
+  assert.deepEqual(ruleset.bypass_actors, []);
+  const tags = JSON.parse(readFileSync('release/github/ruleset-version-tags.json', 'utf8'));
+  assert.deepEqual(tags.rules.map((r) => r.type).sort(), ['deletion', 'update']);
+});

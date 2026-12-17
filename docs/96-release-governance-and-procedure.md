@@ -11,7 +11,7 @@ only as historical evidence:
 Versions and compatibility: [docs/97](97-versioning-and-release-policy.md). Field and Edge plan:
 [docs/98](98-field-edge-contracts-and-plan.md).
 
-**Preparing this procedure authorises nothing.** Every owner step (marked **OWNER**) needs REAP's explicit, separate
+**Development-stage governance (owner decision, 17 Dec 2026):** single owner @chrisjralexis, no paid plan; the milestone table and the compensating procedures are in the approval package §2–§3. **Preparing this procedure authorises nothing.** Every owner step (marked **OWNER**) needs REAP's explicit, separate
 approval for that exact action. The detailed approval package with commands is
 [docs/qa/c9v-owner-approval-package.md](qa/c9v-owner-approval-package.md).
 
@@ -43,7 +43,7 @@ Two methods were rehearsed locally with `scripts/consolidation-rehearsal.sh`; re
 | First signed commit | Possible: the squash commit can be signed | The merge commit can be signed; older commits stay unsigned |
 | CI | One fresh run on the squash SHA | One fresh run on the merge SHA |
 
-**Recommendation: squash merge**, as proposed in this programme and by C.9.4 (decision OA-41). Conditions:
+**Owner decision (17 Dec 2026): squash merge.** Recommendation was: squash merge, as proposed in this programme and by C.9.4 (decision OA-41). Conditions:
 - the commit message names the source SHA and source tree hash;
 - `release/1.0` and every phase branch are **retained and protected**, never deleted.
 
