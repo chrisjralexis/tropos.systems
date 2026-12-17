@@ -67,7 +67,10 @@ describe('C.4.3 institutional journey (synthetic)', () => {
     const codes = results.map((r) => r.status);
     expect(codes.filter((c) => c === 200).length).toBeGreaterThanOrEqual(1);
     expect(codes.every((c) => c === 200 || c === 409)).toBe(true);
-    const hist = (await h.req('GET', `/v1/transition/submissions/${s.json.id}`, { as: T.viewer })).json.history.map((x: any) => x.to);
+    // C.9V: read as the publisher, who sees every state. If the publish request is processed before the approvals it is
+    // correctly refused (409) and the submission stays approved and unpublished, which a viewer may not see (404): reading
+    // as the viewer made this test fail on that legitimate ordering (CI run 50070438332). Assertions unchanged.
+    const hist = (await h.req('GET', `/v1/transition/submissions/${s.json.id}`, { as: T.publish })).json.history.map((x: any) => x.to);
     expect(hist.filter((x: string) => x === 'approved')).toHaveLength(1);
     expect(hist.filter((x: string) => x === 'published').length).toBeLessThanOrEqual(1);
   });
