@@ -91,11 +91,13 @@ test('asset manager registers equipment, runs a work order to closure and ingest
   await expect(page.getByText(/already received \(duplicate, ignored\)/)).toBeVisible();
 });
 
-test('client report opens with provenance and methodology', async ({ page, context }) => {
+test('quick report preview opens with provenance and methodology, labelled as an uncontrolled preview', async ({ page, context }) => {
   await signIn(page, 'REAP asset manager');
   await page.getByRole('table').getByRole('link', { name: /Coral Cove/ }).click();
   await tab(page, 'Reports');
-  const [report] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: /Open report/ }).click()]);
+  // C.9R H1: the quick preview is labelled as not a controlled report; controlled reports are under Engineering reports.
+  await expect(page.getByText('Quick performance preview (not a controlled report)')).toBeVisible();
+  const [report] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Open preview (print to PDF)' }).click()]);
   await report.waitForLoadState();
   await expect(report.locator('body')).toContainText(/Methodology/i);
   await expect(report.locator('body')).toContainText(/synthetic/i);

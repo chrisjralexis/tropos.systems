@@ -192,6 +192,29 @@ reading order done; Operations enterprise and fleet dashboards still unchanged.
 all waiting on owner policy). Critical paths unchanged: private staging about 12–21 engineer-days after the Gate 2
 decisions; first Energy pilot about 15–30 after Gates 2–3, now also needing OA-C963-01 and OA-C963-02.
 
+## C.9R changes and totals
+
+Closed in C.9R ([report](c9r-release-acceptance.md)): RC-01 (custodian-only evidence disposal, 0066), RC-02 (acknowledgement
+wording), RC-03 (free-text classification and customer notices, 0067), RC-04 (current status beside unchanged
+originals), RC-05/06 (maintenance recurrence per unit; stated windows), RC-07 (database-side filters; envelope
+measured), RC-08 (destructive reconciliation off by default), RC-10 (ClamAV rehearsal job; digest adopted). A22
+(ClamAV image) is closed in the release branch; staging acceptance is OA-C9R-01.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B36 | Approval-matrix check by report kind and reviewer attribute, with policy version on each approval (after OA-C963-01) | Specified, not built | 1–2 |
+| B37 | Contractual SLA targets on work orders (after OA-C963-03) | Not built (by design) | 2–3 |
+| B38 | Retention schedule and disposal tooling for the approved procedure (after OA-C963-02) | Database controls built (0065/0066); schedule not built | 1–2 |
+| B39 | Recommissioning workflow after equipment replacement | Not built | 2–3 |
+| B40 | Separate the runtime database login from the schema owner (migrations under a distinct login) | Recommended for production | 1–2 |
+| B41 | Maintenance view: SQL aggregation and pagination beyond ~50,000 work orders in the window | Envelope documented; not needed for the pilot | 2–3 |
+| A22 | ClamAV image | **Closed in the release branch** (rehearsed digest); staging acceptance OA-C9R-01 | — |
+| A20, A21 | Manual accessibility review; physical-device Driver testing | Not done | unchanged |
+
+**Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
+Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
+first Energy pilot about 15–30 after Gates C and P.
+
 ## D · Technical debt (known)
 
 | Item | Note |

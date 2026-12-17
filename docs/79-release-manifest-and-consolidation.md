@@ -278,3 +278,27 @@ Each step needs REAP's explicit approval. **None has been taken.**
 * **Third-party image:** a ClamAV candidate digest with 0 HIGH/CRITICAL findings is identified; it replaces the pinned
   digest only after the malware-scan rehearsal passes (OA-42).
 * **Not done:** no merge, tag, image publication or deployment. The release sequence in §12 is unchanged.
+
+## 16. C.9R: authoritative release candidate manifest
+
+| Field | Value |
+|---|---|
+| Release version | **1.0.0-rc.1** (no tag; OA-07) |
+| Source branch | `release/1.0` (draft PR #26 → `main`) |
+| Exact source commit | The head of `release/1.0` named in the [C.9R report §11](qa/c9r-release-acceptance.md#11-repository-checkpoint-and-ci); final functional build `ae1d699` |
+| Database migrations | 0001–0067, append-only; checksums enforced by `/readyz` |
+| Minimum compatible application schema | `0065_report_integrity_hardening.sql` (0065 breaking; 0066, 0067 additive with minimum 0065) |
+| Application packages | Platform and Core API 1.0.0-rc.1; Energy 0.1.0; Operations 0.1.0; Transition 0.1.0; shared 0.2.0; api-client 0.2.0; Driver 1.0.0 (EAS, separate) |
+| Runtime | Node 22; PostgreSQL 16 (managed, TLS); S3-compatible private bucket; ClamAV |
+| Build artifacts | `tropos:<sha>` image from `deploy/Dockerfile` (distroless, OS-patch manifest verified in CI); web apps inside the image; website static (`apps/website/dist`, unpublished) |
+| Third-party images | HAProxy `haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61`; ClamAV `clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd` (rehearsed C.9R); Traefik managed by Dokploy (record digest at VM build); PostgreSQL image for rehearsal only |
+| Required configuration | `deploy/staging.env.example` (all names); secrets per [runbook §9](qa/c9r-staging-runbook.md#9-secrets-and-access-register-c6) |
+| Integration activation | Energy connectors **off**; payments sandbox; AI off; e-mail off; equipment control disabled; commercial-to-institutional reporting refused in production; destructive orphan deletion off outside development |
+| Known limitations | [C.9R report §4](qa/c9r-release-acceptance.md#4-security-and-deployment-blocker-register) |
+| CI evidence | Seven jobs incl. the ClamAV rehearsal; run and results in the C.9R report §11 |
+| Backup requirements | Provider PITR + nightly dump + bucket versioning; backup before every migration; roles created before a restore onto a new cluster |
+| Recovery | [runbook §10](qa/c9r-staging-runbook.md#10-backup-and-disaster-recovery-d1-d2) |
+| Owner approvals required | Gate B (merge, tag, publication), Gate C (staging), Gate P (pilot) — [C.9R §12](qa/c9r-release-acceptance.md#12-owner-decision-register-consolidated) |
+
+The release workflow's `REQUIRED_CHECKS` must list the seventh job, "Malware scanner rehearsal (ClamAV candidate
+digest, EICAR, fail closed, restart)".

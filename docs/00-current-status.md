@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9.6.3, 16 December 2026 ([report](qa/c9.6.3-report.md), which also closes C.9.6.2). Earlier: [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
+**Last updated:** Phase C.9R, 17 December 2026 ([release acceptance report](qa/c9r-release-acceptance.md)). Earlier: [C.9.6.3](qa/c9.6.3-report.md), [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
 **Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
@@ -19,6 +19,23 @@
 | **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9R in one paragraph
+
+* **Release candidate 1.0.0-rc.1, prepared for owner acceptance** (not merged, tagged, published or deployed).
+* **Security closure:** evidence disposal now needs a database custodian login, a reference, a reason and two people
+  (0066; the application role could previously unlock it); report free text classified — internal reasons for staff,
+  customer notices for financial viewers, restricted viewers see status only (0067); earlier issued revisions open as
+  unchanged originals with their current status; acknowledgement wording states what it records and what it does not;
+  destructive orphan deletion off outside development; **ClamAV candidate digest rehearsed in a new CI job** (signatures,
+  EICAR, fail-closed, restart) and adopted as the staging default.
+* **Maintenance:** recurrence per physical unit; every figure states its time window; facility filters in SQL; measured
+  to 1,000 facilities / 20,000 work orders (< 0.3 s locally).
+* **Prepared for the owner:** staging runbook, budget scenarios (prices unverified since 9 Dec), secrets register,
+  monitoring and incident plan, proposed approval matrix, commissioning, retention and SLA policies, Energy pilot pack
+  with reconciliation template and unit-economics assumptions. New owner decisions OA-C9R-01 to 03.
+* **Not done:** staging, real IdP, independent penetration test, physical devices, manual accessibility; repository
+  still public; capability inventory unchanged.
 
 ## C.9.6.3 (and C.9.6.2) in one paragraph
 

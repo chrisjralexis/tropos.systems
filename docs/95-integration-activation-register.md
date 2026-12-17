@@ -125,3 +125,12 @@ No provider was activated, no account was created and no live connection was att
 | ClamAV, Traefik, PostgreSQL images | Rescanned ([C.9.4 security](qa/c9.4-security-and-infrastructure.md)); rehearsal database moved to a pinned Alpine image | Third-party; OA-42 for derived images |
 | Anthropic (AI) | None; claim checking strengthened offline | Built, **off** |
 | Energy vendors (Huawei, SolarEdge, Victron, Fronius; planned brands) | None | Unchanged (read-only, off, or planned) |
+
+## C.9R update (17 Dec 2026)
+
+No integration was activated. Huawei FusionSolar northbound remains built, read-only and untested against a live
+account; its activation prerequisites (vendor access, plant and device mapping, credential by `env://` reference,
+rate limits, kill switch `ENERGY_CONNECTORS=off`, reconciliation) are in the
+[C.9R pilot pack §4](qa/c9r-energy-pilot-pack.md#4-huawei-fusionsolar-northbound-readiness-f4). The CSV import is the
+verified fallback (§5 there). Malware scanning: the ClamAV digest rehearsed in CI is the staging default (scanner
+acceptance OA-C9R-01). Destructive orphan deletion is off outside development (`STORAGE_RECONCILE_DESTRUCTIVE`).
