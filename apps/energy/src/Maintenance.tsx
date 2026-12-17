@@ -14,7 +14,9 @@ type Data = { label: string; basis: string;
   summary: { open: number; scheduled: number; inProgress: number; overdue: number; dueSoon: number; noDueDate: number; corrective: number; preventive: number; completed: number;
     completedOnTimePct: number | null; completedWithDueDate: number; completedDateUnknown: number; medianDaysOutstanding: number | null; medianDaysToResolve: number | null; openFindings: number };
   attention: { siteId: string; siteName: string; organisation: string; planned: boolean; synthetic: boolean; overdue: number; dueSoon: number; active: number; openAlarms: { critical: number; major: number; minor: number }; openFindings: number; reasons: string[] }[];
-  recurring: { siteId: string; siteName: string; device: string; count: number }[]; recurringWindowDays: number;
+  recurring: { siteId: string; siteName: string; deviceId: string; device: string; deviceModel: string; count: number; firstCreatedOn: string; lastCreatedOn: string }[]; recurringWindowDays: number;
+  modelFamilies?: { deviceModel: string; units: number; workOrders: number; sites: number }[];
+  windows?: { outstanding: string; recurrence: { from: string; to: string; basis: string }; completion: { from: string; to: string | null; basis: string } };
   filters: { organisations: { id: string; name: string }[]; portfolios: string[]; sites: { id: string; name: string }[]; assignees: { id: string; name: string | null }[] };
   workOrders: WO[]; total: number; page: number; pageSize: number };
 
@@ -67,7 +69,7 @@ export function MaintenanceWorkspace({ fetcher }: { fetcher: Fetcher }) {
   const pages = Math.max(1, Math.ceil(d.total / d.pageSize));
   return (
     <div className="tp-root tp-stack" style={{ marginTop: 12 }}>
-      <Notice tone="info" title={d.label}>{d.basis}</Notice>
+      <Notice tone="info" title={d.label}>{d.basis}{d.windows ? <> Outstanding: {d.windows.outstanding} Completed figures: {d.windows.completion.basis}</> : null}</Notice>
       <MetricGrid label="Maintenance indicators">
         <MetricCard label="Overdue" value={s.overdue} note="active work past its recorded due date" />
         <MetricCard label={`Due in 7 days`} value={s.dueSoon} />
@@ -124,8 +126,13 @@ export function MaintenanceWorkspace({ fetcher }: { fetcher: Fetcher }) {
       </Card>
 
       {d.recurring.length ? (
-        <Card title="Recurring corrective work" subtitle={`The same equipment with two or more corrective jobs in the last ${d.recurringWindowDays} days.`}>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.recurring.map((r) => <li key={`${r.siteId}${r.device}`}><a href={`#/site/${r.siteId}/maintenance`}>{r.siteName}</a> · {r.device} · {r.count} jobs</li>)}</ul>
+        <Card title="Recurring corrective work" subtitle={`The same physical unit (by its equipment record and serial) with two or more corrective jobs created in the last ${d.recurringWindowDays} days. Identical models are not merged.`}>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.recurring.map((r) => <li key={r.deviceId}><a href={`#/site/${r.siteId}/maintenance`}>{r.siteName}</a> · {r.device} · {r.count} jobs ({r.firstCreatedOn} – {r.lastCreatedOn})</li>)}</ul>
+        </Card>
+      ) : null}
+      {d.modelFamilies?.length ? (
+        <Card title="Corrective work by equipment model" subtitle={`Model family view (not the same unit): corrective jobs created in the last ${d.recurringWindowDays} days on equipment of the same manufacturer and model.`}>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.modelFamilies.map((f) => <li key={f.deviceModel}>{f.deviceModel} · {f.workOrders} jobs on {f.units} unit{f.units === 1 ? '' : 's'} at {f.sites} facilit{f.sites === 1 ? 'y' : 'ies'}</li>)}</ul>
         </Card>
       ) : null}
       <p style={{ fontSize: 12.5, color: 'var(--tp-color-text-muted)', margin: 0 }}>To produce a customer-facing maintenance report, open the facility's Reports section and prepare a Maintenance report; it is reviewed by a second person before it is issued.</p>
