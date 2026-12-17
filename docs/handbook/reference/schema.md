@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 125. **Migrations:** 67.
+**Tables:** 125. **Migrations:** 68.
 
 ## Contents
 
@@ -43,7 +43,7 @@ Created in `0027_transition` · RLS: off
 
 Submitted datasets and their workflow state (submitted → validated → reviewed → approved → published → superseded). Immutable once approved; a correction is a new version. synthetic only in demonstration jurisdictions.
 
-Created in `0027_transition` · RLS: transition_datasets_insert (INSERT), transition_datasets_read (SELECT), transition_datasets_update (UPDATE) · Triggers: transition_datasets_commit → transition_dataset_commit_check(), transition_datasets_guard → transition_dataset_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_datasets_insert (INSERT), transition_datasets_read (SELECT), transition_datasets_update (UPDATE) · Triggers: transition_datasets_commit → transition_dataset_commit_check(), transition_datasets_guard → transition_dataset_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -125,7 +125,7 @@ Created in `0027_transition` · RLS: off · Triggers: transition_jurisdiction_gu
 
 Releases published before manifests existed: labelled legacy, never back-filled.
 
-Created in `0030_transition_release_integrity` · RLS: transition_legacy_read (SELECT) · Triggers: transition_legacy_releases_guard → transition_legacy_guard()
+Created in `0030_transition_release_integrity` · RLS: system_access (ALL), transition_legacy_read (SELECT) · Triggers: transition_legacy_releases_guard → transition_legacy_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -139,7 +139,7 @@ Created in `0030_transition_release_integrity` · RLS: transition_legacy_read (S
 
 Per-jurisdiction roles: viewer, contributor (per agency), reviewer, publisher. Separation of duties is enforced in the database.
 
-Created in `0027_transition` · RLS: transition_members_own (SELECT) · Triggers: transition_member_guard → transition_member_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_members_own (SELECT) · Triggers: transition_member_guard → transition_member_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -158,7 +158,7 @@ Created in `0027_transition` · RLS: transition_members_own (SELECT) · Triggers
 
 Confirmation of a method decision by a second publisher (never the proposer).
 
-Created in `0031_transition_governance_uncertainty` · RLS: transition_mc_insert (INSERT), transition_mc_read (SELECT) · Triggers: transition_method_confirmations_guard → transition_decision_guard()
+Created in `0031_transition_governance_uncertainty` · RLS: system_access (ALL), transition_mc_insert (INSERT), transition_mc_read (SELECT) · Triggers: transition_method_confirmations_guard → transition_decision_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -173,7 +173,7 @@ Created in `0031_transition_governance_uncertainty` · RLS: transition_mc_insert
 
 Per-jurisdiction approvals or withdrawals of methods and factors; append-only; effective only when confirmed.
 
-Created in `0031_transition_governance_uncertainty` · RLS: transition_md_insert (INSERT), transition_md_read (SELECT) · Triggers: transition_method_decisions_guard → transition_decision_guard()
+Created in `0031_transition_governance_uncertainty` · RLS: system_access (ALL), transition_md_insert (INSERT), transition_md_read (SELECT) · Triggers: transition_method_decisions_guard → transition_decision_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -204,7 +204,7 @@ Created in `0031_transition_governance_uncertainty` · RLS: transition_md_insert
 
 NDC and energy-policy targets with baseline, direction and evidence.
 
-Created in `0027_transition` · RLS: transition_ndc_targets_insert (INSERT), transition_ndc_targets_read (SELECT) · Triggers: transition_ndc_guard → transition_row_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_ndc_targets_insert (INSERT), transition_ndc_targets_read (SELECT) · Triggers: transition_ndc_guard → transition_row_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -235,7 +235,7 @@ Created in `0027_transition` · RLS: transition_ndc_targets_insert (INSERT), tra
 
 Generation, capacity and EV observations: one row per system, period, metric and technology, with coverage declaration and optional stated uncertainty. value NULL = unknown, never zero.
 
-Created in `0027_transition` · RLS: transition_observations_insert (INSERT), transition_observations_read (SELECT) · Triggers: transition_observation_within_lifecycle → transition_observation_within_lifecycle(), transition_observations_guard → transition_row_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_observations_insert (INSERT), transition_observations_read (SELECT) · Triggers: transition_observation_within_lifecycle → transition_observation_within_lifecycle(), transition_observations_guard → transition_row_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -268,7 +268,7 @@ Created in `0027_transition` · RLS: transition_observations_insert (INSERT), tr
 
 Policy workspace rows: milestones, actions, deadlines, policies, projections, contributions (0032).
 
-Created in `0032_transition_policy_projects` · RLS: transition_policy_items_insert (INSERT), transition_policy_items_read (SELECT) · Triggers: transition_policy_guard → transition_row_guard()
+Created in `0032_transition_policy_projects` · RLS: system_access (ALL), transition_policy_items_insert (INSERT), transition_policy_items_read (SELECT) · Triggers: transition_policy_guard → transition_row_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -299,7 +299,7 @@ Created in `0032_transition_policy_projects` · RLS: transition_policy_items_ins
 
 Renewable project register rows (AC MW, DC MWp, storage MW and MWh kept apart) with stage.
 
-Created in `0027_transition` · RLS: transition_projects_insert (INSERT), transition_projects_read (SELECT) · Triggers: transition_projects_guard → transition_row_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_projects_insert (INSERT), transition_projects_read (SELECT) · Triggers: transition_projects_guard → transition_row_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -329,7 +329,7 @@ Created in `0027_transition` · RLS: transition_projects_insert (INSERT), transi
 
 Regional analysts: published, opted-in data only.
 
-Created in `0027_transition` · RLS: transition_regional_own (SELECT)
+Created in `0027_transition` · RLS: system_access (ALL), transition_regional_own (SELECT)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -342,7 +342,7 @@ Created in `0027_transition` · RLS: transition_regional_own (SELECT)
 
 Release manifests, written once in the publishing transaction; manifest_sha256 computed and checked by the database (0030).
 
-Created in `0029_transition_mrv` · RLS: transition_releases_insert (INSERT), transition_releases_read (SELECT) · Triggers: transition_releases_guard → transition_release_guard()
+Created in `0029_transition_mrv` · RLS: system_access (ALL), transition_releases_insert (INSERT), transition_releases_read (SELECT) · Triggers: transition_releases_guard → transition_release_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -386,7 +386,7 @@ Created in `0057_transition_periods_lifecycle` · RLS: off
 
 Append-only decision record for every dataset state change.
 
-Created in `0027_transition` · RLS: transition_reviews_insert (INSERT), transition_reviews_read (SELECT) · Triggers: transition_reviews_guard → transition_review_guard()
+Created in `0027_transition` · RLS: system_access (ALL), transition_reviews_insert (INSERT), transition_reviews_read (SELECT) · Triggers: transition_reviews_guard → transition_review_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -432,7 +432,7 @@ Created in `0027_transition` · RLS: off · Triggers: transition_system_guard �
 
 Wallet ledger (top-ups, charges, refunds) in minor units. Unique per payment/session for each kind, so a credit or debit is applied once (0021).
 
-Created in `0002_charging` · RLS: ledger_entries_own_read (SELECT), tenant_isolation (ALL) · Triggers: ledger_entries_no_delete → tropos_block_delete()
+Created in `0002_charging` · RLS: ledger_entries_own_read (SELECT), system_access (ALL), tenant_isolation (ALL) · Triggers: ledger_entries_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -454,7 +454,7 @@ Created in `0002_charging` · RLS: ledger_entries_own_read (SELECT), tenant_isol
 
 Chargebacks and disputes. Never debits a customer automatically; a lost case is booked as a loss.
 
-Created in `0013_payment_disputes` · RLS: tenant_isolation (ALL)
+Created in `0013_payment_disputes` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -479,7 +479,7 @@ Created in `0013_payment_disputes` · RLS: tenant_isolation (ALL)
 
 Outbox of provider calls: made after the business transaction commits, retried idempotently.
 
-Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL) · Triggers: payment_operations_no_delete → tropos_block_delete()
+Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: payment_operations_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -504,7 +504,7 @@ Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL) · Triggers: pay
 
 Reconciliation cases for payments with an unknown provider outcome (0033). Resolved only on matching provider evidence, by a second person, once.
 
-Created in `0033_payment_reconciliation_cases` · RLS: payment_recon_cases_read (SELECT) · Triggers: payment_recon_cases_guard → payment_recon_guard()
+Created in `0033_payment_reconciliation_cases` · RLS: payment_recon_cases_read (SELECT), system_access (ALL) · Triggers: payment_recon_cases_guard → payment_recon_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -526,7 +526,7 @@ Created in `0033_payment_reconciliation_cases` · RLS: payment_recon_cases_read 
 
 Append-only history of a reconciliation case: search, evidence, discrepancy, escalation, resolution.
 
-Created in `0033_payment_reconciliation_cases` · RLS: payment_recon_events_read (SELECT) · Triggers: payment_recon_events_guard → payment_recon_guard()
+Created in `0033_payment_reconciliation_cases` · RLS: payment_recon_events_read (SELECT), system_access (ALL) · Triggers: payment_recon_events_guard → payment_recon_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -566,7 +566,7 @@ Created in `0007_closed_beta` · RLS: off · Triggers: payment_webhooks_no_delet
 
 Payments (card, wallet, fleet account) for sessions and top-ups. status authorised = outcome not confirmed; captured only on provider confirmation.
 
-Created in `0002_charging` · RLS: payments_own_read (SELECT), payments_payer_read (SELECT), tenant_isolation (ALL) · Triggers: payments_no_delete → tropos_block_delete()
+Created in `0002_charging` · RLS: payments_own_read (SELECT), payments_payer_read (SELECT), system_access (ALL), tenant_isolation (ALL) · Triggers: payments_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -591,7 +591,7 @@ Created in `0002_charging` · RLS: payments_own_read (SELECT), payments_payer_re
 
 Gap-free receipt numbering per organisation and year.
 
-Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL) · Triggers: receipt_sequences_no_delete → tropos_block_delete()
+Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: receipt_sequences_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -605,7 +605,7 @@ Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL) · Triggers: rec
 
 Refunds of captured payments (minor units, never more than captured).
 
-Created in `0002_charging` · RLS: refunds_payer_read (SELECT), tenant_isolation (ALL) · Triggers: refunds_no_delete → tropos_block_delete()
+Created in `0002_charging` · RLS: refunds_payer_read (SELECT), system_access (ALL), tenant_isolation (ALL) · Triggers: refunds_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -626,7 +626,7 @@ Created in `0002_charging` · RLS: refunds_payer_read (SELECT), tenant_isolation
 
 Host-site revenue share (host_share_bps, basis points) between the charge operator and the site owner.
 
-Created in `0006_beta_readiness` · RLS: host_read (SELECT), tenant_isolation (ALL)
+Created in `0006_beta_readiness` · RLS: host_read (SELECT), system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -645,7 +645,7 @@ Created in `0006_beta_readiness` · RLS: host_read (SELECT), tenant_isolation (A
 
 Licensed quantities per unit (sites, chargers, users …). No row or NULL = not limited.
 
-Created in `0014_saas` · RLS: tenant_isolation (ALL)
+Created in `0014_saas` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -662,7 +662,7 @@ Created in `0014_saas` · RLS: tenant_isolation (ALL)
 
 SaaS subscription of an organisation (plan, status). No prices: commercial terms live in REAP's agreements.
 
-Created in `0014_saas` · RLS: tenant_isolation (ALL)
+Created in `0014_saas` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -691,7 +691,7 @@ Created in `0014_saas` · RLS: tenant_isolation (ALL)
 
 Prices per site: session fee, energy price per kWh and idle fee per minute, in minor units. Immutable once a session references it.
 
-Created in `0002_charging` · RLS: tariffs_read (SELECT), tariffs_write (INSERT) · Triggers: tariff_versions_no_delete → tropos_block_delete()
+Created in `0002_charging` · RLS: system_access (ALL), tariffs_read (SELECT), tariffs_write (INSERT) · Triggers: tariff_versions_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -717,7 +717,7 @@ Created in `0002_charging` · RLS: tariffs_read (SELECT), tariffs_write (INSERT)
 
 Measured daily usage per organisation (input to REAP's invoicing, not an invoice).
 
-Created in `0014_saas` · RLS: tenant_isolation (ALL)
+Created in `0014_saas` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -735,7 +735,7 @@ Created in `0014_saas` · RLS: tenant_isolation (ALL)
 
 Driver prepaid wallets, one per person and currency. balance_minor must equal the sum of the person's ledger entries.
 
-Created in `0002_charging` · RLS: tenant_isolation (ALL), wallets_own_read (SELECT)
+Created in `0002_charging` · RLS: system_access (ALL), tenant_isolation (ALL), wallets_own_read (SELECT)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -754,7 +754,7 @@ Created in `0002_charging` · RLS: tenant_isolation (ALL), wallets_own_read (SEL
 
 Commands sent to chargers and their outcome. Ambiguous outcomes are recorded as unknown and never resent automatically.
 
-Created in `0002_charging` · RLS: tenant_isolation (ALL)
+Created in `0002_charging` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -779,7 +779,7 @@ Created in `0002_charging` · RLS: tenant_isolation (ALL)
 
 Charge points (OCPP identity, adapter). adapter sim.* = simulated; real adapters need a verified integration (docs/54).
 
-Created in `0002_charging` · RLS: chargers_read (SELECT), chargers_write (ALL)
+Created in `0002_charging` · RLS: chargers_read (SELECT), chargers_write (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -806,7 +806,7 @@ Created in `0002_charging` · RLS: chargers_read (SELECT), chargers_write (ALL)
 
 Planned fleet charging (energy_kwh, planned_kw) per vehicle and depot.
 
-Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
+Created in `0007_closed_beta` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -830,7 +830,7 @@ Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
 
 Charging sessions and their state machine (services/charging.ts). gross_minor = net_minor + tax_minor, priced from the referenced tariff version.
 
-Created in `0002_charging` · RLS: sessions_access (ALL) · Triggers: charging_sessions_id_tag → tropos_session_id_tag()
+Created in `0002_charging` · RLS: sessions_access (ALL), system_access (ALL) · Triggers: charging_sessions_id_tag → tropos_session_id_tag()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -870,7 +870,7 @@ Created in `0002_charging` · RLS: sessions_access (ALL) · Triggers: charging_s
 
 Connectors of a charger: standard, power_kw, last reported status. A status older than the freshness window is shown as unknown.
 
-Created in `0002_charging` · RLS: connectors_read (SELECT), connectors_write (ALL)
+Created in `0002_charging` · RLS: connectors_read (SELECT), connectors_write (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -892,7 +892,7 @@ Created in `0002_charging` · RLS: connectors_read (SELECT), connectors_write (A
 
 Consent to read vehicle data from a telematics provider. Revocation is a timestamp, never a delete; telemetry is written only under an active consent.
 
-Created in `0002_charging` · RLS: consents_access (ALL)
+Created in `0002_charging` · RLS: consents_access (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -913,7 +913,7 @@ Created in `0002_charging` · RLS: consents_access (ALL)
 
 Every frame received from a CSMS, raw and normalised, with the outcome. Append-only evidence.
 
-Created in `0012_csms` · RLS: tenant_isolation (ALL) · Triggers: csms_messages_immutable → tropos_block_delete()
+Created in `0012_csms` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: csms_messages_immutable → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -941,7 +941,7 @@ Created in `0012_csms` · RLS: tenant_isolation (ALL) · Triggers: csms_messages
 
 CSMS transactions mapped to Tropos sessions (CitrineOS integration layer; not connected to real equipment).
 
-Created in `0012_csms` · RLS: tenant_isolation (ALL)
+Created in `0012_csms` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -979,7 +979,7 @@ Created in `0012_csms` · RLS: tenant_isolation (ALL)
 
 Fleet depots with their electrical capacity (capacity_kw) for charging schedules.
 
-Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
+Created in `0007_closed_beta` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -996,7 +996,7 @@ Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
 
 Charging sites a person marked as favourite; private to that person under RLS.
 
-Created in `0025_driver_favourites` · RLS: driver_favourites_own (ALL)
+Created in `0025_driver_favourites` · RLS: driver_favourites_own (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1012,7 +1012,7 @@ Created in `0025_driver_favourites` · RLS: driver_favourites_own (ALL)
 
 OCPP MeterValues for a session (energy register, power, state of charge).
 
-Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
+Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1031,7 +1031,7 @@ Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
 
 Charging sites (public or restricted). lifecycle live/planned; access restricted = members only. Visibility via RLS.
 
-Created in `0002_charging` · RLS: sites_read (SELECT), sites_write (ALL)
+Created in `0002_charging` · RLS: sites_read (SELECT), sites_write (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1063,7 +1063,7 @@ Created in `0002_charging` · RLS: sites_read (SELECT), sites_write (ALL)
 
 Fleet vehicle assigned to a driver for a period, with the required state of charge at departure.
 
-Created in `0002_charging` · RLS: tenant_isolation (ALL)
+Created in `0002_charging` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1085,7 +1085,7 @@ Created in `0002_charging` · RLS: tenant_isolation (ALL)
 
 Vehicle readings from a telematics provider, written only under an active consent (simulated in this release).
 
-Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
+Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1112,7 +1112,7 @@ Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
 
 Vehicles (personal or fleet): inlet, battery_kwh, efficiency km_per_kwh. Personal vehicles visible only to their owner.
 
-Created in `0002_charging` · RLS: vehicles_access (ALL)
+Created in `0002_charging` · RLS: system_access (ALL), vehicles_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1142,7 +1142,7 @@ Created in `0002_charging` · RLS: vehicles_access (ALL)
 
 Equipment alarms from vendors or rules; can raise work orders.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1168,7 +1168,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL)
 
 Point readings per device (power, temperatures …), with source and quality.
 
-Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
+Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1189,7 +1189,7 @@ Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
 
 Uploaded documents (warranties, single-line diagrams, reports) in object storage; scanned before use.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: documents_evidence_retention_guard → documents_evidence_retention_guard()
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: documents_evidence_retention_guard → documents_evidence_retention_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1235,7 +1235,7 @@ Created in `0064_energy_report_lifecycle` · RLS: off
 
 C.9.6 §15.1: two-person correction that clears a recorded commissioning date; never moves one.
 
-Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_corrections_tenant (ALL) · Triggers: energy_commissioning_corrections_guard → energy_commissioning_corrections_guard()
+Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_corrections_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_corrections_guard → energy_commissioning_corrections_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1262,7 +1262,7 @@ Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_co
 
 C.9.4.4: commissioning checklist and operational acceptance (preparer and acceptor differ); never deleted.
 
-Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL) · Triggers: energy_commissioning_acceptance_results → energy_commissioning_acceptance_results(), energy_commissioning_checklist_guard → energy_commissioning_checklist_guard(), energy_commissioning_records_guard → energy_commissioning_records_guard()
+Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_acceptance_results → energy_commissioning_acceptance_results(), energy_commissioning_checklist_guard → energy_commissioning_checklist_guard(), energy_commissioning_records_guard → energy_commissioning_records_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1288,7 +1288,7 @@ Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL)
 
 Inverters, batteries, meters and gateways of an energy site, with serials, ratings and warranty dates.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1318,7 +1318,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL)
 
 15-minute energy per site (kWh; poa_irradiation in kWh/m²), the source of truth for every Energy KPI. source/quality and per-channel provenance; missing intervals stay missing.
 
-Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
+Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1347,7 +1347,7 @@ Created in `0004_telemetry` · RLS: tenant_isolation (ALL)
 
 C.9.5 F1: audited in-service attestation for facilities commissioned before Tropos; never a commissioning record.
 
-Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning_tenant (ALL) · Triggers: energy_legacy_commissioning_guard → energy_legacy_commissioning_guard()
+Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_legacy_commissioning_guard → energy_legacy_commissioning_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1376,7 +1376,7 @@ Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning
 
 C.9.6.2 B31: issued HTML/CSV (full and restricted variants) with SHA-256; written once at issue.
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_report_artifacts_tenant (ALL) · Triggers: energy_report_artifact_guard → energy_report_artifact_guard()
+Created in `0064_energy_report_lifecycle` · RLS: energy_report_artifacts_tenant (ALL), system_access (ALL) · Triggers: energy_report_artifact_guard → energy_report_artifact_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1396,7 +1396,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_artifacts_tenant
 
 C.9.6.2 B31: permanent review history (comments, decisions, issue, withdrawal).
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (ALL) · Triggers: energy_report_event_member → energy_report_event_member(), energy_report_events_guard → energy_report_events_guard()
+Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (ALL), system_access (ALL) · Triggers: energy_report_event_member → energy_report_event_member(), energy_report_events_guard → energy_report_events_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1416,7 +1416,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_events_tenant (A
 
 C.9R RC-03: customer-facing notices for withdrawn or corrected report revisions; internal reasons stay staff-only.
 
-Created in `0067_report_customer_notices` · RLS: energy_report_notices_tenant (ALL) · Triggers: energy_report_notices_permanent → energy_report_notices_permanent()
+Created in `0067_report_customer_notices` · RLS: energy_report_notices_tenant (ALL), system_access (ALL) · Triggers: energy_report_notices_permanent → energy_report_notices_permanent()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1436,7 +1436,7 @@ Created in `0067_report_customer_notices` · RLS: energy_report_notices_tenant (
 
 C.9.6.2 B31: controlled revision with an immutable material snapshot; preparer and approver differ; never deleted.
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_report_revisions_tenant (ALL) · Triggers: energy_report_revision_guard → energy_report_revision_guard()
+Created in `0064_energy_report_lifecycle` · RLS: energy_report_revisions_tenant (ALL), system_access (ALL) · Triggers: energy_report_revision_guard → energy_report_revision_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1474,7 +1474,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_revisions_tenant
 
 C.9.6.2 B31: logical engineering report (site, kind, period or commissioning record) with a permanent reference.
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL) · Triggers: energy_report_identity_guard → energy_report_identity_guard(), energy_report_immutable → energy_report_immutable()
+Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL), system_access (ALL) · Triggers: energy_report_identity_guard → energy_report_identity_guard(), energy_report_immutable → energy_report_immutable()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1498,7 +1498,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL) ·
 
 Solar / storage facilities: dc_kwp, ac_kw, time zone, reference yield and tariffs (minor units per kWh). lifecycle planned = no telemetry expected.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1535,7 +1535,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL) · Triggers: energy_site
 
 Individual inspection findings and their follow-up.
 
-Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
+Created in `0011_energy_services` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1570,7 +1570,7 @@ Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
 
 Site inspections with findings.
 
-Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
+Created in `0011_energy_services` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1602,7 +1602,7 @@ Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
 
 Vendor connections (read-only polling). Credentials are never stored here, only a secret-manager reference.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1635,7 +1635,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL)
 
 Preventive maintenance schedules that generate work orders ahead of the due date, once.
 
-Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
+Created in `0007_closed_beta` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1660,7 +1660,7 @@ Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
 
 Groupings of energy sites for an energy client.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1674,7 +1674,7 @@ Created in `0003_energy` · RLS: tenant_isolation (ALL)
 
 Client sign-off of a delivered report.
 
-Created in `0018_customer_acknowledgement` · RLS: tenant_isolation (ALL) · Triggers: report_ack_immutable → report_ack_immutable(), report_ack_revision_guard → report_ack_revision_guard()
+Created in `0018_customer_acknowledgement` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: report_ack_immutable → report_ack_immutable(), report_ack_revision_guard → report_ack_revision_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1702,7 +1702,7 @@ Created in `0018_customer_acknowledgement` · RLS: tenant_isolation (ALL) · Tri
 
 Scheduled client reports.
 
-Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
+Created in `0007_closed_beta` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1729,7 +1729,7 @@ Created in `0007_closed_beta` · RLS: tenant_isolation (ALL)
 
 Raw vendor payloads before normalisation, kept as evidence and for re-processing.
 
-Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL)
+Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1752,7 +1752,7 @@ Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL)
 
 Warranty claims for energy equipment.
 
-Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
+Created in `0011_energy_services` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1778,7 +1778,7 @@ Created in `0011_energy_services` · RLS: tenant_isolation (ALL)
 
 Maintenance work orders for energy and charging equipment, with technician assignment and customer acknowledgement.
 
-Created in `0003_energy` · RLS: tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1880,7 +1880,7 @@ Created in `0007_closed_beta` · RLS: off
 
 Data-subject requests (export, erasure) and their state.
 
-Created in `0007_closed_beta` · RLS: own_rows (ALL)
+Created in `0007_closed_beta` · RLS: own_rows (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1902,7 +1902,7 @@ Created in `0007_closed_beta` · RLS: own_rows (ALL)
 
 Fleet departments inside a government or fleet organisation (budget_minor in the organisation's currency).
 
-Created in `0001_identity_tenancy` · RLS: tenant_isolation (ALL)
+Created in `0001_identity_tenancy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1920,7 +1920,7 @@ Created in `0001_identity_tenancy` · RLS: tenant_isolation (ALL)
 
 Single-use invitation codes (hash only) to join an organisation with a role.
 
-Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL)
+Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1960,7 +1960,7 @@ Created in `0001_identity_tenancy` · RLS: off
 
 A person's privacy choices (marketing, analytics, data sharing).
 
-Created in `0007_closed_beta` · RLS: own_rows (ALL)
+Created in `0007_closed_beta` · RLS: own_rows (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2190,7 +2190,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 Append-only audit trail (who, what, organisation, correlation id). The app role may INSERT and SELECT only.
 
-Created in `0001_identity_tenancy` · RLS: audit_insert (INSERT), audit_read (SELECT) · Triggers: audit_events_no_delete → tropos_block_delete()
+Created in `0001_identity_tenancy` · RLS: audit_insert (INSERT), audit_read (SELECT), system_access (ALL) · Triggers: audit_events_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2234,7 +2234,7 @@ Created in `0009_platform_admin` · RLS: off · Triggers: audit_seals_no_delete 
 
 Append-only history of a support case.
 
-Created in `0006_beta_readiness` · RLS: tenant_isolation (ALL) · Triggers: case_events_no_delete → tropos_block_delete()
+Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: case_events_no_delete → tropos_block_delete()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2345,7 +2345,7 @@ Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_led
 
 C.9R RC-01: permanent authorisation for each disposal of retained evidence (reference, reason, requester, approver, login).
 
-Created in `0066_evidence_disposal_authority` · RLS: evidence_disposal_authorisations_tenant (ALL) · Triggers: evidence_disposal_authorisations_permanent → evidence_disposals_permanent()
+Created in `0066_evidence_disposal_authority` · RLS: evidence_disposal_authorisations_tenant (ALL), system_access (ALL) · Triggers: evidence_disposal_authorisations_permanent → evidence_disposals_permanent()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2369,7 +2369,7 @@ Created in `0066_evidence_disposal_authority` · RLS: evidence_disposal_authoris
 
 C.9.6.3: permanent log of reviewed disposals of commissioning evidence (owner-approved retention procedure only).
 
-Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (ALL) · Triggers: evidence_disposals_permanent → evidence_disposals_permanent()
+Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (ALL), system_access (ALL) · Triggers: evidence_disposals_permanent → evidence_disposals_permanent()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2390,7 +2390,7 @@ Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (
 
 _No description yet: add a COMMENT ON TABLE in a new migration._
 
-Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL)
+Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2422,7 +2422,7 @@ Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL)
 
 C.9.4.5: versioned advisory fleet charging plans; a person acts on them; never controls chargers.
 
-Created in `0056_fleet_advisory_plans` · RLS: fleet_plans_tenant (ALL)
+Created in `0056_fleet_advisory_plans` · RLS: fleet_plans_tenant (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2452,7 +2452,7 @@ Created in `0056_fleet_advisory_plans` · RLS: fleet_plans_tenant (ALL)
 
 C.9.4.6: driver-entered home charging records (source manual); never measured by Tropos.
 
-Created in `0054_home_charging_log` · RLS: home_charging_entries_owner (ALL)
+Created in `0054_home_charging_log` · RLS: home_charging_entries_owner (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2478,7 +2478,7 @@ Created in `0054_home_charging_log` · RLS: home_charging_entries_owner (ALL)
 
 At-most-once execution of money and command mutations per (user, route, key): claim → execute → record (modules/common.ts idempotent()).
 
-Created in `0001_identity_tenancy` · RLS: idem_access (ALL)
+Created in `0001_identity_tenancy` · RLS: idem_access (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2566,7 +2566,7 @@ Created in `0007_closed_beta` · RLS: off
 
 In-app notification history; push delivery via the job queue.
 
-Created in `0007_closed_beta` · RLS: own_rows (ALL)
+Created in `0007_closed_beta` · RLS: own_rows (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2625,7 +2625,7 @@ Created in `0050_outbound_messages` · RLS: off
 
 _No description yet: add a COMMENT ON TABLE in a new migration._
 
-Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmations_read (SELECT) · Triggers: public_charging_confirmations_guard → public_charging_confirmation_guard()
+Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmations_read (SELECT), system_access (ALL) · Triggers: public_charging_confirmations_guard → public_charging_confirmation_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2640,7 +2640,7 @@ Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmatio
 
 Third-party publicly reported charging locations (Phase 6.7.3). Never Tropos-managed assets; read-only; no control, payment or reservation.
 
-Created in `0041_public_charging_sites` · RLS: public_charging_sites_read (SELECT) · Triggers: public_charging_sites_guard → public_charging_site_guard()
+Created in `0041_public_charging_sites` · RLS: public_charging_sites_read (SELECT), system_access (ALL) · Triggers: public_charging_sites_guard → public_charging_site_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2775,7 +2775,7 @@ Created in `0037_public_data` · RLS: off
 
 Later dataset versions that republished an observation's value unchanged (Phase 6.7.3). Used to find the newest confirmed version; append-only.
 
-Created in `0039_public_data_confirmations` · RLS: public_observation_confirmations_read (SELECT) · Triggers: public_observation_confirmations_guard → public_observation_confirmation_guard()
+Created in `0039_public_data_confirmations` · RLS: public_observation_confirmations_read (SELECT), system_access (ALL) · Triggers: public_observation_confirmations_guard → public_observation_confirmation_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2791,7 +2791,7 @@ Created in `0039_public_data_confirmations` · RLS: public_observation_confirmat
 
 Public reference observations (Phase 6.7). Not Tropos-connected activity. Immutable; revisions add rows.
 
-Created in `0037_public_data` · RLS: public_observations_read (SELECT) · Triggers: public_observations_guard → public_observation_guard()
+Created in `0037_public_data` · RLS: public_observations_read (SELECT), system_access (ALL) · Triggers: public_observations_guard → public_observation_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2827,7 +2827,7 @@ Created in `0037_public_data` · RLS: public_observations_read (SELECT) · Trigg
 
 Device push tokens per person.
 
-Created in `0007_closed_beta` · RLS: own_rows (ALL)
+Created in `0007_closed_beta` · RLS: own_rows (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2962,7 +2962,7 @@ Created in `0061_storage_orphan_reviews` · RLS: off · Triggers: storage_orphan
 
 C.9.6 §15.5: object key claimed by an upload in progress; a claimed key is never an orphan candidate.
 
-Created in `0061_storage_orphan_reviews` · RLS: storage_upload_intents_tenant (ALL)
+Created in `0061_storage_orphan_reviews` · RLS: storage_upload_intents_tenant (ALL), system_access (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2976,7 +2976,7 @@ Created in `0061_storage_orphan_reviews` · RLS: storage_upload_intents_tenant (
 
 Driver support and billing complaints; refund requests are routed to the operator.
 
-Created in `0002_charging` · RLS: tenant_isolation (ALL)
+Created in `0002_charging` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|

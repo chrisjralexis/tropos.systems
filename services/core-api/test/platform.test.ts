@@ -118,7 +118,9 @@ describe('incidents, security events and audit integrity', () => {
     expect((await verifyAuditChain(h.deps)).ok).toBe(true);
     expect((await h.req('GET', '/v1/platform/audit/verify', { as: U.admin })).json.ok).toBe(true);
     const victim = (await h.deps.db.sys((q) => q.query<any>('SELECT id FROM audit_events ORDER BY id LIMIT 1'))).rows[0].id;
-    await h.deps.db.sys((q) => q.query(`UPDATE audit_events SET action='tampered' WHERE id=$1`, [victim]));
+    // C.9V VG-04: the runtime login cannot rewrite audit rows at all; an attacker with the OWNER's credentials can, and is detected.
+    if (process.env.TEST_DATABASE_URL) await expect(h.deps.db.sys((q) => q.query(`UPDATE audit_events SET action='tampered' WHERE id=$1`, [victim]))).rejects.toThrow(/permission denied/);
+    await (await h.owner()).sys((q) => q.query(`UPDATE audit_events SET action='tampered' WHERE id=$1`, [victim]));
     const v = await verifyAuditChain(h.deps);
     expect(v).toMatchObject({ ok: false, reason: 'sealed rows were modified' });
     expect((await h.req('GET', '/v1/platform/audit/verify', { as: U.admin })).json.ok).toBe(false);

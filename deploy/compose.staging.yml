@@ -47,7 +47,7 @@ x-db-ca: &db-ca
   secrets: [{ source: pg_ca, target: pg-ca.crt }]
 x-api-env: &api-env
   TROPOS_ENV: staging
-  DATABASE_URL: ${DATABASE_URL:?managed PostgreSQL URL (non-superuser owner, sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt)}
+  DATABASE_URL: ${DATABASE_URL:?managed PostgreSQL URL for the RUNTIME login (owns nothing; managed-db-setup.sql block E; sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt)}
   DB_POOL_MAX: ${DB_POOL_MAX:-6}                 # C.9.3.3: per process; 2 API replicas + worker = 18 (+ migrate), within small managed plans
   AUTH_MODE: oidc                           # dev sign-in is refused in staging
   OIDC_ISSUER: ${OIDC_ISSUER:?managed IdP issuer}
@@ -115,7 +115,8 @@ services:
     <<: [*image, *db-ca]
     restart: "no"
     command: ["node", "services/core-api/dist/cli.mjs", "migrate"]
-    environment: *api-env
+    # C.9V VG-04: ONLY the migrate job connects as the schema owner; the API and worker use the runtime login above.
+    environment: { <<: *api-env, DATABASE_URL: "${MIGRATION_DATABASE_URL:?managed PostgreSQL URL for the schema OWNER, used only by this job (sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt)}" }
     mem_limit: 512m
     networks: [backend]
   api:                                      # replica A. Stateless (ENGINE=off); private: no host port, not on edge.

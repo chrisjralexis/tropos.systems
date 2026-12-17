@@ -61,7 +61,8 @@ flowchart LR
 | Variable | Dev | Staging | Production | Notes |
 |---|---|---|---|---|
 | `TROPOS_ENV` | development | staging | production | |
-| `DATABASE_URL` | local | managed, `sslmode=require`, role `tropos_owner` | same, separate instance | secret |
+| `DATABASE_URL` | local | managed, `sslmode=verify-full`, runtime login `tropos_runtime` (C.9V) | same, separate instance | secret |
+| `MIGRATION_DATABASE_URL` | — | same database, schema owner `tropos_owner`; migrate job only | same, separate instance | secret |
 | `AUTH_MODE` | dev | oidc | oidc | dev sign-in refused outside development |
 | `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`, `OIDC_CLIENT_ID` | — | IdP staging tenant | IdP production tenant | https only |
 | `OIDC_CLIENT_SECRET` | — | web servers only, if confidential | same | secret; never on the API |

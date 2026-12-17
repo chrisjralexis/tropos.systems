@@ -14,22 +14,22 @@ describe('readiness verifies migration completeness and integrity', () => {
   });
   it('a gap (an earlier migration missing, newest present) is not ready, and names it', async () => {
     const [row] = (await h.deps.db.query<{ name: string; checksum: string; applied_at: string }>(`SELECT name, checksum, applied_at FROM schema_migrations WHERE name LIKE '0040_%'`)).rows;
-    await h.deps.db.query('DELETE FROM schema_migrations WHERE name=$1', [row!.name]);
+    await (await h.owner()).query('DELETE FROM schema_migrations WHERE name=$1', [row!.name]);
     try {
       const r = await ready();
       expect(r.status).toBe(503);
       expect(r.body).toMatchObject({ reason: 'database is missing migrations this build requires', missing: [row!.name] });
-    } finally { await h.deps.db.query('INSERT INTO schema_migrations (name, checksum, applied_at) VALUES ($1,$2,$3)', [row!.name, row!.checksum, row!.applied_at]); }
+    } finally { await (await h.owner()).query('INSERT INTO schema_migrations (name, checksum, applied_at) VALUES ($1,$2,$3)', [row!.name, row!.checksum, row!.applied_at]); }
     expect((await ready()).status).toBe(200);
   });
   it('an applied migration whose recorded checksum differs from the shipped file is not ready', async () => {
     const [row] = (await h.deps.db.query<{ name: string; checksum: string }>(`SELECT name, checksum FROM schema_migrations WHERE name LIKE '0010_%'`)).rows;
-    await h.deps.db.query('UPDATE schema_migrations SET checksum=$2 WHERE name=$1', [row!.name, 'f'.repeat(64)]);
+    await (await h.owner()).query('UPDATE schema_migrations SET checksum=$2 WHERE name=$1', [row!.name, 'f'.repeat(64)]);
     try {
       const r = await ready();
       expect(r.status).toBe(503);
       expect(r.body).toMatchObject({ altered: [row!.name] });
-    } finally { await h.deps.db.query('UPDATE schema_migrations SET checksum=$2 WHERE name=$1', [row!.name, row!.checksum]); }
+    } finally { await (await h.owner()).query('UPDATE schema_migrations SET checksum=$2 WHERE name=$1', [row!.name, row!.checksum]); }
     expect((await ready()).status).toBe(200);
   });
 });

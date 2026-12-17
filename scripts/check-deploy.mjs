@@ -68,6 +68,8 @@ export function checkCompose(base, routing, keys = configKeys()) {
   for (const k of Object.keys(env)) if (!keys.has(k) && !['ENGINE', 'PORT'].includes(k) && !keys.has(k.replace(/^CAP_/, 'CAP_'))) out.push(`api: ${k} is not read by the API (renamed or misspelt?)`);
   for (const [k, v] of Object.entries(PINNED_OFF)) if (String(env[k] ?? '') !== v) out.push(`api: ${k} must be pinned to "${v}" in staging (found ${env[k] === undefined ? 'nothing' : JSON.stringify(env[k])})`);
   if (!/^\$\{DATABASE_URL:\?/.test(String(env.DATABASE_URL ?? ''))) out.push('api: DATABASE_URL must be required (${DATABASE_URL:?...})');
+  // C.9V VG-04: only the migrate job connects as the schema owner.
+  if (!/^\$\{MIGRATION_DATABASE_URL:\?/.test(String(svcs.migrate?.environment?.DATABASE_URL ?? ''))) out.push('migrate: DATABASE_URL must be ${MIGRATION_DATABASE_URL:?...} (the owner login; the API and worker use the runtime login)');
   // C.9.1 (DEP-06): the base file never builds; it runs a required, approved image (by digest at deployment time).
   for (const name of TROPOS) {
     const sv = svcs[name]; if (!sv) continue;
@@ -179,6 +181,20 @@ export function checkEnv(env) {
       if (u.searchParams.get('sslmode') !== 'verify-full') out.push('DATABASE_URL: must set sslmode=verify-full (and sslrootcert= for the provider\'s CA)');
       if ((u.searchParams.get('uselibpqcompat') ?? '').toLowerCase() === 'true') out.push('DATABASE_URL: must not set uselibpqcompat=true');
       if (u.searchParams.get('sslrootcert') !== CA_PATH) out.push(`DATABASE_URL: must set sslrootcert=${CA_PATH} (the provider CA, supplied as PG_CA_CERT)`);
+    }
+  }
+  // C.9V VG-04: a separate owner URL for the migrate job, on the same host and database, as a DIFFERENT login.
+  const mig = env.MIGRATION_DATABASE_URL;
+  if (!mig || isPlaceholder(mig)) out.push('MIGRATION_DATABASE_URL: missing (the schema owner, used only by the migrate job)');
+  else {
+    let m, u;
+    try { m = new URL(mig); } catch { out.push('MIGRATION_DATABASE_URL: not a valid URL'); }
+    try { u = new URL(db); } catch { /* reported above */ }
+    if (m) {
+      if (m.searchParams.get('sslmode') !== 'verify-full' || m.searchParams.get('sslrootcert') !== CA_PATH) out.push(`MIGRATION_DATABASE_URL: must set sslmode=verify-full and sslrootcert=${CA_PATH}`);
+      if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(m.username))) out.push('MIGRATION_DATABASE_URL: connects as an administrator role; use the non-superuser owner');
+      if (u && decodeURIComponent(m.username) === decodeURIComponent(u.username)) out.push('DATABASE_URL: uses the same login as MIGRATION_DATABASE_URL; the API must run as the separate runtime login (managed-db-setup.sql block E)');
+      if (u && (m.hostname !== u.hostname || m.pathname !== u.pathname)) out.push('MIGRATION_DATABASE_URL: must name the same host and database as DATABASE_URL');
     }
   }
   const pem = env.PG_CA_CERT ?? '';

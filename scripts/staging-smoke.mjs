@@ -3,6 +3,7 @@
 // Requires an empty PostgreSQL database: STAGING_SMOKE_DATABASE_URL=postgres://… node scripts/staging-smoke.mjs
 // Checks: config guards, migrations, admin bootstrap → invitation → IdP sign-in (with MFA) → Tropos
 // session, dev sign-in refused, synthetic data absent, Operations prototypes/dev routes hidden.
+import { ensureRuntimeLogin } from './db-runtime-login.mjs';
 import { createServer } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -46,6 +47,8 @@ try {
   check(refused, 'staging refuses AUTH_MODE=dev');
 
   execFileSync('npm', ['run', 'db:migrate', '-w', '@tropos/core-api'], { cwd: root, env, stdio: 'pipe' });
+  // C.9V VG-04: migrations ran as the owner (STAGING_SMOKE_DATABASE_URL); everything else runs as the runtime login.
+  env.DATABASE_URL = await ensureRuntimeLogin(DB, 'tropos_runtime', `staging-smoke-${randomBytes(9).toString('hex')}`);
   const boot = execFileSync('npm', ['run', 'db:bootstrap-admin', '-w', '@tropos/core-api', '--', 'smoke.admin@example.invalid'], { cwd: root, env, stdio: 'pipe' }).toString();
   const invite = /Single-use token[^:]*: (\S+)/.exec(boot)?.[1];
   check(!!invite, 'bootstrap-admin issued a single-use platform_admin invitation');

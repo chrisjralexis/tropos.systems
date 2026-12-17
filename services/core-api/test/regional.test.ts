@@ -56,11 +56,11 @@ describe('migration integrity', () => {
     const path = await import('node:path');
     const dir = mkdtempSync(path.join(tmpdir(), 'tropos-mig-'));
     writeFileSync(path.join(dir, '9001_probe.sql'), 'CREATE TABLE IF NOT EXISTS zz_probe (id int);');
-    expect(await migrate(h.deps.db, dir, { onDrift: 'error' })).toEqual(['9001_probe.sql']);
-    expect(await migrate(h.deps.db, dir, { onDrift: 'error' })).toEqual([]);
+    expect(await migrate(await h.owner(), dir, { onDrift: 'error' })).toEqual(['9001_probe.sql']);
+    expect(await migrate(await h.owner(), dir, { onDrift: 'error' })).toEqual([]);
     writeFileSync(path.join(dir, '9001_probe.sql'), 'CREATE TABLE IF NOT EXISTS zz_probe (id int, x int);');
     await expect(migrate(h.deps.db, dir, { onDrift: 'error' })).rejects.toBeInstanceOf(MigrationDriftError);
-    await h.deps.db.sys((q) => q.query(`DELETE FROM schema_migrations WHERE name='9001_probe.sql'`));
+    await (await h.owner()).sys((q) => q.query(`DELETE FROM schema_migrations WHERE name='9001_probe.sql'`));
   });
   it('GD baseline configuration history survives the dev reseed', async () => {
     const r = await h.req('GET', '/v1/platform/territories/GD/history', { as: U.admin });

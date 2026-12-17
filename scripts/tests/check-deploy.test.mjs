@@ -46,7 +46,8 @@ test('routing the API directly with two trusted hops fails (spoofable X-Forwarde
 
 test('managed database URL: administrator role, local host or no TLS fail; messages never include values', () => {
   const secret = 'q'.repeat(40);
-  const ok = { DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, OIDC_ISSUER: 'https://idp.example.invalid/', PG_CA_CERT: PEM };
+  const ok = { DATABASE_URL: `postgres://tropos_runtime:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`,
+    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, OIDC_ISSUER: 'https://idp.example.invalid/', PG_CA_CERT: PEM };
   assert.deepEqual(checkEnv(ok), []);
   const bad = checkEnv({ ...ok, DATABASE_URL: `postgres://postgres:${secret}@localhost:5432/tropos`, SESSION_SECRET: 'short', MAIL_PROVIDER: 'log', CROSS_PRODUCT_REPORTING: 'on', AI_PROVIDER: 'openai' });
   const p = bad.join('\n');
@@ -54,11 +55,25 @@ test('managed database URL: administrator role, local host or no TLS fail; messa
   assert.ok(!p.includes(secret));
 });
 
+test('C.9V VG-04: the API and the migrate job use different logins on the same database', () => {
+  const secret = 'q'.repeat(40);
+  const url = (user, host = 'pg.provider.example.invalid', db = 'tropos', q = 'sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt') => `postgres://${user}:${secret}@${host}:5432/${db}?${q}`;
+  const base = { DATABASE_URL: url('tropos_runtime'), SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, OIDC_ISSUER: 'https://idp.example.invalid/', PG_CA_CERT: PEM };
+  assert.match(checkEnv(base).join('\n'), /MIGRATION_DATABASE_URL: missing/);
+  assert.match(checkEnv({ ...base, DATABASE_URL: url('tropos_owner'), MIGRATION_DATABASE_URL: url('tropos_owner') }).join('\n'), /same login as MIGRATION_DATABASE_URL/);
+  assert.match(checkEnv({ ...base, MIGRATION_DATABASE_URL: url('tropos_owner', 'other.example.invalid') }).join('\n'), /same host and database/);
+  assert.match(checkEnv({ ...base, MIGRATION_DATABASE_URL: url('tropos_owner', undefined, undefined, 'sslmode=require') }).join('\n'), /MIGRATION_DATABASE_URL: must set sslmode=verify-full/);
+  assert.match(checkEnv({ ...base, MIGRATION_DATABASE_URL: url('postgres') }).join('\n'), /MIGRATION_DATABASE_URL: connects as an administrator/);
+  assert.deepEqual(checkEnv({ ...base, MIGRATION_DATABASE_URL: url('tropos_owner') }), []);
+  assert.ok(!checkEnv({ ...base, DATABASE_URL: url('tropos_owner'), MIGRATION_DATABASE_URL: url('tropos_owner') }).join('').includes(secret));
+});
+
 test('the env template parses and only its placeholders are reported', () => {
   const env = parseEnv(readFileSync('deploy/staging.env.example', 'utf8'));
   assert.equal(env.TRUSTED_PROXY_HOPS, '2');
   const p = checkEnv(env).join('\n');
   assert.match(p, /DATABASE_URL: missing/); // a placeholder, not a value
+  assert.match(p, /MIGRATION_DATABASE_URL: missing/);
   assert.doesNotMatch(p, /MAIL_PROVIDER|CROSS_PRODUCT/);
 });
 
@@ -153,7 +168,8 @@ test('resolved (C.9.1): database TLS must be verify-full; require, verify-ca and
 
 test('env file (C.9.1): a mutable image tag and unsafe overrides are refused; values never printed', () => {
   const secret = 'q'.repeat(40);
-  const ok = { DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, PG_CA_CERT: PEM };
+  const ok = { DATABASE_URL: `postgres://tropos_runtime:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`,
+    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, PG_CA_CERT: PEM };
   assert.deepEqual(checkEnv({ ...ok, TROPOS_IMAGE: IMG }), []);
   const p = checkEnv({ ...ok, TROPOS_IMAGE: 'ghcr.io/example/tropos:v1.0.0-rc.1', UPLOAD_SCANNER: 'none', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report',
     DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=require` }).join('\n');

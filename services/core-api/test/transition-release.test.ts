@@ -40,7 +40,7 @@ describe('release manifests: the database guarantees one valid manifest per new 
 
   it('a manifest cannot be forged later for a release published without one; such a release is labelled legacy', async () => {
     // Simulate an upgraded database: a release published before manifests existed (owner path, triggers paused).
-    await h.deps.db.sys(async (q) => {
+    await (await h.owner()).sys(async (q) => {
       for (const t of ['transition_releases', 'transition_legacy_releases']) await q.query(`ALTER TABLE ${t} DISABLE TRIGGER USER`);
       await q.query(`DELETE FROM transition_releases WHERE dataset_id='tds_gd_proj_2025'`);
       await q.query(`INSERT INTO transition_legacy_releases (dataset_id, reason) VALUES ('tds_gd_proj_2025', 'published before release manifests (test)')`);

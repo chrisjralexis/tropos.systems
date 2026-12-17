@@ -2,9 +2,12 @@
 // Production-profile start-up smoke test: boots the real API process with TROPOS_ENV=production and
 // DEPLOYMENT_PROFILE=energy_production (simulation off, OIDC, Postgres safeguards) and checks that it starts,
 // reports its capabilities, serves Energy and refuses charging and payments. No external service is contacted.
-//   node scripts/profile-smoke.mjs <postgres-url-of-a-disposable-database>
+//   node scripts/profile-smoke.mjs <postgres-url-of-a-disposable-database>   (the schema OWNER: it runs the migrations; the
+//   API then starts as a separate runtime login created here, because production refuses to serve as the owner — C.9V)
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { ensureRuntimeLogin } from './db-runtime-login.mjs';
 
 const db = process.argv[2];
 if (!db) { console.error('usage: profile-smoke.mjs <postgres-url>'); process.exit(2); }
@@ -21,9 +24,14 @@ await new Promise((res, rej) => spawn('npm', ['run', 'build', '-w', '@tropos/cor
 const prebuilt = existsSync('services/core-api/dist/server.mjs');
 const run = (args) => new Promise((res, rej) => { const p = spawn(args[0], args.slice(1), { cwd: 'services/core-api', env, stdio: 'inherit' }); p.on('exit', (c) => (c === 0 ? res() : rej(new Error(`${args.join(' ')} exited ${c}`)))); });
 await run(prebuilt ? ['node', 'dist/cli.mjs', 'migrate'] : ['npx', 'tsx', 'src/db/cli.ts', 'migrate']);
+// C.9V VG-04: first prove production refuses the owner login, then start as the runtime login.
+const asOwner = await new Promise((res) => { const p = spawn(prebuilt ? 'node' : 'npx', prebuilt ? ['dist/server.mjs'] : ['tsx', 'src/server.ts'], { cwd: 'services/core-api', env: { ...env, PORT: String(port + 1) }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let err = ''; p.stderr.on('data', (d) => { err += d; }); const t = setTimeout(() => { p.kill(); res({ code: null, err }); }, 30_000); p.on('exit', (code) => { clearTimeout(t); res({ code, err }); }); });
+env.DATABASE_URL = await ensureRuntimeLogin(db, 'tropos_runtime', `profile-smoke-${randomBytes(9).toString('hex')}`);
 const srv = spawn(prebuilt ? 'node' : 'npx', prebuilt ? ['dist/server.mjs'] : ['tsx', 'src/server.ts'], { cwd: 'services/core-api', env, stdio: ['ignore', 'pipe', 'inherit'] });
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); if (!ok) failed++; };
+check('production refuses to serve as the schema owner (C.9V VG-04)', asOwner.code !== null && asOwner.code !== 0 && /not separated from the schema owner/.test(asOwner.err), `exit ${asOwner.code}`);
 try {
   const base = `http://127.0.0.1:${port}`;
   let ready = null;

@@ -10,6 +10,7 @@
 //  • public URL: GET /healthz and /readyz, TLS certificate expiry, HSTS header.
 // It never prints secrets. Exit code 1 if any required check fails.
 import { randomUUID } from 'node:crypto';
+import { inspectRuntimeIdentity } from '../db/identity';
 import { connect as tlsConnect } from 'node:tls';
 import { readdir } from 'node:fs/promises';
 import type { Config } from '../config';
@@ -57,6 +58,10 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
       add('database', 'server', Number(role.v.split('.')[0]) >= 16 ? 'pass' : 'fail', `PostgreSQL ${role.v}`);
       add('database', 'application role', role.superuser || role.bypass ? 'fail' : 'pass',
         role.superuser || role.bypass ? `role ${role.u} is superuser or BYPASSRLS: row-level security would not apply` : `role ${role.u}: not superuser, no BYPASSRLS`);
+      // C.9V VG-04: the runtime login must not be the schema owner (src/db/identity.ts).
+      const id = await inspectRuntimeIdentity(d.db);
+      if (id) add('database', 'runtime identity separated from owner', id.problems.length ? (strict ? 'fail' : 'warn') : 'pass',
+        id.problems.length ? `login ${id.login}: ${id.problems.join('; ')}` : `login ${id.login}: owns nothing, cannot create objects, member of tropos_system and tropos_app, not a custodian`);
       const ssl = (await d.db.query<{ ssl: boolean | null }>(`SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`)).rows[0]?.ssl;
       add('database', 'TLS to database', ssl ? 'pass' : strict ? 'fail' : 'warn', ssl ? 'connection encrypted' : 'connection NOT encrypted (use sslmode=require)');
     }

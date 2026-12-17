@@ -1,18 +1,23 @@
--- Managed PostgreSQL 16 set-up for Tropos (C.8.4). Run ONCE as the provider's administrator role, in psql:
---   psql "<admin connection URL>" -v owner_password="<from the secret store>" -f deploy/managed-db-setup.sql
--- Never commit the password. The Tropos API connects as tropos_owner; migrations then create the request role
--- tropos_app (0005) and the row-level-security policies. Verify afterwards with the queries at the end.
+-- Managed PostgreSQL 16 set-up for Tropos (C.8.4; runtime identity C.9V VG-04). Run ONCE as the provider's administrator
+-- role, in psql:
+--   psql "<admin connection URL>" -v owner_password="<from the secret store>" -v runtime_password="<from the secret store>" \
+--        -f deploy/managed-db-setup.sql
+-- Never commit a password. Two logins, two URLs in the secret store:
+--   tropos_owner    owns the schema. Used ONLY by the migrate job (MIGRATION_DATABASE_URL).
+--   tropos_runtime  the API and worker (DATABASE_URL). Owns nothing; cannot create or alter objects, bypass row-level
+--                   security, create roles or dispose of evidence. Block E. Production refuses to start as the owner.
+-- Migrations create the NOLOGIN roles tropos_app (requests, 0005), tropos_evidence_custodian (0066) and tropos_system
+-- (system paths, 0068) unless they already exist (block B creates them here on providers without CREATEROLE).
 --
--- Why a separate owner: superusers and roles with BYPASSRLS ignore row-level security. tropos_owner must be
--- NOSUPERUSER NOBYPASSRLS. It needs CREATEROLE only to create tropos_app on first migration; if the provider does
--- not allow CREATEROLE for customer roles, create tropos_app here instead (block B) and drop CREATEROLE.
+-- Why non-superusers: superusers and roles with BYPASSRLS ignore row-level security. Neither login may have either.
 
 -- A. Owner role and database
 CREATE ROLE tropos_owner LOGIN PASSWORD :'owner_password' NOSUPERUSER NOBYPASSRLS CREATEROLE;
 CREATE DATABASE tropos OWNER tropos_owner;
 
--- B. Only if CREATEROLE is not permitted: pre-create the request role and let the owner switch to it.
+-- B. Only if CREATEROLE is not permitted: pre-create the NOLOGIN roles and let the owner switch to the request role.
 -- CREATE ROLE tropos_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
+-- CREATE ROLE tropos_system NOLOGIN NOSUPERUSER NOBYPASSRLS;           -- (C.9V) system paths of the runtime login
 -- GRANT tropos_app TO tropos_owner;
 -- ALTER ROLE tropos_owner NOCREATEROLE;
 -- (C.9R) also pre-create the evidence custodian role used by migration 0066:
@@ -27,12 +32,23 @@ CREATE DATABASE tropos OWNER tropos_owner;
 -- Then, connected as that login:  SELECT tropos_dispose_evidence('<document id>', '<organisation id>',
 --   '<authorisation reference>', '<reason, 10+ characters>', '<requested by>', '<approved by>');
 
+-- E. (C.9V VG-04) Runtime login for the API and worker. Run after block A (and B where used). If the roles do not exist
+--    yet because the owner will create them in migrations, run the two GRANT lines again AFTER the first migrate job.
+CREATE ROLE tropos_runtime LOGIN PASSWORD :'runtime_password' NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB;
+-- GRANT tropos_system TO tropos_runtime;                       -- inherited: table access for the system paths
+-- GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE;       -- SET ROLE only (PostgreSQL 16 syntax)
+-- Never: GRANT tropos_owner / tropos_evidence_custodian TO tropos_runtime.
+-- Check from the API host:  node services/core-api/dist/cli.mjs verify   → "runtime identity separated from owner: PASS"
+ALTER ROLE tropos_runtime CONNECTION LIMIT 40;
+ALTER ROLE tropos_runtime SET statement_timeout = '30s';
+ALTER ROLE tropos_runtime SET idle_in_transaction_session_timeout = '60s';
+
 -- C. Connection hygiene (adjust to the plan's connection limit: API replicas × DB_POOL_MAX + worker + migrations + 5)
 ALTER ROLE tropos_owner CONNECTION LIMIT 60;
 ALTER ROLE tropos_owner SET statement_timeout = '30s';
 ALTER ROLE tropos_owner SET idle_in_transaction_session_timeout = '60s';
 
 -- D. Verification (expect: f, f for owner; f, f for app; and the DATABASE_URL must use ?sslmode=require or verify-full)
--- SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname IN ('tropos_owner', 'tropos_app');
+-- SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname IN ('tropos_owner', 'tropos_runtime', 'tropos_app', 'tropos_system');
 -- After migrations, as tropos_owner:  SELECT count(*) FROM pg_policies;   -- > 0
 --                                     SELECT relname FROM pg_class WHERE relrowsecurity AND relkind = 'r' LIMIT 5;

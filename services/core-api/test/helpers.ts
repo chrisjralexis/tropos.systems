@@ -3,6 +3,7 @@ import { createChargingService } from '../src/services/charging';
 import { buildDeps } from '../src/server';
 import { migrate } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
+import { openDb, type Db } from '../src/db/db';
 import type { Deps } from '../src/modules/common';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,10 +15,22 @@ export async function harness(env: Record<string, string> = {}) {
   let now = new Date(T0);
   // TEST_DATABASE_URL runs the suite against real PostgreSQL (CI); otherwise embedded PGlite.
   const pgUrl = process.env.TEST_DATABASE_URL;
-  const deps: Deps = await buildDeps({ TROPOS_ENV: 'test', AUTH_MODE: 'dev', SIMULATION: 'on', RATE_LIMIT_PER_MIN: '10000', RATE_LIMIT_PER_USER_PER_MIN: '100000', OBJECT_STORAGE_DIR: mkdtempSync(path.join(tmpdir(), 'tropos-objects-')), ...(pgUrl ? { DATABASE_URL: pgUrl } : {}), ...env } as NodeJS.ProcessEnv, { now: () => new Date(now) });
-  if (pgUrl) await deps.db.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
-  await migrate(deps.db);
-  await seed(deps.db, { now: T0, energyDays: 35 });
+  // C.9V VG-04: on PostgreSQL the schema owner (TEST_DATABASE_URL) migrates and seeds, then the application runs as a
+  // separate runtime login that owns nothing — exactly as in staging and production.
+  if (pgUrl) {
+    const owner = await openDb({ DATABASE_URL: pgUrl });
+    try {
+      await owner.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+      await migrate(owner);
+      await seed(owner, { now: T0, energyDays: 35 });
+      await ensureTestRuntimeLogin(owner);
+    } finally { await owner.close(); }
+  }
+  const deps: Deps = await buildDeps({ TROPOS_ENV: 'test', AUTH_MODE: 'dev', SIMULATION: 'on', RATE_LIMIT_PER_MIN: '10000', RATE_LIMIT_PER_USER_PER_MIN: '100000', OBJECT_STORAGE_DIR: mkdtempSync(path.join(tmpdir(), 'tropos-objects-')), ...(pgUrl ? { DATABASE_URL: runtimeTestUrl(pgUrl) } : {}), ...env } as NodeJS.ProcessEnv, { now: () => new Date(now) });
+  if (!pgUrl) {
+    await migrate(deps.db);
+    await seed(deps.db, { now: T0, energyDays: 35 });
+  }
   const svc = createChargingService(deps);
   const app = createApp(deps, svc);
   const tokens = new Map<string, string>();
@@ -45,9 +58,30 @@ export async function harness(env: Record<string, string> = {}) {
       return { status: r.status, json, headers: r.headers };
     },
     forget(email: string) { tokens.delete(email); },
-    close: () => deps.db.close(),
+    /** The schema owner's connection, for test set-up that needs DDL or roles (PGlite: the single connection). */
+    async owner(): Promise<Db> {
+      if (!pgUrl) return deps.db;
+      ownerDb ??= await openDb({ DATABASE_URL: pgUrl });
+      return ownerDb;
+    },
+    close: async () => { await deps.db.close(); await ownerDb?.close(); },
   };
+  let ownerDb: Db | undefined;
   return api;
+}
+
+/** C.9V VG-04: the synthetic runtime login used by the PostgreSQL test suite (never a real credential). */
+export const TEST_RUNTIME_LOGIN = 'tropos_test_runtime';
+export function runtimeTestUrl(ownerUrl: string) {
+  const u = new URL(ownerUrl); u.username = TEST_RUNTIME_LOGIN; u.password = 'synthetic-runtime-test-only';
+  return u.toString();
+}
+/** Create the runtime login as an administrator would (deploy/managed-db-setup.sql block E). Idempotent. */
+export async function ensureTestRuntimeLogin(owner: Db) {
+  await owner.exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${TEST_RUNTIME_LOGIN}') THEN
+    CREATE ROLE ${TEST_RUNTIME_LOGIN} LOGIN PASSWORD 'synthetic-runtime-test-only' NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB; END IF; END $$;`);
+  await owner.exec(`GRANT tropos_system TO ${TEST_RUNTIME_LOGIN}`);
+  await owner.exec(`GRANT tropos_app TO ${TEST_RUNTIME_LOGIN} WITH INHERIT FALSE`);
 }
 
 export const U = {
@@ -74,7 +108,7 @@ export const U = {
 export async function secondInstance(h: Awaited<ReturnType<typeof harness>>) {
   const pgUrl = process.env.TEST_DATABASE_URL;
   if (!pgUrl) throw new Error('secondInstance needs TEST_DATABASE_URL');
-  const deps: Deps = await buildDeps({ TROPOS_ENV: 'test', AUTH_MODE: 'dev', SIMULATION: 'on', RATE_LIMIT_PER_MIN: '10000', RATE_LIMIT_PER_USER_PER_MIN: '100000', OBJECT_STORAGE_DIR: mkdtempSync(path.join(tmpdir(), 'tropos-objects-')), DATABASE_URL: pgUrl } as NodeJS.ProcessEnv, { now: () => h.deps.now() });
+  const deps: Deps = await buildDeps({ TROPOS_ENV: 'test', AUTH_MODE: 'dev', SIMULATION: 'on', RATE_LIMIT_PER_MIN: '10000', RATE_LIMIT_PER_USER_PER_MIN: '100000', OBJECT_STORAGE_DIR: mkdtempSync(path.join(tmpdir(), 'tropos-objects-')), DATABASE_URL: runtimeTestUrl(pgUrl) } as NodeJS.ProcessEnv, { now: () => h.deps.now() });
   const svc = createChargingService(deps);
   const app = createApp(deps, svc);
   return {
@@ -142,8 +176,8 @@ export async function disposeEvidenceAsCustodian(h: Awaited<ReturnType<typeof ha
   const sql = 'SELECT tropos_dispose_evidence($1::text,$2::text,$3::text,$4::text,$5::text,$6::text) AS id';
   const pgUrl = process.env.TEST_DATABASE_URL;
   if (!pgUrl) return h.deps.db.sys(async (q) => (await q.query<{ id: string }>(sql, args)).rows[0]!.id);
-  await h.deps.db.exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tropos_test_custodian') THEN CREATE ROLE tropos_test_custodian LOGIN PASSWORD 'synthetic-test-only'; END IF; END $$;`);
-  await h.deps.db.exec('GRANT tropos_evidence_custodian TO tropos_test_custodian');
+  await (await h.owner()).exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tropos_test_custodian') THEN CREATE ROLE tropos_test_custodian LOGIN PASSWORD 'synthetic-test-only'; END IF; END $$;`);
+  await (await h.owner()).exec('GRANT tropos_evidence_custodian TO tropos_test_custodian');
   const pg = await import('pg');
   const u = new URL(pgUrl); u.username = 'tropos_test_custodian'; u.password = 'synthetic-test-only';
   const c = new pg.default.Client({ connectionString: u.toString() });

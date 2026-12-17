@@ -9,6 +9,8 @@ import { harness, U } from './helpers';
 
 let h: Awaited<ReturnType<typeof harness>>;
 const sys = <T = any>(sql: string, args: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
+// C.9V VG-04: owner-level steps (simulated upgrades, tampering) use the schema owner's connection, not the runtime login.
+const osys = async <T = any>(sql: string, args: unknown[] = []) => (await h.owner()).sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
 const put = (key: string) => h.deps.objects.put(key, new TextEncoder().encode('x'), 'text/plain');
 const age = async (key: string, hours: number) => {
   const dir = h.deps.cfg.OBJECT_STORAGE_DIR;
@@ -106,9 +108,9 @@ describe('object storage orphan reconciliation (C.9.5, C.9.6 §15.5)', () => {
     const ex = (await rv(r.reviewId, 'execute', U.admin2, { confirm: 'delete-orphans' })).json;
     expect(ex.result.find((o: any) => o.key === 'ten_c95/doc_vanishes').outcome).toBe('already_absent');
     const old = (await dry(U.admin)).json;
-    await sys(`ALTER TABLE storage_orphan_reviews DISABLE TRIGGER storage_orphan_reviews_guard`);
-    await sys(`UPDATE storage_orphan_reviews SET expires_at = $2 WHERE id=$1`, [old.reviewId, new Date(h.deps.now().getTime() - 3_600_000).toISOString()]);
-    await sys(`ALTER TABLE storage_orphan_reviews ENABLE TRIGGER storage_orphan_reviews_guard`);
+    await osys(`ALTER TABLE storage_orphan_reviews DISABLE TRIGGER storage_orphan_reviews_guard`);
+    await osys(`UPDATE storage_orphan_reviews SET expires_at = $2 WHERE id=$1`, [old.reviewId, new Date(h.deps.now().getTime() - 3_600_000).toISOString()]);
+    await osys(`ALTER TABLE storage_orphan_reviews ENABLE TRIGGER storage_orphan_reviews_guard`);
     expect((await rv(old.reviewId, 'approve', U.admin2)).status).toBe(409);
     expect((await h.req('GET', `/v1/admin/storage/orphan-reviews/${old.reviewId}`, { as: U.admin })).json.status).toBe('expired');
   });

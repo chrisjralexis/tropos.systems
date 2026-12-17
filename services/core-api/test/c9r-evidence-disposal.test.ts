@@ -10,6 +10,8 @@ beforeAll(async () => { h = await harness(); });
 afterAll(async () => { await h.close(); });
 
 const sys = <T = any>(text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows as T[]);
+// C.9V VG-04: owner-level steps (simulated upgrades, tampering) use the schema owner's connection, not the runtime login.
+const osys = async <T = any>(sql: string, args: unknown[] = []) => (await h.owner()).sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
 /** As the API writes: application role tropos_app, row-level security on. */
 const asApp = <T>(fn: (q: { query: (t: string, p?: unknown[]) => Promise<any> }) => Promise<T>, tenant = 'ten_harbour') =>
   h.deps.db.tx({ tenantIds: [tenant], userId: 'usr_energymgr' }, fn as never);
@@ -49,7 +51,9 @@ describe('RC-01 · only a custodian disposal, with authority recorded', () => {
 
   it.runIf(!!process.env.TEST_DATABASE_URL)('the application login itself (system path) is refused: it is not a custodian', async () => {
     const id = await retainedEvidence();
-    await expect(sys(`SELECT tropos_dispose_evidence($1,'ten_harbour','REF-1','SYNTHETIC reason long enough','Requester','Approver')`, [id])).rejects.toThrow(/tropos_evidence_custodian/);
+    // C.9V VG-04: the runtime login may not even execute the function; the schema owner may, and is refused inside it.
+    await expect(sys(`SELECT tropos_dispose_evidence($1,'ten_harbour','REF-1','SYNTHETIC reason long enough','Requester','Approver')`, [id])).rejects.toThrow(/permission denied for function tropos_dispose_evidence/);
+    await expect(osys(`SELECT tropos_dispose_evidence($1,'ten_harbour','REF-1','SYNTHETIC reason long enough','Requester','Approver')`, [id])).rejects.toThrow(/tropos_evidence_custodian/);
   });
 
   it('a custodian disposal needs a reference, a reason and two different people, stays within its organisation, and is permanent', async () => {
@@ -69,8 +73,9 @@ describe('RC-01 · only a custodian disposal, with authority recorded', () => {
     if (process.env.TEST_DATABASE_URL) expect(a.executed_by_login).toBe('tropos_test_custodian');
     const [log] = await sys('SELECT authorisation_id, actor FROM evidence_disposals WHERE document_id=$1', [id]);
     expect(String(log.authorisation_id)).toBe(String(auth));
-    await expect(sys('UPDATE evidence_disposal_authorisations SET reason=$2 WHERE id=$1', [auth, 'SYNTHETIC rewritten reason'])).rejects.toThrow(/permanent/);
-    await expect(sys('DELETE FROM evidence_disposal_authorisations WHERE id=$1', [auth])).rejects.toThrow(/permanent/);
+    await expect(osys('UPDATE evidence_disposal_authorisations SET reason=$2 WHERE id=$1', [auth, 'SYNTHETIC rewritten reason'])).rejects.toThrow(/permanent/);
+    await expect(osys('DELETE FROM evidence_disposal_authorisations WHERE id=$1', [auth])).rejects.toThrow(/permanent/);
+    await expect(sys('DELETE FROM evidence_disposal_authorisations WHERE id=$1', [auth])).rejects.toThrow(/permanent|permission denied/);
     // Bytes, identity and classification still cannot change, and hard deletion stays refused, after the disposal.
     await expect(sys(`UPDATE documents SET sha256=$2 WHERE id=$1`, [id, 'e'.repeat(64)])).rejects.toThrow(/retained/);
     await expect(sys(`DELETE FROM documents WHERE id=$1`, [id])).rejects.toThrow(/retained/);

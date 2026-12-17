@@ -11,6 +11,8 @@ import { harness, U } from './helpers';
 
 let h: Awaited<ReturnType<typeof harness>>;
 const sys = <T = any>(sql: string, args: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
+// C.9V VG-04: owner-level steps (simulated upgrades, tampering) use the schema owner's connection, not the runtime login.
+const osys = async <T = any>(sql: string, args: unknown[] = []) => (await h.owner()).sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
 const enc = (s: string) => new TextEncoder().encode(s);
 const local = () => h.deps.objects.kind === 'local';
 const at = async (key: string, t: Date) => utimes(path.join(h.deps.cfg.OBJECT_STORAGE_DIR, key), t, t);
@@ -98,9 +100,9 @@ describe('C961-05: object identity and conditional deletion', () => {
     await h.deps.objects.put('ten_c961/doc_legacy_review', enc('legacy'), 'text/plain'); await at('ten_c961/doc_legacy_review', old());
     const r = (await dry()).json;
     const stripped = r.candidates.map(({ etag: _e, size: _s, ...rest }: any) => rest);
-    await sys(`ALTER TABLE storage_orphan_reviews DISABLE TRIGGER storage_orphan_reviews_guard`);
-    await sys(`UPDATE storage_orphan_reviews SET candidates=$2 WHERE id=$1`, [r.reviewId, JSON.stringify(stripped)]);
-    await sys(`ALTER TABLE storage_orphan_reviews ENABLE TRIGGER storage_orphan_reviews_guard`);
+    await osys(`ALTER TABLE storage_orphan_reviews DISABLE TRIGGER storage_orphan_reviews_guard`);
+    await osys(`UPDATE storage_orphan_reviews SET candidates=$2 WHERE id=$1`, [r.reviewId, JSON.stringify(stripped)]);
+    await osys(`ALTER TABLE storage_orphan_reviews ENABLE TRIGGER storage_orphan_reviews_guard`);
     await rv(r.reviewId, 'approve', U.admin2);
     const ex = (await rv(r.reviewId, 'execute', U.admin2, { confirm: 'delete-orphans' })).json;
     expect(ex.result.every((o: any) => o.outcome === 'kept' && /predates/.test(o.reason))).toBe(true);

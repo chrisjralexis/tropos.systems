@@ -66,7 +66,7 @@ describe('C.9.6.3 · populated upgrade from the C.9.6.1 schema (0063) through 00
     expect(after).toEqual(before);
     expect((await db.sys((q) => q.query(`SELECT revision_id, variant FROM report_acknowledgements WHERE id='rack_c963_old'`))).rows[0]).toEqual({ revision_id: null, variant: null });
     const [v] = (await db.sys((q) => q.query<{ name: string }>(`SELECT name FROM schema_migrations ORDER BY name DESC LIMIT 1`))).rows;
-    expect(v!.name).toMatch(/^0067_/); // C.9R: the upgrade continues through 0066 (disposal authority) and 0067 (report notices)
+    expect(v!.name).toMatch(/^0068_/); // C.9R: the upgrade continues through 0066 (disposal authority) and 0067 (report notices)
   });
 
   it('after the upgrade, evidence is retained, the old acknowledgement is permanent, and new writes follow the new rules', async () => {

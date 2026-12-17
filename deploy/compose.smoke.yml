@@ -15,10 +15,11 @@ services:
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4210/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, retries: 20 }
   migrate:
     depends_on: { db: { condition: service_healthy }, idp: { condition: service_healthy } }
-    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }
+    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }   # the owner: migrations only
+  # C.9V VG-04: the API and worker run as the separate runtime login created by deploy/db-init.sh (owns nothing).
   api:
-    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }
   api-b:
-    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }
   worker:
-    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }

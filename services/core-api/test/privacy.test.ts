@@ -70,8 +70,13 @@ describe('erasure', () => {
   });
   it('financial and audit rows cannot be deleted, even by the database owner', async () => {
     await expect(h.deps.db.sys((q) => q.query(`DELETE FROM payments WHERE id=(SELECT id FROM payments LIMIT 1)`))).rejects.toThrow(/not permitted/);
-    await expect(h.deps.db.sys((q) => q.query(`DELETE FROM audit_events WHERE id=(SELECT id FROM audit_events LIMIT 1)`))).rejects.toThrow(/not permitted/);
-    await expect(h.deps.db.sys((q) => q.query(`DELETE FROM ledger_entries WHERE true`))).rejects.toThrow(/not permitted/);
+    const owner = await h.owner();
+    await expect(owner.sys((q) => q.query(`DELETE FROM payments WHERE id=(SELECT id FROM payments LIMIT 1)`))).rejects.toThrow(/not permitted/);
+    await expect(owner.sys((q) => q.query(`DELETE FROM audit_events WHERE id=(SELECT id FROM audit_events LIMIT 1)`))).rejects.toThrow(/not permitted/);
+    await expect(owner.sys((q) => q.query(`DELETE FROM ledger_entries WHERE true`))).rejects.toThrow(/not permitted/);
+    // C.9V VG-04: the runtime login has no DELETE privilege on these at all (PostgreSQL); PGlite is single-user.
+    await expect(h.deps.db.sys((q) => q.query(`DELETE FROM audit_events WHERE id=(SELECT id FROM audit_events LIMIT 1)`))).rejects.toThrow(/not permitted|permission denied/);
+    await expect(h.deps.db.sys((q) => q.query(`DELETE FROM ledger_entries WHERE true`))).rejects.toThrow(/not permitted|permission denied/);
   });
 });
 

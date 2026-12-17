@@ -25,6 +25,8 @@ afterAll(async () => { await h.close(); });
 const SITE = 'esite_harbour_cold';
 const sha = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 const sys = <T = any>(text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows as T[]);
+// C.9V VG-04: owner-level steps (simulated upgrades, tampering) use the schema owner's connection, not the runtime login.
+const osys = async <T = any>(sql: string, args: unknown[] = []) => (await h.owner()).sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
 /** A write as the application role (tropos_app, row-level security), as the API makes it. */
 const app = (text: string, params: unknown[] = [], tenant = 'ten_harbour') => h.deps.db.tx({ tenantIds: [tenant], userId: 'usr_energymgr' }, (q) => q.query(text, params));
 const post = (path: string, as: string, body: object = {}) => h.req('POST', path, { as, body });
@@ -296,6 +298,7 @@ describe('C1 · evidence relied on by commissioning keeps its bytes and classifi
     await disposeEvidenceAsCustodian(h, { documentId: id, tenantId: 'ten_harbour', reason: 'SYNTHETIC: retention period ended under the approved policy' });
     const [log] = await sys('SELECT reason, held_by FROM evidence_disposals WHERE document_id=$1', [id]);
     expect(log.reason).toMatch(/retention period ended/);
-    await expect(sys('DELETE FROM evidence_disposals WHERE document_id=$1', [id])).rejects.toThrow(/permanent/);
+    await expect(osys('DELETE FROM evidence_disposals WHERE document_id=$1', [id])).rejects.toThrow(/permanent/); // even the owner
+    await expect(sys('DELETE FROM evidence_disposals WHERE document_id=$1', [id])).rejects.toThrow(/permanent|permission denied/); // runtime: no privilege at all on PostgreSQL
   });
 });

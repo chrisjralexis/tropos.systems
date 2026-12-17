@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config';
 import { openDb } from './db/db';
 import { migrate } from './db/migrate';
+import { enforceRuntimeIdentity } from './db/identity';
 import { seed } from './db/seed';
 import { lockSyntheticAccounts } from './db/bootstrap';
 import { profileOf } from './config';
@@ -63,6 +64,9 @@ export async function buildDeps(env: NodeJS.ProcessEnv = process.env, overrides:
 
 async function main() {
   const deps = await buildDeps();
+  // C.9V VG-04: staging and production refuse to serve as the schema owner (src/db/identity.ts).
+  const identity = await enforceRuntimeIdentity(deps.db, profileOf(deps.cfg));
+  if (identity?.problems.length) deps.log.warn('runtime database login is not separated from the schema owner', { login: identity.login, problems: identity.problems });
   // Migrations: the dedicated migrate job in staging/production (compose `migrate` service); on start in the demo.
   if ((deps.cfg.MIGRATE_ON_START ?? (profileOf(deps.cfg) === 'demo' ? 'on' : 'off')) === 'on') {
     const applied = await migrate(deps.db);

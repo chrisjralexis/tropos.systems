@@ -12,8 +12,8 @@ x-rehearsal-env: &rehearsal-env
 services:
   db:
     image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}   # C.9.4.10: disposable rehearsal database only (Alpine: 26 HIGH/CRITICAL, all fixable, vs 104 for postgres:16); never a deployment component
-    # The superuser stays separate; the app connects as tropos_owner (NOSUPERUSER, so RLS applies).
-    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?set in the secret store}", TROPOS_DB_PASSWORD: "${POSTGRES_PASSWORD:?set in the secret store}" }
+    # The superuser stays separate; migrations run as tropos_owner and the API as tropos_runtime (C.9V VG-04; db-init.sh).
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?set in the secret store}", TROPOS_DB_PASSWORD: "${POSTGRES_PASSWORD:?set in the secret store}", TROPOS_RUNTIME_PASSWORD: "${POSTGRES_RUNTIME_PASSWORD:?set in the secret store}" }
     volumes: [pgdata:/var/lib/postgresql/data, ./db-init.sh:/docker-entrypoint-initdb.d/10-tropos.sh:ro]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d tropos"], interval: 5s, retries: 30 }
     networks: [backend]
