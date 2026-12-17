@@ -15,7 +15,11 @@ const live = !!HOST;
 
 const EICAR = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'].join('');
 const PDF = new Uint8Array(Buffer.from(`%PDF-1.4 clean C9R rehearsal document ${Date.now()}`));
-const EICAR_PDF = new Uint8Array(Buffer.from(`%PDF-1.4 ${EICAR}`));
+// The EICAR standard requires the test string at the START of the file (C.9R finding: real ClamAV correctly ignores it
+// after a "%PDF-1.4 " prefix, which the fake clamd in scanner.test.ts did not model). Uploaded as a CSV, as the
+// deployment rehearsal does.
+const EICAR_FILE = new Uint8Array(Buffer.from(EICAR));
+const EICAR_EMBEDDED = new Uint8Array(Buffer.from(`%PDF-1.4 ${EICAR}`));
 
 /** One clamd command over TCP (z-prefixed, NUL-terminated); resolves with the reply. */
 const clamd = (cmd: string) => new Promise<string>((resolve, reject) => {
@@ -29,10 +33,10 @@ let h: Awaited<ReturnType<typeof harness>>;
 beforeAll(async () => { if (live) h = await harness({ UPLOAD_SCANNER: 'clamav', CLAMAV_HOST: HOST!, CLAMAV_PORT: String(PORT) }); });
 afterAll(async () => { if (live) await h.close(); });
 
-async function upload(bytes: Uint8Array, name: string) {
+async function upload(bytes: Uint8Array, name: string, type = 'application/pdf') {
   const t = await h.token(U.energyMgr);
   const { createApp } = await import('../src/http/app');
-  const r = await createApp(h.deps, h.svc).request('/v1/documents/upload?ownerType=energy_site&ownerId=esite_harbour_cold&kind=commissioning_report', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/pdf', 'x-filename': name }, body: bytes });
+  const r = await createApp(h.deps, h.svc).request('/v1/documents/upload?ownerType=energy_site&ownerId=esite_harbour_cold&kind=commissioning_report', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': type, 'x-filename': name }, body: bytes });
   return { status: r.status, json: (await r.json()) as any };
 }
 
@@ -52,9 +56,11 @@ describe.runIf(live && !DOWN)('RC-10 · live clamd: protocol, signatures, detect
   it('the scanner client: clean data passes, EICAR is detected', async () => {
     const s = createClamAvScanner(HOST!, PORT);
     expect(await s.scan(PDF)).toEqual({ verdict: 'clean' });
-    const bad = await s.scan(EICAR_PDF);
+    const bad = await s.scan(EICAR_FILE);
     expect(bad.verdict).toBe('infected');
     console.log(`CLAMAV-EICAR ${JSON.stringify(bad)}`);
+    // Recorded, not asserted as a defect: the EICAR string embedded after other bytes is not the standard test file.
+    console.log(`CLAMAV-EICAR-EMBEDDED ${JSON.stringify(await s.scan(EICAR_EMBEDDED))}`);
   });
 
   it('application: a clean upload is stored; EICAR is rejected, its object deleted and a security event raised', async () => {
@@ -62,9 +68,9 @@ describe.runIf(live && !DOWN)('RC-10 · live clamd: protocol, signatures, detect
     expect(ok.status).toBe(201);
     expect(ok.json).toMatchObject({ state: 'stored', scanStatus: 'clean' });
     expect((await h.req('GET', `/v1/documents/${ok.json.id}/content`, { as: U.energyMgr })).status).toBe(200);
-    const bad = await upload(EICAR_PDF, 'c9r-eicar.pdf');
+    const bad = await upload(EICAR_FILE, 'c9r-eicar.csv', 'text/csv');
     expect(bad.status).toBe(422);
-    const row = (await h.deps.db.sys((q) => q.query<any>(`SELECT state, scan_status, storage_ref FROM documents WHERE filename='c9r-eicar.pdf'`))).rows[0];
+    const row = (await h.deps.db.sys((q) => q.query<any>(`SELECT state, scan_status, storage_ref FROM documents WHERE filename='c9r-eicar.csv'`))).rows[0];
     expect(row).toMatchObject({ state: 'rejected', scan_status: 'infected' });
     expect(await h.deps.objects.get(String(row.storage_ref).replace(/^local:\/\//, ''))).toBeNull();
     const ev = await h.req('GET', '/v1/platform/security-events?severity=high', { as: U.admin });
