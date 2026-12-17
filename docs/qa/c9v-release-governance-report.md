@@ -133,9 +133,18 @@ PostgreSQL ignores a GRANT from a non-owner (a warning only); the test checks th
 
 ## 5. Consolidation rehearsal (§8.1)
 
-The rehearsal runs `scripts/consolidation-rehearsal.sh` in a disposable local worktree. Nothing is pushed. The table
-shows the results at the last code commit; the final documentation SHA is re-run and recorded in the PR #26
-description.
+The rehearsal runs `scripts/consolidation-rehearsal.sh` in a disposable local worktree. Nothing is pushed.
+
+Rehearsed against `d921f60` (tree `aa9118f3…`), with `main` at `e4e9e09`:
+- 331 ahead, 0 behind;
+- **14/14 checks passed by both methods**;
+- the resulting tree was identical to the release tree for each method;
+- the Core API bundle digest `2c254353ed99183b` was identical across two builds.
+
+The final documentation SHA is re-run and recorded in the PR #26 description.
+
+The first run showed one false failure in the script itself: it expected 0051 and 0052 to insert their own
+`schema_compat` rows, but 0053 created that table and declares both. The rule now starts at 0053.
 
 | Check | Squash | Merge commit |
 |---|---|---|
@@ -148,7 +157,7 @@ description.
 | Licence and provenance files unchanged | ✓ | ✓ |
 | Secret scan of the resulting tree; no key or `.env` files | ✓ | ✓ |
 | Core API bundle reproducible (two builds) | ✓ | ✓ |
-| Every migration since 0051 declares compatibility | ✓ | ✓ |
+| Every migration since 0053 inserts its compatibility row (0053 declares 0051–0052) | ✓ | ✓ |
 | Required CI on the resulting `main` SHA | after approved merge (A9) | after approved merge |
 
 **Recommendation:** squash, with the source SHA and tree in the message. Keep `release/1.0` and every phase branch,
@@ -190,15 +199,20 @@ required-check names). `/v1/meta` reports the ecosystem version, channel, API co
 ## 8. Verification evidence (this checkpoint)
 
 **Local checks:**
-- `npm run check`: passes (final counts in the PR description);
-- script tests 112 (+14);
-- Core API on PGlite (new `c9v-runtime-identity` test: 4 structural tests here; the 16 PostgreSQL-only tests skip).
+- `npm run check`: passes;
+- Core API on PGlite: 1,060 passed and 37 skipped (PostgreSQL-only tests skip here);
+- script tests 99;
+- shared 145; Driver 78; Operations 16 + 49; Energy 4 + 15; Transition 3 + 4; website 12; API client 10.
 
 **PostgreSQL 16, local (as the runtime login):**
+- the **full Core API suite passed: 1,090 passed, 7 skipped, 0 failed** (141 files);
 - the C.9V suite: 20/20;
-- the 10 files changed for owner/runtime separation: passing;
-- the full suite: run before the final fixes, with 13 failures, all owner-only test set-up. Those tests now pass, and CI
-  runs the full suite on the final SHA.
+- the first full run, before the final fixes, had 13 failures. All were owner-only test set-up (simulated tampering
+  and upgrades), and those steps now run through an owner connection. Two were real findings:
+  - the runtime login inherited the request role's write grant on `schema_migrations`;
+  - the guard functions were not executable by the system role.
+
+  Both are fixed in 0068 (§4).
 
 **Browser:** the Transition QA sweep in Chromium passed, 2/2.
 

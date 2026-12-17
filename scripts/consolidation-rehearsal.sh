@@ -16,10 +16,10 @@ BEHIND=$(git rev-list --count "$REL..$MAIN"); AHEAD=$(git rev-list --count "$MAI
 git worktree add --detach "$WT" "$MAIN_SHA" >/dev/null 2>&1
 MSG="release: consolidate Tropos 1.0.0-rc.1 into main (squash of $REL_SHA, tree $REL_TREE)"
 if [ "$METHOD" = squash ]; then
-  git -C "$WT" merge --squash "$REL_SHA" >/dev/null
+  git -C "$WT" merge --squash "$REL_SHA" >/dev/null 2>&1
   git -C "$WT" -c user.name=rehearsal -c user.email=rehearsal@example.invalid commit -q -m "$MSG" -m "Source branch $REL at $REL_SHA; source tree $REL_TREE. Development history is preserved on the release branch and the phase branches."
 else
-  git -C "$WT" -c user.name=rehearsal -c user.email=rehearsal@example.invalid merge -q --no-ff -m "release: merge $REL ($REL_SHA) into main" "$REL_SHA"
+  git -C "$WT" -c user.name=rehearsal -c user.email=rehearsal@example.invalid merge -q --no-ff -m "release: merge $REL ($REL_SHA) into main" "$REL_SHA" >/dev/null 2>&1
 fi
 NEW=$(git -C "$WT" rev-parse HEAD); NEW_TREE=$(git -C "$WT" rev-parse HEAD^{tree})
 # 4. Source-tree equality.
@@ -44,8 +44,8 @@ SENS=$(git -C "$WT" ls-files | grep -E '(^|/)\.env($|\.)|\.pem$|\.key$|id_rsa|cr
 H1=$( cd "$WT/services/core-api" && node build.mjs >/dev/null 2>&1 && cat dist/server.mjs dist/cli.mjs | sha256sum | cut -c1-16 )
 H2=$( cd "$WT/services/core-api" && rm -rf dist && node build.mjs >/dev/null 2>&1 && cat dist/server.mjs dist/cli.mjs | sha256sum | cut -c1-16 )
 [ -n "$H1" ] && [ "$H1" = "$H2" ] && ok "Core API bundle reproducible ($H1)" || bad "Core API bundle differs between builds ($H1 / $H2)"
-# 12. Schema compatibility: every migration inserts its schema_compat row from 0051 on.
-MISSING=$(for f in $(git -C "$WT" ls-tree --name-only HEAD database/migrations/ | grep -E '/0(0(5[1-9]|[6-9][0-9])|[1-9][0-9]{2})_'); do git -C "$WT" show "HEAD:$f" | grep -q "INSERT INTO schema_compat" || echo "$f"; done)
-[ -z "$MISSING" ] && ok "every migration from 0051 declares schema compatibility" || bad "no schema_compat row: $MISSING"
+# 12. Schema compatibility: every migration from 0053 (which created schema_compat and declared 0051/0052) inserts its row.
+MISSING=$(for f in $(git -C "$WT" ls-tree --name-only HEAD database/migrations/ | grep -E '/0(0(5[3-9]|[6-9][0-9])|[1-9][0-9]{2})_'); do git -C "$WT" show "HEAD:$f" | grep -q "INSERT INTO schema_compat" || echo "$f"; done)
+[ -z "$MISSING" ] && ok "every migration from 0053 inserts its schema_compat row (0053 declares 0051 and 0052)" || bad "no schema_compat row: $MISSING"
 echo "rehearsal commit (discarded): $NEW"
 [ "$FAILED" = 0 ] && echo "consolidation rehearsal ($METHOD): all checks passed — 8. required CI must still run on the resulting main SHA after an approved merge" || { echo "consolidation rehearsal ($METHOD): FAILED"; exit 1; }
