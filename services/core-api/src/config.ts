@@ -67,6 +67,10 @@ const Env = z.object({
   // C.9.6.1 (C961-05): set to if-match only after verifying the provider refuses a DELETE whose If-Match ETag does not
   // match (HTTP 412). Until then, destructive orphan reconciliation is refused on S3.
   S3_CONDITIONAL_DELETE: z.enum(['unverified', 'if-match']).default('unverified'),
+  // C.9R RC-08: destructive orphan reconciliation (deleting objects) is a separate, explicit operator decision. A store
+  // request already sent cannot be recalled, so a frozen executor could still delete late; outside development and
+  // test it is therefore OFF unless set to enabled. Dry runs, reviews and inspection-only recovery stay available.
+  STORAGE_RECONCILE_DESTRUCTIVE: z.enum(['enabled', 'disabled']).optional(),
   /** Signing secret for payment-provider webhooks (simulator uses a fixed dev value). */
   PAYMENT_WEBHOOK_SECRET: z.string().default('dev-only-webhook-secret-change-me-0000'),
   /** Upload malware scanning: none (documents marked not_scanned) | clamav (clamd INSTREAM). Required in production. */

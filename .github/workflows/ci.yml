@@ -165,6 +165,50 @@ jobs:
         if: always()
         run: $COMPOSE down -v
 
+  clamav-rehearsal:
+    # C.9R RC-10: the Docker smoke jobs never start ClamAV, so they do not show that a scanner image works. This job runs
+    # the CANDIDATE upstream digest itself: signatures load, clean data passes, the harmless EICAR test string is
+    # detected, the application quarantines and rejects through the real scanner, uploads fail closed while the scanner
+    # is stopped, and it recovers after a restart. No real malware is used. ~8–12 minutes, once per CI run.
+    name: Malware scanner rehearsal (ClamAV candidate digest, EICAR, fail closed, restart)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CANDIDATE: clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start the candidate image by digest and record its platform
+        run: |
+          docker pull -q "$CANDIDATE"
+          docker image inspect --format 'CLAMAV-IMAGE os={{.Os}} arch={{.Architecture}} created={{.Created}} id={{.Id}}' "$CANDIDATE" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker run -d --name clamav -p 127.0.0.1:3310:3310 --memory 3g --security-opt no-new-privileges:true "$CANDIDATE"
+      - name: Readiness (signature database downloaded and loaded; clamd answers PING)
+        run: node scripts/clamd-wait.mjs 127.0.0.1 3310 900 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Live scanner and document lifecycle through the application (clean, EICAR, outage, retry)
+        working-directory: services/core-api
+        env: { CLAMAV_LIVE_HOST: 127.0.0.1, CLAMAV_LIVE_PORT: '3310' }
+        run: npx vitest run test/c9r-clamav-live.test.ts --reporter verbose
+      - name: Resource use while loaded
+        run: docker stats --no-stream --format 'CLAMAV-RESOURCES mem={{.MemUsage}} cpu={{.CPUPerc}}' clamav | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Scanner stopped → uploads stay quarantined (fail closed)
+        working-directory: services/core-api
+        env: { CLAMAV_LIVE_HOST: 127.0.0.1, CLAMAV_LIVE_PORT: '3310', CLAMAV_LIVE_EXPECT: down }
+        run: docker stop clamav && npx vitest run test/c9r-clamav-live.test.ts --reporter verbose
+      - name: Restart → ready again → still detects EICAR
+        run: |
+          docker start clamav
+          node scripts/clamd-wait.mjs 127.0.0.1 3310 600 | tee -a "$GITHUB_STEP_SUMMARY"
+          cd services/core-api && CLAMAV_LIVE_HOST=127.0.0.1 CLAMAV_LIVE_PORT=3310 npx vitest run test/c9r-clamav-live.test.ts -t "scanner client" --reporter verbose
+      - name: Health status and scanner log
+        if: always()
+        run: |
+          docker inspect --format 'CLAMAV-STATE health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' clamav | tee -a "$GITHUB_STEP_SUMMARY" || true
+          docker logs --tail 80 clamav || true
+
   docker-transition:
     # C.5.3: the same image and smoke with Tropos Transition EXPLICITLY enabled (opt-in compose profile), kept apart
     # from the default commercial smoke above, which must keep Transition off.

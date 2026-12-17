@@ -47,6 +47,10 @@ const LEASE_MS = 5 * 60_000;
  * store, so recovery never claims certainty about an object that was mid-deletion. S3 deletion stays disabled until
  * the provider's conditional delete is verified (S3_CONDITIONAL_DELETE, owner action OA-C961-01).
  */
+/** C.9R RC-08: deletion of orphaned objects needs an explicit STORAGE_RECONCILE_DESTRUCTIVE=enabled outside development/test. */
+export function destructiveReconcileAllowed(cfg: { TROPOS_ENV: string; STORAGE_RECONCILE_DESTRUCTIVE?: 'enabled' | 'disabled' }) {
+  return cfg.STORAGE_RECONCILE_DESTRUCTIVE ? cfg.STORAGE_RECONCILE_DESTRUCTIVE === 'enabled' : cfg.TROPOS_ENV === 'development' || cfg.TROPOS_ENV === 'test';
+}
 export const DELETE_BUDGET_MS = 90_000;
 export const RECOVERY_MARGIN_MS = 2 * 60_000;
 /** Wall clock for leases (process liveness, not the business clock); replaceable in tests to simulate a pause. */
@@ -177,6 +181,7 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
     admin(p);
     const ok = Execute.safeParse(await c.req.json().catch(() => null));
     if (!ok.success) throw new ApiError('bad_request', 'send { "confirm": "delete-orphans" } to execute an approved review');
+    if (!destructiveReconcileAllowed(deps.cfg)) throw new ApiError('conflict', 'destructive reconciliation is switched off for this environment (STORAGE_RECONCILE_DESTRUCTIVE is not enabled; the default outside development and test). Dry runs, reviews and recovery inspection remain available.');
     if (!deps.objects.conditionalDelete) throw new ApiError('conflict', 'destructive reconciliation is disabled: this object store has not been verified to delete only an unchanged object (S3_CONDITIONAL_DELETE). Dry runs and reviews remain available.');
     const token = newId('sox');
     // Claim the review exactly once: approved → executing, under a row lock, and write a ledger row per candidate.

@@ -109,6 +109,7 @@ From the configuration schema (`services/core-api/src/config.ts`). Production re
 | `S3_BUCKET` | `z.string().optional()` |
 | `S3_REGION` | `z.string().optional()` |
 | `S3_CONDITIONAL_DELETE` | `z.enum(['unverified', 'if-match']).default('unverified')` |
+| `STORAGE_RECONCILE_DESTRUCTIVE` | `z.enum(['enabled', 'disabled']).optional()` |
 | `PAYMENT_WEBHOOK_SECRET` | `z.string().default(<development only>)` |
 | `UPLOAD_SCANNER` | `z.enum(['none', 'clamav']).default('none')` |
 | `MAIL_PROVIDER` | `z.enum(['off', 'log', 'smtp']).optional()` |

@@ -253,3 +253,29 @@ describe('C961-06: durable ledger and recovery of an interrupted execution', () 
     expect(rec.ledger.find((l: any) => l.key === r.candidates[0].key).reason).toMatch(/cannot be ruled out/);
   });
 });
+
+// C.9R RC-08: deleting orphans is a separate operator decision; outside development and test it is off by default.
+import { destructiveReconcileAllowed } from '../src/modules/storage-reconcile';
+describe('C.9R RC-08: destructive reconciliation needs an explicit switch outside development and test', () => {
+  it('defaults: on for development and test, off for staging and production; the explicit setting wins', () => {
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'development' })).toBe(true);
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'test' })).toBe(true);
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'staging' })).toBe(false);
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'production' })).toBe(false);
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'staging', STORAGE_RECONCILE_DESTRUCTIVE: 'enabled' })).toBe(true);
+    expect(destructiveReconcileAllowed({ TROPOS_ENV: 'test', STORAGE_RECONCILE_DESTRUCTIVE: 'disabled' })).toBe(false);
+  });
+
+  it('switched off: an approved review is refused at execution and nothing is deleted; dry run and review still work', async () => {
+    (h.deps.cfg as any).STORAGE_RECONCILE_DESTRUCTIVE = 'disabled';
+    try {
+      await h.deps.objects.put('ten_c9r/doc_switch_off', enc('keep me'), 'text/plain');
+      if (local()) await at('ten_c9r/doc_switch_off', old());
+      const r = await approved();
+      const x = await rv(r.reviewId, 'execute', U.admin, { confirm: 'delete-orphans' });
+      expect(x.status).toBe(409);
+      expect(x.json.error.message).toMatch(/switched off/);
+      expect(await h.deps.objects.get('ten_c9r/doc_switch_off')).not.toBeNull();
+    } finally { delete (h.deps.cfg as any).STORAGE_RECONCILE_DESTRUCTIVE; }
+  });
+});
