@@ -469,11 +469,13 @@ export function Template({ v }: { v: V }) {
                     ) : null}
                   </div>
                   <div style={{ ...card, display: v.show.clientReport ? 'block' : 'none' }}>
-                    <h2 style={h2}>Client report</h2>
-                    <p style={note}>Branded performance report with provenance, data quality and methodology. Figures are synthetic in this build and say so on the report.</p>
+                    {/* C.9R H1: an uncontrolled preview is labelled as such and is not the primary action; customers rely on the
+                        issued revisions under Engineering reports. */}
+                    <h2 style={h2}>Quick performance preview (not a controlled report)</h2>
+                    <p style={note}>Generated from current data for a quick look: not reviewed, approved or issued. For anything to rely on, use the issued reports under <b>Engineering reports</b> below. Figures are synthetic in this build and say so.</p>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button onClick={v.downloadHtml} disabled={v.busy === 'report-html'} style={btnDark}>Open report (print to PDF)</button>
-                      <button onClick={v.downloadCsv} disabled={v.busy === 'report-csv'} style={btn}>Download CSV</button>
+                      <button onClick={v.downloadHtml} disabled={v.busy === 'report-html'} style={btn}>Open preview (print to PDF)</button>
+                      <button onClick={v.downloadCsv} disabled={v.busy === 'report-csv'} style={btn}>Download preview CSV</button>
                     </div>
                   </div>
                   {v.canWriteEnergy && !v.isPlanned ? (

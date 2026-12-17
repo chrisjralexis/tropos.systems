@@ -38,13 +38,16 @@ const ops = (role, view) => `${host}:${port.ops}/?role=${role}${view ? `&view=${
 const as = (app, who, hash = '') => `${host}:${port[app]}/?as=${encodeURIComponent(who)}${hash}`;
 
 const driverTo = async (page, steps) => {
+  // C.9R: a tab reused from another width keeps its React state (an open panel would be toggled shut); start clean.
+  if (steps.some((s) => typeof s === 'object' && s.button)) await page.reload({ waitUntil: 'domcontentloaded' });
   await settle(page, 1500);
   const signIn = page.getByText('Sign in', { exact: true });
   if (await signIn.isVisible().catch(() => false)) { await signIn.click({ timeout: 15000 }); await page.getByText('Continue', { exact: true }).click({ timeout: 15000 }); await settle(page, 1500); }
   // A step is the visible text to click, or { text, last, wait } for repeated labels and timed states (C.9.6 journeys).
   for (const s of steps) {
     const st = typeof s === 'string' ? { text: s } : s;
-    const loc = page.getByText(st.text, { exact: true });
+    // C.9R: { button: '<regex>' } clicks the first button whose accessible name matches (e.g. a report reference).
+    const loc = st.button ? page.getByRole('button', { name: new RegExp(st.button) }) : page.getByText(st.text, { exact: true });
     // C.9.6.1: bounded — a missing label fails this capture instead of hanging the whole run.
     await (st.last ? loc.last() : loc.first()).click({ timeout: 15000 });
     await settle(page, st.wait ?? 1200);
@@ -113,12 +116,16 @@ const screens = [
   ['energy-reports-restricted', 'energy', 'technician', as('energy', 'technician@example.invalid', '#/site/esite_harbour_cold/reports')],
   ['energy-commissioning-report', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/site/esite_sample_fictional/reports')],
   ['energy-report-controlled-samples', 'energy', 'public', `${host}:${port.energy}/reports/samples/controlled/index.html`],
+  // C.9R: an earlier issued revision as a customer and as a restricted viewer (RC-03/RC-04), and integration diagnostics.
+  ['energy-report-superseded-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/site/esite_harbour_cold/reports'), [{ button: '^TRP-PERF-' }]],
+  ['energy-report-superseded-restricted', 'energy', 'technician', as('energy', 'technician@example.invalid', '#/site/esite_harbour_cold/reports'), [{ button: '^TRP-PERF-' }]],
+  ['energy-site-data', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/site/esite_harbour_cold/data')],
 ];
 
 // Expected visible content per screen (identity check), and screens that need no sign-in.
 const EXPECT = {
   'energy-portfolio': 'Sites needing attention', 'energy-commissioning': '← Portfolio', 'energy-report-preview': /sample reports/i,
-  'energy-maintenance': 'Needs attention', 'energy-maintenance-customer': 'Maintenance and due-date performance', 'energy-report-controlled-samples': /controlled report samples/i,
+  'energy-maintenance': 'Needs attention', 'energy-maintenance-customer': 'Maintenance and due-date performance', 'energy-report-controlled-samples': /controlled report samples/i, 'energy-report-superseded-customer': /Superseded on/, 'energy-report-superseded-restricted': /Superseded on/,
   'driver-station': 'REAP Charge · True Blue', 'driver-receipt': /receipt/i, 'experience-centre': /Experience Centre/i,
 };
 for (const [id] of screens) if (/^energy-site-|^energy-reports-|^energy-commissioning-report/.test(id)) EXPECT[id] = '← Portfolio';
