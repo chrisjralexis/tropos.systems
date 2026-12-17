@@ -206,10 +206,22 @@ measured), RC-08 (destructive reconciliation off by default), RC-10 (ClamAV rehe
 | B37 | Contractual SLA targets on work orders (after OA-C963-03) | Not built (by design) | 2–3 |
 | B38 | Retention schedule and disposal tooling for the approved procedure (after OA-C963-02) | Database controls built (0065/0066); schedule not built | 1–2 |
 | B39 | Recommissioning workflow after equipment replacement | Not built | 2–3 |
-| B40 | Separate the runtime database login from the schema owner (migrations under a distinct login) | Recommended for production | 1–2 |
+| B40 | Separate the runtime database login from the schema owner (migrations under a distinct login) | **Closed in C.9V** (0068 `tropos_system`; staging and production refuse the owner; deployment wiring and CI). Staging provisioning is OA-C9V-06 | — |
 | B41 | Maintenance view: SQL aggregation and pagination beyond ~50,000 work orders in the window | Envelope documented; not needed for the pilot | 2–3 |
 | A22 | ClamAV image | **Closed in the release branch** (rehearsed digest); staging acceptance OA-C9R-01 | — |
 | A20, A21 | Manual accessibility review; physical-device Driver testing | Not done | unchanged |
+
+## C.9V changes
+
+Closed: B40 (runtime identity), VG-01 (required-check inventory and gate), VG-06 (versioning and compatibility tooling).
+New:
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B42 | CI-C9R-01 Firefox first-navigation timeout: cause not reproduced (2 of 51 completed runs); diagnostics and a bounded proxy upstream added. Re-assess with the pending-request evidence at the next occurrence | Residual risk recorded ([C.9V §3](c9v-release-governance-report.md)) | 0.5–2 |
+| B43 | C.9F.1 Field foundations (ADR-0009, docs/98) | Planned; after approved consolidation | 25–40 |
+| B44 | C.9E.1 Edge foundations (ADR-0010, docs/98) | Planned; after approved consolidation | 20–35 |
+| B45 | C.9EF integration and C.9H packages | Planned | 10–18 |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);

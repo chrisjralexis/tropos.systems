@@ -1,5 +1,7 @@
 # Release manifest and consolidation plan (C.8.1, updated C.9.0.12)
 
+> **Historical — superseded by [docs/96 release governance and procedure](96-release-governance-and-procedure.md) (C.9V).** Kept as evidence of earlier decisions; do not follow its merge or release steps. Sections §3, §10, §12 and §14 contain the earlier merge sequences; the manifest tables (§2, §16) remain accurate for their dates.
+
 Status: **plan**. Nothing here has been merged, tagged or protected. Each step that changes `main`, tags, repository settings or visibility needs the owner's explicit approval (owner actions OA-01 to OA-08 in the [owner action register](qa/owner-action-register.md)).
 
 ## 1. Branch and pull-request inventory

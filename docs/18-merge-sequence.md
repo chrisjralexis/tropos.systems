@@ -1,3 +1,5 @@
+> **Historical — superseded by [docs/96 release governance and procedure](96-release-governance-and-procedure.md) (C.9V).** Kept as evidence of earlier decisions; do not follow its merge or release steps.
+
 > **Historical (Phase 2).** Kept as a record of decisions and evidence at the time; some statements are out of date. Current reference: [the consolidation plan (docs/66 §6)](66-release-candidate.md) in the [developer handbook](handbook/README.md).
 
 # 18 · Branches and merge sequence (updated Phase 5.5, 3 Dec 2026)

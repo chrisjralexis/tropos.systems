@@ -1,3 +1,5 @@
+> **Historical — superseded by [docs/96 release governance and procedure](96-release-governance-and-procedure.md) (C.9V).** Kept as evidence of earlier decisions; do not follow its merge or release steps.
+
 # 66 · Release candidate RC-1 and review checklist (Phase 6 WS1, 3 Dec 2026)
 
 **RC-1 = `15e89c5`**, the head of `feature/tropos-phase5.5-ecosystem-acceptance` (draft PR #10). It is the independently reviewable baseline. Phase 6 work continues on `feature/tropos-phase6-pilot-transition`, which starts from RC-1 and adds to it. Nothing has been merged or retargeted, and `main` is untouched.

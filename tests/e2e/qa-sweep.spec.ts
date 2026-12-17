@@ -35,7 +35,23 @@ const EXPECTED_HTTP = [
   { re: /\/v1\/me$/, status: 401, why: 'session probe before sign-in' },
 ];
 
+// C.9V VG-02: in-flight requests per page, for the navigation-failure diagnosis (CI-C9R-01). Diagnostic only.
+const inflight = new WeakMap<Page, Map<object, { url: string; type: string; at: number }>>();
+function trackRequests(page: Page) {
+  const m = new Map<object, { url: string; type: string; at: number }>();
+  inflight.set(page, m);
+  page.on('request', (r) => m.set(r, { url: r.url().replace(/^https?:\/\/[^/]+/, ''), type: r.resourceType(), at: Date.now() }));
+  page.on('requestfinished', (r) => m.delete(r));
+  page.on('requestfailed', (r) => m.delete(r));
+}
+function pendingRequests(page: Page) {
+  const now = Date.now();
+  const list = [...(inflight.get(page)?.values() ?? [])].map((x) => `${x.type} ${x.url} (${Math.round((now - x.at) / 1000)} s)`);
+  return list.length ? `pending requests: ${list.join(', ')}` : 'no request pending (the browser never sent or never committed the navigation)';
+}
+
 function watch(page: Page, app: string, screen: () => string, width: number) {
+  trackRequests(page);
   page.on('pageerror', (e) => findings.push({ app, screen: screen(), width, kind: 'page-error', detail: e.message.slice(0, 200) }));
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
@@ -142,9 +158,10 @@ for (const width of WIDTHS) {
       ['transition.regional', ['regional']],
     ] as const) {
       // C.9.6.1: a navigation that is never answered fails here within a minute and says so, instead of consuming the
-      // test's ten-minute budget (Firefox CI, run 48930901410).
+      // test's ten-minute budget (Firefox CI, run 48930901410). C.9V VG-02 (CI-C9R-01): the failure now names every
+      // request still pending, so the next occurrence shows whether the document, a script/font or a proxied API call hung.
       await page.goto(`${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`, { timeout: 60_000 })
-        .catch((e) => { throw new Error(`Transition did not answer the navigation for ${as} within 60 s: ${(e as Error).message.split('\n')[0]}`); });
+        .catch((e) => { throw new Error(`Transition did not answer the navigation for ${as} within 60 s: ${(e as Error).message.split('\n')[0]}; ${pendingRequests(page)}`); });
       await page.waitForTimeout(800);
       for (const s of sections) {
         cur = `${as}:${s}`;

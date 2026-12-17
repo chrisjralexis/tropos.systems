@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9R, 17 December 2026 ([release acceptance report](qa/c9r-release-acceptance.md)). Earlier: [C.9.6.3](qa/c9.6.3-report.md), [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
+**Last updated:** Phase C.9V (Package A), 17 December 2026 ([release governance report](qa/c9v-release-governance-report.md)). Earlier: [C.9R](qa/c9r-release-acceptance.md), [C.9.6.3](qa/c9.6.3-report.md), [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
 **Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
@@ -19,6 +19,30 @@
 | **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9V (Package A) in one paragraph
+
+Release governance and version management, no new product features. Versions are now formal:
+- `release/compatibility.json` records the ecosystem (1.0.0-rc.1, release candidate) and component versions;
+- `release/required-checks.json` is the one list of seven required CI jobs. The publication gate enforces it, including
+  the malware scanner rehearsal that the old gate missed (VG-01);
+- `npm run check` and CI verify versions, the lockfile, the schema head, the API contract fingerprint, the changelog,
+  Driver build numbers and the inventory (VG-06).
+
+The API and worker now run as a **separate runtime database login** that owns nothing (0068, `tropos_system`). Staging
+and production refuse to start as the schema owner (VG-04, B40 closed).
+
+The one current release procedure is [docs/96](96-release-governance-and-procedure.md) (VG-05).
+
+Prepared for the owner, and **nothing executed**:
+- the repository protection package (VG-03);
+- the branch register (VG-08: every branch is contained in `release/1.0`);
+- the approval package.
+
+Field and Edge are designed only ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
+[docs/98](98-field-edge-contracts-and-plan.md)). Their code starts after the approved consolidation.
+
+CI-C9R-01 remains a recorded residual risk, with new diagnostics. Professional report issue stays gated (VG-07).
 
 ## C.9R in one paragraph
 

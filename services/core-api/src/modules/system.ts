@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
+import compat from '../../../../release/compatibility.json';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { MIGRATIONS_DIR } from '../db/migrate';
@@ -9,6 +10,12 @@ import { profileOf } from '../config';
 
 /** Version of this build: package version + image/commit id (TROPOS_BUILD_SHA, set by the Docker build). */
 export const VERSION = '1.0.0-rc.1';
+/** C.9V VG-06: the committed compatibility manifest, bundled at build time (build identity stays in TROPOS_BUILD_SHA). */
+const RELEASE = {
+  ecosystem: compat.ecosystem.version, channel: compat.ecosystem.channel, apiContract: compat.api.contractVersion,
+  schema: { expected: compat.database.head, minimumCompatible: compat.database.minimumCompatibleSchema },
+  reportRenderer: compat.methodologies.reportRenderer,
+};
 export const BUILD = process.env.TROPOS_BUILD_SHA ?? 'dev';
 /** C.9.3.5: the migrations this build ships, with the same SHA-256 the migrator records (read once). */
 let shipped: { name: string; sum: string }[] | null | undefined;
@@ -66,7 +73,7 @@ export function registerSystem(app: Hono<Env>, deps: Deps) {
     catch { return c.json({ status: 'not_ready' }, 503); }
   });
   app.get('/v1/meta', (c) => c.json({
-    service: 'tropos-core-api', version: VERSION, build: BUILD, environment: deps.cfg.TROPOS_ENV,
+    service: 'tropos-core-api', version: VERSION, build: BUILD, release: RELEASE, environment: deps.cfg.TROPOS_ENV,
     database: deps.db.kind, authMode: deps.cfg.AUTH_MODE, profile: profileOf(deps.cfg),
     // Public sign-in configuration for authorization-code + PKCE clients (no secrets).
     auth: deps.cfg.AUTH_MODE === 'oidc' ? { issuer: deps.cfg.OIDC_ISSUER, clientId: deps.cfg.OIDC_CLIENT_ID ?? null, audience: deps.cfg.OIDC_AUDIENCE ?? null } : { devSignIn: true },

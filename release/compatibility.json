@@ -1,0 +1,44 @@
+{
+  "$comment": "C.9V VG-06: authoritative ecosystem-to-component compatibility manifest (docs/97-versioning-and-release-policy.md). Committed values only; build identity (commit, tree hash, timestamp, image digests, CI run) is produced at build time by scripts/release-record.mjs, never committed (no self-referential SHA). scripts/check-versions.mjs keeps this file consistent with package.json files, the lockfile, migrations, the OpenAPI contract and the CHANGELOG.",
+  "schema": 1,
+  "ecosystem": { "version": "1.0.0-rc.1", "channel": "release-candidate" },
+  "components": {
+    "core-api":      { "path": "services/core-api",      "version": "1.0.0-rc.1", "status": "release-candidate", "api": "v1" },
+    "energy":        { "path": "apps/energy",            "version": "0.1.0", "status": "release-candidate", "api": "v1" },
+    "operations":    { "path": "apps/operations",        "version": "0.1.0", "status": "release-candidate", "api": "v1" },
+    "transition":    { "path": "apps/transition",        "version": "0.1.0", "status": "release-candidate", "api": "v1", "note": "opt-in capability; off in default staging" },
+    "driver":        { "path": "apps/driver",            "version": "1.0.0", "status": "release-candidate", "api": "v1",
+                       "native": { "iosBuildNumber": "1", "androidVersionCode": 1, "runtimeVersionPolicy": "appVersion", "bundleId": "gd.reap.tropos.driver", "androidPackage": "gd.reap.tropos.driver", "storePublication": "not authorised", "physicalDeviceValidation": "outstanding" } },
+    "website":       { "path": "apps/website",           "version": "0.1.0", "status": "unpublished" },
+    "shared":        { "path": "packages/shared",        "version": "0.2.0", "status": "internal" },
+    "api-client":    { "path": "packages/api-client",    "version": "0.2.0", "status": "internal", "api": "v1" },
+    "ui-web":        { "path": "packages/ui-web",        "version": "2.0.0", "status": "internal", "note": "Design System 2.0" },
+    "design-tokens": { "path": "packages/design-tokens", "version": "2.0.0", "status": "internal", "note": "Design System 2.0" },
+    "intelligence":  { "path": null, "version": null, "status": "inside core-api", "note": "Tropos Intelligence ships inside the Core API (AI gateway off by default); not separately packaged" },
+    "field":         { "path": null, "version": null, "status": "planned", "proposedVersion": "0.1.0-alpha.1", "note": "C.9F.1 after approved consolidation (docs/adr/0009-tropos-field.md)" },
+    "edge":          { "path": null, "version": null, "status": "planned", "proposedVersion": "0.1.0-alpha.1", "note": "C.9E.1 after approved consolidation (docs/adr/0010-tropos-edge.md)" }
+  },
+  "database": {
+    "head": "0068_runtime_identity.sql",
+    "migrations": 68,
+    "minimumCompatibleSchema": "0067_report_customer_notices.sql",
+    "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
+  },
+  "api": {
+    "major": "v1",
+    "contractVersion": "1.0.0-rc.1",
+    "openapi": "docs/api/openapi.yaml",
+    "openapiSha256": "12cd37328500e7b53f461ef4aa5c2b90ed7c2df9a58f0643f559204bfca18c10",
+    "supportedMajors": ["v1"]
+  },
+  "protocols": {
+    "fieldOfflineSchema": { "version": null, "status": "not established" },
+    "fieldSync":          { "version": null, "status": "not established" },
+    "edgeTelemetry":      { "version": null, "status": "not established", "proposed": 1 },
+    "edgeAgent":          { "supported": [], "status": "not established" },
+    "equipmentProfiles":  { "status": "not established" }
+  },
+  "methodologies": { "reportRenderer": "tropos.energy.report/2.1", "register": "docs/handbook/reference (generated); Transition methodology register in the database" },
+  "requiredChecks": "release/required-checks.json",
+  "integrations": { "register": "docs/95-integration-activation-register.md", "liveManufacturerIntegrations": "disabled", "payments": "simulated or off", "equipmentControl": "disabled", "externalAi": "off" }
+}

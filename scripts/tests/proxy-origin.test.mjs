@@ -123,3 +123,23 @@ test('C.9.6.3: report integrity headers survive the same-origin proxy (approval 
   const r = await fetch(`${frontBase}/api/v1/energy/report-revisions/rrev_x/document`);
   for (const n of names) assert.equal(r.headers.get(n), `${n}-value`, n);
 });
+
+// C.9V VG-02: a Core API call that never answers does not hold the browser's connection forever: the proxy answers 504.
+test('API proxy: an upstream that never answers becomes a 504 within the bound; a normal answer is unaffected', async (t) => {
+  const prev = process.env.BFF_UPSTREAM_TIMEOUT_MS;
+  process.env.BFF_UPSTREAM_TIMEOUT_MS = '300';
+  const held = [];
+  const core = http.createServer((req, res) => { if (req.url.startsWith('/v1/hang')) { held.push(res); return; } res.setHeader('content-type', 'application/json'); res.end('{"ok":true}'); });
+  const coreBase = await listen(core);
+  const app = http.createServer((req, res) => proxyApi(req, res, new URL(req.url, 'http://l').pathname, coreBase));
+  const appBase = await listen(app);
+  t.after(() => { for (const r of held) r.destroy(); core.close(); app.close(); if (prev === undefined) delete process.env.BFF_UPSTREAM_TIMEOUT_MS; else process.env.BFF_UPSTREAM_TIMEOUT_MS = prev; });
+  const t0 = Date.now();
+  const hung = await fetch(`${appBase}/api/v1/hang`);
+  assert.equal(hung.status, 504);
+  assert.equal((await hung.json()).error.code, 'upstream_timeout');
+  assert.ok(Date.now() - t0 < 5_000, 'answered within the bound, not left open');
+  const ok = await fetch(`${appBase}/api/v1/meta`);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true });
+});

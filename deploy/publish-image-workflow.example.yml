@@ -44,15 +44,10 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/tropos
   TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
   REQUIRE_SIGNED_TAG: 'false'        # set to 'true' once REAP adopts signed release tags (GitHub must show them verified)
-  # The six required jobs (the `name:` of each job in .github/workflows/ci.yml). All must have concluded `success`
-  # in the newest run, latest attempt, of THAT workflow for the tagged commit.
-  REQUIRED_CHECKS: |
-    Secrets, types, unit & API tests (PGlite)
-    API tests on PostgreSQL 16 (RLS as non-superuser)
-    Docker image build + container smoke test (staging profile, mock IdP)
-    Docker container smoke with Tropos Transition enabled (opt-in profile)
-    Browser end-to-end (Driver web, Energy, Operations)
-    Cross-browser smoke (Firefox, WebKit, mobile emulation)
+  # C.9V VG-01: the required jobs are NOT listed here. They come from release/required-checks.json — the copy in the tagged
+  # commit AND the copy on protected main (and release/1.0 while it exists); the gate enforces their UNION and refuses if
+  # any C.9R floor job (the malware scanner rehearsal included) is absent. All must have concluded `success` in the newest
+  # run, latest attempt, of .github/workflows/ci.yml for the tagged commit. The gate scripts run from protected main.
 
 jobs:
   verify:
@@ -63,8 +58,13 @@ jobs:
       sha: ${{ steps.src.outputs.sha }}
       ci_run: ${{ steps.gate.outputs.ci_run }}
     steps:
+      - name: The workflow runs from protected main (never from a feature branch's copy of this file)
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::dispatch this workflow from main, not $GITHUB_REF"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: 'refs/tags/${{ inputs.tag }}', fetch-depth: 0, persist-credentials: false }
+      - name: Release gate scripts and inventory from protected main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: gate, persist-credentials: false }
       - name: Tag is an annotated release tag on main or release/1.0
         id: src
         env: { TAG: '${{ inputs.tag }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
@@ -81,6 +81,8 @@ jobs:
             [ "$(gh api "repos/$REPO/git/tags/$OBJ" --jq .verification.verified)" = true ] || { echo "::error::$TAG is not a verified signed tag"; exit 1; }
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - name: Tag, ecosystem version, channel and component versions agree (scripts/check-versions.mjs, from main)
+        run: node gate/scripts/check-versions.mjs --tag '${{ inputs.tag }}'
       - name: The expected CI workflow passed every required job for this exact commit
         id: gate
         env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}', SHA: '${{ steps.src.outputs.sha }}' }
@@ -88,9 +90,11 @@ jobs:
           set -euo pipefail
           gh api "repos/$REPO/actions/workflows/ci.yml" > workflow.json
           gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" > runs.json
-          read -r RUN ATTEMPT < <(node scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
+          read -r RUN ATTEMPT < <(node gate/scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
           gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
-          node scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json
+          git show origin/release/1.0:release/required-checks.json > inv-release.json 2>/dev/null || echo '{"schema":1,"checks":[]}' > inv-release.json
+          node gate/scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json \
+            --inventory release/required-checks.json --inventory gate/release/required-checks.json --inventory inv-release.json
           echo "ci_run=$RUN/$ATTEMPT" >> "$GITHUB_OUTPUT"
 
   release:
@@ -109,6 +113,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ needs.verify.outputs.sha }}', persist-credentials: false }
+      - name: Release gate scripts and inventory from protected main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: gate, persist-credentials: false }
       - name: Source is exactly the verified commit
         run: test "$(git rev-parse HEAD)" = "$SHA"
       - name: Re-verify after the approval wait (tag unchanged; CI still green for this commit)
@@ -119,9 +126,10 @@ jobs:
           test "$now" = "$SHA" || { echo "::error::tag $TAG now points at ${now:-nothing}, not the verified $SHA"; exit 1; }
           gh api "repos/$REPO/actions/workflows/ci.yml" > workflow.json
           gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" > runs.json
-          read -r RUN ATTEMPT < <(node scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
+          read -r RUN ATTEMPT < <(node gate/scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
           gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
-          node scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json
+          node gate/scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json \
+            --inventory release/required-checks.json --inventory gate/release/required-checks.json
       - name: Build, verify, scan and generate SBOMs (the same script as the local dry run)
         run: scripts/release-dry-run.sh "$IMAGE" "$SHA" "$TAG"
       - name: Container smoke and rehearsal checks against THIS image (no rebuild)

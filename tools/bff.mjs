@@ -66,20 +66,37 @@ export async function proxyApi(req, res, pathname, apiBase) {
   }
   const fwd = { 'content-type': req.headers['content-type'] || 'application/json', 'x-forwarded-for': forwardedFor(req) };
   for (const h of ['authorization', 'x-tropos-tenant', 'x-correlation-id', 'accept', 'x-filename', 'idempotency-key']) if (req.headers[h]) fwd[h] = req.headers[h];
+  // C.9V VG-02: an upstream call is bounded. Before, a Core API request that never answered held the browser's connection
+  // to this origin indefinitely (browsers allow six per host), which can queue the page's own scripts and fonts behind
+  // it — one candidate explanation for the intermittent Firefox navigation timeout CI-C9R-01. A bounded wait turns a hang
+  // into a visible 504. Uploads and imports (malware scan, large CSV) get longer.
+  const slow = pathname === '/api/v1/documents/upload' || IMPORT_PATH.test(pathname) || TRANSITION_PATH.test(pathname);
+  const limitMs = upstreamTimeoutMs(slow);
   try {
     // No redirect may carry a bearer token or request body to another destination.
-    const r = await fetch(target, { method: req.method, headers: fwd, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body, redirect: 'error' });
+    const r = await fetch(target, { method: req.method, headers: fwd, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body, redirect: 'error', signal: AbortSignal.timeout(limitMs) });
     const out = { ...securityHeaders, ...hsts(), 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };
     // Report integrity headers must survive the proxy: approval names x-report-material-sha256 and acknowledgement names
     // x-report-artifact-sha256 (C.9.6.3); the others tell the client which variant and state it received.
     for (const h of ['x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256',
       'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored']) { const v = r.headers.get(h); if (v) out[h] = v; }
+    const bytes = Buffer.from(await r.arrayBuffer());
     res.writeHead(r.status, out);
-    res.end(Buffer.from(await r.arrayBuffer()));
-  } catch {
-    res.writeHead(502, { ...securityHeaders, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: { code: 'upstream_unavailable', message: 'Tropos Core API is not reachable', correlationId: 'proxy' } }));
+    res.end(bytes);
+  } catch (e) {
+    if (res.headersSent) return res.destroy();
+    const timedOut = e?.name === 'TimeoutError' || e?.cause?.name === 'TimeoutError';
+    if (timedOut) console.error(JSON.stringify({ level: 'warn', msg: 'API proxy: upstream did not answer in time', method: req.method, path: pathname, limitMs }));
+    res.writeHead(timedOut ? 504 : 502, { ...securityHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: timedOut ? { code: 'upstream_timeout', message: 'Tropos Core API did not answer in time', correlationId: 'proxy' }
+      : { code: 'upstream_unavailable', message: 'Tropos Core API is not reachable', correlationId: 'proxy' } }));
   }
+}
+
+/** C.9V VG-02: upper bound for one proxied API call (env BFF_UPSTREAM_TIMEOUT_MS; uploads and imports 3×). */
+export function upstreamTimeoutMs(slow = false) {
+  const base = Number(process.env.BFF_UPSTREAM_TIMEOUT_MS) > 0 ? Number(process.env.BFF_UPSTREAM_TIMEOUT_MS) : 45_000;
+  return slow ? base * 3 : base;
 }
 
 const parseCookies = (h = '') => Object.fromEntries(h.split(';').map((p) => p.trim().split('=')).filter((x) => x.length === 2).map(([k, v]) => [k, decodeURIComponent(v)]));

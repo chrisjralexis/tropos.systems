@@ -30,6 +30,7 @@ COPY apps ./apps
 COPY packages ./packages
 COPY services ./services
 COPY database ./database
+COPY release ./release
 COPY tools ./tools
 COPY scripts ./scripts
 # Optional build secret `extra_ca` (a PEM bundle) for build machines behind a TLS-intercepting proxy. Absent in CI and

@@ -30,6 +30,13 @@ jobs:
       - run: npm ci
       - run: npm run check:secrets
       - run: npm run test:scripts
+      - name: Versions, compatibility manifest and required-check inventory (C.9V; not weaker than main or release/1.0)
+        run: |
+          npm run check:versions
+          git fetch --no-tags --depth=1 origin main release/1.0 || true
+          node scripts/check-release-governance.mjs --base origin/main
+          node scripts/check-release-governance.mjs --base origin/release/1.0
+          node scripts/check-versions.mjs --base origin/main
       - name: Documentation links and generated references are current (docs/handbook/reference, docs/57)
         run: node apps/driver/scripts/vendor-leaflet.mjs --check && npm run docs:check
       - run: npm run typecheck
@@ -138,7 +145,8 @@ jobs:
       - name: Resolved deployment configuration (staging with Dokploy routing; the CI rehearsal itself)
         # C.9.0.9B: validate what Docker would actually run after merging the files. Placeholder values only (no secrets).
         run: |
-          printf '%s\n' "DATABASE_URL=postgres://tropos_owner:$(openssl rand -hex 12)@pg.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt" \
+          printf '%s\n' "DATABASE_URL=postgres://tropos_runtime:$(openssl rand -hex 12)@pg.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt" \
+            "MIGRATION_DATABASE_URL=postgres://tropos_owner:$(openssl rand -hex 12)@pg.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt" \
             "TROPOS_IMAGE=ghcr.io/example/tropos@sha256:$(openssl rand -hex 32)" \
             'OIDC_ISSUER=https://idp.example.invalid/' 'OIDC_JWKS_URL=https://idp.example.invalid/jwks' 'OIDC_AUDIENCE=tropos' 'OIDC_CLIENT_ID=tropos-web' \
             "SESSION_SECRET=$(openssl rand -hex 24)" "PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 24)" \

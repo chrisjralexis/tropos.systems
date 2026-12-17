@@ -74,7 +74,10 @@ node -e "
   const s=JSON.parse(f.readFileSync('$OUT/scan-summary.json','utf8'));
   const r={tag:'$TAG',commit:'$SHA',image:'$IMAGE',imageId:'$(docker image inspect --format '{{.Id}}' "$IMAGE:$SHA")',digest:null,dryRun:true,
     scanner:'$TRIVY',scan:{high:s.high,critical:s.critical,unfixed:s.unfixed,blocked:!!${SCAN_BLOCKED:-0}},
-    sbom:{image:{components:img,sha256:h('$OUT/sbom-image.cdx.json')},lockfile:{components:lock,sha256:h('$OUT/sbom-lockfile.cdx.json')}},at:new Date().toISOString()};
+    sbom:{image:{components:img,sha256:h('$OUT/sbom-image.cdx.json')},lockfile:{components:lock,sha256:h('$OUT/sbom-lockfile.cdx.json')}},at:new Date().toISOString(),
+    // C.9V VG-06: build identity (never committed: no self-referential SHA) + the committed compatibility manifest it was built from.
+    tree:'$(git rev-parse "$SHA^{tree}" 2>/dev/null || echo unknown)',compatibility:JSON.parse(f.readFileSync('release/compatibility.json','utf8')),
+    compatibilitySha256:h('release/compatibility.json'),requiredChecks:JSON.parse(f.readFileSync('release/required-checks.json','utf8')).checks.map(x=>x.name)};
   f.writeFileSync('$OUT/release-record.json',JSON.stringify(r,null,2)); console.log(JSON.stringify(r,null,2));"
 [ "${SCAN_BLOCKED:-0}" = 1 ] && exit 1
 echo "dry run passed: nothing was pushed"
