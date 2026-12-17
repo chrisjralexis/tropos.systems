@@ -214,6 +214,17 @@ required-check names). `/v1/meta` reports the ecosystem version, channel, API co
 
   Both are fixed in 0068 (§4).
 
+**CI on `cda78f9` (run for the first full C.9V push): 6 of 7.** The PostgreSQL job failed in its staging-profile smoke
+step with `permission denied to alter role`. Cause:
+- the new `db-runtime-login.mjs` helper re-set `NOSUPERUSER` on a role that the previous step (profile smoke) had
+  already created;
+- PostgreSQL 16 refuses any SUPERUSER clause from a non-superuser.
+
+This was deterministic, not a flake, and the job was not re-run. Fix: on an existing role only the password changes, and
+the attributes are verified instead. It was reproduced and verified locally by running the helper against an existing
+role, followed by the staging smoke in CI's order. Every test in that job had already passed, including the full suite
+as the runtime login and the profile smoke's refusal of the owner login.
+
 **Browser:** the Transition QA sweep in Chromium passed, 2/2.
 
 **Staging-profile smoke:** all checks passed (runtime login).

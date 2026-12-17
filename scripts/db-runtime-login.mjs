@@ -22,7 +22,13 @@ export async function ensureRuntimeLogin(ownerUrl, login = 'tropos_runtime', pas
     const role = ident(login);
     const quoted = `'${password.replace(/'/g, "''")}'`;
     const exists = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount > 0;
-    await c.query(`${exists ? 'ALTER' : 'CREATE'} ROLE ${role} LOGIN PASSWORD ${quoted} NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`);
+    // On an existing role only the password changes: PostgreSQL 16 refuses any SUPERUSER/BYPASSRLS clause (even NO…) from
+    // a non-superuser. The attributes are then verified instead of re-set.
+    if (exists) {
+      await c.query(`ALTER ROLE ${role} LOGIN PASSWORD ${quoted}`);
+      const r = (await c.query('SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = $1', [role])).rows[0];
+      if (r.rolsuper || r.rolbypassrls || r.rolcreaterole || r.rolcreatedb) throw new Error(`existing role ${role} has superuser, BYPASSRLS, CREATEROLE or CREATEDB: not a runtime login`);
+    } else await c.query(`CREATE ROLE ${role} LOGIN PASSWORD ${quoted} NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`);
     await c.query(`GRANT tropos_system TO ${role}`);
     await c.query(`GRANT tropos_app TO ${role} WITH INHERIT FALSE`);
   } finally { await c.end(); }
