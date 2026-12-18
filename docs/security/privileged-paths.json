@@ -85,6 +85,10 @@
       "count": 4,
       "pattern": "C.9FE: (1) delegationInForce() and (2) asset-label resolution look up a device or an in-force delegation across organisations, then return data only after siteAllowed() or an active, in-period delegation for the caller's own provider field role (otherwise the same 404 as an unknown reference); (3) a proposal checks that the named installations belong to the customer (yes/no only, same 422 either way); (4) reissue reads the device's tenant and site, then requires siteAllowed() energy.read (404) and energy.write (403)"
     },
+    "src/modules/field.ts": {
+      "count": 18,
+      "pattern": "C.9F.1 Field: (a) delegatedSites() lists installations of delegations IN FORCE for the caller's own field roles, which becomes app.delegated_sites for RLS; (b) loadVisit()/visitEvidenceAccess() read one visit with its delegation, then every endpoint returns or changes it only after canSee/isWorker/canDispatch/canReview (assignee, provider permission plus delegation in force, or owner site permission), otherwise the same 404; (c) yes/no consistency checks before a write (work order and delegation for a new visit, eligible assignee's field.work membership, equipment at the installation, evidence attached to this visit, instrument of the sender's organisation, measurement being corrected, current form version, calibration document of the same organisation); (d) the visit list reads names (work order, installation) only for visit ids RLS already admitted; (e) the work package reads the installation and its equipment register only for the assignee with authority, and never prices; (f) sync reads a prior result by operation id and returns it only to the same user, and checks whether the sender ever held the visit (otherwise a detail-free rejection)"
+    },
     "src/modules/fleet-onboarding.ts": {
       "count": 2,
       "pattern": "Phase C.2.2D: look up a fleet vehicle's organisation by id (update, archive) before the vehicles.write check in that organisation; 404 otherwise. All writes then run in the organisation's RLS context"

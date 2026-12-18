@@ -44,3 +44,114 @@ export const DEFAULT_SOURCE_PRECEDENCE: Readonly<Record<PrecedenceParameter, rea
 
 /** Non-secret equipment reference printed on QR labels. Resolving one never grants access by itself. */
 export const ASSET_REF_PATTERN = /^TA-[0-9A-F]{16}$/;
+
+// ── Tropos Field C.9F.1 (ADR-0009 §2, §7, §9; docs/98 §5) ──
+
+/** Visit states (stored). "Verified" is supervisor verification of recorded activity, not commissioning acceptance. */
+export const VISIT_STATES = ['planned', 'assigned', 'accepted', 'in_progress', 'paused', 'submitted', 'changes_requested', 'verified', 'closed', 'cancelled'] as const;
+export type VisitState = (typeof VISIT_STATES)[number];
+
+/** Visit actions, who may take them, and the states they move between (the database guard enforces the same graph). */
+export const VISIT_ACTIONS = {
+  assign: { from: ['planned', 'assigned', 'accepted'], to: 'assigned', by: 'dispatch' },
+  unassign: { from: ['assigned', 'accepted'], to: 'planned', by: 'dispatch' },
+  accept: { from: ['assigned'], to: 'accepted', by: 'assignee' },
+  decline: { from: ['assigned'], to: 'planned', by: 'assignee' },
+  start: { from: ['accepted', 'changes_requested'], to: 'in_progress', by: 'assignee' },
+  pause: { from: ['in_progress'], to: 'paused', by: 'assignee' },
+  resume: { from: ['paused'], to: 'in_progress', by: 'assignee' },
+  submit: { from: ['in_progress'], to: 'submitted', by: 'assignee' },
+  verify: { from: ['submitted'], to: 'verified', by: 'review' },
+  request_changes: { from: ['submitted'], to: 'changes_requested', by: 'review' },
+  close: { from: ['verified'], to: 'closed', by: 'review' },
+  cancel: { from: ['planned', 'assigned', 'accepted', 'in_progress', 'paused', 'changes_requested'], to: 'cancelled', by: 'dispatch' },
+} as const satisfies Record<string, { from: readonly VisitState[]; to: VisitState; by: 'dispatch' | 'assignee' | 'review' }>;
+export type VisitAction = keyof typeof VISIT_ACTIONS;
+/** Actions a technician may queue offline. Nothing that approves, accepts, authorises or changes permissions. */
+export const OFFLINE_VISIT_ACTIONS = ['start', 'pause', 'resume', 'submit'] as const satisfies readonly VisitAction[];
+
+export const MEASUREMENT_PROVENANCE = ['manual', 'instrument', 'imported', 'calculated', 'edge', 'synthetic'] as const;
+export type MeasurementProvenance = (typeof MEASUREMENT_PROVENANCE)[number];
+export const OBSERVATION_KINDS = ['note', 'defect', 'check', 'safety'] as const;
+export const LOCATION_SOURCES = ['surveyed', 'device', 'manual'] as const;
+
+/** Field sync protocol 1 (docs/98 §5). */
+export const FIELD_SYNC_PROTOCOL = 1;
+export const FIELD_OFFLINE_SCHEMA = 1;
+export const FIELD_SYNC_KINDS = ['observation.create', 'measurement.create', 'form.save', 'visit.transition', 'time.record'] as const;
+export type FieldSyncKind = (typeof FIELD_SYNC_KINDS)[number];
+export type FieldSyncResult = 'applied' | 'duplicate' | 'conflict' | 'rejected' | 'quarantined';
+/** How long a downloaded work package may be used offline before it must be refreshed (never beyond the delegation). */
+export const WORK_PACKAGE_OFFLINE_HOURS = 72;
+
+/** Form templates. No acceptance limits are encoded: a template records what was observed, not whether it passes. */
+export type FormField =
+  | { id: string; label: string; type: 'check'; required?: boolean }
+  | { id: string; label: string; type: 'text'; required?: boolean; maxLength?: number }
+  | { id: string; label: string; type: 'number'; unit: string; required?: boolean }
+  | { id: string; label: string; type: 'choice'; options: readonly string[]; required?: boolean };
+export interface FormTemplate {
+  key: string; version: number; title: string; activities: readonly DelegationActivity[];
+  /** Templates are drafts until REAP engineering approves them; the status is shown wherever the form is used. */
+  approvalStatus: 'draft_not_approved';
+  fields: readonly FormField[];
+}
+const CHECK = ['done', 'not_done', 'not_applicable'] as const;
+export const FORM_TEMPLATES: readonly FormTemplate[] = [
+  { key: 'site_safety_briefing', version: 1, title: 'Pre-start safety briefing', approvalStatus: 'draft_not_approved',
+    activities: ['service_visit', 'preventive_maintenance', 'corrective_maintenance', 'inspection', 'commissioning_support', 'measurement', 'uav_inspection', 'energy_audit', 'diagnostic_session'],
+    fields: [
+      { id: 'site_contact_informed', label: 'Site contact informed of arrival', type: 'choice', options: CHECK, required: true },
+      { id: 'hazards_reviewed', label: 'Site hazards and access route reviewed', type: 'choice', options: CHECK, required: true },
+      { id: 'ppe_in_use', label: 'Required personal protective equipment in use', type: 'choice', options: CHECK, required: true },
+      { id: 'isolation_plan', label: 'Isolation plan (if any work on live equipment is planned)', type: 'text', maxLength: 1000 },
+    ] },
+  { key: 'pv_preventive_maintenance', version: 1, title: 'PV system preventive maintenance record', approvalStatus: 'draft_not_approved',
+    activities: ['preventive_maintenance', 'service_visit'],
+    fields: [
+      { id: 'array_visual', label: 'Array visual inspection (soiling, damage, shading)', type: 'choice', options: CHECK, required: true },
+      { id: 'mounting', label: 'Mounting and fixings inspected', type: 'choice', options: CHECK, required: true },
+      { id: 'cabling', label: 'Visible DC and AC cabling inspected', type: 'choice', options: CHECK, required: true },
+      { id: 'inverter_display', label: 'Inverter status and event log reviewed', type: 'choice', options: CHECK, required: true },
+      { id: 'cleaning', label: 'Module cleaning carried out', type: 'choice', options: CHECK },
+      { id: 'summary', label: 'Summary of findings', type: 'text', maxLength: 2000, required: true },
+    ] },
+  { key: 'inverter_inspection', version: 1, title: 'Inverter inspection', approvalStatus: 'draft_not_approved',
+    activities: ['inspection', 'preventive_maintenance', 'corrective_maintenance', 'diagnostic_session'],
+    fields: [
+      { id: 'enclosure', label: 'Enclosure, ventilation and labels', type: 'choice', options: CHECK, required: true },
+      { id: 'event_log', label: 'Event and fault log reviewed', type: 'choice', options: CHECK, required: true },
+      { id: 'ac_power_reading', label: 'AC active power shown on the display at the time of the visit', type: 'number', unit: 'kW' },
+      { id: 'firmware_noted', label: 'Firmware version as displayed', type: 'text', maxLength: 80 },
+      { id: 'notes', label: 'Notes', type: 'text', maxLength: 2000 },
+    ] },
+  { key: 'corrective_fault_report', version: 1, title: 'Corrective maintenance fault report', approvalStatus: 'draft_not_approved',
+    activities: ['corrective_maintenance', 'service_visit', 'diagnostic_session'],
+    fields: [
+      { id: 'reported_symptom', label: 'Reported symptom', type: 'text', maxLength: 1000, required: true },
+      { id: 'observed_condition', label: 'Condition found on site', type: 'text', maxLength: 2000, required: true },
+      { id: 'action_taken', label: 'Action taken', type: 'text', maxLength: 2000, required: true },
+      { id: 'follow_up_needed', label: 'Follow-up needed', type: 'choice', options: ['yes', 'no', 'unknown'], required: true },
+    ] },
+];
+export const formTemplate = (key: string, version?: number) => FORM_TEMPLATES.find((f) => f.key === key && (version == null || f.version === version)) ?? null;
+
+/** Validate answers against a template. `complete` also requires every required field (used on submit). */
+export function validateFormAnswers(t: FormTemplate, answers: Record<string, unknown>, complete: boolean): string | null {
+  for (const k of Object.keys(answers)) if (!t.fields.some((f) => f.id === k)) return `unknown field ${k}`;
+  for (const f of t.fields) {
+    const v = answers[f.id];
+    if (v === undefined || v === null || v === '') { if (complete && f.required) return `${f.label} is required`; continue; }
+    if (f.type === 'check' && typeof v !== 'boolean') return `${f.label} must be true or false`;
+    if (f.type === 'text' && (typeof v !== 'string' || v.length > (f.maxLength ?? 2000))) return `${f.label} must be text of at most ${f.maxLength ?? 2000} characters`;
+    if (f.type === 'number' && (typeof v !== 'number' || !Number.isFinite(v))) return `${f.label} must be a number in ${f.unit}`;
+    if (f.type === 'choice' && !f.options.includes(v as string)) return `${f.label} must be one of ${f.options.join(', ')}`;
+  }
+  return null;
+}
+
+/** An instrument is shown as calibrated only with a calibration document AND an in-date due date. */
+export function calibrationState(i: { calibrationDocumentId: string | null; calibrationDueOn: string | null }, today: string): 'calibrated' | 'calibration_expired' | 'no_calibration_evidence' {
+  if (!i.calibrationDocumentId || !i.calibrationDueOn) return 'no_calibration_evidence';
+  return i.calibrationDueOn >= today ? 'calibrated' : 'calibration_expired';
+}

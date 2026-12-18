@@ -51,6 +51,11 @@ export const USERS: readonly UserFixture[] = [
   { id: 'usr_reviewer', email: 'engineering.reviewer@example.invalid', displayName: 'REAP Engineering Reviewer (synthetic)', memberships: [{ tenantId: 'ten_reap', role: 'energy_manager' }, { tenantId: 'ten_coral', role: 'energy_manager' }, { tenantId: 'ten_harbour', role: 'energy_manager' }] },
   { id: 'usr_harbour', email: 'facilities@example.invalid', displayName: 'Harbour Foods Facilities', memberships: [{ tenantId: 'ten_harbour', role: 'energy_owner' }] },
   { id: 'usr_tech', email: 'technician@example.invalid', displayName: 'REAP O&M Technician', memberships: [{ tenantId: 'ten_harbour', role: 'om_technician', siteIds: ['esite_harbour_cold'] }] },
+  // Tropos Field (C.9F.1): REAP's field team. Members of REAP only — work at a customer installation needs that
+  // customer's approved service delegation (none is seeded; the Experience Centre and tests create one).
+  { id: 'usr_field_tech', email: 'field.technician@example.invalid', displayName: 'REAP Field Technician (synthetic)', memberships: [{ tenantId: 'ten_reap', role: 'field_technician' }] },
+  { id: 'usr_field_super', email: 'field.supervisor@example.invalid', displayName: 'REAP Field Supervisor (synthetic)', memberships: [{ tenantId: 'ten_reap', role: 'field_supervisor' }] },
+  { id: 'usr_service_mgr', email: 'service.manager@example.invalid', displayName: 'REAP Service Manager (synthetic)', memberships: [{ tenantId: 'ten_reap', role: 'service_manager' }] },
   { id: 'usr_admin', email: 'admin@example.invalid', displayName: 'Tropos Platform Admin', memberships: [{ tenantId: 'ten_platform', role: 'platform_admin' }] },
   { id: 'usr_admin2', email: 'admin2@example.invalid', displayName: 'Tropos Platform Admin (second approver)', memberships: [{ tenantId: 'ten_platform', role: 'platform_admin' }] },
 ];

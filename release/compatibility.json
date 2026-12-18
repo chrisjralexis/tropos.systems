@@ -15,12 +15,12 @@
     "ui-web":        { "path": "packages/ui-web",        "version": "2.0.0", "status": "internal", "note": "Design System 2.0" },
     "design-tokens": { "path": "packages/design-tokens", "version": "2.0.0", "status": "internal", "note": "Design System 2.0" },
     "intelligence":  { "path": null, "version": null, "status": "inside core-api", "note": "Tropos Intelligence ships inside the Core API (AI gateway off by default); not separately packaged" },
-    "field":         { "path": null, "version": null, "status": "planned", "proposedVersion": "0.1.0-alpha.1", "note": "C.9F.1 after approved consolidation (docs/adr/0009-tropos-field.md)" },
+    "field":         { "path": "apps/field",             "version": "0.1.0-alpha.1", "status": "alpha", "api": "v1", "note": "C.9F.1 Field Mobile (installable web app); internal testing only, not published (docs/adr/0009-tropos-field.md)" },
     "edge":          { "path": null, "version": null, "status": "planned", "proposedVersion": "0.1.0-alpha.1", "note": "C.9E.1 after approved consolidation (docs/adr/0010-tropos-edge.md)" }
   },
   "database": {
-    "head": "0069_field_edge_shared.sql",
-    "migrations": 69,
+    "head": "0071_field_visits.sql",
+    "migrations": 70,
     "minimumCompatibleSchema": "0067_report_customer_notices.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
@@ -28,12 +28,12 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.1",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "22b5879a253eebdecad0d6a14640f34d76d51b98f17485e6cb506ce9c9cd98ac",
+    "openapiSha256": "3ec7c41e679b431d8275b018474fa49547f584ed245be39134665df27346fb3f",
     "supportedMajors": ["v1"]
   },
   "protocols": {
-    "fieldOfflineSchema": { "version": null, "status": "not established" },
-    "fieldSync":          { "version": null, "status": "not established" },
+    "fieldOfflineSchema": { "version": 1, "status": "draft" },
+    "fieldSync":          { "version": 1, "status": "draft" },
     "edgeTelemetry":      { "version": null, "status": "not established", "proposed": 1 },
     "edgeAgent":          { "supported": [], "status": "not established" },
     "equipmentProfiles":  { "status": "not established" }

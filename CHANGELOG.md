@@ -11,6 +11,48 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Tropos Field C.9F.1 (`feature/field-foundation`; ADR-0009; docs/98 §3 and §5)
+
+Additive. Tropos Field `0.1.0-alpha.1` (internal testing only; not published, not deployed).
+
+#### Added
+- **Service visits** under work orders (`/v1/field/visits`, `…/{id}`, `…/{id}/transition`): planned → assigned → accepted →
+  in progress ⇄ paused → submitted → (changes requested →) verified → closed, or cancelled. A provider's people act only
+  under the customer's delegation in force, and only on visits assigned to them. Ending a visit never changes the work
+  order. "Verified" is supervisor verification of recorded activity, never commissioning acceptance or report approval;
+  no one verifies their own visit.
+- **Work packages** (`/v1/field/work-packages/{visitId}`): the minimum for offline work (visit, installation, equipment
+  with label references, form, instruments), expiring after 72 hours at most and never beyond the delegation. No prices.
+- **Field sync protocol 1** (`/v1/field/sync`): ordered operations with stable ids; per-operation results applied,
+  duplicate, conflict, rejected or quarantined. Conflicts and quarantine are recorded for a supervisor
+  (`/v1/field/sync/exceptions`, `…/{opId}/resolve`) and never applied automatically.
+- **Observations, measurements (provenance-tagged, append-only, corrected by superseding), form responses (versioned)**,
+  **instruments** (calibrated only with a stored calibration document and an in-date due date) and **time entries**
+  (no rates or pay; decided by someone else in the same organisation). Four draft form templates, marked as not
+  approved by REAP engineering; no acceptance limits encoded.
+- **Field evidence** through the existing upload endpoint (`ownerType=service_visit`): only the assignee of an
+  in-progress visit; the document belongs to the customer.
+- **Tropos Field Mobile** (`apps/field`): installable web application with offline capture (IndexedDB, per-person keys,
+  expiring copies, sign-out keeps only unsent work), label lookup (camera where supported, typed otherwise), and a
+  service worker that caches the application shell only.
+- **Field work in Tropos Energy** (`#/field`): dispatch, review queue, sync exceptions and service delegations.
+- Synthetic seed accounts `field.technician@`, `field.supervisor@`, `service.manager@example.invalid` (REAP only; no
+  delegation is seeded).
+
+#### Migrations
+- `0071_field_visits.sql` (additive; minimum 0069): visits, visit events, observations, measurements, form responses,
+  instruments, time entries and sync operations. Customer-owned rows are visible to the customer's organisation or,
+  through `app.delegated_sites` computed per request, to a provider's people while a delegation is in force.
+
+#### Known limitations
+- Not deployed: the Field server is not in the container image or staging compose yet. No native (Expo) build.
+- Browser storage is protected by the device lock and browser profile only; it is not validated secure storage, and
+  remote wipe of a disconnected device is not possible.
+- Dispatch in Energy takes the work order reference and the assignee's user id as typed values.
+- Materials (listed in ADR-0009) are not implemented; migrations 0072–0079 stay reserved.
+
+### Shared Field / Edge foundation
+
 Shared Tropos Field / Tropos Edge foundation (`feature/field-edge-shared`; docs/98 §1, ADR-0009, ADR-0010). Additive:
 no existing endpoint, role or permission changes meaning.
 

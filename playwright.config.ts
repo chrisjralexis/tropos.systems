@@ -35,6 +35,8 @@ export default defineConfig({
     // Production-style Energy server (built app + same-origin /api proxy), as deployed: report sign-off is tested through it.
     { command: 'node server.mjs', cwd: 'apps/energy', url: 'http://127.0.0.1:5175/', env: { PORT: '5175', TROPOS_ENV: 'test' }, reuseExistingServer: false },
     { command: 'node server.mjs', cwd: 'apps/transition', url: 'http://127.0.0.1:5176/healthz', env: { PORT: '5176', TROPOS_ENV: 'test' }, reuseExistingServer: false },
+    // Tropos Field Mobile (C.9F.1): production-style server (built PWA + same-origin /api proxy).
+    { command: 'node server.mjs', cwd: 'apps/field', url: 'http://127.0.0.1:5177/healthz', env: { PORT: '5177', TROPOS_ENV: 'test' }, reuseExistingServer: false },
     { command: 'node server.mjs', cwd: 'apps/operations', url: 'http://127.0.0.1:3000/healthz', env: { PORT: '3000' }, reuseExistingServer: false },
     { command: `node tests/e2e/static-server.mjs ${DRIVER_DEMO} 19006`, url: 'http://127.0.0.1:19006', reuseExistingServer: false },
     { command: `node tests/e2e/static-server.mjs ${DRIVER_LIVE} 8081`, url: 'http://127.0.0.1:8081', reuseExistingServer: false },

@@ -9,6 +9,7 @@ import { audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, re
 import { recordSecurityEvent } from '../services/security';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
+import { visitEvidenceAccess } from './field';
 import { SITE_SQL, summarise } from './energy';
 import { ADAPTERS, adapter } from '../integrations/energy/vendors';
 import { generateIntervals } from '../integrations/energy/synthetic';
@@ -209,7 +210,18 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   // Documents: metadata + checksum. Binary upload goes to object storage (not provisioned in the sandbox).
   const DocIn = z.object({ ownerType: z.enum(['energy_site', 'device', 'work_order', 'site', 'charger', 'inspection', 'finding']), ownerId: z.string().max(64), kind: z.enum(DOC_KINDS),
     filename: z.string().min(1).max(160).regex(/^[\w .()-]+$/), sha256: z.string().regex(/^[a-f0-9]{64}$/), sizeBytes: z.number().int().positive().max(200_000_000) });
-  async function ownerTenant(ownerType: string, ownerId: string): Promise<{ tenantId: string; siteId: string } | null> {
+  // C.9F.1: evidence attached to a Field visit. Owned by the visit's (customer) organisation; who may attach or read it is
+  // decided per request by visitEvidenceAccess (assignee with authority, reviewers, the owner's work-order readers).
+  const visitAccess = new WeakMap<Principal, Map<string, { write: boolean; read: boolean }>>();
+  async function ownerTenantFor(p: Principal, ownerType: string, ownerId: string) {
+    if (ownerType !== 'service_visit') return ownerTenant(ownerType, ownerId);
+    const a = /^[A-Za-z0-9_-]{1,64}$/.test(ownerId) ? await visitEvidenceAccess(deps, p, ownerId) : null;
+    if (!a) return null;
+    if (!visitAccess.has(p)) visitAccess.set(p, new Map());
+    visitAccess.get(p)!.set(ownerId, { write: a.write, read: a.read });
+    return { tenantId: a.tenantId, siteId: a.siteId, visitId: ownerId };
+  }
+  async function ownerTenant(ownerType: string, ownerId: string): Promise<{ tenantId: string; siteId: string; visitId?: string } | null> {
     const sql: Record<string, string> = {
       energy_site: 'SELECT tenant_id, id AS site FROM energy_sites WHERE id=$1', device: 'SELECT tenant_id, energy_site_id AS site FROM energy_devices WHERE id=$1',
       work_order: 'SELECT tenant_id, coalesce(energy_site_id, site_id) AS site FROM work_orders WHERE id=$1', site: 'SELECT tenant_id, id AS site FROM sites WHERE id=$1', charger: 'SELECT tenant_id, site_id AS site FROM chargers WHERE id=$1',
@@ -232,14 +244,16 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     });
     return c.json({ id, storageRef: `pending-upload://${o.tenantId}/${id}/${req.filename}`, uploadStatus: 'object storage not provisioned in sandbox' }, 201);
   });
-  const canWriteOwner = (p: Principal, o: { tenantId: string; siteId: string }) => siteAllowed(p, 'workorders.write', o.tenantId, o.siteId) || siteAllowed(p, 'energy.write', o.tenantId, o.siteId) || siteAllowed(p, 'sites.write', o.tenantId, o.siteId);
-  const canReadOwner = (p: Principal, o: { tenantId: string; siteId: string }) => siteAllowed(p, 'workorders.read', o.tenantId, o.siteId) || siteAllowed(p, 'energy.read', o.tenantId, o.siteId) || siteAllowed(p, 'sites.read', o.tenantId, o.siteId);
+  const canWriteOwner = (p: Principal, o: { tenantId: string; siteId: string; visitId?: string }) => o.visitId ? !!visitAccess.get(p)?.get(o.visitId)?.write
+    : siteAllowed(p, 'workorders.write', o.tenantId, o.siteId) || siteAllowed(p, 'energy.write', o.tenantId, o.siteId) || siteAllowed(p, 'sites.write', o.tenantId, o.siteId);
+  const canReadOwner = (p: Principal, o: { tenantId: string; siteId: string; visitId?: string }) => o.visitId ? !!visitAccess.get(p)?.get(o.visitId)?.read
+    : siteAllowed(p, 'workorders.read', o.tenantId, o.siteId) || siteAllowed(p, 'energy.read', o.tenantId, o.siteId) || siteAllowed(p, 'sites.read', o.tenantId, o.siteId);
   const docDto = (d: Row) => ({ id: d.id, kind: d.kind, filename: d.filename ?? null, contentType: d.content_type ?? null, sizeBytes: d.size_bytes == null ? null : num(d.size_bytes), sha256: d.sha256, state: d.state, scanStatus: d.scan_status ?? 'not_scanned', uploadedBy: d.uploaded_by ?? null, createdAt: iso(d.created_at) });
 
   app.get('/v1/documents', async (c) => {
     const p = requireAuth(c);
     const ownerType = c.req.query('ownerType') ?? '', ownerId = c.req.query('ownerId') ?? '';
-    const o = await ownerTenant(ownerType, ownerId);
+    const o = await ownerTenantFor(p, ownerType, ownerId);
     if (!o || !canReadOwner(p, o)) throw notFound('owner');
     const pg = pageParams(c, 100, 500);
     const a = pg.after ?? [null, null];
@@ -251,11 +265,11 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
 
   // Secure upload: raw body (≤15 MB), declared type must match the bytes, server computes SHA-256,
   // object key is generated (tenant/doc id), never from the file name. Audited.
-  const UpQ = z.object({ ownerType: z.enum(['energy_site', 'device', 'work_order', 'site', 'charger', 'inspection', 'finding']), ownerId: z.string().max(64), kind: z.enum(DOC_KINDS) });
+  const UpQ = z.object({ ownerType: z.enum(['energy_site', 'device', 'work_order', 'site', 'charger', 'inspection', 'finding', 'service_visit']), ownerId: z.string().max(64), kind: z.enum(DOC_KINDS) });
   app.post('/v1/documents/upload', async (c) => {
     const p = requireAuth(c);
     const q = queryParams(c, UpQ);
-    const o = await ownerTenant(q.ownerType, q.ownerId);
+    const o = await ownerTenantFor(p, q.ownerType, q.ownerId);
     if (!o || !canWriteOwner(p, o)) throw notFound(q.ownerType);
     const filename = decodeURIComponent(c.req.header('x-filename') ?? '');
     const contentType = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
@@ -321,7 +335,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   async function docFor(p: Principal, id: string, write: boolean) {
     const d = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM documents WHERE id=$1 AND deleted_at IS NULL', [id]))).rows[0];
     if (!d) throw notFound('document');
-    const o = await ownerTenant(d.owner_type as string, d.owner_id as string);
+    const o = await ownerTenantFor(p, d.owner_type as string, d.owner_id as string);
     if (!o || o.tenantId !== d.tenant_id || !(write ? canWriteOwner(p, o) : canReadOwner(p, o))) throw notFound('document');
     return d;
   }
