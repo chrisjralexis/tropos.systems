@@ -1,0 +1,36 @@
+# Dokploy (Traefik) routing override — TEMPLATE (C.8.4). Not applied anywhere; provisioning needs REAP approval.
+# Dokploy's Traefik joins the external `dokploy-network`; only the web servers are attached to it and only they get
+# routers. The API, worker, migrations and ClamAV stay on the private backend network (no router, no host port).
+# Hostnames come from the environment (placeholders until REAP chooses a domain: docs/79-domains-and-dns.md).
+#   docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml up -d
+# In Dokploy: Compose service → "Compose path" deploy/compose.staging.yml, add this file as an additional compose file,
+# set the environment variables in Dokploy's Environment tab (secrets there, never in git). See docs/80 §3.
+x-tls: &tls
+  traefik.enable: "true"
+  traefik.docker.network: dokploy-network
+services:
+  operations:
+    labels:
+      <<: *tls
+      traefik.http.routers.tropos-ops.rule: Host(`${HOST_OPERATIONS:?operations.staging.<domain>}`)
+      traefik.http.routers.tropos-ops.entrypoints: websecure
+      traefik.http.routers.tropos-ops.tls.certresolver: letsencrypt
+      traefik.http.services.tropos-ops.loadbalancer.server.port: "3000"
+  energy:
+    labels:
+      <<: *tls
+      traefik.http.routers.tropos-energy.rule: Host(`${HOST_ENERGY:?energy.staging.<domain>}`)
+      traefik.http.routers.tropos-energy.entrypoints: websecure
+      traefik.http.routers.tropos-energy.tls.certresolver: letsencrypt
+      traefik.http.services.tropos-energy.loadbalancer.server.port: "5174"
+  transition:                               # only with --profile transition, once the institutional pilot is authorised
+    labels:
+      <<: *tls
+      traefik.http.routers.tropos-transition.rule: Host(`${HOST_TRANSITION:-transition.staging.example.invalid}`)
+      traefik.http.routers.tropos-transition.entrypoints: websecure
+      traefik.http.routers.tropos-transition.tls.certresolver: letsencrypt
+      traefik.http.services.tropos-transition.loadbalancer.server.port: "5176"
+networks:
+  edge:
+    name: dokploy-network
+    external: true

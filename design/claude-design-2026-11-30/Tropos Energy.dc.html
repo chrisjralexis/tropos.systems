@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tropos Energy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F5F2;font-family:Archivo,system-ui,sans-serif;color:#14151A;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+input,button,select{font-family:inherit}
+button{transition:transform .12s ease}
+button:active:not([disabled]){transform:scale(.97)}
+button:focus-visible,a:focus-visible{outline:2px solid #2A6467;outline-offset:2px;border-radius:4px}
+@keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+.en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
+@media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+
+<div style="min-height:100vh;display:flex;flex-direction:column;background:#F6F5F2">
+
+<header style="background:#0E2E30;color:#F6F5F2">
+<div class="en-bar" style="max-width:1240px;margin:0 auto;padding:14px 16px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:10px;font:700 15px Archivo,sans-serif;letter-spacing:.02em"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#E3E52C"></span>TROPOS ENERGY</div>
+<sc-if value="{{ signedIn }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:8px;font:400 12px Archivo,sans-serif;color:#8FB3B2;flex-wrap:wrap">{{ userLine }}<button onClick="{{ signOut }}" style="min-height:28px;padding:0 10px;border:1px solid #2A6467;border-radius:8px;background:transparent;color:#F6F5F2;font:600 12px Archivo,sans-serif;cursor:pointer">Sign out</button></div>
+</sc-if>
+<span title="All readings are synthetic. No inverter, battery or meter is connected." style="margin-left:auto;padding:4px 8px;border-radius:6px;background:#2E2410;border:1px solid #55400F;color:#D8C79C;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;white-space:nowrap">SYNTHETIC DATA · MONITOR ONLY</span>
+</div>
+</header>
+
+<main class="en-main" style="flex:1;width:100%;max-width:1240px;margin:0 auto;padding:0 16px 48px">
+
+<sc-if value="{{ isSignin }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="en-login-h" style="max-width:520px;margin:48px auto;background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:20px">
+<h1 id="en-login-h" style="margin:0;font:600 24px Archivo,sans-serif;letter-spacing:-.01em">Sign in</h1>
+<p style="margin:6px 0 18px;font:400 14px/1.5 Archivo,sans-serif;color:#54576A">Development sandbox. Choose a synthetic account to see how access differs by role.</p>
+<div style="display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{ accounts }}" as="a" hint-placeholder-count="4">
+<button onClick="{{ a.pick }}" style="width:100%;min-height:58px;padding:10px 14px;border:1px solid #D8D5CF;border-radius:10px;background:#fff;text-align:left;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<span style="min-width:0"><span style="display:block;font:600 14px Archivo,sans-serif;color:#14151A">{{ a.label }}</span><span style="display:block;margin-top:3px;font:400 12.5px Archivo,sans-serif;color:#6B6E7A">{{ a.note }}</span></span>
+<span style="flex:none;padding:3px 8px;border-radius:999px;background:#F3F1EC;color:#54576A;font:500 10.5px 'JetBrains Mono',monospace">{{ a.scope }}</span>
+</button>
+</sc-for>
+</div>
+<p style="margin:16px 0 0;font:400 12px/1.5 Archivo,sans-serif;color:#6B6E7A">Accounts use the reserved example.invalid domain. Real sign-in uses the managed identity provider.</p>
+</section>
+</sc-if>
+
+<sc-if value="{{ isPortfolio }}" hint-placeholder-val="{{ true }}">
+<h1 style="margin:24px 0 4px;font:600 24px Archivo,sans-serif;letter-spacing:-.01em">Portfolio</h1>
+<p style="margin:0 0 18px;font:400 14px Archivo,sans-serif;color:#54576A">{{ portfolioSub }}</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px">
+<sc-for list="{{ portfolioTiles }}" as="t" hint-placeholder-count="4">
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><span style="font:500 11px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#6B6E7A">{{ t.label }}</span><span title="{{ t.srcTitle }}" style="flex:none;padding:2px 8px;border-radius:999px;background:{{ t.pBg }};color:{{ t.pFg }};font:500 11px 'JetBrains Mono',monospace">{{ t.src }}</span></div>
+<div style="margin-top:6px;font:700 26px 'JetBrains Mono',monospace;color:{{ t.fg }};font-variant-numeric:tabular-nums">{{ t.value }}</div>
+<div style="margin-top:4px;font:400 12px/1.45 Archivo,sans-serif;color:#6B6E7A">{{ t.note }}</div>
+</div>
+</sc-for>
+</div>
+
+<h2 style="margin:24px 0 12px;font:600 16px Archivo,sans-serif">Sites</h2>
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;overflow:hidden">
+<div style="overflow-x:auto">
+<table style="width:100%;border-collapse:collapse;min-width:980px;font-variant-numeric:tabular-nums">
+<thead><tr>
+<th style="text-align:left;padding:10px 14px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">SITE</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">KWP</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">GENERATION</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">SPECIFIC YIELD</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">PR</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">SELF-SUFF.</th>
+<th style="text-align:right;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">DATA</th>
+<th style="text-align:left;padding:10px 10px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">STATUS</th>
+<th style="text-align:right;padding:10px 14px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">ALARMS</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ siteRows }}" as="r" hint-placeholder-count="4">
+<tr>
+<td style="padding:11px 14px;border-bottom:1px solid #EFEDE8;vertical-align:top"><button onClick="{{ r.open }}" style="border:0;background:transparent;padding:0;font:600 13.5px Archivo,sans-serif;color:#174C4F;text-decoration:underline;cursor:pointer;text-align:left">{{ r.name }}</button><div style="margin-top:3px;font:400 12px Archivo,sans-serif;color:#6B6E7A">{{ r.meta }}</div></td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace">{{ r.kwp }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace;white-space:nowrap">{{ r.gen }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace;white-space:nowrap">{{ r.yield }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace">{{ r.pr }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace">{{ r.selfSuff }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;text-align:right;font:400 13px 'JetBrains Mono',monospace">{{ r.data }}</td>
+<td style="padding:11px 10px;border-bottom:1px solid #EFEDE8;white-space:nowrap"><span style="display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;background:{{ r.stBg }};color:{{ r.stFg }};font:500 11px 'JetBrains Mono',monospace"><span style="width:6px;height:6px;border-radius:50%;background:{{ r.stFg }}"></span>{{ r.status }}</span></td>
+<td style="padding:11px 14px;border-bottom:1px solid #EFEDE8;text-align:right;white-space:nowrap"><span style="padding:2px 8px;border-radius:999px;background:{{ r.alBg }};color:{{ r.alFg }};font:500 11px 'JetBrains Mono',monospace">{{ r.alarms }}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+<p style="margin:12px 0 0;font:400 12px/1.55 Archivo,sans-serif;color:#6B6E7A;max-width:860px;text-wrap:pretty">PR (performance ratio) is shown only where plane-of-array irradiance is measured; otherwise “—”. Status then falls back to an expected-yield model (estimated). Specific yield is kWh per kWp over the last 30 days.</p>
+</sc-if>
+
+<sc-if value="{{ isSite }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ backToPortfolio }}" style="margin-top:16px;min-height:32px;border:0;background:none;padding:0;font:600 14px Archivo,sans-serif;color:#174C4F;cursor:pointer">← Portfolio</button>
+<h1 style="margin:10px 0 4px;font:600 24px/1.2 Archivo,sans-serif;letter-spacing:-.01em;text-wrap:pretty">{{ site.name }}</h1>
+<p style="margin:0 0 18px;font:400 14px/1.5 Archivo,sans-serif;color:#54576A">{{ site.sub }}</p>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px">
+<sc-for list="{{ siteTiles }}" as="t" hint-placeholder-count="6">
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><span style="font:500 11px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#6B6E7A">{{ t.label }}</span><span title="{{ t.srcTitle }}" style="flex:none;padding:2px 8px;border-radius:999px;background:{{ t.pBg }};color:{{ t.pFg }};font:500 11px 'JetBrains Mono',monospace">{{ t.src }}</span></div>
+<div style="margin-top:6px;font:700 {{ t.size }} 'JetBrains Mono',monospace;color:{{ t.fg }};font-variant-numeric:tabular-nums">{{ t.value }}</div>
+<div style="margin-top:4px;font:400 12px/1.45 Archivo,sans-serif;color:#6B6E7A">{{ t.note }}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="margin-top:16px;background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+<h2 style="margin:0;font:600 16px Archivo,sans-serif">Daily generation and consumption</h2>
+<button onClick="{{ toggleTable }}" aria-pressed="{{ tablePressed }}" style="min-height:36px;padding:0 14px;border:1px solid #D8D5CF;border-radius:10px;background:#fff;font:600 13px Archivo,sans-serif;color:#14151A;cursor:pointer">{{ tableLabel }}</button>
+</div>
+<div style="margin-top:10px;display:flex;gap:6px 16px;flex-wrap:wrap;font:400 12px Archivo,sans-serif;color:#54576A">
+<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:#00918A"></span>Generation</span>
+<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:#B5650A"></span>Consumption</span>
+<span style="color:#6B6E7A">◌ = incomplete day (gaps or partial period)</span>
+</div>
+
+<sc-if value="{{ showChart }}" hint-placeholder-val="{{ true }}">
+<div role="img" aria-label="{{ chartLabel }}" style="margin-top:14px;position:relative;height:230px;padding-left:44px">
+<sc-for list="{{ ticks }}" as="tk" hint-placeholder-count="5">
+<div aria-hidden="true" style="position:absolute;left:44px;right:0;bottom:{{ tk.pos }};border-top:1px solid #EFEDE8"></div>
+<div aria-hidden="true" style="position:absolute;left:0;width:38px;text-align:right;bottom:{{ tk.pos }};transform:translateY(50%);font:400 10px 'JetBrains Mono',monospace;color:#6B6E7A">{{ tk.label }}</div>
+</sc-for>
+<div aria-hidden="true" style="position:absolute;left:0;top:-14px;width:38px;text-align:right;font:400 10px 'JetBrains Mono',monospace;color:#6B6E7A">kWh</div>
+<div style="position:absolute;left:44px;right:0;top:0;bottom:0;display:flex;align-items:stretch">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="30">
+<button class="en-day" onClick="{{ d.pick }}" onMouseEnter="{{ d.pick }}" onFocus="{{ d.pick }}" aria-label="{{ d.aria }}" aria-pressed="{{ d.pressed }}" style="flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;cursor:pointer;position:relative">
+<span class="en-hover" style="position:absolute;inset:0;background:{{ d.bg }};border-radius:3px"></span>
+<span style="position:absolute;left:0;right:0;bottom:0;top:0;display:flex;align-items:flex-end;justify-content:center;gap:1px">
+<span style="width:36%;max-width:12px;height:{{ d.genH }};background:#00918A;border-radius:3px 3px 0 0"></span>
+<span style="width:36%;max-width:12px;height:{{ d.conH }};background:#B5650A;border-radius:3px 3px 0 0"></span>
+</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div aria-hidden="true" style="margin-top:6px;padding-left:44px;display:flex">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="30">
+<span style="flex:1;min-width:0;text-align:center;font:400 10px 'JetBrains Mono',monospace;color:#6B6E7A;white-space:nowrap;overflow:visible">{{ d.tick }}</span>
+</sc-for>
+</div>
+<div aria-hidden="true" style="padding-left:44px;display:flex">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="30">
+<span style="flex:1;min-width:0;text-align:center;font:400 11px Archivo,sans-serif;color:#B4700A">{{ d.mark }}</span>
+</sc-for>
+</div>
+<div role="status" style="margin-top:10px;padding:10px 12px;background:#FBFAF8;border:1px solid #EFEDE8;border-radius:10px;display:flex;gap:6px 16px;flex-wrap:wrap;font:400 12.5px Archivo,sans-serif;color:#54576A">
+<strong style="font:600 12.5px 'JetBrains Mono',monospace;color:#14151A">{{ readout.date }}</strong>
+<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:2px;background:#00918A"></span>Generation {{ readout.gen }}</span>
+<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:2px;background:#B5650A"></span>Consumption {{ readout.con }}</span>
+<span>{{ readout.state }}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ showTable }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:12px;overflow-x:auto;max-height:420px;overflow-y:auto">
+<table style="width:100%;border-collapse:collapse;min-width:420px;font-variant-numeric:tabular-nums">
+<thead><tr>
+<th style="position:sticky;top:0;background:#fff;text-align:left;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">DAY (AST)</th>
+<th style="position:sticky;top:0;background:#fff;text-align:right;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">GENERATION</th>
+<th style="position:sticky;top:0;background:#fff;text-align:right;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">CONSUMPTION</th>
+<th style="position:sticky;top:0;background:#fff;text-align:left;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">DATA</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="30">
+<tr>
+<td style="padding:8px;border-bottom:1px solid #F3F1EC;font:400 12.5px 'JetBrains Mono',monospace">{{ d.iso }}</td>
+<td style="padding:8px;border-bottom:1px solid #F3F1EC;text-align:right;font:400 12.5px 'JetBrains Mono',monospace">{{ d.genLabel }}</td>
+<td style="padding:8px;border-bottom:1px solid #F3F1EC;text-align:right;font:400 12.5px 'JetBrains Mono',monospace">{{ d.conLabel }}</td>
+<td style="padding:8px;border-bottom:1px solid #F3F1EC;font:400 12.5px Archivo,sans-serif;color:{{ d.dataFg }}">{{ d.dataLabel }}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+</div>
+
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start">
+
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<h2 style="margin:0 0 4px;font:600 16px Archivo,sans-serif">Equipment &amp; integrations</h2>
+<p style="margin:0 0 12px;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">CONNECTED appears only after an authorised integration-test plan is signed off. None are connected in this build.</p>
+<div style="overflow-x:auto">
+<table style="width:100%;border-collapse:collapse;min-width:520px">
+<thead><tr>
+<th style="text-align:left;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">DEVICE</th>
+<th style="text-align:left;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">MAKE / MODEL</th>
+<th style="text-align:left;padding:9px 8px;font:500 11px 'JetBrains Mono',monospace;letter-spacing:.06em;color:#6B6E7A;border-bottom:1px solid #EFEDE8">INTEGRATION</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ devices }}" as="dv" hint-placeholder-count="5">
+<tr>
+<td style="padding:10px 8px;border-bottom:1px solid #F3F1EC;vertical-align:top;font:500 13px Archivo,sans-serif">{{ dv.kind }}</td>
+<td style="padding:10px 8px;border-bottom:1px solid #F3F1EC;vertical-align:top"><div style="font:500 13px Archivo,sans-serif">{{ dv.make }}</div><div style="margin-top:2px;font:400 12px Archivo,sans-serif;color:#6B6E7A">{{ dv.model }}</div></td>
+<td style="padding:10px 8px;border-bottom:1px solid #F3F1EC;vertical-align:top"><span style="display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;background:{{ dv.bg }};color:{{ dv.fg }};font:500 11px 'JetBrains Mono',monospace;white-space:nowrap"><span style="width:6px;height:6px;border-radius:50%;background:{{ dv.fg }}"></span>{{ dv.status }}</span><div style="margin-top:5px;font:400 12px/1.45 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ dv.route }}</div></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+
+<div style="display:grid;gap:12px">
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<h2 style="margin:0 0 12px;font:600 16px Archivo,sans-serif">Alarms</h2>
+<sc-if value="{{ noAlarms }}" hint-placeholder-val="{{ false }}"><p style="margin:0;font:400 13px Archivo,sans-serif;color:#6B6E7A">No alarms in this period.</p></sc-if>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ alarms }}" as="al" hint-placeholder-count="1">
+<div style="display:flex;gap:10px;align-items:flex-start">
+<span style="margin-top:6px;width:7px;height:7px;border-radius:4px;background:{{ al.dot }};flex:none"></span>
+<div style="min-width:0"><div style="font:400 13px/1.45 Archivo,sans-serif"><strong style="font-weight:600">{{ al.severity }}</strong> — {{ al.message }}</div><div style="margin-top:3px;font:400 12px Archivo,sans-serif;color:#6B6E7A">{{ al.meta }}</div></div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<h2 style="margin:0 0 12px;font:600 16px Archivo,sans-serif">Work orders</h2>
+<sc-if value="{{ noWorkOrders }}" hint-placeholder-val="{{ false }}"><p style="margin:0;font:400 13px Archivo,sans-serif;color:#6B6E7A">None.</p></sc-if>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ workOrders }}" as="wo" hint-placeholder-count="1">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+<div style="min-width:0"><div style="font:500 13px/1.45 Archivo,sans-serif;text-wrap:pretty">{{ wo.title }}</div><div style="margin-top:3px;font:400 12px Archivo,sans-serif;color:#6B6E7A">{{ wo.meta }}</div></div>
+<span style="flex:none;padding:2px 8px;border-radius:999px;background:{{ wo.bg }};color:{{ wo.fg }};font:500 11px 'JetBrains Mono',monospace">{{ wo.state }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{ hasRec }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid #E4E2DD;border-radius:14px;padding:16px">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font:600 16px Archivo,sans-serif">Recommendation</h2><span title="Model or assumption based" style="padding:2px 8px;border-radius:999px;background:#FDF6E7;color:#7A4E06;font:500 11px 'JetBrains Mono',monospace">ESTIMATED</span></div>
+<div style="margin-top:12px;font:600 14px Archivo,sans-serif">{{ rec.title }}</div>
+<p style="margin:6px 0 0;font:400 13px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ rec.rationale }}</p>
+<p style="margin:12px 0 0;padding:12px 14px;background:#FDF6E7;border:1px solid #EBD9B4;border-radius:12px;font:400 13px/1.5 Archivo,sans-serif;color:#7A4E06;text-wrap:pretty">{{ rec.notice }}</p>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startAccount&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;manager&quot;,&quot;host&quot;,&quot;facilities&quot;,&quot;technician&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Demo&quot;}}">
+class Component extends DCLogic {
+  state = { account: null, view: 'portfolio', siteId: null, asTable: false, dayIx: null };
+
+  // Synthetic development accounts only (example.invalid) — mirrors apps/energy DEMO_ACCOUNTS.
+  accountList = [
+    { key: 'manager', label: 'REAP asset manager', note: 'All REAP-managed client portfolios', name: 'REAP Asset Manager', role: 'energy_manager', sites: ['esite_coral_resort', 'esite_harbour_cold', 'esite_reap_office', 'esite_res_morne'], money: true },
+    { key: 'host', label: 'Coral Cove Resort (fictional)', note: 'Solar + battery + EV charging host', name: 'Coral Cove Site Owner', role: 'site_owner, energy_owner', sites: ['esite_coral_resort'], money: true },
+    { key: 'facilities', label: 'Harbour Foods facilities (fictional)', note: 'Single C&I site', name: 'Harbour Foods Facilities', role: 'energy_owner', sites: ['esite_harbour_cold'], money: true },
+    { key: 'technician', label: 'REAP O&M technician', note: 'Granted one site only', name: 'REAP O&M Technician', role: 'om_technician', sites: ['esite_harbour_cold'], money: false },
+  ];
+
+  // Fixtures: packages/shared/src/fixtures/ecosystem.ts ENERGY_SITES (synthetic).
+  siteDefs = [
+    { id: 'esite_coral_resort', name: 'Coral Cove Resort — rooftop PV + BESS + EV', portfolio: 'Coral Cove Hospitality', segment: 'commercial', parish: 'St. George', kwp: 180, ref: 4.6, perf: 0.97, irr: true, battery: 0.22, cons: 960, seed: 11, gaps: { 10: 30 }, charging: 'reap-grand-anse',
+      devices: [['PV array', 'Generic', 'Mono PERC 550 W ×328', 'none'], ['Inverter', 'SMA', 'Sunny Tripower CORE2 110', 'sma.ennexos'], ['Inverter', 'SMA', 'Sunny Tripower 50', 'sma.ennexos'], ['Battery', 'Victron', 'Quattro + Li 200 kWh', 'victron.vrm'], ['Meter', 'Generic', 'Revenue-grade CT meter', 'modbus.sunspec'], ['Irradiance sensor', 'Generic', 'POA pyranometer', 'modbus.sunspec']] },
+    { id: 'esite_harbour_cold', name: 'Harbour Foods — cold store PV', portfolio: 'Harbour Foods', segment: 'industrial', parish: 'St. George', kwp: 250, ref: 4.5, perf: 0.86, irr: false, battery: 0, cons: 1450, seed: 23, gaps: { 18: 40, 19: 36 }, trip: [17, 20],
+      devices: [['PV array', 'Generic', 'Bifacial 580 W ×431', 'none'], ['Inverter', 'Huawei', 'SUN2000-100KTL', 'huawei.fusionsolar'], ['Inverter', 'Huawei', 'SUN2000-100KTL', 'huawei.fusionsolar'], ['Inverter', 'Sungrow', 'SG50CX', 'sungrow.isolarcloud'], ['Meter', 'Generic', 'Utility interface meter', 'modbus.sunspec']] },
+    { id: 'esite_reap_office', name: 'REAP office — PV + battery', portfolio: 'REAP own assets', segment: 'commercial', parish: 'St. George', kwp: 24, ref: 4.4, perf: 0.99, irr: false, battery: 0.3, cons: 82, seed: 37, gaps: { 22: 12 },
+      devices: [['Inverter', 'Fronius', 'Symo GEN24 10.0 Plus ×2', 'fronius.solarweb'], ['Battery', 'BYD', 'Battery-Box Premium HVM 16.6', 'fronius.solarweb']] },
+    { id: 'esite_res_morne', name: 'Residential client — Morne Jaloux (fictional)', portfolio: 'REAP residential clients', segment: 'residential', parish: 'St. George', kwp: 8.2, ref: 4.3, perf: 0.93, irr: false, battery: 0.35, cons: 24, seed: 41, gaps: { 26: 24, 27: 8 },
+      devices: [['Inverter', 'Deye', 'SUN-8K-SG04LP3 hybrid', 'deye.cloud'], ['Battery', 'Deye', 'SE-G5.1 Pro ×2', 'deye.cloud']] },
+  ];
+
+  // packages/shared/src/integrations/vendors.ts — access paths, all status "verify".
+  routes = {
+    none: 'No telemetry path — nameplate data only',
+    'sma.ennexos': 'Partner cloud API (ennexOS) or local Modbus SunSpec · vendor access: to verify',
+    'victron.vrm': 'Open cloud API (VRM), local Modbus or MQTT · vendor access: to verify',
+    'modbus.sunspec': 'Local Modbus SunSpec via on-site edge gateway · vendor access: to verify',
+    'huawei.fusionsolar': 'Partner cloud API (FusionSolar) or local Modbus · vendor access: to verify',
+    'sungrow.isolarcloud': 'Partner cloud API (iSolarCloud) or local Modbus · vendor access: to verify',
+    'fronius.solarweb': 'Local HTTP API, Modbus SunSpec or Solar.web partner API · vendor access: to verify',
+    'deye.cloud': 'Partner cloud API (Deye Cloud) or local Modbus · vendor access: to verify',
+  };
+
+  P = {
+    measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device (synthetic here)' },
+    reported: { bg: '#EEF1FE', fg: '#2B54D8', label: 'REPORTED', title: 'Supplied by a vendor platform or a person' },
+    calculated: { bg: '#F3F1EC', fg: '#54576A', label: 'CALCULATED', title: 'Derived from measured or reported inputs' },
+    estimated: { bg: '#FDF6E7', fg: '#7A4E06', label: 'ESTIMATED', title: 'Model or assumption based' },
+    unavailable: { bg: '#F3F1EC', fg: '#6B6E7A', label: 'NO DATA', title: 'Not available — shown as —' },
+  };
+
+  componentDidMount() {
+    const k = (this.props || {}).startAccount;
+    if (k && k !== 'none') this.signIn(k);
+  }
+
+  signIn(key) {
+    const a = this.accountList.filter((x) => x.key === key)[0];
+    if (!a) return;
+    this.setState({ account: key, view: 'portfolio', siteId: null, dayIx: null, asTable: false });
+  }
+
+  rng(seed) {
+    let t = seed >>> 0;
+    return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  todayIso() {
+    try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Grenada' }); } catch (e) { return '2026-11-29'; }
+  }
+
+  // Deterministic synthetic 30-day series per site (tropos.energy.v1 metrics).
+  data() {
+    const today = this.todayIso();
+    if (this._data && this._dataDay === today) return this._data;
+    const base = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const out = {};
+    this.siteDefs.forEach((d) => {
+      const r = this.rng(d.seed);
+      const days = [];
+      for (let i = 0; i < 30; i++) {
+        const t = new Date(base - (29 - i) * 86400000);
+        const w = Math.max(0.5, Math.min(1.12, 0.97 + 0.1 * Math.sin(i * 1.3 + d.seed) + (r() - 0.5) * 0.14));
+        let gen = d.kwp * d.ref * w * d.perf;
+        if (d.trip && i >= d.trip[0] && i <= d.trip[1]) gen *= 0.8; // simulated inverter trip
+        const missing = d.gaps[i] || 0; // 15-min intervals missing that day
+        gen *= 1 - missing / 96;
+        const weekend = t.getUTCDay() === 0 || t.getUTCDay() === 6;
+        let cons = d.cons * (0.92 + r() * 0.16) * (d.segment === 'commercial' && d.id === 'esite_reap_office' && weekend ? 0.45 : 1);
+        cons *= 1 - missing / 96;
+        const direct = Math.min(gen, cons * (0.62 + d.battery));
+        const exp = Math.max(0, gen - direct);
+        const imp = Math.max(0, cons - direct);
+        days.push({
+          iso: t.toISOString().slice(0, 10), label: t.getUTCDate() + ' ' + mon[t.getUTCMonth()],
+          gen, cons, exp, imp, complete: missing === 0, missing,
+          poa: d.irr ? d.ref * w * 1.25 * (1 - missing / 96) : null,
+        });
+      }
+      const sum = (k) => days.reduce((a, x) => a + x[k], 0);
+      const gen = sum('gen'), cons = sum('cons'), exp = sum('exp'), imp = sum('imp');
+      const poa = d.irr ? days.reduce((a, x) => a + x.poa, 0) : null;
+      const missing = days.reduce((a, x) => a + x.missing, 0);
+      const expected = d.kwp * d.ref * 30;
+      const pr = poa ? gen / d.kwp / poa : null;
+      const ratio = pr != null ? pr : gen / expected;
+      const sev = pr != null ? (pr >= 0.75 ? 'none' : pr >= 0.65 ? 'watch' : 'investigate') : (ratio >= 0.9 ? 'none' : ratio >= 0.8 ? 'watch' : 'investigate');
+      out[d.id] = {
+        def: d, days, gen, cons, exp, imp, expected, pr, ratio, sev,
+        selfCons: gen > 0 ? (gen - exp) / gen : null,
+        selfSuff: cons > 0 ? (cons - imp) / cons : null,
+        yield: gen / d.kwp,
+        completeness: 1 - missing / (30 * 96),
+        avoidedKg: gen * 0.634, // gd-grid-cm-2014 — to verify
+        savings: (gen - exp) * 0.94 + exp * 0.38, // placeholder EC$ tariffs
+      };
+    });
+    this._data = out; this._dataDay = today;
+    return out;
+  }
+
+  fmtKwh(v) {
+    if (v == null) return '—';
+    return v >= 10000 ? (v / 1000).toFixed(1) + ' MWh' : Math.round(v).toLocaleString('en-GB') + ' kWh';
+  }
+  pct(v) { return v == null ? '—' : (v * 100).toFixed(1) + '%'; }
+  tile(label, value, src, note, opts) {
+    const p = this.P[src];
+    return Object.assign({ label, value, note: note || '', src: p.label, srcTitle: p.title, pBg: p.bg, pFg: p.fg, fg: src === 'unavailable' ? '#6B6E7A' : '#14151A', size: '26px' }, opts || {});
+  }
+  status(x) {
+    const label = x.sev === 'none' ? 'ON TRACK' : x.sev === 'watch' ? 'WATCH' : 'INVESTIGATE';
+    const c = x.sev === 'none' ? ['#E6F4F0', '#0A6E55'] : x.sev === 'watch' ? ['#FDF6E7', '#7A4E06'] : ['#FDF1EF', '#8E2B20'];
+    return { status: label + ' · ' + this.pct(x.ratio), stBg: c[0], stFg: c[1] };
+  }
+
+  alarmsFor(id, today) {
+    const ago = (n) => {
+      const t = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - n * 86400000);
+      return t.toISOString().slice(0, 10);
+    };
+    // services/core-api seed: alm_1..3 (simulated)
+    const all = {
+      esite_harbour_cold: [{ severity: 'major', message: 'Inverter offline — grid over-voltage trip (simulated)', meta: ago(12) + ' · cleared ' + ago(9) + ' · reported · SG50CX', open: false }],
+      esite_res_morne: [{ severity: 'minor', message: 'Monitoring gateway offline for 6 h (simulated)', meta: ago(3) + ' · cleared ' + ago(3) + ' · calculated', open: false }],
+      esite_coral_resort: [{ severity: 'minor', message: 'String 4 current 18% below peers — possible soiling/shading (simulated)', meta: ago(2) + ' · open · calculated · Sunny Tripower CORE2 110', open: true }],
+    };
+    const wos = {
+      esite_harbour_cold: [
+        { title: 'Investigate SG50CX over-voltage trips; check utility voltage logs', meta: 'corrective · REAP O&M technician · due ' + ago(9), state: 'DONE' },
+        { title: 'Quarterly module cleaning and torque check', meta: 'preventive · REAP O&M technician · due ' + ago(-14), state: 'OPEN' },
+      ],
+      esite_coral_resort: [{ title: 'Thermal drone inspection — array block B (string 4)', meta: 'thermal drone · unassigned · due ' + ago(-5), state: 'SCHEDULED' }],
+    };
+    return { alarms: all[id] || [], workOrders: wos[id] || [] };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const acct = this.accountList.filter((x) => x.key === s.account)[0] || null;
+    const data = this.data();
+    const today = this.todayIso();
+    const visible = acct ? acct.sites.map((id) => data[id]) : [];
+    const money = acct ? acct.money : false;
+
+    const accounts = this.accountList.map((a) => ({
+      label: a.label, note: a.note, scope: a.sites.length === 4 ? 'all sites' : a.key === 'technician' ? '1 site · limited' : '1 site',
+      pick: () => this.signIn(a.key),
+    }));
+
+    const totalGen = visible.reduce((a, x) => a + x.gen, 0);
+    const totalKwp = visible.reduce((a, x) => a + x.def.kwp, 0);
+    const openAlarms = visible.reduce((a, x) => a + this.alarmsFor(x.def.id, today).alarms.filter((y) => y.open).length, 0);
+    const savings = visible.reduce((a, x) => a + x.savings, 0);
+
+    const portfolioTiles = [
+      this.tile('GENERATION', this.fmtKwh(totalGen), 'measured', 'Synthetic meter data'),
+      this.tile('AVOIDED CO₂', (visible.reduce((a, x) => a + x.avoidedKg, 0) / 1000).toFixed(1) + ' t', 'estimated', 'Grid factor 0.634 kg/kWh — gd-grid-cm-2014, to verify'),
+      money
+        ? this.tile('EST. SAVINGS', 'EC$ ' + Math.round(savings).toLocaleString('en-GB').replace(/,/g, ' '), 'estimated', 'Placeholder tariffs')
+        : this.tile('EST. SAVINGS', '—', 'unavailable', 'Financial figures are not shared with your role'),
+      this.tile('OPEN ALARMS', String(openAlarms), 'reported', openAlarms ? 'Across your sites' : 'None open'),
+    ];
+
+    const siteRows = visible.map((x) => {
+      const n = this.alarmsFor(x.def.id, today).alarms.filter((y) => y.open).length;
+      return Object.assign({
+        name: x.def.name,
+        meta: x.def.portfolio + ' · ' + x.def.segment + (x.def.charging ? ' · EV charging on site' : ''),
+        kwp: x.def.kwp.toFixed(1), gen: this.fmtKwh(x.gen), yield: x.yield.toFixed(1),
+        pr: this.pct(x.pr), selfSuff: this.pct(x.selfSuff), data: this.pct(x.completeness),
+        alarms: n ? n + ' alarm' + (n === 1 ? '' : 's') : '0',
+        alBg: n ? '#FDF1EF' : '#F3F1EC', alFg: n ? '#8E2B20' : '#6B6E7A',
+        open: () => this.setState({ view: 'site', siteId: x.def.id, dayIx: null, asTable: false }),
+      }, this.status(x));
+    });
+
+    // ── site detail ──
+    const cur = s.view === 'site' && acct && acct.sites.indexOf(s.siteId) >= 0 ? data[s.siteId] : null;
+    let site = { name: '', sub: '' }, siteTiles = [], days = [], ticks = [], readout = { date: '', gen: '', con: '', state: '' }, devices = [], alarms = [], workOrders = [], rec = null, chartLabel = '';
+    if (cur) {
+      const d = cur.def;
+      site = { name: d.name, sub: d.portfolio + ' · ' + d.segment + ' · ' + d.parish + ' · ' + d.kwp.toFixed(1) + ' kWp · times in America/Grenada' };
+      siteTiles = [
+        this.tile('GENERATION (30 D)', this.fmtKwh(cur.gen), 'measured', 'Expected ' + this.fmtKwh(cur.expected) + ' (estimated)'),
+        cur.pr == null
+          ? this.tile('PERFORMANCE RATIO', '—', 'unavailable', 'No irradiance sensor on site')
+          : this.tile('PERFORMANCE RATIO', this.pct(cur.pr), 'calculated', 'IEC 61724-1 simplified'),
+        this.tile('SELF-CONSUMPTION', this.pct(cur.selfCons), 'calculated', 'Share of generation used on site'),
+        this.tile('SELF-SUFFICIENCY', this.pct(cur.selfSuff), 'calculated', 'Share of load met without the grid'),
+        this.tile('GRID IMPORT / EXPORT', this.fmtKwh(cur.imp) + ' / ' + this.fmtKwh(cur.exp), 'measured', 'Site interface meter', { size: '18px' }),
+        this.tile('DATA COMPLETENESS', this.pct(cur.completeness), 'calculated', 'Share of expected 15-min intervals'),
+      ];
+      const max = Math.max(1, ...cur.days.map((x) => Math.max(x.gen, x.cons)));
+      const raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).filter((x) => x >= raw)[0];
+      const nTicks = Math.ceil(max / step);
+      const nice = step * nTicks;
+      ticks = [];
+      for (let i = 0; i <= nTicks; i++) {
+        const v = i * step;
+        ticks.push({ pos: (i / nTicks * 100) + '%', label: v >= 1000 ? (v / 1000) + 'k' : String(Math.round(v * 10) / 10) });
+      }
+      const sel = s.dayIx == null ? cur.days.length - 1 : s.dayIx;
+      days = cur.days.map((x, i) => ({
+        iso: x.iso, label: x.label,
+        genH: (x.gen / nice * 100).toFixed(1) + '%', conH: (x.cons / nice * 100).toFixed(1) + '%',
+        tick: i % 5 === 4 || i === 0 ? x.label : '', mark: x.complete ? '' : '◌',
+        aria: x.label + ': generation ' + x.gen.toFixed(1) + ' kWh, consumption ' + x.cons.toFixed(1) + ' kWh' + (x.complete ? '' : ', incomplete day'),
+        pressed: i === sel ? 'true' : 'false', bg: i === sel ? '#F3F1EC' : 'transparent',
+        pick: () => { if (this.state.dayIx !== i) this.setState({ dayIx: i }); },
+        genLabel: x.gen.toFixed(1) + ' kWh', conLabel: x.cons.toFixed(1) + ' kWh',
+        dataLabel: x.complete ? 'complete' : 'gaps · ' + x.missing + ' of 96 intervals missing', dataFg: x.complete ? '#54576A' : '#7A4E06',
+      }));
+      const sx = cur.days[sel];
+      readout = { date: sx.iso, gen: sx.gen.toFixed(1) + ' kWh', con: sx.cons.toFixed(1) + ' kWh', state: sx.complete ? 'complete day' : '◌ incomplete day — ' + sx.missing + ' of 96 intervals missing' };
+      chartLabel = 'Daily generation and consumption, last 30 days. Generation ' + this.fmtKwh(cur.gen) + ', consumption ' + this.fmtKwh(cur.cons) + '. Use Show table for values.';
+      const st = {
+        SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#6B6E7A'], CONNECTED: ['#E6F4F0', '#0A6E55'],
+      };
+      devices = d.devices.map(([kind, make, model, adapter]) => {
+        const status = adapter === 'none' ? 'NO TELEMETRY' : 'SIMULATED';
+        return { kind, make, model, status, route: this.routes[adapter] || adapter, bg: st[status][0], fg: st[status][1] };
+      });
+      const aw = this.alarmsFor(d.id, today);
+      alarms = aw.alarms.map((a) => Object.assign({}, a, { dot: a.open ? '#C13B2E' : '#9A9DA8' }));
+      workOrders = aw.workOrders.map((w) => Object.assign({}, w, w.state === 'DONE' ? { bg: '#E6F4F0', fg: '#0A6E55' } : w.state === 'SCHEDULED' ? { bg: '#EEF1FE', fg: '#2B54D8' } : { bg: '#F3F1EC', fg: '#54576A' }));
+      if (d.charging) {
+        rec = {
+          title: 'Prefer EV/fleet charging 08:00–14:00',
+          rationale: 'Average PV surplus over site load in those hours is 38 / 61 / 74 / 79 / 66 / 41 kW — energy now sent to the battery or exported at the credit rate could charge vehicles directly.',
+          notice: 'Decision support only. Tropos does not control inverters, batteries or chargers (linked charging site: ' + d.charging + ').',
+        };
+      }
+    }
+
+    return {
+      signedIn: !!acct,
+      isSignin: !acct,
+      isPortfolio: !!acct && !cur,
+      isSite: !!cur,
+      accounts,
+      userLine: acct ? acct.name + ' · ' + acct.role : '',
+      signOut: () => this.setState({ account: null, view: 'portfolio', siteId: null }),
+      portfolioSub: 'Last 30 days · ' + visible.length + ' site' + (visible.length === 1 ? '' : 's') + ' · ' + totalKwp.toFixed(1) + ' kWp DC',
+      portfolioTiles, siteRows,
+      backToPortfolio: () => this.setState({ view: 'portfolio', siteId: null }),
+      site, siteTiles, days, ticks, readout, chartLabel,
+      showChart: !s.asTable, showTable: !!s.asTable,
+      tableLabel: s.asTable ? 'Show chart' : 'Show table',
+      tablePressed: s.asTable ? 'true' : 'false',
+      toggleTable: () => this.setState({ asTable: !s.asTable }),
+      devices, alarms, workOrders,
+      noAlarms: alarms.length === 0, noWorkOrders: workOrders.length === 0,
+      hasRec: !!rec, rec: rec || { title: '', rationale: '', notice: '' },
+    };
+  }
+}
+</script>
+</body>
+</html>

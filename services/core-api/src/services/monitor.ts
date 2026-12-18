@@ -1,0 +1,37 @@
+// Health checks used by /v1/system/health (platform admin) and the engine's monitor job.
+// Each failing check raises a de-duplicated alert (AlertSink → ALERT_WEBHOOK_URL).
+import type { Deps } from '../modules/common';
+
+export interface Check { name: string; ok: boolean; detail: string }
+
+export async function healthChecks(deps: Deps): Promise<Check[]> {
+  const checks: Check[] = [];
+  try { await deps.db.query('SELECT 1'); checks.push({ name: 'database', ok: true, detail: deps.db.kind }); }
+  catch (e) { checks.push({ name: 'database', ok: false, detail: (e as Error).message }); return checks; }
+  const engineOn = deps.cfg.ENGINE === 'on';
+  const age = deps.heartbeat.engineAt ? (deps.now().getTime() - deps.heartbeat.engineAt.getTime()) / 1000 : null;
+  checks.push({ name: 'engine', ok: !engineOn || (age != null && age < 60), detail: !engineOn ? 'disabled on this instance' : age == null ? 'no tick yet' : `last tick ${Math.round(age)} s ago` });
+  if (!engineOn) {
+    // API replicas run without the engine: the separate worker must have completed its per-minute
+    // monitor job recently, otherwise background work (jobs, polling, sealing, payments) has stopped.
+    const last = (await deps.db.sys((q) => q.query<{ t: string | null }>(`SELECT max(updated_at) AS t FROM jobs WHERE kind='monitor.check' AND state='done'`))).rows[0]?.t;
+    const wAge = last ? (deps.now().getTime() - new Date(last).getTime()) / 1000 : null;
+    checks.push({ name: 'worker', ok: wAge != null && wAge < 180, detail: wAge == null ? 'no worker heartbeat yet' : `last monitor run ${Math.round(wAge)} s ago` });
+  }
+  const jobs = await deps.jobs.stats();
+  checks.push({ name: 'jobs', ok: (jobs.dead ?? 0) === 0, detail: `queued ${jobs.queued ?? 0} · running ${jobs.running ?? 0} · dead ${jobs.dead ?? 0}` });
+  const r = await deps.db.sys(async (q) => ({
+    failedRefunds: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_operations WHERE state='failed'`)).rows[0]!.n),
+    stuckOutbox: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_operations WHERE state='pending' AND created_at < $1`, [new Date(deps.now().getTime() - 15 * 60_000).toISOString()])).rows[0]!.n),
+    pendingWebhooks: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_webhooks WHERE processed_at IS NULL AND received_at < $1`, [new Date(deps.now().getTime() - 15 * 60_000).toISOString()])).rows[0]!.n),
+  }));
+  checks.push({ name: 'payments.outbox', ok: r.failedRefunds === 0 && r.stuckOutbox === 0, detail: `failed ${r.failedRefunds} · pending >15 min ${r.stuckOutbox}` });
+  checks.push({ name: 'payments.webhooks', ok: r.pendingWebhooks === 0, detail: `unprocessed >15 min ${r.pendingWebhooks}` });
+  return checks;
+}
+
+export async function runMonitor(deps: Deps): Promise<Check[]> {
+  const checks = await healthChecks(deps);
+  for (const c of checks) if (!c.ok) deps.alerts.alert(`health.${c.name}`, `${c.name} unhealthy: ${c.detail}`);
+  return checks;
+}

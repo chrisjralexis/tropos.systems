@@ -1,0 +1,57 @@
+# LOCAL REHEARSAL AND CI SMOKE ONLY (C.8.4). Adds a PostgreSQL 16 stand-in and publishes the services on the LOOPBACK
+# interface (127.0.0.1) so a person or CI on the same machine can test them. Never use on a server: staging uses
+# managed PostgreSQL and is reached only through the reverse proxy (compose.dokploy.yml).
+#   docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml up -d
+x-local-image: &local-image
+  image: ${TROPOS_IMAGE:-tropos:local}
+  build: { context: .., dockerfile: deploy/Dockerfile }
+x-rehearsal-env: &rehearsal-env
+  TROPOS_REHEARSAL: local
+  OBJECT_STORAGE: ${OBJECT_STORAGE:-local}
+  OBJECT_STORAGE_DIR: /data/objects
+services:
+  db:
+    image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}   # C.9.4.10: disposable rehearsal database only (Alpine: 26 HIGH/CRITICAL, all fixable, vs 104 for postgres:16); never a deployment component
+    # The superuser stays separate; migrations run as tropos_owner and the API as tropos_runtime (C.9V VG-04; db-init.sh).
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD:?set in the secret store}", TROPOS_DB_PASSWORD: "${POSTGRES_PASSWORD:?set in the secret store}", TROPOS_RUNTIME_PASSWORD: "${POSTGRES_RUNTIME_PASSWORD:?set in the secret store}" }
+    volumes: [pgdata:/var/lib/postgresql/data, ./db-init.sh:/docker-entrypoint-initdb.d/10-tropos.sh:ro]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d tropos"], interval: 5s, retries: 30 }
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]   # its entrypoint drops from root to postgres (allowed)
+    mem_limit: 1g
+  # TROPOS_REHEARSAL=local lets the API use this container's database without TLS. The API refuses that in any other case,
+  # so this file cannot turn into a real staging deployment by accident (check-deploy also refuses it for staging).
+  # C.9.1: the local-build pathway. Staging itself has no `build:` and requires an image digest; a rehearsal may build the
+  # working tree (TROPOS_IMAGE unset → tropos:local) or run a CI/release image (TROPOS_IMAGE=tropos:ci or a digest).
+  # Local disk storage is allowed only here (OBJECT_STORAGE=local needs TROPOS_REHEARSAL=local; the API enforces it).
+  migrate:
+    <<: *local-image
+    depends_on: { db: { condition: service_healthy } }
+    environment: { <<: *rehearsal-env }
+  worker:
+    <<: *local-image
+    environment: { <<: *rehearsal-env }
+    volumes: [objects:/data/objects]
+  api:
+    <<: *local-image
+    environment: { <<: *rehearsal-env }
+    volumes: [objects:/data/objects]
+    ports: ["127.0.0.1:4000:4000"]
+  api-b:                                    # C.9.3.3: second replica (same local image, same object volume)
+    <<: *local-image
+    environment: { <<: *rehearsal-env }
+    volumes: [objects:/data/objects]
+  api-lb:                                   # the load balancer, published on loopback for rolling-restart tests
+    ports: ["127.0.0.1:4010:4000"]
+  operations:
+    <<: *local-image
+    ports: ["127.0.0.1:3000:3000"]
+  energy:
+    <<: *local-image
+    ports: ["127.0.0.1:5174:5174"]
+  transition:
+    <<: *local-image
+    ports: ["127.0.0.1:5176:5176"]
+volumes:
+  pgdata: {}
+  objects: {}

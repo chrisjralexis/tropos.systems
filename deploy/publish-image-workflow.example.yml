@@ -1,0 +1,204 @@
+# Release image publication workflow (C.9.1.2; promotion model C.9.2.2). INACTIVE: it lives outside .github/workflows,
+# so GitHub never runs it. REAP activates it (OA-24) by copying it to .github/workflows/publish-image.yml after:
+#   1. branch protection, CODEOWNERS and required reviews are in force on main (OA-06, OA-25) — BEFORE the merge;
+#   2. the GitHub Environment `release` exists with required reviewers (the manual approval gate, OA-08);
+#   3. the GHCR package `tropos` is PRIVATE (package settings); the workflow cannot set visibility;
+#   4. the tag policy below is approved (annotated tags; signed tags if REQUIRE_SIGNED_TAG is set to 'true').
+#
+# Promotion WITHOUT any image archive leaving the runner (C.9.3.2, REL-C93-01). The repository is public, and Actions
+# artifacts of a public repository can be downloaded by any signed-in GitHub user: the C.9.2 design uploaded the image
+# archive (docker save) as an artifact between jobs, which would have published the compiled platform. Now:
+#   verify   → (no approval, no build) the tag is an annotated release tag on main/release/1.0, and the EXPECTED CI
+#              workflow (.github/workflows/ci.yml, this repository) passed every required job on that exact commit, in
+#              its newest run and latest attempt (scripts/release-checks.mjs). Fails fast before anyone is asked to approve.
+#   release  → runs in the `release` environment (required reviewers approve BEFORE it starts; a dry run uses
+#              `release-dry-run`, which needs no approval). After the approval wait it RE-VERIFIES the CI result and the
+#              tag (an approval can sit for days), then in ONE job: builds the image once, verifies it, validates
+#              exceptions, scans it (HIGH/CRITICAL block), checks the SBOM, runs the container smoke and rehearsal checks
+#              against THAT image, and — only when not a dry run — pushes that same local image (image ID compared before
+#              and after), pulls it back by digest, checks the package is still PRIVATE, and attests provenance.
+#              The pushed bits are the tested bits, and no image archive is ever written to artifact storage.
+#   • Evidence uploaded (also on failure): scan summary, SBOMs, verification output, smoke/rehearsal output and the
+#     release record. A guard refuses the upload if any image archive or tarball is present. Nothing secret is in it.
+#   • Concurrency: one publication at a time across ALL tags (no cancel), so two releases cannot race on the registry.
+#   • Partial publication: the SHA tag is pushed first and the release tag last; a failure after the first push leaves a
+#     digest without the release tag and without attestation, which is never deployed (docs/79 §11 recovery table).
+#   • Rollback: redeploy an earlier recorded digest (docs/79 §6). This workflow never deletes or retags images.
+#   • Retention: evidence is kept 90 days on the run; REAP attaches release-record.json, the SBOMs and the scan summary
+#     to the GitHub Release (docs/79 §11) so they outlive the run.
+#
+# Pins (reviewed 2026-12-09 from the upstream git tags; re-review when updating):
+#   actions/checkout                 v7.0.1  3d3c42e5aac5ba805825da76410c181273ba90b1  (also used by ci.yml)
+#   actions/upload-artifact          v7.0.2  cf430e030ddbb5b0abf93d22962f4752f3646cd9  (also used by ci.yml)
+#   actions/attest-build-provenance  v4.2.2  4d101475d8b20a2381f78447822ac1eab6504dd8  (2026-08-06)
+#   aquasec/trivy                    0.76.2  sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+name: Publish release image (manual, approved)
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Annotated release tag, e.g. v1.0.0-rc.1 (must already exist)', required: true }
+      dry_run: { description: 'Verify, build, scan, test and record only; push nothing', type: boolean, default: true }
+permissions: {}                      # nothing by default; each job asks for exactly what it needs
+concurrency: { group: publish-release-image, cancel-in-progress: false }
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/tropos
+  TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  REQUIRE_SIGNED_TAG: 'false'        # set to 'true' once REAP adopts signed release tags (GitHub must show them verified)
+  # C.9V VG-01: the required jobs are NOT listed here. They come from release/required-checks.json — the copy in the tagged
+  # commit AND the copy on protected main (and release/1.0 while it exists); the gate enforces their UNION and refuses if
+  # any C.9R floor job (the malware scanner rehearsal included) is absent. All must have concluded `success` in the newest
+  # run, latest attempt, of .github/workflows/ci.yml for the tagged commit. The gate scripts run from protected main.
+
+jobs:
+  verify:
+    name: Verify the release source
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    outputs:
+      sha: ${{ steps.src.outputs.sha }}
+      ci_run: ${{ steps.gate.outputs.ci_run }}
+    steps:
+      - name: The workflow runs from protected main (never from a feature branch's copy of this file)
+        run: test "$GITHUB_REF" = refs/heads/main || { echo "::error::dispatch this workflow from main, not $GITHUB_REF"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: 'refs/tags/${{ inputs.tag }}', fetch-depth: 0, persist-credentials: false }
+      - name: Release gate scripts and inventory from protected main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: gate, persist-credentials: false }
+      - name: Tag is an annotated release tag on main or release/1.0
+        id: src
+        env: { TAG: '${{ inputs.tag }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::not a release tag: $TAG"; exit 1; }
+          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || { echo "::error::$TAG is not an annotated tag"; exit 1; }
+          SHA=$(git rev-parse "refs/tags/$TAG^{commit}")
+          git fetch --no-tags origin main release/1.0
+          git merge-base --is-ancestor "$SHA" origin/main || git merge-base --is-ancestor "$SHA" origin/release/1.0 \
+            || { echo "::error::$TAG ($SHA) is not on main or release/1.0"; exit 1; }
+          if [ "$REQUIRE_SIGNED_TAG" = true ]; then
+            OBJ=$(git rev-parse "refs/tags/$TAG")
+            [ "$(gh api "repos/$REPO/git/tags/$OBJ" --jq .verification.verified)" = true ] || { echo "::error::$TAG is not a verified signed tag"; exit 1; }
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - name: Tag, ecosystem version, channel and component versions agree (scripts/check-versions.mjs, from main)
+        run: node gate/scripts/check-versions.mjs --tag '${{ inputs.tag }}'
+      - name: The expected CI workflow passed every required job for this exact commit
+        id: gate
+        env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}', SHA: '${{ steps.src.outputs.sha }}' }
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/workflows/ci.yml" > workflow.json
+          gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" > runs.json
+          read -r RUN ATTEMPT < <(node gate/scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
+          gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
+          git show origin/release/1.0:release/required-checks.json > inv-release.json 2>/dev/null || echo '{"schema":1,"checks":[]}' > inv-release.json
+          node gate/scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json \
+            --inventory release/required-checks.json --inventory gate/release/required-checks.json --inventory inv-release.json
+          echo "ci_run=$RUN/$ATTEMPT" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build once, verify, scan, test and (after approval) promote that image
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Real publication waits for the `release` environment's required reviewers; a dry run needs no approval.
+    environment: ${{ inputs.dry_run && 'release-dry-run' || 'release' }}
+    permissions: { contents: read, actions: read, packages: write, attestations: write, id-token: write }
+    env:
+      SHA: ${{ needs.verify.outputs.sha }}
+      TAG: ${{ inputs.tag }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      COMPOSE: docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml -f deploy/compose.smoke.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ needs.verify.outputs.sha }}', persist-credentials: false }
+      - name: Release gate scripts and inventory from protected main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: gate, persist-credentials: false }
+      - name: Source is exactly the verified commit
+        run: test "$(git rev-parse HEAD)" = "$SHA"
+      - name: Re-verify after the approval wait (tag unchanged; CI still green for this commit)
+        env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: |
+          set -euo pipefail
+          now=$(git ls-remote "https://github.com/$REPO" "refs/tags/$TAG^{}" | cut -f1)
+          test "$now" = "$SHA" || { echo "::error::tag $TAG now points at ${now:-nothing}, not the verified $SHA"; exit 1; }
+          gh api "repos/$REPO/actions/workflows/ci.yml" > workflow.json
+          gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" > runs.json
+          read -r RUN ATTEMPT < <(node gate/scripts/release-checks.mjs select "$REPO" "$SHA" workflow.json runs.json)
+          gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > jobs.json
+          node gate/scripts/release-checks.mjs verify "$REPO" "$SHA" workflow.json runs.json jobs.json \
+            --inventory release/required-checks.json --inventory gate/release/required-checks.json
+      - name: Build, verify, scan and generate SBOMs (the same script as the local dry run)
+        run: scripts/release-dry-run.sh "$IMAGE" "$SHA" "$TAG"
+      - name: Container smoke and rehearsal checks against THIS image (no rebuild)
+        run: |
+          set -euo pipefail
+          export TROPOS_IMAGE="$IMAGE:$SHA"
+          $COMPOSE up -d --no-build
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:4000/readyz >/dev/null && curl -sf http://127.0.0.1:4010/readyz >/dev/null && break; sleep 2; done
+          INVITE_TOKEN=$($COMPOSE exec -T api node services/core-api/dist/cli.mjs bootstrap-admin container.admin@example.invalid | sed -n 's/.*: \([A-Za-z0-9_-]\{20,\}\)$/\1/p' | tail -1)
+          INVITE_TOKEN=$INVITE_TOKEN EXPECT_BUILD=${SHA::12} node scripts/container-smoke.mjs | tee release-out/container-smoke.txt
+          node scripts/rehearsal-checks.mjs | tee release-out/rehearsal-checks.txt
+          $COMPOSE down -v
+      - name: Record the tested image identity
+        run: |
+          set -euo pipefail
+          node -e "const f=require('fs'),r=JSON.parse(f.readFileSync('release-out/release-record.json','utf8'));
+            r.candidate={imageId:'$(docker image inspect --format '{{.Id}}' "$IMAGE:$SHA")',ciRun:'${{ needs.verify.outputs.ci_run }}',
+              run:'${{ github.run_id }}/${{ github.run_attempt }}',tested:['verify-image','scan','sbom-accuracy','container-smoke','rehearsal-checks']};
+            r.dryRun=process.env.DRY_RUN==='true';f.writeFileSync('release-out/release-record.json',JSON.stringify(r,null,2))"
+      - name: Exceptions still valid at the moment of publication
+        if: ${{ !inputs.dry_run }}
+        run: node scripts/check-exceptions.mjs deploy/trivyignore.yaml
+      - name: Never overwrite; fail closed when the registry answer is ambiguous; package must be private
+        if: ${{ !inputs.dry_run }}
+        env: { GH_TOKEN: '${{ github.token }}', OWNER: '${{ github.repository_owner }}' }
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for ref in "$IMAGE:$TAG" "$IMAGE:$SHA"; do
+            if out=$(docker manifest inspect "$ref" 2>&1); then echo "::error::$ref already exists; releases are immutable"; exit 1; fi
+            echo "$out" | grep -qiE 'manifest unknown|no such manifest' || { echo "::error::cannot tell whether $ref exists (refusing): $out"; exit 1; }
+          done
+          # An existing package must be private. (First publication: REAP sets it private before go-live, docs/79 §11.)
+          vis=$( (gh api "users/$OWNER/packages/container/tropos" --jq .visibility || gh api "orgs/$OWNER/packages/container/tropos" --jq .visibility) 2>/dev/null || echo none)
+          case "$vis" in private|none) ;; *) echo "::error::GHCR package tropos is '$vis'; it must be private before publishing"; exit 1 ;; esac
+      - name: Push the tested image (SHA tag first, release tag last) and confirm the digest serves it
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE:$SHA")
+          test "$id" = "$(node -p "require('./release-out/release-record.json').candidate.imageId")" || { echo '::error::image differs from the tested one'; exit 1; }
+          docker push "$IMAGE:$SHA"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$SHA" | cut -d@ -f2)
+          docker rmi "$IMAGE:$SHA" >/dev/null && docker pull -q "$IMAGE@$DIGEST" >/dev/null
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE@$DIGEST")" = "$id" || { echo '::error::registry serves a different image'; exit 1; }
+          docker tag "$IMAGE@$DIGEST" "$IMAGE:$TAG" && docker push "$IMAGE:$TAG"
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
+          node -e "const f=require('fs'),r=JSON.parse(f.readFileSync('release-out/release-record.json','utf8'));r.digest=process.env.DIGEST;r.publishedRun='${{ github.run_id }}/${{ github.run_attempt }}';f.writeFileSync('release-out/release-record.json',JSON.stringify(r,null,2))"
+      - name: Package is still private after the push
+        if: ${{ !inputs.dry_run }}
+        env: { GH_TOKEN: '${{ github.token }}', OWNER: '${{ github.repository_owner }}' }
+        run: |
+          vis=$( (gh api "users/$OWNER/packages/container/tropos" --jq .visibility || gh api "orgs/$OWNER/packages/container/tropos" --jq .visibility) 2>/dev/null || echo unknown)
+          test "$vis" = private || { echo "::error::GHCR package tropos is '$vis' after publishing: make it private now and treat the image as exposed (docs/79 §11)"; exit 1; }
+      - name: Build provenance attestation (bound to the digest)
+        if: ${{ !inputs.dry_run }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: '${{ env.IMAGE }}', subject-digest: '${{ env.DIGEST }}', push-to-registry: true }
+      - name: Release record in the run summary
+        if: ${{ always() }}
+        run: |
+          { echo '### Release record'; echo '```json'; cat release-out/release-record.json 2>/dev/null; echo '```'
+            [ -n "${DIGEST:-}" ] && echo "Deploy with TROPOS_IMAGE=$IMAGE@$DIGEST"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guard — no image archive or tarball in the evidence
+        if: ${{ always() }}
+        run: |
+          if find release-out -type f \( -name '*.tar' -o -name '*.tar.gz' -o -name '*.tgz' -o -name '*.oci' \) | grep -q .; then
+            echo '::error::an image archive is in release-out; refusing to upload evidence'; exit 1; fi
+      - name: Keep the evidence even when a step fails (scan, SBOMs, verification, smoke output, record)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'release-evidence-${{ inputs.tag }}', path: 'release-out/', retention-days: 90, if-no-files-found: warn }

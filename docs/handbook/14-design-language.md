@@ -1,0 +1,118 @@
+# 14 · Tropos design language
+
+**What this is.** The visual rules shared by Driver, Operations, Energy, Transition and the Experience Centre. It is the Tropos design system: it writes down the direction of the original design prototypes that the applications already follow; it is not a redesign.
+
+**Source of truth:** `packages/shared/src/design-tokens.ts`.
+- `services/core-api/test/design-tokens.test.ts` keeps Driver's `theme.ts` and Transition's `:root` variables equal to it.
+- The same test checks text contrast.
+- Energy and Operations repeat the same values inline, from the original design files. New code there should import `tokens` instead.
+
+## 1 · Colour
+
+| Role | Token | Value | Use |
+|---|---|---|---|
+| Page | `surface` | `#F6F5F2` | Warm neutral background in every app |
+| Card | `card` / `cardMuted` | `#FFFFFF` / `#FBFAF8` | Panels, sheets |
+| Lines | `line` / `lineStrong` | `#E4E2DD` / `#D8D5CF` | Dividers / control borders |
+| Text | `text`, `textSecondary`, `textMuted`, `textFaint` | `#14151A` … `#666A77` | All ≥ 4.5:1 on page and card |
+| Text on dark | `textOnDark`, `textOnDarkMuted` | `#F6F5F2`, `#A9C6C5` | Only on `brandDeep` and darker teal |
+| Brand | `brand`, `brandDeep`, `brandAccent` | `#174C4F`, `#0E2E30`, `#2A6467` | Primary action, hero, focus ring |
+| Energy accent | `energy` | `#E3E52C` | Lime marks and dots; **never text on a light surface** (1.3:1) |
+| Status | `successText/Bg`, `warningText/Bg`, `dangerText/Bg`, `infoText/Bg` | see the file | Text colour on its own background ≥ 4.5:1 |
+
+**Status is never colour alone.** Every status also carries a word, for example LIVE, SIMULATED, UNDER REVIEW or "—".
+
+## 2 · Type, shape and spacing
+
+- **Fonts:**
+  - Archivo for the interface;
+  - JetBrains Mono for identifiers, meter values and status labels (uppercase, tracked).
+- **Radii:** 8 (controls), 12 (cards), 14 (main panels), 16 (sheets), 999 (pills).
+- **Targets:**
+  - at least 36 px on the web and 44 px in Driver;
+  - WCAG 2.2 §2.5.8 asks for 24 px.
+
+## 3 · Behaviour patterns
+
+| Pattern | Rule | Where implemented |
+|---|---|---|
+| Unknown value | "—", never 0 or a sample figure (ADR-0008) | all apps |
+| Loading | `role="status"`, names what is loading | Transition `Pending`, Energy template, Operations notice |
+| Load failure | An alert that says what could not be loaded, in plain words (`failureText` in `@tropos/api-client`), with Try again | all web apps (Phase 6.6, D66-15) |
+| Action failure | The server's specific message for 400/409/422 (for example "already decided"); otherwise `failureText` | Operations `apiError` |
+| Sensitive actions while data refreshes | Paused, with "Updating…" (Phase 6.5/6.6) | Operations |
+| Unavailable action | Disabled, with the reason as an accessible description, never a dead-end button | Operations Export CSV (D66-09) |
+| Wide tables | Scroll inside a focusable region; the page itself never scrolls sideways (320 px and up) | Transition `.table-scroll` (D66-12); checked by the QA sweep |
+| Focus | 2 px outline in `brandAccent` (or `#2B54D8` in Operations) with offset | all web apps |
+| Headings | One visible heading per screen; screen-reader heading role in Driver (`accessibilityRole="header"`) | checked by the QA sweep |
+
+## 4 · Checks
+
+- `tests/e2e/qa-sweep.spec.ts` visits every screen at phone and desktop width, or at all eight widths with `QA_SWEEP_WIDTHS`. It fails on any of:
+  - an error;
+  - a failed request;
+  - page overflow;
+  - a missing heading;
+  - a serious or critical axe violation (WCAG 2.0, 2.1 and 2.2, A and AA).
+- The CI job "cross-browser" runs the same sweep on Firefox, WebKit and mobile emulation.
+- **Automated checks do not establish WCAG conformance.** The manual checks still to do are in [docs/qa/ux-audit.md](../qa/ux-audit.md).
+
+## 5 · Design System 2.0 (C.9.5)
+
+**One source.** `packages/design-tokens/src/index.ts` holds every value. `@tropos/shared` re-exports the semantic
+colour set (`tokens.color`) from it; web apps import the generated `@tropos/design-tokens/tokens.css`
+(`npx tsx scripts/gen-design-tokens.ts`; a test fails when it is stale); Driver's `theme.ts` is checked against it.
+The brand foundations are unchanged.
+
+| Scale | Tokens | Rule |
+|---|---|---|
+| Colour | `color.*` (semantic), `palette.*` (raw), `status`, `provenance` | Text ≥ 4.5:1 on page and card; `textFaint` is now `#666A77` everywhere (the old `slate400` failed AA and is decorative only) |
+| Type | `type.display … caption`, `eyebrow`, `figure`, `figureLg` | Use roles; figures in tabular JetBrains Mono; body never below 14 px |
+| Space and layout | `space` 4-px scale; `layout.container` 720/1200/1440; gutters 16/24/32; 12-column grid | Phone gutter 16 px |
+| Radius | 4/8/12/14/16/22/pill | Cards 14, controls 8, pills for badges |
+| Elevation | 0–3 | Cards are flat with a hairline; shadows only for floating layers |
+| Motion | 0/120/180/260 ms, one easing | Durations collapse to 0 with `prefers-reduced-motion` |
+| Focus | 2 px ring, 2 px offset, `brandAccent`; lime on deep teal | Always visible on keyboard focus |
+| Controls | `sm` 32, `md` 36, `lg`/`touch` 44 | Web primary targets ≥ 36 px; Driver ≥ 44 px |
+| Breakpoints | 320 · 375 · 390 · 430 · 768 · 1024 · 1280 · 1440 · 1920 | Layout changes at 768 and 1024 |
+| Charts | `chart.categorical` (6, fixed order), `chart.series` (generation, consumption, import, export, storage, target), `sequential`, `missing` | ≥ 3:1 against cards; never more than six series; gaps drawn as gaps |
+
+### Shared web components (`@tropos/ui-web`)
+
+React components styled only by the token CSS (`@tropos/ui-web/ui.css`); no data fetching, no business rules.
+Showcase with every state: Operations `/design-system.html` (linked from the Experience Centre).
+
+| Component | States covered | Notes |
+|---|---|---|
+| `AppShell` (header, section nav, skip link) | current page, phone (nav becomes a scrolling row) | Demo persona switching is a separate `banner`, never production navigation |
+| `PageHeader`, `Breadcrumbs` | with/without actions | Title is the page `h1` |
+| `Button` | primary, secondary, ghost, danger, sm/md/lg, loading, disabled, focus | Loading sets `aria-busy` and disables |
+| `Badge`, `ProvenanceTag` | ok, warn, danger, info, neutral, pending, brand; 7 provenance sources | Always text, never colour alone |
+| `Card`, `MetricCard`, `MetricGrid` | value, unknown ("—" with reason), loading, link | Unknown is never zero |
+| `Notice` | info, warn, danger, ok | `role=alert` for danger |
+| `Tabs`, `TabPanel` | arrow keys, Home, End | WAI-ARIA tabs |
+| `Field`, `Input`, `Select`, `TextArea` | hint, error, disabled, required | Label, hint and error wired by id |
+| `SearchField`, `Segmented`, `DateRange` | presets, invalid range | Period selectors use `Segmented` |
+| `DataTable`, `Pagination` | sort (nulls last), client or server paging, empty, loading, selected row | Numeric columns right-aligned, tabular |
+| `EmptyState`, `ErrorState`, `Skeleton` | — | Errors never show substitute figures |
+| `Dialog` (and drawer), `ConfirmDialog` | open/close, Escape, focus return | Native `<dialog>`; confirmation states the consequence |
+| `useToasts` | ok, warn | `aria-live=polite` |
+| `UploadProgress`, `uploadStateOf` | uploading, awaiting scan, accepted, rejected, failed | "Awaiting scan" is never shown as accepted |
+| `ChartFrame` | chart/table toggle, legend, source, freshness, missing-data note | A table alternative is required |
+
+Formatting helpers (one convention): `fmtNumber` (en-GB grouping, "—" for unknown), `fmtMoney` (minor units;
+`EC$`/`US$` symbol in the interface, ISO code in exports), `sumByCurrency` (never adds across currencies),
+`fmtQty` (value + engineering unit), `fmtDate` (`10 Dec 2026`, 24-hour time), `fmtAge` (freshness, paired with
+the absolute time).
+
+**Adoption** is incremental: a screen moves to the components when it is next reworked; inline styles that match
+the tokens remain valid until then. Driver (React Native) shares tokens, not components; its primitives live in
+`apps/driver/src/components/ui.tsx` and follow the same rules (44 px targets, safe areas, reduced motion).
+
+### 5.x · C.9.6 additions
+
+* New screens use `@tropos/ui-web`; inline styles may only reference `var(--tp-…)` tokens. The Operations console's
+  shared styles were moved onto tokens in C.9.6.
+* A table row is never clickable when it contains links or buttons (axe `nested-interactive`): link the primary cell.
+* `.tp-stack` uses a shrinkable track; long button labels may wrap, keeping at least 44 px height on touch layouts.
+* Adoption is measured by `node scripts/ds-adoption.mjs <baseRef>` ([C.9.6 assessment](../qa/c9.6-design-system-adoption.md)).

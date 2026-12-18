@@ -1,0 +1,23 @@
+{
+  "name": "@tropos/ui-web",
+  "version": "2.0.0",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "description": "Tropos Design System 2.0 web components (React) for Operations, Energy and Transition. Styled by @tropos/design-tokens CSS custom properties; no runtime dependencies beyond React.",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@tropos/design-tokens": "*"
+  },
+  "peerDependencies": {
+    "react": "19.2.3"
+  },
+  "exports": {
+    ".": "./src/index.tsx",
+    "./ui.css": "./src/ui.css"
+  }
+}

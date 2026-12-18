@@ -1,0 +1,13 @@
+{
+  "name": "@tropos/website",
+  "version": "0.1.0",
+  "license": "UNLICENSED",
+  "private": true,
+  "description": "Tropos Systems corporate website (static, independently deployable, not published). No operational data, secrets or API access.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node build.mjs && node ../../tests/e2e/static-server.mjs dist 4600",
+    "test": "node build.mjs && node --test test/*.test.mjs"
+  }
+}

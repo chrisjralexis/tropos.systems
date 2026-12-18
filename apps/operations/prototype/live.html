@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Tropos Operations · Live sandbox</title>
+<link rel="stylesheet" href="vendor/fonts.css" />
+<link rel="stylesheet" href="live.css" />
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <strong class="brand"><span class="dot" aria-hidden="true"></span>TROPOS OPERATIONS · LIVE SANDBOX</strong>
+    <span id="who" class="who"></span>
+    <a class="proto" href="operations.dc.html">Open design prototype →</a>
+    <span class="sim">CORE API · SYNTHETIC DATA · SIMULATED CHARGERS</span>
+  </div>
+</header>
+<main class="shell">
+  <p class="lede">This console reads and writes <strong>persistent development data</strong> through the Tropos Core API, enforcing real permissions. The full Operations design remains in the prototype; screens are ported here as the API covers them.</p>
+  <section id="login" class="card">
+    <h1>Sign in as</h1>
+    <div id="accounts" class="accounts"></div>
+  </section>
+  <section id="app" hidden>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <div id="msg" role="status" aria-live="polite"></div>
+    <div id="view"></div>
+  </section>
+</main>
+<script src="live.js" type="module"></script>
+</body>
+</html>

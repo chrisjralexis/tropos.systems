@@ -1,0 +1,148 @@
+// Deployment verification (Phase 6 WS2): proves that a real environment on REAP's accounts is wired correctly,
+// without changing business data. Run inside the deployed image with the environment's own settings:
+//   node services/core-api/dist/cli.mjs verify [--url https://api.example] [--send-test-alert]
+// What it touches:
+//  • database: read-only queries (role, TLS, RLS, migrations);
+//  • identity provider: GET discovery document and JWKS;
+//  • object storage: writes, reads back and deletes ONE probe object under probe/ (no customer data);
+//  • ClamAV: scans the standard EICAR test string (harmless by design) and a clean buffer;
+//  • alerts: sends one test alert only with --send-test-alert;
+//  • public URL: GET /healthz and /readyz, TLS certificate expiry, HSTS header.
+// It never prints secrets. Exit code 1 if any required check fails.
+import { randomUUID } from 'node:crypto';
+import { inspectRuntimeIdentity } from '../db/identity';
+import { connect as tlsConnect } from 'node:tls';
+import { readdir } from 'node:fs/promises';
+import type { Config } from '../config';
+import { profileOf } from '../config';
+import type { Db } from '../db/db';
+import type { ObjectStore } from '../storage/objects';
+import type { MalwareScanner } from '../storage/scanner';
+import type { AlertSink } from '../obs/log';
+import { MIGRATIONS_DIR } from '../db/migrate';
+import { PRIVILEGED_ROLES } from '../auth/principal';
+
+export type CheckStatus = 'pass' | 'fail' | 'warn' | 'skip';
+export interface Check { area: string; name: string; status: CheckStatus; detail: string }
+export interface VerifyDeps {
+  cfg: Config;
+  db: Db;
+  objects: ObjectStore;
+  scanner: MalwareScanner;
+  alerts?: AlertSink;
+  fetch?: typeof fetch;
+  /** TLS certificate lookup (injectable for tests). Returns the certificate's notAfter. */
+  certExpiry?: (host: string, port: number) => Promise<Date>;
+}
+export interface VerifyOptions { url?: string; sendTestAlert?: boolean; now?: Date }
+
+/** The EICAR anti-virus test string: every scanner reports it as infected; it is not malware. */
+const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+
+export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): Promise<{ ok: boolean; checks: Check[] }> {
+  const checks: Check[] = [];
+  const add = (area: string, name: string, status: CheckStatus, detail: string) => checks.push({ area, name, status, detail });
+  const strict = profileOf(d.cfg) !== 'demo'; // staging and production: problems are failures, not warnings
+  const f = d.fetch ?? fetch;
+  const now = o.now ?? new Date();
+
+  // ── configuration (loadConfig already enforced the profile's guards before we got here) ──
+  add('config', 'profile and guards', 'pass', `TROPOS_ENV=${d.cfg.TROPOS_ENV}, DEPLOYMENT_PROFILE=${d.cfg.DEPLOYMENT_PROFILE}, simulation ${d.cfg.SIMULATION}, synthetic in reports ${d.cfg.REPORTS_INCLUDE_SYNTHETIC}`);
+
+  // ── database ──
+  try {
+    if (d.db.kind === 'pglite') add('database', 'engine', strict ? 'fail' : 'warn', 'embedded PGlite: development only; staging and production need managed PostgreSQL 16');
+    else {
+      const role = (await d.db.query<{ u: string; superuser: boolean; bypass: boolean; v: string }>(
+        `SELECT current_user u, r.rolsuper superuser, r.rolbypassrls bypass, current_setting('server_version') v FROM pg_roles r WHERE r.rolname = current_user`)).rows[0]!;
+      add('database', 'server', Number(role.v.split('.')[0]) >= 16 ? 'pass' : 'fail', `PostgreSQL ${role.v}`);
+      add('database', 'application role', role.superuser || role.bypass ? 'fail' : 'pass',
+        role.superuser || role.bypass ? `role ${role.u} is superuser or BYPASSRLS: row-level security would not apply` : `role ${role.u}: not superuser, no BYPASSRLS`);
+      // C.9V VG-04: the runtime login must not be the schema owner (src/db/identity.ts).
+      const id = await inspectRuntimeIdentity(d.db);
+      if (id) add('database', 'runtime identity separated from owner', id.problems.length ? (strict ? 'fail' : 'warn') : 'pass',
+        id.problems.length ? `login ${id.login}: ${id.problems.join('; ')}` : `login ${id.login}: owns nothing, cannot create objects, member of tropos_system and tropos_app, not a custodian`);
+      const ssl = (await d.db.query<{ ssl: boolean | null }>(`SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`)).rows[0]?.ssl;
+      add('database', 'TLS to database', ssl ? 'pass' : strict ? 'fail' : 'warn', ssl ? 'connection encrypted' : 'connection NOT encrypted (use sslmode=require)');
+    }
+    const rls = (await d.db.query<{ n: number; total: number }>(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int n, count(*)::int total FROM pg_class c JOIN pg_namespace s ON s.oid=c.relnamespace WHERE s.nspname='public' AND c.relkind='r'`)).rows[0]!;
+    add('database', 'row-level security', rls.n > 0 ? 'pass' : 'fail', `${rls.n} of ${rls.total} tables have RLS enabled`);
+    const files = (await readdir(MIGRATIONS_DIR)).filter((x) => /^\d{4}_.+\.sql$/.test(x));
+    const applied = new Set((await d.db.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
+    const pending = files.filter((x) => !applied.has(x));
+    add('database', 'migrations', pending.length ? 'fail' : 'pass', pending.length ? `${pending.length} pending: ${pending.join(', ')} (run migrate after db:preflight and a backup)` : `${files.length} applied, none pending`);
+  } catch (e) { add('database', 'connection', 'fail', `cannot query the database: ${(e as Error).message}`); }
+
+  // ── identity provider ──
+  if (d.cfg.AUTH_MODE !== 'oidc') add('identity', 'OIDC', strict ? 'fail' : 'skip', `AUTH_MODE=${d.cfg.AUTH_MODE}`);
+  else {
+    try {
+      const issuer = d.cfg.OIDC_ISSUER!.replace(/\/$/, '');
+      const disc = await f(`${issuer}/.well-known/openid-configuration`);
+      const doc = disc.ok ? await disc.json() as { issuer?: string; jwks_uri?: string } : null;
+      add('identity', 'discovery document', doc && doc.issuer?.replace(/\/$/, '') === issuer ? 'pass' : 'fail', doc ? `issuer ${doc.issuer}` : `HTTP ${disc.status}`);
+      const jw = await f(d.cfg.OIDC_JWKS_URL!);
+      const keys = jw.ok ? ((await jw.json()) as { keys?: unknown[] }).keys ?? [] : [];
+      add('identity', 'signing keys (JWKS)', keys.length ? 'pass' : 'fail', jw.ok ? `${keys.length} key(s)` : `HTTP ${jw.status}`);
+      add('identity', 'MFA for privileged roles', 'warn', `cannot be verified from configuration: confirm in the IdP that users holding ${PRIVILEGED_ROLES.join(', ')} are enrolled in MFA (the API refuses those roles when the token's amr claim shows no second factor)`);
+    } catch (e) { add('identity', 'reachability', 'fail', (e as Error).message); }
+  }
+
+  // ── object storage ──
+  try {
+    if (d.objects.kind === 'local') add('storage', 'object storage', strict ? 'fail' : 'warn', 'local disk: use S3-compatible storage (OBJECT_STORAGE=s3) outside development');
+    const key = `probe/verify-${randomUUID().slice(0, 8)}`;
+    const bytes = new TextEncoder().encode(`tropos deployment probe ${now.toISOString()}`);
+    await d.objects.put(key, bytes, 'text/plain');
+    const back = await d.objects.get(key);
+    await d.objects.delete(key);
+    const gone = (await d.objects.get(key)) == null;
+    add('storage', 'write, read back, delete', back && Buffer.from(back.bytes).equals(Buffer.from(bytes)) && gone ? 'pass' : 'fail', `${d.objects.kind} store: one probe object (${key})${gone ? '' : ' was NOT deleted'}`);
+  } catch (e) { add('storage', 'write, read back, delete', 'fail', (e as Error).message); }
+
+  // ── upload scanning ──
+  if (d.scanner.kind === 'none') add('scanning', 'ClamAV', strict ? 'fail' : 'skip', 'UPLOAD_SCANNER=none (production refuses this)');
+  else {
+    const bad = await d.scanner.scan(new TextEncoder().encode(EICAR));
+    const good = await d.scanner.scan(new TextEncoder().encode('tropos clean probe'));
+    const ok = bad.verdict === 'infected' && good.verdict === 'clean';
+    add('scanning', 'ClamAV detects EICAR, passes clean data', ok ? 'pass' : 'fail', `EICAR → ${bad.verdict}${'detail' in bad ? ` (${bad.detail})` : ''}; clean → ${good.verdict}`);
+  }
+
+  // ── error reporting and alerts ──
+  add('monitoring', 'error reporting', d.cfg.ERROR_REPORT_URL ? 'pass' : strict ? 'fail' : 'skip', d.cfg.ERROR_REPORT_URL ? 'ERROR_REPORT_URL configured' : 'ERROR_REPORT_URL not set: errors are only logged');
+  add('monitoring', 'alerts', d.cfg.ALERT_WEBHOOK_URL ? 'pass' : strict ? 'fail' : 'skip', d.cfg.ALERT_WEBHOOK_URL ? 'ALERT_WEBHOOK_URL configured' : 'ALERT_WEBHOOK_URL not set: alerts are only logged');
+  if (o.sendTestAlert && d.alerts) { d.alerts.alert('deployment.verify', `Tropos deployment verification test alert (${d.cfg.TROPOS_ENV}, ${now.toISOString()})`); add('monitoring', 'test alert sent', 'pass', 'confirm it arrived in the alert channel'); }
+
+  // ── public endpoint ──
+  if (!o.url) add('endpoint', 'public URL', strict ? 'warn' : 'skip', 'pass --url https://<api host> to check health, readiness, TLS and HSTS');
+  else {
+    try {
+      const u = new URL(o.url);
+      if (u.protocol !== 'https:') add('endpoint', 'HTTPS', strict ? 'fail' : 'warn', `${u.origin} is not HTTPS`);
+      const hz = await f(new URL('/healthz', u).toString());
+      add('endpoint', '/healthz', hz.ok ? 'pass' : 'fail', `HTTP ${hz.status}`);
+      const rz = await f(new URL('/readyz', u).toString());
+      add('endpoint', '/readyz', rz.ok ? 'pass' : 'fail', `HTTP ${rz.status}`);
+      if (u.protocol === 'https:') {
+        add('endpoint', 'HSTS', hz.headers.get('strict-transport-security') ? 'pass' : 'warn', hz.headers.get('strict-transport-security') ?? 'no Strict-Transport-Security header (set it at the load balancer)');
+        const exp = await (d.certExpiry ?? certExpiry)(u.hostname, Number(u.port || 443));
+        const days = Math.floor((exp.getTime() - now.getTime()) / 86_400_000);
+        add('endpoint', 'TLS certificate', days > 14 ? 'pass' : days > 0 ? 'warn' : 'fail', `expires ${exp.toISOString().slice(0, 10)} (${days} days)`);
+      }
+    } catch (e) { add('endpoint', 'reachability', 'fail', (e as Error).message); }
+  }
+  return { ok: !checks.some((c) => c.status === 'fail'), checks };
+}
+
+function certExpiry(host: string, port: number): Promise<Date> {
+  return new Promise((resolve, reject) => {
+    const s = tlsConnect({ host, port, servername: host, timeout: 10_000 }, () => { const c = s.getPeerCertificate(); s.end(); resolve(new Date(c.valid_to)); });
+    s.on('error', reject); s.on('timeout', () => { s.destroy(); reject(new Error('TLS timeout')); });
+  });
+}
+
+export function formatChecks(checks: Check[]): string {
+  const mark: Record<CheckStatus, string> = { pass: 'PASS', fail: 'FAIL', warn: 'WARN', skip: 'SKIP' };
+  return checks.map((c) => `${mark[c.status]}  ${c.area.padEnd(10)} ${c.name}: ${c.detail}`).join('\n');
+}

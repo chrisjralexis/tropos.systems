@@ -1,0 +1,244 @@
+# 4 · Local setup, configuration and running the ecosystem
+
+## 4.1 · Prerequisites
+
+- Node.js **22** (`nvm use 22`) and npm 10 or later.
+- Nothing else is needed for development: the API uses embedded **PGlite** and seeds synthetic data on start.
+- **Optional:**
+  - PostgreSQL 16, to run the API and tests as CI does (§4.7);
+  - Docker, for the container smoke test;
+  - Expo Go or a simulator, for the Driver on a device ([docs/70](../70-driver-native-testing.md)).
+
+```sh
+git clone <repository> && cd <repository>
+git checkout release/1.0                        # the release candidate (draft PR #26); main is not yet updated
+npm ci                                          # exact versions from package-lock.json
+# No .env is needed. `npm run demo` ignores database, cloud, mail, IdP, AI and connector settings from your shell
+# (C.9.3 isolation); for `npm run dev` the defaults also work without one.
+```
+
+## 4.2 · Run the whole ecosystem (recommended)
+
+```sh
+npm run demo
+```
+
+The command:
+- builds what is needed;
+- exports the Driver for the web on the first run (about a minute);
+- starts every app, prints the URLs, and checks each one is healthy.
+
+**Stop it with Ctrl+C.** It stops only the processes it started.
+
+**If a port is busy**, the demo lists it and exits without killing anything (`lsof -i :<port>` shows the owner).
+
+| App | URL | Notes |
+|---|---|---|
+| **Experience Centre** | http://localhost:3000/start.html | Guided journeys through every product; links sign you in as the right synthetic account |
+| Tropos Operations | http://localhost:3000 | production server (`apps/operations/server.mjs`); `?mode=demo` shows the labelled design samples |
+| Tropos Energy | http://localhost:5174 | |
+| Tropos Transition | http://localhost:5176 | |
+| Tropos Driver (web) | http://localhost:8081 | the web export of the mobile app; best at phone width |
+| Tropos Core API | http://localhost:4000 | `/healthz`, `/readyz`, `/v1/meta` |
+
+Smoke-test the demo without leaving it running: `npm run demo:smoke`. It checks that every Experience Centre link resolves.
+
+**Resetting the demonstration.** The demo's database is in memory (PGlite, no `PGLITE_DIR`), and every start re-seeds the same synthetic data. To reset everything (sessions, payments, imports, cases), stop with Ctrl+C and run `npm run demo` again. The "Reset demo" button in Operations' demo mode (`?mode=demo`) resets only that screen's design samples. Demonstration identities (development sign-in) exist only when the API reports `authMode: dev`; staging and production refuse them.
+
+**`npm run dev`** (`scripts/dev-all.mjs`) is the lighter alternative: Core API, Energy, Transition and Operations, without the Driver.
+
+## 4.3 · Run one application at a time
+
+Start Core first, then the app you need, in separate terminals.
+
+| Command | Starts | Port |
+|---|---|---|
+| `npm run dev:api` | Core API with reload (`tsx watch`) on PGlite, auto-seeded | 4000 |
+| `npm run dev:operations` | Operations, Vite dev server | 5175 (dev) — `npm run start -w tropos-operations` serves the production build on 3000 |
+| `npm run dev:energy` | Energy, Vite dev server | 5174 |
+| `npm run dev:transition` | Transition, Vite dev server | 5176 |
+| `npm run dev:driver` | Driver for the web (`expo start --web`) | 8081 |
+
+- The Vite dev servers proxy `/api` to `TROPOS_API_PROXY` (default `http://localhost:4000`).
+- The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver`.
+- Driver on a phone or simulator: `npm run start -w tropos-driver`; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
+
+## 4.4 · Synthetic demonstration accounts
+
+In demo and development, sign in by choosing an account; there are no passwords. Every address is on `example.invalid`, and none is a real person.
+
+| Account | Role | Product |
+|---|---|---|
+| `driver.demo@example.invalid` | driver | Driver |
+| `fleet.driver@example.invalid`, `shuttle.driver@example.invalid` | driver (fleet vehicle assigned) | Driver, Operations (fleet driver) |
+| `operator@example.invalid` | charge_operator (REAP) | Operations: operator |
+| `finance.controller@example.invalid` | charge_operator (REAP), the second person for reconciliation | Operations |
+| `operator.green@example.invalid` | charge_operator (another operator; for isolation tests) | Operations |
+| `fleet.manager@example.invalid` | fleet_manager | Operations: fleet |
+| `org.admin@example.invalid` | org_admin (government fleet) | Operations: organisation |
+| `ministry@example.invalid` | gov_analyst | Operations: ministry |
+| `host@example.invalid` | site_owner | Operations: site owner |
+| `admin@example.invalid`, `admin2@example.invalid` | platform_admin (two, for four-eyes approvals) | Operations: platform |
+| `energy.manager@example.invalid` | energy_manager | Energy |
+| `facilities@example.invalid` | energy_owner (client) | Energy |
+| `technician@example.invalid` | om_technician | Energy |
+| `transition.contributor@example.invalid` (utility), `transition.regulator-data@…`, `transition.stats-data@…`, `transition.ministry-data@…` | contributor per agency (Grenada, synthetic) | Transition |
+| `transition.reviewer@example.invalid` | reviewer (Grenada) | Transition |
+| `transition.publisher@example.invalid` | publisher (Grenada) | Transition |
+| `transition.viewer@example.invalid` | viewer (Grenada) | Transition |
+| `transition.islanda@example.invalid`, `transition.islandb@example.invalid` | officers of the fictional Islands A and B | Transition |
+| `transition.regional@example.invalid` | regional analyst | Transition: regional view |
+
+**Source of truth:**
+- commercial accounts: `packages/shared/src/fixtures/ecosystem.ts`;
+- Transition accounts: `packages/shared/src/fixtures/transition.ts`.
+
+## 4.5 · Configuration
+
+Every setting is in `.env.example`, with comments. The full generated list with types and defaults is in [docs/57 §4](../57-reference.md).
+
+| Setting | Development default | Notes |
+|---|---|---|
+| `TROPOS_ENV` | development | `test` in the test harness; `staging` and `production` refuse demo shortcuts |
+| `DATABASE_URL` | empty = PGlite in memory | Set `PGLITE_DIR` to keep the PGlite data between restarts |
+| `AUTH_MODE` | dev | `oidc` with `OIDC_*` outside demo |
+| `DEPLOYMENT_PROFILE`, `CAP_*` | sandbox | Capability matrix in [docs/57 §2](../57-reference.md). `CAP_TRANSITION_MRV=live` turns Transition on outside the demo profiles |
+| `AUTO_SEED` | on | Synthetic seed; refused in production |
+| `REPORTS_INCLUDE_SYNTHETIC` | on in demo, off elsewhere | Refused in production |
+| `OBJECT_STORAGE` | local (`.data/objects`) | `s3` for any S3-compatible private bucket |
+| `TROPOS_API_URL` | http://127.0.0.1:4000 | Used by the web servers (`server.mjs`) to reach Core |
+
+**Never put a secret in `.env.example`, a `EXPO_PUBLIC_*` variable or the repository.** `npm run check:secrets` scans for them.
+
+## 4.6 · Database: migrate and seed
+
+| Command | Does |
+|---|---|
+| `npm run db:migrate` | Applies `database/migrations/*.sql` in order. Each is recorded with a checksum, and start-up refuses an edited applied migration |
+| `npm run db:seed` | Loads the synthetic fixtures (demo and development only) |
+| `npm run db:preflight -- postgres://…` | Read-only checks before migrating an existing database (exit 1 = stop) |
+
+The API applies migrations at start-up; with `AUTO_SEED=on` it also seeds. **Never edit a migration that has been applied or pushed; add a new one.**
+
+## 4.7 · PostgreSQL locally, as CI runs it
+
+Row-level security is enforced only for a non-superuser, so create a non-superuser owner:
+
+```sh
+psql -U postgres -c "CREATE USER tropos_owner PASSWORD 'devpass' CREATEROLE;"
+psql -U postgres -c "CREATE DATABASE tropos_test OWNER tropos_owner;"
+TEST_DATABASE_URL=postgres://tropos_owner:devpass@localhost:5432/tropos_test npm test -w @tropos/core-api
+```
+
+Migration 0005 creates the non-login role `tropos_app`. The API connects with the owner login and switches to `tropos_app` inside every request transaction, so RLS applies.
+
+## 4.8 · Replit
+
+`.replit` installs reproducibly with `npm ci` and starts the existing demo with
+`DATABASE_URL` and `PGLITE_DIR` excluded from that process. The **Tropos private
+demo** workflow uses the same isolation and exposes these ports:
+
+**Access check before starting on Replit:** open Tools & files → Networking and
+confirm that **Private preview** is enabled. Development authentication permits
+synthetic administrative personas; a synthetic-data banner is not an access
+control. Do not start or share the demo if private access is unconfirmed. Do not
+publish the demo. See the [Replit assessment](../qa/replit-environment-assessment.md)
+for this workspace's current verification status and outstanding checks.
+
+| Local port | External port | App |
+|---|---|---|
+| 3000 | 80 | Operations and the Experience Centre |
+| 5174 | 3001 | Energy |
+| 4000 | 3002 | Core API |
+| 8081 | 3003 | Driver (web) |
+| 5176 | 4200 | Transition |
+
+Open the webview on port 3000, at `/start.html`. **Use a private preview only: synthetic data, not for public deployment.**
+
+The Experience Centre detects a Replit preview address and links to the external ports above. A test (`scripts/tests/replit-ports.test.mjs`) keeps `.replit`, the Experience Centre and this table in step.
+
+**Replit testing:**
+1. Confirm Private preview is enabled, then use the Run button to start the
+   **Tropos private demo** workflow. It uses in-memory PGlite, so restarting
+   discards synthetic changes rather than modifying an attached database.
+2. Open the webview on port 3000 at `/start.html`.
+3. Use the links there. Transition opens on external port **4200**. Port 3004 is not a port Replit exposes; it was tested and failed in the owner's private workspace, then replaced.
+   - The port test also checks that every external port is one Replit supports.
+4. Each app shows "Back to the Experience Centre" when the development sign-in is used. In Driver (web) it is at the bottom of the Account screen.
+5. The portal shows per-product reachability, Core readiness, application
+   versions and the source commit (including an uncommitted-changes warning).
+   These checks do not certify every product feature.
+6. While the workflow runs, use `npm run demo:preview-check` to verify its
+   actual links in Chromium. The command writes ignored screenshots and a
+   JSON matrix under `generated-artifacts/tropos-preview/`.
+7. Driver's web preview stores sign-in tokens in memory only. After a browser
+   refresh use **Sign in → Continue** again. Do not weaken token storage to
+   make this preview appear permanently signed in.
+
+**Public data on Replit:**
+1. Upload the approved `worldbank-snapshot.json` into the workspace at `data/public-local/worldbank/`. This folder is gitignored and never committed.
+2. Verify it: `sha256sum` must print `1db648fb…3781` (docs/public-data/README.md).
+3. Restart the workspace. The demo seed loads it at every start.
+4. Open "Public data · Grenada" from the Experience Centre.
+
+Without the file, the Public data section says that nothing is cleared, and the synthetic scenarios work as before.
+
+**What you will see (Phase 6.7.3):**
+- Population, GDP and electricity access show their values.
+- The five IEA-derived series are listed as **references without values**, because commercial display is not confirmed (docs/public-data/licensing-matrix.md).
+- NASA POWER solar resource (Energy, tab "Solar resource") and third-party chargers (Driver list; Operations "Public charging context") show explained empty states. Their sources are AMBER, and no live data has been retrieved.
+
+**Importing the snapshot into a disposable database** (PostgreSQL, for checking counts without touching the demo):
+```
+createdb tropos_qa_public                     # any throwaway database
+export DATABASE_URL=postgres://<owner>@localhost:5432/tropos_qa_public
+npm run db:migrate -w @tropos/core-api
+npm run public-data:ingest -w @tropos/core-api -- "$PWD/data/public-local/worldbank/wdi-2026-11-11.json" \
+  --expect-sha256 1db648fbbd342b5f56407ca3138b239b6863a637d952981078fa9fb9f9d93781
+```
+- **Use an absolute path:** the npm workspace runs the command from `services/core-api`.
+- **Expected result:** first run inserts 2,912; a re-run reports 2,912 unchanged; a wrong `--expect-sha256` is refused.
+- **Nothing is exposed automatically:** what users may see is decided per indicator by the licence policy, not by the import.
+- **Discard the database** when done (`dropdb tropos_qa_public`).
+- **Never commit the file:** `npm run check` refuses public-data files whose publication is not cleared.
+
+## 4.8a · Reviewing the ecosystem without a developer (Phase 6.4)
+
+This is for REAP staff who want to look at every product and try the journeys themselves. Everything runs on the real application builds; there is no separate mock application.
+
+**On your own computer** (needs Node 22 and the repository):
+
+1. `npm install` (once).
+2. `npm run demo`. Wait until it prints "ready" with the list of addresses.
+3. Open http://localhost:3000/start.html. Each card opens a product, signed in as a synthetic account. The **Platform administration** card links to Tropos Core's readiness, environment and system health.
+4. Stop with Ctrl+C.
+
+`localhost` addresses work **only on the computer running the demo**. They cannot be opened from another computer or a phone, and they are not on the internet.
+
+**On Replit (a private preview):** import the repository into a **private** Repl and press Run. `.replit` runs the same `npm run demo`. Open the webview, then `/start.html`. The preview address belongs to that Repl. Keep the Repl private: the data is synthetic, but the sandbox has development sign-in, which lets anyone with the address act as any demonstration account.
+
+**What to check** (each item is also covered by an automated browser test):
+
+| Check | How |
+|---|---|
+| Every product opens | The five cards: Driver, Operations, Energy, Transition, Platform administration (with Core status) |
+| Links go to the right place | Each card and guided journey opens its own screen and role |
+| Refresh and Back | Reload any Operations screen: it stays on the same screen. Back returns to the previous screen |
+| Phone width | Narrow the browser window to phone width: no sideways scrolling; the Driver is designed for it |
+| Synthetic data is labelled | Operations: the data notice reads "Sandbox · Tropos Core" (and "Demonstration" in `?mode=demo`). Driver: sandbox payments are marked SANDBOX. Energy: simulated readings carry the quality "simulated" and their source. Transition: synthetic datasets are marked SYNTHETIC. Nothing is presented as official statistics |
+| External services | Payments, chargers, vehicles and inverters are **simulated**, and the screens say so (for example "Sandbox: the refund goes through … the simulated provider"). `/api/v1/meta` lists the simulation flags |
+
+**Automated equivalent:** `npm run e2e:prepare && npm run test:e2e` builds every app and runs the browser tests. `npm run demo:smoke` starts the demo, checks every Experience Centre link, and stops.
+
+**Sharing a preview.** There is no public deployment, and none should be made of this sandbox. To show the ecosystem to someone outside REAP:
+- use a screen share of a local or private-Repl preview; or
+- give them read access to the private Repl.
+
+Do not publish a preview address.
+
+## 4.9 · Common problems
+
+See [10 · Troubleshooting](10-troubleshooting.md). The most common are:
+- a busy port (§4.2);
+- a Driver web export that is out of date (`npm run demo -- --rebuild`);
+- PGlite data from an older branch (delete `PGLITE_DIR`).

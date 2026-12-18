@@ -1,0 +1,241 @@
+# Staging topology TEMPLATE (closed beta: invited users, managed identity provider, simulated chargers and payments).
+# Not deployed anywhere by this repository; provisioning needs REAP approval. Secrets come from the host's secret store
+# (never from this file or a committed .env). See docs/20-environments.md, docs/42-deployment.md and
+# docs/80-dokploy-staging-package.md.
+#
+# C.8.4 hardening:
+#  • No service publishes a host port. Only the web servers (operations, energy, transition) join the `edge` network
+#    that the reverse proxy (Traefik under Dokploy, or Caddy) also joins; the API, worker, migrations and ClamAV are
+#    on the private `backend` network only. The API is reached by browsers ONLY through a web server's same-origin
+#    proxy (BFF), which is why TRUSTED_PROXY_HOPS is 2 (reverse proxy + web server). Never route the API host directly
+#    through the reverse proxy with hops=2: the left-most X-Forwarded-For entry would then be client-controlled.
+#  • PostgreSQL is MANAGED (DATABASE_URL). There is no database container here; a local stand-in for rehearsals and the
+#    CI smoke lives in compose.staging.local.yml. Role set-up: deploy/managed-db-setup.sql.
+#  • ClamAV always runs (uploads are scanned; the scanner fails closed when clamd is unreachable).
+#  • Unapproved integrations and cross-product reporting are pinned OFF here, not left to defaults.
+#  • Nothing deploys automatically: images are built by CI, deployed by a person (docs/80 §7).
+#
+# C.9.1 hardening:
+#  • Staging runs ONLY an approved, immutable image referenced by digest (TROPOS_IMAGE=…@sha256:…). This file has no
+#    `build:` section, so a server can never build an unreviewed image; local builds live in compose.staging.local.yml.
+#  • Security controls are pinned, not overridable from the environment: malware scanning (clamav), private S3 storage,
+#    enforced entitlements, the beta_staging profile and the proxy-hop count. The API refuses the unsafe values too.
+#  • Every container: no-new-privileges; Tropos containers drop all Linux capabilities, run as uid 10001 (Dockerfile) and
+#    have memory and process limits (sized from the C.9.1 rehearsal, docs/93).
+#
+# C.9.2.3 hardening:
+#  • The managed database's CA certificate reaches the API, worker and migrations as a compose SECRET sourced from the
+#    PG_CA_CERT environment variable (the PEM text, set in Dokploy's Environment tab). It appears read-only at
+#    /run/secrets/pg-ca.crt; DATABASE_URL must use sslrootcert=/run/secrets/pg-ca.crt. No host path is mounted and
+#    certificate verification is never relaxed. Rotating the CA = update PG_CA_CERT and redeploy.
+#  • Edge mode: this file is the PRIVATE STAGING reference: Cloudflare "DNS only" (grey cloud), Traefik terminates TLS
+#    with its own certificates and discards client-supplied X-Forwarded-For, so TRUSTED_PROXY_HOPS=2 (Traefik + web
+#    server). The future production edge (Cloudflare proxied) is compose.edge-cloudflare.yml: 3 hops, Traefik trusting
+#    Cloudflare's ranges only, and an origin firewall. Never switch the DNS record to proxied without that overlay.
+#
+#   TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest> docker compose -f deploy/compose.staging.yml up -d
+#   (Dokploy: add -f deploy/compose.dokploy.yml; local rehearsal: add -f deploy/compose.staging.local.yml)
+#   Validate first: node scripts/check-deploy.mjs
+x-image: &image
+  image: ${TROPOS_IMAGE:?approved release image by digest, e.g. ghcr.io/<org>/tropos@sha256:<digest> (docs/79)}
+  restart: unless-stopped
+  stop_grace_period: 20s                    # C.9.2.8: longer than SHUTDOWN_GRACE_MS (10 s) so in-flight requests finish
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  pids_limit: 256
+x-db-ca: &db-ca
+  secrets: [{ source: pg_ca, target: pg-ca.crt }]
+x-api-env: &api-env
+  TROPOS_ENV: staging
+  DATABASE_URL: ${DATABASE_URL:?managed PostgreSQL URL for the RUNTIME login (owns nothing; managed-db-setup.sql block E; sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt)}
+  DB_POOL_MAX: ${DB_POOL_MAX:-6}                 # C.9.3.3: per process; 2 API replicas + worker = 18 (+ migrate), within small managed plans
+  AUTH_MODE: oidc                           # dev sign-in is refused in staging
+  OIDC_ISSUER: ${OIDC_ISSUER:?managed IdP issuer}
+  OIDC_JWKS_URL: ${OIDC_JWKS_URL:?IdP JWKS URL}
+  OIDC_AUDIENCE: ${OIDC_AUDIENCE:?API audience}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?public client id for the apps}
+  OIDC_EMAIL_VERIFIED: required             # invitations need the IdP's email_verified=true
+  SESSION_SECRET: ${SESSION_SECRET:?≥32 random characters}
+  SESSION_SECRET_PREVIOUS: ${SESSION_SECRET_PREVIOUS:-}
+  RATE_LIMIT_STORE: postgres                # shared across instances
+  TRUSTED_PROXY_HOPS: "2"                   # reverse proxy + web server (BFF). Pinned: a routed API needs its own service with 1
+  DEPLOYMENT_PROFILE: beta_staging         # docs/52: simulates chargers/payments/telematics. Pinned (C.9.1)
+  ENTITLEMENT_MODE: enforce                 # C.9.1: subscriptions and limits enforced (the API refuses report in staging)
+  AUTO_SEED: "off"                          # no synthetic accounts; synthetic users are locked at start
+  CORS_ORIGINS: ${CORS_ORIGINS:-}           # empty: same-origin only (browsers reach the API through the BFF)
+  OBJECT_STORAGE: s3                        # C.9.1: pinned (private, versioned bucket); rehearsals override to local
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-}
+  S3_CONDITIONAL_DELETE: ${S3_CONDITIONAL_DELETE:-unverified}  # C.9.6.1: orphan deletion refused until verified
+  STORAGE_RECONCILE_DESTRUCTIVE: ${STORAGE_RECONCILE_DESTRUCTIVE:-disabled}  # C.9R RC-08: deleting orphans is off; dry runs and reviews work
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}          # C.8.4: same name as staging.env.example and the API (was S3_ACCESS_KEY_ID)
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  UPLOAD_SCANNER: clamav                    # C.9.1: pinned. Uploads stay quarantined until ClamAV reports them clean
+  CLAMAV_HOST: clamav
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?≥32 random characters}
+  ERROR_REPORT_URL: ${ERROR_REPORT_URL:-}
+  ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+  # ── Pinned OFF until each has an authorised integration-test plan (docs/06, docs/81 integration register) ──
+  ENERGY_CONNECTORS: "off"                  # Huawei / SolarEdge polling: per verified connector, per pilot
+  ALLOW_UNVERIFIED_CONNECTORS: "off"
+  CHARGING_ADAPTER: sim                     # CitrineOS/OCPP: not verified against a live CSMS
+  ALLOW_UNVERIFIED_CSMS: "off"
+  CROSS_PRODUCT_REPORTING: "off"            # commercial → government reporting: needs an approved reporting plan
+  CONTRIBUTION_REVISIONS: frozen            # DEC-C5-01 until a methodology is approved
+  AI_PROVIDER: "off"                        # C.8.6 Tropos Intelligence: external AI disabled (docs/83)
+  # Tropos Transition stays OFF unless its institutional pilot is authorised (C.4.6). To enable, set
+  # CAP_TRANSITION_MRV=live AND start the web app with `--profile transition`. Neither alone exposes anything.
+  CAP_TRANSITION_MRV: ${CAP_TRANSITION_MRV:-off}
+  REPORTS_INCLUDE_SYNTHETIC: "off"          # institutional staging never shows or publishes synthetic datasets
+  # C.7.3 transactional e-mail: OFF until REAP chooses a provider (DEC-C6-01).
+  MAIL_PROVIDER: ${MAIL_PROVIDER:-off}
+  MAIL_FROM: ${MAIL_FROM:-Tropos Systems <no-reply@tropos.example.invalid>}
+  # C.9.0.13 SMTP reference adapter (MAIL_PROVIDER=smtp, once a provider and sending domain are approved). TLS required.
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  WEB_URL_OPERATIONS: ${WEB_URL_OPERATIONS:-https://operations.staging.example.invalid}
+  WEB_URL_ENERGY: ${WEB_URL_ENERGY:-https://energy.staging.example.invalid}
+  WEB_URL_TRANSITION: ${WEB_URL_TRANSITION:-https://transition.staging.example.invalid}
+  LOG_LEVEL: info
+x-web-env: &web-env
+  TROPOS_ENV: staging
+  TROPOS_API_URL: "http://api-lb:4000"      # C.9.3.3: the private load balancer in front of the two API replicas
+  HSTS: "${HSTS:-on}"
+  OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"   # only for a confidential client; never set on the API
+x-web-health: &web-health
+  interval: 10s
+  retries: 20
+
+services:
+  migrate:                                  # one-shot: apply migrations before anything starts (preflight: docs/80 §6)
+    <<: [*image, *db-ca]
+    restart: "no"
+    command: ["node", "services/core-api/dist/cli.mjs", "migrate"]
+    # C.9V VG-04: ONLY the migrate job connects as the schema owner; the API and worker use the runtime login above.
+    environment: { <<: *api-env, DATABASE_URL: "${MIGRATION_DATABASE_URL:?managed PostgreSQL URL for the schema OWNER, used only by this job (sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt)}" }
+    mem_limit: 512m
+    networks: [backend]
+  api:                                      # replica A. Stateless (ENGINE=off); private: no host port, not on edge.
+    <<: [*image, *db-ca]
+    labels: { tropos.edge: dns-only }       # edge mode the proxy-hop count was set for (check-deploy compares them)
+    environment: &api-replica-env { <<: *api-env, ENGINE: "off", PORT: "4000", SHUTDOWN_DELAY_MS: "3000" }
+    mem_limit: 1g
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    expose: ["4000"]
+    networks: [backend]
+    healthcheck: &api-health { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 10s, retries: 30 }
+  api-b:                                    # C.9.3.3: replica B, identical to A. Restart one at a time (docs/qa/c9.3 rolling restart)
+    <<: [*image, *db-ca]
+    labels: { tropos.edge: dns-only }       # must equal replica A's
+    environment: *api-replica-env
+    mem_limit: 1g
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    expose: ["4000"]
+    networks: [backend]
+    healthcheck: *api-health
+  api-lb:                                   # C.9.3.3: private health-aware load balancer for the API replicas (HAProxy).
+    # Checks /readyz every second; a replica that reports not-ready (starting, draining, schema incompatible) is removed
+    # after 2 failures. A request is retried on the other replica ONLY when the connection could not be established
+    # (the request never reached a replica), so no write is ever replayed. X-Forwarded-For is passed through unchanged,
+    # so TRUSTED_PROXY_HOPS stays as it is. Not a protection against host failure: both replicas share one VM.
+    image: ${API_LB_IMAGE:-haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    configs: [{ source: api_lb, target: /usr/local/etc/haproxy/haproxy.cfg }]
+    depends_on: [api, api-b]
+    expose: ["4000"]
+    networks: [backend]
+  worker:                                   # exactly one: simulator engine, jobs, polling, sealing. Private.
+    <<: [*image, *db-ca]
+    environment: { <<: *api-env, ENGINE: "on", PORT: "4001" }
+    mem_limit: 768m
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [backend]
+  operations:
+    <<: *image
+    command: ["node", "apps/operations/server.mjs"]
+    # C.7.2: the web server completes OIDC sign-in (BFF) and proxies /v1 to the private API.
+    environment: { <<: *web-env, PORT: "3000" }
+    mem_limit: 384m
+    depends_on: [api-lb]
+    expose: ["3000"]
+    networks: [backend, edge]
+    healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
+  energy:
+    <<: *image
+    command: ["node", "apps/energy/server.mjs"]
+    environment: { <<: *web-env, PORT: "5174" }
+    mem_limit: 384m
+    depends_on: [api-lb]
+    expose: ["5174"]
+    networks: [backend, edge]
+    healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5174/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
+  transition:                               # opt-in: docker compose --profile transition up (with CAP_TRANSITION_MRV=live)
+    <<: *image
+    command: ["node", "apps/transition/server.mjs"]
+    environment: { <<: *web-env, PORT: "5176" }
+    mem_limit: 384m
+    depends_on: [api-lb]
+    expose: ["5176"]
+    networks: [backend, edge]
+    profiles: ["transition"]
+    healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5176/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
+  clamav:                                   # upload malware scanning (clamd, ~1 GB signatures, ~1.5 GB RAM). Private.
+    # C.9R RC-10: pinned to the upstream digest rehearsed in CI (job "Malware scanner rehearsal": ClamAV 1.5.5, Alpine 3.25.0,
+    # linux/amd64; signatures load, EICAR detected, uploads fail closed while stopped, recovers after restart) and scanned
+    # 17 Dec 2026 with 0 HIGH/CRITICAL. The previous digest (cc5dfc09…, 7 HIGH) is retired. Staging acceptance of the
+    # scanner remains an owner decision (Gate C). check-deploy refuses a tag; override only with a reviewed digest.
+    image: ${CLAMAV_IMAGE:-clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]     # its entrypoint drops from root to the clamav user (allowed)
+    mem_limit: 3g                                # signatures load into memory (~1.5 GB, more during updates)
+    networks: [backend]
+configs:
+  api_lb:                                   # C.9.3.3: HAProxy configuration (inline: staging uses no host files)
+    content: |
+      global
+        log stdout format raw local0 notice
+        maxconn 2048
+      resolvers docker
+        nameserver dns 127.0.0.11:53
+        hold valid 1s
+      defaults
+        mode http
+        log global
+        option httplog
+        timeout connect 2s
+        timeout client 65s
+        timeout server 65s
+        timeout http-keep-alive 10s
+        retries 2
+        retry-on conn-failure
+        option redispatch 1
+      frontend api
+        bind :4000
+        default_backend replicas
+      frontend stats                        # C.9.4.10: routing state for the rolling restart; container loopback only, never published
+        bind 127.0.0.1:8404
+        no log
+        stats enable
+        stats uri /stats
+      backend replicas
+        balance roundrobin
+        option httpchk GET /readyz
+        http-check expect status 200
+        default-server check inter 1s fall 2 rise 2 resolvers docker init-addr last,libc,none
+        server a api:4000
+        server b api-b:4000
+secrets:
+  pg_ca:                                    # the managed PostgreSQL provider's CA (PEM text in PG_CA_CERT); no host file
+    environment: PG_CA_CERT
+networks:
+  backend: {}                               # private: API, worker, migrations, ClamAV (egress allowed for IdP, S3, DB)
+  edge:                                     # the reverse proxy attaches here; only the web servers join it
+    name: ${EDGE_NETWORK:-tropos-staging-edge}
+# No volumes: staging stores documents in S3. The local rehearsal adds a volume for OBJECT_STORAGE=local.

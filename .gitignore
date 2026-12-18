@@ -39,3 +39,37 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Tropos monorepo
+.env
+.env.*
+!.env.example
+coverage/
+test-results/
+playwright-report/
+/apps/driver/ios
+/apps/driver/android
+.pglite/
+*.local.db
+# Never commit commercial/confidential inputs
+business-case/
+uploads/
+dist-demo/
+dist-live/
+dist-demo-live/
+apps/operations/dist/
+
+# Local object storage and backups (development)
+.data/
+backups/
+# Phase 6.7: approved public-data snapshots kept on this machine only (not cleared for the public repository)
+data/public-local/
+
+# Generated QA screenshots and browser-run evidence
+/generated-artifacts/
+
+# Private workspace instructions, asset records and uploaded briefs
+/.agents/
+/.local/
+/attached_assets/
+release-out/

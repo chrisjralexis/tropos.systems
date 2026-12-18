@@ -1,0 +1,13 @@
+# CI-only override (C.5.3): the container smoke with Tropos Transition EXPLICITLY enabled, kept apart from the
+# default commercial smoke (where Transition must stay off). Never use for real deployments.
+#   docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml -f deploy/compose.smoke.yml \
+#     -f deploy/compose.smoke-transition.yml --profile transition up -d
+services:
+  migrate:
+    environment: { CAP_TRANSITION_MRV: live }
+  api:
+    environment: { CAP_TRANSITION_MRV: live }
+  worker:
+    environment: { CAP_TRANSITION_MRV: live }
+  transition:
+    environment: { TROPOS_API_URL: "http://api:4000" }

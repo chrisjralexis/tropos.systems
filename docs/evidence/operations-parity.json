@@ -1,0 +1,137 @@
+{
+ "Fleet manager \u203a Overview": {
+  "diff_pct": 0.069,
+  "proto_h": 1074,
+  "react_h": 1074
+ },
+ "Fleet manager \u203a Vehicles": {
+  "diff_pct": 0.081,
+  "proto_h": 912,
+  "react_h": 912
+ },
+ "Fleet manager \u203a Vehicle readiness": {
+  "diff_pct": 0.052,
+  "proto_h": 1614,
+  "react_h": 1614
+ },
+ "Fleet manager \u203a Charging schedule": {
+  "diff_pct": 0.079,
+  "proto_h": 926,
+  "react_h": 926
+ },
+ "Fleet manager \u203a Roles & data access": {
+  "diff_pct": 0.063,
+  "proto_h": 1359,
+  "react_h": 1359
+ },
+ "Fleet manager \u203a Depot": {
+  "diff_pct": 0.082,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Fleet manager \u203a Cost analytics": {
+  "diff_pct": 0.082,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Charge operator \u203a Overview": {
+  "diff_pct": 0.079,
+  "proto_h": 933,
+  "react_h": 933
+ },
+ "Charge operator \u203a Chargers": {
+  "diff_pct": 0.114,
+  "proto_h": 901,
+  "react_h": 901
+ },
+ "Charge operator \u203a Sessions": {
+  "diff_pct": 0.083,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Charge operator \u203a Refunds & disputes": {
+  "diff_pct": 0.066,
+  "proto_h": 1143,
+  "react_h": 1143
+ },
+ "Charge operator \u203a Support inbox": {
+  "diff_pct": 0.079,
+  "proto_h": 998,
+  "react_h": 998
+ },
+ "Charge operator \u203a Tariffs": {
+  "diff_pct": 0.081,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Charge operator \u203a Revenue": {
+  "diff_pct": 0.082,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Organisation / government \u203a Portfolio": {
+  "diff_pct": 0.069,
+  "proto_h": 1079,
+  "react_h": 1079
+ },
+ "Organisation / government \u203a Departments & budget": {
+  "diff_pct": 0.081,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Organisation / government \u203a Users & access": {
+  "diff_pct": 0.083,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Ministry / national \u203a National overview": {
+  "diff_pct": 0.047,
+  "proto_h": 1587,
+  "react_h": 1587
+ },
+ "Ministry / national \u203a Decarbonisation report": {
+  "diff_pct": 0.063,
+  "proto_h": 1237,
+  "react_h": 1237
+ },
+ "Ministry / national \u203a Grid impact": {
+  "diff_pct": 0.064,
+  "proto_h": 1160,
+  "react_h": 1160
+ },
+ "Site owner \u203a Site performance": {
+  "diff_pct": 0.045,
+  "proto_h": 1656,
+  "react_h": 1656
+ },
+ "Tropos admin \u203a Organisations": {
+  "diff_pct": 0.086,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Tropos admin \u203a System health": {
+  "diff_pct": 0.082,
+  "proto_h": 900,
+  "react_h": 900
+ },
+ "Tropos admin \u203a Audit log": {
+  "diff_pct": 0.085,
+  "proto_h": 1135,
+  "react_h": 1135
+ },
+ "Fleet driver \u203a My vehicle": {
+  "diff_pct": 0.081,
+  "proto_h": 902,
+  "react_h": 902
+ },
+ "Fleet driver \u203a Privacy notice": {
+  "diff_pct": 0.09,
+  "proto_h": 926,
+  "react_h": 926
+ },
+ "Energy orchestration \u203a Energy flow": {
+  "diff_pct": 0.081,
+  "proto_h": 900,
+  "react_h": 900
+ }
+}

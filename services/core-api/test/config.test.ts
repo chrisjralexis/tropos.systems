@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig, profileOf } from '../src/config';
+
+const strong = 'x'.repeat(40);
+const oidc = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks' };
+
+describe('environment profiles', () => {
+  it('demo allows dev sign-in and embedded PGlite', () => {
+    const c = loadConfig({} as never);
+    expect(profileOf(c)).toBe('demo');
+    expect(c.AUTH_MODE).toBe('dev');
+  });
+  it('staging refuses dev sign-in, weak session secrets, PGlite and per-instance rate limits', () => {
+    expect(() => loadConfig({ TROPOS_ENV: 'staging', AUTH_MODE: 'dev', DEV_AUTH_SECRET: strong } as never)).toThrow(/AUTH_MODE=dev is not allowed in staging/);
+    expect(() => loadConfig({ TROPOS_ENV: 'staging', ...oidc } as never)).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ TROPOS_ENV: 'staging', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full' } as never)).toThrow(/SESSION_SECRET/);
+    expect(() => loadConfig({ TROPOS_ENV: 'staging', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', SESSION_SECRET: strong } as never)).toThrow(/RATE_LIMIT_STORE/);
+    expect(() => loadConfig({ TROPOS_ENV: 'staging', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', SESSION_SECRET: strong, RATE_LIMIT_STORE: 'postgres', AUTH_RATE_LIMIT_PER_MIN: '1000' } as never)).toThrow(/AUTH_RATE_LIMIT_PER_MIN/);
+    const ok = loadConfig({ TROPOS_ENV: 'staging', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', SESSION_SECRET: strong, RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', AUTO_SEED: 'off' } as never);
+    expect(profileOf(ok)).toBe('staging');
+    expect(ok.SIMULATION).toBe('on'); // staging stays simulated
+    expect(ok.ENTITLEMENT_MODE).toBe('enforce'); // C.9.1: enforced by default outside the demo
+  });
+  it('production requires a production profile and refuses simulation and seeding', () => {
+    const base = { TROPOS_ENV: 'production', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', SESSION_SECRET: strong, RATE_LIMIT_STORE: 'postgres' };
+    expect(() => loadConfig(base as never)).toThrow(/DEPLOYMENT_PROFILE is required/);
+    const prod = { ...base, DEPLOYMENT_PROFILE: 'energy_production' };
+    expect(() => loadConfig({ ...prod, SIMULATION: 'on' } as never)).toThrow(/SIMULATION/);
+    expect(() => loadConfig(prod as never)).toThrow(/UPLOAD_SCANNER/);
+    expect(() => loadConfig({ ...prod, UPLOAD_SCANNER: 'clamav' } as never)).toThrow(/AUTO_SEED/);
+    const ok = loadConfig({ ...prod, UPLOAD_SCANNER: 'clamav', AUTO_SEED: 'off' } as never);
+    expect(profileOf(ok)).toBe('production');
+    expect(ok.SIMULATION).toBe('off');
+    // A weak previous session secret is refused too.
+    expect(() => loadConfig({ ...prod, UPLOAD_SCANNER: 'clamav', AUTO_SEED: 'off', SESSION_SECRET_PREVIOUS: 'short' } as never)).toThrow(/SESSION_SECRET_PREVIOUS/);
+  });
+});
+
+describe('C.9.0.9B: staging and production databases use TLS; only a local rehearsal may skip it', () => {
+  const base = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', SESSION_SECRET: 'q'.repeat(48), RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', AUTO_SEED: 'off' };
+  it('refuses a staging database URL without verified TLS; accepts only sslmode=verify-full', () => {
+    expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos' } as never)).toThrow(/sslmode=verify-full/);
+    expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=disable' } as never)).toThrow(/sslmode=verify-full/);
+    // C.9.1 (DEP-05): require/verify-ca are refused (they lose verification in pg v9); uselibpqcompat weakens it today.
+    for (const m of ['require', 'verify-ca', 'prefer'])
+      expect(() => loadConfig({ ...base, DATABASE_URL: `postgres://u@pg.example.invalid/tropos?sslmode=${m}` } as never)).toThrow(/sslmode=verify-full/);
+    expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=verify-full&uselibpqcompat=true' } as never)).toThrow(/uselibpqcompat/);
+    expect(loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=verify-full' } as never).TROPOS_ENV).toBe('staging');
+  });
+  it('the rehearsal marker allows a local database in staging only; production refuses the marker', () => {
+    expect(loadConfig({ ...base, DATABASE_URL: 'postgres://u@db:5432/tropos', TROPOS_REHEARSAL: 'local' } as never).TROPOS_REHEARSAL).toBe('local');
+    expect(() => loadConfig({ ...base, TROPOS_ENV: 'production', DEPLOYMENT_PROFILE: 'energy_production', UPLOAD_SCANNER: 'clamav', AUTO_SEED: 'off', DATABASE_URL: 'postgres://u@db/tropos?sslmode=verify-full', TROPOS_REHEARSAL: 'local' } as never)).toThrow(/never production/);
+    expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@db/tropos', TROPOS_REHEARSAL: 'yes' } as never)).toThrow();
+  });
+});
+
+describe('C.9.1 (DEP-04): genuine staging cannot run with security controls switched off by an override', () => {
+  const staging = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', SESSION_SECRET: 'q'.repeat(48),
+    RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', AUTO_SEED: 'off', DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=verify-full' };
+  it('the compliant staging configuration starts, with entitlements enforced', () => {
+    expect(loadConfig(staging as never).ENTITLEMENT_MODE).toBe('enforce');
+  });
+  it.each([
+    [{ UPLOAD_SCANNER: 'none' }, /UPLOAD_SCANNER=clamav/],
+    [{ OBJECT_STORAGE: 'local' }, /OBJECT_STORAGE=s3/],
+    [{ ENTITLEMENT_MODE: 'report' }, /ENTITLEMENT_MODE=enforce/],
+    [{ AUTO_SEED: 'on' }, /AUTO_SEED/],
+    [{ AUTH_MODE: 'dev', DEV_AUTH_SECRET: 'q'.repeat(48) }, /AUTH_MODE=dev/],
+    [{ RATE_LIMIT_STORE: 'memory' }, /RATE_LIMIT_STORE/],
+  ])('refuses the override %j', (over, re) => {
+    expect(() => loadConfig({ ...staging, ...over } as never)).toThrow(re);
+  });
+  it('a named local rehearsal may use local storage and report-only entitlements, but never skips malware scanning', () => {
+    const rehearsal = { ...staging, TROPOS_REHEARSAL: 'local', DATABASE_URL: 'postgres://u@db:5432/tropos', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report' };
+    expect(loadConfig(rehearsal as never).OBJECT_STORAGE).toBe('local');
+    expect(() => loadConfig({ ...rehearsal, UPLOAD_SCANNER: 'none' } as never)).toThrow(/UPLOAD_SCANNER=clamav/);
+  });
+});

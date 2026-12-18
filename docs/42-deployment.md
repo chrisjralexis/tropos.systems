@@ -1,0 +1,106 @@
+# 42 · Deployment, release and recovery
+
+Builds on `docs/20-environments.md` (profiles and guards). Nothing here provisions paid services;
+REAP approves and owns every account.
+
+## Artefacts
+
+| Artefact | Built by | Runs |
+|---|---|---|
+| `tropos:<git-sha>` Docker image | `deploy/Dockerfile` (CI builds it on every push) | Core API (`node services/core-api/dist/server.mjs`), worker (same, `ENGINE=on`), `cli.mjs migrate`, Operations (`apps/operations/server.mjs`), Energy (`apps/energy/server.mjs`) |
+| Driver app | EAS (`apps/driver/eas.json`) — needs REAP's Expo/Apple/Google accounts | iOS / Android |
+
+Core is bundled with esbuild into plain JavaScript; production images contain no TypeScript runtime and
+only production dependencies, and run as uid 10001.
+
+## Topology (`deploy/compose.staging.yml`)
+
+```
+            TLS load balancer / reverse proxy (HSTS)
+             │                │                │
+        operations:3000   energy:5174      api:4000 (×N, ENGINE=off)  ──┐
+        (CSP, /api, /bff) (CSP, /api, /bff)                              │
+                 └──────────────┴────────► api ◄── worker (×1, ENGINE=on) │
+                                            │                             │
+                     PostgreSQL 16 (non-superuser owner, RLS) ◄───────────┘
+                     Object storage (private bucket, SSE) · clamd (upload scanning)
+```
+
+* **migrate** runs once before every rollout. API replicas report `not_ready` until the schema matches.
+* **Exactly one worker**: it runs the simulator engine, background jobs, vendor polling, audit sealing and
+  reconciliation. Replicas check its liveness (`worker` health check).
+* `TRUSTED_PROXY_HOPS` = number of proxies that append `X-Forwarded-For` in front of the API
+  (load balancer + web server = 2).
+
+## TLS and domains (guidance)
+
+* Suggested names: `ops.<domain>`, `energy.<domain>`, `api.<domain>`. With the BFF, browsers
+  only call their own origin, so the API can stay private (no public DNS) if desired.
+* Terminate TLS at the provider's load balancer with managed certificates (Let's Encrypt/ACM). Redirect
+  HTTP→HTTPS. Set `HSTS=on` on the web servers once HTTPS is confirmed. Cookies are `__Host-` and Secure
+  outside demo, so the web apps **must** be served over HTTPS.
+* CORS: unnecessary for the web apps (same origin); keep `CORS_ORIGINS` empty unless a separate client needs it.
+
+## Secrets
+
+All secrets come from the platform's secret manager. Never use files or images.
+
+| Secret | Rotation |
+|---|---|
+| `SESSION_SECRET` | Set the new value, move the old one to `SESSION_SECRET_PREVIOUS`, deploy. Remove `SESSION_SECRET_PREVIOUS` after 15 minutes. Nobody is signed out. |
+| `PAYMENT_WEBHOOK_SECRET_<PROVIDER>` | Set `new,old` in the provider console and here, then drop `old` when the provider confirms. |
+| Vendor keys (`env://NAME`) | Put the new key in `NAME_NEXT`. When the old key is rejected, the runner uses the new one and alerts. Then promote it. |
+| Database, S3 and IdP client credentials | Follow the provider's procedure. Restart the API and the worker. |
+
+## CI/CD
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
+- **Code checks:** secret scan, types, unit and API tests, web builds, `npm audit`.
+- **PostgreSQL tests:** API on PostgreSQL 16 with RLS; backup → restore → verify; staging smoke (mock IdP).
+- **Container:** Docker image build, container smoke test (14 checks: readiness on the migrated schema, build id, staging guards, invitation and MFA sign-in, cookie session through the proxy, worker liveness, CSP on both web apps).
+- **Browser tests:** Playwright e2e.
+
+**Proposed continuous delivery** (not enabled; needs REAP's registry and hosting):
+1. Push the image to REAP's registry as `tropos:<sha>` on `main`.
+2. Deploy to staging: back up, run `migrate`, roll the API, worker and web containers, then run the container smoke test against staging.
+3. Promote the same image to production manually after approval.
+
+## Versions and rollback
+
+* **Versions:** the image tag is the git SHA. `/readyz` and `/v1/meta` return `build` (the SHA) and the schema version, and the release notes record both.
+* **Migrations are forward-only and additive:** every migration since 0001 only adds tables, columns, policies or triggers.
+* **Rollback when the schema is unchanged:** redeploy the previous image tag.
+* **Rollback after a migration:**
+  1. Redeploy the previous image **only if every newer migration declares compatibility with it** in `schema_compat`
+     (C.9.2.4 policy, migration 0053). The previous image's `/readyz` then reports `ready` with `schemaAhead: true`.
+     If it reports 503 ("not declared compatible", listing the blocking migrations), that rollback is **not
+     supported**: use step 2. **Never** route on `/healthz` to bypass a failing readiness check when compatibility is
+     unknown. Images built before C.9.2 do not consult `schema_compat`: check compatibility by hand or use step 2.
+     Rehearsed: [C.9.2 evidence §3](qa/c9.2-deployment-and-recovery-evidence.md).
+  2. If a migration must be reverted, restore the pre-deploy backup (`scripts/db-restore.sh` → `db-verify.sh`) into a new database and switch `DATABASE_URL`.
+  3. Never hand-edit production schemas.
+* **Before every production migration:** take a backup, and record the backup id with the release.
+
+## Backups and disaster recovery
+
+| Item | Target (proposal) | Mechanism |
+|---|---|---|
+| Database | RPO ≤ 15 min, RTO ≤ 4 h | Managed point-in-time recovery, plus daily `scripts/db-backup.sh` to separate storage |
+| Restore drill | Monthly, plus before go-live | `db-restore.sh` → `db-verify.sh` (row counts, money totals, RLS, app-role privileges). CI runs the same path on every push |
+| Object storage | Versioning on, 30-day non-current retention | Provider setting |
+| Audit integrity | Verify weekly | `GET /v1/platform/audit/verify` |
+
+## Monitoring
+
+* **Health checks:**
+  - Load balancer liveness: `/healthz`.
+  - Readiness: `/readyz` (database and schema).
+  - Admin health: `/v1/system/health`, covering database, worker, jobs, payment outbox and webhooks.
+* **Alerts** go to `ALERT_WEBHOOK_URL`, de-duplicated for 15 minutes. They fire for:
+  - failed health checks and dead jobs;
+  - unbalanced reconciliation;
+  - stale, failing or auth-failed vendor connections;
+  - security event thresholds;
+  - a broken audit chain;
+  - S1 or S2 incidents.
+* **Errors:** redacted reports go to `ERROR_REPORT_URL`, and logs are JSON on stdout.

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Sanitised public handover summary; reused evidence, not a new execution",
+  "upstreamBaseline": "6c85ae994cae441fcee36bcf19463268f9665dfd",
+  "assessedApplicationCommit": "d4848e9fddd743b252e5c89991856e61b3b4884a",
+  "containsRawCredentialsOrCustomerData": false,
+  "phaseC1": {
+    "http": {"total": 55, "pass": 50, "issue": 4, "policyReview": 1, "exitCode": 2},
+    "browser": {"pass": 30, "fail": 0, "skip": 0, "flaky": 0},
+    "focusedCoreBaseline": {"pass": 151, "files": 15},
+    "fullCheck": {"passed": true, "corePass": 549, "postgresDependentSkip": 2, "sharedPass": 96},
+    "openFindingIds": ["COMM-01", "COMM-02", "COMM-03", "DATA-01", "POLICY-01", "WORKFLOW-01"]
+  },
+  "phaseC2": {
+    "http": {"total": 137, "pass": 131, "issue": 4, "blockedWorkflow": 1, "policyReview": 1, "exitCode": 2},
+    "fullBrowser": {"pass": 52, "fail": 0, "skip": 0, "flaky": 0},
+    "finalDisplayFocusedBrowser": {"pass": 5, "fail": 0, "skip": 0},
+    "finalOperationsUnits": {"pass": 44, "fail": 0},
+    "fullCheck": {"passed": true, "corePass": 549, "postgresDependentSkip": 2, "sharedPass": 99, "scriptPass": 39},
+    "openFindingIds": ["C2-FIN-01", "C2-LIC-01", "C2-LIC-02", "C2-LIC-03", "C2-WF-01", "C2-WF-02", "C2-QA-01", "C2-POL-01"],
+    "walletDiagnostic": {
+      "source": "Developer-only SQL in the owned synthetic fixture, not customer self-service",
+      "capturedMinorXcd": 2000,
+      "persistedWalletMinorXcd": 2000,
+      "topupLedgerEntries": 1,
+      "apiVisibleBalanceMinorXcd": 0,
+      "conclusion": "Visibility inconsistency, not proof of absent stored credit or real funds lost"
+    },
+    "genuinelyUnassistedScenarios": {"completed": 0, "total": 3}
+  },
+  "interpretation": [
+    "Existing green suites do not cancel deliberately failing HTTP expectations.",
+    "Final UI-only refinements were verified separately from the earlier full repository check.",
+    "PGlite tests are not PostgreSQL RLS or multi-process concurrency proof.",
+    "No new expensive suite was run for Phase C.2.1.",
+    "No real payment, equipment, identity-provider, customer or production database was used."
+  ],
+  "excludedFromPublicTransfer": [
+    "Replit asset registry, storage references and agent memory",
+    "Workspace hostnames and private-access screenshots",
+    "Raw browser reports, screenshots, logs and database/object directories",
+    "Uploaded briefs, secrets, tokens and private environment files"
+  ]
+}

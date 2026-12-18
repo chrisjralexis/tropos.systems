@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEBE6;font-family:Archivo,system-ui,sans-serif;color:#14151A}
+a{color:#174C4F}a:hover{color:#0E3336}
+*{box-sizing:border-box}
+button{font-family:inherit}
+@keyframes tpulse{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+</helmet>
+
+<div style="padding:38px 28px 72px;display:flex;flex-direction:column;align-items:center;gap:22px">
+
+<div style="width:100%;max-width:1180px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px">
+<div>
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.28em;color:#174C4F">TROPOS FOUNDATIONS</div>
+<div style="margin-top:11px;font:600 30px/1.12 Archivo,sans-serif;letter-spacing:-.024em">How the product is organised</div>
+<div style="margin-top:8px;font:400 14.5px/1.55 Archivo,sans-serif;color:#6B6E7A;max-width:620px;text-wrap:pretty">The shared reference behind the Driver app and the Operations console: what screens exist, who can see them, the journeys they serve, and the parts they are built from.</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">RELEASE LABELS</div>
+<div style="display:flex;gap:6px">
+<span style="padding:5px 9px;border-radius:6px;background:#E7F0EE;font:600 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#174C4F">MVP</span>
+<span style="padding:5px 9px;border-radius:6px;background:#F2EFE3;font:600 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#7A5510">POST-MVP</span>
+<span style="padding:5px 9px;border-radius:6px;background:#EDECF5;font:600 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#4B4E8C">FUTURE</span>
+</div>
+</div>
+</div>
+
+<div style="width:100%;max-width:1180px;display:flex;flex-wrap:wrap;gap:7px">
+<button onClick="{{ vSitemap }}" style="height:36px;padding:0 15px;border:1px solid {{ bSitemap }};background:{{ gSitemap }};color:{{ cSitemap }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Product map</button>
+<button onClick="{{ vRoles }}" style="height:36px;padding:0 15px;border:1px solid {{ bRoles }};background:{{ gRoles }};color:{{ cRoles }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Roles &amp; permissions</button>
+<button onClick="{{ vJourneys }}" style="height:36px;padding:0 15px;border:1px solid {{ bJourneys }};background:{{ gJourneys }};color:{{ cJourneys }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Journeys</button>
+<button onClick="{{ vComponents }}" style="height:36px;padding:0 15px;border:1px solid {{ bComponents }};background:{{ gComponents }};color:{{ cComponents }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Components</button>
+<button onClick="{{ vPhasing }}" style="height:36px;padding:0 15px;border:1px solid {{ bPhasing }};background:{{ gPhasing }};color:{{ cPhasing }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Phasing</button>
+<button onClick="{{ vAlign }}" style="height:36px;padding:0 15px;border:1px solid {{ bAlign }};background:{{ gAlign }};color:{{ cAlign }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Business case alignment</button>
+<button onClick="{{ vAudit }}" style="height:36px;padding:0 15px;border:1px solid {{ bAudit }};background:{{ gAudit }};color:{{ cAudit }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">V1.5 audit</button>
+<button onClick="{{ vData }}" style="height:36px;padding:0 15px;border:1px solid {{ bData }};background:{{ gData }};color:{{ cData }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Data model</button>
+<button onClick="{{ vNav }}" style="height:36px;padding:0 15px;border:1px solid {{ bNav }};background:{{ gNav }};color:{{ cNav }};border-radius:9px;font:600 13px Archivo,sans-serif;cursor:pointer">Navigation</button>
+</div>
+
+<sc-if value="{{ isSitemap }}" hint-placeholder-val="{{ true }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:20px">
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
+<div style="background:#0E2E30;border-radius:14px;padding:20px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">SURFACE 01</div>
+<div style="margin-top:10px;font:600 20px Archivo,sans-serif;color:#F6F5F2">Tropos Driver</div>
+<div style="margin-top:7px;font:400 13px/1.5 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">Mobile PWA for anyone charging a vehicle: residents, visitors and fleet drivers. Five tabs, one charge action.</div>
+</div>
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:14px;padding:20px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">SURFACE 02</div>
+<div style="margin-top:10px;font:600 20px Archivo,sans-serif">Tropos Operations</div>
+<div style="margin-top:7px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">Desktop console. One shell, eight role views; the navigation changes, the chrome does not.</div>
+</div>
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:14px;padding:20px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">SHARED SERVICES</div>
+<div style="margin-top:10px;font:600 20px Archivo,sans-serif">Platform</div>
+<div style="margin-top:7px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">Identity and tenancy, OCPP charge point layer, tariffs, payments and settlement, notifications, audit.</div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px">
+
+<div>
+<div style="font:500 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E;margin-bottom:11px">DRIVER APP — 37 SCREENS</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ driverGroups }}" as="g" hint-placeholder-count="6">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;overflow:hidden">
+<div style="padding:14px 16px;border-bottom:1px solid #EFEDE8">
+<div style="font:600 15px Archivo,sans-serif">{{ g.title }}</div>
+<div style="margin-top:4px;font:400 12.5px/1.45 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">{{ g.note }}</div>
+</div>
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #F5F3EE">
+<span style="font:500 13.5px Archivo,sans-serif">{{ i.name }}</span>
+<span style="padding:4px 8px;border-radius:6px;background:{{ i.bg }};color:{{ i.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em;flex:none">{{ i.phase }}</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div>
+<div style="font:500 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E;margin-bottom:11px">OPERATIONS CONSOLE — 8 ROLE VIEWS</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ opsGroups }}" as="g" hint-placeholder-count="6">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;overflow:hidden">
+<div style="padding:14px 16px;border-bottom:1px solid #EFEDE8">
+<div style="font:600 15px Archivo,sans-serif">{{ g.title }}</div>
+<div style="margin-top:4px;font:400 12.5px/1.45 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">{{ g.note }}</div>
+</div>
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid #F5F3EE">
+<span style="font:500 13.5px Archivo,sans-serif">{{ i.name }}</span>
+<span style="padding:4px 8px;border-radius:6px;background:{{ i.bg }};color:{{ i.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em;flex:none">{{ i.phase }}</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRoles }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:16px">
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+<sc-for list="{{ roleCards }}" as="r" hint-placeholder-count="7">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:17px">
+<div style="display:flex;align-items:center;gap:9px">
+<span style="width:26px;height:26px;flex:none;border-radius:8px;background:#E7F0EE;display:flex;align-items:center;justify-content:center;font:600 10px 'JetBrains Mono',monospace;color:#174C4F">{{ r.code }}</span>
+<div style="font:600 15px Archivo,sans-serif">{{ r.name }}</div>
+</div>
+<div style="margin-top:10px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ r.note }}</div>
+<div style="margin-top:12px;padding-top:11px;border-top:1px solid #EFEDE8;font:500 11px/1.4 'JetBrains Mono',monospace;letter-spacing:.06em;color:#8C909E">{{ r.scope }}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px 18px 8px;overflow-x:auto">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px">
+<div style="font:600 16px Archivo,sans-serif">Permission matrix</div>
+<div style="display:flex;gap:16px;font:400 12px Archivo,sans-serif;color:#8C909E">
+<span><strong style="color:#14151A">●</strong> full</span>
+<span><strong style="color:#14151A">◐</strong> scoped or read-only</span>
+<span><strong style="color:#14151A">○</strong> none</span>
+</div>
+</div>
+<table style="margin-top:16px;width:100%;border-collapse:collapse;min-width:860px">
+<thead><tr>
+<th style="text-align:left;padding:10px 14px 10px 0;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">CAPABILITY</th>
+<sc-for list="{{ roleCols }}" as="c" hint-placeholder-count="7">
+<th style="text-align:center;padding:10px 8px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8C909E;border-bottom:1px solid #EFEDE8;white-space:nowrap">{{ c }}</th>
+</sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{ caps }}" as="row" hint-placeholder-count="13">
+<tr>
+<td style="padding:12px 14px 12px 0;border-bottom:1px solid #F5F3EE;font:500 13.5px Archivo,sans-serif">{{ row.label }}</td>
+<sc-for list="{{ row.cells }}" as="m" hint-placeholder-count="7">
+<td style="padding:12px 8px;border-bottom:1px solid #F5F3EE;text-align:center;font:400 15px Archivo,sans-serif;color:#14151A">{{ m }}</td>
+</sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+
+<div style="background:#fff;border:1px dashed #B9B6AE;border-radius:13px;padding:18px">
+<div style="font:600 15px Archivo,sans-serif">Two rules the matrix protects</div>
+<div style="margin-top:11px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+<div style="font:400 13px/1.6 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty"><strong style="color:#14151A">Tenancy is absolute.</strong> No customer role can read another tenant's data. A Tropos administrator sees tenants read-only; anything more requires an explicit, time-boxed and audited elevation.</div>
+<div style="font:400 13px/1.6 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty"><strong style="color:#14151A">Spending is separate from seeing.</strong> A department administrator can watch every site in the organisation but can only commit budget for their own department. Scope and authority are granted independently.</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isJourneys }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:14px">
+<sc-for list="{{ journeys }}" as="j" hint-placeholder-count="5">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px">
+<div>
+<div style="font:600 17px Archivo,sans-serif">{{ j.title }}</div>
+<div style="margin-top:5px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;max-width:640px;text-wrap:pretty">{{ j.note }}</div>
+</div>
+<div style="display:flex;align-items:center;gap:8px;flex:none">
+<span style="font:500 10px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#8C909E">{{ j.actor }}</span>
+<span style="padding:4px 8px;border-radius:6px;background:{{ j.bg }};color:{{ j.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em">{{ j.phase }}</span>
+</div>
+</div>
+<div style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+<sc-for list="{{ j.steps }}" as="s" hint-placeholder-count="5">
+<div style="background:#FBFAF8;border:1px solid #EFEDE8;border-radius:11px;padding:13px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+<span style="font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#174C4F">{{ s.n }}</span>
+<span style="font:500 9.5px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#B0B2BA">{{ s.surface }}</span>
+</div>
+<div style="margin-top:9px;font:600 13.5px/1.3 Archivo,sans-serif">{{ s.name }}</div>
+<div style="margin-top:6px;font:400 12px/1.45 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">{{ s.note }}</div>
+</div>
+</sc-for>
+</div>
+<div style="margin-top:14px;padding-top:13px;border-top:1px solid #EFEDE8;font:400 12.5px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty"><strong style="color:#14151A">Where it breaks.</strong> {{ j.risk }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isComponents }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:16px">
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Colour</div>
+<div style="margin-top:4px;font:400 13px Archivo,sans-serif;color:#8C909E">Two neutrals, one brand teal, lime as accent only. Semantic colour never carries meaning alone — it always sits beside a word.</div>
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px">
+<div><div style="height:58px;border-radius:9px;background:#0E2E30"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">teal-900</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#0E2E30</div></div>
+<div><div style="height:58px;border-radius:9px;background:#0A2527"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">teal-800</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#0A2527</div></div>
+<div><div style="height:58px;border-radius:9px;background:#174C4F"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">teal-600</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#174C4F</div></div>
+<div><div style="height:58px;border-radius:9px;background:#E7F0EE;border:1px solid #E4E2DD"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">teal-tint</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#E7F0EE</div></div>
+<div><div style="height:58px;border-radius:9px;background:#E3E52C"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">lime</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#E3E52C</div></div>
+<div><div style="height:58px;border-radius:9px;background:#0E8F6E"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">green</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#0E8F6E</div></div>
+<div><div style="height:58px;border-radius:9px;background:#E8A93B"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">amber</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#E8A93B</div></div>
+<div><div style="height:58px;border-radius:9px;background:#C13B2E"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">red</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#C13B2E</div></div>
+<div><div style="height:58px;border-radius:9px;background:#14151A"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">ink</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#14151A</div></div>
+<div><div style="height:58px;border-radius:9px;background:#6B6E7A"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">ink-muted</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#6B6E7A</div></div>
+<div><div style="height:58px;border-radius:9px;background:#8C909E"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">ink-subtle</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#8C909E</div></div>
+<div><div style="height:58px;border-radius:9px;background:#F6F5F2;border:1px solid #E4E2DD"></div><div style="margin-top:7px;font:600 11.5px Archivo,sans-serif">canvas</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#8C909E">#F6F5F2</div></div>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Type</div>
+<div style="margin-top:4px;font:400 13px Archivo,sans-serif;color:#8C909E">Archivo for language, JetBrains Mono for anything a person would read as a measurement. Never mono for sentences; never Archivo for a tariff.</div>
+<div style="margin-top:18px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Display / 39 · 600 · −.028em</span><span style="font:600 39px/1.07 Archivo,sans-serif;letter-spacing:-.028em">Made legible</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Title / 28 · 600 · −.022em</span><span style="font:600 28px/1.1 Archivo,sans-serif;letter-spacing:-.022em">Charging portfolio</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Card title / 16 · 600</span><span style="font:600 16px Archivo,sans-serif">REAP Charge · Grand Anse</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Body / 14.5 · 400 · 1.5</span><span style="font:400 14.5px/1.5 Archivo,sans-serif;color:#6B6E7A">Used to match connectors and estimate charging time.</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Metric / 40 · mono 600</span><span style="font:600 40px/1 'JetBrains Mono',monospace">184.50</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Data / 13.5 · mono 600</span><span style="font:600 13.5px 'JetBrains Mono',monospace">GND-GA-01 · 38.4 kWh · 1.85 EC$/kWh</span></div>
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:16px"><span style="width:190px;flex:none;font:500 11px 'JetBrains Mono',monospace;color:#8C909E">Eyebrow / 10.5 · mono · .13em</span><span style="font:500 10.5px 'JetBrains Mono',monospace;letter-spacing:.13em;color:#8C909E">NEAREST AVAILABLE</span></div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px">
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Actions</div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:9px">
+<button style="height:52px;border:0;border-radius:12px;background:#174C4F;color:#fff;font:600 15.5px Archivo,sans-serif;cursor:pointer">Primary on light</button>
+<div style="background:#0E2E30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px">
+<button style="height:52px;border:0;border-radius:12px;background:#E3E52C;color:#174C4F;font:600 15.5px Archivo,sans-serif;cursor:pointer">Primary on dark</button>
+<button style="height:52px;border:1px solid #2A6467;border-radius:12px;background:transparent;color:#F6F5F2;font:600 15.5px Archivo,sans-serif;cursor:pointer">Outline on dark</button>
+</div>
+<button style="height:52px;border:1px solid #E4E2DD;border-radius:12px;background:#fff;font:600 15.5px Archivo,sans-serif;cursor:pointer">Secondary</button>
+<button style="height:48px;border:1.5px dashed #C9C6BE;border-radius:12px;background:transparent;color:#174C4F;font:600 15px Archivo,sans-serif;cursor:pointer">+ Add something</button>
+<button style="height:46px;border:0;background:transparent;font:600 14.5px Archivo,sans-serif;color:#C13B2E;cursor:pointer">Destructive text</button>
+</div>
+<div style="margin-top:13px;font:400 12.5px/1.5 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">One primary action per screen. 44 px minimum hit height everywhere, 52–58 px for the committing action.</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Status &amp; selection</div>
+<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:7px">
+<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#E6F4F0;border-radius:7px"><span style="width:7px;height:7px;border-radius:4px;background:#0E8F6E"></span><span style="font:600 10px 'JetBrains Mono',monospace;color:#0A6E55">2 FREE</span></span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#E7F0EE;border-radius:7px"><span style="width:7px;height:7px;border-radius:4px;background:#174C4F;animation:tpulse 1.6s infinite"></span><span style="font:600 10px 'JetBrains Mono',monospace;color:#174C4F">IN USE</span></span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#FCF3E2;border-radius:7px"><span style="width:7px;height:7px;border-radius:4px;background:#B4801C"></span><span style="font:600 10px 'JetBrains Mono',monospace;color:#7A5510">PAUSED</span></span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#FBEDEA;border-radius:7px"><span style="width:7px;height:7px;border-radius:4px;background:#C13B2E"></span><span style="font:600 10px 'JetBrains Mono',monospace;color:#9A2D22">FAULTED</span></span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;background:#F2F0EB;border-radius:7px"><span style="width:7px;height:7px;border-radius:4px;background:#8C909E"></span><span style="font:600 10px 'JetBrains Mono',monospace;color:#54576A">OFFLINE</span></span>
+</div>
+<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:7px">
+<span style="padding:8px 12px;background:#0E2E30;color:#fff;border-radius:20px;font:600 12.5px Archivo,sans-serif">Available</span>
+<span style="padding:8px 12px;background:#fff;border:1px solid #E4E2DD;border-radius:20px;font:600 12.5px Archivo,sans-serif">DC fast</span>
+<span style="padding:8px 12px;background:#fff;border:1px solid #E4E2DD;border-radius:20px;font:600 12.5px Archivo,sans-serif">CCS2</span>
+</div>
+<div style="margin-top:16px;display:flex;gap:8px">
+<div style="flex:1;padding:14px 10px;border:1.5px solid #174C4F;background:#E7F0EE;border-radius:12px;font:600 14px Archivo,sans-serif;color:#174C4F;text-align:center">Selected</div>
+<div style="flex:1;padding:14px 10px;border:1px solid #E4E2DD;background:#fff;border-radius:12px;font:600 14px Archivo,sans-serif;color:#6B6E7A;text-align:center">Unselected</div>
+</div>
+<div style="margin-top:16px;display:flex;align-items:center;gap:12px">
+<button onClick="{{ toggleDemo }}" style="width:50px;height:30px;flex:none;border:0;border-radius:15px;background:{{ demoTrack }};cursor:pointer;padding:3px;display:flex;justify-content:{{ demoJustify }}"><span style="width:24px;height:24px;border-radius:12px;background:#fff;display:block;box-shadow:0 1px 3px rgba(20,21,26,.25)"></span></button>
+<span style="font:400 13px Archivo,sans-serif;color:#6B6E7A">Toggle — {{ demoLabel }}</span>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Data display</div>
+<div style="margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+<div style="background:#F6F5F2;border:1px solid #E4E2DD;border-radius:12px;padding:13px"><div style="font:600 19px/1 'JetBrains Mono',monospace">142</div><div style="margin-top:6px;font:400 11px Archivo,sans-serif;color:#8C909E">kWh</div></div>
+<div style="background:#F6F5F2;border:1px solid #E4E2DD;border-radius:12px;padding:13px"><div style="font:600 19px/1 'JetBrains Mono',monospace">263.00</div><div style="margin-top:6px;font:400 11px Archivo,sans-serif;color:#8C909E">EC$ spend</div></div>
+<div style="background:#F6F5F2;border:1px solid #E4E2DD;border-radius:12px;padding:13px"><div style="font:600 19px/1 'JetBrains Mono',monospace">6</div><div style="margin-top:6px;font:400 11px Archivo,sans-serif;color:#8C909E">Sessions</div></div>
+</div>
+<div style="margin-top:14px;border:1px solid #E4E2DD;border-radius:13px;overflow:hidden">
+<div style="display:flex;justify-content:space-between;padding:13px 15px;border-bottom:1px solid #EFEDE8"><span style="font:500 14px Archivo,sans-serif;color:#6B6E7A">Energy</span><span style="font:600 14px 'JetBrains Mono',monospace">38.4 kWh</span></div>
+<div style="display:flex;justify-content:space-between;padding:13px 15px;border-bottom:1px solid #EFEDE8"><span style="font:500 14px Archivo,sans-serif;color:#6B6E7A">Tariff</span><span style="font:600 14px 'JetBrains Mono',monospace">1.85 / kWh</span></div>
+<div style="display:flex;justify-content:space-between;padding:15px;background:#FBFAF8"><span style="font:600 15px Archivo,sans-serif">Total · EC$</span><span style="font:600 19px 'JetBrains Mono',monospace">71.04</span></div>
+</div>
+<div style="margin-top:14px;background:#0E2E30;border-radius:13px;padding:16px">
+<div style="display:flex;align-items:flex-start;justify-content:space-between">
+<div><div style="font:600 15px Archivo,sans-serif;color:#F6F5F2">Kona Electric</div><div style="margin-top:4px;font:500 10.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#6B6E7A">G 4182 · 64 kWh</div></div>
+<div style="font:600 26px/1 'JetBrains Mono',monospace;color:#F6F5F2">62<span style="font-size:13px;color:#8C909E">%</span></div>
+</div>
+<div style="margin-top:13px;height:6px;background:#1C4E50;border-radius:3px;overflow:hidden"><div style="width:62%;height:6px;background:#E3E52C"></div></div>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">Messages</div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:9px">
+<div style="display:flex;align-items:flex-start;gap:11px;padding:13px 15px;background:#FCF3E2;border:1px solid #EBD9B4;border-radius:13px">
+<span style="width:8px;height:8px;border-radius:5px;background:#B4801C;margin-top:5px;flex:none"></span>
+<div><div style="font:600 13.5px Archivo,sans-serif;color:#7A5510">Degraded — cached data</div><div style="margin-top:3px;font:400 12.5px/1.45 Archivo,sans-serif;color:#9A7526">Say when the data is from, and what still works.</div></div>
+</div>
+<div style="padding:13px 15px;background:#FBEDEA;border:1px solid #F0CFC8;border-radius:13px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:5px;background:#C13B2E"></span><span style="font:600 10.5px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#9A2D22">BLOCKED</span></div>
+<div style="margin-top:7px;font:400 13px/1.45 Archivo,sans-serif;color:#8A3C31">Name the cause, the time it was noticed, and the next action.</div>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:13px 15px;background:#E6F4F0;border-radius:13px"><span style="width:8px;height:8px;border-radius:5px;background:#0E8F6E;flex:none"></span><span style="font:500 13.5px Archivo,sans-serif;color:#0A6E55">Confirmed, with the resulting value.</span></div>
+<div style="padding:13px 15px;background:#F6F5F2;border:1px dashed #C9C6BE;border-radius:13px;font:400 12.5px/1.5 Archivo,sans-serif;color:#8C909E">Not built yet — labelled with its release phase rather than hidden.</div>
+</div>
+<div style="margin-top:14px;font:400 12.5px/1.55 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">No message says only that something went wrong. Every one carries a cause, a consequence for money or energy, and a way forward.</div>
+</div>
+
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPhasing }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+<sc-for list="{{ phases }}" as="p" hint-placeholder-count="3">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:20px;display:flex;flex-direction:column;gap:14px">
+<div>
+<span style="padding:5px 9px;border-radius:6px;background:{{ p.bg }};color:{{ p.fg }};font:600 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em">{{ p.label }}</span>
+<div style="margin-top:12px;font:600 19px Archivo,sans-serif">{{ p.title }}</div>
+<div style="margin-top:7px;font:400 13px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ p.note }}</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{ p.items }}" as="i" hint-placeholder-count="6">
+<div style="display:flex;align-items:flex-start;gap:9px"><span style="width:5px;height:5px;border-radius:3px;background:#B0B2BA;margin-top:7px;flex:none"></span><span style="font:400 13px/1.45 Archivo,sans-serif;color:#14151A">{{ i }}</span></div>
+</sc-for>
+</div>
+<div style="margin-top:auto;padding-top:13px;border-top:1px solid #EFEDE8;font:500 11px/1.5 'JetBrains Mono',monospace;letter-spacing:.05em;color:#8C909E">{{ p.gate }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAlign }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:16px">
+
+<div style="background:#0E2E30;border-radius:14px;padding:22px">
+<div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:14px">
+<div>
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">MEASURED AGAINST</div>
+<div style="margin-top:10px;font:600 20px Archivo,sans-serif;color:#F6F5F2">Caribbean Energy Platform — Business Case v2.0</div>
+<div style="margin-top:7px;font:400 13px/1.55 Archivo,sans-serif;color:#8C909E;max-width:660px;text-wrap:pretty">The case defines five platform layers, a module specification, and three MVP levels. The prototypes cover the driver and operator layers and now the intelligence layer, all at Level 1 — a functional prototype on simulated data. Everything below is read against that standard.</div>
+</div>
+<div style="display:flex;gap:9px;flex:none">
+<div style="padding:13px 16px;background:#10393B;border:1px solid #1C4E50;border-radius:11px"><div style="font:600 22px/1 'JetBrains Mono',monospace;color:#E3E52C">3 / 5</div><div style="margin-top:6px;font:400 11px Archivo,sans-serif;color:#8C909E">layers designed</div></div>
+<div style="padding:13px 16px;background:#10393B;border:1px solid #1C4E50;border-radius:11px"><div style="font:600 22px/1 'JetBrains Mono',monospace;color:#F6F5F2">L1</div><div style="margin-top:6px;font:400 11px Archivo,sans-serif;color:#8C909E">of L1 → L3</div></div>
+</div>
+</div>
+</div>
+
+<div>
+<div style="font:500 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E;margin-bottom:11px">THE FIVE LAYERS · SECTION 3.3</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ layers }}" as="l" hint-placeholder-count="5">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px">
+<div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:14px">
+<div style="flex:1;min-width:260px">
+<div style="display:flex;align-items:center;gap:10px">
+<span style="width:26px;height:26px;flex:none;border-radius:8px;background:#F2F0EB;display:flex;align-items:center;justify-content:center;font:600 11px 'JetBrains Mono',monospace;color:#54576A">{{ l.n }}</span>
+<div style="font:600 16px Archivo,sans-serif">{{ l.name }}</div>
+<span style="padding:4px 8px;border-radius:6px;background:{{ l.bg }};color:{{ l.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em">{{ l.status }}</span>
+</div>
+<div style="margin-top:9px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ l.summary }}</div>
+</div>
+</div>
+<div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+<div style="background:#FBFAF8;border:1px solid #EFEDE8;border-radius:11px;padding:14px">
+<div style="font:500 9.5px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#0A6E55">DESIGNED</div>
+<div style="margin-top:9px;display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{ l.have }}" as="h" hint-placeholder-count="3">
+<div style="display:flex;align-items:flex-start;gap:8px"><span style="width:5px;height:5px;border-radius:3px;background:#0E8F6E;margin-top:7px;flex:none"></span><span style="font:400 12.5px/1.45 Archivo,sans-serif">{{ h }}</span></div>
+</sc-for>
+</div>
+</div>
+<div style="background:#FBFAF8;border:1px solid #EFEDE8;border-radius:11px;padding:14px">
+<div style="font:500 9.5px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#9A2D22">GAP</div>
+<div style="margin-top:9px;display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{ l.gap }}" as="x" hint-placeholder-count="3">
+<div style="display:flex;align-items:flex-start;gap:8px"><span style="width:5px;height:5px;border-radius:3px;background:#C13B2E;margin-top:7px;flex:none"></span><span style="font:400 12.5px/1.45 Archivo,sans-serif;color:#6B6E7A">{{ x }}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px 18px 8px;overflow-x:auto">
+<div style="font:600 16px Archivo,sans-serif">Driver application against the module spec · Section 6.2.2</div>
+<div style="margin-top:4px;font:400 13px Archivo,sans-serif;color:#8C909E">The case names the driver features required at MVP, and what it defers to Phase 2.</div>
+<table style="margin-top:16px;width:100%;border-collapse:collapse;min-width:700px">
+<thead><tr>
+<th style="text-align:left;padding:10px 14px 10px 0;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">REQUIREMENT</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">CASE</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">PROTOTYPE</th>
+<th style="text-align:left;padding:10px 0 10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">WHERE</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ moduleRows }}" as="m" hint-placeholder-count="12">
+<tr>
+<td style="padding:12px 14px 12px 0;border-bottom:1px solid #F5F3EE;font:500 13.5px Archivo,sans-serif">{{ m.req }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;white-space:nowrap"><span style="padding:4px 8px;border-radius:6px;background:{{ m.caseBg }};color:{{ m.caseFg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em">{{ m.phase }}</span></td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:500 12.5px 'JetBrains Mono',monospace;color:{{ m.stColor }};white-space:nowrap">{{ m.state }}</td>
+<td style="padding:12px 0 12px 14px;border-bottom:1px solid #F5F3EE;font:400 12.5px Archivo,sans-serif;color:#8C909E">{{ m.where }}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
+<sc-for list="{{ levels }}" as="v" hint-placeholder-count="3">
+<div style="background:#fff;border:{{ v.border }};border-radius:13px;padding:18px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+<div style="font:600 15px Archivo,sans-serif">{{ v.name }}</div>
+<span style="padding:4px 8px;border-radius:6px;background:{{ v.bg }};color:{{ v.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.1em;flex:none">{{ v.state }}</span>
+</div>
+<div style="margin-top:9px;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ v.note }}</div>
+<div style="margin-top:12px;padding-top:11px;border-top:1px solid #EFEDE8;font:500 10.5px/1.5 'JetBrains Mono',monospace;letter-spacing:.05em;color:#8C909E">{{ v.gate }}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px dashed #B9B6AE;border-radius:13px;padding:20px">
+<div style="font:600 16px Archivo,sans-serif">What to design next, in order</div>
+<div style="margin-top:6px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A;max-width:760px;text-wrap:pretty">The case argues the durable margin sits in layers three to five, and that shipping only the driver app and operator console is the trap that commoditised the category elsewhere. The design work should run one step ahead of that argument.</div>
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+<sc-for list="{{ nextUp }}" as="n" hint-placeholder-count="4">
+<div style="background:#FBFAF8;border:1px solid #EFEDE8;border-radius:11px;padding:14px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#174C4F">{{ n.n }}</span><span style="font:500 9.5px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#B0B2BA">{{ n.layer }}</span></div>
+<div style="margin-top:9px;font:600 13.5px/1.3 Archivo,sans-serif">{{ n.name }}</div>
+<div style="margin-top:6px;font:400 12px/1.45 Archivo,sans-serif;color:#8C909E;text-wrap:pretty">{{ n.note }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+</div>
+</sc-if>
+
+<sc-if value="{{ isAudit }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:20px">
+
+<div style="background:#0E2E30;border-radius:14px;padding:22px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">V1 &rarr; V1.5</div>
+<div style="margin-top:10px;font:600 21px Archivo,sans-serif;color:#F6F5F2">What the audit found</div>
+<div style="margin-top:8px;font:400 14px/1.6 Archivo,sans-serif;color:#A9AEB8;max-width:760px;text-wrap:pretty">Every Driver screen and every Operations view was read against the V1.5 brief. The identity, navigation shape, colour, type and card patterns stay as they are. The gaps are structural rather than visual: navigation has no history, telemetry and session data are assembled per screen instead of from one model, and country values are written into the interface rather than configured.</div>
+<div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+<sc-for list="{{ auditStats }}" as="a" hint-placeholder-count="4">
+<div style="padding:13px 15px;background:#10393B;border:1px solid #1C4E50;border-radius:11px">
+<div style="font:600 22px/1 'JetBrains Mono',monospace;color:#E3E52C">{{ a.n }}</div>
+<div style="margin-top:7px;font:400 12px/1.4 Archivo,sans-serif;color:#A9AEB8">{{ a.label }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start">
+<sc-for list="{{ auditCols }}" as="col" hint-placeholder-count="3">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;overflow:hidden">
+<div style="padding:15px 17px;border-bottom:1px solid #EFEDE8;background:{{ col.bg }}">
+<div style="font:600 10px 'JetBrains Mono',monospace;letter-spacing:.12em;color:{{ col.fg }}">{{ col.tag }}</div>
+<div style="margin-top:7px;font:400 12.5px/1.45 Archivo,sans-serif;color:#54576A;text-wrap:pretty">{{ col.note }}</div>
+</div>
+<sc-for list="{{ col.items }}" as="i" hint-placeholder-count="6">
+<div style="padding:13px 17px;border-bottom:1px solid #F5F3EE">
+<div style="font:600 13.5px Archivo,sans-serif">{{ i.name }}</div>
+<div style="margin-top:4px;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ i.why }}</div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;overflow:hidden">
+<div style="padding:16px 18px;border-bottom:1px solid #EFEDE8">
+<div style="font:600 16px Archivo,sans-serif">Change log — what shipped in this pass</div>
+<div style="margin-top:5px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A">Every entry is a change to an existing screen or an addition beside one. No screen was replaced.</div>
+</div>
+<sc-for list="{{ changeLog }}" as="c" hint-placeholder-count="8">
+<div style="display:flex;gap:14px;align-items:flex-start;padding:13px 18px;border-bottom:1px solid #F5F3EE">
+<span style="flex:none;width:92px;padding:4px 8px;border-radius:6px;background:{{ c.bg }};color:{{ c.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.08em;text-align:center">{{ c.where }}</span>
+<div>
+<div style="font:600 13.5px Archivo,sans-serif">{{ c.what }}</div>
+<div style="margin-top:3px;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ c.why }}</div>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px dashed #B9B6AE;border-radius:13px;padding:18px">
+<div style="font:600 15px Archivo,sans-serif">Removed: nothing</div>
+<div style="margin-top:7px;font:400 13.5px/1.6 Archivo,sans-serif;color:#6B6E7A;max-width:820px;text-wrap:pretty">No screen, component or journey is being deleted. Two things are being renamed for consistency — &ldquo;Charging schedule&rdquo; keeps its name in Fleet but its statuses move onto the shared status language, and the driver&rsquo;s &ldquo;My EV&rdquo; screen keeps its name while its freshness states adopt the same four words used in Fleet. Everything else stays where a returning user last left it.</div>
+</div>
+
+</div>
+</sc-if>
+
+<sc-if value="{{ isData }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:20px">
+
+<div>
+<div style="font:500 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E;margin-bottom:5px">ENTITY MODEL</div>
+<div style="font:400 13.5px/1.6 Archivo,sans-serif;color:#6B6E7A;max-width:820px;text-wrap:pretty">Every screen in both surfaces reads from these objects. Organisation is the tenant boundary: nothing crosses it except a Tropos admin elevation, which is logged.</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">
+<sc-for list="{{ entities }}" as="e" hint-placeholder-count="8">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:17px">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">
+<div style="font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.04em;color:#174C4F">{{ e.name }}</div>
+<span style="padding:4px 8px;border-radius:6px;background:{{ e.clsBg }};color:{{ e.clsFg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.08em;flex:none">{{ e.cls }}</span>
+</div>
+<div style="margin-top:9px;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ e.purpose }}</div>
+<div style="margin-top:12px;padding-top:11px;border-top:1px solid #EFEDE8;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:#54576A;word-break:break-word;white-space:pre-line">{{ e.fields }}</div>
+<div style="margin-top:10px;font:400 12px/1.5 Archivo,sans-serif;color:#8C909E;text-wrap:pretty"><strong style="color:#54576A;font-weight:600">Links</strong> {{ e.links }}</div>
+<div style="margin-top:6px;font:400 12px/1.5 Archivo,sans-serif;color:#8C909E;text-wrap:pretty"><strong style="color:#54576A;font-weight:600">Retention</strong> {{ e.retention }}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px">
+<div style="font:600 16px Archivo,sans-serif">Rules the model enforces</div>
+<div style="margin-top:13px;display:flex;flex-direction:column;gap:11px">
+<sc-for list="{{ dataRules }}" as="r" hint-placeholder-count="6">
+<div style="display:flex;gap:12px;align-items:flex-start">
+<span style="width:24px;height:24px;flex:none;border-radius:7px;background:#E7F0EE;display:flex;align-items:center;justify-content:center;font:600 10px 'JetBrains Mono',monospace;color:#174C4F">{{ r.n }}</span>
+<div>
+<div style="font:600 13.5px Archivo,sans-serif">{{ r.title }}</div>
+<div style="margin-top:3px;font:400 12.5px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ r.note }}</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">
+<div style="background:#0E2E30;border-radius:13px;padding:19px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">COUNTRY_CONFIG &middot; GD</div>
+<div style="margin-top:10px;font:600 19px Archivo,sans-serif;color:#F6F5F2">Grenada is a row, not a constant</div>
+<div style="margin-top:8px;font:400 13px/1.55 Archivo,sans-serif;color:#A9AEB8;text-wrap:pretty">The launch market is the first record in a table the platform reads at runtime. Saint Lucia is a second row, not a second build. Drivers never see a country selector unless their organisation operates in more than one.</div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{ countryRows }}" as="c" hint-placeholder-count="8">
+<div style="display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #1C4E50">
+<span style="font:400 11.5px 'JetBrains Mono',monospace;color:#8C909E">{{ c.k }}</span>
+<span style="font:500 12.5px Archivo,sans-serif;color:#F6F5F2;text-align:right">{{ c.v }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:19px">
+<div style="font:600 16px Archivo,sans-serif">Caribbean addressing</div>
+<div style="margin-top:8px;font:400 13px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">A street number and a postcode are optional in Grenada; a parish and a landmark are not. Coordinates remain the authoritative location for every site — the written address is for humans.</div>
+<div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{ addressRows }}" as="a" hint-placeholder-count="7">
+<div style="display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding-bottom:8px;border-bottom:1px solid #F5F3EE">
+<span style="font:400 11.5px 'JetBrains Mono',monospace;color:#174C4F">{{ a.k }}</span>
+<span style="font:400 12.5px Archivo,sans-serif;color:#6B6E7A;text-align:right">{{ a.v }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px 18px 8px;overflow-x:auto">
+<div style="font:600 16px Archivo,sans-serif">What each screen actually asks the backend for</div>
+<div style="margin-top:6px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A">Refresh, empty and error behaviour are part of the contract, not an afterthought.</div>
+<table style="margin-top:16px;width:100%;border-collapse:collapse;min-width:900px">
+<thead><tr>
+<th style="text-align:left;padding:10px 14px 10px 0;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">SCREEN</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">OBJECTS</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">REFRESH</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">WHEN IT FAILS</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ contracts }}" as="c" hint-placeholder-count="8">
+<tr>
+<td style="padding:12px 14px 12px 0;border-bottom:1px solid #F5F3EE;font:500 13px Archivo,sans-serif;white-space:nowrap">{{ c.screen }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:400 11.5px/1.6 'JetBrains Mono',monospace;color:#54576A">{{ c.objects }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:400 12.5px Archivo,sans-serif;color:#6B6E7A;white-space:nowrap">{{ c.refresh }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A">{{ c.fail }}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+
+</div>
+</sc-if>
+
+<sc-if value="{{ isNav }}" hint-placeholder-val="{{ false }}">
+<div style="width:100%;max-width:1180px;display:flex;flex-direction:column;gap:20px">
+
+<div style="background:#0E2E30;border-radius:14px;padding:22px">
+<div style="font:500 10px/1 'JetBrains Mono',monospace;letter-spacing:.14em;color:#8C909E">NAVIGATION QA</div>
+<div style="margin-top:10px;font:600 21px Archivo,sans-serif;color:#F6F5F2">No screen without an exit</div>
+<div style="margin-top:8px;font:400 14px/1.6 Archivo,sans-serif;color:#A9AEB8;max-width:760px;text-wrap:pretty">The Driver app currently moves by replacing one screen with another. There is no record of how the user arrived, so Back can only guess. The fix is a history stack shared by both surfaces: every screen push records where it came from and what state it was showing, and Back replays that rather than jumping home.</div>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:18px 18px 8px;overflow-x:auto">
+<div style="font:600 16px Archivo,sans-serif">Dead ends found, and the exit added</div>
+<table style="margin-top:16px;width:100%;border-collapse:collapse;min-width:860px">
+<thead><tr>
+<th style="text-align:left;padding:10px 14px 10px 0;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">WHERE</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">THE TRAP</th>
+<th style="text-align:left;padding:10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">THE EXIT</th>
+<th style="text-align:center;padding:10px 0 10px 14px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E;border-bottom:1px solid #EFEDE8">STATE</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ deadEnds }}" as="d" hint-placeholder-count="9">
+<tr>
+<td style="padding:12px 14px 12px 0;border-bottom:1px solid #F5F3EE;font:500 13px Archivo,sans-serif">{{ d.where }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A">{{ d.trap }}</td>
+<td style="padding:12px 14px;border-bottom:1px solid #F5F3EE;font:400 12.5px/1.5 Archivo,sans-serif;color:#6B6E7A">{{ d.exit }}</td>
+<td style="padding:12px 0 12px 14px;border-bottom:1px solid #F5F3EE;text-align:center"><span style="padding:4px 9px;border-radius:6px;background:{{ d.bg }};color:{{ d.fg }};font:600 9px 'JetBrains Mono',monospace;letter-spacing:.08em;white-space:nowrap">{{ d.state }}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start">
+<sc-for list="{{ navRules }}" as="r" hint-placeholder-count="6">
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;padding:17px">
+<div style="font:600 15px Archivo,sans-serif">{{ r.title }}</div>
+<div style="margin-top:8px;font:400 13px/1.55 Archivo,sans-serif;color:#6B6E7A;text-wrap:pretty">{{ r.note }}</div>
+<div style="margin-top:12px;padding:11px 13px;background:#F6F5F2;border-radius:9px;font:400 11.5px/1.65 'JetBrains Mono',monospace;color:#174C4F">{{ r.example }}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background:#fff;border:1px solid #D8D5CF;border-radius:13px;overflow:hidden">
+<div style="padding:16px 18px;border-bottom:1px solid #EFEDE8">
+<div style="font:600 16px Archivo,sans-serif">Flow map by role</div>
+<div style="margin-top:5px;font:400 13px/1.5 Archivo,sans-serif;color:#6B6E7A">Parent, primary action and back destination for every screen that can be reached more than one way.</div>
+</div>
+<sc-for list="{{ flowRoles }}" as="f" hint-placeholder-count="5">
+<div style="padding:15px 18px;border-bottom:1px solid #F5F3EE">
+<div style="font:600 10px 'JetBrains Mono',monospace;letter-spacing:.12em;color:#174C4F">{{ f.role }}</div>
+<div style="margin-top:10px;display:flex;flex-direction:column;gap:9px">
+<sc-for list="{{ f.rows }}" as="r" hint-placeholder-count="4">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 16px;padding:10px 12px;background:#FBFAF8;border-radius:9px">
+<div><span style="font:400 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E">SCREEN</span><div style="margin-top:3px;font:600 13px Archivo,sans-serif">{{ r.screen }}</div></div>
+<div><span style="font:400 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E">ENTERED FROM</span><div style="margin-top:3px;font:400 12.5px Archivo,sans-serif;color:#6B6E7A">{{ r.from }}</div></div>
+<div><span style="font:400 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E">PRIMARY ACTION</span><div style="margin-top:3px;font:400 12.5px Archivo,sans-serif;color:#6B6E7A">{{ r.action }}</div></div>
+<div><span style="font:400 9.5px 'JetBrains Mono',monospace;letter-spacing:.1em;color:#8C909E">BACK / CANCEL</span><div style="margin-top:3px;font:400 12.5px Archivo,sans-serif;color:#6B6E7A">{{ r.back }}</div></div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+
+</div>
+</sc-if>
+
+<div style="width:100%;max-width:1180px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;background:#fff;border:1px solid #D8D5CF;border-radius:13px">
+<div style="font:400 13px/1.6 Archivo,sans-serif;color:#54576A;max-width:640px;text-wrap:pretty">Companion files: <a href="Tropos Driver.dc.html">Tropos Driver</a> — the mobile prototype with its five operational scenarios. <a href="Tropos Operations.dc.html">Tropos Operations</a> — the console across eight roles and four tenants.</div>
+<div style="display:flex;flex-direction:column;gap:9px;align-items:flex-end">
+<span style="font:500 9px 'JetBrains Mono',monospace;letter-spacing:.16em;color:#B0B2BA">OPERATED BY</span>
+<img src="assets/reap-wordmark.png" alt="Renewable Energy Asset Performance Ltd." style="width:170px;height:auto;display:block">
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;view&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;sitemap&quot;,&quot;roles&quot;,&quot;journeys&quot;,&quot;components&quot;,&quot;phasing&quot;,&quot;align&quot;,&quot;audit&quot;,&quot;data&quot;,&quot;nav&quot;],&quot;default&quot;:&quot;sitemap&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = { view: 'sitemap', demo: true };
+
+  componentDidMount() {
+    const v = (this.props || {}).view;
+    if (v && v !== this.state.view) this.setState({ view: v });
+  }
+
+  seg(k) {
+    const active = this.state.view === k;
+    return {
+      b: active ? '#101116' : '#D8D5CF',
+      g: active ? '#101116' : '#fff',
+      c: active ? '#fff' : '#54576A',
+    };
+  }
+
+  phase(p) {
+    if (p === 'POST-MVP') return { bg: '#F2EFE3', fg: '#7A5510' };
+    if (p === 'FUTURE') return { bg: '#EDECF5', fg: '#4B4E8C' };
+    return { bg: '#E7F0EE', fg: '#174C4F' };
+  }
+
+  group(title, note, items) {
+    return {
+      title, note,
+      items: items.map(([name, p]) => {
+        const c = this.phase(p);
+        return { name, phase: p, bg: c.bg, fg: c.fg };
+      }),
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const t = this.seg('sitemap'), r = this.seg('roles'), j = this.seg('journeys'),
+      c = this.seg('components'), p = this.seg('phasing');
+    const g = (a, b, items) => this.group(a, b, items);
+
+    const journeys = [
+      {
+        title: 'Visitor charges without an account',
+        actor: 'VISITOR', phase: 'MVP',
+        note: 'A tourist with a rental EV and an international card. No app install, no account, no local payment method.',
+        risk: 'The pre-authorisation hold is the most common failure — foreign cards decline holds more often than payments. The declined sheet has to keep the connector reserved while an alternative is chosen.',
+        steps: [
+          { n: 'STEP 1', surface: 'DRIVER', name: 'Scan the charger QR', note: 'Opens the web app; no install step.' },
+          { n: 'STEP 2', surface: 'DRIVER', name: 'Continue as visitor', note: 'Email only, for the receipt.' },
+          { n: 'STEP 3', surface: 'DRIVER', name: 'See tariff and hold', note: 'EC$ and USD shown together.' },
+          { n: 'STEP 4', surface: 'DRIVER', name: 'Charge and monitor', note: 'Session runs in the browser tab.' },
+          { n: 'STEP 5', surface: 'DRIVER', name: 'Receipt emailed', note: 'Hold released, final amount settled.' },
+        ],
+      },
+      {
+        title: 'Resident tops up and charges',
+        actor: 'DRIVER', phase: 'MVP',
+        note: 'The repeat case the network is built for: prepaid balance, saved vehicle, a site they already trust.',
+        risk: 'Balance running out mid-session. Auto top-up covers it; if the card also fails, the session must continue and settle as a debt rather than cutting power.',
+        steps: [
+          { n: 'STEP 1', surface: 'DRIVER', name: 'Home shows balance', note: 'Auto top-up threshold visible.' },
+          { n: 'STEP 2', surface: 'DRIVER', name: 'Top up EC$100', note: 'Fee shown before confirming.' },
+          { n: 'STEP 3', surface: 'DRIVER', name: 'Pick the nearest free bay', note: 'Availability from OCPP state.' },
+          { n: 'STEP 4', surface: 'DRIVER', name: 'Start by QR', note: 'Charge deducted from balance.' },
+          { n: 'STEP 5', surface: 'DRIVER', name: 'Receipt in History', note: 'Tagged to the active vehicle.' },
+        ],
+      },
+      {
+        title: 'Depot charges overnight within its load limit',
+        actor: 'FLEET MANAGER', phase: 'MVP',
+        note: 'Six vehicles, four bays, a site supply that cannot take them all at once, and departure deadlines in the morning.',
+        risk: 'A vehicle that is plugged in but not charging. The schedule must show why — deferred by plan, waiting on load, or a genuine fault — because the driver blames the depot, not the algorithm.',
+        steps: [
+          { n: 'STEP 1', surface: 'OPS', name: 'Set departure and minimum SOC', note: 'Per vehicle, per weekday.' },
+          { n: 'STEP 2', surface: 'OPS', name: 'Scheduler builds the plan', note: 'Respects the site load limit.' },
+          { n: 'STEP 3', surface: 'OPS', name: 'Override one vehicle', note: 'Manual priority, logged.' },
+          { n: 'STEP 4', surface: 'DRIVER', name: 'Driver checks the vehicle', note: 'One screen: can I drive it now.' },
+          { n: 'STEP 5', surface: 'OPS', name: 'Morning cost by vehicle', note: 'Energy and EC$ per kilometre.' },
+        ],
+      },
+      {
+        title: 'A charger faults and is recovered',
+        actor: 'OPERATOR + DRIVER', phase: 'MVP',
+        note: 'The journey that decides whether the network is trusted. It crosses both surfaces and has to stay consistent across them.',
+        risk: 'Silence. If the driver learns about the fault by standing in front of it, nothing else in the product compensates. The fault must reach the app before the driver reaches the site.',
+        steps: [
+          { n: 'STEP 1', surface: 'PLATFORM', name: 'Charge point reports a fault', note: 'OCPP status notification.' },
+          { n: 'STEP 2', surface: 'DRIVER', name: 'App shows it as offline', note: 'With the nearest alternative.' },
+          { n: 'STEP 3', surface: 'OPS', name: 'Operator attempts a remote reset', note: 'Confirmed, with the result.' },
+          { n: 'STEP 4', surface: 'OPS', name: 'Dispatch if the reset fails', note: 'Site host notified of downtime.' },
+          { n: 'STEP 5', surface: 'DRIVER', name: 'Affected drivers refunded', note: 'Automatic for interrupted sessions.' },
+        ],
+      },
+      {
+        title: 'A ministry reviews its charging spend',
+        actor: 'ORG ADMIN', phase: 'POST-MVP',
+        note: 'Fourteen sites across five parishes, several departments, one contract, quarterly allocations to answer for.',
+        risk: 'Unattributed energy. Any session that cannot be tied to a department lands in a pool nobody owns; the portfolio view has to surface that number, not bury it.',
+        steps: [
+          { n: 'STEP 1', surface: 'OPS', name: 'Portfolio view', note: '14 sites, uptime, energy MTD.' },
+          { n: 'STEP 2', surface: 'OPS', name: 'Budget against actual', note: 'By department, this quarter.' },
+          { n: 'STEP 3', surface: 'OPS', name: 'Drill into one department', note: 'Sessions, vehicles, drivers.' },
+          { n: 'STEP 4', surface: 'OPS', name: 'Adjust scoped access', note: 'Who may see and who may spend.' },
+          { n: 'STEP 5', surface: 'OPS', name: 'Export for the quarter', note: 'CSV and PDF for finance.' },
+        ],
+      },
+    ].map((x) => {
+      const ph = this.phase(x.phase);
+      return Object.assign({}, x, { bg: ph.bg, fg: ph.fg });
+    });
+
+    const phases = [
+      {
+        label: 'MVP', title: 'A network you can charge on and get paid for',
+        note: 'Everything required for a stranger to charge and for an operator to run the estate. Nothing that only becomes valuable at scale.',
+        gate: 'GATE — A VISITOR CAN CHARGE UNAIDED AND A FAULT REACHES THE APP FIRST',
+        items: [
+          'Driver: discovery, QR start, live session, receipt, wallet, history',
+          'Operator: charge point state, remote start/stop/reset, sessions, tariffs, revenue',
+          'Fleet: vehicles, schedule with override, fleet overview',
+          'Organisation: multi-site portfolio and scoped user access',
+          'Platform: tenancy, OCPP, payments and settlement, notifications, audit',
+        ],
+      },
+      {
+        label: 'POST-MVP', title: 'Accountability and convenience',
+        note: 'Work that only pays off once there is real volume and more than one party arguing about a number.',
+        gate: 'GATE — MORE THAN ONE TENANT DISPUTING AN INVOICE',
+        items: [
+          'Departments and budget against actual',
+          'Employer billing and home-charging reimbursement',
+          'Home charger management with off-peak scheduling',
+          'Plug and charge by vehicle identity',
+          'Cost analytics, depot floor view, referral credit',
+        ],
+      },
+      {
+        label: 'FUTURE', title: 'Energy orchestration',
+        note: 'The same shell, the same tenancy, the same audit trail — applied to everything else on the site.',
+        gate: 'GATE — SITES WITH SOLAR OR STORAGE ALREADY ON TROPOS',
+        items: [
+          'Solar forecast and PV surplus charging',
+          'Battery storage dispatch and peak shaving',
+          'Building load and grid export in one view',
+          'Trip planning across the Eastern Caribbean',
+          'Guest access on private and home chargers',
+        ],
+      },
+    ].map((x) => {
+      const ph = this.phase(x.label);
+      return Object.assign({}, x, { bg: ph.bg, fg: ph.fg });
+    });
+
+    const a = this.seg('align');
+    const st = (k) => {
+      if (k === 'DESIGNED') return { bg: '#E6F4F0', fg: '#0A6E55' };
+      if (k === 'PARTIAL') return { bg: '#F2EFE3', fg: '#7A5510' };
+      return { bg: '#FBEDEA', fg: '#9A2D22' };
+    };
+
+    const layers = [
+      {
+        n: '01', name: 'Driver layer', status: 'DESIGNED',
+        summary: 'Consumer app, discovery, payments, loyalty, reservations, history. The case calls this table stakes — necessary, not differentiating.',
+        have: ['Map discovery with availability, charger detail, QR start, live session, receipt', 'Wallet, prepaid top-up, cards, Apple/Google Pay, RFID charge tag', 'VAT-compliant tax invoice, EC$/USD display for visitors', 'kWh-accumulated loyalty tier and referral credit', 'Garage, home charging, notifications, five failure scenarios'],
+        gap: ['Reservations — deferred to Phase 2 in the case, not yet drawn', 'Route planning with state-of-charge projection', 'Multi-driver shared accounts', 'Native iOS and Android shells (PWA is the MVP position)'],
+      },
+      {
+        n: '02', name: 'Operator layer', status: 'PARTIAL',
+        summary: 'Multi-tenant CPMS for station owners: OCPP 1.6 and 2.0.1 device management, dynamic pricing, RFID and host accounts, remote diagnostics.',
+        have: ['Operator overview, charger list with OCPP state, sessions, tariffs, revenue', 'Refunds and disputes: case queue with meter evidence, full or partial refund, decline with reason, second-approver rule', 'Support inbox across in-app, WhatsApp and phone, with service commitments', 'Multi-tenant org switching with four tenants and read-only Tropos admin', 'Fleet views: vehicles, schedule with override, depot', 'Organisation portfolio across 14 sites and five parishes'],
+        gap: ['Firmware-over-the-air management and log retrieval screens', 'Smart-charging profiles and curtailment as an operator-facing surface', 'RFID and host-account administration', 'OCPI 2.2.1 roaming — Year-1 roadmap item in the case', 'Tenant onboarding and revenue share for REAP admins'],
+      },
+      {
+        n: '03', name: 'Energy layer', status: 'GAP',
+        summary: 'Solar PV and battery monitoring, on-site load management, demand-charge minimisation, charging co-ordinated with rooftop generation.',
+        have: ['Energy flow concept view in Operations, labelled FUTURE', 'Home charging off-peak schedule and solar-surplus placeholder in the Driver app'],
+        gap: ['Inverter and BMS monitoring for the named vendors', 'Production versus consumption, load shifting, peak shaving', 'Underperformance alerting', 'Site load limit as a first-class, editable constraint'],
+      },
+      {
+        n: '04', name: 'Aggregation layer', status: 'GAP',
+        summary: 'Virtual power plant, demand response, utility-facing aggregation of distributed assets, time-of-use optimisation.',
+        have: ['Nothing designed. Correctly labelled FUTURE throughout.'],
+        gap: ['Utility operator as a distinct role with its own console', 'Demand-response event lifecycle and settlement', 'Portfolio of aggregated assets rather than sites', 'Time-of-use tariff modelling'],
+      },
+      {
+        n: '05', name: 'Intelligence layer', status: 'PARTIAL',
+        summary: 'Government and utility dashboards, decarbonisation reporting, grid impact, carbon accounting. The case calls this the lowest technical complexity and highest commercial leverage.',
+        have: ['Ministry role: national overview across all licensed operators, coverage by parish against the planning ratio', 'Decarbonisation report with five CARICOM-aligned metrics, four reporting periods and a stated method for every figure', 'Submission history including a restatement after a factor update', 'Grid impact: load curve against system demand, peak coincidence, feeder headroom', 'Government of Grenada as a tenant with department budgeting; CO₂ avoided on the driver receipt'],
+        gap: ['Report generation and the produced PDF itself', 'Utility as its own tenant rather than a data recipient', 'Anonymised market-intelligence data product', 'Permitting and subsidy administration named in Section 6.1'],
+      },
+    ].map((x) => {
+      const c = st(x.status);
+      return Object.assign({}, x, { bg: c.bg, fg: c.fg });
+    });
+
+    const moduleRows = [
+      ['Map discovery with real-time availability', 'MVP', 'DESIGNED', 'Driver · Map, Charger detail'],
+      ['QR-code and app-based session start', 'MVP', 'DESIGNED', 'Driver · QR start'],
+      ['Stored payment methods via regional acquirer', 'MVP', 'DESIGNED', 'Driver · Wallet'],
+      ['Apple Pay / Google Pay where available', 'MVP', 'DESIGNED', 'Driver · Wallet'],
+      ['Session live view and history', 'MVP', 'DESIGNED', 'Driver · Session, History'],
+      ['Receipt and VAT-compliant invoice', 'MVP', 'DESIGNED', 'Driver · Receipt, Receipt sheet'],
+      ['Basic loyalty — kWh accumulated', 'MVP', 'DESIGNED', 'Driver · Refer & earn'],
+      ['RFID charge tag and host account', 'MVP', 'PARTIAL', 'Driver side only; no operator admin'],
+      ['In-app currency conversion for tourists', 'PHASE 2', 'DESIGNED', 'Driver · currency toggle'],
+      ['Reservations', 'PHASE 2', 'NOT DRAWN', '—'],
+      ['Route planning with SOC projection', 'PHASE 2', 'NOT DRAWN', '—'],
+      ['Multi-driver shared accounts', 'PHASE 2', 'NOT DRAWN', 'Employer billing is the nearest thing'],
+      ['Native iOS and Android apps', 'POST-SCALE', 'NOT DRAWN', 'PWA by design at MVP'],
+    ].map(([req, phase, state, where]) => {
+      const c = phase === 'MVP' ? { bg: '#E7F0EE', fg: '#174C4F' } : (phase === 'PHASE 2' ? { bg: '#F2EFE3', fg: '#7A5510' } : { bg: '#EDECF5', fg: '#4B4E8C' });
+      const col = state === 'DESIGNED' ? '#0A6E55' : (state === 'PARTIAL' ? '#7A5510' : '#8C909E');
+      return { req, phase, state, where, caseBg: c.bg, caseFg: c.fg, stColor: col };
+    });
+
+    const levels = [
+      {
+        name: 'Level 1 — Functional prototype', state: 'REACHED', note: 'Registration, charger map, charger detail, simulated availability and start/stop, session history, operator dashboard, site and charger administration, simulated billing. Excludes live chargers, real payments and multi-tenant hardening.',
+        gate: 'ACCEPTANCE — A SIMULATED SESSION RUNS END TO END AND APPEARS IN THE OPERATOR DASHBOARD',
+        bg: '#E6F4F0', fg: '#0A6E55', border: '1px solid #0E8F6E',
+      },
+      {
+        name: 'Level 2 — Pilot', state: 'NEXT', note: 'Live chargers over OCPP, real meter values, real tariffs, a small number of real drivers. The design questions are about trust: what the driver sees when the charger disagrees with the platform, and what the operator does about it.',
+        gate: 'DESIGN DEBT — FIRMWARE, DIAGNOSTICS, LOG RETRIEVAL, RECONCILIATION',
+        bg: '#F2EFE3', fg: '#7A5510', border: '1px solid #D8D5CF',
+      },
+      {
+        name: 'Level 3 — Commercial MVP', state: 'MONTH ~9', note: 'Live payments, refunds, receipts, tariff management, tenant isolation, monitoring, support workflow, security review. Acceptance is paying drivers on at least ten chargers in Grenada.',
+        gate: 'DESIGN DEBT — REFUNDS, DISPUTES, SUPPORT CONSOLE, TENANT ONBOARDING',
+        bg: '#EDECF5', fg: '#4B4E8C', border: '1px solid #D8D5CF',
+      },
+    ];
+
+    const nextUp = [
+      { n: 'DONE', layer: 'LAYER 05', name: 'Ministry dashboard', note: 'National overview, decarbonisation report and grid impact now sit in the console as their own role. Report generation itself is still to design.' },
+      { n: 'DONE', layer: 'LAYER 02', name: 'Refunds, disputes and support', note: 'Operator case queue with meter evidence and a three-way decision, paired with the driver-side report-a-problem flow. Dispute messaging back to the driver is still to design.' },
+      { n: 'NEXT', layer: 'LAYER 03', name: 'Site energy and load limit', note: 'Turns the FUTURE energy concept into a real constraint the scheduler and the operator both read. This is where the moat starts.' },
+      { n: 'THEN', layer: 'LAYER 02', name: 'Tenant onboarding and revenue share', note: 'The REAP administrator surface named in Section 6.1 and absent from the console today.' },
+    ];
+
+    const au = this.seg('audit'), dm = this.seg('data'), nv = this.seg('nav');
+    const cls = (k) => (k === 'PERSONAL' ? { clsBg: '#FBEDEA', clsFg: '#9A2D22' }
+      : k === 'COMMERCIAL' ? { clsBg: '#F2EFE3', clsFg: '#7A5510' }
+      : k === 'OPERATIONAL' ? { clsBg: '#E7F0EE', clsFg: '#174C4F' }
+      : { clsBg: '#EDECF5', clsFg: '#4B4E8C' });
+    const ent = (name, cl, purpose, fields, links, retention) =>
+      Object.assign({ name, cls: cl, purpose, fields, links, retention }, cls(cl));
+
+    const entities = [
+      ent('ORGANISATION', 'COMMERCIAL', 'The tenant. REAP, a hotel, a ministry department or a third-party charge operator — the same shape for all of them.',
+        'org_id · legal_name · type · country_code · status · created_at',
+        'owns Sites, Fleets, Tariffs, Memberships', 'Retained for the life of the contract plus statutory accounting period.'),
+      ent('USER · MEMBERSHIP', 'PERSONAL', 'A person, once. Roles are held by the membership, so one person can be a driver at home and a fleet manager at work without a second account.',
+        'user_id · email · phone_e164 · locale\nmembership_id · user_id · org_id · role · scope · state',
+        'joins User to Organisation; every role check reads membership', 'Deleted on request; memberships tombstoned for audit.'),
+      ent('VEHICLE', 'PERSONAL', 'Owned by a person or an organisation, never both. Manual, OEM-connected, telematics-fed or charger-derived — the record is identical, only the connection differs.',
+        'vehicle_id · owner_type · owner_id · make · model · battery_kwh · registration · connector_types',
+        'belongs to User or Organisation; has VehicleConnections and Telemetry', 'Kept while owned; telemetry expires separately.'),
+      ent('VEHICLE_CONNECTION', 'PERSONAL', 'One authorised link to a data source, with the consent that permits it. Revoking the consent ends the connection without deleting the vehicle.',
+        'connection_id · vehicle_id · provider · source_type · consent_id · scopes[] · state · last_sync_at',
+        'references Vehicle and Consent', 'Ends at revocation; the revocation itself is audited.'),
+      ent('VEHICLE_TELEMETRY', 'PERSONAL', 'Append-only readings. Never a single mutable row — the interface has to be able to say how old a number is.',
+        'reading_id · vehicle_id · metric · value · unit · source · observed_at · quality',
+        'many per Vehicle; read through VehicleConnection scopes', 'Raw readings 90 days, daily aggregates 24 months.'),
+      ent('SITE', 'OPERATIONAL', 'A charging location with an owner, an operator and a host agreement between them. Coordinates are authoritative; the written address is for humans.',
+        'site_id · operator_org_id · host_org_id · name · parish · community · landmark · lat · lng · timezone · opening_hours · status',
+        'belongs to operator Organisation; has Chargers and a HostAgreement', 'Retained indefinitely; status changes recorded as events.'),
+      ent('CHARGER · CONNECTOR', 'OPERATIONAL', 'The physical unit and its outlets. OCPP identity is kept separate from the Tropos identity so a replaced unit keeps its history.',
+        'charger_id · site_id · ocpp_identity · vendor · model · firmware · ocpp_version · rated_kw · status · last_heartbeat_at\nconnector_id · charger_id · ordinal · type · max_kw · status',
+        'Charger belongs to Site; Connector belongs to Charger', 'Retained for asset life; status history kept as events.'),
+      ent('TARIFF · TARIFF_VERSION', 'COMMERCIAL', 'Prices change; receipts must not. A tariff has dated versions and every session stores the version it was billed on.',
+        'tariff_id · org_id · name · currency\nversion_id · energy_rate · connection_fee · idle_fee_per_min · minimum · valid_from · valid_to',
+        'applied to Sites or Connectors; snapshotted into Session', 'Versions never deleted — old receipts must reproduce.'),
+      ent('CHARGING_SESSION', 'OPERATIONAL', 'One transaction, from authorisation to settlement. Everything the driver, the operator, the finance user and the ministry read is derived from this one record.',
+        'session_id · org_id · user_id · vehicle_id · site_id · charger_id · connector_id · started_at · ended_at · meter_start · meter_end · energy_kwh · tariff_version_id · currency · gross_amount · session_status · start_method · stop_reason · cpms_ref',
+        'references Driver, Vehicle, Connector, TariffVersion, Payment', 'Seven years for the financial record; personal link removable earlier.'),
+      ent('METER_VALUE', 'OPERATIONAL', 'Readings during a session. Kept separately so a delayed or missing meter value is visible as a gap rather than a wrong total.',
+        'meter_id · session_id · observed_at · energy_kwh · power_kw · soc_pct · source',
+        'many per ChargingSession', 'Kept 24 months, then reduced to session totals.'),
+      ent('PAYMENT · REFUND', 'COMMERCIAL', 'Provider-agnostic. Tropos stores references and tokens, never card data, so the payment processor can change without touching the session model.',
+        'payment_id · session_id · provider · provider_customer_ref · provider_payment_ref · status · currency · amount · captured_at\nrefund_id · payment_id · amount · reason · approved_by · evidence_ref',
+        'one per Session; Refunds reference the Payment', 'Seven years; tokens revocable independently.'),
+      ent('SETTLEMENT', 'COMMERCIAL', 'Splits gross revenue into processing fees, Tropos fee, site-host share, tax and net operator revenue. Not every dollar belongs to REAP.',
+        'settlement_id · org_id · period · gross · processing_fees · platform_fee · host_share · tax · net',
+        'aggregates Sessions for one operator and period', 'Seven years.'),
+      ent('CONSENT', 'PERSONAL', 'A dated, revocable permission for one purpose. The privacy centre reads this table directly, so what the user sees is what actually governs access.',
+        'consent_id · user_id · scope · purpose · granted_at · revoked_at · version · source',
+        'gates VehicleConnection, location and behaviour analytics', 'Record retained after revocation as proof of lawful basis.'),
+      ent('AUDIT_LOG', 'OPERATIONAL', 'Who did what, to what, when, in which organisation, and whether it succeeded. Written for every sensitive action, readable by the roles the matrix allows.',
+        'event_id · actor_user_id · actor_org_id · action · target_type · target_id · result · reason · created_at',
+        'references any entity by type and id', 'Immutable, retained seven years.'),
+      ent('NOTIFICATION', 'PERSONAL', 'One record per message per channel, with sent and read times, so a missed push can be explained rather than guessed at.',
+        'notification_id · user_id · org_id · type · channel · payload_ref · sent_at · read_at · status',
+        'may deep-link to Session, Vehicle, Charger or Payment', '12 months.'),
+      ent('COUNTRY_CONFIG', 'CONFIG', 'Currency, tax, phone format, timezone, payment provider, legal documents and support number for one market. Grenada is the first row.',
+        'country_code · currency · symbol · tax_rule · phone_format · timezone · payment_provider · support_number · legal_doc_refs',
+        'read by Sites, Tariffs, Payments and the driver app shell', 'Versioned; historical versions kept for receipt reproduction.'),
+    ];
+
+    const dataRules = [
+      { n: '01', title: 'Current state and history are different tables', note: 'Charger.status answers what is true now. Charger events answer what happened at 11:42, 11:49 and 12:13. Overwriting the first without writing the second is how an operator loses a fault they were meant to answer for.' },
+      { n: '02', title: 'Every telemetry number carries its own provenance', note: 'Value, source, observed_at and quality travel together. A screen that cannot say when a state of charge was read is not allowed to display it as current.' },
+      { n: '03', title: 'Organisation is the only tenant boundary', note: 'Queries are scoped by membership, not filtered in the interface. A ministry analyst reading national figures is reading an aggregate view, not a wider version of the operator query.' },
+      { n: '04', title: 'Sessions snapshot their tariff version', note: 'A price change in March cannot alter a January receipt. The session stores tariff_version_id and the computed line items at the time of settlement.' },
+      { n: '05', title: 'Nothing is duplicated to make a screen easier', note: 'Driver name, site name and vehicle registration are resolved by reference. Denormalised copies exist only inside settled financial records, where they are deliberately frozen.' },
+      { n: '06', title: 'Sensitive actions write an audit record or they do not happen', note: 'Remote start, remote stop, reset, refund, tariff change, role change, vehicle assignment, consent change and data export are all in one list, and the list is the same one the audit view reads.' },
+    ];
+
+    const countryRows = [
+      { k: 'country_code', v: 'GD · Grenada' },
+      { k: 'currency', v: 'XCD (EC$) · USD display optional' },
+      { k: 'timezone', v: 'America/Grenada · UTC−4, no DST' },
+      { k: 'units', v: 'km · kWh · kW' },
+      { k: 'phone_format', v: '+1 473 XXX XXXX' },
+      { k: 'tax_rule', v: 'VAT, site-configurable, shown on invoice' },
+      { k: 'payment_provider', v: 'Per market; card and prepaid balance' },
+      { k: 'support_number', v: 'Local number resolved from config' },
+      { k: 'next_markets', v: 'LC · AG · DM · VC — configuration only' },
+    ];
+
+    const addressRows = [
+      { k: 'country', v: 'From country config' },
+      { k: 'parish', v: 'Saint George, Saint Andrew, Carriacou…' },
+      { k: 'community', v: 'Grand Anse, True Blue, Hillsborough' },
+      { k: 'road', v: 'Optional — many sites have no street number' },
+      { k: 'landmark', v: 'Free text. Often the only way people navigate' },
+      { k: 'postal_code', v: 'Optional, never required' },
+      { k: 'lat / lng', v: 'Required. The authoritative location' },
+    ];
+
+    const contracts = [
+      { screen: 'Driver home', objects: 'session(active) · vehicle · telemetry(latest) · site(nearest) · wallet', refresh: '30 s while active', fail: 'Last known figures with the time they were read; no invented state of charge.' },
+      { screen: 'Map', objects: 'site[] · connector.status[] · tariff_version', refresh: '20 s, pins only', fail: 'Cached pins and a stale banner; list view stays usable without the tile layer.' },
+      { screen: 'Charger detail', objects: 'site · charger · connector[] · tariff_version · amenities', refresh: 'On open, then 15 s', fail: 'Availability hidden rather than guessed; Start is disabled with the reason shown.' },
+      { screen: 'Active session', objects: 'session · meter_value(latest) · tariff_version · payment · telemetry', refresh: '10 s meter, 60 s telemetry', fail: 'Session continues; screen shows last meter time and keeps Stop available.' },
+      { screen: 'Receipt', objects: 'session · tariff_version(snapshot) · payment · refund[]', refresh: 'Static once settled', fail: 'Pending payments show as pending with what happens next, never as paid.' },
+      { screen: 'My EV', objects: 'vehicle · connection · telemetry[] · consent', refresh: 'Provider poll interval', fail: 'Stale and lost states are different: stale offers a refresh, lost shows an em dash.' },
+      { screen: 'Fleet readiness', objects: 'vehicle[] · telemetry[] · session[] · schedule · depot', refresh: '60 s', fail: 'Vehicles with stale data are counted separately, never inside Ready.' },
+      { screen: 'Operator overview', objects: 'charger[] · charger_event[] · session[] · settlement(period)', refresh: '30 s', fail: 'Chargers unreachable are shown as unknown, distinct from offline.' },
+      { screen: 'Refunds and disputes', objects: 'session · meter_value[] · payment · refund · audit_log[]', refresh: 'On open', fail: 'Decision blocked until meter evidence loads; no blind approvals.' },
+      { screen: 'National overview', objects: 'aggregate_energy · aggregate_sessions · emissions_factor', refresh: 'Daily', fail: 'Partial operator reporting is stated on the figure, not hidden.' },
+    ];
+
+    const auditStats = [
+      { n: '37', label: 'Driver screens read' },
+      { n: '15', label: 'Operations views read' },
+      { n: '9', label: 'Navigation dead ends found' },
+      { n: '0', label: 'Screens removed' },
+    ];
+
+    const auditCols = [
+      { tag: 'KEEP — UNCHANGED', bg: '#E7F0EE', fg: '#174C4F', note: 'Already strong. Touching these would cost recognition for no gain.', items: [
+        { name: 'Dark teal and lime identity', why: 'Distinctive in a category of blue. Contrast already passes on every surface it is used on.' },
+        { name: 'Five-tab driver navigation', why: 'Home, Map, Charge, History, Account. The charge journey stays within three interactions.' },
+        { name: 'One console shell, role-specific navigation', why: 'The chrome does not move when the role changes, which is what makes seven roles feel like one product.' },
+        { name: 'Session card and the live session screen', why: 'The strongest screen in the app. Hierarchy, units and the estimate labelling are right.' },
+        { name: 'Stale versus lost data distinction', why: 'Already ahead of most fleet products. It becomes the model for every other freshness state.' },
+        { name: 'Ministry aggregate-only scope', why: 'A genuine governance decision, correctly implemented. No per-operator commercial data.' },
+      ] },
+      { tag: 'REFINE — IN PLACE', bg: '#F2EFE3', fg: '#7A5510', note: 'Same screens, same layout. Behaviour and data corrected underneath.', items: [
+        { name: 'Navigation gains a history stack', why: 'Screens are currently replaced, not pushed. Back can only return home. Every deeper screen needs a real return path and preserved filters.' },
+        { name: 'One status vocabulary across both surfaces', why: 'Available, in use, offline, faulted, unavailable, reserved — and ready, waiting, priority, stale. Same word, same meaning, same chip, everywhere.' },
+        { name: 'Status never carried by colour alone', why: 'Chips gain a shape or glyph so availability survives a monochrome screen in sunlight.' },
+        { name: 'Estimates labelled as estimates', why: 'Cost during a session, range and efficiency are derived. They are marked measured, estimated or derived rather than presented identically.' },
+        { name: 'Tariffs given dated versions', why: 'Today a price is a number on a screen. A receipt from last quarter has to reproduce exactly, so sessions snapshot the version.' },
+        { name: 'Grenada values moved into country config', why: 'XCD, +1 473, the timezone and VAT are currently written into screens. They become one configurable record.' },
+        { name: 'Charger status separated from charger events', why: 'Operators are answerable for what happened, not only what is true now.' },
+      ] },
+      { tag: 'ADD — MISSING', bg: '#EDECF5', fg: '#4B4E8C', note: 'Required before a real deployment, and absent today.', items: [
+        { name: 'Persistent active-session indicator', why: 'A driver who leaves the session screen has no way back to it. A mini bar follows them and restores the session after a restart.' },
+        { name: 'Unsaved-changes guard', why: 'Vehicle, tariff, site and permission edits can currently be lost by pressing back.' },
+        { name: 'Error states with a named recovery action', why: 'Remote start failure, CPMS timeout, invalid QR, session already active — each needs a route out, not an apology.' },
+        { name: 'Site owner surface', why: 'Named in the brief, absent from the console. Host sees their own site, uptime and revenue share — nothing else.' },
+        { name: 'Tropos admin: system health and tenant onboarding', why: 'Organisations exist; the operational view of API, CPMS, payments and OEM connections does not.' },
+        { name: 'Multi-step progress in add-vehicle and connect-vehicle', why: 'Both flows currently move without telling the user how many steps remain or letting them step back.' },
+        { name: 'Deep-link return paths', why: 'A notification opening a receipt has no parent to return to when there is no history.' },
+      ] },
+    ];
+
+    const clWhere = (w) => (w === 'DRIVER' ? { bg: '#E7F0EE', fg: '#174C4F' }
+      : w === 'OPERATIONS' ? { bg: '#EDECF5', fg: '#4B4E8C' } : { bg: '#F2EFE3', fg: '#7A5510' });
+    const changeLog = [
+      ['DRIVER', 'Back now follows history', 'Seventeen back controls were hard-wired to a fixed destination. They now pop a real stack, so a charger opened from the map returns to the map and one opened from home returns home. Deep links fall back to a defined parent.'],
+      ['DRIVER', 'Tabs reset the stack', 'The five primary tabs clear history so back never walks sideways out of the app.'],
+      ['DRIVER', 'Persistent charging bar', 'A running session is reachable from every tab, showing live energy and cost. The charge tab returns to the session rather than starting a second one.'],
+      ['DRIVER', 'Minimise on the live session', 'The session screen had no exit that left the charge running. It now has one, stated in words: charging continues while you use the rest of the app.'],
+      ['DRIVER', 'Connect vehicle is three visible steps', 'Provider, permissions, connected — with a step indicator and a back that keeps the provider choice.'],
+      ['DRIVER', 'Faulted connector on charger detail', 'The third connector now shows FAULTED with the time it was reported, a disabled action rather than a dead button, and two routes out: other chargers nearby, or report a problem.'],
+      ['DRIVER', 'Session figures carry provenance', 'Power, energy and duration are marked MEASURED; cost so far is marked ESTIMATED, because it is.'],
+      ['OPERATIONS', 'Site owner is a role', 'The host surface named in the brief existed nowhere. One site, its uptime, its events, and the share of revenue due — no driver data, no other sites.'],
+      ['OPERATIONS', 'System health for Tropos staff', 'API, database, CPMS, payments, email, push, OEM APIs and map services with operational, degraded and outage states. Customers see degradation in plain language instead.'],
+      ['OPERATIONS', 'Operator role renamed', 'The chip read "Operator / site owner" while covering only one of them. It is now Charge operator, and site owner stands beside it.'],
+      ['FOUNDATIONS', 'Audit, data model and navigation documented', 'Sixteen entities with fields, relationships, classification and retention; the six rules the model enforces; Grenada as a country-configuration row; and a per-screen backend contract with refresh and failure behaviour.'],
+      ['FOUNDATIONS', 'Permission matrix gained a column', 'Site owner now appears in the role set and in every capability row.'],
+    ].map((r) => Object.assign({ where: r[0], what: r[1], why: r[2] }, clWhere(r[0])));
+
+    const deState = (s) => (s === 'FIXED' ? { bg: '#E7F0EE', fg: '#0A6E55' } : s === 'NEXT' ? { bg: '#F2EFE3', fg: '#7A5510' } : { bg: '#FBEDEA', fg: '#9A2D22' });
+    const deadEnds = [
+      ['Charger detail', 'Reached from map or from home; back always returns home, losing the map position and filters.', 'Back returns to the entry point with map centre, zoom, filters and scroll restored.', 'FIXED'],
+      ['Receipt', 'Opened from history or from session complete; closes to home either way.', 'Close returns to whichever list opened it.', 'FIXED'],
+      ['Live session', 'Leaving the screen loses the route back to the running session.', 'Persistent charging bar on every tab, and session recovery on next launch.', 'FIXED'],
+      ['Top-up complete', 'Confirmation offers no onward action.', 'Done returns to wallet; balance visible and updated.', 'NEXT'],
+      ['Connect vehicle', 'Consent screen has no way back to provider selection without restarting.', 'Three numbered steps with back preserving entered data.', 'FIXED'],
+      ['Payment declined', 'Sheet explains the decline but offers no alternative method.', 'Retry, change method, or pay from balance — and no duplicate charge on retry.', 'NEXT'],
+      ['Report a problem — sent', 'Case confirmation ends the flow with no route to the case or back.', 'View case, or return to the screen the report was opened from.', 'NEXT'],
+      ['Operator: charger detail', 'No breadcrumb; the site context is lost once a charger is opened.', 'Sites › Grand Anse › EVSE-04, each segment navigable.', 'NEXT'],
+      ['Fleet: vehicle detail', 'Returning to the list resets search, filter and sort.', 'List state preserved on return.', 'NEXT'],
+    ].map((r) => Object.assign({ where: r[0], trap: r[1], exit: r[2], state: r[3] }, deState(r[3])));
+
+    const navRules = [
+      { title: 'Back follows history, not hierarchy', note: 'The stack records the screen and the state it was showing. Back replays the entry, so the same screen returns to different places depending on how it was opened.', example: 'map(filter=DC, centre) → station(GA-02) → connector\nback → station → map, filters intact' },
+      { title: 'A running session is not a screen', note: 'The session continues regardless of what is displayed. Navigating away never stops it, and a persistent bar returns to it from anywhere.', example: 'CHARGING · 18.4 kWh · XCD 14.20   [VIEW]' },
+      { title: 'Multi-step flows step backward', note: 'Add vehicle and connect vehicle show position in the sequence, allow a step back, and keep what was already entered.', example: 'connect: provider → authorise → permissions → done\nback from permissions keeps the provider choice' },
+      { title: 'Destructive actions land somewhere valid', note: 'Deleting returns to the parent list; disconnecting returns to the same detail screen showing the disconnected state rather than an empty page.', example: 'vehicle detail → delete → confirm → garage\nconnection → disconnect → vehicle detail, NOT CONNECTED' },
+      { title: 'Every error names its way out', note: 'No screen says only that something went wrong. Each failure offers retry, an alternative, or support with the context already attached.', example: 'charging could not start\n[try again] [another connector] [contact support]' },
+      { title: 'Deep links have a synthetic parent', note: 'Opening a receipt from a notification with no history behind it pushes history beneath it, so back is meaningful rather than an exit from the app.', example: 'push → receipt → back → history' },
+    ];
+
+    const flowRoles = [
+      { role: 'DRIVER', rows: [
+        { screen: 'Charger detail', from: 'Map pin · home nearest · QR scan · notification', action: 'Start charging', back: 'Entry point, state restored' },
+        { screen: 'Live session', from: 'Start confirmed · charging bar · app relaunch', action: 'Stop charging', back: 'Previous tab; session continues' },
+        { screen: 'Receipt', from: 'Session complete · history row · notification', action: 'Download invoice', back: 'Opening list, or history if none' },
+        { screen: 'Report a problem', from: 'Session · receipt · charger detail · account', action: 'Submit with context attached', back: 'Screen it was opened from' },
+      ] },
+      { role: 'FLEET MANAGER', rows: [
+        { screen: 'Vehicle detail', from: 'Readiness list · schedule · alert', action: 'Set departure and target SOC', back: 'List with search and sort intact' },
+        { screen: 'Charging schedule', from: 'Vehicle detail · fleet overview', action: 'Apply or override plan', back: 'Vehicle detail; unsaved changes guarded' },
+      ] },
+      { role: 'OPERATOR', rows: [
+        { screen: 'Charger detail', from: 'Sites › site · fault alert · session row', action: 'Remote start, stop or reset, confirmed', back: 'Breadcrumb, any segment' },
+        { screen: 'Dispute case', from: 'Disputes queue · support thread', action: 'Approve, partially refund or decline', back: 'Queue, filters intact' },
+      ] },
+      { role: 'ORG ADMIN / SITE OWNER', rows: [
+        { screen: 'User permissions', from: 'Users list', action: 'Save scope', back: 'User record; unsaved changes guarded' },
+        { screen: 'Site performance', from: 'Portfolio · host summary', action: 'Export period statement', back: 'Portfolio' },
+      ] },
+      { role: 'TROPOS ADMIN', rows: [
+        { screen: 'Organisation', from: 'Organisations list · support case', action: 'Request elevation, logged', back: 'List' },
+        { screen: 'System health', from: 'Console header indicator', action: 'Acknowledge degradation', back: 'Previous view' },
+      ] },
+    ];
+
+    return {
+      entities, dataRules, countryRows, addressRows, contracts,
+      auditStats, auditCols, deadEnds, navRules, flowRoles, changeLog,
+      vAudit: () => this.setState({ view: 'audit' }),
+      vData: () => this.setState({ view: 'data' }),
+      vNav: () => this.setState({ view: 'nav' }),
+      isAudit: s.view === 'audit', isData: s.view === 'data', isNav: s.view === 'nav',
+      bAudit: au.b, gAudit: au.g, cAudit: au.c,
+      bData: dm.b, gData: dm.g, cData: dm.c,
+      bNav: nv.b, gNav: nv.g, cNav: nv.c,
+      vSitemap: () => this.setState({ view: 'sitemap' }),
+      vAlign: () => this.setState({ view: 'align' }),
+      isAlign: s.view === 'align',
+      bAlign: a.b, gAlign: a.g, cAlign: a.c,
+      layers, moduleRows, levels, nextUp,
+      vRoles: () => this.setState({ view: 'roles' }),
+      vJourneys: () => this.setState({ view: 'journeys' }),
+      vComponents: () => this.setState({ view: 'components' }),
+      vPhasing: () => this.setState({ view: 'phasing' }),
+      isSitemap: s.view === 'sitemap', isRoles: s.view === 'roles',
+      isJourneys: s.view === 'journeys', isComponents: s.view === 'components',
+      isPhasing: s.view === 'phasing',
+      bSitemap: t.b, gSitemap: t.g, cSitemap: t.c,
+      bRoles: r.b, gRoles: r.g, cRoles: r.c,
+      bJourneys: j.b, gJourneys: j.g, cJourneys: j.c,
+      bComponents: c.b, gComponents: c.g, cComponents: c.c,
+      bPhasing: p.b, gPhasing: p.g, cPhasing: p.c,
+
+      toggleDemo: () => this.setState({ demo: !s.demo }),
+      demoTrack: s.demo ? '#174C4F' : '#D8D5CF',
+      demoJustify: s.demo ? 'flex-end' : 'flex-start',
+      demoLabel: s.demo ? 'on' : 'off',
+
+      driverGroups: [
+        g('Onboarding', 'The shortest path to a first charge. Account creation is optional.', [
+          ['Welcome', 'MVP'], ['Sign in', 'MVP'], ['Continue as visitor', 'MVP'], ['Add vehicle', 'MVP'],
+        ]),
+        g('Discover', 'Where can I charge, is it free, and what will it cost.', [
+          ['Home', 'MVP'], ['Map', 'MVP'], ['Search and filters', 'MVP'], ['Charger detail', 'MVP'],
+          ['Notify me when free', 'POST-MVP'], ['Trip planning', 'FUTURE'],
+        ]),
+        g('Charge', 'The session, including the three ways it goes wrong.', [
+          ['QR start', 'MVP'], ['Live session', 'MVP'], ['Paused — vehicle stopped', 'MVP'],
+          ['Declined authorisation', 'MVP'], ['Complete and receipt', 'MVP'], ['Plug and charge', 'POST-MVP'],
+        ]),
+        g('Money', 'Prepaid balance, cards, and who ultimately pays.', [
+          ['Wallet', 'MVP'], ['Top-up', 'MVP'], ['Payment methods', 'MVP'],
+          ['RFID charge tag', 'MVP'], ['Loyalty tier', 'MVP'], ['Tax invoice', 'MVP'],
+          ['Employer billing', 'POST-MVP'], ['Refer and earn', 'POST-MVP'],
+        ]),
+        g('Assets', 'Vehicles the driver owns and chargers they control.', [
+          ['Garage', 'MVP'], ['Home charging', 'POST-MVP'], ['Guest access', 'FUTURE'],
+        ]),
+        g('Account', 'Settings, records and the way out.', [
+          ['Profile and currency', 'MVP'], ['History', 'MVP'], ['Notifications', 'MVP'],
+          ['Report a problem', 'MVP'], ['Case opened', 'MVP'], ['Privacy and terms', 'MVP'],
+        ]),
+      ],
+
+      opsGroups: [
+        g('Fleet manager', 'Runs vehicles and a depot. Answers for cost per kilometre.', [
+          ['Fleet overview', 'MVP'], ['Vehicles', 'MVP'], ['Charging schedule', 'MVP'],
+          ['Depot floor', 'POST-MVP'], ['Cost analytics', 'POST-MVP'],
+        ]),
+        g('Charge operator', 'Runs the estate and the commercial relationship with site hosts.', [
+          ['Operator overview', 'MVP'], ['Chargers', 'MVP'], ['Sessions', 'MVP'],
+          ['Refunds and disputes', 'MVP'], ['Support inbox', 'MVP'],
+          ['Tariffs', 'MVP'], ['Revenue', 'MVP'],
+        ]),
+        g('Organisation', 'One contract, many sites and departments.', [
+          ['Charging portfolio', 'MVP'], ['Users and access', 'MVP'], ['Departments and budget', 'POST-MVP'],
+        ]),
+        g('Tropos admin', 'Cross-tenant, read-only by default.', [
+          ['Organisations', 'MVP'], ['Support elevation', 'MVP'], ['System health', 'MVP'], ['Audit log', 'POST-MVP'],
+        ]),
+        g('Site owner', 'The host of the land. One site, and only what the agreement entitles them to see.', [
+          ['Site performance', 'MVP'], ['Revenue share', 'MVP'], ['Period statement', 'POST-MVP'],
+        ]),
+        g('Fleet driver', 'Deliberately small: one question, one screen.', [
+          ['My vehicle', 'MVP'],
+        ]),
+        g('Ministry / national', 'Aggregate view across every licensed operator. No personal or commercial data.', [
+          ['National overview', 'MVP'], ['Decarbonisation report', 'MVP'], ['Grid impact', 'POST-MVP'],
+        ]),
+        g('Energy', 'Where the product goes after charging.', [
+          ['Energy flow', 'FUTURE'], ['Solar and storage', 'FUTURE'], ['Grid export', 'FUTURE'],
+        ]),
+      ],
+
+      roleCards: [
+        { code: 'DR', name: 'Driver', note: 'Resident or visitor charging their own vehicle and paying for it themselves.', scope: 'SCOPE — OWN SESSIONS, VEHICLES AND WALLET' },
+        { code: 'FD', name: 'Fleet driver', note: 'Drives an organisation vehicle. Sees whether it can be driven now, and nothing commercial.', scope: 'SCOPE — ASSIGNED VEHICLE ONLY' },
+        { code: 'FM', name: 'Fleet manager', note: 'Owns the vehicles and the depot. Sets schedules, deadlines and minimum state of charge.', scope: 'SCOPE — OWN FLEET AND DEPOTS' },
+        { code: 'OP', name: 'Charge operator', note: 'Runs the charge points, tariffs and revenue share with site hosts.', scope: 'SCOPE — OPERATED SITES' },
+        { code: 'SO', name: 'Site owner / host', note: 'Owns the land the chargers sit on. Sees their own site\u2019s uptime and the revenue share due to them, and nothing about drivers.', scope: 'SCOPE — OWN SITE, REVENUE SHARE ONLY' },
+        { code: 'OA', name: 'Organisation admin', note: 'Holds the contract. Sees every site and department, and grants access to both.', scope: 'SCOPE — WHOLE TENANT' },
+        { code: 'DA', name: 'Department admin', note: 'Accountable for one department budget. Can watch the estate, can only spend their own allocation.', scope: 'SCOPE — OWN DEPARTMENT BUDGET' },
+        { code: 'MN', name: 'Ministry analyst', note: 'National oversight across every licensed operator. Aggregate figures only — never a named driver, never an operator\u2019s revenue.', scope: 'SCOPE — NATIONAL, AGGREGATE ONLY' },
+        { code: 'TA', name: 'Tropos admin', note: 'Platform support across tenants. Read-only unless an elevation is requested and logged.', scope: 'SCOPE — ALL TENANTS, READ-ONLY' },
+      ],
+
+      roleCols: ['DR', 'FD', 'FM', 'OP', 'SO', 'OA', 'DA', 'MN', 'TA'],
+      caps: [
+        ['Start and stop own charging session', '●', '●', '●', '●', '○', '●', '●', '○', '○'],
+        ['See own receipts and history', '●', '◐', '●', '●', '○', '●', '●', '○', '○'],
+        ['Manage wallet and payment methods', '●', '○', '●', '●', '○', '●', '●', '○', '○'],
+        ['See live state of every charge point', '◐', '○', '◐', '●', '◐', '●', '◐', '◐', '◐'],
+        ['Remote start, stop or reset a charger', '○', '○', '◐', '●', '○', '◐', '○', '○', '◐'],
+        ['Set or change a tariff', '○', '○', '○', '●', '○', '◐', '○', '○', '○'],
+        ['See revenue and site-host share', '○', '○', '○', '●', '◐', '●', '○', '○', '◐'],
+        ['Set vehicle schedules and departure times', '○', '○', '●', '○', '○', '●', '◐', '○', '○'],
+        ['Allocate and commit budget', '○', '○', '●', '○', '○', '●', '◐', '○', '○'],
+        ['Invite users and set their scope', '○', '○', '◐', '●', '○', '●', '◐', '○', '○'],
+        ['Export sessions and costs', '◐', '○', '●', '●', '◐', '●', '◐', '◐', '◐'],
+        ['See national aggregate energy and emissions', '○', '○', '◐', '◐', '○', '◐', '○', '●', '◐'],
+        ['Submit a statutory or donor report', '○', '○', '○', '○', '○', '◐', '○', '●', '○'],
+        ['Read another tenant\u2019s data', '○', '○', '○', '○', '○', '○', '○', '○', '◐'],
+        ['Read the audit log', '○', '○', '◐', '◐', '○', '●', '◐', '◐', '●'],
+      ].map((row) => ({ label: row[0], cells: row.slice(1) })),
+
+      journeys, phases,
+    };
+  }
+}
+</script>
+</body>
+</html>

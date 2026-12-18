@@ -1,0 +1,22 @@
+# FUTURE PRODUCTION EDGE — Cloudflare PROXIED (orange cloud). TEMPLATE (C.9.2.3); not used by private staging.
+# Add after compose.staging.yml and compose.dokploy.yml ONLY when all three of the following are in place, otherwise
+# client addresses (rate limits, security events) are wrong or forgeable:
+#   1. Traefik trusts forwarded headers ONLY from Cloudflare's published ranges (Dokploy → Traefik static config:
+#        entryPoints.websecure.forwardedHeaders.trustedIPs = [the current list at https://www.cloudflare.com/ips/]).
+#   2. The origin firewall accepts 80/443 ONLY from those ranges (provider cloud firewall), so nobody can reach Traefik
+#      directly with a forged X-Forwarded-For.
+#   3. Cloudflare SSL/TLS mode is "Full (strict)" (Cloudflare verifies the origin certificate; never "Flexible").
+# Then the chain the API receives is "client, <Cloudflare edge>, <Traefik>" and the API trusts 3 hops (check-deploy
+# reads the tropos.edge label and requires TRUSTED_PROXY_HOPS=3). The private staging reference is "DNS only" (2 hops).
+#   docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml -f deploy/compose.edge-cloudflare.yml config
+services:
+  api:
+    labels: { tropos.edge: cloudflare-proxied }
+    environment: { TRUSTED_PROXY_HOPS: "3" }
+  api-b:
+    labels: { tropos.edge: cloudflare-proxied }
+    environment: { TRUSTED_PROXY_HOPS: "3" }
+  worker:
+    environment: { TRUSTED_PROXY_HOPS: "3" }
+  migrate:
+    environment: { TRUSTED_PROXY_HOPS: "3" }

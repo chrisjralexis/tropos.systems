@@ -218,7 +218,7 @@ Back chevron. Title "Sign in". Sub "Use the email linked to your Tropos account.
 
 Two fields, each a stacked label + input: mono caps 11 px label (`EMAIL`, `PASSWORD`), input 52 px,
 `#fff`, 1 px `border`, radius 12, 16 px text, 14 px horizontal padding. Prefilled
-`a.charles@example.gd` / masked password.
+`a.charles@example.invalid` / masked password.
 
 "Forgot password" 14 px 600 `teal-600`. Pinned to bottom: primary "Continue" (teal-600, white
 text), secondary "Continue as visitor" (white, 1 px border), then centred 12.5 px `ink-subtle`

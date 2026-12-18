@@ -1,0 +1,87 @@
+{
+  "about": "Narrow exceptions for scripts/check-secrets.mjs. Each entry allows ONE rule in ONE path (glob) and says why. Never add a real credential or a real person's details here: remove them instead (and rotate a credential).",
+  "exceptions": [
+    {
+      "path": "deploy/smoke.env",
+      "rule": "secret-assignment",
+      "reason": "Throwaway values for the CI container smoke test (mock identity provider, local database); labelled 'smoke-only', never used outside CI."
+    },
+    {
+      "path": "playwright.config.ts",
+      "rule": "secret-assignment",
+      "reason": "Fixed CSMS shared token for the local browser-test API only (test profile, simulator); not valid anywhere else."
+    },
+    {
+      "path": "services/core-api/test/object-store.test.ts",
+      "rule": "secret-assignment",
+      "reason": "Fake S3 credentials for an in-process object-store test; no network."
+    },
+    {
+      "path": "scripts/profile-smoke.mjs",
+      "rule": "secret-assignment",
+      "reason": "Placeholder S3 credentials ('profile-smoke-placeholder') for the production-profile start-up smoke: the endpoint is s3.example.invalid and S3 is never contacted at start-up."
+    }
+  ],
+  "historyAccepted": [
+    {
+      "rule": "email-real-domain",
+      "fp": "10196451e0",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "2d9607cc02",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "5d0a27d399",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "80305c9bb1",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "ba46ef7654",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "c1b3070586",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "cb81a3cab3",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "d7e13c89c5",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "email-real-domain",
+      "fp": "da248f877c",
+      "reason": "Invented sample contacts on real domains in the original design prototypes and demo data; replaced with @example.invalid in 79629ad. Kept in history (no rewrite without REAP approval)."
+    },
+    {
+      "rule": "jwt",
+      "fp": "cce53d3162",
+      "reason": "Fabricated token ({\"alg\":\"HS256\"} / {\"sub\":\"usr_1\"}, short signature) used as input to a log-redaction test; not a credential."
+    },
+    {
+      "rule": "phone-caribbean",
+      "fp": "9584c61f50",
+      "reason": "Station phone numbers on real Grenada exchanges in the original Driver design prototype (possibly real organisations' numbers); replaced with fictitious 000 numbers in Phase 6.4. Kept in history pending REAP decision on a rewrite."
+    },
+    {
+      "rule": "phone-caribbean",
+      "fp": "e517767655",
+      "reason": "Station phone numbers on real Grenada exchanges in the original Driver design prototype (possibly real organisations' numbers); replaced with fictitious 000 numbers in Phase 6.4. Kept in history pending REAP decision on a rewrite."
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "generatedFrom": "ae1d699",
+  "api": "http://127.0.0.1:4000",
+  "generatedAt": "2026-12-17T04:10:24.535Z",
+  "synthetic": true,
+  "sent": false,
+  "samples": [
+    {
+      "file": "01-performance-draft.html",
+      "title": "Monthly performance report — draft (revision 1)",
+      "note": "Prepared by the synthetic asset manager; not reviewed, approved or issued.",
+      "viewer": "energy.manager@example.invalid",
+      "state": "draft",
+      "variant": "full",
+      "stored": "no",
+      "artifact": "8e36845e750e76c4a40eafd1974fb86a5807c6cf07f325ec1a41febde8088ebe",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "8e36845e750e76c4a40eafd1974fb86a5807c6cf07f325ec1a41febde8088ebe"
+    },
+    {
+      "file": "02-performance-approved.html",
+      "title": "Monthly performance report — approved, not yet issued",
+      "note": "Approved by a different synthetic person; not visible to the customer until issued.",
+      "viewer": "energy.manager@example.invalid",
+      "state": "approved",
+      "variant": "full",
+      "stored": "no",
+      "artifact": "a61d465cec2fd3da94c787124e534ca3528eb6fcc919a0c2f077a65af33ee7ff",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "a61d465cec2fd3da94c787124e534ca3528eb6fcc919a0c2f077a65af33ee7ff"
+    },
+    {
+      "file": "03-performance-issued-full.html",
+      "title": "Monthly performance report — issued (full variant)",
+      "note": "Stored artifact as the customer sees it (financial figures visible to this role). Nothing was sent.",
+      "viewer": "facilities@example.invalid",
+      "state": "issued",
+      "variant": "full",
+      "stored": "yes",
+      "artifact": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce"
+    },
+    {
+      "file": "04-performance-issued-restricted.html",
+      "title": "Monthly performance report — issued (restricted variant)",
+      "note": "Same revision for a role without financial visibility: savings and tariffs removed, its own digest.",
+      "viewer": "technician@example.invalid",
+      "state": "issued",
+      "variant": "restricted",
+      "stored": "yes",
+      "artifact": "1116280ac203116b22d69b1aff407cae6d30268c7b93275ebe47c86957fa91e8",
+      "content": "e44065de99d2a0878fff17e4e94bbe331b3bd79aa969ef6da30a2307250a5e1c",
+      "sha256": "1116280ac203116b22d69b1aff407cae6d30268c7b93275ebe47c86957fa91e8"
+    },
+    {
+      "file": "04b-performance-issued-full.csv",
+      "title": "Monthly performance report — issued (CSV, full)",
+      "note": "",
+      "viewer": "facilities@example.invalid",
+      "state": "issued",
+      "variant": "full",
+      "stored": "yes",
+      "artifact": "94429cc23fabfd9dded1873aa21939c715fb31bf17400de702a6724d007d4f0f",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "94429cc23fabfd9dded1873aa21939c715fb31bf17400de702a6724d007d4f0f"
+    },
+    {
+      "file": "05-performance-superseded-rev1.html",
+      "title": "Monthly performance report — revision 1, superseded",
+      "note": "The stored revision 1 is unchanged; the workspace marks it superseded by revision 2.",
+      "viewer": "facilities@example.invalid",
+      "state": "superseded",
+      "variant": "full",
+      "stored": "yes",
+      "artifact": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce",
+      "content": "fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792",
+      "sha256": "27074c44596977bc4dd404b9747b90b9f1fd00c30db28c36e4b66d5613df29ce"
+    },
+    {
+      "file": "06-performance-corrected-rev2.html",
+      "title": "Monthly performance report — corrected revision 2, issued",
+      "note": "Carries the reason for revision; supersedes revision 1.",
+      "viewer": "facilities@example.invalid",
+      "state": "issued",
+      "variant": "full",
+      "stored": "yes",
+      "artifact": "fcedfb6b27fd635145b3f2da9f025a9416de43189ca6a03b0ebc4e40f07d19ce",
+      "content": "6576374eec60d68a3e089c77d3ef73d352d6a68d7eb6a2f1ff31dbe9eefe9f23",
+      "sha256": "fcedfb6b27fd635145b3f2da9f025a9416de43189ca6a03b0ebc4e40f07d19ce"
+    },
+    {
+      "file": "07-maintenance-draft.html",
+      "title": "Maintenance report — draft",
+      "note": "Alarms, work orders and warranty claims in the period.",
+      "viewer": "energy.manager@example.invalid",
+      "state": "draft",
+      "variant": "full",
+      "stored": "no",
+      "artifact": "01bffd7ce4efbd1140c2f6fa4dd93fda33ae8dd26ee8669b9e4978f6dc075efd",
+      "content": "70805c6e29742337c8a69b3db97c4a3672ab1d078fad0d3cfbb3eea85fbd6bc8",
+      "sha256": "01bffd7ce4efbd1140c2f6fa4dd93fda33ae8dd26ee8669b9e4978f6dc075efd"
+    },
+    {
+      "file": "08-inspection-draft.html",
+      "title": "Inspection report — draft",
+      "note": "Findings, evidence references and resolution status.",
+      "viewer": "energy.manager@example.invalid",
+      "state": "draft",
+      "variant": "full",
+      "stored": "no",
+      "artifact": "a6a8502802be0a89b04d858dad056596feb17d12e38f44b9883037e8577c0bc7",
+      "content": "c1b49cd27507103781cc3b897c423d6859a5ce498a958f6a93538f3d85443dbc",
+      "sha256": "a6a8502802be0a89b04d858dad056596feb17d12e38f44b9883037e8577c0bc7"
+    },
+    {
+      "file": "09-commissioning-summary-issued.html",
+      "title": "Commissioning acceptance summary — issued",
+      "note": "Fictional facility. Not a certificate, utility approval or IEC compliance statement.",
+      "viewer": "facilities@example.invalid",
+      "state": "issued",
+      "variant": "full",
+      "stored": "yes",
+      "artifact": "eafafd5af148a6afbe96992baf09dc7fad67369d8716aa33cb452b2669947680",
+      "content": "26d3fb1b0e7df4f93269f449e66f61a710726615691aaf4225fa2ce79f584460",
+      "sha256": "eafafd5af148a6afbe96992baf09dc7fad67369d8716aa33cb452b2669947680"
+    }
+  ]
+}

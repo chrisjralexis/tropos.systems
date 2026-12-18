@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+// C.8.4 deployment configuration checks (no network, no Docker needed).
+//
+//   node scripts/check-deploy.mjs                       # the staging compose files in this repository
+//   node scripts/check-deploy.mjs --env staging.env     # also an operator's env file (values are never printed)
+//   docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json > resolved.json
+//   node scripts/check-deploy.mjs --resolved resolved.json [--rehearsal]   # what Docker would actually run (C.9.0.9B)
+//
+// Topology rules (deploy/compose.staging.yml + compose.dokploy.yml):
+//   • no service in the base staging file publishes a host port; no database container in it;
+//   • the API, worker, migrations and ClamAV are not on the reverse-proxy (`edge`) network and have no router labels;
+//   • every API variable is one the API reads (catches renamed variables such as S3_ACCESS_KEY_ID);
+//   • unapproved integrations, cross-product reporting and external AI are pinned off, not left to defaults;
+//   • TRUSTED_PROXY_HOPS is 2 only while the API is reachable solely through a web server's proxy.
+//   • C.9.1: an approved image by digest (no build on the server), no-new-privileges, dropped capabilities, memory limits,
+//     no host mounts or host namespaces; scanning, S3 storage, enforced entitlements and the profile pinned.
+// Env-file rules (managed PostgreSQL and secrets): DATABASE_URL uses verify-full TLS, a non-superuser role and a non-local host;
+// SESSION_SECRET and PAYMENT_WEBHOOK_SECRET are long enough; nothing development-only is set.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PRIVATE = ['api', 'api-b', 'api-lb', 'worker', 'migrate', 'clamav'];
+const PINNED_OFF = { ENERGY_CONNECTORS: 'off', ALLOW_UNVERIFIED_CONNECTORS: 'off', ALLOW_UNVERIFIED_CSMS: 'off', CHARGING_ADAPTER: 'sim', CROSS_PRODUCT_REPORTING: 'off', AI_PROVIDER: 'off', AUTO_SEED: 'off', REPORTS_INCLUDE_SYNTHETIC: 'off', AUTH_MODE: 'oidc', TROPOS_ENV: 'staging', RATE_LIMIT_STORE: 'postgres',
+  // C.9.1 (DEP-04): security controls pinned in the file, not left to environment overrides.
+  UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', ENTITLEMENT_MODE: 'enforce', DEPLOYMENT_PROFILE: 'beta_staging' };
+/** Settings a named local rehearsal may relax (the API also requires TROPOS_REHEARSAL=local for each). */
+const REHEARSAL_MAY_RELAX = ['AUTH_MODE', 'OBJECT_STORAGE'];
+/** Tropos's own containers (built from deploy/Dockerfile). */
+const TROPOS = ['migrate', 'api', 'api-b', 'worker', 'operations', 'energy', 'transition'];
+const DIGEST = /@sha256:[0-9a-f]{64}$/;
+/** C.9.2.3: where the managed database's CA appears inside the API, worker and migration containers. */
+export const CA_PATH = '/run/secrets/pg-ca.crt';
+/** C.9.2.3: X-Forwarded-For hops the API must trust, from the edge mode recorded on the API service (label tropos.edge).
+ *  dns-only (staging reference): Traefik + web server = 2. cloudflare-proxied (production overlay): Cloudflare-trusting
+ *  Traefik + web server, with Cloudflare's own entry = 3. A directly routed API: 1. */
+export function expectedHops(svcs) {
+  // C.9.3.3: every API replica must record the same edge mode (they share one TRUSTED_PROXY_HOPS).
+  const replicas = ['api', 'api-b'].filter((n) => svcs[n]);
+  const modes = new Set(replicas.map((n) => JSON.stringify(svcs[n]?.labels?.['tropos.edge'] ?? null)));
+  if (modes.size > 1) return { error: `API replicas record different edge modes (${replicas.map((n) => `${n}: ${svcs[n]?.labels?.['tropos.edge'] ?? 'none'}`).join(', ')}); they must match` };
+  const labels = svcs.api?.labels ?? {};
+  if (/traefik\.http\.routers/.test(JSON.stringify(labels))) return { hops: '1', why: 'a directly routed API' };
+  const edge = labels['tropos.edge'];
+  if (edge === 'dns-only') return { hops: '2', why: 'Cloudflare DNS only (Traefik + web server)' };
+  if (edge === 'cloudflare-proxied') return { hops: '3', why: 'Cloudflare proxied (Cloudflare + Traefik + web server)' };
+  return { error: `api: label tropos.edge is ${JSON.stringify(edge ?? null)}; expected dns-only or cloudflare-proxied` };
+}
+/** Variables read outside config.ts's schema (by libraries or capability parsing). */
+const EXTRA_KNOWN = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'CAP_TRANSITION_MRV'];
+
+export function configKeys(src = readFileSync(path.join(ROOT, 'services/core-api/src/config.ts'), 'utf8')) {
+  return new Set([...src.matchAll(/^\s+([A-Z][A-Z0-9_]+):\s*z\./gm)].map((m) => m[1]).concat(EXTRA_KNOWN));
+}
+
+/** Check a parsed base compose file (and optionally a routing override). Returns a list of problems. */
+export function checkCompose(base, routing, keys = configKeys()) {
+  const out = [];
+  const svcs = base.services ?? {};
+  if (svcs.db || Object.values(svcs).some((s) => /^postgres(:|$)/.test(String(s.image ?? '')))) out.push('base: contains a database container (staging uses managed PostgreSQL; the stand-in belongs in compose.staging.local.yml)');
+  for (const [name, s] of Object.entries(svcs)) {
+    if (s.ports?.length) out.push(`base: ${name} publishes host ports (${s.ports.join(', ')}); use expose and the reverse proxy`);
+    const nets = Array.isArray(s.networks) ? s.networks : Object.keys(s.networks ?? {});
+    if (PRIVATE.includes(name) && nets.includes('edge')) out.push(`base: ${name} is on the edge network; it must be private`);
+  }
+  const env = svcs.api?.environment ?? {};
+  for (const k of Object.keys(env)) if (!keys.has(k) && !['ENGINE', 'PORT'].includes(k) && !keys.has(k.replace(/^CAP_/, 'CAP_'))) out.push(`api: ${k} is not read by the API (renamed or misspelt?)`);
+  for (const [k, v] of Object.entries(PINNED_OFF)) if (String(env[k] ?? '') !== v) out.push(`api: ${k} must be pinned to "${v}" in staging (found ${env[k] === undefined ? 'nothing' : JSON.stringify(env[k])})`);
+  if (!/^\$\{DATABASE_URL:\?/.test(String(env.DATABASE_URL ?? ''))) out.push('api: DATABASE_URL must be required (${DATABASE_URL:?...})');
+  // C.9V VG-04: only the migrate job connects as the schema owner.
+  if (!/^\$\{MIGRATION_DATABASE_URL:\?/.test(String(svcs.migrate?.environment?.DATABASE_URL ?? ''))) out.push('migrate: DATABASE_URL must be ${MIGRATION_DATABASE_URL:?...} (the owner login; the API and worker use the runtime login)');
+  // C.9.1 (DEP-06): the base file never builds; it runs a required, approved image (by digest at deployment time).
+  for (const name of TROPOS) {
+    const sv = svcs[name]; if (!sv) continue;
+    if (sv.build) out.push(`base: ${name} has a build section; staging runs an approved image only (local builds: compose.staging.local.yml)`);
+    if (!/^\$\{TROPOS_IMAGE:\?/.test(String(sv.image ?? ''))) out.push(`base: ${name} image must be \${TROPOS_IMAGE:?...} (required, no local default)`);
+  }
+  const hops = String(env.TRUSTED_PROXY_HOPS ?? '').match(/(\d+)\}?$/)?.[1];
+  if (routing) {
+    for (const [name, s] of Object.entries(routing.services ?? {})) {
+      const labels = JSON.stringify(s.labels ?? {});
+      if (PRIVATE.includes(name) && /traefik\.http\.routers/.test(labels)) out.push(`routing: ${name} has a public router; only web servers may be routed`);
+      if (s.ports?.length) out.push(`routing: ${name} publishes host ports`);
+    }
+    const apiRouted = /traefik\.http\.routers/.test(JSON.stringify(routing.services?.api?.labels ?? {}));
+    if (apiRouted && hops !== '1') out.push('routing: the API is routed directly, so TRUSTED_PROXY_HOPS must be 1 (2 would trust a client-supplied X-Forwarded-For)');
+  }
+  if (hops !== '2' && hops !== '1') out.push(`api: TRUSTED_PROXY_HOPS default must be 1 or 2 (found ${hops ?? 'nothing'})`);
+  return out;
+}
+
+/** C.9.0.9B: check a RESOLVED configuration (`docker compose … config --format json`), i.e. what Docker would actually run
+ *  after merging every file. This catches an override that publishes ports or adds a database, which the per-file check
+ *  cannot see. `target` is 'staging' (a real deployment) or 'rehearsal' (local / CI, where loopback ports are allowed). */
+export function checkResolved(cfg, target = 'staging', keys = configKeys()) {
+  const out = [];
+  const svcs = cfg.services ?? {};
+  const netName = (n) => cfg.networks?.[n]?.name ?? n;
+  for (const [name, s] of Object.entries(svcs)) {
+    const ports = s.ports ?? [];
+    for (const p of ports) {
+      const ip = p.host_ip ?? '';
+      if (target === 'staging') out.push(`resolved: ${name} publishes port ${p.published ?? '?'}→${p.target} on ${ip || 'all interfaces'}; staging publishes nothing (the reverse proxy reaches services over the edge network)`);
+      else if (!['127.0.0.1', '::1'].includes(ip)) out.push(`resolved: ${name} publishes port ${p.published ?? '?'} on ${ip || 'all interfaces'}; rehearsals bind to 127.0.0.1 only`);
+    }
+    const nets = Object.keys(s.networks ?? {}).map(netName);
+    const edge = netName('edge');
+    if (PRIVATE.includes(name) && nets.includes(edge)) out.push(`resolved: ${name} is on the reverse-proxy network (${edge}); it must be private`);
+    if (PRIVATE.includes(name) && /traefik\.http\.routers/.test(JSON.stringify(s.labels ?? {}))) out.push(`resolved: ${name} has a public router`);
+    const env = s.environment ?? {};
+    // C.9.1 (DEP-06/07): immutable image, least privilege and limits.
+    if (s.privileged) out.push(`resolved: ${name} is privileged`);
+    if (s.network_mode === 'host' || s.pid === 'host' || s.ipc === 'host') out.push(`resolved: ${name} shares a host namespace`);
+    if (!(s.security_opt ?? []).some((o) => /^no-new-privileges(:true)?$/.test(o))) out.push(`resolved: ${name} lacks security_opt no-new-privileges:true`);
+    if ((s.cap_add ?? []).length) out.push(`resolved: ${name} adds Linux capabilities (${s.cap_add.join(', ')})`);
+    if (!s.mem_limit && !s.deploy?.resources?.limits?.memory) out.push(`resolved: ${name} has no memory limit`);
+    if (TROPOS.includes(name)) {
+      if (!(s.cap_drop ?? []).includes('ALL')) out.push(`resolved: ${name} does not drop all Linux capabilities`);
+      if (s.user && /^(0|root)(:|$)/.test(String(s.user))) out.push(`resolved: ${name} runs as root`);
+      if (target === 'staging' && !DIGEST.test(String(s.image ?? ''))) out.push(`resolved: ${name} image is ${JSON.stringify(s.image ?? null)}; staging runs an approved image by digest (…@sha256:<64 hex>)`);
+      if (target === 'staging' && s.build) out.push(`resolved: ${name} would be built on the server; staging runs an approved image only`);
+    }
+    // C.9.3.1: third-party containers (ClamAV, the internal API load balancer) are pinned by digest too, so a base update
+    // is a reviewed change and the scanned image is the one that runs.
+    else if (target === 'staging' && !DIGEST.test(String(s.image ?? ''))) out.push(`resolved: ${name} image is ${JSON.stringify(s.image ?? null)}; staging pins third-party images by digest (set ${name.toUpperCase().replace(/-/g, '_')}_IMAGE to a reviewed …@sha256:<64 hex>)`);
+    if (target === 'staging') for (const v of s.volumes ?? []) if (v.type === 'bind') out.push(`resolved: ${name} mounts a host path (${v.source ?? '?'}); staging uses no host mounts`);
+    if (target === 'staging' && env.TROPOS_REHEARSAL) out.push(`resolved: ${name} sets TROPOS_REHEARSAL (compose.staging.local.yml is for local rehearsals and CI only)`);
+    if (target === 'staging' && /^postgres(:|$)/.test(String(s.image ?? ''))) out.push(`resolved: ${name} runs a PostgreSQL container; staging uses managed PostgreSQL`);
+    if (['api', 'api-b', 'worker', 'migrate'].includes(name)) {
+      for (const k of Object.keys(env)) if (!keys.has(k) && !['ENGINE', 'PORT', 'TROPOS_REHEARSAL'].includes(k)) out.push(`resolved: ${name}: ${k} is not read by the API`);
+      for (const [k, v] of Object.entries(PINNED_OFF)) if (k !== 'TROPOS_ENV' && String(env[k] ?? '') !== v && !(target === 'rehearsal' && REHEARSAL_MAY_RELAX.includes(k))) out.push(`resolved: ${name}: ${k} is ${JSON.stringify(env[k] ?? null)}, expected "${v}"`);
+      if (target === 'staging') {
+        // C.9.1 (DEP-05): verify-full only (require/verify-ca lose certificate checks in pg v9; see services/core-api/src/config.ts).
+        let q = null; try { q = new URL(String(env.DATABASE_URL)).searchParams; } catch { /* reported below */ }
+        if (q?.get('sslmode') !== 'verify-full') out.push(`resolved: ${name}: DATABASE_URL must use sslmode=verify-full (with sslrootcert= for the provider's CA)`);
+        if ((q?.get('uselibpqcompat') ?? '').toLowerCase() === 'true') out.push(`resolved: ${name}: DATABASE_URL must not set uselibpqcompat=true`);
+        // C.9.2.3: the provider CA arrives as the env-sourced secret pg_ca at /run/secrets/pg-ca.crt (no host file).
+        if (q && q.get('sslrootcert') !== CA_PATH) out.push(`resolved: ${name}: DATABASE_URL must use sslrootcert=${CA_PATH} (the provider CA secret)`);
+        if (!(s.secrets ?? []).some((x) => x.source === 'pg_ca' && x.target === 'pg-ca.crt')) out.push(`resolved: ${name}: does not mount the pg_ca secret as pg-ca.crt`);
+        const hops = String(env.TRUSTED_PROXY_HOPS ?? '');
+        const want = expectedHops(svcs);
+        if (want.error) out.push(`resolved: ${want.error}`);
+        else if (hops !== want.hops) out.push(`resolved: ${name}: TRUSTED_PROXY_HOPS is ${hops || 'unset'}; expected ${want.hops} for ${want.why}`);
+      }
+    }
+  }
+  if (target === 'staging' && !svcs.clamav) out.push('resolved: ClamAV is not running (uploads must be scanned)');
+  if (target === 'staging') {
+    const ca = cfg.secrets?.pg_ca;
+    if (!ca) out.push('resolved: the pg_ca secret (provider CA) is not defined');
+    else if (ca.file) out.push('resolved: the pg_ca secret comes from a host file; supply the PEM as PG_CA_CERT (environment source)');
+    else if (ca.environment !== 'PG_CA_CERT') out.push('resolved: the pg_ca secret must be sourced from PG_CA_CERT');
+  }
+  return out;
+}
+
+/** Parse KEY=VALUE lines (comments and blanks ignored). */
+export function parseEnv(text) {
+  const env = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m) env[m[1]] = m[2].replace(/\s+#.*$/, '').replace(/^(['"])(.*)\1$/, '$2');
+  }
+  return env;
+}
+
+/** Check an operator's env file. Messages name the variable and the rule, never the value. */
+export function checkEnv(env) {
+  const out = [];
+  const isPlaceholder = (v) => /^<.*>$/.test(v ?? '');
+  const db = env.DATABASE_URL;
+  if (!db || isPlaceholder(db)) out.push('DATABASE_URL: missing');
+  else {
+    let u;
+    try { u = new URL(db); } catch { out.push('DATABASE_URL: not a valid URL'); }
+    if (u) {
+      if (!/^postgres(ql)?:$/.test(u.protocol)) out.push('DATABASE_URL: must be a postgres:// URL');
+      if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(u.username))) out.push('DATABASE_URL: connects as an administrator role; use the non-superuser owner (deploy/managed-db-setup.sql)');
+      if (['localhost', '127.0.0.1', '::1', 'db'].includes(u.hostname)) out.push('DATABASE_URL: points at a local database; staging uses managed PostgreSQL');
+      if (u.searchParams.get('sslmode') !== 'verify-full') out.push('DATABASE_URL: must set sslmode=verify-full (and sslrootcert= for the provider\'s CA)');
+      if ((u.searchParams.get('uselibpqcompat') ?? '').toLowerCase() === 'true') out.push('DATABASE_URL: must not set uselibpqcompat=true');
+      if (u.searchParams.get('sslrootcert') !== CA_PATH) out.push(`DATABASE_URL: must set sslrootcert=${CA_PATH} (the provider CA, supplied as PG_CA_CERT)`);
+    }
+  }
+  // C.9V VG-04: a separate owner URL for the migrate job, on the same host and database, as a DIFFERENT login.
+  const mig = env.MIGRATION_DATABASE_URL;
+  if (!mig || isPlaceholder(mig)) out.push('MIGRATION_DATABASE_URL: missing (the schema owner, used only by the migrate job)');
+  else {
+    let m, u;
+    try { m = new URL(mig); } catch { out.push('MIGRATION_DATABASE_URL: not a valid URL'); }
+    try { u = new URL(db); } catch { /* reported above */ }
+    if (m) {
+      if (m.searchParams.get('sslmode') !== 'verify-full' || m.searchParams.get('sslrootcert') !== CA_PATH) out.push(`MIGRATION_DATABASE_URL: must set sslmode=verify-full and sslrootcert=${CA_PATH}`);
+      if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(m.username))) out.push('MIGRATION_DATABASE_URL: connects as an administrator role; use the non-superuser owner');
+      if (u && decodeURIComponent(m.username) === decodeURIComponent(u.username)) out.push('DATABASE_URL: uses the same login as MIGRATION_DATABASE_URL; the API must run as the separate runtime login (managed-db-setup.sql block E)');
+      if (u && (m.hostname !== u.hostname || m.pathname !== u.pathname)) out.push('MIGRATION_DATABASE_URL: must name the same host and database as DATABASE_URL');
+    }
+  }
+  const pem = env.PG_CA_CERT ?? '';
+  if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(pem.replace(/\\n/g, '\n'))) out.push('PG_CA_CERT: must contain the managed database provider\'s CA certificate (PEM)');
+  for (const k of ['SESSION_SECRET', 'PAYMENT_WEBHOOK_SECRET']) if (!env[k] || isPlaceholder(env[k]) || env[k].length < 32) out.push(`${k}: missing or shorter than 32 characters`);
+  if ((env.AUTH_MODE ?? 'oidc') !== 'oidc') out.push('AUTH_MODE: must be oidc');
+  for (const k of ['OIDC_ISSUER', 'OIDC_JWKS_URL']) if (env[k] && !isPlaceholder(env[k]) && !env[k].startsWith('https://')) out.push(`${k}: must be https`);
+  if (env.MAIL_PROVIDER === 'log') out.push('MAIL_PROVIDER: log is for development only');
+  for (const [k, v] of Object.entries({ CROSS_PRODUCT_REPORTING: 'on', ALLOW_UNVERIFIED_CONNECTORS: 'on', ALLOW_UNVERIFIED_CSMS: 'on', AUTO_SEED: 'on' })) if (env[k] === v) out.push(`${k}: must stay off in staging`);
+  if (env.TROPOS_IMAGE && !isPlaceholder(env.TROPOS_IMAGE) && !DIGEST.test(env.TROPOS_IMAGE)) out.push('TROPOS_IMAGE: must reference the approved image by digest (…@sha256:<64 hex>), never a mutable tag');
+  for (const [k, v] of Object.entries({ UPLOAD_SCANNER: 'none', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report' })) if (env[k] === v) out.push(`${k}: ${v} is refused in staging`);
+  if (env.AI_PROVIDER && env.AI_PROVIDER !== 'off' && env.AI_PROVIDER !== 'mock') out.push('AI_PROVIDER: external AI providers need REAP approval (docs/83); use off or mock');
+  return out;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const r = process.argv.indexOf('--resolved');
+  // `yaml` is loaded only for YAML input, so --resolved (JSON) runs without installed dependencies (CI container job).
+  const { parse } = r > 0 ? { parse: null } : await import('yaml');
+  const read = (f) => parse(readFileSync(path.join(ROOT, f), 'utf8'), { merge: true });
+  const problems = r > 0
+    ? checkResolved(JSON.parse(readFileSync(process.argv[r + 1], 'utf8')), process.argv.includes('--rehearsal') ? 'rehearsal' : 'staging')
+    : checkCompose(read('deploy/compose.staging.yml'), read('deploy/compose.dokploy.yml'));
+  const i = process.argv.indexOf('--env');
+  if (i > 0) problems.push(...checkEnv(parseEnv(readFileSync(process.argv[i + 1], 'utf8'))).map((p) => `env: ${p}`));
+  if (problems.length) { console.error(`deployment configuration: ${problems.length} problem(s)\n  - ${problems.join('\n  - ')}`); process.exit(1); }
+  console.log('deployment configuration: ok');
+}

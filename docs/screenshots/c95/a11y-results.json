@@ -1,0 +1,86 @@
+[
+ {
+  "name": "Design system showcase",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 1
+ },
+ {
+  "name": "Ops fleet schedule",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Ops operator overview",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Energy overview",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Energy setup & commissioning",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Transition methodology",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 1
+ },
+ {
+  "name": "Experience Centre",
+  "width": 1440,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Design system showcase",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 1
+ },
+ {
+  "name": "Ops fleet schedule",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Ops operator overview",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Energy overview",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Energy setup & commissioning",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 0
+ },
+ {
+  "name": "Transition methodology",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 1
+ },
+ {
+  "name": "Experience Centre",
+  "width": 390,
+  "violations": [],
+  "targetsUnder24px": 0
+ }
+]

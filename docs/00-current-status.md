@@ -1,0 +1,236 @@
+# Tropos Systems: current status (authoritative)
+
+**This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
+
+**Last updated:** Phase C.9V (Package A), 17 December 2026 ([release governance report](qa/c9v-release-governance-report.md)). Earlier: [C.9R](qa/c9r-release-acceptance.md), [C.9.6.3](qa/c9.6.3-report.md), [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
+**Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
+
+**Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
+
+## Products
+
+| Product | What works (tested) | Simulated or not connected | Not built |
+|---|---|---|---|
+| **Tropos Core** (API, PostgreSQL with RLS) | Tenancy and RLS; **database TLS required in staging and production (C.9.0)**; **resolved deployment configuration validated in CI (C.9.0)**; invitations (organisations and Transition) with renewal; roles; audit; entitlements; jobs with retry and failure view; **transactional message outbox** (encrypted invitation links, retries, rate limits, admin view); server-side OIDC sign-in through the web servers, tested in a browser with a mock IdP; backup and restore verified; container images; OpenAPI contract and privileged-path inventory enforced by tests | Development sign-in in the demo. A production identity provider is not selected. **C.9.4:** document uploads are idempotent (Idempotency-Key). E-mail provider **off**: an **SMTP reference adapter (C.9.0)** exists, tested against a fake server only | A chosen e-mail provider, bounce webhook (doc 77) |
+| **Tropos Operations** | **First tariff of a site published from the UI (C.9.0)**; platform AI controls (budgets, removal, usage resolution); invitation acceptance in the browser (C.7.5); messages panel for platform administrators; charging network, sessions, tariffs, disputes and refunds (simulated payments); support cases with assignment, history, resolution and stale-update protection; charger maintenance from alarm to closed work order; fleet (vehicles, CSV import, assignments, readiness); organisation onboarding, subscriptions, users and roles; platform console (approvals, incidents, jobs); reporting consent; Getting started checklist | Chargers (simulator; CSMS frames ingested); payments (sandbox). **C.9.4:** saved, versioned advisory fleet plans with accept/reject and audit (advice only) | Host revenue-share onboarding |
+| **Tropos Energy** | **C.9.6.3:** controlled report lifecycle with two-person approval and customer acknowledgement; portfolio maintenance and due-date view. Monitoring, analytics with **hand-verified KPIs and honest provenance (C.9.0)**, **Energy Copilot card (C.9.0, demo model)**, reports with sign-off, work orders with an enforced lifecycle, inspections, documents, **reporting consent for Energy-only customers (C.7.4)**, accessibility at all swept widths | Vendor connectors built read-only and off (Huawei; SolarEdge, Victron, Fronius simulated). **C.9.4:** commissioning checklist and two-person operational acceptance | Weather-adjusted performance; live connector verification (pilot P1, [91](91-pilot-packages.md)); Solis, Sungrow, Growatt, Sigenergy planned |
+| **Tropos Driver** (Expo; web build tested) | Charging journeys, wallet, map, garage, notifications, interruption messaging; **C.9.4:** charging summary with honest provenance (SIMULATED, missing readings and unpriced sessions shown), manual home-charging log | Payments, OEM telematics | Native device testing and store builds; referrals; car-derived analytics; connected home chargers |
+| **Tropos Transition** | Submissions with validation; review, approval and publication by different people; MRV indicators with a verification matrix; NDC tracker; regional comparison; jurisdiction onboarding; institutional invitations **with an identity provider for brand-new users, renewal and e-mail (C.7.2–C.7.3)**; commercial contributions (disabled by default) | Synthetic demonstration jurisdictions only. **C.9.4:** fiscal-year conventions (calendar default, publisher-recorded) and electricity-system lifecycle | Network losses and demand indicators; an institution's approved methodology |
+| **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
+| **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
+| **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9V (Package A) in one paragraph
+
+Release governance and version management, no new product features. Versions are now formal:
+- `release/compatibility.json` records the ecosystem (1.0.0-rc.1, release candidate) and component versions;
+- `release/required-checks.json` is the one list of seven required CI jobs. The publication gate enforces it, including
+  the malware scanner rehearsal that the old gate missed (VG-01);
+- `npm run check` and CI verify versions, the lockfile, the schema head, the API contract fingerprint, the changelog,
+  Driver build numbers and the inventory (VG-06).
+
+The API and worker now run as a **separate runtime database login** that owns nothing (0068, `tropos_system`). Staging
+and production refuse to start as the schema owner (VG-04, B40 closed).
+
+The one current release procedure is [docs/96](96-release-governance-and-procedure.md) (VG-05).
+
+Prepared for the owner, and **nothing executed**:
+- the repository protection package (VG-03);
+- the branch register (VG-08: every branch is contained in `release/1.0`);
+- the approval package.
+
+Field and Edge are designed only ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
+[docs/98](98-field-edge-contracts-and-plan.md)). Their code starts after the approved consolidation.
+
+Repository governance (18 Dec): **private**, owner account on **GitHub Pro**, rulesets enforced on `main` (pull requests only, the 7 required checks, no force-push or deletion), historical branches and `v*` tags protected. GitHub secret scanning and code scanning are not available on this plan; CI scans and tests compensate ([approval package §3](qa/c9v-owner-approval-package.md)).
+
+CI-C9R-01 remains a recorded residual risk, with new diagnostics. Professional report issue stays gated (VG-07).
+
+## C.9R in one paragraph
+
+* **Release candidate 1.0.0-rc.1, prepared for owner acceptance** (not merged, tagged, published or deployed).
+* **Security closure:** evidence disposal now needs a database custodian login, a reference, a reason and two people
+  (0066; the application role could previously unlock it); report free text classified — internal reasons for staff,
+  customer notices for financial viewers, restricted viewers see status only (0067); earlier issued revisions open as
+  unchanged originals with their current status; acknowledgement wording states what it records and what it does not;
+  destructive orphan deletion off outside development; **ClamAV candidate digest rehearsed in a new CI job** (signatures,
+  EICAR, fail-closed, restart) and adopted as the staging default.
+* **Maintenance:** recurrence per physical unit; every figure states its time window; facility filters in SQL; measured
+  to 1,000 facilities / 20,000 work orders (< 0.3 s locally).
+* **Prepared for the owner:** staging runbook, budget scenarios (prices unverified since 9 Dec), secrets register,
+  monitoring and incident plan, proposed approval matrix, commissioning, retention and SLA policies, Energy pilot pack
+  with reconciliation template and unit-economics assumptions. New owner decisions OA-C9R-01 to 03.
+* **Not done:** staging, real IdP, independent penetration test, physical devices, manual accessibility; repository
+  still public; capability inventory unchanged.
+
+## C.9.6.3 (and C.9.6.2) in one paragraph
+
+* **Controlled engineering reports (migrations 0064, 0065):** draft → review → approval by a *different* person →
+  issue → supersede or withdraw, enforced in the API and the database. Approval is bound to the exact renderings the
+  reviewer previewed; customers accept or dispute only the stored document they opened; restricted viewers never see
+  financial values or full digests; schedules create drafts only and pause if their preparer loses authority; snapshots
+  are consistent; commissioning acceptance summaries are a controlled report kind; evidence relied on by an accepted
+  record cannot be deleted or altered, and a reviewed disposal is logged permanently. Approval in software is not
+  professional sign-off (OA-C963-01).
+* **Product:** Energy portfolio **Maintenance and due-date performance** workspace (overdue, due soon, attention queue,
+  filters; no SLA claimed, OA-C963-03); site overview answers "in service" and "generating now" separately; Operations
+  labels synthetic figures SIMULATED; Transition executive dashboard reading order; controlled report samples; validated
+  gallery (166 screens at `a7cf93e`).
+* **Assurance:** storage deletes need 90 s of lease left and recovery waits 2 min after a lapse; populated 0063 → 0065
+  upgrade and backup drill verified on PostgreSQL 16; bundle sizes within budget (Energy +5.8 %).
+* **Not done:** ClamAV image still a deployment blocker (a 0-HIGH candidate digest is identified but not rehearsed,
+  OA-42); S3 deletion refused (OA-C961-02); retention periods, approval matrix and SLA await the owner (OA-C963-01..03);
+  no physical-device or manual accessibility testing; capability percentages unchanged.
+
+## C.9.6.1 in one paragraph
+
+* **Release-candidate fixes (migrations 0060 amended, 0062, 0063):** a populated 0059 database now upgrades (0060 had
+  never been applied persistently; [evidence](qa/c9.6.1-migration-0060-amendment.md)); a facility registered as planned
+  stays so permanently and its legacy attestation can no longer be confirmed; unscanned evidence is final only in
+  development and test; acceptance refuses failed or untested items; orphan deletion is bound to the object's identity,
+  written to a durable ledger before the store is called, recovered by inspection only, and refused on S3 until the
+  provider is verified (OA-C961-02).
+* **Product:** Energy site-at-a-glance and filters that survive the return trip; reports that say *not applicable* and
+  *not assessed* instead of 0; Operations operator overview and charging schedule rebuilt on Design System 2.0 with a
+  scaled revenue chart and table alternatives; Driver chart shows the whole chosen period and keeps design samples in a
+  collapsed future section; Transition shell split into modules; website leads with customer questions; launcher offers
+  `npm ci` only when dependencies are the sole problem; validated screenshot gallery.
+* **Not done:** Design System adoption is 72 % on the 13 priority screens and **16 % across every screen** (new,
+  comprehensive measure), far from 85 %; Transition executive dashboard and fleet/enterprise dashboards not rebuilt;
+  no physical-device or manual accessibility testing; ClamAV image remains a deployment blocker; capability percentages
+  unchanged.
+
+## C.9.6 in one paragraph
+
+* **Integrity (migrations 0060–0061):** a commissioning date is cleared only by a two-person correction and never
+  moved; decided commissioning records are immutable; legacy attestations need a second person and cannot be used for
+  facilities registered as planned; evidence must pass the malware scan before submission and acceptance; one lock
+  order prevents conflicting outcomes (tested on PostgreSQL). Orphaned files are removed only through a stored,
+  time-limited review approved by a second platform administrator, with upload claims and per-key re-validation.
+* **Product:** Energy portfolio workspace (attention queue with evidence, operating vs planned capacity, filters);
+  sample report gallery generated by the engine and a document-control block in every report; storage reconciliation
+  console; Driver analytics period selector and stale-response protection; console styles on design tokens.
+* **Owner testing:** `node scripts/preflight.mjs` (changes nothing), `start-tropos-demo.command` for macOS,
+  `npm run demo -- --open`, Experience Centre "New in C.9.6", [setup guide](qa/c9.6-owner-setup-and-testing-guide.md).
+* **Not done:** Design System adoption reached 62 % of priority-screen patterns, not the 85 % target; Operations and
+  Transition dashboards were not rebuilt; no physical-device or manual accessibility testing; ClamAV image remains a
+  deployment blocker; capability percentages unchanged.
+
+## C.9.4 in one paragraph
+
+* **Product:** five additive migrations (0054–0058).
+  * Driver analytics no longer turn unknowns into zeros or call sandbox data measured. Drivers get a manual home-charging log.
+  * Operations saves versioned advisory fleet plans (B21).
+  * Energy records commissioning with two-person acceptance.
+  * Transition supports institution-recorded fiscal years and retired electricity systems without losing history.
+  * Core uploads are idempotent.
+* **Security and release:** OS-patch provenance manifest checked in CI; HAProxy-aware rolling restart; fresh third-party scans (OA-42).
+* **Governance:** optional tool attribution off for future commits and PRs; `CONTRIBUTING.md`; release-history proposal with a verified squash demonstration (OA-41).
+* **Capability (built and tested, §3 of the report):** Core 83 %, Transition 80 %, Operations 73 %, Energy 67 %, Driver 67 %, Intelligence 60 %.
+* **Still not deployed.** Next: OA-38, OA-03 and OA-41 now; then Gate B.
+
+## C.9.3 in one paragraph
+
+* **Release blocker resolved:** Debian security updates are applied at build time to the distroless base's own packages, so the CI-built image scans with **0** HIGH/CRITICAL findings. No exception was used.
+* **IP protection:** the release workflow no longer passes the image archive through public Actions artifacts.
+* **Reliability:** two API replicas behind a private HAProxy. Rehearsed: rolling restarts with 0 errors under load; a replica kill affects only in-flight requests.
+* **Authentication:** the C.9.2 restart 401s were explained and fixed.
+* **Readiness** checks every migration and its checksum.
+* **Owner testing:** the demo is isolated from real credentials and verified from a fresh clone. There is an owner browser guide and an acceptance checklist.
+* **Driver:** a measured charging summary.
+* **AI:** answers are withheld if the requester loses access mid-request.
+* **Not deployed: Gate C (accounts) is still pending.** Next: OA-38 (owner test) and OA-03 (make the repository private) now; then Gate B; then the [C.9.3 deployment plan](qa/c9.3-deployment-execution-plan.md).
+
+## C.9.2 in one paragraph
+
+* **Release candidate, approval-ready:**
+  * the runtime image is **distroless** (1.05 GB → 320 MB, server-only dependencies, digest-pinned);
+  * the nine OS findings that needed an exception decision are **gone**, so OA-32 is superseded and **no exception was approved**;
+  * one HIGH (glibc) remains, with an upstream fix: the base-digest refresh is engineering task A14;
+  * publication now **promotes the tested image**;
+  * the release gate verifies the exact workflow, repository, commit and attempt.
+* **Deployment:**
+  * the managed-database CA is delivered as a secret;
+  * Cloudflare and proxy trust are validated together;
+  * a schema-compatibility policy (migration 0053) replaces "any newer schema is fine";
+  * graceful drain removes 500s on restart;
+  * a coordinated DR rehearsal (database + objects + configuration) restored a destroyed stack, with every hash and the audit chain verified.
+* **Product:**
+  * admin concurrency fixes;
+  * Driver native-configuration validation;
+  * three AI controls (evidence figures, rate preflight, in-flight revocation).
+* **Website:** rebuilt around real synthetic-demo screenshots.
+* **Next:** Gate B in the [79 §12](79-release-manifest-and-consolidation.md#12-exact-merge-and-release-sequence-c92-supersedes-10) order, then the [C.9.3 deployment plan](qa/c9.3-deployment-execution-plan.md).
+
+## C.9.1 in one paragraph
+
+* **Release engineering (prepared, not approved):** the release workflow is pinned and verifies CI for the exact commit, and the dry run has been rehearsed. It currently **blocks** on 9 unfixed Debian OS findings, which await REAP's decision (OA-32).
+* **Security and deployment:** the staging security settings can no longer be overridden from the environment, and database TLS is proven by negative tests.
+* **Local rehearsal:** the full hardened stack was rehearsed locally: onboarding under enforced entitlements, real ClamAV scanning, tenant isolation, backup and restore, restart, and rollback. The rehearsal found and fixed a rollback defect (RB-01).
+* **Capacity:** measured locally: 4 vCPU / 8 GB is enough for closed beta.
+* **Owner package:** infrastructure budgets ([93](93-infrastructure-schedule-and-budget.md)), identity and e-mail activation ([94](94-identity-and-email-activation.md)), integration activation ([95](95-integration-activation-register.md)), and a prioritised owner register.
+* **Live staging:** not started. It needs REAP's approval and accounts (Gate C).
+
+## Readiness gates (C.9.0 assessment, updated in C.9.4)
+
+| Gate | State | Why |
+|---|---|---|
+| Internal demonstration | **Ready** | All four apps and the API run from `npm run demo` with synthetic data and labelled personas. Every journey in the demo guide has a browser test |
+| Release candidate | **Approval-ready, not approved** | `release/1.0` at 1.0.0-rc.1: patched distroless image (0 HIGH/CRITICAL in CI), release workflow (inactive, no artifact exposure) and exact sequence ([79 §12–13](79-release-manifest-and-consolidation.md#13-c93-changes-to-the-release-process)). Needs OA-25 → OA-06 → review → OA-01 → OA-07 → OA-24 (with OA-40) |
+| Software implementation completeness | **Substantially complete for a controlled pilot** | Capability counted per product in the [C.9.4 report §3](qa/phase-c9.4-report.md#3-capability-assessment-recalculated-from-implemented-software) (Core 83 %, Transition 80 %, Operations 73 %, Energy 67 %, Driver 67 %, Intelligence 60 %). Most of what is missing depends on external decisions or providers ([remaining work](qa/remaining-developer-work.md)) |
+| Developer handover | **Ready for a professional team** | Handbook; current status (this page); generated API, schema and client references; checkpoint and resume notes; staging setup guide; pilot acceptance packages; tests run locally and in CI |
+| Controlled closed beta | **Not yet** | Software for sign-in, invitations and e-mail is in place and tested against mocks. Still blocked by: choosing and configuring a production identity provider, an e-mail provider (OA-19), owner-controlled hosting with a verified backup drill there ([90](90-owner-domain-and-hosting-guide.md)), an independent penetration test (OA-21), a manual accessibility review (OA-28), and named incident ownership (OA-27) |
+| Operational deployment | **Not yet** | No owner-controlled hosting, monitoring, on-call or incident ownership |
+| Commercial readiness | **Not yet** | No payment provider, prices or agreements; no real charger, inverter or vehicle integration verified; no customer acceptance test |
+
+Passing CI does not change any of these gates.
+
+## External dependencies outstanding
+
+1. A production identity provider, with MFA for privileged roles.
+2. Owner-controlled hosting, with backups verified in that environment.
+3. An independent penetration test.
+4. Privacy, data-protection and legal approvals, including any commercial-to-government data sharing.
+5. Institutional approval of reporting methodology and disclosure policy.
+6. Real charger (CSMS), inverter and vehicle integrations, under authorised test plans.
+7. Payment provider selection and verification.
+8. Native mobile builds and device testing (Expo v57 review).
+9. Operational ownership and incident response.
+10. Customer pilot acceptance testing.
+
+## Where to look
+
+| Need | Document |
+|---|---|
+| Start developing | [handbook/README.md](handbook/README.md) |
+| Run a demonstration | [demo-guide.md](demo-guide.md) |
+| Open defects and their history | [qa/consolidated-defect-register.md](qa/consolidated-defect-register.md) |
+| Remaining work with estimates | [qa/remaining-developer-work.md](qa/remaining-developer-work.md) |
+| Progress by phase and how to resume | [qa/development-progress.md](qa/development-progress.md) |
+| Latest phase report | [qa/phase-c9.4-report.md](qa/phase-c9.4-report.md) (previous: [C.9.3](qa/phase-c9.3-report.md), [C.9.2](qa/phase-c9.2-report.md)) |
+| C.9.4 evidence | [products](qa/c9.4-product-improvement-register.md), [security and infrastructure](qa/c9.4-security-and-infrastructure.md), [repository governance](qa/c9.4-repository-governance.md), [commercial readiness](qa/c9.4-commercial-readiness-register.md) |
+| Test the platform in your browser (owner) | [C.9.4 acceptance package](qa/c9.4-owner-acceptance-package.md), [C.9.3 guide](qa/c9.3-owner-browser-testing-guide.md), [checklist](qa/c9.3-owner-acceptance-checklist.md) |
+| C.9.3 evidence | [runtime and release](qa/c9.3-runtime-and-release-evidence.md), [redundancy and authentication](qa/c9.3-redundancy-and-auth-evidence.md), [schema compatibility](qa/c9.3-schema-compatibility-matrix.md), [products](qa/c9.3-product-refinement-report.md) |
+| Live Energy pilot plan (C.9A) | [qa/c9a-live-energy-pilot-plan.md](qa/c9a-live-energy-pilot-plan.md) |
+| First deployment plan (C.9.3) | [qa/c9.3-deployment-execution-plan.md](qa/c9.3-deployment-execution-plan.md) |
+| Release, deployment and recovery evidence (C.9.2) | [image and release](qa/c9.2-runtime-image-and-release-evidence.md), [deployment and recovery](qa/c9.2-deployment-and-recovery-evidence.md), [performance](qa/c9.2-performance-results.md), [security](qa/c9.2-security-assessment.md) |
+| Staging budget, identity and e-mail, integration activation | [93](93-infrastructure-schedule-and-budget.md), [94](94-identity-and-email-activation.md), [95](95-integration-activation-register.md) |
+| Release candidate, manifest and release notes | [79](79-release-manifest-and-consolidation.md), [92](92-release-notes-1.0.0-rc.1.md) |
+| Owner actions (single register) | [qa/owner-action-register.md](qa/owner-action-register.md) |
+| Owner's domain and hosting guide | [90-owner-domain-and-hosting-guide.md](90-owner-domain-and-hosting-guide.md) |
+| Pilot packages (all products) | [91-pilot-packages.md](91-pilot-packages.md) |
+| Roadmap with dependencies | [89-roadmap-c9-to-e.md](89-roadmap-c9-to-e.md#dependency-graph-c90) |
+| Set up staging | [78-staging-setup-guide.md](78-staging-setup-guide.md) |
+| E-mail and messages | [77-transactional-communications.md](77-transactional-communications.md) |
+| Integration acceptance procedures (C.7) | [qa/c7-pilot-readiness-matrix.md](qa/c7-pilot-readiness-matrix.md) |
+| Cross-product reporting methodology | [75-cross-product-reporting.md](75-cross-product-reporting.md) |
+| Pilot pathways | [76-pilot-pathways.md](76-pilot-pathways.md) |
+| Integrations and their verification level | [82-api-guide-and-integration-register.md](82-api-guide-and-integration-register.md) (supersedes 54) |
+
+**Historical documents**, superseded and kept for the record:
+- `63-feature-readiness.md` and `65-phase6-roadmap.md` (Phase 6);
+- `54-integration-register.md` (use 82);
+- the "Readiness summary" of `qa/c7-pilot-readiness-matrix.md` (use the [C.9.0 product assessment](qa/phase-c9-report.md#3-product-by-product-assessment));
+- the phase reports.
+
+Use this page, the remaining-work register and the owner action register instead.

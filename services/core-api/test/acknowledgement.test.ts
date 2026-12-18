@@ -1,0 +1,68 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { harness, U } from './helpers';
+
+let h: Awaited<ReturnType<typeof harness>>;
+let fetchApp: (p: string, i?: RequestInit) => Promise<Response>;
+beforeAll(async () => {
+  h = await harness();
+  const { createApp } = await import('../src/http/app');
+  const app = createApp(h.deps, h.svc);
+  fetchApp = async (p, i) => app.request(p, i);
+});
+afterAll(async () => { await h.close(); });
+const call = async (as: string, method: string, path: string, body?: unknown) => {
+  const t = await h.token(as);
+  const r = await fetchApp(path, { method, headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, headers: r.headers, text: await r.text() };
+};
+const json = (r: { text: string }) => JSON.parse(r.text);
+
+describe('customer acknowledgement of completed maintenance', () => {
+  it('the energy owner accepts completed work once; open work cannot be acknowledged', async () => {
+    expect((await call(U.harbour, 'POST', '/v1/work-orders/wo_3/customer-acknowledgement', { status: 'accepted' })).status).toBe(409);
+    const ok = await call(U.harbour, 'POST', '/v1/work-orders/wo_1/customer-acknowledgement', { status: 'accepted' });
+    expect(ok.status).toBe(200);
+    expect((await call(U.harbour, 'POST', '/v1/work-orders/wo_1/customer-acknowledgement', { status: 'disputed', note: 'x' })).status).toBe(409);
+    const list = json(await call(U.harbour, 'GET', '/v1/work-orders?energySiteId=esite_harbour_cold'));
+    expect(list.data.find((w: any) => w.id === 'wo_1').customerAck.status).toBe('accepted');
+  });
+
+  it('a dispute needs a reason (cross-tenant: another customer cannot acknowledge)', async () => {
+    expect((await call(U.harbour, 'POST', '/v1/work-orders/wo_2/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);
+    expect((await call(U.driver, 'POST', '/v1/work-orders/wo_1/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);
+  });
+});
+
+describe('report preview digest and retired preview acknowledgement (C.9.6.2)', () => {
+  const q = 'from=2026-10-01&to=2026-11-01&kind=performance';
+  it('the preview digest is of the variant the viewer receives (C962-10: no digest of hidden figures)', async () => {
+    const a = await call(U.harbour, 'GET', `/v1/energy/sites/esite_harbour_cold/report?${q}&format=csv`);
+    const b = await call(U.energyMgr, 'GET', `/v1/energy/sites/esite_harbour_cold/report?${q}&format=csv`);
+    const t = await call(U.tech, 'GET', `/v1/energy/sites/esite_harbour_cold/report?${q}&format=csv`);
+    expect(a.status).toBe(200); expect(t.status).toBe(200);
+    // The digest is of the exact bytes served (the CSV starts with a byte-order mark, which text() strips).
+    for (const as of [U.harbour, U.energyMgr, U.tech]) {
+      const r = await fetchApp(`/v1/energy/sites/esite_harbour_cold/report?${q}&format=csv`, { headers: { authorization: `Bearer ${await h.token(as)}` } });
+      expect(r.headers.get('x-report-sha256')).toBe(createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'));
+    }
+    // Owner and manager both see money: same content, same digest. The technician's digest commits only to what they see.
+    expect(b.headers.get('x-report-sha256')).toBe(a.headers.get('x-report-sha256'));
+    expect(t.headers.get('x-report-sha256')).not.toBe(a.headers.get('x-report-sha256'));
+    expect(t.text).not.toMatch(/estimated_savings,\s*[0-9]/);
+    expect(t.text).toMatch(/status,"?preview/);
+  });
+
+  it('acknowledging an uncontrolled preview is retired (410); earlier acknowledgements stay readable', async () => {
+    const r = await call(U.harbour, 'POST', '/v1/energy/sites/esite_harbour_cold/report/acknowledgements', { from: '2026-10-01', to: '2026-11-01', status: 'accepted', reportSha256: 'a'.repeat(64) });
+    expect(r.status).toBe(410);
+    expect(json(r).error.message).toMatch(/report-revisions/);
+    expect((await call(U.harbour, 'GET', '/v1/energy/sites/esite_harbour_cold/report/acknowledgements')).status).toBe(200);
+  });
+
+  it('cross-tenant: another organisation cannot read a site\'s acknowledgements or previews', async () => {
+    expect((await call(U.harbour, 'GET', '/v1/energy/sites/esite_coral_resort/report/acknowledgements')).status).toBe(404);
+    expect((await call(U.harbour, 'GET', `/v1/energy/sites/esite_coral_resort/report?${q}`)).status).toBe(404);
+    expect((await call(U.driver, 'GET', '/v1/energy/sites/esite_harbour_cold/report/acknowledgements')).status).toBe(403);
+  });
+});

@@ -1,0 +1,28 @@
+/* Global styles from the design (helmet). Fonts are self-hosted: see main.tsx. */
+body{margin:0;background:#F6F5F2;font-family:Archivo,system-ui,sans-serif;color:#14151A;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+input,button,select{font-family:inherit}
+button{transition:transform .12s ease}
+button:active:not([disabled]){transform:scale(.97)}
+button:focus-visible,a:focus-visible{outline:2px solid #2A6467;outline-offset:2px;border-radius:4px}
+@keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+.en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
+@media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Phase 6.6 (D66-21): native controls never widen the page. WebKit sizes a <select> to its longest option and a file
+   input to its button and label; inside auto-sized grid cells that pushed the Data tab to 649 px on a 390 px phone. */
+.en-main input, .en-main select, .en-main textarea { max-width: 100%; min-width: 0; }
+/* Form labels are one-column grids; an `auto` column takes the select's longest option (WebKit: 620 px), so the
+   column itself must be allowed to shrink for max-width:100% to mean the label's width. */
+.en-main label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* WebKit draws a <select> at its longest option even under max-width; an explicit width makes it fill (and stay
+   within) its label. Only controls inside form labels; checkboxes and radios keep their size. */
+.en-main label > select, .en-main label > input:not([type=checkbox]):not([type=radio]), .en-main label > textarea { width: 100%; }
+/* A long unbroken token (file name, column list, identifier) wraps instead of widening the page; it breaks only when it
+   would otherwise overflow, so layouts that fit are unchanged. */
+.en-main { overflow-wrap: break-word; }
+
+/* C.5.1: visible focus for the day strip and the equipment table scroller */
+.en-day:focus-visible{outline:2px solid #0E4A4A;outline-offset:-2px}
+.en-scroll:focus-visible{outline:2px solid #0E4A4A;outline-offset:2px;border-radius:6px}

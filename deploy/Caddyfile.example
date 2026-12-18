@@ -1,0 +1,25 @@
+# Reverse proxy TEMPLATE (Caddy 2) for a staging host. Caddy obtains and renews TLS certificates automatically for the
+# names below once their DNS A/AAAA records point at this host. Replace the example names with REAP's subdomains.
+# Each web app is served by its own Tropos server (which also serves /api and /bff for that app, same origin).
+# The Core API is NOT exposed publicly except through the web servers; expose api.<domain> only if the Driver
+# mobile app needs it (it calls the API directly), and then only over TLS.
+{
+	email ops@<REAP domain>          # ACME account contact
+}
+
+operations.staging.example.invalid {
+	encode zstd gzip
+	reverse_proxy operations:3000
+}
+energy.staging.example.invalid {
+	encode zstd gzip
+	reverse_proxy energy:5174
+}
+transition.staging.example.invalid {
+	encode zstd gzip
+	reverse_proxy transition:5176
+}
+api.staging.example.invalid {
+	# Driver mobile app and CSMS webhooks only. TRUSTED_PROXY_HOPS must count this proxy.
+	reverse_proxy api:4000
+}

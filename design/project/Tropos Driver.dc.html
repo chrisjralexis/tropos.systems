@@ -106,7 +106,7 @@ input,button{font-family:inherit}
 <div style="margin-top:26px;font:600 30px/1.12 Archivo,sans-serif;letter-spacing:-.022em">Sign in</div>
 <div style="margin-top:8px;font:400 15px/1.5 Archivo,sans-serif;color:#6B6E7A">Use the email linked to your Tropos account.</div>
 <div style="margin-top:28px;display:flex;flex-direction:column;gap:15px">
-<label style="display:flex;flex-direction:column;gap:7px"><span style="font:500 11px/1 'JetBrains Mono',monospace;letter-spacing:.11em;color:#6B6E7A">EMAIL</span><input value="a.charles@example.gd" style="height:52px;border:1px solid #E4E2DD;border-radius:12px;background:#fff;padding:0 14px;font:400 16px Archivo,sans-serif;color:#14151A"></label>
+<label style="display:flex;flex-direction:column;gap:7px"><span style="font:500 11px/1 'JetBrains Mono',monospace;letter-spacing:.11em;color:#6B6E7A">EMAIL</span><input value="a.charles@example.invalid" style="height:52px;border:1px solid #E4E2DD;border-radius:12px;background:#fff;padding:0 14px;font:400 16px Archivo,sans-serif;color:#14151A"></label>
 <label style="display:flex;flex-direction:column;gap:7px"><span style="font:500 11px/1 'JetBrains Mono',monospace;letter-spacing:.11em;color:#6B6E7A">PASSWORD</span><input type="password" value="passphrase" style="height:52px;border:1px solid #E4E2DD;border-radius:12px;background:#fff;padding:0 14px;font:400 16px Archivo,sans-serif;color:#14151A"></label>
 </div>
 <div style="margin-top:15px;font:600 14px Archivo,sans-serif;color:#174C4F">Forgot password</div>
@@ -623,7 +623,7 @@ input,button{font-family:inherit}
 <div style="flex:1;padding:66px 20px 112px;overflow:auto">
 <div style="display:flex;align-items:center;gap:14px">
 <div style="width:56px;height:56px;border-radius:28px;background:#E4E2DD;display:flex;align-items:center;justify-content:center;font:600 18px Archivo,sans-serif;color:#54576A">AC</div>
-<div><div style="font:600 20px Archivo,sans-serif">Anderson Charles</div><div style="margin-top:3px;font:400 13px Archivo,sans-serif;color:#8C909E">a.charles@example.gd</div></div>
+<div><div style="font:600 20px Archivo,sans-serif">Anderson Charles</div><div style="margin-top:3px;font:400 13px Archivo,sans-serif;color:#8C909E">a.charles@example.invalid</div></div>
 </div>
 
 <div style="margin-top:22px;display:flex;align-items:center;justify-content:space-between;padding:15px 16px;background:#fff;border:1px solid #E4E2DD;border-radius:13px">
@@ -1502,7 +1502,7 @@ class Component extends DCLogic {
       idleSub: !x.idle ? 'No idle fee' : 'Idle fee / min after 15m',
       connectorHeading: 'CONNECTORS · ' + x.connectors.length,
       supportLine: (net.name === 'REAP Charge' ? 'REAP operations' : net.name) + ' · ' + (x.hours === '24/7' ? '24h' : 'office hours'),
-      phone: x.network === 'gog' ? '+1 473 440 2731' : x.network === 'green' ? '+1 473 435 3000' : '+1 473 000 0000',
+      phone: x.network === 'gog' ? '+1 473 000 0001' : x.network === 'green' ? '+1 473 000 0002' : '+1 473 000 0000',
       lat: x.lat, lng: x.lng, raw: x,
     };
   }

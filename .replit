@@ -1,0 +1,57 @@
+# Tropos ecosystem (npm run demo): Core API 4000, Operations 3000, Energy 5174, Transition 5176, Driver web 8081.
+# Open the webview on port 3000 → /start.html (Tropos Experience Centre). Synthetic data only;
+# private preview only — do not deploy publicly.
+run = "npm ci && env -u DATABASE_URL -u PGLITE_DIR npm run demo"
+modules = ["nodejs-22"]
+
+[env]
+TROPOS_ENV = "development"
+AUTH_MODE = "dev"
+SIMULATION = "on"
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+[[ports]]
+localPort = 4000
+externalPort = 3002
+
+[[ports]]
+localPort = 5174
+externalPort = 3001
+
+[[ports]]
+localPort = 5175
+
+[[ports]]
+localPort = 5176
+externalPort = 4200
+
+[[ports]]
+localPort = 8081
+externalPort = 3003
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Tropos private demo"
+
+[[workflows.workflow]]
+name = "Tropos private demo"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "env -u DATABASE_URL -u PGLITE_DIR npm run demo"
+waitForPort = 3000
+
+[workflows.workflow.metadata]
+outputType = "console"

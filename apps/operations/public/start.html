@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/assets/reap-mark.png" />
+<title>Tropos Experience Centre · Tropos Systems</title>
+<meta name="description" content="Tropos Systems — Intelligence. Integration. Transformation. Development and evaluation entry point for Tropos Operations, Energy, Driver and Transition." />
+<style>
+  :root { --teal:#174C4F; --teal-deep:#0E3336; --lime:#E3E52C; --ink:#14151A; --muted:#5F6270; --line:#E4E2DD; --bg:#F6F5F2; --card:#fff; --amber-bg:#FDF6E7; --amber:#7A4E06; --ok:#0A6E55; --ok-bg:#E6F4F0; --bad:#8E2B20; --bad-bg:#FDF1EF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 Archivo, system-ui, sans-serif; }
+  header { background: var(--teal); color: #F1F5F3; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; flex-wrap: wrap; }
+  .brand { font: 600 13px 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .3em; color: var(--lime); }
+  .brand span { color: #F1F5F3; letter-spacing: .04em; font: 500 13px Archivo, system-ui, sans-serif; margin-left: 10px; opacity: .85; }
+  .hero { padding: 26px 0 34px; }
+  .hero h1 { margin: 0 0 8px; font: 600 clamp(24px, 4vw, 34px)/1.15 Archivo, system-ui, sans-serif; letter-spacing: -.01em; }
+  .hero p { margin: 0; max-width: 680px; color: #CFE0DF; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .06em; }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: currentColor; }
+  .up { background: var(--ok-bg); color: var(--ok); } .down { background: var(--bad-bg); color: var(--bad); } .wait { background: #EEF0F0; color: var(--muted); }
+  main { padding: 22px 0 56px; }
+  .note { background: var(--amber-bg); border: 1px solid #EBD9B4; color: var(--amber); border-radius: 12px; padding: 11px 14px; font-size: 13.5px; margin: -20px 0 22px; position: relative; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card h2 { margin: 0; font: 600 18px Archivo, system-ui, sans-serif; }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kicker { font: 600 10.5px 'JetBrains Mono', monospace; letter-spacing: .12em; color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 10px; background: var(--teal); color: #fff; font: 600 14px Archivo, system-ui, sans-serif; text-decoration: none; }
+  .btn:hover { background: var(--teal-deep); } .btn:focus-visible, a:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+  .roles { list-style: none; padding: 0; margin: 2px 0 0; display: grid; gap: 6px; }
+  .roles a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; font-size: 13.5px; }
+  .roles a:hover { border-color: var(--teal); background: #F3F7F7; }
+  .roles small { color: var(--muted); font: 500 11px 'JetBrains Mono', monospace; white-space: nowrap; }
+  h3 { margin: 34px 0 10px; font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--muted); }
+  .flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+  .flow { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; font-size: 13.5px; }
+  .flow b { display: block; margin-bottom: 4px; font-size: 14.5px; }
+  .flow ol { margin: 0; padding-left: 18px; color: var(--muted); }
+  .flow a { color: var(--teal); font-weight: 600; }
+  .flow b small { font-weight: 500; color: var(--muted); font-size: 12.5px; margin-left: 4px; }
+  .flow .not { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: #F3F1EC; color: var(--muted); font-size: 12.5px; }
+  .lede { margin: -4px 0 12px; color: var(--muted); font-size: 14px; max-width: 760px; }
+  footer { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 34px; }
+  code { font: 500 12px 'JetBrains Mono', monospace; background: #F3F1EC; padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><div class="brand">TROPOS<span>by REAP · Experience Centre</span></div><span id="api" class="pill wait"><i></i>CHECKING CORE API</span></div>
+    <div class="hero">
+      <h1>One platform for EV charging, fleets and renewable energy assets.</h1>
+      <p>Open the real applications below. They share one Tropos Core API and one synthetic database, so a change made in one app shows up in the others.</p>
+      <p id="build-info" role="status" style="margin-top:12px;font-size:12px">Checking application versions and source commit…</p>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <p class="note" role="note"><b>Synthetic sandbox.</b> Chargers, payments and vendor platforms are simulated, equipment control is disabled, and all accounts are fictional (<code>@example.invalid</code>). Keep this preview private and don't enter real personal data.</p>
+  <details class="note" id="owner-testing"><summary><b>Testing this demonstration</b> (reset, report a problem, stop)</summary>
+    <ul>
+      <li><b>Reset all data:</b> stop the demonstration and run <code>npm run demo</code> again. The database lives in memory, so every start begins from the same synthetic data.</li>
+      <li><b>Report a problem:</b> note the <i>code revision</i> shown above, the page address, the persona, what you did, what you expected and what happened, plus a screenshot. Use the template in <code>docs/qa/c9.4-owner-acceptance-package.md</code>.</li>
+      <li><b>Stop:</b> press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the terminal running the demo. Nothing keeps running afterwards.</li>
+      <li><b>Acceptance checklist:</b> <code>docs/qa/c9.4-owner-acceptance-package.md</code> (C.9.4 additions) and <code>docs/qa/c9.3-owner-acceptance-checklist.md</code>.</li>
+    </ul>
+  </details>
+  <details class="note" id="new-in-c9r" open><summary><b>Release candidate 1.0.0-rc.1 (C.9R)</b>: owner acceptance, guided Energy pilot walk-through, what changed</summary>
+    <p><b>Status:</b> release candidate for owner acceptance. Not merged, tagged, published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
+    <ol>
+      <li><b>Guided Energy pilot walk-through.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a> → a facility → <i>Data &amp; integrations</i> (CSV import: <i>Check file</i> first) → <i>Equipment</i> (one record per unit) → <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/maintenance" href="#">Maintenance</a> (recurrence is per physical unit; each figure states its period) → <i>Reports</i> → prepare a monthly report.</li>
+      <li><b>Controlled reporting.</b> Submit as the energy manager; <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">engineering reviewer</a> opens the preview, approves and issues; <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">customer</a> opens the document, then accepts or disputes. Acceptance is an explicit decision recorded against the exact document; it does not show the document was read in full and is not an engineering approval.</li>
+      <li><b>Withdrawn and replaced reports.</b> Withdraw or correct an issued revision as the manager: the reason stays internal; an optional notice is written for the customer. Opening an older revision shows its current status before anything else; the original file is never changed.</li>
+      <li><b>Who sees what.</b> Compare the customer with the <a data-app="energy" data-as="technician@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">technician</a> (no financial visibility): restricted documents, no internal reasons, no other people's notes.</li>
+      <li><b>Samples.</b> <a data-app="energy" data-path="/reports/samples/controlled/index.html" href="#">Controlled report samples</a>, including a commissioning summary for a fictional facility (the planned REAP Conference facility is never shown as commissioned).</li>
+    </ol>
+    <p><b>Security and integration limits:</b> evidence disposal only through a database custodian login (none exists); orphan file deletion off outside development; ClamAV digest rehearsed in CI but staging acceptance pending; Huawei connector built read-only and never connected to a live account; repository still public. <b>Owner acceptance checklist:</b> docs/qa/c9r-release-acceptance.md §14. <a href="#build-info">Back to the build and service status</a></p>
+  </details>
+  <details class="note" id="new-in-c963"><summary><b>New in this build (C.9.6.3)</b>: controlled reports, maintenance, what to try first</summary>
+    <ol>
+      <li><b>Energy · controlled reports.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Energy manager → Harbour Foods → Reports</a>: prepare a draft and submit it for review. Then <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">sign in as the engineering reviewer</a>: open the preview first (approval is bound to what you saw), approve, then issue. The preparer can never approve their own report. Approval in the software is not proof of professional qualification.</li>
+      <li><b>Energy · the customer's side.</b> <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Harbour Foods (client) → Reports</a>: only issued revisions appear; open the document before accepting or disputing it. A withdrawn or replaced revision says so and links to the current one.</li>
+      <li><b>Energy · maintenance and due dates.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/maintenance" href="#">Energy manager → Maintenance</a>: work across every site, filtered by due status, assignee, kind and severity; overdue work is labelled overdue, never as a contractual breach (no service commitments are defined).</li>
+      <li><b>Energy · site at a glance.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/overview" href="#">Harbour Foods → Overview</a>: “Is it generating now?” is answered from the latest reading and its age, not from last month's history.</li>
+      <li><b>Report samples.</b> <a data-app="energy" data-path="/reports/samples/controlled/index.html" href="#">Controlled sample gallery</a>: draft, approved, issued (full and restricted), corrected and superseded revisions, and a commissioning summary for a fictional facility. All synthetic; none was sent to anyone.</li>
+      <li><b>Operations · provenance.</b> <a href="/?role=operator&amp;view=op-overview">Charge operator → Overview</a>: synthetic readings are labelled SIMULATED or SAMPLE, never MEASURED, outside production.</li>
+      <li><b>Transition · executive dashboard.</b> <a data-app="transition" href="#">Tropos Transition</a>: a one-sentence summary, three headline indicators and reporting coverage first; dataset identifiers sit behind <i>Details</i>.</li>
+    </ol>
+    <p><b>Known limitations of this build:</b> synthetic data only; reports are not IEC compliance certificates or regulatory approvals; the professional approval policy is an owner decision (OA-C963-01); S3 deletion stays off; the ClamAV image update is not yet validated (OA-42). Owner checklist: docs/qa/c9.6.3-report.md.</p>
+  </details>
+  <details class="note" id="new-in-c961"><summary><b>New in this build (C.9.6.1)</b>: release-candidate fixes and what to try first</summary>
+    <ol>
+      <li><b>Energy · site at a glance.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/overview" href="#">Harbour Foods → Overview</a>: six answers first (operating? performing? needs attention? data reliable? what to do? financial impact?), each linked to where you act. Try the <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_reap_200kwac/overview" href="#">planned REAP facility</a>: every answer reads <i>not applicable</i>, never zero.</li>
+      <li><b>Energy · filters survive the round trip.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Portfolio</a> → filter by <i>Operating</i> and type in the search → open a site → <i>← Portfolio</i>: your filters are still there.</li>
+      <li><b>Energy · reports say “not applicable” and “not assessed”.</b> <a data-app="energy" data-path="/reports/samples/index.html" href="#">Sample report gallery</a>: the planned facility's report no longer reads 0 kWh against an expectation of 0 kWh with “no faults”.</li>
+      <li><b>Operations · operator overview rebuilt.</b> <a href="/?role=operator&amp;view=op-overview">Charge operator → Overview</a>: what needs attention first (with a button to act), KPIs with their source, and a revenue chart with a labelled scale and the real dates (or a plain statement that there was no revenue).</li>
+      <li><b>Operations · charging schedule.</b> <a href="/?role=fleet&amp;view=schedule">Fleet manager → Charging schedule</a>: <i>Show table</i> lists vehicle, charger, window, departure and plan in words. Still advisory: nothing is sent to a charger.</li>
+      <li><b>Driver · analytics.</b> <a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver</a> → your car → analytics: 12 and 24 months now show 12 and 24 months (they showed six); the design samples sit behind <i>Show design preview</i>.</li>
+      <li><b>Platform · storage reconciliation.</b> <a href="/?role=admin&amp;view=health#storage-reconciliation">Platform admin → System health</a>: each candidate shows its content identity; an interrupted run is recovered by inspection, never resumed. Deletion on S3 stays off until the provider's conditional delete is verified.</li>
+      <li><b>Owner setup.</b> <code>start-tropos-demo.command</code> now offers <code>npm ci</code> only when dependencies are the sole problem; anything else stops with the fix.</li>
+    </ol>
+    <p><b>Known limitations of this build:</b> synthetic data only; browser emulation, not physical devices; no screen-reader session with a person; no live integrations, payments or equipment control. Design System adoption measured comprehensively is still low (see docs/qa/c9.6.1-report.md); many Operations, Transition and Driver screens keep their earlier styling. Owner checklist: docs/qa/c9.6.1-owner-checklist.md.</p>
+  </details>
+  <details class="note" id="new-in-c96"><summary><b>New in this build (C.9.6)</b>: integrity, owner testing, portfolio, reports, what to try first</summary>
+    <ol>
+      <li><b>Energy · portfolio workspace.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a>: a <i>Needs engineering attention</i> queue that names its evidence (open alarms, shortfall against the expected-yield model, data gaps), operating and planned capacity kept apart, and filters by customer, parish, lifecycle and attention that survive a reload.</li>
+      <li><b>Energy · sample reports from the real engine.</b> <a data-app="energy" data-path="/reports/samples/index.html" href="#">Sample report gallery</a>: monthly, annual, O&amp;M and inspection reports generated from synthetic data, plus the planned REAP facility (no generation, no revenue). Every report now carries a <i>Document control</i> block: draft, not reviewed, approved or issued, no signature.</li>
+      <li><b>Energy · commissioning integrity.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/commissioning" href="#">Harbour Foods → Setup &amp; commissioning</a>: evidence awaiting its malware scan can sit in a draft but blocks submission; a legacy attestation needs a second person; a recorded date is cleared only by a two-person correction and never moved.</li>
+      <li><b>Operations · storage reconciliation.</b> <a href="/?role=admin&amp;view=health#storage-reconciliation">Platform admin → System health → Document storage reconciliation</a>: dry run, review, approval by a <i>second</i> administrator, one execution with per-key outcomes. Nothing runs automatically.</li>
+      <li><b>Driver · analytics period and steadier data.</b> <a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver</a> → your car → <i>Driving and charging analytics</i>: choose 3, 6, 12 or 24 months. Switching periods quickly never shows another period's figures.</li>
+      <li><b>Owner setup.</b> In a terminal: <code>node scripts/preflight.mjs</code> checks Git, Node 22, npm, the checkout, the lockfile, ports, disk and unsafe settings and changes nothing. On a Mac, <code>start-tropos-demo.command</code> runs the same safe steps.</li>
+    </ol>
+    <p><b>Known limitations of this build:</b> synthetic data only; checks run in desktop and mobile browser emulation, not on physical devices; no screen-reader session with a person; no live integrations, payments or equipment control; some Operations and Transition screens keep their earlier layout (see docs/qa/c9.6-design-system-adoption.md). Owner checklist: docs/qa/c9.6-owner-acceptance-package.md.</p>
+  </details>
+  <details class="note" id="new-in-c95"><summary><b>New in this build (C.9.5)</b>: interface and workflow refresh, what to try first</summary>
+    <ol>
+      <li><b>Driver · home charging.</b> <a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver</a> → Account → Home charging: choose a reporting period, log a charge, edit it, delete it (a confirmation explains the consequence). Totals cover every entry in the period, not just the page shown.</li>
+      <li><b>Energy · setup and commissioning.</b> <a data-app="energy" data-as="technician@example.invalid" data-hash="#/site/esite_harbour_cold/commissioning" href="#">O&amp;M technician → Harbour Foods → Setup &amp; commissioning</a>: grouped checks, notes, evidence from the facility's documents, unsaved-change indicator. A commissioning date can no longer be typed into the site form; it comes only from an accepted record or an audited legacy attestation.</li>
+      <li><b>Operations · advisory plan comparison.</b> <a href="/?role=fleet&amp;view=schedule">Fleet manager → Charging schedule</a> → save a plan, <i>Revise</i>, then <i>Open · compare</i>. Plans are proposals; nothing is sent to a charger. Demo personas are now under <i>View as</i> in the sandbox banner.</li>
+      <li><b>Transition · readable technologies.</b> <a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" data-hash="#/methodology/GD" href="#">Publisher → Methodology</a> → Reporting periods shows “Distributed (rooftop) solar”, with the data identifier as secondary text.</li>
+      <li><b>Design System 2.0.</b> <a href="/design-system.html">Component showcase</a>: every shared component with its loading, empty, error, disabled and focus states.</li>
+    </ol>
+    <p><b>Known limitations of this build:</b> screenshots and checks are from desktop and mobile browser emulation, not physical devices; no screen-reader session with a person has been run; Energy, Operations and Transition adopt the new components screen by screen, so some screens keep their earlier styling.</p>
+  </details>
+  <details class="note" id="new-in-build"><summary><b>New in this build (C.9.4)</b>: what to try first</summary>
+    <ol>
+      <li><b>Driver · home charging log.</b> <a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver</a> → Account → Home charging → <i>Add a home charge</i>. Entries are tagged MANUAL, saved to the account and never added to public-charging figures. The analytics screen now labels sandbox sessions SIMULATED and explains missing meter readings.</li>
+      <li><b>Operations · saved advisory fleet plans.</b> <a href="/?role=fleet&amp;view=schedule">Fleet manager → Charging schedule</a> → <i>Save as advisory plan</i>, then <i>Revise</i> and <i>Accept</i>. Each version records who proposed and who decided; nothing controls a charger.</li>
+      <li><b>Energy · commissioning and acceptance.</b> <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_reap_200kwac/overview" href="#">Planned 200 kWac facility</a>: the checklist structured on IEC 62446-1. A facility becomes operating only after a different person accepts a complete record. Please don't accept the REAP facility: it is a real project record.</li>
+      <li><b>Transition · reporting periods.</b> <a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" data-hash="#/methodology/GD" href="#">Publisher → Methodology</a> → Reporting periods: calendar years by default; a publisher records the institution's own fiscal year with its reference; fiscal-year totals are derived, never stored.</li>
+      <li><b>Documents.</b> If the network drops during an upload, the automatic retry no longer stores a second copy (tested automatically; choosing the same file twice is still two uploads).</li>
+    </ol>
+  </details>
+  <section class="flows" aria-label="Testing modes" style="margin-bottom:18px">
+    <div class="flow"><b>1 · Synthetic sandbox <small>default</small></b>Operating scenarios with fictional organisations, chargers, payments, fleets and energy sites, in all four apps. Nothing is real.</div>
+    <div class="flow"><b>2 · Public-data intelligence <small>real published statistics</small></b>World Bank indicators for 14 Caribbean countries (dataset version 2026-11-11), with source, licence and year on every figure. <a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Open Grenada's public-data profile</a>
+      <p class="not">Shown only when an approved snapshot is loaded on this machine (docs/public-data/README.md); otherwise the page says nothing is cleared. Separate from the synthetic scenarios: no public figure is Tropos activity.</p></div>
+    <div class="flow"><b>3 · Authorised operational data <small>future · disabled</small></b>Live chargers, payments, vehicles and inverter data from authorised integrations. Not enabled: each needs an approved integration-test plan (docs/06-integrations.md).</div>
+  </section>
+
+  <section class="apps" aria-label="Applications">
+    <article class="card">
+      <div class="head"><span class="kicker">MOBILE · DRIVERS</span><span id="health-driver" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Driver</h2>
+      <p>Find chargers on the map, start a simulated session, pay from the wallet, manage vehicles and receipts.</p>
+      <a class="btn" data-app="driver" href="#">Open Tropos Driver</a>
+      <ul class="roles">
+        <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver <small>wallet · 2 vehicles</small></a></li>
+        <li><a data-app="driver" data-as="driver3@example.invalid" href="#">New EV owner <small>no vehicle yet</small></a></li>
+        <li><a data-app="driver" data-as="fleet.driver@example.invalid" href="#">Fleet driver <small>assigned vehicle</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">WEB · CHARGING & FLEETS</span><span id="health-operations" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Operations</h2>
+      <p>Charging network, tariffs, refunds and reconciliation; fleets and departments; public-sector insight.</p>
+      <a class="btn" href="/?role=operator">Open Tropos Operations</a>
+      <ul class="roles">
+        <li><a href="/?role=operator">Charge operator <small>REAP network</small></a></li>
+        <li><a href="/?role=fleet">Fleet manager <small>GoG fleet</small></a></li>
+        <li><a href="/?role=orgrole">Organisation admin <small>users & access</small></a></li>
+        <li><a href="/?role=host">Site owner <small>host statement</small></a></li>
+        <li><a href="/?role=ministry">Ministry analyst <small>aggregates only</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">WEB · SOLAR & STORAGE</span><span id="health-energy" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Energy</h2>
+      <p>Portfolio monitoring with data provenance, equipment, inspections, work orders, warranty and client reports.</p>
+      <a class="btn" data-app="energy" data-as="energy.manager@example.invalid" href="#">Open Tropos Energy</a>
+      <ul class="roles">
+        <li><a data-app="energy" data-as="energy.manager@example.invalid" href="#">REAP asset manager <small>all sites</small></a></li>
+        <li><a data-app="energy" data-as="technician@example.invalid" href="#">O&amp;M technician <small>1 site</small></a></li>
+        <li><a data-app="energy" data-as="facilities@example.invalid" href="#">Harbour Foods (client) <small>read-only</small></a></li>
+        <li><a data-app="energy" data-as="host@example.invalid" href="#">Coral Cove Resort (client) <small>solar + EV</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">WEB · GOVERNMENT &amp; REGIONAL</span><span id="health-transition" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Transition</h2>
+      <a class="btn" data-app="transition" data-as="transition.viewer@example.invalid" href="#">Open Tropos Transition</a>
+      <p>Energy transition and climate intelligence: national dashboard, project register, NDC tracker, data submissions with review and approval, and regional comparison. Submitted datasets are synthetic; the Public data section shows real published statistics.</p>
+      <ul class="roles">
+        <li><a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" href="#">Ministry energy director <small>Grenada · publisher</small></a></li>
+        <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" href="#">Regulator analyst <small>Grenada · reviewer</small></a></li>
+        <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" href="#">Utility data officer <small>Grenada · contributor</small></a></li>
+        <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" href="#">Statistics officer <small>Grenada · viewer</small></a></li>
+        <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" href="#">Regional analyst <small>CARICOM comparison</small></a></li>
+        <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Public data · Grenada <small>real World Bank statistics</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">WEB · PLATFORM</span></div>
+      <h2>Platform administration</h2>
+      <p>Organisations, subscriptions, integrations and their verification level, territories, approvals and incidents.</p>
+      <ul class="roles">
+        <li><a href="/?role=admin&amp;view=admin">Tropos platform admin <small>admin</small></a></li>
+        <li><a href="/?mode=demo">Original design prototype <small>samples</small></a></li>
+        <li><a data-app="api" data-path="/v1/capabilities" href="#">Deployment capabilities <small>JSON</small></a></li>
+        <li><a href="/?role=admin&amp;view=health">Tropos Core system health <small>admin screen</small></a></li>
+        <li><a data-app="api" data-path="/readyz" href="#">Tropos Core readiness <small>database reachable · JSON</small></a></li>
+        <li><a data-app="api" data-path="/v1/meta" href="#">Tropos Core environment <small>simulation flags and notices · JSON</small></a></li>
+      </ul>
+    </article>
+  </section>
+
+  <h3>ENERGY TRANSITION JOURNEYS</h3>
+  <p class="lede">Tropos Transition for governments, utilities, regulators and regional institutions. <strong>All data is synthetic</strong>: Grenada figures are invented, and Islands A and B are fictional. Nothing implies official or government-supplied data.</p>
+  <section class="flows">
+    <div><h4>Government data submission to approved report</h4><ol>
+      <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" data-hash="#/submissions/GD" href="#">Utility data officer</a> → Data submissions: submit a generation CSV; it is validated before anything is stored (try an empty value marked "reported")</li>
+      <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" data-hash="#/review/GD" href="#">Regulator analyst</a> → Review queue: mark it reviewed (or return it with a note)</li>
+      <li><a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" data-hash="#/review/GD" href="#">Ministry energy director</a>: approve, then publish the corrected 2025 generation dataset. The earlier release is superseded, not overwritten, and a hashed release manifest is recorded (the reviewer cannot also approve)</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/submissions/GD" href="#">Statistics officer</a> → Data submissions: version 1 now <em>superseded</em> and still readable, with its full history</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/reports/GD" href="#">Statistics officer</a> → Reports: the report card with datasets, approvals, coverage, methods and each release manifest; "published through Tropos" is not "official statistics"; download CSV</li></ol></div>
+    <div><h4>National progress and regional comparison</h4><ol>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/dashboard/GD" href="#">Country dashboard</a>: renewable generation share (generation only) vs supply share vs capacity share, each with numerator, denominator, method version and coverage</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/dashboard/GD?period=2023" href="#">Incomplete data, 2023</a>: Petite Martinique did not report and Carriacou's distributed solar is undeclared, so national indicators are <em>unavailable</em> with the reason, never an understated share</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/ndc/GD" href="#">NDC tracker</a>: energy targets against a comparable indicator (same unit, method version, coverage), baseline, gap and progress; the declared implementation status is kept apart; economy-wide progress is never inferred</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/methodology/GD" href="#">Methodology register</a>: every definition and version, none approved by an authority; retired versions kept; the diesel factor marked unverified</li>
+      <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" data-hash="#/regional" href="#">Regional analyst</a>: only published data from countries that opted in (Island B has not, so it is excluded)</li></ol></div>
+    <div><h4>Monthly intelligence, quality and evidence (Phase 6.2)</h4><ol>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/analytics/GD" href="#">Monthly analytics</a>: October 2026 is a <em>gap</em> (Petite Martinique did not report), never zero; capacity is a quarter-end level, never summed; 2026 is labelled year to date</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/quality/GD" href="#">Data quality</a>: overdue datasets against illustrative deadlines, coverage gaps, revisions and how many values state their uncertainty</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/methodology/GD" href="#">Approvals in this jurisdiction</a>: two definitions approved by two different people, labelled SYNTHETIC; the rest not approved</li>
+      <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" data-hash="#/submissions/GD" href="#">Utility data officer</a> → Data submissions: download the template for Grenada's three systems, then <em>Check file</em> (nothing is stored) before submitting</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/register/GD" href="#">Project pipeline</a>: stages kept apart; the capacity-share projection is labelled SCENARIO; <a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/ndc/GD" href="#">NDC workspace</a>: milestones, actions and versioned policies</li>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/reports/GD" href="#">Reports</a>: monthly, quality, pipeline and evidence downloads; release history with each manifest verified by the database; the public page is designed but disabled</li>
+      <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" data-hash="#/regional" href="#">Regional analyst</a>: comparability stated per country (boundary, period basis, method versions)</li></ol>
+      <p class="not">Not yet: no institution has approved a definition, supplied data or agreed a deadline; the CCREEE/ICAT mapping (docs/72) has not been reviewed by either.</p></div>
+  </section>
+
+  <h3>ECOSYSTEM JOURNEYS</h3>
+  <p class="lede">End-to-end stories across Energy, Operations and Driver. Everything is synthetic; see <code>docs/demo-guide.md</code> for a narrated script.</p>
+  <section class="flows">
+    <div class="flow"><b>Solar site onboarding and data import <small>Harbour Foods (fictional)</small></b><ol>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/equipment" href="#">Energy · Equipment</a>: installed capacity, inverters and meters</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/data" href="#">Data &amp; integrations</a>: check, then import a utility CSV; consumption is merged beside vendor-reported generation with its own label</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/performance" href="#">Performance</a>: local-time days; missing data shown as gaps, never as zero</li>
+      <li><a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Customer reports</a>: issued reports the business owner opens, then accepts or disputes</li></ol>
+      <p class="not">Not yet: no live inverter integration is enabled; vendor portals are prepared but switched off.</p></div>
+    <div class="flow"><b>Fault detection and maintenance response</b><ol>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">Alarms &amp; maintenance</a>: raise a work order from an alarm and assign the technician</li>
+      <li><a data-app="energy" data-as="technician@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">As the technician</a>: the assigned order; close it with findings (required)</li>
+      <li>The alarm clears and the device returns to service; the <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">client</a> confirms or disputes the work</li>
+      <li><a href="/?role=operator&amp;view=chargers">Operations · Chargers</a>: the same work-order flow for a charger</li></ol></div>
+    <div class="flow"><b>Payment with an unknown outcome <small>Phase 6.2 finance</small></b><ol>
+      <li><a href="/?role=operator&amp;view=revenue">Operator revenue</a>: net charging revenue (ex-VAT), refunds (VAT-inclusive) and gross after refunds on separate lines, per currency</li>
+      <li><a href="/?role=operator&amp;view=reconciliation">Payment reconciliation</a> → <em>Payments with an unknown outcome</em>: open a case for the sandbox payment left "authorised"</li>
+      <li>In the case: <em>Search provider</em> by our payment and session references; the sandbox answer is recorded as evidence, with any amount or currency discrepancy</li>
+      <li>The person who recorded the evidence cannot resolve it: a second person (<code>finance.controller@example.invalid</code>) resolves on the provider's evidence; the receipt is issued once and the history cannot be edited</li></ol>
+      <p class="not">Never on an operator's say-so; nothing is re-captured or re-credited. Real settlement needs a verified payment provider.</p></div>
+    <div class="flow"><b>Organisations, users and ecosystem reporting</b><ol>
+      <li><a href="/?role=admin&amp;view=admin">Platform · Organisations</a> and <a href="/?role=admin&amp;view=subscriptions">Subscriptions</a></li>
+      <li><a href="/?role=orgrole&amp;view=access">Organisation · Users &amp; access</a>: roles; deactivation takes effect on the next request</li>
+      <li><a href="/?role=operator&amp;view=revenue">Operator revenue</a> · <a href="/?role=operator&amp;view=reconciliation">Payment reconciliation</a>: one currency per row, never summed across currencies</li>
+      <li><a href="/?role=ministry&amp;view=emissions">Ministry · Decarbonisation report</a>: aggregates with small groups withheld</li></ol>
+      <p class="not">Not national statistics: Tropos network data only.</p></div>
+  </section>
+
+  <h3>DRIVER JOURNEYS</h3>
+  <p class="lede">Seven journeys through Tropos Driver (web build of the mobile app, best at phone width) and Operations. Chargers and payments are simulated.</p>
+  <section class="flows">
+    <div class="flow"><b>New EV owner <small>first sign-in, no vehicle</small></b><ol>
+      <li><a data-app="driver" data-as="driver3@example.invalid" href="#">Driver</a>: sign in; Home invites you to add your vehicle (no sample cars)</li>
+      <li>Add your vehicle: make, model, plate, battery and charging port. Nothing is pre-filled and no battery level is invented</li>
+      <li>Map: the station list shows each price in the station's own currency</li></ol>
+      <p class="not">Not yet: the app does not use your phone's location; distances are from Grand Anse and say so.</p></div>
+    <div class="flow"><b>Finding a compatible charger</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Driver</a> → Map: search by station, town or parish</li>
+      <li>Filter "Fits CCS2", "Free now" or "DC fast"; the list shows when availability was observed</li>
+      <li>Open a station: connectors, tariff, idle fee and directions</li></ol>
+      <p class="not">Not yet: no licensed basemap or routing service is configured, so the list is the default view.</p></div>
+    <div class="flow"><b>Simulated charging and payment</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Driver</a> → Charge: type a charger code or start at the selected station</li>
+      <li>Watch authorising → charging; leave to Home and come back via the Charging tab</li>
+      <li>Stop: Complete shows "PAID" only when the payment was taken; open the receipt</li>
+      <li><a href="/?role=operator&amp;view=sessions">Operations · Sessions</a>: the same session, priced from the same tariff version</li></ol>
+      <p class="not">Simulated: no physical charger or real payment is involved.</p></div>
+    <div class="flow"><b>Vehicle garage and consent</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Driver</a> → Account → Garage: manual vs simulated-data vehicles</li>
+      <li>Connect a vehicle: a read-only, clearly simulated data feed; no vehicle control is offered</li>
+      <li>Privacy &amp; data: consents, retention, export and erasure request</li></ol>
+      <p class="not">Not yet: no carmaker (OEM) integration is connected.</p></div>
+    <div class="flow"><b>Interrupted connectivity</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Driver</a>: start a session</li>
+      <li>Switch the browser offline (DevTools → Network → Offline): the session shows "Reconnecting" with the last update; Stop stays reachable</li>
+      <li>Back online, or reload the page: the session reopens where it is</li></ol>
+      <p class="not">Not supported: starting or stopping a charge offline, or queued payments.</p></div>
+    <div class="flow"><b>Fleet-assigned vehicle</b><ol>
+      <li><a href="/?role=fleet&amp;view=readiness">Operations · Vehicle readiness</a>: the assignment and departure</li>
+      <li><a data-app="driver" data-as="fleet.driver@example.invalid" href="#">Driver as the fleet driver</a> → Garage: the assigned vehicle, marked FLEET</li>
+      <li>Charge: "Pay with: Fleet account"; the session is billed to the fleet</li>
+      <li><a href="/?role=fleet&amp;view=costs">Operations · Cost analytics</a></li></ol></div>
+    <div class="flow"><b>Billing dispute and refund</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Driver</a> → History → a receipt → Report issue → "The amount looks wrong"</li>
+      <li><a href="/?role=operator&amp;view=disputes">Operations · Refunds &amp; disputes</a>: the case with the session's meter evidence; refund or decline</li>
+      <li>Driver → Notifications and History: the decision and refund</li></ol></div>
+  </section>
+
+  <h3>GUIDED DEMONSTRATIONS</h3>
+  <p class="lede">Seven journeys through the real applications. Each step opens the exact screen. Everything is synthetic and simulated; "Not yet" notes say what Tropos cannot do today.</p>
+  <section class="flows">
+    <div class="flow"><b>Hotel with solar PV and EV charging <small>Coral Cove Resort (fictional)</small></b><ol>
+      <li><a data-app="energy" data-as="host@example.invalid" data-hash="#/site/esite_coral_resort/overview" href="#">Energy · site overview</a>: PV, battery and load with each figure's source</li>
+      <li><a data-app="energy" data-as="host@example.invalid" data-hash="#/site/esite_coral_resort/performance" href="#">Performance</a>: switch day / month resolution</li>
+      <li><a href="/?role=host&amp;view=host-site">Operations · Site performance</a>: charging revenue share and host statement (small counts withheld)</li>
+      <li><a data-app="energy" data-as="host@example.invalid" data-hash="#/site/esite_coral_resort/reports" href="#">Reports</a>: review and sign off the monthly report</li></ol>
+      <p class="not">Not yet: an electric fleet for the hotel is not in the synthetic data (see the government fleet).</p></div>
+    <div class="flow"><b>Commercial renewable energy customer <small>Harbour Foods (fictional)</small></b><ol>
+      <li><a data-app="energy" data-as="facilities@example.invalid" href="#">Energy · portfolio</a> as the client (read-only)</li>
+      <li><a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">Alarms &amp; maintenance</a>: confirm or dispute completed work</li>
+      <li><a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Reports</a>: accept or dispute the month's report (tied to that version)</li></ol></div>
+    <div class="flow"><b>Charging network operator <small>REAP Charge</small></b><ol>
+      <li><a href="/?role=operator&amp;view=op-overview">Overview</a>: alerts and faults</li>
+      <li><a href="/?role=operator&amp;view=chargers">Chargers</a>: send a simulated reset and watch it acknowledge</li>
+      <li><a href="/?role=operator&amp;view=tariffs">Tariffs</a>: publish a price, then see it in <a data-app="driver" href="#">Driver</a></li>
+      <li><a href="/?role=operator&amp;view=disputes">Refunds &amp; disputes</a> · <a href="/?role=operator&amp;view=reconciliation">Reconciliation</a> · <a href="/?role=operator&amp;view=csms-review">Charger transactions</a></li></ol>
+      <p class="not">Not yet: no physical chargers or live payments are connected.</p></div>
+    <div class="flow"><b>Government fleet manager <small>GoG fleet (sample)</small></b><ol>
+      <li><a href="/?role=fleet&amp;view=fleet-overview">Fleet overview</a>: what needs charging, what is charging, what it costs</li>
+      <li><a href="/?role=fleet&amp;view=readiness">Vehicle readiness</a>: departures, with stale telemetry marked as stale</li>
+      <li><a href="/?role=fleet&amp;view=schedule">Charging schedule</a>: accept the advisory plan (nothing controls chargers)</li>
+      <li><a href="/?role=orgrole&amp;view=departments">Departments &amp; budget</a> · <a href="/?role=fleet&amp;view=costs">Cost analytics</a></li></ol>
+      <p class="not">Not yet: vehicle telematics are simulated; no OEM provider is connected.</p></div>
+    <div class="flow"><b>REAP maintenance technician</b><ol>
+      <li><a data-app="energy" data-as="technician@example.invalid" href="#">Energy</a> as the technician (one granted site, no financial figures)</li>
+      <li><a data-app="energy" data-as="technician@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">Alarms &amp; maintenance</a>: work an order through to closure with findings</li>
+      <li><a data-app="energy" data-as="technician@example.invalid" data-hash="#/site/esite_harbour_cold/inspections" href="#">Inspections</a>: record a thermography inspection and a finding</li></ol></div>
+    <div class="flow"><b>Government energy analyst <small>Ministry (sample)</small></b><ol>
+      <li><a href="/?role=ministry&amp;view=national">National overview</a>: Tropos network data only, with small groups withheld</li>
+      <li><a href="/?role=ministry&amp;view=emissions">Decarbonisation report</a>: every estimate with its method and assumptions</li>
+      <li><a href="/?role=ministry&amp;view=grid">Grid impact</a>: charging profile only; Tropos has no utility data</li></ol>
+      <p class="not">Not national statistics: figures cover Tropos-connected chargers and monitored sites in the analyst's territory.</p></div>
+    <div class="flow"><b>Platform administrator</b><ol>
+      <li><a href="/?role=admin&amp;view=admin">Organisations</a>: inventory per organisation (no customer usage)</li>
+      <li><a href="/?role=admin&amp;view=subscriptions">Subscriptions</a>: licensed quantities and usage</li>
+      <li><a href="/?role=admin&amp;view=integrations">Integrations &amp; jobs</a>: each integration's verification level</li>
+      <li><a href="/?role=admin&amp;view=approvals">Approvals &amp; access</a> · <a href="/?role=admin&amp;view=territories">Territories</a> · <a href="/?role=admin&amp;view=audit">Audit log</a></li></ol></div>
+  </section>
+
+  <footer>Run everything with <code>npm run demo</code> (Core API :4000 · Operations :3000 · Energy :5174 · Driver :8081). Private Replit preview uses the same command. API contract: <code>docs/api/openapi.yaml</code>.</footer>
+</main>
+<script src="/start.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+name: Beta bug report
+description: Report a problem found during closed-beta testing (synthetic data only)
+labels: [beta, bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include real personal data, card numbers, secrets or tokens. Use the fictional @example.invalid accounts."
+  - type: input
+    id: build
+    attributes: { label: Environment and build, description: "e.g. staging · build abc1234 (from /readyz)" }
+    validations: { required: true }
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      options: [Driver, Fleet manager, Organisation admin, Charge operator, Site host, Energy asset manager, Energy client, O&M technician, Ministry analyst, Platform admin]
+    validations: { required: true }
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (docs/51 §5)
+      options: ["S1 — data exposure / money / safety / audit", "S2 — core journey blocked", "S3 — degraded, workaround exists", "S4 — cosmetic / wording"]
+    validations: { required: true }
+  - type: input
+    id: case
+    attributes: { label: Test case id, description: "e.g. NRG-02 (docs/51 §2), if applicable" }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Expected result }
+    validations: { required: true }
+  - type: textarea
+    id: actual
+    attributes: { label: Actual result }
+    validations: { required: true }
+  - type: input
+    id: cid
+    attributes: { label: Correlation id, description: "Shown in error messages / x-correlation-id header" }

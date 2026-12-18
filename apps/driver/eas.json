@@ -1,0 +1,56 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": false,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_TROPOS_API_URL": "http://10.0.2.2:4000"
+      },
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": true
+      }
+    },
+    "beta-internal": {
+      "distribution": "internal",
+      "channel": "beta",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_TROPOS_API_URL": "https://api.staging.tropos.invalid"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "beta-testflight": {
+      "distribution": "store",
+      "channel": "beta",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_TROPOS_API_URL": "https://api.staging.tropos.invalid"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "channel": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_TROPOS_API_URL": "https://api.tropos.invalid"
+      }
+    }
+  },
+  "submit": {
+    "beta-testflight": {
+      "ios": {
+        "ascAppId": "REPLACE_WITH_REAP_APP_STORE_CONNECT_APP_ID"
+      }
+    },
+    "production": {}
+  }
+}

@@ -1,0 +1,12 @@
+# Accepted vulnerability exceptions for the release image (C.9.1.2). Trivy reads this file (--ignorefile); an entry
+# whose expired_at has passed STOPS applying, so the finding blocks publication again until it is re-reviewed.
+# EVERY entry needs, in `statement`: the justification (why it is not exploitable here or why no fix exists), the risk
+# owner (a named REAP role), the approval reference (owner action or decision record) and the date approved.
+# No entry is added by engineers alone: REAP approves each one (docs/79 §9). This file is intentionally EMPTY.
+#
+# Example (illustrative format only, not an accepted exception):
+#   vulnerabilities:
+#     - id: CVE-0000-00000
+#       statement: "Justification: …; risk owner: REAP technical lead; approval: OA-xx (YYYY-MM-DD)"
+#       expired_at: 2027-01-31
+vulnerabilities: []

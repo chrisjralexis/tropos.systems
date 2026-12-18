@@ -1,0 +1,7 @@
+entrypoint = "server.mjs"
+run = "npm start"
+modules = ["nodejs-22"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80

@@ -1,0 +1,14 @@
+{
+  "$comment": "C.9V VG-01: the ONE list of CI jobs a release candidate must pass on its exact commit. Read by the release gate (scripts/release-checks.mjs, deploy/publish-image-workflow.example.yml) and checked against .github/workflows/ci.yml by scripts/check-release-governance.mjs. Removing or renaming an entry needs code-owner review (CODEOWNERS proposal, docs/qa/c9v-repository-protection.md); the gate also takes the union with the protected branch's copy, so a feature branch cannot weaken it.",
+  "schema": 1,
+  "workflow": ".github/workflows/ci.yml",
+  "checks": [
+    { "job": "checks", "name": "Secrets, types, unit & API tests (PGlite)" },
+    { "job": "api-postgres", "name": "API tests on PostgreSQL 16 (RLS as non-superuser)" },
+    { "job": "container", "name": "Docker image build + container smoke test (staging profile, mock IdP)" },
+    { "job": "clamav-rehearsal", "name": "Malware scanner rehearsal (ClamAV candidate digest, EICAR, fail closed, restart)" },
+    { "job": "docker-transition", "name": "Docker container smoke with Tropos Transition enabled (opt-in profile)" },
+    { "job": "e2e", "name": "Browser end-to-end (Driver web, Energy, Operations)" },
+    { "job": "cross-browser", "name": "Cross-browser smoke (Firefox, WebKit, mobile emulation)" }
+  ]
+}

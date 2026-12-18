@@ -1,0 +1,25 @@
+# CI-only override: run the production image end to end with a MOCK identity provider and local
+# PostgreSQL, then scripts/container-smoke.mjs checks it from outside. Never use for real deployments.
+#   docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml -f deploy/compose.smoke.yml up -d --wait
+services:
+  idp:
+    image: node:22-bookworm-slim
+    command: ["node", "/smoke/mock-idp.mjs"]
+    environment: { PORT: "4210", ISSUER: "http://idp:4210", AUDIENCE: "tropos-staging-api" }
+    volumes: ["../scripts/mock-idp.mjs:/smoke/mock-idp.mjs:ro"]
+    ports: ["127.0.0.1:4210:4210"]
+    networks: [backend]                   # C.8.4: the API and web servers reach the IdP on the private network
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4210/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 3s, retries: 20 }
+  migrate:
+    depends_on: { db: { condition: service_healthy }, idp: { condition: service_healthy } }
+    environment: { DATABASE_URL: "postgres://tropos_owner:${POSTGRES_PASSWORD}@db:5432/tropos" }   # the owner: migrations only
+  # C.9V VG-04: the API and worker run as the separate runtime login created by deploy/db-init.sh (owns nothing).
+  api:
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }
+  api-b:
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }
+  worker:
+    environment: { DATABASE_URL: "postgres://tropos_runtime:${POSTGRES_RUNTIME_PASSWORD}@db:5432/tropos" }

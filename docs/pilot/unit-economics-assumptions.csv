@@ -1,0 +1,22 @@
+# Tropos Energy · unit economics ASSUMPTIONS REGISTER (C.9R G2). Every value is a placeholder for REAP to set; none is a validated price, cost or customer commitment.
+# Software subscription revenue (ARR) and recurring professional services are kept separate; one-off installation revenue is never counted as ARR.
+category,item,unit,value,basis,status,owner
+volume,subscribed_sites,sites,,REAP pipeline estimate,assumption — to set,REAP
+volume,managed_service_customers,customers,,REAP pipeline estimate,assumption — to set,REAP
+software,monitor_subscription_per_site,USD per site per month,,not validated (OA-18),assumption — to set,REAP
+software,asset_management_subscription_per_site,USD per site per month,,not validated (OA-18),assumption — to set,REAP
+services,engineering_review_hours_per_site,hours per site per month,,first pilot to measure,assumption — to measure,REAP engineer
+services,technical_support_hours_per_site,hours per site per month,,first pilot to measure,assumption — to measure,REAP
+services,engineering_hourly_rate,USD per hour,,REAP rate card,assumption — to set,REAP
+services,inspection_fee_per_visit,USD per visit,,REAP rate card (separate from subscription),assumption — to set,REAP
+services,uav_thermal_inspection_fee,USD per inspection,,REAP rate card (separate from subscription),assumption — to set,REAP
+cost,infrastructure_monthly,USD per month,,docs/93 scenarios (≈93 staging; ≈217 staging + pilot production; unverified since 9 Dec 2026),planning estimate,REAP
+cost,manufacturer_integration_cost,USD per site or per account,,vendor terms (Huawei northbound access),unknown,REAP
+cost,customer_acquisition_cost,USD per customer,,,assumption — to set,REAP
+cost,travel_per_site_visit,USD per visit,,,assumption — to set,REAP
+cost,insurance_professional_liability,USD per year,,broker quote needed,unknown,REAP
+cost,payment_processing,percent of revenue,,not applicable until payments are approved,not applicable,REAP
+result,software_arr,USD per year,,= sites × subscription × 12,formula,
+result,recurring_services_revenue,USD per year,,= services hours × rate × 12 + recurring inspections,formula,
+result,gross_margin,percent,,= (revenue − direct costs) / revenue,formula,
+result,break_even_sites,sites,,= fixed monthly cost / (subscription − variable cost per site),formula,

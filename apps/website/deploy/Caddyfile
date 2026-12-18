@@ -1,0 +1,25 @@
+# Static hosting for the corporate website (C.9.1.5). NOT DEPLOYED. The site needs no database, API or secret; any static
+# host works (Cloudflare Pages, a bucket behind a CDN, or this Caddy server). Whatever the host, send these headers:
+# a <meta> CSP cannot set frame-ancestors, and HSTS/X-Content-Type-Options only work as real headers.
+#   SITE_HOST=www.<approved-domain> caddy run --config apps/website/deploy/Caddyfile   (serves apps/website/dist)
+# Publication (removing X-Robots-Tag below, building with SITE_PUBLISH=yes) needs REAP approval (OA-26) and counsel (OA-15).
+{$SITE_HOST:localhost} {
+	root * {$SITE_ROOT:apps/website/dist}
+	file_server
+	try_files {path} {path}.html
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	@html path *.html /
+	header @html Cache-Control "public, max-age=300"
+	@assets path *.css
+	header @assets Cache-Control "public, max-age=86400"
+}

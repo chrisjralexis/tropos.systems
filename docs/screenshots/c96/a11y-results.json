@@ -1,0 +1,138 @@
+{
+ "revision": "a06bda9",
+ "at": "2026-12-12T03:01:41.824Z",
+ "results": [
+  {
+   "name": "Design system showcase",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 1
+  },
+  {
+   "name": "Ops fleet schedule",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Ops operator overview",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy overview",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy setup & commissioning",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Transition methodology",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 1
+  },
+  {
+   "name": "Experience Centre",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy portfolio workspace",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy commissioning (manager)",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy sample reports",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Ops system health + storage reconciliation",
+   "width": 1440,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Design system showcase",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 1
+  },
+  {
+   "name": "Ops fleet schedule",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Ops operator overview",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy overview",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy setup & commissioning",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Transition methodology",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 1
+  },
+  {
+   "name": "Experience Centre",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy portfolio workspace",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy commissioning (manager)",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Energy sample reports",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  },
+  {
+   "name": "Ops system health + storage reconciliation",
+   "width": 390,
+   "violations": [],
+   "targetsUnder24px": 0
+  }
+ ]
+}

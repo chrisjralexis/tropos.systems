@@ -1,0 +1,38 @@
+# Tropos data and analytics standards
+
+Implemented in `packages/shared` (`units.ts`, `provenance.ts`, `domain/*`) and enforced by tests. Every dashboard figure must be traceable to stored records through one of the named methodologies below.
+
+| Topic | Standard |
+|---|---|
+| Power / energy | kW and kWh in APIs; meters as **integer Wh** (`meter_start_wh`, `meter_stop_wh`); energy intervals as kWh NUMERIC(12,4) per 15 min |
+| State of charge | Percent 0–100, `DataPoint<number>`; `null` when no consented, supported source exists |
+| Money | Integer **minor units** + ISO-4217 (`XCD` default); never floats. Half-up rounding via `toMinor`. Display conversion to USD at the ECCB peg (2.70), never used for settlement |
+| Tax | Prices are VAT-inclusive; tax = gross − round(gross / (1 + rate)), so net + tax = gross exactly. Rate stored per tariff version (Grenada VAT 15%) |
+| Tariffs | Immutable `tariff_versions` with effective dates; each session references the version that priced it |
+| Time | ISO-8601 UTC on the wire, `TIMESTAMPTZ` in the database; displayed in the site/tenant IANA zone (`America/Grenada`, UTC−4, no DST) |
+| Locations | WGS84 decimal degrees; canonical `GRENADA_PARISHES` names ("St. George" is the parish; "St. George's" is the town and belongs in addresses) |
+| Identifiers | Opaque prefixed text ids (`ten_`, `usr_`, `veh_`, `ses_`, `esite_`, `pay_` …); never personal data in ids or logs. OCPP ids `GND-<NETWORK>-<SITE>-NN` |
+| Source | `measured` (device via adapter) · `reported` (third party/person) · `calculated` (deterministic from stored inputs) · `estimated` (model/assumption) |
+| Quality | `good` · `suspect` (stale/out of range) · `missing` · `simulated` (sandbox) |
+| Freshness | `live` / `stale` / `unavailable` from `observedAt` against stream windows: charger status 15 min, meter values 5 min, vehicle SoC 30 min, inverter power 15 min |
+| Availability | Charger: connector status + heartbeat freshness; a stale charger is never "available". Energy system: share of expected intervals reporting without fault |
+| Emissions | Versioned factors (`gd-grid-cm-2014`: 0.634 kg CO₂/kWh, UNFCCC CDM PSB0023, 2010–12 vintage, **status: verify**). Transport = ICE litres displaced × 2.31 kg/L − grid kWh × factor. Solar = generation × factor |
+
+## Methodologies
+
+| Id | Formula | Notes |
+|---|---|---|
+| `tropos.pricing.v1` | energy = round(Wh × price/kWh ÷ 1000); idle = max(0, ⌊min⌋ − grace) × fee; gross = energy + idle + session fee | Integer minor units |
+| `tropos.energy.v1` self-consumption | (gen − export) / gen | null if gen = 0 |
+| self-sufficiency | (consumption − import) / consumption | |
+| specific yield | gen / kWp(DC) | |
+| performance ratio | (E / P_dc) / (H_poa / 1 kW·m⁻²) | **null without measured POA irradiance** (IEC 61724-1 simplified) |
+| expected generation | kWp × reference yield/day × days with data | estimated; data gaps don't count as underperformance |
+| underperformance | PR vs 0.75 threshold if PR exists; otherwise actual/expected (≥0.9 OK, ≥0.8 watch) | basis reported with the result |
+| savings | self-consumed kWh × import tariff + export kWh × export credit | estimated; site tariffs are placeholders until verified |
+| `tropos.energy.recommend.v1` | 30-day mean PV surplus over load by local hour | advisory only |
+| national load profile | session kWh by local start hour ÷ days | upper-bound proxy, labelled calculated |
+
+## Privacy thresholds
+
+Aggregate outputs for `gov_analyst` / `utility_analyst` suppress groups with fewer than **5** sessions (`MIN_AGGREGATE_GROUP`) and contain no user, vehicle, plate or session identifiers (tested).

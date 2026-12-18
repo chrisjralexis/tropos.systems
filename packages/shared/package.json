@@ -1,0 +1,26 @@
+{
+  "name": "@tropos/shared",
+  "version": "0.2.0",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "description": "Tropos shared domain model: types, validation schemas, units, provenance, RBAC, calculation methodologies and synthetic fixtures.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7",
+    "@tropos/design-tokens": "*"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./fixtures": "./src/fixtures/index.ts"
+  }
+}

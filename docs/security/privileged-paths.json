@@ -1,0 +1,221 @@
+{
+  "_comment": "Reviewed inventory of db.sys() calls (privileged path that bypasses row-level security). Each file's count is reviewed; test/privileged-paths.test.ts fails when a file gains an unreviewed call. When adding one: check ownership/permission in code BEFORE returning data, then update the count and the pattern here in the same commit.",
+  "files": {
+    "src/auth/principal.ts": {
+      "count": 1,
+      "pattern": "identity resolution (users, memberships, grants) before any tenant context exists"
+    },
+    "src/auth/sessions.ts": {
+      "count": 7,
+      "pattern": "session table (revoked from app role); keyed by hashed token or the caller's own user id"
+    },
+    "src/db/bootstrap.ts": {
+      "count": 2,
+      "pattern": "CLI only: lock synthetic accounts, first-admin invitation"
+    },
+    "src/db/cli.ts": {
+      "count": 1,
+      "pattern": "CLI only: public-data ingestion (Phase 6.7) into the public_* tables, which the app role cannot write"
+    },
+    "src/db/seed.ts": {
+      "count": 2,
+      "pattern": "C.9.0: demo-only AI budgets (demoAiBudgets, only with AI_PROVIDER=mock outside the test profile). demo seed (refused outside demo)"
+    },
+    "src/http/rate-limit.ts": {
+      "count": 1,
+      "pattern": "rate-limit buckets (revoked from app role)"
+    },
+    "src/modules/accounting.ts": {
+      "count": 1,
+      "pattern": "audit write for a journal export after hasPerm(payments.refund, tenant); data read through RLS (db.tx)"
+    },
+    "src/modules/admin.ts": {
+      "count": 4,
+      "pattern": "platform health/jobs/onboarding behind platform-admin or users.manage checks; job failure list (C.5.4) for platform administrators only, without payloads and with redacted errors"
+    },
+    "src/modules/assets.ts": {
+      "count": 15,
+      "pattern": "load owner row → ownerTenant() → canRead/canWriteOwner() before use; audit writes; scan state updates; report and work-order acknowledgement load the site or work order then check siteAllowed() (Phase 5)"
+    },
+    "src/modules/auth.ts": {
+      "count": 8,
+      "pattern": "sign-in, refresh, logout audit; caller's own sessions"
+    },
+    "src/modules/charging.ts": {
+      "count": 15,
+      "pattern": "charger/tariff lookups for the caller's own session; wallet of the caller; refund after payments.refund check on the payment's tenant; walletCurrency() reads the caller's own wallet currency or the public tenant's configured currency (Phase 5); wallet top-up records its payment attempt before the provider call and audits an unconfirmed outcome (caller's own payment, Phase 6)"
+    },
+    "src/modules/csms.ts": {
+      "count": 2,
+      "pattern": "command callback settles one submitted charger_command by id (token-gated); operator resolve writes after hasPerm(payments.refund, tenant) on the RLS-read row"
+    },
+    "src/modules/driver.ts": {
+      "count": 7,
+      "pattern": "notifications after commit (recipient = target user); public charger code resolution; receipt after payer/operator check; push tokens of the caller"
+    },
+    "src/modules/ecosystem-reporting.ts": {
+      "count": 11,
+      "pattern": "Phase C.5.5 cross-product reporting, revised C.6.0; off unless CROSS_PRODUCT_REPORTING=on (production refuses on). The tables (0046, 0047) have no grant to the application role. Consents: read and written only after checking the caller is org_admin of that organisation (never platform admins); concurrent grants are idempotent. Institutional routes: Transition membership is read through RLS first (non-members 404; contributor to prepare; contributor/reviewer/publisher to read and decide). A release (preview or submission) runs in ONE transaction: advisory lock on the (jurisdiction, indicator, year) grid, active consents locked FOR SHARE (a revocation waits, then withdraws what was stored), aggregation of PUBLIC-site sessions or energy intervals by month, organisation and record key, disclosure control against the grid's append-only release ledger (services/disclosure.ts), and the ledger append. Only counts and sums leave; organisation ids stay in the ledger. Separation of duties is also enforced by CHECK constraints and immutability triggers. C.6.3 own-preview: the organisation administrator sees only their own organisation's monthly figures (rows filtered to that tenant after the org_admin check); nothing is written to the ledger. C.7.1: the release ledger also stores a per-organisation snapshot (never returned) for revision assessment; list, detail and decision re-check relied-on consents FOR SHARE and withdraw contributions whose consent expired or was revoked (C7-05)."
+    },
+    "src/modules/energy-commissioning.ts": {
+      "count": 4,
+      "pattern": "C.9.4.4 facility and record lookup for the authorisation check (siteAllowed) before any tenant-scoped read or write; C.9.6 legacy-attestation and correction id lookup (id, tenant, facility only) for the same check before the RLS transaction"
+    },
+    "src/modules/energy-import.ts": {
+      "count": 1,
+      "pattern": "audit record of an interval export, after the site was read through RLS and siteAllowed(energy.read)"
+    },
+    "src/modules/energy-onboarding.ts": {
+      "count": 1,
+      "pattern": "count of owner memberships of the organisation that owns a site the caller was just allowed to read (siteAllowed energy.read); returns a number only (Phase 6)"
+    },
+    "src/modules/energy-reports.ts": {
+      "count": 15,
+      "pattern": "C.9.6.2 report lifecycle: load site/report/revision → canView()/canPrepare() (siteAllowed on energy.read/energy.write) before returning or acting; non-preparers see issued/superseded only; snapshot capture with full financial visibility (stored, never returned to viewers without reports.tenant in that tenant); users' display names for document control; data-access audit; C.9.6.3: preparer's current principal for scheduled runs (principalForUser); per-action authority via reportAuthority(); C.9R: revision status (RC-04) read after loadRevision() visibility, notices filtered by reportAuthority()"
+    },
+    "src/modules/energy-services.ts": {
+      "count": 1,
+      "pattern": "C.9.3.11 (AI-C93-01): copilotStillAuthorised() — read-only, after the AI provider answers: users.disabled_at, the requester's memberships in ONE tenant (with tenant status) and active support grants for that tenant, for ONE user (the caller). Returns only a boolean; withholds the answer if the requester's own access was withdrawn during the call."
+    },
+    "src/modules/energy.ts": {
+      "count": 4,
+      "pattern": "alarm ownership check before linking it to a work order (no data returned); EV sessions aggregated (no identifiers) after visibleSite(); audit"
+    },
+    "src/modules/fleet-onboarding.ts": {
+      "count": 2,
+      "pattern": "Phase C.2.2D: look up a fleet vehicle's organisation by id (update, archive) before the vehicles.write check in that organisation; 404 otherwise. All writes then run in the organisation's RLS context"
+    },
+    "src/modules/fleet.ts": {
+      "count": 7,
+      "pattern": "display names of assigned drivers in the caller's fleet; vehicle/membership lookup before vehicles.write check on its tenant"
+    },
+    "src/modules/identity.ts": {
+      "count": 12,
+      "pattern": "users/memberships/invitations (identity tables revoked from app role) after canAdminister()/users.manage checks"
+    },
+    "src/modules/integrations.ts": {
+      "count": 8,
+      "pattern": "connection lookup → siteAllowed(energy.read/write) before use; backfill reads the site's time zone and moves the cursor only after siteAllowed(energy.write) (Phase 6)"
+    },
+    "src/modules/intelligence.ts": {
+      "count": 5,
+      "pattern": "Phase C.8.7 platform AI controls: platform administrators only (requirePlatform). Budget upsert and removal, versioned price insert, the emergency switch and resolution of unknown usage, each audited."
+    },
+    "src/modules/maintenance.ts": {
+      "count": 18,
+      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues); C.9.6.3 schedules: site lookup then reportAuthority() before create/list/resume; job pauses a schedule whose preparer lost authority"
+    },
+    "src/modules/network.ts": {
+      "count": 5,
+      "pattern": "site/charger registry writes after sites.write/tariffs.write on the tenant; public registry reads"
+    },
+    "src/modules/payments.ts": {
+      "count": 5,
+      "pattern": "signed webhooks (no user), caller's own payment status, reconciliation after payments.refund on the tenant"
+    },
+    "src/modules/planning.ts": {
+      "count": 5,
+      "pattern": "aggregate reports (suppressed), depot capacity after vehicles.write; C.9.4.5 display names of plan creators/deciders only (ids from rows the caller could already read)"
+    },
+    "src/modules/platform.ts": {
+      "count": 29,
+      "pattern": "platform metadata (counts/states) and approvals/grants/incidents/security tables (revoked from app role); requirePlatform() or org-admin of the tenant C.7.3: transactional message list (recipients redacted; no bodies, links or secrets returned) and cancel (queued only; erases the secret), platform administrators only. C.9.1: user re-activation (platform administrators; reason required; row locked; audited; security event)."
+    },
+    "src/modules/portfolio-maintenance.ts": {
+      "count": 1,
+      "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed()"
+    },
+    "src/modules/privacy.ts": {
+      "count": 12,
+      "pattern": "the caller's own data (export, preferences, erasure request); privacy governance for platform admins"
+    },
+    "src/modules/public-data.ts": {
+      "count": 2,
+      "pattern": "public-data quality: ingestion runs and revision counts, read only after a platform_admin check (runs are not granted to the app role); Phase 6.7.3 charging sites: a COUNT of listings withheld pending licence review for one validated territory (no row content leaves the database)"
+    },
+    "src/modules/recon-cases.ts": {
+      "count": 9,
+      "pattern": "Phase 6.2 reconciliation cases: payment and case lookups by id are checked against payments.reconcile for the payment's organisation before anything is returned (404 otherwise); unconfirmed list filtered to that organisation; case, event and payment writes after the same check, in one transaction, under the append-only and state-machine triggers of migration 0033; a capture is applied only on matching provider evidence by a second person (as for every other payment mutation, payments are written on the reviewed system path); Phase 6.5: the exception list (late captures after failure) reads payments and webhooks for the one organisation the caller holds payments.reconcile for, after that check; exception cases follow the same evidence, four-eyes and single-application rules, and a correction failed → captured is applied once under the row lock and audited"
+    },
+    "src/modules/regional.ts": {
+      "count": 3,
+      "pattern": "territory configuration and its version history (territory_versions has no app-role grant); platform admin only; no tenant data"
+    },
+    "src/modules/reports.ts": {
+      "count": 4,
+      "pattern": "national aggregates with suppression; host statement limited to site_owner tenants or approved grants"
+    },
+    "src/modules/saas.ts": {
+      "count": 6,
+      "pattern": "usage counts across sites/chargers/vehicles/assets/users (memberships have no app-role grant): only after membership check (own view) or for platform admins; subscription writes are platform-admin only and audited; daily usage job"
+    },
+    "src/modules/sites.ts": {
+      "count": 1,
+      "pattern": "public site registry and simulator heartbeat"
+    },
+    "src/modules/storage-reconcile.ts": {
+      "count": 14,
+      "pattern": "C.9.5/C.9.6 orphan reconciliation (platform admin only, checked first in every route): read document storage_refs and upload claims across tenants (keys only); store, approve, cancel and execute the platform-only review set (no application-role grant); per-key re-validation under an advisory lock before deleting; C.9.6.1 durable per-key ledger (intent committed before the store call, outcome after, fenced by the execution token) and inspection-only recovery of an interrupted execution; audit writes with tenant null"
+    },
+    "src/modules/support.ts": {
+      "count": 13,
+      "pattern": "reporter's own cases; operator queues after support.manage on the case tenant; reporter display names; case assignment (C.5.4): the case's tenant is read to check support.manage before anything else, then the assignee's roles in that same tenant (active accounts only); the write runs in a tenant-scoped transaction, conditional on the assignee read (stale updates get 409); C.6.1 assignee list: support staff (names and ids) of the case's organisation, only after support.manage on that case"
+    },
+    "src/modules/transition-admin.ts": {
+      "count": 8,
+      "pattern": "Phase C.5.2 (ONB-01): Transition onboarding by platform administrators only (requirePlatformAdmin before any query). Reads the jurisdiction configuration (list and one jurisdiction with agencies, systems and role holders); writes jurisdictions, agencies, systems and Transition roles in one transaction per request (the app role has no write grant on these tables). Every write is audited; dry runs roll back. Triggers in 0044 refuse changes to the demonstration status or a used boundary and enforce one workflow role per person in real jurisdictions on this path too. C.6.2 institutional invitations (0048; no app-role grant): create, list and revoke by platform administrators only; acceptance is public by single-use token (hash lookup FOR UPDATE, expiry and revocation re-checked, OIDC e-mail binding, platform administrators refused) and creates a Transition-only account with exactly the invited role; the 0044 trigger re-checks separation of duties. C.7.2 (C7-04, 0049): renewal by platform administrators only locks the old invitation FOR UPDATE, marks it superseded (kept as history, final by trigger) and inserts the replacement in the same transaction; creating over an expired invitation supersedes it the same way. Acceptance refuses superseded links and expires at expires_at exactly. C.7.3: the invitation list reads the latest delivery state of each invitation's message; create and renew queue the invitation e-mail in the same transaction (token stored only as ciphertext); renew cancels the old link's queued message."
+    },
+    "src/modules/transition.ts": {
+      "count": 12,
+      "pattern": "audit writes after the jurisdiction role check; regional comparison reads ONLY published datasets of jurisdictions that opted in (no row-level data returned); sharing decision written after the publisher check (the app role has no write grant on transition_jurisdictions) (Phase 6); Phase 6.2: two audit writes (methodology decision proposed / confirmed) after the role check and the append-only insert through RLS. Regional reads now aggregate monthly datasets through the same published-and-opted-in filter. Phase 6.2 §10: one audit write for every CSV export (download helper), after the jurisdiction role check; C.9.4.7 audit record of a reporting-convention change (audit_events only)"
+    },
+    "src/modules/vehicles.ts": {
+      "count": 4,
+      "pattern": "consent grant/revoke for the caller's own vehicle; audit writes after the caller registered or archived their own vehicle (data written through RLS)"
+    },
+    "src/server.ts": {
+      "count": 1,
+      "pattern": "CitrineOS adapter lookups (charger protocol, CSMS transaction id) by internal ids; no user input"
+    },
+    "src/services/aggregate.ts": {
+      "count": 2,
+      "pattern": "territoryScope(): the caller's own tenants' territories and the territory row (no customer data); aggregate reports only"
+    },
+    "src/services/charging.ts": {
+      "count": 5,
+      "pattern": "engine: fail start reservations never confirmed by a charger (no data returned); engine (system actor): session finalisation, pricing, payments; card capture intent recorded before the provider call, outside the settlement transaction (Phase 6)"
+    },
+    "src/services/csms.ts": {
+      "count": 5,
+      "pattern": "CSMS ingestion (no user session; secret URL token + private network): reads/writes only rows of the tenant that owns the station resolved from chargers.ocpp_id; csms_messages/csms_transactions have no app-role write grant; command acknowledgement timeout job (system, all tenants, audited)"
+    },
+    "src/services/energy-connectors.ts": {
+      "count": 5,
+      "pattern": "engine (system actor): vendor polling for enabled connections; site capacity for plausibility checks"
+    },
+    "src/services/intelligence.ts": {
+      "count": 7,
+      "pattern": "Phase C.8.6 Tropos Intelligence gateway (0052; no app-role grant). ask() reserves the worst-case cost in one transaction with the budget rows locked FOR UPDATE (platform → product → organisation), settles, releases or marks unknown afterwards with an audit record (metadata only), overview() reads budgets, prices, usage metadata and alerts for the platform console; admit() checks the emergency switch and entitlements before any answer, cached or not (C.9.0); sweepAbandoned() marks unsettled reservations unknown. C.9.1: a read-only preflight (emergency switch, entitlement, price) runs before ANY provider call, replacing the cache-path check; tripBreaker() sets the emergency switch and writes an audit record when a paid request overruns its reservation. Never stores prompts or answers. C.9.2 (AI-C92-03): a read-only admit() re-check after the provider call (emergency switch, entitlement; no lock, no write). If access was withdrawn in flight the answer is withheld and not cached; cost is still settled by the existing settle() call."
+    },
+    "src/services/jobs.ts": {
+      "count": 7,
+      "pattern": "job queue (revoked from app role)"
+    },
+    "src/services/messages.ts": {
+      "count": 3,
+      "pattern": "Phase C.7.3 transactional message outbox (0050; no app-role grant), fenced in C.8.2B (0051). queueMessage runs in the caller's transaction (no db.sys of its own; advisory locks serialise rate limits). deliverMessage locks one message FOR UPDATE, claims it under a lease token, decrypts its secret (AES-256-GCM, key from SESSION_SECRET) only to render it; record() writes the outcome only while the lease token matches and erases the ciphertext on every final outcome; purgeExpiredSecrets erases secrets of expired messages; the job carries only the message id."
+    },
+    "src/services/monitor.ts": {
+      "count": 2,
+      "pattern": "health checks (counts only) and worker liveness from the jobs table"
+    },
+    "src/services/payments.ts": {
+      "count": 2,
+      "pattern": "payment outbox (system actor)"
+    },
+    "src/services/security.ts": {
+      "count": 4,
+      "pattern": "security events and audit seals (revoked from app role)"
+    }
+  }
+}

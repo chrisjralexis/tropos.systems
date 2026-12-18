@@ -1,0 +1,32 @@
+# EXAMPLE deployment workflow — intentionally NOT in .github/workflows, so it never runs until REAP has chosen a
+# provider, created the accounts and copied it there deliberately (docs/67-deployment-runbook.md §5).
+# Manual trigger only; every step that changes an environment needs that GitHub Environment's approval rule.
+name: Deploy (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      environment: { description: 'staging or production', required: true, type: choice, options: [staging, production] }
+      image_tag: { description: 'git SHA of an image CI already built and smoke-tested', required: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}          # protection rules + secrets live on the GitHub Environment
+    concurrency: deploy-${{ inputs.environment }}   # never two deploys of one environment at once
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.image_tag }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      # 1. Backup first; record its id with the release.
+      - run: scripts/db-backup.sh ./backups      # then copy ./backups to REAP-owned storage (provider step)
+        env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}', PG_DOCKER_IMAGE: 'postgres:16' }
+      # 2. Read-only preflight: stop here if any check fails (finance/support decision needed).
+      - run: npm run db:preflight -- "$DATABASE_URL"
+        env: { DATABASE_URL: '${{ secrets.DATABASE_URL }}' }
+      # 3. Migrate with the SAME image the app will run (provider-specific: one-off task / job / exec).
+      - run: echo "PROVIDER STEP — run: node services/core-api/dist/cli.mjs migrate  (image tropos:${{ inputs.image_tag }})"
+      # 4. Roll the API replicas, then the single worker, then the two web servers (provider-specific).
+      - run: echo "PROVIDER STEP — roll api, worker, operations, energy to tropos:${{ inputs.image_tag }}"
+      # 5. Verify the live environment; a failure here means roll back (redeploy the previous tag).
+      - run: echo "PROVIDER STEP — run: node services/core-api/dist/cli.mjs verify --url ${{ vars.API_URL }}"
