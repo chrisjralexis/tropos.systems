@@ -35,7 +35,8 @@ const store = {
 };
 
 // Synthetic development accounts only (example.invalid). Real sign-in uses the managed identity provider.
-const ROLE_LABEL: Record<string, string> = { energy_manager: 'Asset manager', energy_owner: 'Energy client', om_technician: 'O&M technician', site_owner: 'Site owner', platform_admin: 'Platform admin' };
+const ROLE_LABEL: Record<string, string> = { energy_manager: 'Asset manager', energy_owner: 'Energy client', om_technician: 'O&M technician', site_owner: 'Site owner', platform_admin: 'Platform admin',
+  field_technician: 'Field technician', field_engineer: 'Field engineer', field_supervisor: 'Field supervisor', dispatcher: 'Dispatcher', service_manager: 'Service manager' };
 export const ACCOUNTS = [
   { email: 'energy.manager@example.invalid', label: 'REAP asset manager', note: 'All REAP-managed client portfolios', scope: 'all sites' },
   { email: 'engineering.reviewer@example.invalid', label: 'REAP engineering reviewer', note: 'Reviews and approves reports another person prepared', scope: 'all sites' },

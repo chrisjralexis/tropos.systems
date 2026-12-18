@@ -176,7 +176,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const today = deps.now().toISOString().slice(0, 10);
     return c.json({ nextCursor, data: rows.map((d) => {
       const w = d.warranty_until instanceof Date ? d.warranty_until.toISOString().slice(0, 10) : (d.warranty_until as string | null);
-      return { id: d.id, energySiteId: d.energy_site_id, siteName: d.site_name, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status,
+      return { id: d.id, assetRef: d.asset_ref ?? null, energySiteId: d.energy_site_id, siteName: d.site_name, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status,
         ratedKw: d.rated_kw == null ? null : num(d.rated_kw), capacityKwh: d.capacity_kwh == null ? null : num(d.capacity_kwh), dcKwp: d.dc_kwp == null ? null : num(d.dc_kwp),
         adapter: d.adapter, integration: d.adapter === 'none' ? 'no_telemetry' : 'simulated', warrantyUntil: w, warrantyState: !w ? 'unknown' : w < today ? 'expired' : w < new Date(Date.parse(today) + 90 * 86_400_000).toISOString().slice(0, 10) ? 'expiring' : 'valid' };
     }) });

@@ -17,6 +17,13 @@ export const ROLES = [
   'om_technician', //     field technician — work orders on granted sites
   'platform_admin', //    Tropos/REAP staff
   'finance_reconciler', // Phase 6.4 (proposal P-1): payment reconciliation ONLY; held by no one until REAP decides
+  // Tropos Field (ADR-0009; docs/98 §3). Held in the PROVIDER organisation (e.g. REAP). Work on another organisation's
+  // installation additionally needs an active service delegation from that organisation; never customer membership.
+  'field_technician', //  carries out assigned visits; no approval, financial or administration rights
+  'field_engineer', //    as technician, and may update work orders
+  'field_supervisor', //  dispatches and reviews the team's visits
+  'dispatcher', //        schedules and assigns visits
+  'service_manager', //   runs field service: dispatch, review, delegations with customers
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -52,6 +59,13 @@ export const PERMISSIONS = [
   'reports.issue', // issue an approved revision, withdraw a revision, start a corrected revision
   'reports.acknowledge', // customer acceptance or dispute of an issued revision (not engineering approval)
   'audit.read',
+  // Tropos Field (ADR-0009). Not approval of engineering work: commissioning acceptance and report approval keep their
+  // existing controls; verification of a visit is supervisor verification of recorded activity only.
+  'field.work', // carry out assigned service visits (record observations, measurements, evidence)
+  'field.dispatch', // create, schedule, assign, reschedule and cancel visits
+  'field.review', // review submitted visits: verify or request changes
+  'delegations.manage', // provider side: propose and revoke service delegations
+  'delegations.approve', // customer side: approve, decline and revoke delegations for its installations
   'users.manage',
   'tenants.manage',
   'support.manage',
@@ -75,12 +89,17 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   fleet_manager: P('sites.read_public', 'sites.read', 'sessions.read', 'vehicles.read', 'vehicles.write', 'telemetry.vehicle.read', 'fleet.schedule', 'reports.tenant'),
   charge_operator: P('sites.read_public', 'sites.read', 'sites.write', 'chargers.read', 'chargers.command', 'sessions.read', 'payments.refund', 'payments.reconcile', 'tariffs.write', 'reports.tenant', 'support.manage', 'audit.read', 'workorders.read', 'workorders.write'),
   site_owner: P('sites.read', 'chargers.read', 'sessions.read', 'energy.read', 'reports.tenant', 'reports.acknowledge'),
-  org_admin: P('sites.read', 'sessions.read', 'vehicles.read', 'users.manage', 'reports.tenant', 'audit.read'),
+  org_admin: P('sites.read', 'sessions.read', 'vehicles.read', 'users.manage', 'reports.tenant', 'audit.read', 'delegations.manage', 'delegations.approve'),
   gov_analyst: P('sites.read_public', 'reports.aggregate'),
   utility_analyst: P('sites.read_public', 'reports.aggregate'),
-  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant', 'reports.acknowledge'),
-  energy_manager: P('sites.read', 'energy.read', 'energy.write', 'workorders.read', 'workorders.write', 'reports.tenant', 'reports.prepare', 'reports.approve', 'reports.issue', 'audit.read'),
-  om_technician: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write'),
+  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant', 'reports.acknowledge', 'delegations.approve'),
+  energy_manager: P('sites.read', 'energy.read', 'energy.write', 'workorders.read', 'workorders.write', 'reports.tenant', 'reports.prepare', 'reports.approve', 'reports.issue', 'audit.read', 'delegations.approve'),
+  om_technician: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write', 'field.work'),
+  field_technician: P('sites.read', 'energy.read', 'workorders.read', 'field.work'),
+  field_engineer: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write', 'field.work'),
+  field_supervisor: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write', 'field.work', 'field.dispatch', 'field.review'),
+  dispatcher: P('sites.read', 'energy.read', 'workorders.read', 'field.dispatch'),
+  service_manager: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write', 'field.dispatch', 'field.review', 'delegations.manage', 'audit.read'),
   platform_admin: P(...PERMISSIONS.filter((p) => p !== 'energy.control')),
   // Least privilege for finance staff (P-1, R-49): reconciliation of payments with an unknown outcome and the daily
   // reconciliation, in the organisations where the role is held. No refunds, sessions, vehicles, driver profiles or

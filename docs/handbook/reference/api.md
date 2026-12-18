@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 317.
+**Operations:** 325.
 
 ## System and identity (20)
 
@@ -183,11 +183,12 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/vehicles` | The caller registers their own vehicle (personal, no telematics). Fleet vehicles are created in Operations |  | 201 400 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 | POST | `/v1/vehicles/{id}/archive` | Remove one of the caller's own vehicles (archived; receipts keep it). Refused while charging or while its data sharing is active |  | 200 404 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 
-## Energy, assets and maintenance (72)
+## Energy, assets and maintenance (76)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
 | POST | `/v1/alarms/{id}/acknowledge` | Acknowledge an energy alarm (site maintainers; audited) |  | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| GET | `/v1/assets/resolve` | Resolve an equipment label (TA- reference) to a minimal passport, only for a caller who can already see that device (organisation access, or a provider field role under a delegation in force; audited). Anything else is 404 | ref? | 200 400 404 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | GET | `/v1/documents` | Documents attached to an asset or work order, newest first. Keyset pages (limit default 100, max 500); nextCursor when more remain | ownerType?, ownerId?, limit?, cursor? | 200 400 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/documents` | Register a document (inspection report, thermal image, warranty …) by checksum; binary storage not provisioned in sandbox |  | 201 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/documents/{id}/content` | Download a stored document through the API (authorised; integrity-checked; attachment with sandbox CSP; audited) |  | 200 404 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
@@ -203,6 +204,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/energy/connections/{id}/poll` | Poll a connection now (read-only; refused when ENERGY_CONNECTORS=off) |  | 200 409 | [integrations.ts](../../../services/core-api/src/modules/integrations.ts) |
 | GET | `/v1/energy/connectors` | Read-only live vendor connectors available (and whether polling is on in this environment) |  | 200 | [integrations.ts](../../../services/core-api/src/modules/integrations.ts) |
 | GET | `/v1/energy/devices` | Devices with integration status and warranty state. Keyset pages (limit default 500, max 1000); nextCursor when more remain | energySiteId?, limit?, cursor? | 200 400 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
+| POST | `/v1/energy/devices/{id}/asset-ref/reissue` | Issue a new random equipment label reference; the old one stops resolving (energy.write on the installation; audited) |  | 200 403 404 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | GET | `/v1/energy/devices/{id}/history` | Equipment service history - work orders, alarms and documents, newest first |  | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/energy/devices/{id}/update` | Update device status, warranty, model or adapter |  | 200 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/kpi-methods` | Energy KPI methodology registry (unit, formula, period, provenance) and versioned emission factors |  | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
@@ -241,6 +243,8 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/energy/sites/{id}/reports` | Controlled reports of a facility with their revisions. Preparers (energy.write) see every revision; others see issued and superseded revisions only. Digests are of the variant the viewer may see (full with reports.tenant in the organisation, otherwise restricted) |  | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/sites/{id}/reports` | Prepare a draft report revision with an immutable material snapshot. kind performance\|annual\|maintenance\|inspection needs from/to; kind commissioning names one accepted commissioningRecordId or one confirmed legacyAttestationId. energy.write on the facility |  | 201 400 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/sites/{id}/update` | Update an energy site (energy.write). C.9.5 F1: targetCommissioningOn may change; commissionedOn is refused (400). |  | 200 400 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
+| GET | `/v1/energy/source-precedence` | Effective acquisition-source order per parameter (installation, then organisation, then the documented default), with origin | tenantId?, energySiteId? | 200 400 404 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
+| POST | `/v1/energy/source-precedence` | Set the source order for one parameter, for the organisation or one installation (energy.write; audited) |  | 200 400 403 404 422 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | GET | `/v1/inspections` | Inspections for an energy site | energySiteId? | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | POST | `/v1/inspections` | Record a structured inspection (thermal drone, electrical, power quality, commissioning, diagnostic, preventive, warranty assessment); thermography below 600 W/m² carries a validity note |  | 201 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | GET | `/v1/inspections/{id}` | Inspection with findings |  | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
@@ -260,7 +264,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (107)
+## Platform, organisations and reporting (111)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -351,6 +355,10 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/reports/schedules` | Report schedules for an energy site (report staff): cadence, kind, preparer, status (active or paused with a reason), latest controlled report | energySiteId? | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/reports/schedules` | Schedule a monthly, quarterly or annual DRAFT report of a given kind in the caller's name (reports.prepare); the daily job re-checks that authority, prepares a draft for review by a second person and never approves, issues or sends; periods are whole local months of the site |  | 201 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/reports/schedules/{id}/resume` | Resume a schedule paused because its preparer lost authority; the caller (reports.prepare on the facility) becomes its preparer, explicitly |  | 200 403 404 409 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| GET | `/v1/service-delegations` | Service delegations where the caller's organisation is provider or customer (delegations.manage or delegations.approve), with derived state (proposed, scheduled, active, expired, declined, revoked) |  | 200 403 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
+| POST | `/v1/service-delegations` | Provider proposes a time-limited delegation for named installations and activities of a customer organisation (delegations.manage in the provider; at most three years; grants no membership) |  | 201 400 403 422 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
+| POST | `/v1/service-delegations/{id}/decision` | Customer approves or declines a proposed delegation (delegations.approve in the customer; never by a member of the provider organisation). An ended period cannot be approved |  | 200 403 404 409 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
+| POST | `/v1/service-delegations/{id}/revoke` | Either party revokes a proposed or active delegation with a reason; access ends immediately and cannot be restored |  | 200 400 403 404 409 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | GET | `/v1/subscription` | Own organisation: plan, bundle, features, subscription status/trial/period, licensed quantities vs measured usage |  | 200 404 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |
 | GET | `/v1/support/cases` | Support inbox (support.manage) |  | 200 | [support.ts](../../../services/core-api/src/modules/support.ts) |
 | POST | `/v1/support/cases` | Report an issue — routed to the site operator |  | 201 | [support.ts](../../../services/core-api/src/modules/support.ts) |
