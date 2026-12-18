@@ -15,6 +15,9 @@ export interface DbContext {
   /** Tenant ids visible to the caller, or '*' for platform scope. Empty = public only. */
   tenantIds: string[] | '*';
   userId: string | null;
+  /** C.9F.1: installations covered by a delegation in force for the caller's own field roles (computed server-side per
+   *  request; read by tropos_delegated() in RLS). Never taken from the client. */
+  delegatedSites?: string[];
 }
 
 export interface Db extends Queryable {
@@ -34,7 +37,8 @@ export interface Db extends Queryable {
 async function applyContext(q: Queryable, ctx: DbContext) {
   await q.query('SET LOCAL ROLE tropos_app');
   const tenants = ctx.tenantIds === '*' ? '*' : ctx.tenantIds.join(',');
-  await q.query("SELECT set_config('app.tenant_ids', $1, true), set_config('app.user_id', $2, true)", [tenants, ctx.userId ?? '']);
+  await q.query("SELECT set_config('app.tenant_ids', $1, true), set_config('app.user_id', $2, true), set_config('app.delegated_sites', $3, true)",
+    [tenants, ctx.userId ?? '', (ctx.delegatedSites ?? []).join(',')]);
 }
 
 export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & Partial<Pick<Config, 'DB_POOL_MAX' | 'DB_STATEMENT_TIMEOUT_MS'>>): Promise<Db> {
