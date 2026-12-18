@@ -10,6 +10,7 @@ import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTropos
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
+import { EdgeWorkspace } from './EdgeConnectivity';
 import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
@@ -90,10 +91,11 @@ export const SITE_TABS = [
   ['inspections', 'Inspections'], ['documents', 'Documents & warranty'], ['reports', 'Reports'], ['data', 'Data & integrations'],
 ] as const;
 type SiteTab = (typeof SITE_TABS)[number][0];
-type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field' } | { name: 'site'; id: string; tab: SiteTab };
+type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field' } | { name: 'edge' } | { name: 'site'; id: string; tab: SiteTab };
 const parseRoute = (): Route => {
   if (/^#\/maintenance(\?|$)/.test(location.hash)) return { name: 'maintenance' };
   if (/^#\/field$/.test(location.hash)) return { name: 'field' };
+  if (/^#\/edge$/.test(location.hash)) return { name: 'edge' };
   const m = location.hash.match(/^#\/site\/([a-z0-9_]+)(?:\/([a-z]+))?$/);
   if (!m) return { name: 'portfolio' };
   const tab = (SITE_TABS.find(([id]) => id === m[2])?.[0] ?? 'overview') as SiteTab;
@@ -396,19 +398,23 @@ export function EnergyApp() {
     userLine: me ? `${me.name} · ${me.roles.split(', ').map((r) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ')).join(', ')}` : '',
     signOut,
     // C.9.6.3 (B34): the portfolio has two views, assets and maintenance (#/maintenance), both limited by the API.
-    portfolioTitle: route.name === 'maintenance' ? 'Maintenance' : route.name === 'field' ? 'Field work' : 'Portfolio',
+    portfolioTitle: route.name === 'maintenance' ? 'Maintenance' : route.name === 'field' ? 'Field work' : route.name === 'edge' ? 'Edge & connectivity' : 'Portfolio',
     portfolioWorkspace: token && !siteId ? (<>
       <nav aria-label="Portfolio views" className="tp-root" style={{ display: 'flex', gap: 6, margin: '8px 0 4px' }}>
         <a href="#/" className="tp-chip" aria-current={route.name === 'portfolio' ? 'page' : undefined}>Assets</a>
         {(me?.permissions ?? []).includes('workorders.read') ? <a href="#/maintenance" className="tp-chip" aria-current={route.name === 'maintenance' ? 'page' : undefined}>Maintenance</a> : null}
         {/* C.9F.1: Field Manager — dispatch, review, sync exceptions and service delegations. */}
         {(me?.permissions ?? []).some((p) => ['field.dispatch', 'field.review', 'delegations.manage', 'delegations.approve'].includes(p)) ? <a href="#/field" className="tp-chip" aria-current={route.name === 'field' ? 'page' : undefined}>Field work</a> : null}
+        {/* C.9E.1: Edge gateways, equipment communication and observed values (read-only acquisition). */}
+        {(me?.permissions ?? []).includes('energy.read') ? <a href="#/edge" className="tp-chip" aria-current={route.name === 'edge' ? 'page' : undefined}>Edge &amp; connectivity</a> : null}
       </nav>
       {route.name === 'maintenance' ? <MaintenanceWorkspace fetcher={fetcher} />
         : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} toast={toast} />
+        : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
+            canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} />}
     </>) : null,
-    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Service delegations, dispatch, review of submitted visits and offline sync exceptions' : pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
+    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Service delegations, dispatch, review of submitted visits and offline sync exceptions' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: d ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${d.id}/${id}`, current: id === tab, count: id === 'maintenance' ? (d.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,

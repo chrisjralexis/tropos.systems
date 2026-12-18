@@ -15,7 +15,7 @@ This register prevents duplicate numbers on parallel branches. A branch claims a
 | 0001–0068 | release/1.0 | Released candidate (0068 = runtime identity, C.9V) | applied in CI; never edit |
 | 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | 0069 used (`0069_field_edge_shared.sql`); 0070 still reserved |
 | 0071–0079 | feature/field-foundation | Visits, visit events, observations, measurements, instruments, time, materials, client operations | 0071 used (`0071_field_visits.sql`); 0072–0079 still reserved |
-| 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | reserved |
+| 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | 0080 used (`0080_edge_gateways.sql`); 0081–0089 still reserved |
 | 0090– | unallocated | — | — |
 
 The shared block merges first, so Field and Edge both build on one equipment identity and one delegation model.
@@ -164,7 +164,7 @@ Per-operation results:
 |---|---|---|---|
 | 1 | `feature/field-edge-shared` | Migrations 0069–0070, delegation service, asset references, source precedence, RBAC roles | Cross-tenant and delegation tests pass on PostgreSQL 16; merged to `main` |
 | 2a | `feature/field-foundation` | Visits, lifecycle, forms (4 initial), measurements, instruments, evidence, Field Mobile PWA, Field Manager in Energy | Acceptance journey (brief §25) in a real browser; PR. **Implemented (C.9F.1)**: see docs/qa/c9f1-field-foundation-report.md |
-| 2b | `feature/edge-agent` | `packages/edge-protocol`, `services/edge-agent`, simulator, synthetic Modbus TCP adapter (read-only), enrolment, ingestion, Edge workspace | Acceptance journey (brief §37) with real processes; PR |
+| 2b | `feature/edge-agent` | `packages/edge-protocol`, `services/edge-agent`, simulator, synthetic Modbus TCP adapter (read-only), enrolment, ingestion, Edge workspace | Acceptance journey (brief §37) with real processes; PR. **Implemented (C.9E.1)**: see docs/qa/c9e1-edge-foundation-report.md |
 | 3 | `feature/field-edge-integration` | Diagnostic sessions in visits, telemetry in review, pre/post comparison, controlled report | Combined integration test on the merged candidate |
 | 4 | — | C.9H packages: employee trial, laboratory plan, procurement specification | Owner decisions listed |
 

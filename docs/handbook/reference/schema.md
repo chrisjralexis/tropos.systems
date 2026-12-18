@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 135. **Migrations:** 70.
+**Tables:** 144. **Migrations:** 71.
 
 ## Contents
 
@@ -16,7 +16,7 @@
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_notices`](#energy_report_notices), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`energy_source_precedence`](#energy_source_precedence), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -2361,6 +2361,216 @@ Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_led
 **Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); PK PRIMARY KEY (id)
 
 **Checks:** ((kind = ANY (ARRAY['preview'::text, 'submission'::text]))); ((year ~ '^[0-9]{4}$'::text))
+
+### edge_batches
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_batches_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `gateway_id` | text |  |  |  |
+| `batch_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `sequence` | bigint |  |  |  |
+| `agent_version` | text |  |  |  |
+| `config_revision` | integer |  |  |  |
+| `ack` | jsonb |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (gateway_id, batch_id)
+
+### edge_data_loss
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_data_loss_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `from_at` | timestamp with time zone |  |  |  |
+| `to_at` | timestamp with time zone |  |  |  |
+| `observations` | integer |  |  |  |
+| `reason` | text |  |  |  |
+| `reported_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+
+**Checks:** ((to_at >= from_at)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
+
+### edge_enrolments
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `code_hash` | text |  |  |  |
+| `expires_at` | timestamp with time zone |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `used_at` | timestamp with time zone | yes |  |  |
+| `withdrawn_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (code_hash); unique index edge_enrolments_code_hash_key
+
+**Checks:** (((expires_at > created_at) AND (expires_at <= (created_at + '7 days'::interval)))); ((code_hash ~ '^[0-9a-f]{64}$'::text))
+
+### edge_equipment_mappings
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_mappings_guard → edge_mappings_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `device_id` | text |  |  |  |
+| `profile_key` | text |  |  |  |
+| `profile_version` | integer |  |  |  |
+| `host` | text |  |  |  |
+| `port` | integer |  |  |  |
+| `unit_id` | integer |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `removed_by` | text | yes |  |  |
+| `removed_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (profile_key, profile_version) REFERENCES edge_profiles(key, version); FK FOREIGN KEY (removed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_equipment_mappings_active (partial: (removed_at IS NULL))
+
+**Checks:** ((host ~ '^[A-Za-z0-9.-]{1,253}$'::text)); (((port >= 1) AND (port <= 65535))); (((unit_id >= 0) AND (unit_id <= 255)))
+
+### edge_gateway_keys
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `public_key` | text |  |  |  |
+| `fingerprint` | text |  |  |  |
+| `status` | text |  | `'pending'::text` |  |
+| `submitted_at` | timestamp with time zone |  |  |  |
+| `decided_by` | text | yes |  |  |
+| `decided_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_keys_one_approved (partial: (status = 'approved'::text)); unique index edge_gateway_keys_one_pending (partial: (status = 'pending'::text))
+
+**Checks:** (((status = 'pending'::text) OR (decided_at IS NOT NULL))); ((public_key ~ '^[A-Za-z0-9+/=]{40,200}$'::text)); ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'revoked'::text, 'superseded'::text])))
+
+### edge_gateways
+
+ADR-0010 §4: one gateway, one organisation and installation; approved Ed25519 key; scope never taken from the payload.
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_gateways_guard → edge_gateways_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `name` | text |  |  |  |
+| `status` | text |  | `'pending'::text` |  |
+| `config_revision` | integer |  | `1` |  |
+| `poll_seconds` | integer |  | `60` |  |
+| `agent_version` | text | yes |  |  |
+| `hardware` | text | yes |  |  |
+| `last_seen_at` | timestamp with time zone | yes |  |  |
+| `last_health` | jsonb | yes |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `approved_by` | text | yes |  |  |
+| `approved_at` | timestamp with time zone | yes |  |  |
+| `revoked_by` | text | yes |  |  |
+| `revoked_at` | timestamp with time zone | yes |  |  |
+| `revoke_reason` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+
+**Checks:** (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((status <> ALL (ARRAY['revoked'::text, 'decommissioned'::text])) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); ((id ~ '^egw_[a-z0-9]{8,40}$'::text)); (((length(name) >= 1) AND (length(name) <= 120))); (((poll_seconds >= 5) AND (poll_seconds <= 3600))); ((status = ANY (ARRAY['pending'::text, 'awaiting_approval'::text, 'active'::text, 'revoked'::text, 'decommissioned'::text])))
+
+### edge_observations
+
+ADR-0010 §3, §8: provenance-tagged Edge readings; one row per equipment, parameter and instant (duplicates and out-of-order batches never double count).
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_observations_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `device_id` | text |  |  |  |
+| `parameter` | text |  |  |  |
+| `value` | numeric | yes |  |  |
+| `unit` | text |  |  |  |
+| `quality` | text |  |  |  |
+| `observed_at` | timestamp with time zone |  |  |  |
+| `collected_at` | timestamp with time zone |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+| `stale` | boolean |  | `false` |  |
+| `batch_id` | text |  |  |  |
+| `profile` | text |  |  |  |
+| `raw` | jsonb | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (device_id, parameter, observed_at); unique index edge_observations_device_id_parameter_observed_at_key
+
+**Checks:** (((quality = 'good'::text) OR (value IS NULL) OR (quality = 'uncertain'::text))); ((quality = ANY (ARRAY['good'::text, 'invalid'::text, 'uncertain'::text, 'comm_error'::text])))
+
+### edge_profiles
+
+ADR-0010 §6: versioned equipment profiles (data, not code). Read function codes only. Only a synthetic simulator profile exists in C.9E.1.
+
+Created in `0080_edge_gateways` · RLS: off · Triggers: edge_profiles_immutable → edge_profiles_immutable()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `key` | text |  |  |  |
+| `version` | integer |  |  |  |
+| `manufacturer` | text |  |  |  |
+| `model` | text |  |  |  |
+| `firmware` | text | yes |  |  |
+| `verification` | text |  |  |  |
+| `source_document` | text |  |  |  |
+| `min_poll_seconds` | integer |  |  |  |
+| `definition` | jsonb |  |  |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** PK PRIMARY KEY (key, version)
+
+**Checks:** (((jsonb_typeof((definition -> 'parameters'::text)) = 'array'::text) AND (NOT jsonb_path_exists(definition, '$."parameters"[*]?(@."functionCode" != 3 && @."functionCode" != 4)'::jsonpath)))); ((key ~ '^[a-z][a-z0-9_.-]{1,63}$'::text)); ((min_poll_seconds >= 1)); ((verification = ANY (ARRAY['synthetic'::text, 'documentation_reviewed'::text, 'bench_tested'::text, 'field_validated'::text, 'approved_commercial'::text]))); ((version > 0))
+
+### edge_request_nonces
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `gateway_id` | text |  |  |  |
+| `nonce` | text |  |  |  |
+| `seen_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); PK PRIMARY KEY (gateway_id, nonce)
+
+**Checks:** ((nonce ~ '^[A-Za-z0-9_-]{16,64}$'::text))
 
 ### evidence_disposal_authorisations
 

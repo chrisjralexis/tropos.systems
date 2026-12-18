@@ -24,6 +24,7 @@
     "@anthropic-ai/sdk": "1.13.0",
     "@electric-sql/pglite": "^0.6.0",
     "@hono/node-server": "^2.1.11",
+    "@tropos/edge-protocol": "*",
     "@tropos/shared": "*",
     "aws4fetch": "1.0.20",
     "hono": "^4.13.23",

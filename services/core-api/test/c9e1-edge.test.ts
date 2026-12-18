@@ -1,0 +1,223 @@
+// C.9E.1 Tropos Edge (migration 0080): gateway enrolment and approval, signed requests (replay, tampering, revocation),
+// configuration pull, telemetry protocol 1 (idempotent, scope from the gateway, units never converted, clock skew),
+// health and counted data loss, counter energy without resets or gaps, and isolation. Synthetic data only.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
+import { canonicalRequest, keyFingerprint, SIGNATURE_HEADERS as H } from '@tropos/edge-protocol';
+import { harness, U } from './helpers';
+import { createApp } from '../src/http/app';
+import { allowedEquipmentHost } from '../src/modules/edge';
+
+let h: Awaited<ReturnType<typeof harness>>;
+let app: ReturnType<typeof createApp>;
+const sys = (text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows);
+const MIN = 60_000;
+
+type Gw = { id: string; key: KeyObject; pub: string; fingerprint: string };
+const newKey = () => { const { publicKey, privateKey } = generateKeyPairSync('ed25519'); const der = publicKey.export({ type: 'spki', format: 'der' }); return { key: privateKey, pub: der.toString('base64'), fingerprint: keyFingerprint(der) }; };
+
+async function signed(gw: Gw, method: 'GET' | 'POST', path: string, payload?: unknown, o: { ts?: string; nonce?: string; tamper?: boolean; key?: KeyObject } = {}) {
+  const raw = payload === undefined ? '' : JSON.stringify(payload);
+  const ts = o.ts ?? h.deps.now().toISOString();
+  const nonce = o.nonce ?? randomBytes(12).toString('hex');
+  const sig = sign(null, Buffer.from(canonicalRequest(method, path, ts, nonce, raw)), o.key ?? gw.key).toString('base64');
+  const r = await app.request(path, { method, headers: { 'content-type': 'application/json', [H.gateway]: gw.id, [H.timestamp]: ts, [H.nonce]: nonce, [H.signature]: sig },
+    body: method === 'GET' ? undefined : (o.tamper ? raw.replace('"value":', '"value":1') : raw) });
+  const text = await r.text();
+  return { status: r.status, json: text ? JSON.parse(text) : null, nonce, ts };
+}
+const batch = (id: string, observations: unknown[], extra: Record<string, unknown> = {}) => ({ protocol: 1, agent: { version: '0.1.0-alpha.1', hardware: 'SYNTHETIC lab' }, configRevision: 1,
+  batch: { id, sequence: 1, createdAt: h.deps.now().toISOString() }, observations, ...extra });
+const obs = (equipment: string, parameter: string, value: number | null, unit: string, minutesAgo = 0, extra: Record<string, unknown> = {}) => {
+  const t = new Date(h.deps.now().getTime() - minutesAgo * MIN).toISOString();
+  return { equipment, parameter, value, unit, observedAt: t, collectedAt: t, profile: 'synthetic.inverter@1', quality: 'good', ...extra };
+};
+
+async function newGateway(site = 'esite_harbour_cold', tenantId = 'ten_harbour', as = U.energyMgr): Promise<Gw & { code: string }> {
+  const r = await h.req('POST', '/v1/edge/gateways', { as, body: { tenantId, energySiteId: site, name: 'SYNTHETIC lab gateway', pollSeconds: 30 } });
+  expect(r.status, JSON.stringify(r.json)).toBe(201);
+  return { id: r.json.gateway.id, code: r.json.enrolmentCode, ...newKey() };
+}
+async function enrolAndApprove(gw: Gw & { code: string }) {
+  const e = await h.req('POST', '/v1/edge/enrol', { body: { code: gw.code, publicKey: gw.pub, agentVersion: '0.1.0-alpha.1', hardware: 'SYNTHETIC lab' } });
+  expect(e.status, JSON.stringify(e.json)).toBe(201);
+  expect(e.json.fingerprint).toBe(gw.fingerprint);
+  const a = await h.req('POST', `/v1/edge/gateways/${gw.id}/approve`, { as: U.energyMgr, body: { fingerprint: gw.fingerprint } });
+  expect(a.status, JSON.stringify(a.json)).toBe(200);
+}
+let G: Gw & { code: string };
+
+beforeAll(async () => {
+  h = await harness(); app = createApp(h.deps, h.svc);
+  G = await newGateway();
+});
+afterAll(async () => { await h.close(); });
+
+describe('enrolment and approval', () => {
+  it('the code is shown once and stored only as a hash; the gateway sends nothing before approval', async () => {
+    expect(G.code).toMatch(/^TEC-([0-9A-Z]{4}-){3}[0-9A-Z]{4}$/);
+    const rows = await sys('SELECT code_hash FROM edge_enrolments WHERE gateway_id=$1', [G.id]);
+    expect(JSON.stringify(rows)).not.toContain(G.code);
+    expect((await h.req('POST', '/v1/edge/enrol', { body: { code: 'TEC-0000-0000-0000-0000', publicKey: G.pub, agentVersion: '0.1.0' } })).status).toBe(404);
+    expect((await h.req('POST', '/v1/edge/enrol', { body: { code: G.code, publicKey: Buffer.from(generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ type: 'spki', format: 'der' })).toString('base64'), agentVersion: '0.1.0' } })).status).toBe(400);
+    const e = await h.req('POST', '/v1/edge/enrol', { body: { code: G.code.toLowerCase(), publicKey: G.pub, agentVersion: '0.1.0-alpha.1' } });
+    expect(e.json).toMatchObject({ gatewayId: G.id, status: 'awaiting_approval', fingerprint: G.fingerprint });
+    expect((await h.req('POST', '/v1/edge/enrol', { body: { code: G.code, publicKey: G.pub, agentVersion: '0.1.0' } })).status).toBe(404); // single use
+    expect((await signed(G, 'GET', '/v1/edge/config')).status).toBe(401); // not approved yet
+  });
+
+  it('approval needs energy.write at the installation and the matching fingerprint', async () => {
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/approve`, { as: U.harbour, body: { fingerprint: G.fingerprint } })).status).toBe(403); // energy_owner reads only
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/approve`, { as: U.host, body: { fingerprint: G.fingerprint } })).status).toBe(404);    // another organisation
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/approve`, { as: U.energyMgr, body: { fingerprint: '0000-0000-0000-0000-0000-0000-0000-0000' } })).status).toBe(422);
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/approve`, { as: U.energyMgr, body: { fingerprint: G.fingerprint.toLowerCase() } })).json).toEqual({ id: G.id, status: 'active' });
+    const cfg = await signed(G, 'GET', '/v1/edge/config');
+    expect(cfg.status).toBe(200);
+    expect(cfg.json).toMatchObject({ protocol: 1, gatewayId: G.id, mappings: [], profiles: {} });
+  });
+
+  it('an expired or withdrawn code cannot enrol', async () => {
+    const g2 = await newGateway();
+    const again = await h.req('POST', `/v1/edge/gateways/${g2.id}/enrolment-code`, { as: U.energyMgr });
+    expect((await h.req('POST', '/v1/edge/enrol', { body: { code: g2.code, publicKey: g2.pub, agentVersion: '0.1.0' } })).status).toBe(404); // withdrawn by the reissue
+    h.advance(25 * 3_600_000);
+    try { expect((await h.req('POST', '/v1/edge/enrol', { body: { code: again.json.enrolmentCode, publicKey: g2.pub, agentVersion: '0.1.0' } })).status).toBe(404); }
+    finally { h.advance(-25 * 3_600_000); }
+  });
+});
+
+describe('signed requests', () => {
+  it('rejects a replayed nonce, a stale timestamp, a tampered body and another key', async () => {
+    const first = await signed(G, 'GET', '/v1/edge/config');
+    expect(first.status).toBe(200);
+    expect((await signed(G, 'GET', '/v1/edge/config', undefined, { nonce: first.nonce })).status).toBe(401);
+    expect((await signed(G, 'GET', '/v1/edge/config', undefined, { ts: new Date(h.deps.now().getTime() - 10 * MIN).toISOString() })).status).toBe(401);
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_tamper01', [obs('edev_harbour_inv1', 'ac_active_power', 1, 'kW')]), { tamper: true })).status).toBe(401);
+    expect((await signed(G, 'GET', '/v1/edge/config', undefined, { key: newKey().key })).status).toBe(401);
+    // A user's session is not a gateway credential.
+    expect((await h.req('GET', '/v1/edge/config', { as: U.energyMgr })).status).toBe(401);
+  });
+});
+
+describe('mappings and telemetry', () => {
+  it('maps only equipment of the gateway\'s installation, on a local address, with a known profile', async () => {
+    const post = (b: Record<string, unknown>, as = U.energyMgr) => h.req('POST', `/v1/edge/gateways/${G.id}/mappings`, { as, body: { profile: 'synthetic.inverter@1', host: '127.0.0.1', port: 15020, unitId: 1, ...b } });
+    expect((await post({ deviceId: 'edev_coral_inv1' })).status).toBe(404);
+    expect((await post({ deviceId: 'edev_harbour_inv1', host: '8.8.8.8' })).status).toBe(422);
+    expect((await post({ deviceId: 'edev_harbour_inv1', profile: 'huawei.smartlogger3000a@1' })).status).toBe(422); // not written: no register map is invented
+    expect((await post({ deviceId: 'edev_harbour_inv1' }, U.harbour)).status).toBe(403);
+    expect((await post({ deviceId: 'edev_harbour_inv1' })).status).toBe(201);
+    expect((await post({ deviceId: 'edev_harbour_inv1' })).status).toBe(409);
+    expect(['10.0.0.5', '192.168.1.20', '172.20.1.1', '127.0.0.1'].every(allowedEquipmentHost)).toBe(true);
+    expect(['172.32.0.1', '8.8.8.8', 'example.invalid', '999.1.1.1', '169.254.1.1'].some(allowedEquipmentHost)).toBe(false);
+    const cfg = (await signed(G, 'GET', '/v1/edge/config')).json;
+    expect(cfg.mappings).toEqual([{ equipment: 'edev_harbour_inv1', profile: 'synthetic.inverter@1', host: '127.0.0.1', port: 15020, unitId: 1 }]);
+    expect(cfg.profiles['synthetic.inverter@1'].verification).toBe('synthetic');
+    expect(JSON.stringify(cfg)).not.toMatch(/functionCode":(5|6|15|16|22|23)\b/);
+  });
+
+  it('accepts mapped observations once; scope comes from the gateway; per-observation rejections', async () => {
+    const b = batch('batch_000001', [
+      obs('edev_harbour_inv1', 'ac_active_power', 41.2, 'kW', 2),
+      obs('edev_harbour_inv1', 'ac_energy_total_kwh', 1000, 'kWh', 2),
+      obs('edev_harbour_inv1', 'ac_energy_total_kwh', 1001.5, 'kWh', 1),
+      obs('edev_harbour_inv2', 'ac_active_power', 1, 'kW'),                       // not mapped to this gateway
+      obs('edev_coral_inv1', 'ac_active_power', 1, 'kW'),                         // another organisation's equipment
+      obs('edev_harbour_inv1', 'ac_active_power', 41200, 'W'),                    // wrong unit: never converted
+      obs('edev_harbour_inv1', 'grid_setpoint', 1, 'kW'),                          // not declared by the profile
+      obs('edev_harbour_inv1', 'ac_active_power', 1, 'kW', -30),                  // 30 min in the future
+      obs('edev_harbour_inv1', 'inverter_temperature', null, '°C', 1, { quality: 'invalid' }),
+    ]);
+    const r = await signed(G, 'POST', '/v1/edge/telemetry', b);
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json).toMatchObject({ batchId: 'batch_000001', accepted: 4, duplicates: 0 });
+    expect(r.json.rejected.map((x: any) => x.index)).toEqual([3, 4, 5, 6, 7]);
+    const rows = await sys(`SELECT DISTINCT tenant_id, energy_site_id, gateway_id FROM edge_observations WHERE batch_id='batch_000001'`);
+    expect(rows).toEqual([{ tenant_id: 'ten_harbour', energy_site_id: 'esite_harbour_cold', gateway_id: G.id }]);
+    // A replay of the same batch returns the original acknowledgement and stores nothing new.
+    const again = await signed(G, 'POST', '/v1/edge/telemetry', b);
+    expect(again.json).toMatchObject({ batchId: 'batch_000001', accepted: 4, replayed: true });
+    // The same observations in a different batch (a retry after a lost acknowledgement) do not count twice.
+    const dup = await signed(G, 'POST', '/v1/edge/telemetry', { ...b, batch: { ...b.batch, id: 'batch_000002', sequence: 2 } });
+    expect(dup.json).toMatchObject({ accepted: 0, duplicates: 4 });
+    expect((await sys(`SELECT count(*)::int AS n FROM edge_observations WHERE gateway_id=$1`, [G.id]))[0].n).toBe(4);
+  });
+
+  it('negotiates versions with 409 and keeps the data on the gateway; flags stale readings', async () => {
+    const r = await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000003', [obs('edev_harbour_inv1', 'ac_active_power', 1, 'kW')], { protocol: 2 }));
+    expect(r.status).toBe(409);
+    expect(r.json.error.details).toEqual({ supported: { protocol: [1, 1], agent: '>=0.1.0' } });
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000004', [], { agent: { version: '0.0.9' } }))).status).toBe(409);
+    const s = await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000005', [obs('edev_harbour_inv1', 'ac_active_power', 12, 'kW', 8 * 60)]));
+    expect(s.json).toMatchObject({ accepted: 1, stale: 1 });
+  });
+
+  it('counter energy is derived between real readings; a reset is flagged and never counted', async () => {
+    await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000006', [obs('edev_harbour_inv1', 'ac_energy_total_kwh', 2, 'kWh', 0.5), obs('edev_harbour_inv1', 'ac_energy_total_kwh', 3, 'kWh', 0.25)]));
+    const r = await h.req('GET', '/v1/edge/observations?energySiteId=esite_harbour_cold&parameter=ac_energy_total_kwh', { as: U.harbour });
+    expect(r.status).toBe(200);
+    const c = r.json.counters.find((x: any) => x.deviceId === 'edev_harbour_inv1');
+    expect(c.intervals.map((i: any) => i.flag)).toEqual(['ok', 'reset', 'ok']);
+    expect(c.observedKwh).toBe(2.5); // 1.5 + 1; the drop from 1001.5 to 2 is a reset, not -999.5 or +2
+    expect(c.resets).toBe(1);
+    expect(r.json.data.every((d: any) => d.source === 'edge')).toBe(true);
+    expect((await h.req('GET', '/v1/edge/observations?energySiteId=esite_harbour_cold', { as: U.host })).status).toBe(404);
+    // Nothing reaches the installation's energy intervals in C.9E.1.
+    expect((await sys(`SELECT count(*)::int AS n FROM energy_intervals WHERE provider LIKE 'edge%'`))[0].n).toBe(0);
+  });
+
+  it('health records data loss (counted, never silent) and per-equipment poll results', async () => {
+    const t0 = new Date(h.deps.now().getTime() - 60 * MIN).toISOString(), t1 = new Date(h.deps.now().getTime() - 30 * MIN).toISOString();
+    const r = await signed(G, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 3, queueDepth: 12, oldestUnacknowledgedAt: t1, diskFreeBytes: 1e9,
+      dataLoss: [{ from: t0, to: t1, observations: 240, reason: 'queue_full' }], polls: [{ equipment: 'edev_harbour_inv1', ok: false, at: t1, error: 'timeout' }] });
+    expect(r.json).toMatchObject({ received: true, dataLossRecorded: 1 });
+    const d = await h.req('GET', `/v1/edge/gateways/${G.id}`, { as: U.harbour });
+    expect(d.status).toBe(200);
+    expect(d.json.dataLoss).toEqual([expect.objectContaining({ observations: 240, reason: 'queue_full' })]);
+    expect(d.json.gateway.connectivity).toBe('online');
+    expect(d.json.mappings[0]).toMatchObject({ communication: { ok: false, error: 'timeout' }, lastGoodAt: expect.any(String) });
+    expect(JSON.stringify(d.json)).not.toMatch(/code_hash|TEC-|BEGIN PRIVATE|public_key/);
+    expect(d.json.keys[0]).toMatchObject({ fingerprint: G.fingerprint, status: 'approved' });
+  });
+});
+
+describe('revocation, rotation and isolation', () => {
+  it('a rotation needs a new code and re-approval; the old key stops working only once the new one is approved', async () => {
+    const code = (await h.req('POST', `/v1/edge/gateways/${G.id}/enrolment-code`, { as: U.energyMgr })).json.enrolmentCode;
+    expect((await signed(G, 'GET', '/v1/edge/config')).status).toBe(200); // still active with the old key
+    const n = newKey();
+    expect((await h.req('POST', '/v1/edge/enrol', { body: { code, publicKey: n.pub, agentVersion: '0.1.0' } })).status).toBe(201);
+    expect((await signed(G, 'GET', '/v1/edge/config')).status).toBe(401); // awaiting approval: nothing is accepted
+    await h.req('POST', `/v1/edge/gateways/${G.id}/approve`, { as: U.energyMgr, body: { fingerprint: n.fingerprint } });
+    expect((await signed(G, 'GET', '/v1/edge/config')).status).toBe(401);           // old key superseded
+    Object.assign(G, n);
+    expect((await signed(G, 'GET', '/v1/edge/config')).status).toBe(200);
+    expect((await sys(`SELECT status FROM edge_gateway_keys WHERE gateway_id=$1 ORDER BY submitted_at`, [G.id])).map((r: any) => r.status)).toEqual(['superseded', 'approved']);
+  });
+
+  it('revocation stops the gateway at once and is final', async () => {
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/revoke`, { as: U.energyMgr, body: { reason: 'no' } })).status).toBe(400);
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/revoke`, { as: U.energyMgr, body: { reason: 'SYNTHETIC lab unit returned' } })).json).toEqual({ id: G.id, status: 'revoked' });
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000007', [obs('edev_harbour_inv1', 'ac_active_power', 1, 'kW')]))).status).toBe(401);
+    expect((await h.req('POST', `/v1/edge/gateways/${G.id}/enrolment-code`, { as: U.energyMgr })).status).toBe(409);
+    await expect(sys(`UPDATE edge_gateways SET status='active' WHERE id=$1`, [G.id])).rejects.toThrow();
+  });
+
+  it('lists and details are limited to the caller\'s installations; site-restricted members see only theirs', async () => {
+    const coral = await newGateway('esite_coral_resort', 'ten_coral');
+    expect((await h.req('GET', `/v1/edge/gateways/${coral.id}`, { as: U.harbour })).status).toBe(404);
+    expect((await h.req('GET', '/v1/edge/gateways', { as: U.harbour })).json.data.every((g: any) => g.tenantId === 'ten_harbour')).toBe(true);
+    expect((await h.req('POST', '/v1/edge/gateways', { as: U.harbour, body: { tenantId: 'ten_coral', energySiteId: 'esite_coral_resort', name: 'x' } })).status).toBe(404);
+    expect((await h.req('POST', '/v1/edge/gateways', { as: U.energyMgr, body: { tenantId: 'ten_harbour', energySiteId: 'esite_coral_resort', name: 'x' } })).status).toBe(404);
+    expect((await h.req('GET', '/v1/edge/profiles', { as: U.harbour })).json.data.map((p: any) => p.ref)).toEqual(['synthetic.inverter@1']);
+  });
+
+  it('the database refuses write function codes in profiles, profile edits, observation edits and gateway deletion', async () => {
+    await expect(sys(`INSERT INTO edge_profiles (key, version, manufacturer, model, verification, source_document, min_poll_seconds, definition) VALUES ('bad.writer', 1, 'X', 'Y', 'synthetic', 'x', 5,
+      '{"parameters":[{"name":"p","unit":"kW","kind":"instantaneous","functionCode":6,"register":0,"type":"uint16","scale":1}]}')`)).rejects.toThrow();
+    await expect(sys(`UPDATE edge_profiles SET model='z'`)).rejects.toThrow();
+    await expect(sys(`UPDATE edge_observations SET value=0`)).rejects.toThrow();
+    await expect(sys(`DELETE FROM edge_gateways WHERE id=$1`, [G.id])).rejects.toThrow();
+    await expect(sys(`INSERT INTO edge_gateways (id, tenant_id, energy_site_id, name, created_by, created_at) VALUES ('egw_crosstenant01','ten_harbour','esite_coral_resort','x','usr_energymgr',now())`)).rejects.toThrow();
+  });
+});
