@@ -11,7 +11,7 @@ only as historical evidence:
 Versions and compatibility: [docs/97](97-versioning-and-release-policy.md). Field and Edge plan:
 [docs/98](98-field-edge-contracts-and-plan.md).
 
-**Development-stage governance (owner decision, 17 Dec 2026):** single owner @chrisjralexis, no paid plan; the milestone table and the compensating procedures are in the approval package §2–§3. **Preparing this procedure authorises nothing.** Every owner step (marked **OWNER**) needs REAP's explicit, separate
+**Development-stage governance (owner decisions, 17–18 Dec 2026):** single owner @chrisjralexis on GitHub Pro, private repository, enforced rulesets with 0 required approvals and the 7 required checks; the milestone table and the compensating procedures are in the approval package §2–§3. **Preparing this procedure authorises nothing.** Every owner step (marked **OWNER**) needs REAP's explicit, separate
 approval for that exact action. The detailed approval package with commands is
 [docs/qa/c9v-owner-approval-package.md](qa/c9v-owner-approval-package.md).
 

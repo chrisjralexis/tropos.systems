@@ -1,153 +1,112 @@
 # C.9V · Owner approval package (development-stage governance)
 
-**Revised 17 Dec 2026 after the owner's decisions.** Proportionate governance on the existing account `chrisjralexis`
-and the existing repository. No organisation, transfer, paid plan or purchase is involved.
+**Revised 18 Dec 2026.** The repository `chrisjralexis/troposEVapp` is now **private**, and the personal account
+`chrisjralexis` is on **GitHub Pro**. This replaces the earlier GitHub Free analysis. No further subscription upgrade or
+organisation migration is recommended at this stage.
 
 Approving a row does not approve the next row. Credentials never go in issues, PR descriptions or these documents.
 
-## 1. Decisions already taken (not asked again)
+## 1. Decisions taken (not asked again)
 
 | Decision | Owner's choice |
 |---|---|
-| Account and repository | Keep `chrisjralexis/troposEVapp`. No organisation, transfer or paid GitHub plan for the development release |
+| Account and repository | Keep `chrisjralexis/troposEVapp` on the personal account, now GitHub Pro. No organisation or transfer at this stage |
+| Visibility | **Private** (done 18 Dec 2026). Earlier public history may persist in clones made while it was public |
 | Product owner and administrator | @chrisjralexis |
-| Independent human reviewer and second administrator | Deferred. Their absence is a recorded development-stage limitation (§4) |
-| Code owners | @chrisjralexis only (`.github/CODEOWNERS`); code-owner review **not** enforced |
-| Merge method | **One-time squash merge** of PR #26. History is kept on all existing branches; no rewrite, deletion or force-push |
-| Firefox residual risk (B42) | **Accepted for the internal release candidate**. Cross-browser CI stays required; failures are investigated, not restarted to obtain green |
-| Container publication | Deferred until approved private staging or distribution. The workflow stays inactive |
+| Independent human reviewer and second administrator | Deferred; recorded limitation (§4) |
+| Code owners | @chrisjralexis only (`.github/CODEOWNERS`); code-owner review **not** enforced while the owner is the sole author |
+| Required approvals on `main` | **0**, while the owner is the sole developer. Raise to 1 when a reviewer is appointed |
+| Merge method | **One-time squash merge** of PR #26. History is kept on all branches; no rewrite, deletion or force-push |
+| Firefox residual risk (B42) | Accepted for the internal release candidate; cross-browser CI stays required |
+| Container publication | Deferred until approved private staging or distribution |
 | Release version | `v1.0.0-rc.1`, a development release candidate, not production |
-| Long-term visibility | Private preferred, without new subscription cost (§5 sets out the trade-off) |
 
 ## 2. Requirements by milestone
 
-Each milestone needs everything in the rows above it. ✓ = met now; ○ = owner action listed in §6; — = not needed yet.
+Each milestone needs everything in the rows above it. ✓ = met now; ○ = owner action in §7; — = not needed yet.
 
 | Requirement | 1 Source consolidation | 2 Development RC (`v1.0.0-rc.1`) | 3 Private staging | 4 Customer pilot | 5 Commercial production |
 |---|---|---|---|---|---|
 | 7/7 CI on the exact candidate and on the resulting `main` | ✓ / ○ | ✓ | ✓ | ✓ | ✓ |
 | Exposure assessment ([report](c9v-exposure-assessment.md)) | ✓ | ✓ | repeat | repeat | repeat |
-| `main` ruleset (PR, 7 checks, no force-push, no deletion) | ○ (recommended before the merge) | ○ | ✓ required | ✓ | ✓ |
-| Version tags immutable | — | ○ | ✓ | ✓ | ✓ |
-| CODEOWNERS (owner only) | ✓ in the candidate | ✓ | ✓ | named reviewer added | ✓ |
-| Independent human review of security-sensitive changes | — (limitation recorded) | — | recommended | **required** | **required** |
-| Second administrator and account recovery plan | — | 2FA recovery codes stored offline | **required** | ✓ | organisation ownership |
-| Private repository | — | owner choice (§5) | **required** before staging credentials, real IdP or customer configuration exist | ✓ | ✓ |
+| Private repository | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Enforced `main` ruleset (PR only, 7 checks, no force-push or deletion, no bypass) | ✓ (verified 18 Dec) | ✓ | ✓ | ✓ | ✓ |
+| Historical branches preserved; `v*` tags immutable (enforced) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| CODEOWNERS (owner only) | ✓ in the candidate | ✓ | ✓ | named reviewer added; code-owner review on | ✓ |
+| Independent human review of security-sensitive changes | — (limitation recorded) | — | recommended | **required** (≥ 1 approval) | **required** |
+| Second administrator and recovery plan | — | 2FA and offline recovery codes | **required** | ✓ | company ownership |
 | Runtime database login (OA-C9V-06) | — | — | **required** | ✓ | ✓ |
 | Private image publication | — | — | **required** | ✓ | ✓ |
 | Independent security assurance and penetration test | — | — | — | **required** | ✓ |
 | Professional report, evidence-retention and employee policies | — | — | — | **required** | ✓ |
-| Company-controlled GitHub organisation, paid security features | — | — | — | — | recommended |
 
-## 3. Controls: available, unavailable and compensating
+## 3. GitHub Pro: what is enforced and what is not
 
-Availability comes from GitHub's published plan rules as known to this session. docs.github.com was not reachable for
-re-verification, so **GitHub's own settings pages are authoritative.** If a page shows "upgrade" or "not enforced",
-the control is unavailable.
+Verified against the repository on 18 Dec 2026 where the API allows it (✓ verified). Plan entitlements are as GitHub
+publishes them for Pro; GitHub's Settings and Billing pages remain authoritative. docs.github.com was not reachable
+from this session.
 
-| Control | Public repo, personal Free | Private repo, personal Free | If unavailable: risk → temporary procedure → when it must exist |
-|---|---|---|---|
-| Rulesets / branch protection on `main` (PR required, required checks, no force-push or deletion) | **Available, enforced** | **Not enforced** (needs Pro or an organisation plan) | A direct push or force-push to `main` would succeed silently → owner rule: never push to `main`; merge only through a PR after 7/7; after every merge, check the `main` SHA against the PR and rerun `release-checks` (§7) → enforced before private staging |
-| Tag ruleset (`v*` cannot move or be deleted) | Available | Not enforced | A tag could be moved → tags created only by the owner, recorded in CHANGELOG with their SHA; `check-versions --tag` before publication → before staging |
-| Required code-owner review | Available, but **not usable by a sole author** (you cannot approve your own PR) | Same | No independent review → automated checks plus recorded owner review; never described as independent → when a reviewer is appointed (pilot at the latest) |
-| Required approvals (≥ 1) | Available, but would block owner-only work | Same | Set to 0 now; raise to 1 when a reviewer exists |
-| Secret scanning and push protection | Available, free | Not available on personal accounts (needs an organisation and the paid secret-protection product) | Committed secret undetected by GitHub → `check:secrets` runs in CI on every PR; `--history` before visibility changes and releases → before staging if the repository is private |
-| Dependabot alerts and security updates | Available | Available | — |
-| Actions permissions (allow-list, read-only token) | Available | Available | — |
-| Actions minutes | Unlimited for public repositories | A monthly quota (2,000 minutes on Free, at the time of writing). One full CI run uses **about 59 job-minutes**, so the quota covers about 30 pull-request updates a month | CI stops running when the quota runs out, unless a spending limit is set (cost) → batch pushes to PRs; run CI from the Actions tab only when needed → a budget decision before heavy Field and Edge development on a private repository |
-| Environments with required reviewers (publication approval) | Available | Not available on Free for private repositories | Publication deferred anyway → decide at private staging |
-| GHCR private package | Available (free storage limits apply) | Available | — |
+| Capability | GitHub Pro, private repository | Use in Tropos |
+|---|---|---|
+| Branch rulesets and protection | **Available and enforced** (✓ `main` reports protected; rules active) | `ruleset-main.json` |
+| Required status checks | **Enforced** (✓ 7 named checks, branch up to date) | The 7 jobs in `release/required-checks.json` |
+| Pull-request-only changes, no force-push or deletion, no bypass | **Enforced** (✓) | `main`; historical branches |
+| Tag rulesets | **Enforced** (✓ `v*`: update and deletion blocked) | Immutable release tags |
+| Required approvals and code-owner review | Available | Deliberately **0** and **off** while sole owner (an author cannot approve their own PR) |
+| Merge method restriction | Available (✓ squash only at repository level and in the ruleset) | One-time squash, then squash for feature PRs |
+| GitHub Actions minutes | **3,000 minutes a month** for private repositories (Pro) | One full CI run uses about **59 job-minutes**: about **50 full runs a month**. Keep CI on PR updates and `main` (current triggers); watch usage under Settings → Billing |
+| Dependabot alerts and security updates | Available | On |
+| GitHub Packages (GHCR), private | Available, with the plan's storage allowance | Deferred to staging |
+| Environments | Available for private repositories, but **required reviewers on environments are not** (Enterprise only) | Publication approval (deferred; see compensating control) |
+| **Secret scanning and push protection** for a private repository | **Not provided by Pro** (an organisation product, GitHub Secret Protection) | Compensating: `check:secrets` in CI on every PR (required check 1); `--history` before each release and visibility change |
+| **Code scanning (CodeQL)** for a private repository | **Not provided by Pro** (an organisation product, GitHub Code Security) | Compensating: TypeScript strict typecheck, `npm audit --audit-level=high` in CI, Trivy image scans, PostgreSQL RLS and tenant-isolation tests; independent assurance before the pilot |
+| Dependency review action on pull requests (private) | **Not provided by Pro** | Compensating: lockfile reviewed in the PR diff; `npm audit` and the licence check in CI |
+| Organisation features: audit log streaming, team-based ownership, enforced 2FA for members | Not applicable to a personal account | Compensating: single administrator with 2FA and offline recovery codes; revisit with company ownership |
 
-**No manual procedure above is equivalent to an enforced protection.** Each is a temporary substitute, with the
-milestone by which the enforced control must exist.
+**No compensating procedure above is equivalent to the missing enforced feature.** Each is a substitute with a stated
+review point. Secret scanning and code scanning are reconsidered at milestone 4 (customer pilot).
 
 ## 4. Development-stage limitations (recorded)
 
-- **No independent human review.** Changes are reviewed by:
-  - the owner;
-  - automated tests (unit, API, PostgreSQL with RLS, browser, cross-browser, Docker, malware scanner);
-  - the release gate;
-  - AI-assisted implementation and assessment.
-
-  None of these substitutes for independent human review, professional cybersecurity assurance or penetration testing.
-  Those remain required before live customer operation.
-- **Single administrator.** Loss of access to @chrisjralexis locks the repository. Keep 2FA recovery codes offline now;
-  add a second administrator before staging.
+- **No independent human review.** Changes are reviewed by the owner, automated tests (unit, API, PostgreSQL with RLS,
+  browser, cross-browser, Docker, malware scanner), the release gate, and AI-assisted implementation and assessment.
+  None of these substitutes for independent human review, professional cybersecurity assurance or penetration testing,
+  which remain required before live customer operation.
+- **Single administrator.** Keep 2FA recovery codes offline; add a second administrator before staging.
 - **CODEOWNERS shows ownership, not approval**, while the owner is also the author.
+- **No GitHub secret scanning or code scanning** on the private repository (§3).
 
-## 5. Visibility: consequences and recommendation
+## 5. Visibility
 
-| | Stay public for now | Make private now |
-|---|---|---|
-| Intellectual property | Source, architecture, roadmap and the Field and Edge designs stay readable by anyone; new work is published as it is pushed | New work is protected from the switch onwards; **existing history stays in any public clone** |
-| Branch and tag protection | Enforced (§3) | Not enforced on the Free plan; the manual procedure applies |
-| CI | Unlimited minutes | About 30 full runs a month within the Free quota |
-| Secret scanning and push protection | Free | Unavailable on a personal account |
-| Cost | None | None, unless CI or protection needs force a plan or spending limit |
+Done: **private**, on 18 Dec 2026. The source code, documents and the Field and Edge designs are no longer publicly
+readable from GitHub. History and documents that were public before then may exist in third-party clones; the exposure
+assessment found no credentials or customer data in them.
 
-**Recommendation (no new cost):**
-1. Apply the rulesets now, while public. They are free and enforced, and they cover the merge and the first tag.
-2. Complete the consolidation and `v1.0.0-rc.1`.
-3. **Make the repository private before the first Field or Edge feature branch is pushed**, so the new products are not
-   published. From then on, use the §3 manual procedures, and keep CI to pull-request updates (about 30 a month).
+## 6. Owner settings checklist (GitHub Pro, private)
 
-When CI volume or enforced protection become necessary, move to the company organisation or a paid plan. That is
-milestone 3 at the latest.
-
-**Exact steps to make the repository private (separate approval):**
-1. Settings → General → Danger Zone → **Change repository visibility** → **Make private**.
-2. Type the repository name to confirm.
-3. Check that an anonymous request to `https://api.github.com/repos/chrisjralexis/troposEVapp` returns 404.
-
-## 6. Settings for you to apply (exact)
-
-All in GitHub, signed in as @chrisjralexis.
-
-**A. Rulesets (do these before the merge):** Settings → Rules → Rulesets → **New ruleset → Import a ruleset**, once for
-each file:
-
-| File (in `release/github/`) | Effect |
-|---|---|
-| `ruleset-main.json` | `main`: pull request required (0 approvals; stale approvals dismissed; conversations resolved; squash only); the **7 required checks** by exact name, branch up to date; no force-push; no deletion; **no bypass** |
-| `ruleset-history-branches.json` | `release/*`, `feature/tropos-*`, `handoff/*`, `tropos-operations-handoff`: no deletion, no force-push |
-| `ruleset-version-tags.json` | `v*` tags: cannot be updated or deleted |
-
-The required-check names are checked against `release/required-checks.json` by `npm run check`, so they cannot drift.
-
-If the import option is not offered, create each ruleset by hand with the settings above. The ruleset page shows
-whether a ruleset is enforced; a private repository on Free shows it as not enforced.
-
-**B. Actions.** Settings → Actions → General:
-- Actions permissions: **Allow chrisjralexis, and select non-chrisjralexis, actions**, then:
-  - tick **Allow actions created by GitHub**;
-  - in the allow-list, add `aquasec/trivy-action@*` only if it is ever used. The current workflows use only GitHub's
-    own actions and pinned Docker images;
-- Workflow permissions: **Read repository contents** (read-only token);
-- untick **Allow GitHub Actions to create and approve pull requests**;
-- Fork pull request workflows: **Require approval for all external contributors**.
-
-**C. Code security.** Settings → Code security:
-- Dependabot alerts **On**;
-- Dependabot security updates **On**;
-- Secret scanning **On** and Push protection **On** (while public);
-- Private vulnerability reporting **On**.
-
-**D. Account:**
-- 2FA enabled;
-- recovery codes stored offline, not in the repository.
+| # | Setting | Where | State |
+|---|---|---|---|
+| S1 | Repository private | Settings → General | ✓ verified |
+| S2 | Ruleset "main (C.9V development stage)": active; PR required with 0 approvals and stale approvals dismissed; squash only; 7 required checks by exact name, branch up to date; no force-push; no deletion; no bypass | Settings → Rules → Rulesets | ✓ verified |
+| S3 | Ruleset "Preserve release and historical branches (C.9V)": active; no deletion; no force-push | Rulesets | ✓ verified |
+| S4 | Ruleset "Immutable version tags (C.9V)": active; `v*` update and deletion blocked | Rulesets | ✓ verified |
+| S5 | Merge methods: squash only; "Automatically delete head branches" off | Settings → General → Pull Requests | ✓ verified |
+| S6 | Actions: allow GitHub-authored actions (and an explicit allow-list only if needed); workflow token **read-only**; Actions may **not** create or approve pull requests | Settings → Actions → General | Owner to confirm (not readable from this session) |
+| S7 | Dependabot alerts and security updates on; private vulnerability reporting on | Settings → Code security | Owner to confirm (not readable from this session) |
+| S8 | Actions usage: spending limit at the level you choose (0 = stop at the 3,000-minute allowance) | Settings → Billing and plans → Spending limits | Owner to confirm |
+| S9 | Account: 2FA on; recovery codes stored offline | Account → Password and authentication | Owner to confirm |
 
 ## 7. Consolidation, tag and follow-up (each row is a separate approval)
 
 | # | Action | Prerequisite | Verification |
 |---|---|---|---|
-| M1 | **Squash-merge PR #26** at the final candidate SHA, with the commit message given in the PR #26 description. Click **Ready for review**, then **Squash and merge**, and paste the title and message | §6A applied (recommended); 7/7 on that SHA; your approval naming the SHA | `git rev-parse origin/main^{tree}` equals the candidate's tree (both in the PR description) |
+| M1 | **Squash-merge PR #26** at the final candidate SHA, with the commit message given in the PR #26 description. Click **Ready for review**, then **Squash and merge**, and paste the title and message | §6 S1–S5 verified; 7/7 on that SHA; your approval naming the SHA | `git rev-parse origin/main^{tree}` equals the candidate's tree (both in the PR description) |
 | M2 | Verify `main` after the merge: tree, migrations (68), versions, generated docs, manifest, **7/7 CI on the new `main` SHA**. Claude Code does this on request | M1 | `node scripts/release-checks.mjs` passes for the `main` SHA |
 | T1 | Create and push the annotated tag: `git tag -a v1.0.0-rc.1 <main SHA> -F <tag message>`, then `git push origin v1.0.0-rc.1` | M2 green; `node scripts/check-versions.mjs --tag v1.0.0-rc.1` passes | The tag ruleset blocks moving it; `git rev-parse v1.0.0-rc.1^{commit}` equals the `main` SHA |
 | P1 | Close PRs #1–#25 with the prepared comment ([branch register](c9v-branch-inventory.md) §3). Branches are kept | M2; inclusion re-check against `main` | 1 open PR, or 0 after #26 is merged; all branches still listed |
-| V1 | Make the repository private (§5) | T1 (recommended order) | Anonymous API request returns 404 |
 
 Deferred, with their milestones:
 - image publication (staging);
 - the runtime login (staging);
-- independent reviewer (pilot);
-- organisation and paid plan (production).
+- second administrator (staging);
+- independent reviewer, and a decision on secret and code scanning (pilot).

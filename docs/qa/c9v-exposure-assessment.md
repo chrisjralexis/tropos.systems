@@ -35,10 +35,10 @@ The 12 accepted historical findings (removed from the current tree; still in his
 | Commit metadata | Author and committer e-mail of every commit | Only GitHub and Anthropic `noreply` addresses and `example.invalid`. **No personal e-mail address** |
 | Confidential, financial and identity keywords in added lines | confidential, business case, do not distribute, IBAN, routing or account number, salary, passport, date of birth, plant id, station code, FusionSolar | Only policy statements ("never commit the confidential business case"), redaction key lists, documentation of integration fields, and base64 image data. No account numbers or identity data |
 
-## 3. What the public repository does contain (owner awareness)
+## 3. What the repository contains (owner awareness)
 
-This is not secret, but it is REAP's intellectual property or business information, visible to anyone while the
-repository is public:
+This is not secret, but it is REAP's intellectual property or business information. It was publicly readable until the
+repository was made **private on 18 Dec 2026**, and may persist in clones made before then:
 - the complete source code, architecture and security design of the ecosystem, including the Field and Edge designs;
 - product strategy, roadmaps, competitive benchmarking and commercial positioning documents;
 - budget and infrastructure estimates (docs/93), with placeholders, not REAP's confidential business case;

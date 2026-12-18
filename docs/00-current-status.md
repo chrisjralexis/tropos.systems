@@ -42,6 +42,8 @@ Prepared for the owner, and **nothing executed**:
 Field and Edge are designed only ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
 [docs/98](98-field-edge-contracts-and-plan.md)). Their code starts after the approved consolidation.
 
+Repository governance (18 Dec): **private**, owner account on **GitHub Pro**, rulesets enforced on `main` (pull requests only, the 7 required checks, no force-push or deletion), historical branches and `v*` tags protected. GitHub secret scanning and code scanning are not available on this plan; CI scans and tests compensate ([approval package §3](qa/c9v-owner-approval-package.md)).
+
 CI-C9R-01 remains a recorded residual risk, with new diagnostics. Professional report issue stays gated (VG-07).
 
 ## C.9R in one paragraph

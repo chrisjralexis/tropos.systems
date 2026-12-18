@@ -1,4 +1,6 @@
-# C.9V VG-03 · Repository protection package (proposal; nothing changed)
+# C.9V VG-03 · Repository protection package (historical proposal, 17 Dec 2026)
+
+> **Superseded on 18 Dec 2026.** The repository is now private on GitHub Pro, and the three rulesets are applied and enforced. The current state, the Pro capability analysis and the owner checklist are in the [owner approval package](c9v-owner-approval-package.md) §3 and §6. This page is kept as the record of the original proposal.
 
 **No repository setting was changed.** Every item below needs REAP's approval. Apply it in GitHub Settings, as the
 owner, in the order given in [docs/96 §3](../96-release-governance-and-procedure.md).
