@@ -19,8 +19,8 @@
     "edge":          { "path": null, "version": null, "status": "planned", "proposedVersion": "0.1.0-alpha.1", "note": "C.9E.1 after approved consolidation (docs/adr/0010-tropos-edge.md)" }
   },
   "database": {
-    "head": "0068_runtime_identity.sql",
-    "migrations": 68,
+    "head": "0069_field_edge_shared.sql",
+    "migrations": 69,
     "minimumCompatibleSchema": "0067_report_customer_notices.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
@@ -28,7 +28,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.1",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "12cd37328500e7b53f461ef4aa5c2b90ed7c2df9a58f0643f559204bfca18c10",
+    "openapiSha256": "22b5879a253eebdecad0d6a14640f34d76d51b98f17485e6cb506ce9c9cd98ac",
     "supportedMajors": ["v1"]
   },
   "protocols": {

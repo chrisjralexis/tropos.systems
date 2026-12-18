@@ -13,7 +13,7 @@ This register prevents duplicate numbers on parallel branches. A branch claims a
 | Block | Owner branch | Purpose | Status |
 |---|---|---|---|
 | 0001–0068 | release/1.0 | Released candidate (0068 = runtime identity, C.9V) | applied in CI; never edit |
-| 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | reserved |
+| 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | 0069 used (`0069_field_edge_shared.sql`); 0070 still reserved |
 | 0071–0079 | feature/field-foundation | Visits, visit events, observations, measurements, instruments, time, materials, client operations | reserved |
 | 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | reserved |
 | 0090– | unallocated | — | — |

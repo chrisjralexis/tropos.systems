@@ -11,13 +11,39 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-Nothing yet. Tropos Field (C.9F.1) and Tropos Edge (C.9E.1) start on short-lived feature branches from `main` after the
-approved consolidation; see docs/adr/0009-tropos-field.md and docs/adr/0010-tropos-edge.md.
+Shared Tropos Field / Tropos Edge foundation (`feature/field-edge-shared`; docs/98 §1, ADR-0009, ADR-0010). Additive:
+no existing endpoint, role or permission changes meaning.
 
-## [1.0.0-rc.1] — release candidate, not tagged
+### Added
+- **Service delegations** (`/v1/service-delegations`, `…/{id}/decision`, `…/{id}/revoke`): a provider organisation
+  proposes a time-limited delegation for named installations and activities of a customer organisation; only the
+  customer approves or declines (never a person who is also a member of the provider); either party revokes with a
+  reason. Expiry and scheduling are derived, never stored.
+  A delegation grants no membership: it lets the provider's field roles resolve equipment labels at the delegated
+  installations only, and later Field and Edge features will check it server-side per request.
+- **Equipment label references** (`TA-` + 16 hex characters) on every energy device; `GET /v1/assets/resolve` returns a
+  minimal passport only to a caller who can already see the device (otherwise the same 404 as an unknown label);
+  `POST /v1/energy/devices/{id}/asset-ref/reissue` invalidates a label. `assetRef` is added to `GET /v1/energy/devices`.
+- **Acquisition source precedence** (`/v1/energy/source-precedence`): an organisation or installation order of sources
+  (revenue meter, Edge, manufacturer cloud, CSV, manual) per parameter, with the documented default otherwise.
+- **Roles and permissions**: `field_technician`, `field_engineer`, `field_supervisor`, `dispatcher`, `service_manager`;
+  `field.work`, `field.dispatch`, `field.review`, `delegations.manage`, `delegations.approve` (granted to
+  `org_admin`, `energy_owner` and `energy_manager` for decisions on their own organisation; `om_technician` gains
+  `field.work`).
 
-Channel: release candidate. Source: `release/1.0`, draft PR #26 to `main`. Not merged, not tagged, not published and
-not deployed: each of those needs REAP's separate approval (docs/qa/c9v-owner-approval-package.md). Passing CI does not
+### Migrations
+- `0069_field_edge_shared.sql` (additive; `schema_compat` minimum 0068): `energy_devices.asset_ref` (backfilled,
+  unique, format-checked), `service_delegations` (RLS visible to both parties only, no deletion, guarded transitions,
+  immutable scope and decisions), `energy_source_precedence` (RLS per organisation).
+
+### Known limitations
+- No Field or Edge application yet (C.9F.1 / C.9E.1). No user interface for delegations or precedence; API only.
+- Source precedence is recorded and returned; ingestion does not apply it yet.
+
+## [1.0.0-rc.1] — release candidate, tagged v1.0.0-rc.1 (internal)
+
+Channel: release candidate. Squash-merged to `main` from PR #26 and tagged `v1.0.0-rc.1` (internal release candidate,
+with the owner's approvals). Not published and not deployed: each of those needs REAP's separate approval (docs/qa/c9v-owner-approval-package.md). Passing CI does not
 make this a stable release.
 
 The first consolidated release of the ecosystem (Core API, Energy, Operations, Driver web, Transition, Intelligence

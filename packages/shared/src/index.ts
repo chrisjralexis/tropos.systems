@@ -22,3 +22,4 @@ export * from './design-tokens';
 export * from './public-data';
 export * from './experience-centre';
 export * from './brand';
+export * from './field-edge';
