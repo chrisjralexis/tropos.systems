@@ -162,9 +162,19 @@ describe('C.8.6–C.8.8 with the mock provider', () => {
   it('concurrent requests cannot overspend: reservations are serialised on the budget rows', async () => {
     expect((await budget({ scope: 'tenant', product: 'energy', tenantId: 'ten_green', monthlyLimitUsd: 0.003, maxOutputTokens: 1000 })).status).toBe(200);
     // Each request reserves its worst case (~1,000 output tokens + input at $1/MTok each ≈ $0.0011), so at most two fit at once.
-    const slow: AiProvider = { ...createMockProvider(), async complete(r, s) { await new Promise((ok) => setTimeout(ok, 50)); return createMockProvider().complete(r, s); } };
+    // Every admitted call is held until all ten requests have been admitted or refused, so no reservation is settled (and
+    // its unused worst case released) before the others reserve. Without this hold, a slow runner can let a later request
+    // reach the lock after an earlier one settled at its much lower real cost — correctly admitted, but no longer a test
+    // of concurrent reservations (CI run on b8d54c8: 3 admitted, spend still within the limit).
+    let entered = 0, refused = 0, open!: () => void;
+    const gate = new Promise<void>((ok) => { open = ok; });
+    const settledAll = () => { if (entered + refused === 10) open(); };
+    const safety = setTimeout(() => open(), 15_000);
+    const slow: AiProvider = { ...createMockProvider(), async complete(r, s) { entered += 1; settledAll(); await gate; return createMockProvider().complete(r, s); } };
     h.deps.aiProvider = slow;
-    const all = await Promise.all(Array.from({ length: 10 }, () => h.deps.ai.ask({ feature: 'energy.copilot', tenantId: 'ten_green', userId: null, dataClass: 'synthetic', question: q(), evidence: [{ ref: 'kpi:generation', label: 'Generation', value: 1, unit: 'kWh', quality: 'synthetic' }] })));
+    const all = await Promise.all(Array.from({ length: 10 }, () => h.deps.ai.ask({ feature: 'energy.copilot', tenantId: 'ten_green', userId: null, dataClass: 'synthetic', question: q(), evidence: [{ ref: 'kpi:generation', label: 'Generation', value: 1, unit: 'kWh', quality: 'synthetic' }] })
+      .then((x) => { if (x.status !== 'ok') { refused += 1; settledAll(); } return x; })));
+    clearTimeout(safety);
     h.deps.aiProvider = createMockProvider();
     const ok = all.filter((r) => r.status === 'ok').length;
     expect(ok).toBeGreaterThan(0);
