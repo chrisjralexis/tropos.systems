@@ -1,6 +1,6 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R. **None of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H. **None of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
 
@@ -66,6 +66,9 @@ The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-
 | OA-C9V-04 | **Decided:** one-time squash merge (answers OA-41) | — | — | Closed |
 | OA-C9V-05 | Approve M1 (squash-merge naming the SHA), T1 (tag) and P1 (PR closures) separately ([approval package §7](c9v-owner-approval-package.md#7-consolidation-tag-and-follow-up-each-row-is-a-separate-approval)); image publication **deferred** to staging | No release exists until then | Field and Edge branches | Now |
 | OA-C9V-06 | Provision the runtime database login (`managed-db-setup.sql` block E) alongside the owner login for staging and production; keep both URLs in the secret store | Staging and production refuse to start as the schema owner (C.9V VG-04) | Private staging | Gate C |
+| OA-C9H-01 | Decide on the Field employee trial (decisions C9H-T1 to T6 in [99 §10](../99-c9h-field-employee-trial.md#10-owner-decisions-none-taken)); HR and legal review of participation terms and the information sheet | Evidence for the native-build decision (C.9F.2) and for wider Field use | Field use beyond the developer team | After private staging |
+| OA-C9H-02 | Decide on the Edge laboratory phase (C9H-L1 to L6 in [100 §8](../100-c9h-edge-laboratory-plan.md#8-owner-decisions-none-taken)): funding, location, electrical personnel, reference device and its official documentation | Physical interoperability is unproven until bench tests (ADR-0010 C.9E.3) | Any Edge pilot | When budget allows |
+| OA-C9H-03 | Decide on gateway procurement (C9H-P1 to P5 in [101 §9](../101-c9h-edge-procurement-specification.md#9-owner-decisions-none-taken)): suppliers to approach, permission to send the request for quotation, evaluation purchase | No hardware exists | Edge laboratory | With OA-C9H-02 |
 
 ## Prioritised checklist (C.9.4)
 

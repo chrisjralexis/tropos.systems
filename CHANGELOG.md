@@ -11,6 +11,10 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### C.9H planning packages (documentation only)
+
+- **Added:** draft [Field employee trial plan](docs/99-c9h-field-employee-trial.md), [Edge laboratory plan](docs/100-c9h-edge-laboratory-plan.md) and [Edge gateway procurement specification](docs/101-c9h-edge-procurement-specification.md), with the owner decisions each needs (OA-C9H-01 to 03). Nothing is approved, scheduled, purchased or contacted; no supplier is recommended; no prices, retention periods or employment terms are set.
+
 ### Field and Edge integration C.9EF (`feature/field-edge-integration`; docs/98 §7 step 3)
 
 - **Added:** Edge diagnostic sessions inside Field visits (migration `0081_edge_diagnostic_sessions.sql`). The visit's assignee starts a session on an active gateway at the installation, may mark one intervention time, and ends it; the visit cannot be submitted while a session is open, and cancelling ends it. Telemetry the gateway already sends is shown for the session window only, per device and parameter, with quality counts, reported data loss and a descriptive before/after comparison (`packages/edge-protocol` `summariseWindow`, `comparePrePost`). Five endpoints under `/v1/field/visits/{id}/…`.
