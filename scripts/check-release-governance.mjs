@@ -15,7 +15,7 @@ import { parse } from 'yaml';
 
 export const INVENTORY = 'release/required-checks.json';
 /** C.9R baseline: removing any of these needs a reviewed change to this file, not just to the inventory. */
-export const FLOOR = ['checks', 'api-postgres', 'container', 'clamav-rehearsal', 'docker-transition', 'e2e', 'cross-browser'];
+export const FLOOR = ['checks', 'core-api-pglite', 'api-postgres', 'container', 'clamav-rehearsal', 'docker-transition', 'e2e', 'cross-browser'];
 
 export function checkGovernance({ inventory, ciYaml, publishYaml, baseInventory, rulesetMain }) {
   const p = [];

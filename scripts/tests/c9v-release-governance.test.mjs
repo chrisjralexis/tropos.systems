@@ -78,11 +78,11 @@ const ciYaml = readFileSync('.github/workflows/ci.yml', 'utf8');
 const publishYaml = readFileSync('deploy/publish-image-workflow.example.yml', 'utf8');
 const MALWARE = 'Malware scanner rehearsal (ClamAV candidate digest, EICAR, fail closed, restart)';
 
-test('VG-01: the inventory, ci.yml and the publication workflow agree (seven jobs, malware rehearsal included)', () => {
+test('VG-01: the inventory, ci.yml and the publication workflow agree (eight jobs, malware rehearsal included)', () => {
   assert.deepEqual(checkGovernance({ inventory, ciYaml, publishYaml }), []);
-  assert.equal(inventory.checks.length, 7);
+  assert.equal(inventory.checks.length, 8);
   assert.ok(inventory.checks.some((c) => c.name === MALWARE));
-  assert.deepEqual(FLOOR.length, 7);
+  assert.deepEqual(FLOOR.length, 8);
 });
 
 test('VG-01: a missing malware rehearsal, a stale name, an unlisted CI job or an embedded list are refused', () => {
@@ -131,7 +131,7 @@ test('VG-01: release-checks verify refuses a run without the malware scanner reh
   assert.match(bad.stderr, /Malware scanner rehearsal .*: not in run 50/);
   const good = run(seven);
   assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /all 7 required jobs passed/);
+  assert.match(good.stdout, /all 8 required jobs passed/);
   const weakInv = w('weak.json', { ...inventory, checks: inventory.checks.filter((c) => c.job !== 'clamav-rehearsal') });
   const r = spawnSync(process.execPath, ['scripts/release-checks.mjs', 'verify', REPO, SHA, wf, rn, six, '--inventory', weakInv], { encoding: 'utf8' });
   assert.equal(r.status, 1);
@@ -143,7 +143,7 @@ test('C.9V: the main ruleset to apply in GitHub requires exactly the inventory c
   assert.deepEqual(checkGovernance({ inventory, ciYaml, publishYaml, rulesetMain: ruleset }), []);
   const six = clone(ruleset);
   six.rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks = inventory.checks.filter((c) => c.name !== MALWARE).map((c) => ({ context: c.name }));
-  assert.match(checkGovernance({ inventory, ciYaml, publishYaml, rulesetMain: six }).join(), /ruleset-main.json requires 6 check\(s\) that differ/);
+  assert.match(checkGovernance({ inventory, ciYaml, publishYaml, rulesetMain: six }).join(), new RegExp(`ruleset-main.json requires ${inventory.checks.length - 1} check\\(s\\) that differ`));
   const pr = ruleset.rules.find((r) => r.type === 'pull_request').parameters;
   assert.equal(pr.required_approving_review_count, 0);          // owner-only development: no second reviewer exists yet
   assert.equal(pr.require_code_owner_review, false);            // an author cannot approve their own PR

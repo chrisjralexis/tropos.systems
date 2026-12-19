@@ -4,6 +4,7 @@
   "workflow": ".github/workflows/ci.yml",
   "checks": [
     { "job": "checks", "name": "Secrets, types, unit & API tests (PGlite)" },
+    { "job": "core-api-pglite", "name": "Core API tests (PGlite)" },
     { "job": "api-postgres", "name": "API tests on PostgreSQL 16 (RLS as non-superuser)" },
     { "job": "container", "name": "Docker image build + container smoke test (staging profile, mock IdP)" },
     { "job": "clamav-rehearsal", "name": "Malware scanner rehearsal (ClamAV candidate digest, EICAR, fail closed, restart)" },

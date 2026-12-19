@@ -168,7 +168,7 @@ Per-operation results:
 | 3 | `feature/field-edge-integration` | Diagnostic sessions in visits, telemetry in review, pre/post comparison, controlled report | Combined integration test on the merged candidate |
 | 4 | — | C.9H packages: employee trial, laboratory plan, procurement specification | Owner decisions listed |
 
-Each step is a focused PR to `main` with all seven required checks. A Field sync job and an Edge integration job are
+Each step is a focused PR to `main` with all required checks (eight since the Core API PGlite tests moved to their own job after C.9E.1). A Field sync job and an Edge integration job are
 added only if they cannot run inside the existing jobs within budget.
 
 ## 8. What stays out of C.9F.1 and C.9E.1

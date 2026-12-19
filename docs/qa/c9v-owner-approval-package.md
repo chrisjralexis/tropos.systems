@@ -95,6 +95,7 @@ assessment found no credentials or customer data in them.
 | S7 | Dependabot alerts and security updates on; private vulnerability reporting on | Settings → Code security | Owner to confirm (not readable from this session) |
 | S8 | Actions usage: spending limit at the level you choose (0 = stop at the 3,000-minute allowance) | Settings → Billing and plans → Spending limits | Owner to confirm |
 | S9 | Account: 2FA on; recovery codes stored offline | Account → Password and authentication | Owner to confirm |
+| S10 | Ruleset "main": add the required check **Core API tests (PGlite)** (new CI job `core-api-pglite`, split from `checks` after the main run of #29 hit the 20-minute limit). `release/github/ruleset-main.json` already lists it; until it is added in GitHub, the release gate requires it but branch protection does not | Settings → Rules → Rulesets → main → Require status checks | Owner action (after the CI split PR merges) |
 
 ## 7. Consolidation, tag and follow-up (each row is a separate approval)
 

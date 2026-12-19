@@ -62,7 +62,7 @@ list.
    - required PR;
    - 1 approval and code-owner review;
    - dismiss stale approvals;
-   - the seven required checks;
+   - the eight required checks (`release/required-checks.json`);
    - no force-push or deletion;
    - no bypass.
 

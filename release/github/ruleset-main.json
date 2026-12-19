@@ -19,6 +19,7 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           { "context": "Secrets, types, unit & API tests (PGlite)" },
+          { "context": "Core API tests (PGlite)" },
           { "context": "API tests on PostgreSQL 16 (RLS as non-superuser)" },
           { "context": "Docker image build + container smoke test (staging profile, mock IdP)" },
           { "context": "Malware scanner rehearsal (ClamAV candidate digest, EICAR, fail closed, restart)" },
