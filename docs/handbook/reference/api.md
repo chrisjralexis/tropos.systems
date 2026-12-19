@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 339.
+**Operations:** 353.
 
 ## System and identity (20)
 
@@ -264,7 +264,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (125)
+## Platform, organisations and reporting (139)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -289,6 +289,20 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/ecosystem/consents` | Grant per-indicator consent for one jurisdiction (org_admin; own jurisdiction only; optional expiresOn date; idempotent, also under concurrency; audited) |  | 200 201 403 404 422 503 | [ecosystem-reporting.ts](../../../services/core-api/src/modules/ecosystem-reporting.ts) |
 | POST | `/v1/ecosystem/consents/revoke` | Revoke a consent; contributions under review that used it are withdrawn (org_admin; audited) |  | 200 403 404 503 | [ecosystem-reporting.ts](../../../services/core-api/src/modules/ecosystem-reporting.ts) |
 | GET | `/v1/ecosystem/own-preview` | What an organisation would contribute: its OWN monthly figures for one indicator and year (org_admin of that organisation; never shown to institutions; not recorded in the release ledger) | tenantId?, indicator?, period? | 200 403 503 | [ecosystem-reporting.ts](../../../services/core-api/src/modules/ecosystem-reporting.ts) |
+| GET | `/v1/edge/config` *(public)* | Configuration for an approved gateway (mappings and the profiles they use). Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol) |  | 200 401 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/enrol` *(public)* | Gateway enrolment with a single-use code and an Ed25519 public key (SPKI DER, base64); returns the fingerprint to compare. Nothing is accepted until an administrator approves |  | 201 400 404 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| GET | `/v1/edge/gateways` | Edge gateways of the installations the caller can read (energy.read), with gateway connectivity as its own fact | energySiteId? | 200 403 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways` | Create a pending gateway for one installation (energy.write) and return a single-use enrolment code, shown once and stored only as a hash (24 h) |  | 201 403 404 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| GET | `/v1/edge/gateways/{id}` | Gateway detail: keys (fingerprints), enrolment codes (state only), mapped equipment with equipment communication, telemetry freshness, reported data loss |  | 200 404 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways/{id}/approve` | Approve the waiting key after comparing the fingerprint the gateway displays (energy.write); supersedes any previous key |  | 200 409 422 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways/{id}/enrolment-code` | Issue a new single-use code (withdraws open codes). For an active gateway this starts a key rotation that needs re-approval |  | 201 403 409 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways/{id}/mappings` | Map registered equipment of the gateway's installation to a profile, on a private local address (energy.write); bumps the configuration revision |  | 201 404 409 422 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways/{id}/mappings/{mappingId}/remove` | Remove a mapping (kept for history) |  | 200 404 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/gateways/{id}/revoke` | Revoke (or decommission) a gateway with a reason; its keys stop working at once; final |  | 200 400 409 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/health` *(public)* | Gateway health: queue depth, oldest unacknowledged observation, disk, per-equipment poll results and counted data loss. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol) |  | 200 401 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| GET | `/v1/edge/observations` | Edge observations of an installation (source edge) and counter energy derived between real readings; resets and gaps reported, never counted or filled | energySiteId?, deviceId?, parameter?, from?, to? | 200 404 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| GET | `/v1/edge/profiles` | Versioned equipment profiles (read function codes only) with verification status. Only synthetic.inverter@1 exists in C.9E.1 |  | 200 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
+| POST | `/v1/edge/telemetry` *(public)* | Telemetry protocol 1 (docs/98 §4): at most 2,000 observations and 256 KB; idempotent by batch id; scope from the gateway; units never converted; acknowledgement after commit. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol) |  | 200 400 401 409 | [edge.ts](../../../services/core-api/src/modules/edge.ts) |
 | GET | `/v1/emission-factors` *(public)* | Versioned emission factors |  | 200 | [system.ts](../../../services/core-api/src/modules/system.ts) |
 | GET | `/v1/field/forms` | Form templates (draft, not approved by REAP engineering; no acceptance limits encoded) |  | 200 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | GET | `/v1/field/instruments` | Instruments of the caller's organisations with calibration state (calibrated only with a stored calibration document and an in-date due date) |  | 200 403 | [field.ts](../../../services/core-api/src/modules/field.ts) |

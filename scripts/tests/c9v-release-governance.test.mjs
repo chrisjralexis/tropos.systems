@@ -33,7 +33,7 @@ test('package, lockfile and manifest versions must agree; every package is liste
   assert.match(with_((i) => { i.manifest.components.energy.version = '0.9.0'; }), /components.energy.version 0.9.0 ≠/);
   assert.match(with_((i) => { delete i.manifest.components.operations; }), /apps\/operations .* is not in release\/compatibility.json/);
   assert.match(with_((i) => { i.root.version = '1.0.0'; }), /root package.json version 1.0.0 ≠ ecosystem.version/);
-  assert.match(with_((i) => { i.manifest.components.edge.version = '0.1.0'; }), /without a package cannot carry a version/);
+  assert.match(with_((i) => { i.manifest.components.future = { path: null, version: '0.1.0', status: 'planned' }; }), /without a package cannot carry a version/);
 });
 
 test('changes that need a compatibility review are detected: migrations, API contract, renderer', () => {

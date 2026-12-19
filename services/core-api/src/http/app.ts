@@ -37,6 +37,7 @@ import { registerEnergyReports } from '../modules/energy-reports';
 import { registerPortfolioMaintenance } from '../modules/portfolio-maintenance';
 import { registerFieldEdge } from '../modules/field-edge';
 import { registerField } from '../modules/field';
+import { registerEdge } from '../modules/edge';
 import { createChargingService, type ChargingService } from '../services/charging';
 import { registerAdmin, registerJobsAdmin, registerOnboarding } from '../modules/admin';
 import { registerPrivacy } from '../modules/privacy';
@@ -115,7 +116,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   app.use('/v1/*', async (c, next) => {
     const ip = clientIp(c, deps.cfg.TRUSTED_PROXY_HOPS);
     // Credential-presenting endpoints get a strict per-IP limit; refresh/logout use the general limit.
-    const group = ['/v1/auth/session', '/v1/auth/dev-login', '/v1/invitations/accept', '/v1/transition/invitations/accept'].includes(c.req.path) ? 'auth' : 'api';
+    const group = ['/v1/auth/session', '/v1/auth/dev-login', '/v1/invitations/accept', '/v1/transition/invitations/accept', '/v1/edge/enrol'].includes(c.req.path) ? 'auth' : 'api';
     const r = await (group === 'auth' ? authLimiter : limiter)(`${group}:${ip}`);
     c.header('x-ratelimit-remaining', String(r.remaining));
     if (!r.ok) {
@@ -188,6 +189,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerPortfolioMaintenance(app, deps);
   registerFieldEdge(app, deps);
   registerField(app, deps);
+  registerEdge(app, deps);
   registerEnergyOnboarding(app, deps);
   registerEnergyCommissioning(app, deps);
   registerStorageReconcile(app, deps);

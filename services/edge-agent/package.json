@@ -1,0 +1,21 @@
+{
+  "name": "@tropos/edge-agent",
+  "version": "0.1.0-alpha.1",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "description": "Tropos Edge agent (laboratory alpha): read-only Modbus TCP acquisition, a bounded local SQLite queue, Ed25519 machine identity and signed, at-least-once delivery to Tropos Core. Includes a synthetic Modbus simulator. No equipment control.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "start": "tsx src/cli.ts run",
+    "simulate": "tsx src/cli.ts simulate"
+  },
+  "dependencies": {
+    "@tropos/edge-protocol": "*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.2"
+  }
+}

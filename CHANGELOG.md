@@ -11,6 +11,43 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Tropos Edge C.9E.1 (`feature/edge-agent`; ADR-0010; docs/98 §4)
+
+Additive. Edge agent `0.1.0-alpha.1` and `@tropos/edge-protocol` `0.1.0-alpha.1` (laboratory only; nothing deployed to
+a site, no real equipment, no network scanning).
+
+#### Added
+- **Gateway identity** (`/v1/edge/gateways`, `…/enrolment-code`, `…/approve`, `…/revoke`, `/v1/edge/enrol`): a gateway
+  belongs to one organisation and installation; a single-use enrolment code (shown once, stored hashed, 24 h); an
+  Ed25519 key generated on the gateway; approval only by typing the fingerprint the gateway displays; rotation through a
+  new code and re-approval; revocation is immediate and final.
+- **Signed gateway requests**: gateway id, timestamp (±5 min), single-use nonce and an Ed25519 signature over method,
+  path, time, nonce and body hash. Scope comes from the gateway record, never from the payload.
+- **Telemetry protocol 1** (`/v1/edge/telemetry`, `/v1/edge/health`, `/v1/edge/config`): idempotent batches,
+  acknowledgement after commit, observations unique per equipment, parameter and instant (no double counting), units
+  never converted, future readings refused, stale readings flagged, version negotiation by 409 (data stays buffered),
+  counted data loss.
+- **Read-only by construction**: profiles may name only Modbus read function codes 3 and 4 (enforced in the schema, the
+  database and the agent); no command channel; equipment addresses limited to private local networks.
+- **Observations and counter energy** (`/v1/edge/observations`): Edge readings with source `edge`; energy derived only
+  between real cumulative counter readings, with resets and gaps reported and never counted or filled.
+- **`packages/edge-protocol`** and **`services/edge-agent`**: protocol types and signing; read-only Modbus TCP client;
+  bounded SQLite queue (oldest-first eviction recorded as data loss); store-and-forward with deletion only after
+  acknowledgement; a synthetic Modbus simulator that describes no real product.
+- **Edge & connectivity in Tropos Energy** (`#/edge`): gateway connectivity, equipment communication, telemetry
+  freshness and observed energy shown as separate facts.
+
+#### Migrations
+- `0080_edge_gateways.sql` (additive; minimum 0071): gateways, enrolment codes (hash not readable by the request role),
+  keys, request nonces, equipment mappings, immutable profiles (one synthetic profile), batches, observations and data
+  loss.
+
+#### Known limitations
+- Edge observations are not yet merged into installation energy intervals (source precedence decides that later).
+- No real equipment profile: the Huawei SmartLogger3000A profile waits for official firmware-specific documentation.
+- The agent runs with `tsx` in the laboratory; no signed package or installer yet, and automatic updates stay disabled.
+- `node:sqlite` is experimental in Node 22; `better-sqlite3` is the documented fallback after laboratory evaluation.
+
 ### Tropos Field C.9F.1 (`feature/field-foundation`; ADR-0009; docs/98 §3 and §5)
 
 Additive. Tropos Field `0.1.0-alpha.1` (internal testing only; not published, not deployed).
