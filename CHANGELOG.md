@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field and Edge integration C.9EF (`feature/field-edge-integration`; docs/98 §7 step 3)
+
+- **Added:** Edge diagnostic sessions inside Field visits (migration `0081_edge_diagnostic_sessions.sql`). The visit's assignee starts a session on an active gateway at the installation, may mark one intervention time, and ends it; the visit cannot be submitted while a session is open, and cancelling ends it. Telemetry the gateway already sends is shown for the session window only, per device and parameter, with quality counts, reported data loss and a descriptive before/after comparison (`packages/edge-protocol` `summariseWindow`, `comparePrePost`). Five endpoints under `/v1/field/visits/{id}/…`.
+- **Added:** controlled report kind `diagnostic` ("Edge diagnostic summary", reference `TRP-DIAG-…`): prepared by the owner organisation's report staff from a visit a supervisor has verified, then submitted, approved by a different person and issued through the existing lifecycle. One per visit. No financial figures.
+- **Added:** Field Mobile "Edge diagnostics" card (online only); diagnostics in the Energy Field review queue; diagnostic summaries in Energy reports.
+- **Migrations:** `0081` (additive): new table with guards; `energy_reports.service_visit_id`; report kind constraints widened to include `diagnostic`.
+- **Known limitations:** the comparison is descriptive only (no limits, diagnosis or normalisation for irradiance or load); a gateway is enrolled per installation (moving a portable gateway between installations is not supported); the controlled summary is prepared by the owner organisation, not by the provider.
+
 ### CI: Core API PGlite tests in their own job
 
 - **Changed:** the Core API suite on PGlite moved from `checks` to a new required job, `core-api-pglite` ("Core API tests (PGlite)", 30-minute limit). `checks` keeps its name and runs every other workspace's tests through `scripts/test-workspaces.mjs`, which reads the workspace list, so new workspaces are still tested. Reason: on main `da433de` the combined job exceeded its 20-minute limit after every Core API test had passed.

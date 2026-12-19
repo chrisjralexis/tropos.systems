@@ -155,3 +155,33 @@ export function calibrationState(i: { calibrationDocumentId: string | null; cali
   if (!i.calibrationDocumentId || !i.calibrationDueOn) return 'no_calibration_evidence';
   return i.calibrationDueOn >= today ? 'calibrated' : 'calibration_expired';
 }
+
+/** C.9EF: an Edge diagnostic session in a Field visit, as the API returns it (GET /v1/field/visits/:id/diagnostics). */
+export interface DiagnosticWindowSummary {
+  from: string; to: string; readings: number; good: number; invalid: number; uncertain: number; commError: number;
+  mean: number | null; min: number | null; max: number | null; first: { at: string; value: number } | null; last: { at: string; value: number } | null;
+  energyKwh: number | null; resets: number; gaps: number; states: number[];
+}
+export interface DiagnosticParameter {
+  deviceId: string; parameter: string; unit: string; kind: 'instantaneous' | 'cumulative' | 'state';
+  whole: DiagnosticWindowSummary;
+  prePost: { before: DiagnosticWindowSummary; after: DiagnosticWindowSummary; meanChange: number | null; note: string | null } | null;
+}
+export interface DiagnosticSession {
+  id: string; gateway: { id: string; name: string | null }; devices: { id: string; kind: string | null; label: string }[];
+  startedBy: string; startedAt: string; endedBy: string | null; endedAt: string | null; endNote: string | null; open: boolean;
+  intervention: { at: string; note: string } | null; window: { from: string; to: string };
+  parameters: DiagnosticParameter[]; dataLoss: { from: string; to: string; observations: number; reason: string }[]; truncated: boolean; source: 'edge';
+}
+export interface VisitDiagnostics { recordsVisible: boolean; canRun?: boolean; sessions: DiagnosticSession[]; basis: string }
+/** One line per parameter for display: whole-window value and the before → after comparison (no judgement). */
+export function diagnosticLine(p: DiagnosticParameter): { value: string; comparison: string | null } {
+  const n = (x: number | null, unit = '') => (x == null ? '—' : `${x}${unit ? ` ${unit}` : ''}`);
+  const value = p.kind === 'cumulative' ? n(p.whole.energyKwh, 'kWh') : p.kind === 'state' ? (p.whole.states.join(', ') || '—') : n(p.whole.mean, p.unit);
+  if (!p.prePost) return { value, comparison: null };
+  const { before: b, after: a, meanChange: d } = p.prePost;
+  const comparison = p.kind === 'cumulative' ? `${n(b.energyKwh, 'kWh')} → ${n(a.energyKwh, 'kWh')}`
+    : p.kind === 'state' ? `${b.states.join(', ') || '—'} → ${a.states.join(', ') || '—'}`
+    : `${n(b.mean, p.unit)} → ${n(a.mean, p.unit)}${d != null ? ` (${d > 0 ? '+' : ''}${d} ${p.unit})` : ''}`;
+  return { value, comparison };
+}

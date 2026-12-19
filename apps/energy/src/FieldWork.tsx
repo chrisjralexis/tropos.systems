@@ -3,7 +3,7 @@
 // Verification here is supervisor verification of recorded activity only — commissioning acceptance and report approval
 // keep their existing Energy controls. Resolving a sync exception records a decision; it never applies the operation.
 import { useCallback, useEffect, useState } from 'react';
-import { DELEGATION_ACTIVITIES, FORM_TEMPLATES } from '@tropos/shared';
+import { DELEGATION_ACTIVITIES, FORM_TEMPLATES, diagnosticLine, type VisitDiagnostics } from '@tropos/shared';
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TabPanel, Tabs, TextArea, fmtDate, type Tone } from '@tropos/ui-web';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -123,9 +123,14 @@ function Review({ fetcher, toast }: { fetcher: Fetcher; toast: (m: string, tone?
   const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<{ observations: { id: string; kind: string; text: string; documentId: string | null }[]; measurements: { id: string; parameter: string; value: number; unit: string; provenance: string; instrument: string | null; superseded: boolean }[];
     forms: { key: string; answers: Record<string, unknown> }[] } | null>(null);
+  const [diag, setDiag] = useState<VisitDiagnostics | null>(null);
   const [note, setNote] = useState('');
   const queue = (rows ?? []).filter((v) => v.state === 'submitted');
-  useEffect(() => { if (!open) { setDetail(null); return; } api<typeof detail>(fetcher, 'GET', `/v1/field/visits/${open}`).then(setDetail).catch((e) => toast(String(e), 'warn')); }, [open, fetcher, toast]);
+  useEffect(() => {
+    if (!open) { setDetail(null); setDiag(null); return; }
+    api<typeof detail>(fetcher, 'GET', `/v1/field/visits/${open}`).then(setDetail).catch((e) => toast(String(e), 'warn'));
+    api<VisitDiagnostics>(fetcher, 'GET', `/v1/field/visits/${open}/diagnostics`).then(setDiag).catch(() => setDiag(null));
+  }, [open, fetcher, toast]);
   const decide = async (v: Visit, action: 'verify' | 'request_changes') => {
     try { await api(fetcher, 'POST', `/v1/field/visits/${v.id}/transition`, { action, baseVersion: v.version, note: note || undefined }); toast(action === 'verify' ? 'Visit verified.' : 'Changes requested.'); setOpen(null); setNote(''); await load(); }
     catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); }
@@ -145,6 +150,7 @@ function Review({ fetcher, toast }: { fetcher: Fetcher; toast: (m: string, tone?
             <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
               <div><strong>Observations</strong>{detail.observations.length ? <ul>{detail.observations.map((o) => <li key={o.id}>{words(o.kind)}: {o.text}{o.documentId ? ' (evidence attached)' : ''}</li>)}</ul> : <p>—</p>}</div>
               <div><strong>Measurements</strong>{detail.measurements.length ? <ul>{detail.measurements.map((m) => <li key={m.id}>{words(m.parameter)} {m.value} {m.unit} · {m.provenance}{m.instrument ? ` · ${m.instrument}` : ''}{m.superseded ? ' · superseded' : ''}</li>)}</ul> : <p>—</p>}</div>
+              {diag?.sessions.length ? <DiagnosticsSummary d={diag} /> : null}
               {detail.forms.map((fr) => <div key={fr.key}><strong>{FORM_TEMPLATES.find((t) => t.key === fr.key)?.title ?? fr.key}</strong><ul>{Object.entries(fr.answers).map(([k, a]) => <li key={k}>{words(k)}: {typeof a === 'string' ? words(a) : String(a)}</li>)}</ul></div>)}
               <Field label="Note (required to request changes)">{(i) => <TextArea id={i.id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -156,6 +162,24 @@ function Review({ fetcher, toast }: { fetcher: Fetcher; toast: (m: string, tone?
         </div>
       ))}
     </Card>
+  );
+}
+
+/** C.9EF: the visit's Edge diagnostic sessions, as recorded (read-only telemetry; descriptive, no judgement). */
+function DiagnosticsSummary({ d }: { d: VisitDiagnostics }) {
+  return (
+    <div>
+      <strong>Edge diagnostics</strong>
+      {d.sessions.map((s) => (
+        <div key={s.id} style={{ marginTop: 4 }}>
+          <div style={{ fontSize: 13 }}>{s.gateway.name ?? s.gateway.id} · {fmtDate(s.window.from, { time: true })} → {s.open ? 'running' : fmtDate(s.window.to, { time: true })}
+            {s.intervention ? <> · intervention {fmtDate(s.intervention.at, { time: true })}: {s.intervention.note}</> : <> · no intervention marked</>}</div>
+          <ul>{s.parameters.filter((p) => p.whole.readings > 0).map((p) => { const l = diagnosticLine(p); const dev = s.devices.find((x) => x.id === p.deviceId)?.label ?? p.deviceId; return (
+            <li key={`${p.deviceId}:${p.parameter}`}>{dev} · {words(p.parameter)}: {l.value}{l.comparison ? <> · before → after {l.comparison}</> : null} ({p.whole.good}/{p.whole.readings} good){p.prePost?.note ? ` · ${p.prePost.note}` : ''}</li>); })}</ul>
+          {s.dataLoss.length ? <Notice tone="warn">The gateway reported readings lost from its queue during this window.</Notice> : null}
+        </div>))}
+      <p style={{ fontSize: 12.5, color: 'var(--tp-color-text-muted)', margin: 0 }}>{d.basis}</p>
+    </div>
   );
 }
 

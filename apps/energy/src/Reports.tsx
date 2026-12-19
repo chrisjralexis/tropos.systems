@@ -23,11 +23,11 @@ export const STATE: Record<State, { label: string; tone: Tone }> = {
   draft: { label: 'Draft', tone: 'info' }, in_review: { label: 'In review', tone: 'pending' }, changes_requested: { label: 'Changes requested', tone: 'warn' },
   approved: { label: 'Approved, not issued', tone: 'brand' }, issued: { label: 'Issued', tone: 'ok' }, superseded: { label: 'Superseded', tone: 'neutral' }, withdrawn: { label: 'Withdrawn', tone: 'danger' },
 };
-const KIND: Record<string, string> = { performance: 'Performance', annual: 'Annual', maintenance: 'Maintenance', inspection: 'Inspection', commissioning: 'Commissioning summary' };
+const KIND: Record<string, string> = { performance: 'Performance', annual: 'Annual', maintenance: 'Maintenance', inspection: 'Inspection', commissioning: 'Commissioning summary', diagnostic: 'Edge diagnostic summary' };
 const ACTION: Record<string, string> = { created: 'Draft prepared', regenerated: 'Regenerated from current data', submitted: 'Submitted for review', comment: 'Comment', changes_requested: 'Returned with changes requested',
   approved: 'Approved', issued: 'Issued', superseded: 'Superseded', withdrawn: 'Withdrawn', revision_started: 'Corrected revision started' };
 const when = (s: string | null | undefined, time = false) => (s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}), timeZone: s.length === 10 ? 'UTC' : 'America/Grenada' }) : '—');
-const period = (r: Pick<Report, 'from' | 'to' | 'kind'>) => (r.kind === 'commissioning' ? 'Commissioning' : r.from && r.to ? `${when(r.from)} – ${when(new Date(new Date(`${r.to}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10))}` : '—');
+const period = (r: Pick<Report, 'from' | 'to' | 'kind'>) => (r.kind === 'commissioning' ? 'Commissioning' : r.kind === 'diagnostic' ? 'Field visit' : r.from && r.to ? `${when(r.from)} – ${when(new Date(new Date(`${r.to}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10))}` : '—');
 const latest = (r: Report) => r.revisions[r.revisions.length - 1]!;
 const short = (sha: string | null | undefined) => (sha ? `${sha.slice(0, 12)}…` : '—');
 const monthStart = (d: Date, back: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)).toISOString().slice(0, 10);
@@ -37,7 +37,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<null | { kind: string; from: string; to: string; ref: string }>(null);
-  const [refs, setRefs] = useState<{ id: string; label: string; field: 'commissioningRecordId' | 'legacyAttestationId' }[]>([]);
+  const [refs, setRefs] = useState<{ id: string; label: string; field: 'commissioningRecordId' | 'legacyAttestationId' | 'visitId' }[]>([]);
   const [busy, setBusy] = useState(false);
   const gen = useRef(0);
   const load = async () => {
@@ -50,6 +50,16 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
     } catch { if (g === gen.current) setErr('Reports are unavailable right now.'); }
   };
   useEffect(() => { setList(null); setOpen(null); setForm(null); setErr(''); void load(); return () => { gen.current++; }; }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // C.9EF: a diagnostic summary is prepared from a visit a supervisor has verified (or closed) at this facility.
+    if (form?.kind !== 'diagnostic') return;
+    void fetcher('/v1/field/visits?scope=team').then(async (r) => {
+      if (!r.ok) return setRefs([]);
+      const d = await r.json() as { data: { id: string; energySiteId: string; title: string; state: string; verifiedAt: string | null }[] };
+      setRefs(d.data.filter((v) => v.energySiteId === siteId && ['verified', 'closed'].includes(v.state))
+        .map((v) => ({ id: v.id, label: `${v.title} · verified ${when(v.verifiedAt)}`, field: 'visitId' as const })));
+    }).catch(() => setRefs([]));
+  }, [form?.kind, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (form?.kind !== 'commissioning') return;
     void fetcher(`/v1/energy/sites/${siteId}/commissioning`).then(async (r) => {
@@ -65,7 +75,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
   const prepare = async () => {
     if (!form) return;
     const ref = refs.find((x) => x.id === form.ref);
-    const body = form.kind === 'commissioning' ? { kind: form.kind, ...(ref ? { [ref.field]: ref.id } : {}) } : { kind: form.kind, from: form.from, to: form.to };
+    const body = form.kind === 'commissioning' || form.kind === 'diagnostic' ? { kind: form.kind, ...(ref ? { [ref.field]: ref.id } : {}) } : { kind: form.kind, from: form.from, to: form.to };
     setBusy(true);
     try {
       const r = await fetcher(`/v1/energy/sites/${siteId}/reports`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -90,8 +100,8 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
             <form onSubmit={(e) => { e.preventDefault(); void prepare(); }} className="tp-stack" aria-label="Prepare a report" style={{ border: '1px solid var(--tp-color-line)', borderRadius: 12, padding: 14 }}>
               <div className="tp-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }}>
                 <Field label="Report">{({ id }) => <Select id={id} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value, ref: '' })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>}</Field>
-                {form.kind === 'commissioning' ? (
-                  <Field label="Based on" hint="Only an accepted record or a confirmed attestation can be summarised.">{({ id, describedBy }) => (
+                {form.kind === 'commissioning' || form.kind === 'diagnostic' ? (
+                  <Field label="Based on" hint={form.kind === 'diagnostic' ? 'A field visit a supervisor has verified, with at least one ended Edge diagnostic session.' : 'Only an accepted record or a confirmed attestation can be summarised.'}>{({ id, describedBy }) => (
                     <Select id={id} aria-describedby={describedBy} value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} required>
                       <option value="">{refs.length ? 'Choose…' : 'Nothing to summarise yet'}</option>
                       {refs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
@@ -103,7 +113,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
               </div>
               <p style={{ margin: 0, fontSize: 13, color: 'var(--tp-color-text-muted)' }}>The draft captures a snapshot of the data held now. Figures in the snapshot do not change later; regenerate the draft to pick up new data before it is approved.</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Button type="submit" variant="primary" loading={busy} disabled={form.kind === 'commissioning' && !form.ref}>Prepare draft</Button>
+                <Button type="submit" variant="primary" loading={busy} disabled={(form.kind === 'commissioning' || form.kind === 'diagnostic') && !form.ref}>Prepare draft</Button>
                 <Button onClick={() => setForm(null)}>Cancel</Button>
               </div>
             </form>

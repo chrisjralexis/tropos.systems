@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 353.
+**Operations:** 358.
 
 ## System and identity (20)
 
@@ -241,7 +241,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/energy/sites/{id}/report/acknowledgements` | Customer acknowledgements of this site's reports (accepted or disputed) with the report digest |  | 200 404 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/energy/sites/{id}/report/acknowledgements` | Retired (C.9.6.2): acknowledge a specific issued revision with POST /v1/energy/report-revisions/{id}/acknowledgements |  | 410 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/sites/{id}/reports` | Controlled reports of a facility with their revisions. Preparers (energy.write) see every revision; others see issued and superseded revisions only. Digests are of the variant the viewer may see (full with reports.tenant in the organisation, otherwise restricted) |  | 200 404 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
-| POST | `/v1/energy/sites/{id}/reports` | Prepare a draft report revision with an immutable material snapshot. kind performance\|annual\|maintenance\|inspection needs from/to; kind commissioning names one accepted commissioningRecordId or one confirmed legacyAttestationId. energy.write on the facility |  | 201 400 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
+| POST | `/v1/energy/sites/{id}/reports` | Prepare a draft report revision with an immutable material snapshot. kind performance\|annual\|maintenance\|inspection needs from/to; kind commissioning names one accepted commissioningRecordId or one confirmed legacyAttestationId; kind diagnostic (C.9EF) names one visitId a supervisor has verified (or closed) with an ended Edge diagnostic session. energy.write on the facility |  | 201 400 403 404 409 422 | [energy-reports.ts](../../../services/core-api/src/modules/energy-reports.ts) |
 | POST | `/v1/energy/sites/{id}/update` | Update an energy site (energy.write). C.9.5 F1: targetCommissioningOn may change; commissionedOn is refused (400). |  | 200 400 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/source-precedence` | Effective acquisition-source order per parameter (installation, then organisation, then the documented default), with origin | tenantId?, energySiteId? | 200 400 404 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | POST | `/v1/energy/source-precedence` | Set the source order for one parameter, for the organisation or one installation (energy.write; audited) |  | 200 400 403 404 422 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
@@ -264,7 +264,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (139)
+## Platform, organisations and reporting (144)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -316,6 +316,11 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/field/visits` | Field visits: scope=mine (assigned to the caller) or team (the caller's organisations and delegated installations), filtered by role |  | 200 403 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/field/visits` | Create a visit under a work order: own staff (field.dispatch or workorders.write at the installation) or a provider (field.dispatch in providerTenantId with a delegation in force for the installation and activity). Never changes the work order |  | 201 404 409 422 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | GET | `/v1/field/visits/{id}` | Visit with events, observations, measurements and form responses (customer records are hidden from a provider whose delegation is no longer in force) |  | 200 404 | [field.ts](../../../services/core-api/src/modules/field.ts) |
+| GET | `/v1/field/visits/{id}/diagnostic-gateways` | For the assignee of a visit in progress: active gateways at the visit's installation with mapped equipment (a provider needs a delegation covering diagnostic_session) |  | 200 403 404 409 | [field-diagnostics.ts](../../../services/core-api/src/modules/field-diagnostics.ts) |
+| POST | `/v1/field/visits/{id}/diagnostic-sessions` | Start a diagnostic session on an active gateway at the installation (assignee, visit in progress; one open session per visit). Marks a window of the gateway's existing read-only telemetry; sends nothing to the gateway or equipment |  | 201 403 404 409 422 | [field-diagnostics.ts](../../../services/core-api/src/modules/field-diagnostics.ts) |
+| POST | `/v1/field/visits/{id}/diagnostic-sessions/{sid}/end` | End the open session (assignee). A visit cannot be submitted while a session is open; cancelling a visit ends it |  | 200 403 404 409 | [field-diagnostics.ts](../../../services/core-api/src/modules/field-diagnostics.ts) |
+| POST | `/v1/field/visits/{id}/diagnostic-sessions/{sid}/intervention` | Mark the one intervention time (now or a given past time after the start) with a note; splits the window into before and after |  | 200 403 404 409 422 | [field-diagnostics.ts](../../../services/core-api/src/modules/field-diagnostics.ts) |
+| GET | `/v1/field/visits/{id}/diagnostics` | The visit's diagnostic sessions with the gateway's telemetry for each window only, summarised per device and parameter (source edge, quality counts, data loss) and a descriptive before/after comparison. Not a diagnosis or acceptance result. A provider whose delegation ended receives recordsVisible false |  | 200 404 | [field-diagnostics.ts](../../../services/core-api/src/modules/field-diagnostics.ts) |
 | POST | `/v1/field/visits/{id}/transition` | assign, unassign, accept, decline, start, pause, resume, submit (assignee), verify, request_changes, close (field.review; never one's own visit), cancel. Verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval |  | 200 403 404 409 422 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | GET | `/v1/field/work-packages/{visitId}` | Minimum offline package for the assignee with authority: visit, installation, equipment with label references, form, instruments, expiresAt (72 h at most, never beyond the delegation). No prices or other installations |  | 200 404 409 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/findings/{id}/accept-risk` | Asset manager accepts the residual risk (not allowed for critical findings) |  | 200 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
