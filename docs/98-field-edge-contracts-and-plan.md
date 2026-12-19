@@ -156,7 +156,7 @@ Per-operation results:
 | Laboratory gateway | Commodity ARM64 computer (Raspberry Pi-class), or industrial development gateway | Evaluate; no purchase |
 | Industrial ARM64 or x86-64 DIN-rail gateway | Moxa, Revolution Pi, Seeed Studio reTerminal/reComputer class, others | Specifications to be verified from manufacturer sources |
 | Interfaces | Ethernet; **isolated** RS-485; optional LTE | Required |
-| Environment | Caribbean conditions: heat, humidity, salt air, surge. Enclosure and power protection by qualified electrical personnel | Requirement list in the C.9H package |
+| Environment | Caribbean conditions: heat, humidity, salt air, surge. Enclosure and power protection by qualified electrical personnel | Requirement list in the C.9H package ([101 §3–§5](101-c9h-edge-procurement-specification.md)) |
 
 ## 7. Implementation sequence after consolidation
 
@@ -166,7 +166,7 @@ Per-operation results:
 | 2a | `feature/field-foundation` | Visits, lifecycle, forms (4 initial), measurements, instruments, evidence, Field Mobile PWA, Field Manager in Energy | Acceptance journey (brief §25) in a real browser; PR. **Implemented (C.9F.1)**: see docs/qa/c9f1-field-foundation-report.md |
 | 2b | `feature/edge-agent` | `packages/edge-protocol`, `services/edge-agent`, simulator, synthetic Modbus TCP adapter (read-only), enrolment, ingestion, Edge workspace | Acceptance journey (brief §37) with real processes; PR. **Implemented (C.9E.1)**: see docs/qa/c9e1-edge-foundation-report.md |
 | 3 | `feature/field-edge-integration` | Diagnostic sessions in visits, telemetry in review, pre/post comparison, controlled report | Combined integration test on the merged candidate. **Implemented (C.9EF)**: see docs/qa/c9ef-field-edge-integration-report.md |
-| 4 | — | C.9H packages: employee trial, laboratory plan, procurement specification | Owner decisions listed |
+| 4 | — | C.9H packages: employee trial, laboratory plan, procurement specification | Owner decisions listed. **Prepared (C.9H, drafts):** [99 employee trial](99-c9h-field-employee-trial.md), [100 laboratory plan](100-c9h-edge-laboratory-plan.md), [101 procurement specification](101-c9h-edge-procurement-specification.md); none approved |
 
 Each step is a focused PR to `main` with all required checks (eight since the Core API PGlite tests moved to their own job after C.9E.1). A Field sync job and an Edge integration job are
 added only if they cannot run inside the existing jobs within budget.
