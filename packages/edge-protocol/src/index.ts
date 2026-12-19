@@ -158,3 +158,4 @@ export function decodeRegisters(words: number[], p: Pick<ProfileParameter, 'type
   return { value: Math.round(raw * p.scale * 1e6) / 1e6, raw, quality: 'good' };
 }
 export const registerCount = (type: (typeof REGISTER_TYPES)[number]) => (type === 'uint16' || type === 'int16' ? 1 : 2);
+export * from './diagnostics';

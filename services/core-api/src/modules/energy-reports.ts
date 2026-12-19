@@ -25,12 +25,14 @@ import { buildReportInput } from './assets';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
 import { reportCsv, reportHtml, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';
+import { diagnosticReportCsv, diagnosticReportHtml, type DiagnosticReportInput } from '../services/diagnostic-report';
+import { visitDiagnostics } from './field-diagnostics';
 import type { Queryable } from '../db/db';
 
 type Row = Record<string, unknown>;
-type Snapshot = (ReportInput & { kind: ReportKind }) | CommissioningReportInput;
-export const REPORT_KINDS = ['performance', 'annual', 'maintenance', 'inspection', 'commissioning'] as const;
-const KIND_CODE: Record<string, string> = { performance: 'PERF', annual: 'ANN', maintenance: 'OM', inspection: 'INSP', commissioning: 'COMM' };
+type Snapshot = (ReportInput & { kind: ReportKind }) | CommissioningReportInput | DiagnosticReportInput;
+export const REPORT_KINDS = ['performance', 'annual', 'maintenance', 'inspection', 'commissioning', 'diagnostic'] as const;
+const KIND_CODE: Record<string, string> = { performance: 'PERF', annual: 'ANN', maintenance: 'OM', inspection: 'INSP', commissioning: 'COMM', diagnostic: 'DIAG' };
 
 /** Canonical JSON: object keys sorted at every level, so the same content always yields the same digest. */
 export function canonical(v: unknown): string {
@@ -42,11 +44,11 @@ export const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').dige
 
 /** The variant a viewer without financial visibility receives: savings, tariffs and money KPIs removed. */
 export function restrictSnapshot(s: Snapshot): Snapshot {
-  if (s.kind === 'commissioning') return s;
+  if (s.kind === 'commissioning' || s.kind === 'diagnostic') return s; // neither holds financial figures
   return { ...s, showMoney: false, financial: null, site: { ...s.site, estimatedSavings: null },
     kpis: s.kpis?.map((k) => (k.id === 'estimated_savings' ? { ...k, value: null } : k)) };
 }
-const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && (s.site.estimatedSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
+const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && s.kind !== 'diagnostic' && (s.site.estimatedSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
 
 /** Material snapshot of a non-commissioning report, built from current data with full financial visibility.
  *  C.9.6.3: `from`/`to` are LOCAL calendar dates of the site, [from, to) (C963-10); every input, including the tariffs
@@ -109,7 +111,29 @@ async function commissioningSnapshot(deps: Deps, siteId: string, ref: { recordId
   });
 }
 
+/** C.9EF: material snapshot of a diagnostic summary from a verified or closed visit with at least one ended session. */
+async function diagnosticSnapshot(deps: Deps, siteId: string, visitId: string): Promise<Snapshot> {
+  const v = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, w.title AS wo_title, e.name AS site_name, pf.name AS portfolio_name, e.parish, e.record_kind, t.name AS tenant_name, pt.name AS provider_name
+    FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id JOIN portfolios pf ON pf.id=e.portfolio_id JOIN tenants t ON t.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
+    WHERE v.id=$1 AND v.energy_site_id=$2`, [visitId, siteId]))).rows[0];
+  if (!v) throw new ApiError('unprocessable', 'no visit by that id at this facility');
+  if (!['verified', 'closed'].includes(String(v.state))) throw new ApiError('unprocessable', 'a diagnostic summary is prepared from a visit a supervisor has verified (or closed)');
+  const d = await visitDiagnostics(deps, visitId);
+  if (!d.sessions.some((x) => !x.open)) throw new ApiError('unprocessable', 'the visit has no ended diagnostic session');
+  const who = await deps.db.sys((q) => names(q, [v.assignee_user_id, v.verified_by] as string[]));
+  const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
+  return {
+    kind: 'diagnostic', clientName: (v.tenant_name as string) ?? null, generatedAt: deps.now().toISOString(),
+    site: { id: siteId, name: v.site_name as string, portfolio: (v.portfolio_name as string) ?? '', parish: (v.parish as string) ?? '', recordKind: (v.record_kind as string) ?? 'real' },
+    visit: { id: visitId, title: v.title as string, activity: v.activity as string, workOrder: { id: v.work_order_id as string, title: (v.wo_title as string) ?? null },
+      performedBy: nm(v.assignee_user_id), provider: (v.provider_name as string) ?? null, submittedAt: iso(v.submitted_at), verifiedBy: nm(v.verified_by), verifiedAt: iso(v.verified_at),
+      reviewNote: (v.review_note as string) ?? null, state: v.state as string },
+    sessions: d.sessions.filter((x) => !x.open), basis: d.basis,
+  };
+}
+
 async function snapshotFor(deps: Deps, r: Row): Promise<Snapshot> {
+  if (r.kind === 'diagnostic') return diagnosticSnapshot(deps, r.energy_site_id as string, r.service_visit_id as string);
   if (r.kind === 'commissioning') return commissioningSnapshot(deps, r.energy_site_id as string, { recordId: (r.commissioning_record_id as string) ?? undefined, attestationId: (r.legacy_attestation_id as string) ?? undefined });
   return periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, d10(r.period_from)!, d10(r.period_to)!);
 }
@@ -121,7 +145,9 @@ const digests = (snap: Snapshot) => ({ full: sha256(canonical(snap)), restricted
 export const reportRendering = {
   render(snap: Snapshot, control: ReportControl, format: 'html' | 'csv'): string {
     const x = { ...snap, control };
-    const out = snap.kind === 'commissioning'
+    const out = snap.kind === 'diagnostic'
+      ? (format === 'html' ? diagnosticReportHtml(x as DiagnosticReportInput) : diagnosticReportCsv(x as DiagnosticReportInput))
+      : snap.kind === 'commissioning'
       ? (format === 'html' ? commissioningReportHtml(x as CommissioningReportInput) : commissioningReportCsv(x as CommissioningReportInput))
       : (format === 'html' ? reportHtml(x as ReportInput) : reportCsv(x as ReportInput));
     return out.replace(/^\uFEFF/, '');
@@ -167,13 +193,13 @@ export function reportAuthority(p: Principal, s: Record<string, unknown>) {
 }
 
 /** Create a report and its first draft revision. Shared by the API and the scheduled job (drafts only). */
-export async function createReportDraft(deps: Deps, q: Queryable, args: { tenantId: string; siteId: string; kind: string; from: string | null; to: string | null; recordId?: string; attestationId?: string; userId: string; snapshot: Snapshot }) {
+export async function createReportDraft(deps: Deps, q: Queryable, args: { tenantId: string; siteId: string; kind: string; from: string | null; to: string | null; recordId?: string; attestationId?: string; visitId?: string; userId: string; snapshot: Snapshot }) {
   const id = newId('rpt');
   const ym = (args.from ?? deps.now().toISOString()).slice(0, 7).replace('-', '');
   const reference = `TRP-${KIND_CODE[args.kind]}-${ym}-${id.slice(4, 10).toUpperCase().replace(/[^A-Z0-9]/g, 'X')}`;
   const now = deps.now().toISOString();
-  await q.query(`INSERT INTO energy_reports (id, tenant_id, energy_site_id, kind, period_from, period_to, commissioning_record_id, legacy_attestation_id, reference, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [id, args.tenantId, args.siteId, args.kind, args.from, args.to, args.recordId ?? null, args.attestationId ?? null, reference, args.userId, now]);
+  await q.query(`INSERT INTO energy_reports (id, tenant_id, energy_site_id, kind, period_from, period_to, commissioning_record_id, legacy_attestation_id, service_visit_id, reference, created_by, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [id, args.tenantId, args.siteId, args.kind, args.from, args.to, args.recordId ?? null, args.attestationId ?? null, args.visitId ?? null, reference, args.userId, now]);
   const vid = await insertRevision(deps, q, { reportId: id, tenantId: args.tenantId, revision: 1, snapshot: args.snapshot, userId: args.userId, reason: null });
   return { id, reference, revisionId: vid };
 }
@@ -198,7 +224,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
 
   // A revision and its report, with the site; 404 for anyone who may not view it (cross-tenant included).
   const loadRevision = async (p: Principal, vid: string) => {
-    const r = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, e.energy_site_id, e.kind, e.reference, e.period_from, e.period_to, e.commissioning_record_id, e.legacy_attestation_id
+    const r = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, e.energy_site_id, e.kind, e.reference, e.period_from, e.period_to, e.commissioning_record_id, e.legacy_attestation_id, e.service_visit_id
       FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1`, [vid]))).rows[0];
     if (!r) throw notFound('report revision');
     const s = await site(r.energy_site_id as string);
@@ -251,7 +277,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       contentSha256: own ? (a.report_sha256 as string) : null, artifactSha256: own ? ((a.artifact_sha256 as string | null) ?? null) : null };
   };
   const reportDto = (e: Row) => ({ id: e.id as string, reference: e.reference as string, kind: e.kind as string, siteId: e.energy_site_id as string,
-    from: d10(e.period_from), to: d10(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, createdAt: iso(e.created_at) });
+    from: d10(e.period_from), to: d10(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, serviceVisitId: (e.service_visit_id as string | null) ?? null, createdAt: iso(e.created_at) });
   // The 0064/0065 triggers raise 23514 with a precise message; unique violations mean "already exists / concurrently changed".
   const guarded = async <T,>(fn: () => Promise<T>, dup = 'this report or revision already exists or was changed at the same time; reload it'): Promise<T> => {
     try { return await fn(); } catch (e) {
@@ -284,7 +310,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     return c.json({ data, ...authorityOut(au) });
   });
 
-  const Create = z.object({ kind: z.enum(REPORT_KINDS), from: z.iso.date().optional(), to: z.iso.date().optional(), commissioningRecordId: z.string().max(64).optional(), legacyAttestationId: z.string().max(64).optional() }).strict();
+  const Create = z.object({ kind: z.enum(REPORT_KINDS), from: z.iso.date().optional(), to: z.iso.date().optional(), commissioningRecordId: z.string().max(64).optional(), legacyAttestationId: z.string().max(64).optional(), visitId: z.string().max(64).optional() }).strict();
   app.post('/v1/energy/sites/:id/reports', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Create);
@@ -294,7 +320,9 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     if (!au.view) throw notFound('energy site');
     if (!au.prepare) throw new ApiError('forbidden', 'preparing reports needs report preparation authority (and financial visibility) on this facility');
     let from: string | null = null, to: string | null = null;
-    if (req.kind === 'commissioning') {
+    if (req.kind === 'diagnostic') {
+      if (!req.visitId) throw new ApiError('bad_request', 'a diagnostic summary names one verified field visit (visitId)');
+    } else if (req.kind === 'commissioning') {
       if ((req.commissioningRecordId ? 1 : 0) + (req.legacyAttestationId ? 1 : 0) !== 1) throw new ApiError('bad_request', 'a commissioning summary names one accepted commissioning record or one confirmed attestation');
     } else {
       if (!req.from || !req.to || !(req.from < req.to)) throw new ApiError('bad_request', 'from and to (from before to) are required; to is the day after the last day reported');
@@ -302,13 +330,13 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       from = req.from; to = req.to;
     }
     const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND (
-      ($2 <> 'commissioning' AND period_from=$3 AND period_to=$4) OR commissioning_record_id=$5 OR legacy_attestation_id=$6)`, [s.id, req.kind, from, to, req.commissioningRecordId ?? null, req.legacyAttestationId ?? null]))).rows[0];
-    if (existing) throw new ApiError('conflict', `a ${req.kind} report for this period already exists (${existing.id}); open it or start a new revision`);
-    const snapshot = req.kind === 'commissioning'
+      ($2 NOT IN ('commissioning','diagnostic') AND period_from=$3 AND period_to=$4) OR commissioning_record_id=$5 OR legacy_attestation_id=$6 OR service_visit_id=$7)`, [s.id, req.kind, from, to, req.commissioningRecordId ?? null, req.legacyAttestationId ?? null, req.visitId ?? null]))).rows[0];
+    if (existing) throw new ApiError('conflict', `a ${req.kind} report for this ${req.kind === 'diagnostic' ? 'visit' : req.kind === 'commissioning' ? 'record' : 'period'} already exists (${existing.id}); open it or start a new revision`);
+    const snapshot = req.kind === 'diagnostic' ? await diagnosticSnapshot(deps, s.id as string, req.visitId!) : req.kind === 'commissioning'
       ? await commissioningSnapshot(deps, s.id as string, { recordId: req.commissioningRecordId, attestationId: req.legacyAttestationId })
       : await periodSnapshot(deps, s.id as string, req.kind, from!, to!);
     const out = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
-      const r = await createReportDraft(deps, q, { tenantId: s.tenant_id as string, siteId: s.id as string, kind: req.kind, from, to, recordId: req.commissioningRecordId, attestationId: req.legacyAttestationId, userId: p.userId, snapshot });
+      const r = await createReportDraft(deps, q, { tenantId: s.tenant_id as string, siteId: s.id as string, kind: req.kind, from, to, recordId: req.commissioningRecordId, attestationId: req.legacyAttestationId, visitId: req.visitId, userId: p.userId, snapshot });
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.report.draft_created', category: 'energy', targetType: 'energy_report', targetId: r.id, detail: { kind: req.kind, reference: r.reference } });
       return r;
     }), 'a report for this period already exists; open it or start a new revision');

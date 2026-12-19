@@ -24,6 +24,7 @@ import { audit, body, iso, newId, requireAuth } from './common';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
+import { registerFieldDiagnostics } from './field-diagnostics';
 
 type Row = Record<string, unknown>;
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
@@ -37,7 +38,7 @@ function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
   return [...out];
 }
 
-const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
+const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
     e.name AS site_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
     LEFT JOIN service_delegations d ON d.id=v.delegation_id`;
 
@@ -129,10 +130,17 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       const problem = validateFormAnswers(t, r?.answers ?? {}, true);
       if (problem) throw new ApiError('unprocessable', `the ${t.title} form is incomplete: ${problem}`);
     }
+    if (action === 'submit' && (await deps.db.sys((q) => q.query('SELECT 1 FROM edge_diagnostic_sessions WHERE visit_id=$1 AND ended_at IS NULL', [v.id]))).rows.length) {
+      throw new ApiError('conflict', 'end the diagnostic session before submitting the visit');
+    }
     const now = deps.now();
     const to = rule.to;
     const ctx = opts.ctx ?? await requestCtx(p);
     await deps.db.tx(ctx, async (q) => {
+      if (action === 'cancel') {
+        // C.9EF: an open diagnostic session ends with the visit (the database refuses cancelling while one is open).
+        await q.query(`UPDATE edge_diagnostic_sessions SET ended_at=$2, ended_by=$3, end_note='ended because the visit was cancelled' WHERE visit_id=$1 AND ended_at IS NULL`, [v.id, now, p.userId]);
+      }
       const u = await q.query<{ version: number }>(`UPDATE service_visits SET state=$3, version=version+1, assignee_user_id=$4, updated_at=$5,
           submitted_at=CASE WHEN $3='submitted' THEN $5 ELSE submitted_at END,
           verified_by=CASE WHEN $3='verified' THEN $6 ELSE verified_by END, verified_at=CASE WHEN $3='verified' THEN $5 ELSE verified_at END,
@@ -484,6 +492,8 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     // Resolution records the decision only. Nothing in a quarantined or conflicting operation is ever applied by it.
     return c.json({ opId: r.op_id, resolution: req.resolution, applied: false });
   });
+
+  registerFieldDiagnostics(app, deps, { visibleVisit, isWorker, live, requestCtx, recordsVisible: (p, v) => v.provider_tenant_id == null || tenantsWithAny(p, CONTEXT_PERMS).includes(s(v.tenant_id)) || live(v) });
 
   // ── Instruments ──
   const instrumentDto = (i: Row, today: string) => {

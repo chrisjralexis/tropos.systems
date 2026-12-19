@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 144. **Migrations:** 71.
+**Tables:** 145. **Migrations:** 72.
 
 ## Contents
 
@@ -16,7 +16,7 @@
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_notices`](#energy_report_notices), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`energy_source_precedence`](#energy_source_precedence), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_diagnostic_sessions`](#edge_diagnostic_sessions), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -1475,7 +1475,7 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_report_revisions_tenant
 
 C.9.6.2 B31: logical engineering report (site, kind, period or commissioning record) with a permanent reference.
 
-Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL), system_access (ALL) · Triggers: energy_report_identity_guard → energy_report_identity_guard(), energy_report_immutable → energy_report_immutable()
+Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL), system_access (ALL) · Triggers: energy_report_identity_guard → energy_report_identity_guard(), energy_report_immutable → energy_report_immutable(), energy_reports_visit_guard → energy_reports_visit_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1490,10 +1490,11 @@ Created in `0064_energy_report_lifecycle` · RLS: energy_reports_tenant (ALL), s
 | `reference` | text |  |  |  |
 | `created_by` | text |  |  |  |
 | `created_at` | timestamp with time zone |  |  |  |
+| `service_visit_id` | text | yes |  |  |
 
-**Keys:** FK FOREIGN KEY (commissioning_record_id) REFERENCES energy_commissioning_records(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (legacy_attestation_id) REFERENCES energy_legacy_commissioning(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (id, tenant_id); unique UNIQUE (reference); unique index energy_reports_id_tenant; unique index energy_reports_one_per_attestation (partial: (legacy_attestation_id IS NOT NULL)); unique index energy_reports_one_per_period (partial: (kind <> 'commissioning'::text)); unique index energy_reports_one_per_record (partial: (commissioning_record_id IS NOT NULL)); unique index energy_reports_reference_key
+**Keys:** FK FOREIGN KEY (commissioning_record_id) REFERENCES energy_commissioning_records(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (legacy_attestation_id) REFERENCES energy_legacy_commissioning(id); FK FOREIGN KEY (service_visit_id) REFERENCES service_visits(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (id, tenant_id); unique UNIQUE (reference); unique index energy_reports_id_tenant; unique index energy_reports_one_per_attestation (partial: (legacy_attestation_id IS NOT NULL)); unique index energy_reports_one_per_period (partial: (kind <> 'commissioning'::text)); unique index energy_reports_one_per_record (partial: (commissioning_record_id IS NOT NULL)); unique index energy_reports_one_per_visit (partial: (service_visit_id IS NOT NULL)); unique index energy_reports_reference_key
 
-**Checks:** (((kind = 'commissioning'::text) = (num_nonnulls(commissioning_record_id, legacy_attestation_id) = 1))); (((kind = 'commissioning'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_to > period_from)))); ((id ~ '^rpt_[A-Za-z0-9_-]+$'::text)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text]))); ((reference ~ '^TRP-[A-Z0-9-]{6,40}$'::text))
+**Checks:** ((id ~ '^rpt_[A-Za-z0-9_-]+$'::text)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text, 'diagnostic'::text]))); (((kind = ANY (ARRAY['commissioning'::text, 'diagnostic'::text])) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_to > period_from)))); ((reference ~ '^TRP-[A-Z0-9-]{6,40}$'::text)); ((((kind = 'commissioning'::text) = (num_nonnulls(commissioning_record_id, legacy_attestation_id) = 1)) AND ((kind = 'diagnostic'::text) = (service_visit_id IS NOT NULL))))
 
 ### energy_sites
 
@@ -1717,7 +1718,7 @@ Created in `0018_customer_acknowledgement` · RLS: system_access (ALL), tenant_i
 
 **Keys:** FK FOREIGN KEY (revision_id, tenant_id) REFERENCES energy_report_revisions(id, tenant_id); FK FOREIGN KEY (acknowledged_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revision_id) REFERENCES energy_report_revisions(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index report_ack_one_per_person (partial: (revision_id IS NOT NULL))
 
-**Checks:** (((revision_id IS NOT NULL) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL)))); ((artifact_format = ANY (ARRAY['html'::text, 'csv'::text]))); ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)); ((period_to > period_from)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text]))); ((report_sha256 ~ '^[a-f0-9]{64}$'::text)); ((status = ANY (ARRAY['accepted'::text, 'disputed'::text]))); ((variant = ANY (ARRAY['full'::text, 'restricted'::text])))
+**Checks:** (((revision_id IS NOT NULL) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL)))); ((artifact_format = ANY (ARRAY['html'::text, 'csv'::text]))); ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)); ((period_to > period_from)); ((kind = ANY (ARRAY['performance'::text, 'annual'::text, 'maintenance'::text, 'inspection'::text, 'commissioning'::text, 'diagnostic'::text]))); ((report_sha256 ~ '^[a-f0-9]{64}$'::text)); ((status = ANY (ARRAY['accepted'::text, 'disputed'::text]))); ((variant = ANY (ARRAY['full'::text, 'restricted'::text])))
 
 ### report_schedules
 
@@ -2401,6 +2402,33 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 **Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
 **Checks:** ((to_at >= from_at)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
+
+### edge_diagnostic_sessions
+
+C.9EF: an Edge gateway's existing read-only telemetry viewed inside a Field visit for a bounded window, with one optional intervention mark for a descriptive before/after comparison. Never a command path, a diagnosis or an acceptance result.
+
+Created in `0081_edge_diagnostic_sessions` · RLS: edge_diagnostic_sessions_access (ALL), system_access (ALL) · Triggers: edge_diagnostic_sessions_guard → edge_diagnostic_sessions_guard(), edge_diagnostic_sessions_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `device_ids` | text[] |  |  |  |
+| `actor_tenant_id` | text |  |  |  |
+| `started_by` | text |  |  |  |
+| `started_at` | timestamp with time zone |  |  |  |
+| `intervention_at` | timestamp with time zone | yes |  |  |
+| `intervention_note` | text | yes |  |  |
+| `ended_by` | text | yes |  |  |
+| `ended_at` | timestamp with time zone | yes |  |  |
+| `end_note` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (actor_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (ended_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (started_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique index edge_diagnostic_sessions_open (partial: (ended_at IS NULL))
+
+**Checks:** (((ended_at IS NULL) = (ended_by IS NULL))); (((ended_at IS NULL) OR (ended_at > started_at))); (((intervention_at IS NULL) = (intervention_note IS NULL))); (((intervention_at IS NULL) OR ((intervention_at > started_at) AND ((ended_at IS NULL) OR (intervention_at < ended_at))))); (((cardinality(device_ids) >= 1) AND (cardinality(device_ids) <= 64))); (((end_note IS NULL) OR (length(end_note) <= 2000))); ((id ~ '^eds_[a-z0-9]{8,40}$'::text)); (((intervention_note IS NULL) OR ((length(intervention_note) >= 5) AND (length(intervention_note) <= 500))))
 
 ### edge_enrolments
 
@@ -3366,7 +3394,7 @@ Created in `0071_field_visits` · RLS: service_visit_events_access (ALL), system
 
 ADR-0009 §2: a field visit under exactly one work order. Ending a visit never closes the work order; verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval.
 
-Created in `0071_field_visits` · RLS: service_visits_access (ALL), system_access (ALL) · Triggers: service_visits_guard → service_visits_guard(), service_visits_site_tenant → field_site_tenant_guard()
+Created in `0071_field_visits` · RLS: service_visits_access (ALL), system_access (ALL) · Triggers: service_visits_guard → service_visits_guard(), service_visits_open_session_guard → service_visits_open_session_guard(), service_visits_site_tenant → field_site_tenant_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|

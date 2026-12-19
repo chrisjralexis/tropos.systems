@@ -104,3 +104,78 @@ describe('gateway lifecycle with real processes', () => {
     expect(r).toMatchObject({ config: 'not_approved', upload: { stopped: 'not_approved' }, queueDepth: 4 });
   });
 });
+
+// C.9EF (docs/98 §7 step 3): Field and Edge together, with real processes. A provider technician runs a diagnostic
+// session on a visit while the agent polls the simulator (read-only); the supervisor verifies the visit; the owner's
+// report staff prepare a controlled diagnostic summary, which a different person approves and issues.
+describe('Field visit with an Edge diagnostic session (combined)', () => {
+  const tokens = new Map<string, string>();
+  const as = async (email: string, method: string, p: string, body?: unknown) => {
+    if (!tokens.has(email)) tokens.set(email, ((await (await fetch(`${api}/v1/auth/dev-login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })).json()) as { token: string }).token);
+    const r = await fetch(`${api}${p}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.get(email)}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    let json: any = null; try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+    return { status: r.status, json };
+  };
+  const MGR = 'energy.manager@example.invalid', REV = 'engineering.reviewer@example.invalid', SVC = 'service.manager@example.invalid',
+    TECH = 'field.technician@example.invalid', SUP = 'field.supervisor@example.invalid', OWNER = 'facilities@example.invalid';
+  const pause = () => new Promise((r) => setTimeout(r, 1100)); // distinct observation instants
+
+  it('runs from visit to issued diagnostic summary', async () => {
+    // A gateway at the installation, polling the simulator.
+    const data2 = mkdtempSync(path.join(tmpdir(), 'tropos-edge-ef-'));
+    const g = await as(MGR, 'POST', '/v1/edge/gateways', { tenantId: 'ten_harbour', energySiteId: 'esite_harbour_cold', name: 'SYNTHETIC portable diagnostic gateway', pollSeconds: 5 });
+    expect(g.status, JSON.stringify(g.json)).toBe(201);
+    const e = await agent('enrol', '--api', `http://127.0.0.1:${proxyPort}`, '--code', g.json.enrolmentCode, '--data', data2);
+    expect((await as(MGR, 'POST', `/v1/edge/gateways/${g.json.gateway.id}/approve`, { fingerprint: e.fingerprint })).status).toBe(200);
+    expect((await as(MGR, 'POST', `/v1/edge/gateways/${g.json.gateway.id}/mappings`, { deviceId: 'edev_harbour_inv1', profile: 'synthetic.inverter@1', host: '127.0.0.1', port: simPort, unitId: 1 })).status).toBe(201);
+
+    // The customer delegates corrective maintenance with diagnostic sessions to REAP; a visit is dispatched.
+    const now = Date.now();
+    const d = await as(SVC, 'POST', '/v1/service-delegations', { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: ['esite_harbour_cold'],
+      activities: ['corrective_maintenance', 'diagnostic_session'], effectiveFrom: new Date(now - 3_600_000).toISOString(), expiresAt: new Date(now + 30 * 86_400_000).toISOString() });
+    expect(d.status, JSON.stringify(d.json)).toBe(201);
+    expect((await as(OWNER, 'POST', `/v1/service-delegations/${d.json.id}/decision`, { decision: 'approve' })).status).toBe(200); // the customer approves
+    const wo = await as(MGR, 'POST', '/v1/work-orders', { energySiteId: 'esite_harbour_cold', kind: 'corrective', title: 'SYNTHETIC inverter output check' });
+    expect(wo.status, JSON.stringify(wo.json)).toBe(201);
+    const v = await as(SVC, 'POST', '/v1/field/visits', { workOrderId: wo.json.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: 'usr_field_tech' });
+    expect(v.status, JSON.stringify(v.json)).toBe(201);
+    const V = v.json.id as string;
+    for (const action of ['accept', 'start']) expect((await as(TECH, 'POST', `/v1/field/visits/${V}/transition`, { action })).status).toBe(200);
+
+    // The technician starts a session on the gateway; the agent polls before and after the marked intervention.
+    const gws = await as(TECH, 'GET', `/v1/field/visits/${V}/diagnostic-gateways`);
+    expect(gws.json.data.map((x: any) => x.id)).toContain(g.json.gateway.id);
+    const s = await as(TECH, 'POST', `/v1/field/visits/${V}/diagnostic-sessions`, { gatewayId: g.json.gateway.id });
+    expect(s.status, JSON.stringify(s.json)).toBe(201);
+    for (let i = 0; i < 3; i++) { await pause(); expect((await agent('run', '--once', '--data', data2)).upload.stopped).toBe('empty'); }
+    await pause();
+    expect((await as(TECH, 'POST', `/v1/field/visits/${V}/diagnostic-sessions/${s.json.id}/intervention`, { note: 'SYNTHETIC DC isolator re-seated' })).status).toBe(200);
+    for (let i = 0; i < 3; i++) { await pause(); expect((await agent('run', '--once', '--data', data2)).upload.stopped).toBe('empty'); }
+    await pause();
+    expect((await as(TECH, 'POST', `/v1/field/visits/${V}/diagnostic-sessions/${s.json.id}/end`, {})).status).toBe(200);
+    expect((await as(TECH, 'POST', `/v1/field/visits/${V}/transition`, { action: 'submit' })).status).toBe(200);
+
+    // Review: the supervisor sees the telemetry with the comparison, then verifies the recorded activity.
+    const diag = await as(SUP, 'GET', `/v1/field/visits/${V}/diagnostics`);
+    const p = diag.json.sessions[0].parameters.find((x: any) => x.parameter === 'ac_active_power');
+    expect(p.prePost.before.good).toBe(3);
+    expect(p.prePost.after.good).toBe(3);
+    expect(p.prePost.meanChange).toBe(0); // the simulator's output did not change: a descriptive result, not a judgement
+    const energy = diag.json.sessions[0].parameters.find((x: any) => x.parameter === 'ac_energy_total_kwh');
+    expect(energy.whole.energyKwh).toBeGreaterThan(0); // the counter advanced during the window
+    expect((await as(SUP, 'POST', `/v1/field/visits/${V}/transition`, { action: 'verify', note: 'SYNTHETIC checked' })).status).toBe(200);
+
+    // Controlled report: prepared by the owner's report staff, approved and issued by a different person.
+    const r = await as(MGR, 'POST', '/v1/energy/sites/esite_harbour_cold/reports', { kind: 'diagnostic', visitId: V });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const rv = r.json.revisionId as string;
+    expect((await as(MGR, 'POST', `/v1/energy/report-revisions/${rv}/submit`, {})).status).toBe(200);
+    const doc = await fetch(`${api}/v1/energy/report-revisions/${rv}/document`, { headers: { authorization: `Bearer ${tokens.get(REV) ?? (await as(REV, 'GET', '/v1/me'), tokens.get(REV))}` } });
+    expect(await doc.text()).toContain('SYNTHETIC DC isolator re-seated');
+    const decision = await as(REV, 'POST', `/v1/energy/report-revisions/${rv}/decision`, { decision: 'approved', reviewedSha256: doc.headers.get('x-report-material-sha256') });
+    expect(decision.status, JSON.stringify(decision.json)).toBe(200);
+    expect((await as(REV, 'POST', `/v1/energy/report-revisions/${rv}/issue`, {})).status).toBe(200);
+    expect((await as(SVC, 'GET', `/v1/energy/report-revisions/${rv}/document`)).status).toBe(404); // the provider never reads the customer's controlled reports
+  }, 180_000);
+});

@@ -4,7 +4,7 @@
 // evidence, commands equipment or changes permissions is possible here — online or offline.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, type KeyValueStore } from '@tropos/api-client';
-import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, type FormTemplate, type Me } from '@tropos/shared';
+import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, diagnosticLine, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
 import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, type Tone } from '@tropos/ui-web';
 import { FieldStore, Offline, type OpOutcome, type QueuedOp, type Transport, type WorkPackage } from './offline';
 import { idbKV } from './idb';
@@ -266,6 +266,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       </Card>
 
       {pkg ? <EquipmentCard pkg={pkg} client={client} online={online} /> : null}
+      <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} />
       {working && pkg?.visit.form ? <FormCard pkg={pkg} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
       {working ? <RecordCard pkg={pkg} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
@@ -282,6 +283,61 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     </>
   );
 }
+type GatewayOption = { id: string; name: string; lastSeenAt: string | null; devices: { id: string; label: string; lastObservedAt: string | null }[] };
+/** C.9EF: Edge diagnostic sessions. Online only: the telemetry is on Tropos Core, sent by the installation's gateway (read-only).
+ *  Starting a session sends nothing to the gateway or the equipment; it only marks the window to look at. */
+function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToast }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; working: boolean; tick: number; bump: () => void; setToast: (t: { msg: string; tone: 'ok' | 'warn' }) => void }) {
+  const [d, setD] = useState<VisitDiagnostics | null>(null);
+  const [gws, setGws] = useState<GatewayOption[] | null>(null);
+  const [gw, setGw] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    if (!online) return;
+    try { setD(await client.request<VisitDiagnostics>('GET', `/v1/field/visits/${visitId}/diagnostics`)); } catch { setD(null); }
+  }, [client, visitId, online]);
+  useEffect(() => { void load(); }, [load, tick]);
+  const open = d?.sessions.find((x) => x.open) ?? null;
+  useEffect(() => {
+    if (!online || !d?.canRun || open) return;
+    client.request<{ data: GatewayOption[] }>('GET', `/v1/field/visits/${visitId}/diagnostic-gateways`).then((r) => { setGws(r.data); setGw((g) => g || r.data[0]?.id || ''); }).catch(() => setGws([]));
+  }, [client, visitId, online, d?.canRun, open]);
+  const post = async (path: string, body: unknown, msg: string) => {
+    setBusy(true);
+    try { await client.request('POST', `/v1/field/visits/${visitId}/diagnostic-sessions${path}`, body); setToast({ msg, tone: 'ok' }); setNote(''); await load(); bump(); }
+    catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); } finally { setBusy(false); }
+  };
+  if (!online) return working ? <Card title="Edge diagnostics"><p className="fd-muted">Diagnostic sessions need a connection: the readings are on Tropos Core.</p></Card> : null;
+  if (!d || (!d.sessions.length && !d.canRun)) return null;
+  return (
+    <Card title="Edge diagnostics" subtitle="Readings the installation's gateway already sends (read-only). Nothing is sent to the equipment.">
+      {d.canRun && !open ? (gws && !gws.length ? <p className="fd-muted">No active gateway with mapped equipment at this installation.</p> : (
+        <div className="fd-row">
+          <Field label="Gateway">{(f) => <Select {...a(f)} value={gw} onChange={(e) => setGw(e.target.value)}>{(gws ?? []).map((g) => <option key={g.id} value={g.id}>{g.name} · {g.devices.length} device{g.devices.length === 1 ? '' : 's'}</option>)}</Select>}</Field>
+          <Button variant="primary" disabled={busy || !gw} onClick={() => void post('', { gatewayId: gw }, 'Diagnostic session started.')}>Start diagnostic session</Button>
+        </div>)) : null}
+      {open && d.canRun ? (
+        <div className="fd-row">
+          {!open.intervention ? <>
+            <Field label="Intervention (what you changed)" hint="Marks now as the point between before and after.">{(f) => <Input {...a(f)} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. string fuse replaced" />}</Field>
+            <Button disabled={busy || note.trim().length < 5} onClick={() => void post(`/${open.id}/intervention`, { note: note.trim() }, 'Intervention time marked.')}>Mark intervention now</Button>
+          </> : null}
+          <Button variant="primary" disabled={busy} onClick={() => void post(`/${open.id}/end`, {}, 'Diagnostic session ended.')}>End session</Button>
+        </div>) : null}
+      {d.sessions.map((s) => (
+        <div key={s.id} className="fd-item">
+          <p style={{ margin: '0 0 4px' }}><Badge tone={s.open ? 'brand' : 'neutral'}>{s.open ? 'running' : 'ended'}</Badge> {s.gateway.name ?? s.gateway.id} · {fmtDate(s.window.from, { time: true })} → {s.open ? 'now' : fmtDate(s.window.to, { time: true })}</p>
+          {s.intervention ? <p className="fd-muted">Intervention {fmtDate(s.intervention.at, { time: true })}: {s.intervention.note}</p> : null}
+          <ul className="fd-list">{s.parameters.filter((p) => p.whole.readings > 0).map((p) => { const l = diagnosticLine(p); return (
+            <li key={`${p.deviceId}:${p.parameter}`}>{words(p.parameter)}: {l.value}{l.comparison ? <> · before → after: {l.comparison}</> : null} <span className="fd-muted">({p.whole.good}/{p.whole.readings} good)</span></li>); })}</ul>
+          {s.parameters.every((p) => p.whole.readings === 0) ? <p className="fd-muted">No readings received in this window yet.</p> : null}
+          {s.dataLoss.length ? <p className="fd-muted">The gateway reported readings lost from its queue during this window.</p> : null}
+        </div>))}
+      <p className="fd-muted">{d.basis}</p>
+    </Card>
+  );
+}
+
 function describe(o: QueuedOp): string {
   if (o.kind === 'evidence') return `Evidence: ${o.filename}`;
   const p = o.payload as Record<string, unknown>;
