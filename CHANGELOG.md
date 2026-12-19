@@ -11,6 +11,11 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### CI: Core API PGlite tests in their own job
+
+- **Changed:** the Core API suite on PGlite moved from `checks` to a new required job, `core-api-pglite` ("Core API tests (PGlite)", 30-minute limit). `checks` keeps its name and runs every other workspace's tests through `scripts/test-workspaces.mjs`, which reads the workspace list, so new workspaces are still tested. Reason: on main `da433de` the combined job exceeded its 20-minute limit after every Core API test had passed.
+- **Operational validation required:** add "Core API tests (PGlite)" to the required checks of the `main` ruleset in GitHub (owner checklist S10).
+
 ### Tropos Edge C.9E.1 (`feature/edge-agent`; ADR-0010; docs/98 §4)
 
 Additive. Edge agent `0.1.0-alpha.1` and `@tropos/edge-protocol` `0.1.0-alpha.1` (laboratory only; nothing deployed to

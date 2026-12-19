@@ -40,7 +40,11 @@ jobs:
       - name: Documentation links and generated references are current (docs/handbook/reference, docs/57)
         run: node apps/driver/scripts/vendor-leaflet.mjs --check && npm run docs:check
       - run: npm run typecheck
-      - run: npm test
+      # The Core API suite (~17-18 min on PGlite) runs in its own job, core-api-pglite, so this job's 20-minute budget
+      # is not consumed by it. Every other workspace's tests run here; scripts/test-workspaces.mjs reads the workspace
+      # list, so a new workspace is tested without editing this file.
+      - name: Workspace unit tests (all workspaces except Core API, which runs in core-api-pglite)
+        run: node scripts/test-workspaces.mjs --exclude @tropos/core-api
       - name: Web builds (Operations, Energy, Transition)
         run: npm run build -w tropos-operations -w @tropos/energy -w @tropos/transition
       - name: Driver native configuration (expo prebuild; permission allow-list; no binary built)
@@ -53,6 +57,20 @@ jobs:
         with: { name: sbom, path: sbom.cdx.json, retention-days: 30 }
       - name: Dependency audit (high and critical)
         run: npm audit --omit=dev --audit-level=high
+
+  core-api-pglite:
+    # Split from `checks` (C.9E.1 follow-up): on main da433de the combined job exceeded its 20-minute limit after all
+    # Core API tests had passed (suite 1077 s; job time had grown 15 -> 18 -> 18.8 -> >20 min across #27-#29).
+    name: Core API tests (PGlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test -w @tropos/core-api
 
   api-postgres:
     name: API tests on PostgreSQL 16 (RLS as non-superuser)

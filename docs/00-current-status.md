@@ -24,7 +24,7 @@
 
 Release governance and version management, no new product features. Versions are now formal:
 - `release/compatibility.json` records the ecosystem (1.0.0-rc.1, release candidate) and component versions;
-- `release/required-checks.json` is the one list of seven required CI jobs. The publication gate enforces it, including
+- `release/required-checks.json` is the one list of required CI jobs (eight since the Core API PGlite tests got their own job after C.9E.1). The publication gate enforces it, including
   the malware scanner rehearsal that the old gate missed (VG-01);
 - `npm run check` and CI verify versions, the lockfile, the schema head, the API contract fingerprint, the changelog,
   Driver build numbers and the inventory (VG-06).
@@ -42,7 +42,7 @@ Prepared for the owner, and **nothing executed**:
 Field and Edge are designed only ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
 [docs/98](98-field-edge-contracts-and-plan.md)). Their code starts after the approved consolidation.
 
-Repository governance (18 Dec): **private**, owner account on **GitHub Pro**, rulesets enforced on `main` (pull requests only, the 7 required checks, no force-push or deletion), historical branches and `v*` tags protected. GitHub secret scanning and code scanning are not available on this plan; CI scans and tests compensate ([approval package §3](qa/c9v-owner-approval-package.md)).
+Repository governance (18 Dec): **private**, owner account on **GitHub Pro**, rulesets enforced on `main` (pull requests only, the required checks — the live ruleset lists 7 until the owner adds "Core API tests (PGlite)", [S10](qa/c9v-owner-approval-package.md) — no force-push or deletion), historical branches and `v*` tags protected. GitHub secret scanning and code scanning are not available on this plan; CI scans and tests compensate ([approval package §3](qa/c9v-owner-approval-package.md)).
 
 CI-C9R-01 remains a recorded residual risk, with new diagnostics. Professional report issue stays gated (VG-07).
 
