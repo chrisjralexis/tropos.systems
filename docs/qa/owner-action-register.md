@@ -1,6 +1,6 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H. **None of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 03 in C.9I. **None of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
 
@@ -69,6 +69,9 @@ The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-
 | OA-C9H-01 | Decide on the Field employee trial (decisions C9H-T1 to T6 in [99 §10](../99-c9h-field-employee-trial.md#10-owner-decisions-none-taken)); HR and legal review of participation terms and the information sheet | Evidence for the native-build decision (C.9F.2) and for wider Field use | Field use beyond the developer team | After private staging |
 | OA-C9H-02 | Decide on the Edge laboratory phase (C9H-L1 to L6 in [100 §8](../100-c9h-edge-laboratory-plan.md#8-owner-decisions-none-taken)): funding, location, electrical personnel, reference device and its official documentation | Physical interoperability is unproven until bench tests (ADR-0010 C.9E.3) | Any Edge pilot | When budget allows |
 | OA-C9H-03 | Decide on gateway procurement (C9H-P1 to P5 in [101 §9](../101-c9h-edge-procurement-specification.md#9-owner-decisions-none-taken)): suppliers to approach, permission to send the request for quotation, evaluation purchase | No hardware exists | Edge laboratory | With OA-C9H-02 |
+| OA-C9I-01 | Restore GitHub Actions capacity (Billing → spending limit or payment) for the current period | No change can reach `main` while every required check is refused | PR #33, the C.9I branch, all later work | Now |
+| OA-C9I-02 | Review the local C.9I branch (`feature/c9i-ecosystem-experience`, recovery bundle in the C.9I report) and approve pushing it and opening its PR | Local commits are not backed up on GitHub; local test results are not CI approval | Experience Centre and journeys on `main` | After OA-C9I-01 |
+| OA-C9I-03 | Approve the staging amendments for Field Mobile and Edge ingestion ([staging preparation](c9i-staging-preparation.md) ST-01 to ST-06) as a separate infrastructure PR | Staging package predates Field and Edge | Staging with Field and Edge | With Gate C |
 
 ## Prioritised checklist (C.9.4)
 

@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### C.9I — Ecosystem integration, Experience Centre and local assurance (local branch `feature/c9i-ecosystem-experience`; not yet CI-verified)
+
+- **Added:** `npm run demo` now starts **Field Mobile** (:5177) and an **Edge laboratory**: the synthetic Modbus simulator, a demonstration gateway enrolled with its own key and approved by fingerprint, its read-only agent, and a local uplink relay switched with `npm run demo:edge -- offline|online` (`scripts/demo-edge.mjs`). `npm run demo:edge -- enrol <code>` enrols an additional synthetic gateway. The launcher checks the Edge ports, prints every component version and the git revision, prepares journey fixtures through the API (`scripts/demo-journeys.mjs`), and stops only what it started.
+- **Added:** Experience Centre cards for Field, Edge and Intelligence; five guided journeys (A–E; [docs/102](docs/102-c9i-demonstration-journeys.md)); status pills for Field Mobile and the Edge laboratory; `npm run demo:smoke` now checks Field personas and Edge laboratory telemetry.
+- **Added:** combined Field–Edge browser journey `tests/e2e/c9i-field-edge.spec.ts` with the real agent and simulator (closes C.9EF limitation 5).
+- **Changed:** Field Mobile disables "Submit for review" while an Edge diagnostic session is open and says why (the server rule is unchanged); Field Mobile accepts Experience Centre persona links in development sign-in; Energy's development deep links also accept the synthetic service manager and field supervisor (the sign-in list is unchanged); the demo's Core API process allows more development sign-ins per minute (300) so personas, journeys and the Edge laboratory can sign in.
+- **Added:** [local QA procedure](docs/qa/c9i-local-qa-procedure.md) mapped to the eight required CI jobs; [staging preparation](docs/qa/c9i-staging-preparation.md) (Field Mobile and Edge ingestion are not in the staging package yet); roadmap section for the first operational use; owner actions OA-C9I-01 to 03; `.replit` exposes Field Mobile (5177 → 8000).
+- **Migrations:** none. **Versions:** unchanged.
+
 ### C.9H planning packages (documentation only)
 
 - **Added:** draft [Field employee trial plan](docs/99-c9h-field-employee-trial.md), [Edge laboratory plan](docs/100-c9h-edge-laboratory-plan.md) and [Edge gateway procurement specification](docs/101-c9h-edge-procurement-specification.md), with the owner decisions each needs (OA-C9H-01 to 03). Nothing is approved, scheduled, purchased or contacted; no supplier is recommended; no prices, retention periods or employment terms are set.

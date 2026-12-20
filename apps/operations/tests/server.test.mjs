@@ -13,7 +13,11 @@ test('demo status reports fixed product health and versions without tenant or cr
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('cache-control'), 'no-store');
   const status = await r.json();
-  assert.deepEqual(status.apps.map((app) => app.id), ['operations', 'energy', 'driver', 'transition', 'api']);
+  assert.deepEqual(status.apps.map((app) => app.id), ['operations', 'energy', 'driver', 'transition', 'api', 'field']);
+  // C.9I: the Edge laboratory is reported as checked facts only (simulator reachable, uplink state), never addresses.
+  assert.equal(typeof status.edge.simulator, 'boolean');
+  assert.ok(status.edge.uplink === null || ['online', 'offline'].includes(status.edge.uplink));
+  assert.match(status.edge.version, /^\d+\.\d+\.\d+/);
   for (const app of status.apps) {
     assert.equal(typeof app.available, 'boolean');
     assert.match(app.version, /^\d+\.\d+\.\d+/);

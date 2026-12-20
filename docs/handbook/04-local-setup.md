@@ -26,7 +26,9 @@ npm run demo
 The command:
 - builds what is needed;
 - exports the Driver for the web on the first run (about a minute);
-- starts every app, prints the URLs, and checks each one is healthy.
+- starts every app, prints the URLs, component versions and git revision, and checks each one is healthy;
+- starts the **Edge laboratory** (C.9I): the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent;
+- prepares journey fixtures through the API (a customer-approved delegation and a visit assigned to the field technician).
 
 **Stop it with Ctrl+C.** It stops only the processes it started.
 
@@ -39,9 +41,11 @@ The command:
 | Tropos Energy | http://localhost:5174 | |
 | Tropos Transition | http://localhost:5176 | |
 | Tropos Driver (web) | http://localhost:8081 | the web export of the mobile app; best at phone width |
+| Tropos Field Mobile | http://localhost:5177 | installable web app for technicians; best at phone width |
+| Edge laboratory | loopback only | `npm run demo:edge -- offline\|online\|status`; `npm run demo:edge -- enrol <code>` for another gateway |
 | Tropos Core API | http://localhost:4000 | `/healthz`, `/readyz`, `/v1/meta` |
 
-Smoke-test the demo without leaving it running: `npm run demo:smoke`. It checks that every Experience Centre link resolves.
+Smoke-test the demo without leaving it running: `npm run demo:smoke`. It checks that every Experience Centre link resolves, every persona can sign in (including Field), and the Edge laboratory delivers telemetry. The journeys are described in [docs/102](../102-c9i-demonstration-journeys.md).
 
 **Resetting the demonstration.** The demo's database is in memory (PGlite, no `PGLITE_DIR`), and every start re-seeds the same synthetic data. To reset everything (sessions, payments, imports, cases), stop with Ctrl+C and run `npm run demo` again. The "Reset demo" button in Operations' demo mode (`?mode=demo`) resets only that screen's design samples. Demonstration identities (development sign-in) exist only when the API reports `authMode: dev`; staging and production refuse them.
 
@@ -153,6 +157,8 @@ for this workspace's current verification status and outstanding checks.
 | 8081 | 3003 | Driver (web) |
 | 5176 | 4200 | Transition |
 | 5177 | 8000 | Field Mobile |
+
+The Edge laboratory (synthetic simulator 15020, uplink relay 4010, control 4011) listens on loopback only and is never exposed. Use `npm run demo -- --no-edge` to skip it.
 
 Open the webview on port 3000, at `/start.html`. **Use a private preview only: synthetic data, not for public deployment.**
 
