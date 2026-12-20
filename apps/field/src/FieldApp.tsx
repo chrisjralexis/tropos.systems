@@ -217,6 +217,8 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const [queued, setQueued] = useState<QueuedOp[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // C.9I: an open Edge diagnostic session blocks submission (server rule); known only while online.
+  const [sessionOpen, setSessionOpen] = useState(false);
   const load = useCallback(async () => {
     const p = await store.getPackage(id);
     setPkg(p);
@@ -266,15 +268,16 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
           {['accepted', 'changes_requested'].includes(state) ? <Button variant="primary" disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'start' }, 'Visit started.') : online_action('start'))}>Start visit</Button> : null}
           {working ? <Button disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'pause' }, 'Visit paused.') : online_action('pause'))}>Pause</Button> : null}
           {state === 'paused' ? <Button variant="primary" disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'resume' }, 'Visit resumed.') : online_action('resume'))}>Resume</Button> : null}
-          {working ? <Button variant="primary" disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'submit' }, 'Visit submitted for review.') : online_action('submit'))}>Submit for review</Button> : null}
+          {working ? <Button variant="primary" disabled={busy || (!online && !pkg) || sessionOpen} onClick={() => (pkg ? queue('visit.transition', { action: 'submit' }, 'Visit submitted for review.') : online_action('submit'))}>Submit for review</Button> : null}
           {online && !['planned', 'verified', 'closed', 'cancelled'].includes(state) ? <Button variant="ghost" disabled={busy} onClick={() => void download()}>{pkg ? 'Refresh offline copy' : 'Download for offline use'}</Button> : null}
         </div>
+        {working && sessionOpen ? <Notice tone="info">End the Edge diagnostic session before submitting: the readings window must be closed before review.</Notice> : null}
         {pkg ? <p className="fd-muted">Offline copy until {fmtDate(pkg.expiresAt, { time: true })}.</p> : <p className="fd-muted">Not downloaded: you need a connection to work on this visit.</p>}
         <p className="fd-muted">Submitting sends your record for supervisor review. Verification checks the recorded activity; it is not commissioning acceptance or engineering approval.</p>
       </Card>
 
       {pkg ? <EquipmentCard pkg={pkg} client={client} online={online} /> : null}
-      <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} />
+      <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} onOpenChange={setSessionOpen} />
       {working && pkg?.visit.form ? <FormCard pkg={pkg} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
       {working ? <RecordCard pkg={pkg} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
@@ -294,7 +297,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
 type GatewayOption = { id: string; name: string; lastSeenAt: string | null; devices: { id: string; label: string; lastObservedAt: string | null }[] };
 /** C.9EF: Edge diagnostic sessions. Online only: the telemetry is on Tropos Core, sent by the installation's gateway (read-only).
  *  Starting a session sends nothing to the gateway or the equipment; it only marks the window to look at. */
-function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToast }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; working: boolean; tick: number; bump: () => void; setToast: (t: { msg: string; tone: 'ok' | 'warn' }) => void }) {
+function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToast, onOpenChange }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; working: boolean; tick: number; bump: () => void; setToast: (t: { msg: string; tone: 'ok' | 'warn' }) => void; onOpenChange: (open: boolean) => void }) {
   const [d, setD] = useState<VisitDiagnostics | null>(null);
   const [gws, setGws] = useState<GatewayOption[] | null>(null);
   const [gw, setGw] = useState('');
@@ -306,6 +309,7 @@ function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToas
   }, [client, visitId, online]);
   useEffect(() => { void load(); }, [load, tick]);
   const open = d?.sessions.find((x) => x.open) ?? null;
+  useEffect(() => { onOpenChange(!!open); }, [open, onOpenChange]);
   useEffect(() => {
     if (!online || !d?.canRun || open) return;
     client.request<{ data: GatewayOption[] }>('GET', `/v1/field/visits/${visitId}/diagnostic-gateways`).then((r) => { setGws(r.data); setGw((g) => g || r.data[0]?.id || ''); }).catch(() => setGws([]));
