@@ -143,9 +143,15 @@ Staging preparation and the owner checklist: [c9i-staging-preparation.md](c9i-st
 
 ## 9. Local commits and recovery
 
-COMMITS_TABLE
+| # | Commit | Subject |
+|---|---|---|
+| 1 | `2a4a73c` | feat: Experience Centre with Field Mobile, Edge laboratory and guided journeys A-E (C.9I) |
+| 2 | `03b9ea9` | test: combined Field-Edge browser journey; Field submit guard while a diagnostic session is open; Energy deep links for field roles (C.9I) |
+| 3 | `7511cf3` | docs: reconcile status, README and handbook with main; C.9I journeys, staging preparation, roadmap and owner actions |
+| 4 | `3d04b49` | test: status endpoint lists Field Mobile and the Edge laboratory; docs: C.9I report, local QA procedure, prepared PR description |
+| 5 | (this commit) | docs: C.9I report commit list and recovery bundle |
 
-Recovery bundle: `BUNDLE_PATH` (verify with `git bundle verify`; restore with
+Recovery bundle: `tropos-c9i-ecosystem-experience.bundle` (sent with the C.9I report; contains the `feature/c9i-ecosystem-experience` commits; it requires the base `main` commit `e4678c9`, which every clone of the repository already has) (verify with `git bundle verify`; restore with
 `git clone <bundle> tropos-c9i && cd tropos-c9i && git checkout feature/c9i-ecosystem-experience`, or into an existing
 clone with `git fetch <bundle> feature/c9i-ecosystem-experience:feature/c9i-ecosystem-experience`).
 
