@@ -152,6 +152,7 @@ for this workspace's current verification status and outstanding checks.
 | 4000 | 3002 | Core API |
 | 8081 | 3003 | Driver (web) |
 | 5176 | 4200 | Transition |
+| 5177 | 8000 | Field Mobile |
 
 Open the webview on port 3000, at `/start.html`. **Use a private preview only: synthetic data, not for public deployment.**
 

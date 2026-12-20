@@ -114,6 +114,14 @@ export function FieldApp() {
     if (auth.mode === 'oidc') { location.assign(await beginBffSignIn(kv, { redirectUri: `${location.origin}/`, returnHash: location.hash })); return; }
     try { const r = await createTroposClient({ baseUrl: API }).devLogin(email); tokenStore.set(r.token); setToken(r.token); } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
   };
+  // C.9I: Experience Centre persona links (?as=…), development sign-in only, and only for the listed synthetic accounts.
+  useEffect(() => {
+    if (auth.mode !== 'dev' || token) return;
+    const as = new URLSearchParams(location.search).get('as');
+    if (!as || !DEV_ACCOUNTS.some((a) => a.email === as)) return;
+    history.replaceState(null, '', `/${location.hash}`);
+    void signIn(as);
+  }, [auth.mode, token]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmOut, setConfirmOut] = useState<number | null>(null);
   const signOut = async (force = false) => {
     if (store && !force) {

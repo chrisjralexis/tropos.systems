@@ -1,4 +1,4 @@
-# Tropos ecosystem (npm run demo): Core API 4000, Operations 3000, Energy 5174, Transition 5176, Driver web 8081.
+# Tropos ecosystem (npm run demo): Core API 4000, Operations 3000, Energy 5174, Transition 5176, Driver web 8081, Field 5177.
 # Open the webview on port 3000 → /start.html (Tropos Experience Centre). Synthetic data only;
 # private preview only — do not deploy publicly.
 run = "npm ci && env -u DATABASE_URL -u PGLITE_DIR npm run demo"
@@ -31,6 +31,10 @@ externalPort = 4200
 [[ports]]
 localPort = 8081
 externalPort = 3003
+
+[[ports]]
+localPort = 5177
+externalPort = 8000
 
 [workflows]
 runButton = "Project"

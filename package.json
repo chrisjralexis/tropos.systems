@@ -34,6 +34,7 @@
     "demo": "node scripts/demo.mjs",
     "preflight": "node scripts/preflight.mjs",
     "demo:smoke": "node scripts/demo.mjs --smoke",
+    "demo:edge": "node scripts/demo-edge.mjs",
     "demo:preview-check": "node scripts/preview-tour.mjs",
     "db:preflight": "node scripts/upgrade-preflight.mjs",
     "docs:generate": "tsx scripts/gen-reference.ts && tsx scripts/gen-schema-docs.ts && tsx scripts/gen-api-docs.ts && tsx scripts/gen-client-map.ts",
