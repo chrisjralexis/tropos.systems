@@ -2,13 +2,13 @@
 // server failures, loss reports after a lost response, disk full, identity safety. Synthetic data only; loopback only.
 import { afterEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, readdirSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { MAX_BATCH_BYTES, MAX_BATCH_OBSERVATIONS, TelemetryBatch, verifyAck, type Observation } from '@tropos/edge-protocol';
-import { Agent } from '../src/agent';
+import { Agent, enrol } from '../src/agent';
 import { Queue } from '../src/queue';
 import { loadOrCreateIdentity, saveEnrolment } from '../src/identity';
 
@@ -53,7 +53,7 @@ async function core(script: (r: Req, n: number) => Answer | undefined = () => un
   loadOrCreateIdentity(dir);
   saveEnrolment(dir, 'egw_synthetic01', `http://127.0.0.1:${(srv.address() as AddressInfo).port}`);
   const agent = new Agent(dir);
-  cleanup.push(async () => { agent.close(); });
+  cleanup.push(async () => { try { agent.close(); } catch { /* the test closed it */ } });
   return { agent, reqs, stored, dir, telemetry: () => reqs.filter((r) => r.path.endsWith('telemetry')) };
 }
 
@@ -192,6 +192,42 @@ describe('loss reports', () => {
   });
 });
 
+describe('a damaged queue file', () => {
+  const damaged = (f: string) => readdirSync(path.dirname(f)).filter((x) => /damaged-\d{14}$/.test(x));
+  it('partly damaged: the gateway starts, saves what can be read, keeps the file, and never guesses the loss', async () => {
+    const { agent, dir, stored, reqs } = await core();
+    agent.queue.push(many(5000)); agent.close();
+    const f = path.join(dir, 'queue.db');
+    { const db = new DatabaseSync(f); db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.close(); }
+    const size = statSync(f).size, fd = openSync(f, 'r+');
+    writeSync(fd, Buffer.alloc(8192, 0xa5), 0, 8192, Math.floor(size / 2 / 4096) * 4096); closeSync(fd); // two pages in the middle
+    const again = new Agent(dir); cleanup.push(async () => { again.close(); });
+    const n = again.queue.depth();
+    expect(n).toBeGreaterThan(4000); expect(n).toBeLessThan(5000);
+    expect(damaged(f)).toHaveLength(1);
+    expect((await again.upload()).stopped).toBe('empty');
+    expect(stored.size).toBe(n);
+    expect(await again.health()).toBe(true);
+    expect(reqs.at(-1)!.json.queueDamage).toEqual({ at: expect.any(String), recovered: n });
+    expect(reqs.at(-1)!.json.dataLoss).toEqual([]); // no invented number
+    await again.health();
+    expect(reqs.at(-1)!.json.queueDamage).toBeUndefined(); // reported once it has been received
+  });
+  it('unreadable: starts empty, still reports it, and goes on working', () => {
+    const f = path.join(tmp(), 'q.db');
+    writeFileSync(f, Buffer.alloc(20_000, 0x5a));
+    const q = new Queue(f);
+    expect(q.damage()).toMatchObject({ recovered: 0 }); expect(damaged(f)).toHaveLength(1);
+    q.push(many(3)); expect(q.depth()).toBe(3); q.close();
+    const r = new Queue(f); expect(r.depth()).toBe(3); expect(r.damage()).not.toBeNull(); expect(damaged(f)).toHaveLength(1); r.close();
+  });
+  it('other errors are not mistaken for damage (nothing is set aside)', () => {
+    const d = tmp();
+    expect(() => new Queue(path.join(d, 'missing', 'q.db'))).toThrow();
+    expect(readdirSync(d)).toEqual([]);
+  });
+});
+
 describe('machine identity', () => {
   it('enrolling keeps the same key, leaves no partial file behind and is readable by the owner only', () => {
     const dir = tmp();
@@ -199,5 +235,25 @@ describe('machine identity', () => {
     expect(b.fingerprint).toBe(a.fingerprint); expect(b.gatewayId).toBe('egw_synthetic01');
     expect(readdirSync(dir)).toEqual(['identity.json']);
     expect(JSON.parse(readFileSync(path.join(dir, 'identity.json'), 'utf8')).api).toBe('http://127.0.0.1:1');
+  });
+});
+
+describe('enrolment behind a shared address', () => {
+  it('says to wait and try the same code again; the retry uses the same key and code', async () => {
+    const seen: { code: string; publicKey: string }[] = [];
+    const srv = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
+      seen.push(JSON.parse(Buffer.concat(chunks).toString()));
+      const limited = seen.length === 1;
+      res.writeHead(limited ? 429 : 201, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(limited ? { error: { code: 'rate_limited', message: 'too many requests' } } : { gatewayId: 'egw_synthetic_1' }));
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    cleanup.push(() => new Promise((r) => { srv.close(() => r()); }));
+    const api = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`, dir = tmp(), code = 'TEC-AAAA-BBBB-CCCC-DDDD';
+    await expect(enrol(dir, api, code)).rejects.toThrow(/Wait one minute.*the code has not been used/);
+    expect((await enrol(dir, api, code)).gatewayId).toBe('egw_synthetic_1');
+    expect(seen[1]!.code).toBe(code);
+    expect(seen[1]!.publicKey).toBe(seen[0]!.publicKey);
   });
 });

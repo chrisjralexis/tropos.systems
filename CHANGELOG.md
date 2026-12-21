@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field and Edge recovery
+
+- **Fixed (Edge):** a damaged local queue no longer stops a gateway. The file is set aside, the readings that can be read are saved and delivered, and the damage is reported once. The number lost is stated as unknown.
+- **Fixed (Field):** work saved on a device by a newer version of the app is left untouched and not sent until the app is updated.
+- **Changed (Edge):** when enrolment is refused because of too many attempts from one address, the agent says to wait a minute and that the code has not been used. The staging acceptance test does the same instead of failing by chance.
+- **Fixed (Operations):** on a narrow screen, the "Roles & data access" table can be scrolled with the keyboard. The every-screen sweep now applies the accessibility rules at phone width as well.
+- **Changed (tests):** every page load of the every-screen sweep fails after 60 seconds and names the requests still pending, instead of using the test's ten minutes (Firefox, B42).
+- **Versions, migrations:** unchanged.
+
 ### Field and Edge staging package (ST-01 to ST-06; not deployed)
 
 - **Added:** opt-in staging services `field` (Tropos Field Mobile) and `edge-ingress`, the only public route for gateways: four machine paths passed on unchanged, everything else 404, with body, rate, time and concurrency limits. Neither runs unless its compose profile is chosen ([docs/103](docs/103-field-edge-staging-package.md)).

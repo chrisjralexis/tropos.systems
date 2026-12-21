@@ -133,3 +133,23 @@ test('an expired sign-in and a refused file never remove evidence from the devic
   await expect.poll(() => onServer(request, id), { timeout: 15_000 }).toEqual(['SYNTHETIC evidence']);
   await expect(page.getByText('Nothing needs attention.')).toBeVisible();
 });
+
+test('work saved by a newer version of the app is left untouched until the app is updated', async ({ context, request }) => {
+  const { id, title } = await startedVisit(request, 'newer');
+  const page = await openVisit(context, title);
+  await page.getByRole('button', { name: 'Download for offline use' }).click();
+  await expect(page.getByText(/^Offline copy until/)).toBeVisible();
+  await stopServer();
+  await record(page, 'SYNTHETIC kept');
+  const setSchema = (v: number) => page.evaluate((n) => new Promise<number>((ok, fail) => { const r = indexedDB.open('tropos-field', 1); r.onerror = () => fail(r.error); r.onsuccess = () => {
+    const tx = r.result.transaction('kv', 'readwrite'), s = tx.objectStore('kv'); s.put(n, 'u:usr_field_tech:schema'); const q = s.get('u:usr_field_tech:queue'); tx.oncomplete = () => { r.result.close(); ok((q.result as unknown[]).length); }; }; }), v);
+  expect(await setSchema(99)).toBe(1);
+  await startServer();
+  await page.reload();
+  await expect(page.getByText('This device holds work from a newer version of Tropos Field')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record observation' })).toHaveCount(0);
+  expect(await onServer(request, id)).toEqual([]);
+  expect(await setSchema(1)).toBe(1); // the queue was not touched
+  await page.reload(); // stands in for the updated app
+  await expect.poll(() => onServer(request, id), { timeout: 15_000 }).toEqual(['SYNTHETIC kept']);
+});

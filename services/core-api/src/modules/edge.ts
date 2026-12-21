@@ -422,6 +422,10 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
       await q.query('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3, agent_version=$4 WHERE id=$1', [g.id, now, JSON.stringify({ ...h, receivedAt: now.toISOString() }), h.agent.version]);
       if (added.length) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail) VALUES ($1,NULL,'edge_gateway','edge.data_loss.reported','energy','edge_gateway',$2,$3,$4)`,
         [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ periods: added.length, observations: added.reduce((n, l) => n + l.observations, 0) })]);
+      // Durable and once per incident: the latest health report is overwritten by the next one, the audit log is not.
+      if (h.queueDamage) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail)
+        SELECT $1,NULL,'edge_gateway','edge.queue.damaged','energy','edge_gateway',$2,$3,$4::jsonb WHERE NOT EXISTS (SELECT 1 FROM audit_events WHERE tenant_id=$1 AND target_id=$2 AND action='edge.queue.damaged' AND detail->>'at'=$5)`,
+        [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ at: h.queueDamage.at, recovered: h.queueDamage.recovered, lost: 'unknown' }), h.queueDamage.at]);
       return added.length;
     });
     return c.json({ received: true, configRevision: g.config_revision, dataLossRecorded: recorded });

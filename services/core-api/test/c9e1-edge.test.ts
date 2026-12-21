@@ -209,6 +209,15 @@ describe('mappings and telemetry', () => {
     expect(d.json.keys[0]).toMatchObject({ fingerprint: G.fingerprint, status: 'approved' });
   });
 
+  it('a damaged queue is recorded once per incident, with the number lost stated as unknown', async () => {
+    const report = (queueDamage: unknown) => signed(G, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [], polls: [], queueDamage });
+    const d = { at: '2026-11-19T07:00:00.000Z', recovered: 12 };
+    expect((await report(d)).status).toBe(200); expect((await report(d)).status).toBe(200);
+    expect((await report({ ...d, recovered: -1 })).status).toBe(400);
+    const rows = await sys(`SELECT detail FROM audit_events WHERE action='edge.queue.damaged' AND target_id=$1`, [G.id]);
+    expect(rows.map((r: any) => r.detail)).toEqual([{ at: d.at, recovered: 12, lost: 'unknown' }]);
+  });
+
   it('a loss report repeated after a lost response is recorded once; reports without an id still work', async () => {
     const loss = { id: 'loss_synthetic_0001', from: '2026-11-19T08:00:00.000Z', to: '2026-11-19T08:10:00.000Z', observations: 40, reason: 'queue_full' };
     const report = (dataLoss: unknown[]) => signed(G, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss, polls: [] });

@@ -4,20 +4,66 @@
 // the same batch (the server returns its original acknowledgement). Rows are deleted only after that acknowledgement.
 // A batch respects both protocol limits (observations and bytes). When the disk is full, what could not be stored is
 // counted in memory and recorded as soon as writing works again.
+// A damaged file is set aside, never deleted; what can still be read is moved to a new queue, and the damage is reported.
+import { existsSync, renameSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { BATCH_ENVELOPE_BYTES, MAX_BATCH_BYTES, MAX_BATCH_OBSERVATIONS, type Observation } from '@tropos/edge-protocol';
+import { BATCH_ENVELOPE_BYTES, MAX_BATCH_BYTES, MAX_BATCH_OBSERVATIONS, Observation } from '@tropos/edge-protocol';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 export type Loss = { ref: string; from: string; to: string; observations: number; reason: 'queue_full' | 'disk_full' | 'corrupt' };
 /** SQLITE_FULL (13): the disk or the database's size limit is exhausted. */
+/** SQLITE_CORRUPT (11) or SQLITE_NOTADB (26), including their extended codes. */
+export const isDamaged = (e: unknown) => [11, 26].includes(((e as { errcode?: number })?.errcode ?? 0) & 0xff);
+export type QueueDamage = { at: string; recovered: number; file: string };
 const isDiskFull = (e: unknown) => (e as { errcode?: number })?.errcode === 13;
 export class Queue {
-  private db: DatabaseSync;
+  private db!: DatabaseSync;
   /** Losses that could not be written (disk full): kept here until a write succeeds, then recorded and
    *  reported. (A restart while the disk is still full forgets this count: it has nowhere to be stored.) */
   private unwritten: Loss[] = [];
   constructor(file: string, private cap = 100_000) {
+    try { this.open(file); } catch (e) {
+      if (!isDamaged(e)) throw e;
+      try { this.db.close(); } catch { /* it was never open */ }
+      this.recover(file);
+    }
+  }
+  /** Set the damaged file aside and start again with every reading that can still be read. */
+  private recover(file: string) {
+    const at = new Date().toISOString(), aside = `${file}.damaged-${at.replace(/[^0-9]/g, '').slice(0, 14)}`;
+    for (const ext of ['', '-wal', '-shm']) if (existsSync(file + ext)) renameSync(file + ext, aside + ext);
+    const kept: Observation[] = [], losses: { from: string; to: string; n: number; reason: Loss['reason']; ref: string | null }[] = [];
+    let sequence = 0;
+    try {
+      const old = new DatabaseSync(aside);
+      const read = <T>(f: () => T, none: T): T => { try { return f(); } catch { return none; } };
+      // Page by page from both ends of a damaged area: one unreadable page does not hide the rows after it.
+      const last = read(() => Number((old.prepare('SELECT max(id) AS n FROM obs').get() as { n: number | null }).n ?? 0), 0) || read(() => Number((old.prepare(`SELECT seq AS n FROM sqlite_sequence WHERE name='obs'`).get() as { n: number } | undefined)?.n ?? 0), 0);
+      const range = (lo: number, hi: number) => {
+        if (lo > hi) return;
+        try { for (const r of old.prepare('SELECT json FROM obs WHERE id BETWEEN ? AND ? ORDER BY id').all(lo, hi) as { json: string }[]) { const o = read(() => Observation.safeParse(JSON.parse(r.json)), null); if (o?.success) kept.push(o.data); } }
+        catch { if (lo === hi) return; const mid = Math.floor((lo + hi) / 2); range(lo, mid); range(mid + 1, hi); }
+      };
+      const first = read(() => Number((old.prepare('SELECT min(id) AS n FROM obs').get() as { n: number | null }).n ?? 1), 1);
+      if (last - first <= 2_000_000) for (let lo = first; lo <= last; lo += 1000) range(lo, Math.min(last, lo + 999));
+      losses.push(...read(() => old.prepare('SELECT from_at AS "from", to_at AS "to", n, reason, ref FROM loss WHERE reported=0').all() as typeof losses, []));
+      sequence = read(() => Number((old.prepare(`SELECT v FROM meta WHERE k='sequence'`).get() as { v: string } | undefined)?.v ?? 0), 0);
+      old.close();
+    } catch { /* nothing in the file can be read */ }
+    this.open(file);
+    // Batches keep no identity: the same readings in a new batch are recognised by Tropos Core and never counted twice.
+    if (kept.length) this.store(kept);
+    for (const l of losses) this.db.prepare('INSERT INTO loss (ref, from_at, to_at, n, reason) VALUES (?, ?, ?, ?, ?)').run(l.ref ?? randomUUID(), l.from, l.to, l.n, l.reason);
+    if (sequence) this.setMeta('sequence', String(sequence));
+    this.setMeta('damage', JSON.stringify({ at, recovered: kept.length, file: aside } satisfies QueueDamage));
+  }
+  /** Damage that has not been reported yet. How many readings were lost with it is not known, and is never guessed. */
+  damage(): QueueDamage | null { const v = this.meta('damage'); return v ? JSON.parse(v) as QueueDamage : null; }
+  damageReported() { this.db.prepare(`DELETE FROM meta WHERE k='damage'`).run(); }
+  private open(file: string) {
     this.db = new DatabaseSync(file);
+    const check = this.db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string } | undefined;
+    if (check && check.quick_check !== 'ok') throw Object.assign(new Error(`queue file damaged: ${check.quick_check}`), { errcode: 11 });
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
       CREATE TABLE IF NOT EXISTS obs (id INTEGER PRIMARY KEY AUTOINCREMENT, observed_at TEXT NOT NULL, json TEXT NOT NULL, batch_id TEXT);
       CREATE INDEX IF NOT EXISTS obs_batch ON obs (batch_id, id);

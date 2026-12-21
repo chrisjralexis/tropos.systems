@@ -2,12 +2,12 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** C.9I merged; Field and Edge staging package in review, 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
+**Last updated:** C.9I (#35) and the Field and Edge staging package (#36) merged, 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
 **Where the code is (four distinct things):**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
-2. **`main` after the tag** — `38220b6`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre with Field and Edge integrity corrections (#35). Each merged with all required checks passing on GitHub. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0082_edge_delivery_integrity.sql` (73 migrations).
-3. **Field and Edge staging package** — branch `infra/field-edge-staging`: opt-in Field Mobile and gateway ingress services, Edge monitoring (migration `0083_edge_gateway_signals.sql`), sizing and staging acceptance ([docs/103](103-field-edge-staging-package.md)). **Built and tested; not deployed anywhere.**
+2. **`main` after the tag** — `da6286d`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre and Field/Edge integrity (#35), Field and Edge staging package (#36). Each was merged with all eight checks passing on the merged commit's pull request. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0083_edge_gateway_signals.sql` (74 migrations).
+3. **`main`'s own run after #35** (`38220b6`) — seven checks passed; the cross-browser check failed on one Firefox page load that passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)). No product defect was found.
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.

@@ -125,6 +125,8 @@ export const Health = z.object({
     from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }), observations: z.number().int().positive(), reason: z.enum(['queue_full', 'disk_full', 'corrupt']) })).max(100),
   /** Observations Tropos Core refused as a request; kept on the gateway, not sent again until it restarts. */
   refusedObservations: z.number().int().nonnegative().optional(),
+  /** The gateway's local queue file was damaged and replaced. `recovered` readings were saved; how many were lost is unknown. */
+  queueDamage: z.object({ at: z.iso.datetime({ offset: true }), recovered: z.number().int().nonnegative() }).optional(),
   polls: z.array(z.object({ equipment: z.string(), ok: z.boolean(), at: z.iso.datetime({ offset: true }), error: z.string().max(200).optional() })).max(500),
 });
 export type Health = z.infer<typeof Health>;

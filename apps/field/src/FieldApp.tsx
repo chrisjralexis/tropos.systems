@@ -96,6 +96,9 @@ export function FieldApp() {
   const person = me ? { id: me.user.id, displayName: me.user.displayName } : offlineAs ? { id: offlineAs.userId, displayName: offlineAs.displayName } : null;
   const personId = person?.id ?? null;
   const store = useMemo(() => (personId ? new FieldStore(offlineKv, personId, undefined, undefined, exclusive) : null), [personId]);
+  // Work saved by a NEWER version of this app is left exactly as it is: not shown wrongly, not sent, not changed.
+  const [storeState, setStoreState] = useState<'checking' | 'ok' | 'newer'>('checking');
+  useEffect(() => { let current = true; setStoreState('checking'); store?.schema().then((r) => { if (current) setStoreState(r.ok ? 'ok' : 'newer'); }).catch(() => { if (current) setStoreState('ok'); }); return () => { current = false; }; }, [store]);
   const bearer = useCallback(async () => (auth.mode === 'oidc' ? await holder.accessToken() : token), [auth.mode, token]);
 
   /** Answers that decide nothing about the work itself: it stays queued on this device. */
@@ -129,7 +132,7 @@ export function FieldApp() {
   }), [bearer]);
   const [syncing, setSyncing] = useState(false);
   const syncNow = useCallback(async () => {
-    if (!store || syncing) return;
+    if (!store || syncing || storeState !== 'ok') return;
     if (!me) { setToast({ msg: 'Sign in to send what is waiting on this device.', tone: 'warn' }); return; }
     setSyncing(true);
     try {
@@ -145,8 +148,8 @@ export function FieldApp() {
         : attention ? { msg: `Sent. ${attention} item${attention === 1 ? ' needs' : 's need'} your attention (see Sync).`, tone: 'warn' } : { msg: r.sent ? 'All changes sent.' : 'Nothing to send.', tone: 'ok' });
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
     finally { setSyncing(false); setTick((t) => t + 1); }
-  }, [store, transport, syncing, me, client]);
-  useEffect(() => { if (online && store && me) void syncNow(); }, [online, store, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [store, transport, syncing, me, client, storeState]);
+  useEffect(() => { if (online && store && me && storeState === 'ok') void syncNow(); }, [online, store, me, storeState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (email: string) => {
     if (auth.mode === 'oidc') { location.assign(await beginBffSignIn(kv, { redirectUri: `${location.origin}/`, returnHash: location.hash })); return; }
@@ -195,7 +198,13 @@ export function FieldApp() {
           </Notice>
         ) : null}
         {toast ? <div role="status" className={`fd-toast fd-toast--${toast.tone}`}>{toast.msg} <button className="fd-x" aria-label="Dismiss" onClick={() => setToast(null)}>×</button></div> : null}
-        {store ? (route.name === 'visit'
+        {storeState === 'newer' ? (
+          <Notice tone="danger" title="This device holds work from a newer version of Tropos Field" role="alert">
+            <p>Nothing has been changed or lost. Connect to the internet and reload this page to get the current version; your work will then be shown and sent. Do not clear the browser's data.</p>
+            <Button variant="primary" onClick={() => location.reload()}>Reload</Button>
+          </Notice>
+        ) : null}
+        {store && storeState === 'ok' ? (route.name === 'visit'
           ? <VisitScreen key={route.id} id={route.id} client={client} store={store} online={online && !!me} tick={tick} bump={() => setTick((t) => t + 1)} sync={syncNow} setToast={setToast} />
           : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={syncNow} online={online && !!me} changed={() => setTick((t) => t + 1)} />
           : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
