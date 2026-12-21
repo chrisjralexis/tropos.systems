@@ -1,0 +1,93 @@
+name: Native build
+
+# Compiles Tropos Driver for Android and iOS, to prove that the generated native projects build. Unsigned (Android: the
+# template's debug key), for no store account, not uploaded and not a release. It is not a device test.
+# Not one of the eight required checks: it runs only when something that can change the native build changes, and a
+# required check that does not always run would block unrelated pull requests.
+on:
+  pull_request:
+    paths: &paths
+      - 'apps/driver/**'
+      - 'packages/shared/**'
+      - 'packages/api-client/**'
+      - 'packages/design-tokens/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/native-build.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A placeholder: the application is compiled, never run against a server.
+  EXPO_PUBLIC_TROPOS_API_URL: https://api.staging.tropos.invalid
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  android:
+    name: Android application compiles (unsigned release build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Java 17 (preinstalled on the runner)
+        run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Generate the Android project
+        working-directory: apps/driver
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Compile (release variant, one processor type)
+        working-directory: apps/driver/android
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
+      - name: The application exists, has the expected identity and only the allowed permissions
+        working-directory: apps/driver/android/app/build/outputs/apk/release
+        run: |
+          ls -l
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/aapt2" dump badging app-release.apk > badging.txt
+          grep -E "^package:|sdkVersion|^uses-permission" badging.txt
+          grep -q "^package: name='gd.reap.tropos.driver'" badging.txt
+          if grep -E "^uses-permission" badging.txt | grep -E "RECORD_AUDIO|LOCATION|SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE"; then echo "a blocked permission is in the compiled application"; exit 1; fi
+
+  ios:
+    name: iOS application compiles (simulator, unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Toolchain
+        run: xcodebuild -version && pod --version
+      - name: Generate the iOS project
+        working-directory: apps/driver
+        run: npx expo prebuild --platform ios --no-install --clean
+      - name: Install the native libraries
+        working-directory: apps/driver/ios
+        run: pod install
+      - name: Compile (release configuration, simulator, no signing)
+        working-directory: apps/driver/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace TroposDriver.xcworkspace -scheme TroposDriver -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE "error:|fatal error|BUILD FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          tail -3 "$RUNNER_TEMP/xcodebuild.log"
+      - name: The application exists and has the expected identity
+        working-directory: apps/driver/ios/build/Build/Products/Release-iphonesimulator
+        run: |
+          ls -l TroposDriver.app/main.jsbundle
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' TroposDriver.app/Info.plist)" = gd.reap.tropos.driver

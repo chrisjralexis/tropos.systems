@@ -17,6 +17,7 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Field):** a record saved just as another was being sent could stay on the device while the app said "Online"; it is now sent. Waiting work is tried again when the app is opened and every minute while it is open. A request on a weak signal ends after a time limit instead of blocking later ones.
 - **Fixed (Field):** an existing photo or a PDF can be attached from a phone (before, only the camera opened). The camera turns off when scanning ends or the visit is left.
 - **Added (Field):** what is typed and not yet saved survives the phone closing the app. A sign button, because an iPhone's decimal keypad has no minus key. PNG icons for installing on Android and iPhone; layout clear of the notch; no zoom when a field is touched.
+- **Added (CI):** the `Native build` workflow compiles the Driver for Android and iOS (unsigned, not uploaded, no store account) when something that affects it changes. The first required job now builds every workspace, including Field, the website and Core.
 - **Docs:** [mobile readiness](docs/104-mobile-readiness.md) for Driver and Field. **Versions, migrations:** unchanged.
 
 ### Field and Edge recovery
