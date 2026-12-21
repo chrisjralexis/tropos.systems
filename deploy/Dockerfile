@@ -1,4 +1,5 @@
-# Tropos production image: Core API and worker (compiled JavaScript), Operations, Energy and Transition web servers.
+# Tropos production image: Core API and worker (compiled JavaScript), Operations, Energy, Transition and
+# Field web servers, and the Edge ingress.
 # One image, one process per container (see deploy/compose.staging.yml). Built and smoke-tested in CI.
 #   docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse HEAD) -t tropos:<tag> .
 #
@@ -38,7 +39,7 @@ COPY scripts ./scripts
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -f /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
  && npm ci --ignore-scripts \
- && npm run build -w tropos-operations -w @tropos/energy -w @tropos/transition -w @tropos/core-api \
+ && npm run build -w tropos-operations -w @tropos/energy -w @tropos/transition -w @tropos/field -w @tropos/core-api \
  && mkdir -p /out/data/objects /out/node_modules \
  # Server-only production dependencies (REL-C91-02): the web servers use Node built-ins only and the API bundle inlines
  # the @tropos/* workspaces, so the runtime needs exactly the production dependency closure of @tropos/core-api, as
@@ -62,7 +63,7 @@ COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/runtime-deps.txt ./runtime-deps.txt
 COPY --from=build /app/package.json ./
 COPY --from=build /app/database/migrations ./database/migrations
-COPY --from=build /app/tools/bff.mjs ./tools/bff.mjs
+COPY --from=build /app/tools/bff.mjs /app/tools/edge-ingress.mjs ./tools/
 COPY --from=build /app/services/core-api/package.json ./services/core-api/package.json
 COPY --from=build /app/services/core-api/dist ./services/core-api/dist
 COPY --from=build /app/apps/operations/package.json /app/apps/operations/server.mjs ./apps/operations/
@@ -72,11 +73,14 @@ COPY --from=build /app/apps/energy/dist ./apps/energy/dist
 # Tropos Transition web app: served only where the transition_mrv capability is approved (off by default).
 COPY --from=build /app/apps/transition/package.json /app/apps/transition/server.mjs ./apps/transition/
 COPY --from=build /app/apps/transition/dist ./apps/transition/dist
+# Tropos Field Mobile (opt-in compose profile `field`); the Edge ingress above is the opt-in profile `edge`.
+COPY --from=build /app/apps/field/package.json /app/apps/field/server.mjs ./apps/field/
+COPY --from=build /app/apps/field/dist ./apps/field/dist
 # Local object storage (demo and rehearsal only; staging and production require S3), owned by the runtime user.
 COPY --from=build --chown=10001:10001 /out/data /data
 # Non-root: a fixed uid/gid (10001) that owns nothing in /app, so the application cannot modify its own code.
 USER 10001:10001
-EXPOSE 4000 3000 5174 5176
+EXPOSE 4000 3000 5174 5176 5177 5178
 # The distroless entrypoint is /nodejs/bin/node; it is cleared so `command: ["node", …]` (compose) works unchanged.
 ENTRYPOINT []
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

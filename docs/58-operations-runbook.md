@@ -54,6 +54,10 @@ checked against the `documents` table on restore.
 | Database pool | Pool waiting clients | > 0 for 5 min | Statement timeouts > 10 in 5 min |
 | Worker | `/v1/system/health` job heartbeat | No heartbeat 5 min | No heartbeat 15 min, or any dead job |
 | Energy connector | Connection staleness alert | Stale > 2 polling intervals | Auth failure (connection disabled) |
+| Edge gateway out of contact | `edge.offline.*` alert (once when it opens, once when it ends) | No contact for 3 polls + 2 min | Same gateway offline for a working day |
+| Edge delivery | `edge.telemetry_stale`, `edge.equipment_unreachable`, `edge.deliveries_rejected`, `edge.queue_backlog` alerts | Any | Still open after a working day |
+| Edge data loss | `edge.data_loss.*` alert | Any reported loss | — (the period is recorded; it cannot be recovered) |
+| Field sync exceptions | `/v1/system/health` → `field.sync`; Energy → Field work | Any waiting for a supervisor > 48 h | — |
 | Charger commands | `commands.timeout` job | Any `timed_out` command | > 3 in 1 h at one site |
 | Payments | Reconciliation, `payments.session_unpaid.*` | Any unmatched item > 24 h | Any session completed without captured payment |
 | Security | Security-event thresholds (failed logins, refused cross-tenant access) | Threshold alert | Repeated alerts from one source |

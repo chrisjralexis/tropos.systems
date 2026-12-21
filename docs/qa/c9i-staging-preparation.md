@@ -6,6 +6,9 @@ document compares the existing staging package ([docs/80](../80-dokploy-staging-
 `main` after C.9F.1, C.9E.1 and C.9EF, and proposes the amendments and owner decisions needed before staging. Proposed
 changes are written here as text; they are applied only in a reviewed pull request when CI capacity is available.
 
+> **Update, 21 December 2026:** the engineering part of ST-01 to ST-06 is built and tested
+> ([docs/103](../103-field-edge-staging-package.md)). Nothing is deployed. The text below is the original assessment.
+
 ## 1. What the staging package already covers
 
 | Area | Covered by | Assessment |

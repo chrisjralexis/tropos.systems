@@ -21,11 +21,17 @@ import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
 import { ApiError } from '../http/errors';
 import { siteAllowed, tenantsWith, type Principal } from '../auth/principal';
+import { contactLimitMs } from '../services/edge-monitor';
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => v as string;
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
 const ENROL_HOURS = 24;
+/** Microseconds since 1970 of an ISO instant: PostgreSQL keeps six decimals, JavaScript dates only three. */
+function epochMicros(t: string): string {
+  const f = /\.(\d+)/.exec(t)?.[1] ?? '';
+  return (BigInt(Math.floor(Date.parse(t.replace(/\.\d+/, '')) / 1000)) * 1_000_000n + BigInt(f.slice(0, 6).padEnd(6, '0')) + (Number(f[6] ?? 0) >= 5 ? 1n : 0n)).toString();
+}
 const codeHash = (code: string) => createHash('sha256').update(code.trim().toUpperCase()).digest('hex');
 /** Single-use code, shown once: TEC-XXXX-XXXX-XXXX-XXXX (Crockford-style alphabet, no I/L/O/U). */
 function newCode(): string {
@@ -58,7 +64,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     id: g.id, tenantId: g.tenant_id, energySiteId: g.energy_site_id, siteName: g.site_name ?? null, name: g.name, status: g.status, configRevision: g.config_revision,
     pollSeconds: g.poll_seconds, agentVersion: g.agent_version ?? null, hardware: g.hardware ?? null, lastSeenAt: iso(g.last_seen_at),
     // Connectivity is a fact about the gateway only; equipment communication and data freshness are reported separately.
-    connectivity: !g.last_seen_at ? 'never_connected' : now.getTime() - new Date(s(g.last_seen_at)).getTime() <= 3 * Number(g.poll_seconds) * 1000 + 120_000 ? 'online' : 'offline',
+    connectivity: !g.last_seen_at ? 'never_connected' : now.getTime() - new Date(s(g.last_seen_at)).getTime() <= contactLimitMs(Number(g.poll_seconds)) ? 'online' : 'offline',
     lastHealth: g.last_health ?? null, approvedAt: iso(g.approved_at), revokedAt: iso(g.revoked_at), revokeReason: g.revoke_reason ?? null, createdAt: iso(g.created_at),
   });
   async function issueCode(c: Context<Env>, p: Principal, g: Row) {
@@ -126,6 +132,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         FROM edge_equipment_mappings m JOIN energy_devices d ON d.id=m.device_id WHERE m.gateway_id=$1 AND m.removed_at IS NULL ORDER BY m.created_at`, [g.id])).rows,
       codes: (await q.query<Row>('SELECT id, expires_at, created_at, used_at, withdrawn_at FROM edge_enrolments WHERE gateway_id=$1 ORDER BY created_at DESC LIMIT 10', [g.id])).rows,
       loss: (await q.query<Row>('SELECT from_at, to_at, observations, reason, reported_at FROM edge_data_loss WHERE gateway_id=$1 ORDER BY reported_at DESC LIMIT 50', [g.id])).rows,
+      signals: (await q.query<Row>('SELECT signal, detail, opened_at, last_observed_at, resolved_at FROM edge_gateway_signals WHERE gateway_id=$1 ORDER BY resolved_at IS NOT NULL, opened_at DESC LIMIT 20', [g.id])).rows,
       batches: (await q.query<Row>('SELECT count(*)::int AS n, max(received_at) AS last FROM edge_batches WHERE gateway_id=$1', [g.id])).rows[0]!,
     }));
     const now = deps.now();
@@ -142,6 +149,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
           communication: poll ? { ok: poll.ok, at: poll.at, error: poll.error ?? null } : null, lastObservedAt: iso(m.last_observed_at), lastGoodAt: iso(m.last_good_at) };
       }),
       dataLoss: d.loss.map((l) => ({ from: iso(l.from_at), to: iso(l.to_at), observations: l.observations, reason: l.reason, reportedAt: iso(l.reported_at) })),
+      signals: d.signals.map((x) => ({ signal: x.signal, detail: x.detail, openedAt: iso(x.opened_at), lastObservedAt: iso(x.last_observed_at), resolvedAt: iso(x.resolved_at) })),
       batches: { count: d.batches.n, lastReceivedAt: iso(d.batches.last) },
     });
   });
@@ -345,6 +353,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
       if (prior?.content_sha256 && prior.content_sha256 !== content) throw new ApiError('unprocessable', 'batch id already used for different observations');
       if (prior) return { ...prior.ack, replayed: true } as TelemetryAck;
       const a: TelemetryAck = { batchId: b.batch.id, sequence: b.batch.sequence, accepted: 0, duplicates: 0, rejected: [], stale: 0 };
+      const valid: { i: number; o: (typeof b.observations)[number]; value: number | null; stale: boolean }[] = [];
       for (const [i, o] of b.observations.entries()) {
         const m = mapped.get(o.equipment);
         if (!m) { a.rejected.push({ index: i, reason: 'equipment not mapped to this gateway' }); continue; }
@@ -356,17 +365,35 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         const at = Date.parse(o.observedAt);
         if (at > now.getTime() + CLOCK_SKEW_MS) { a.rejected.push({ index: i, reason: 'observedAt is in the future (clock skew)' }); continue; }
         if (o.quality === 'good' && o.value == null) { a.rejected.push({ index: i, reason: 'a good observation needs a value' }); continue; }
-        const stale = now.getTime() - at > STALE_AFTER_MS;
-        const value = o.quality === 'good' || o.quality === 'uncertain' ? o.value : null;
-        const ins = await q.query(`INSERT INTO edge_observations (tenant_id, energy_site_id, gateway_id, device_id, parameter, value, unit, quality, observed_at, collected_at, received_at, stale, batch_id, profile, raw)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (device_id, parameter, observed_at) DO NOTHING RETURNING id`,
-          [g.tenant_id, g.energy_site_id, g.id, o.equipment, o.parameter, value, o.unit, o.quality, o.observedAt, o.collectedAt, now, stale, b.batch.id, o.profile, o.raw ? JSON.stringify(o.raw) : null]);
-        if (ins.rows.length) { a.accepted += 1; if (stale) a.stale += 1; continue; }
-        // The first reading recorded for an instant is kept. The same reading again is a duplicate; a different one is
-        // refused and said so, never counted as if it had been stored.
-        const kept = (await q.query<Row>('SELECT value, quality, unit FROM edge_observations WHERE device_id=$1 AND parameter=$2 AND observed_at=$3', [o.equipment, o.parameter, o.observedAt])).rows[0]!;
-        const same = kept.quality === o.quality && (kept.value == null ? value == null : value != null && Number(kept.value) === value);
-        if (same) a.duplicates += 1; else a.rejected.push({ index: i, reason: 'a different reading is already recorded for this instant' });
+        valid.push({ i, o, value: o.quality === 'good' || o.quality === 'uncertain' ? o.value : null, stale: now.getTime() - at > STALE_AFTER_MS });
+      }
+      // One statement for the whole batch: a full batch (2,000 readings) is one round trip to the database, not 2,000.
+      // ON CONFLICT keeps the first reading of an instant, also when a batch names the same instant twice.
+      const col = <T,>(f: (v: (typeof valid)[number]) => T) => valid.map(f);
+      const stored = new Set(!valid.length ? [] : (await q.query<{ n: string }>(`INSERT INTO edge_observations (tenant_id, energy_site_id, gateway_id, device_id, parameter, value, unit, quality, observed_at, collected_at, received_at, stale, batch_id, profile, raw)
+        SELECT $1, $2, $3, x.device_id, x.parameter, x.value, x.unit, x.quality, x.observed_at, x.collected_at, $4, x.stale, $5, x.profile, x.raw::jsonb
+        FROM unnest($6::text[], $7::text[], $8::numeric[], $9::text[], $10::text[], $11::timestamptz[], $12::timestamptz[], $13::boolean[], $14::text[], $15::text[]) WITH ORDINALITY
+          AS x(device_id, parameter, value, unit, quality, observed_at, collected_at, stale, profile, raw, n)
+        ORDER BY x.n ON CONFLICT (device_id, parameter, observed_at) DO NOTHING RETURNING device_id || '|' || parameter || '|' || (extract(epoch FROM observed_at) * 1000000)::bigint AS n`,
+        [g.tenant_id, g.energy_site_id, g.id, now, b.batch.id, col((v) => v.o.equipment), col((v) => v.o.parameter), col((v) => v.value), col((v) => v.o.unit), col((v) => v.o.quality),
+          col((v) => v.o.observedAt), col((v) => v.o.collectedAt), col((v) => v.stale), col((v) => v.o.profile), col((v) => (v.o.raw ? JSON.stringify(v.o.raw) : null))])).rows.map((r) => r.n));
+      // The first reading recorded for an instant is kept. The same reading again is a duplicate; a different one is
+      // refused and said so, never counted as if it had been stored.
+      const again: typeof valid = [];
+      for (const v of valid) {
+        const key = `${v.o.equipment}|${v.o.parameter}|${epochMicros(v.o.observedAt)}`;
+        if (stored.delete(key)) { a.accepted += 1; if (v.stale) a.stale += 1; } else again.push(v);
+      }
+      if (again.length) {
+        const kept = (await q.query<{ value: string | null; quality: string }>(`SELECT e.value, e.quality FROM unnest($1::text[], $2::text[], $3::timestamptz[]) WITH ORDINALITY AS x(device_id, parameter, observed_at, n)
+          JOIN edge_observations e ON e.device_id=x.device_id AND e.parameter=x.parameter AND e.observed_at=x.observed_at ORDER BY x.n`, [again.map((v) => v.o.equipment), again.map((v) => v.o.parameter), again.map((v) => v.o.observedAt)])).rows;
+        if (kept.length !== again.length) throw new Error('an observation was neither stored nor already recorded');
+        again.forEach((v, n) => {
+          const k = kept[n]!;
+          if (k.quality === v.o.quality && (k.value == null ? v.value == null : v.value != null && Number(k.value) === v.value)) a.duplicates += 1;
+          else a.rejected.push({ index: v.i, reason: 'a different reading is already recorded for this instant' });
+        });
+        a.rejected.sort((x, y) => x.index - y.index);
       }
       await q.query(`INSERT INTO edge_batches (gateway_id, batch_id, tenant_id, sequence, agent_version, config_revision, ack, received_at, content_sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [g.id, b.batch.id, g.tenant_id, b.batch.sequence, b.agent.version, b.configRevision, JSON.stringify(a), now, content]);

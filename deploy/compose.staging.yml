@@ -4,7 +4,8 @@
 # docs/80-dokploy-staging-package.md.
 #
 # C.8.4 hardening:
-#  • No service publishes a host port. Only the web servers (operations, energy, transition) join the `edge` network
+#  • No service publishes a host port. Only the web servers (operations, energy; opt-in transition, field)
+#    and the opt-in gateway ingress (edge-ingress) join the `edge` network
 #    that the reverse proxy (Traefik under Dokploy, or Caddy) also joins; the API, worker, migrations and ClamAV are
 #    on the private `backend` network only. The API is reached by browsers ONLY through a web server's same-origin
 #    proxy (BFF), which is why TRUSTED_PROXY_HOPS is 2 (reverse proxy + web server). Never route the API host directly
@@ -186,6 +187,36 @@ services:
     networks: [backend, edge]
     profiles: ["transition"]
     healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5176/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
+  field:                                    # ST-01, opt-in: docker compose --profile field up. Tropos Field Mobile (web app + BFF).
+    <<: *image
+    command: ["node", "apps/field/server.mjs"]
+    environment: { <<: *web-env, PORT: "5177" }
+    mem_limit: 384m
+    depends_on: [api-lb]
+    expose: ["5177"]
+    networks: [backend, edge]
+    profiles: ["field"]
+    healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5177/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
+  edge-ingress:                             # ST-02/03, opt-in: docker compose --profile edge up. The ONLY public route for gateways.
+    # Four machine paths of Edge protocol 1, passed on unchanged (the gateway signs them); everything else is 404. It holds
+    # no secret and no key; Tropos Core verifies every signature. It counts as the second proxy hop, like a web server.
+    <<: *image
+    command: ["node", "tools/edge-ingress.mjs"]
+    environment:
+      TROPOS_ENV: staging
+      TROPOS_API_URL: "http://api-lb:4000"
+      PORT: "5178"
+      HSTS: "${HSTS:-on}"
+      EDGE_PROXY_HOPS: "1"                  # proxies in front of this service (compose.edge-cloudflare.yml: 2)
+      EDGE_ENROL_PER_MIN: ${EDGE_ENROL_PER_MIN:-5}          # per address
+      EDGE_REQUESTS_PER_MIN: ${EDGE_REQUESTS_PER_MIN:-120}  # per address: several gateways may share one site connection
+      EDGE_MAX_IN_FLIGHT: ${EDGE_MAX_IN_FLIGHT:-64}         # × 256 KB bodies = 16 MB at most
+    mem_limit: 256m
+    depends_on: [api-lb]
+    expose: ["5178"]
+    networks: [backend, edge]
+    profiles: ["edge"]
+    healthcheck: { <<: *web-health, test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5178/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"] }
   clamav:                                   # upload malware scanning (clamd, ~1 GB signatures, ~1.5 GB RAM). Private.
     # C.9R RC-10: pinned to the upstream digest rehearsed in CI (job "Malware scanner rehearsal": ClamAV 1.5.5, Alpine 3.25.0,
     # linux/amd64; signatures load, EICAR detected, uploads fail closed while stopped, recovers after restart) and scanned

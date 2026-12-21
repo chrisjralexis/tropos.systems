@@ -4,7 +4,7 @@
 //   - failed API requests (HTTP status >= 400 or network failure);
 //   - horizontal overflow of the page (content wider than the viewport);
 //   - whether a heading is visible (the screen rendered something);
-//   - axe-core WCAG 2.0/2.1/2.2 A and AA rules, once per screen at the widest width run. Serious and critical
+//   - axe-core WCAG 2.0/2.1/2.2 A and AA rules, at the widest width run (Chromium: at every width). Serious and critical
 //     violations are findings; moderate and minor ones are kept in the report. Automated checks are not WCAG
 //     conformance on their own (docs/qa/ux-audit.md lists the manual checks).
 // The screen list is derived from the code (Operations navFor, Energy SITE_TABS, Transition sections, Driver tabs) and
@@ -48,6 +48,14 @@ function pendingRequests(page: Page) {
   const now = Date.now();
   const list = [...(inflight.get(page)?.values() ?? [])].map((x) => `${x.type} ${x.url} (${Math.round((now - x.at) / 1000)} s)`);
   return list.length ? `pending requests: ${list.join(', ')}` : 'no request pending (the browser never sent or never committed the navigation)';
+}
+
+// C.9.6.1: a navigation that is never answered fails within a minute and says so, instead of consuming the test's
+// ten-minute budget (Firefox CI, B42; first seen in Transition, then in Operations on 21 December 2026). The failure says
+// whether the page had begun to load and names every request still pending. It is not retried here.
+async function open(page: Page, url: string, what: string) {
+  await page.goto(url, { timeout: 60_000 })
+    .catch((e) => { throw new Error(`${what} did not answer the navigation within 60 s (page now at ${page.url()}): ${(e as Error).message.split('\n')[0]}; ${pendingRequests(page)}`); });
 }
 
 function watch(page: Page, app: string, screen: () => string, width: number) {
@@ -98,7 +106,8 @@ async function inspect(page: Page, app: string, screen: string, width: number) {
   });
   if (o.sw > o.w + 1) findings.push({ app, screen, width, kind: 'overflow', detail: `content ${o.sw}px wide in a ${o.w}px viewport; widest: ${o.culprit}` });
   if (!(await page.locator('h1, h2, [role="heading"]').first().isVisible().catch(() => false))) findings.push({ app, screen, width, kind: 'no-heading', detail: 'no visible heading' });
-  if (width === Math.max(...WIDTHS)) {
+  // Chromium also checks phone width: some defects exist only there (a table that scrolls only on a narrow screen).
+  if (width === Math.max(...WIDTHS) || test.info().project.name === 'chromium') {
     const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     for (const v of r.violations) {
       if (v.impact === 'serious' || v.impact === 'critical') findings.push({ app, screen, width, kind: 'axe', detail: `${v.id} (${v.impact}) ×${v.nodes.length}: ${v.nodes[0]?.target.join(' ')}`.slice(0, 220) });
@@ -118,13 +127,13 @@ for (const width of WIDTHS) {
     for (const role of ['operator', 'fleet', 'orgrole', 'ministry', 'host', 'admin', 'driver', 'energy']) {
       for (const [view] of navFor(role)) {
         cur = `${role}/${view}`;
-        await page.goto(`${OPS}/?role=${role}&view=${view}`);
+        await open(page, `${OPS}/?role=${role}&view=${view}`, `Operations (${cur})`);
         await expect(page.getByTestId('data-notice')).toContainText(/Tropos Core|Sandbox/, { timeout: 20_000 }).catch(() => {});
         await inspect(page, 'operations', cur, width);
       }
     }
     cur = 'experience-centre';
-    await page.goto(`${OPS}/start.html`);
+    await open(page, `${OPS}/start.html`, 'Experience Centre');
     await inspect(page, 'experience-centre', cur, width);
   });
 
@@ -132,7 +141,7 @@ for (const width of WIDTHS) {
     let cur = 'sign-in';
     watch(page, 'energy', () => cur, width);
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${ENERGY}/?as=energy.manager%40example.invalid`);
+    await open(page, `${ENERGY}/?as=energy.manager%40example.invalid`, 'Energy');
     await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible({ timeout: 20_000 });
     cur = 'portfolio'; await inspect(page, 'energy', cur, width);
     for (const site of ['esite_coral_resort', 'esite_harbour_cold', 'esite_reap_200kwac']) {
@@ -157,11 +166,7 @@ for (const width of WIDTHS) {
       ['transition.publisher', ['review/GD', 'methodology/GD']],
       ['transition.regional', ['regional']],
     ] as const) {
-      // C.9.6.1: a navigation that is never answered fails here within a minute and says so, instead of consuming the
-      // test's ten-minute budget (Firefox CI, run 48930901410). C.9V VG-02 (CI-C9R-01): the failure now names every
-      // request still pending, so the next occurrence shows whether the document, a script/font or a proxied API call hung.
-      await page.goto(`${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`, { timeout: 60_000 })
-        .catch((e) => { throw new Error(`Transition did not answer the navigation for ${as} within 60 s: ${(e as Error).message.split('\n')[0]}; ${pendingRequests(page)}`); });
+      await open(page, `${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`, `Transition (${as})`);
       await page.waitForTimeout(800);
       for (const s of sections) {
         cur = `${as}:${s}`;
@@ -176,7 +181,7 @@ for (const width of WIDTHS) {
     let cur = 'sign-in';
     watch(page, 'driver', () => cur, width);
     await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    await page.goto(DRIVER);
+    await open(page, DRIVER, 'Driver');
     await page.getByText('Sign in', { exact: true }).click();
     await page.getByText(/^Continue/).click();
     await expect(page.getByText('SANDBOX', { exact: true })).toBeVisible({ timeout: 20_000 });
