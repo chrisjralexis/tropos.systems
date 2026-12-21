@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { MAX_BATCH_BYTES, MAX_BATCH_OBSERVATIONS, TelemetryBatch, verifyAck, type Observation } from '@tropos/edge-protocol';
-import { Agent } from '../src/agent';
+import { Agent, enrol } from '../src/agent';
 import { Queue } from '../src/queue';
 import { loadOrCreateIdentity, saveEnrolment } from '../src/identity';
 
@@ -235,5 +235,25 @@ describe('machine identity', () => {
     expect(b.fingerprint).toBe(a.fingerprint); expect(b.gatewayId).toBe('egw_synthetic01');
     expect(readdirSync(dir)).toEqual(['identity.json']);
     expect(JSON.parse(readFileSync(path.join(dir, 'identity.json'), 'utf8')).api).toBe('http://127.0.0.1:1');
+  });
+});
+
+describe('enrolment behind a shared address', () => {
+  it('says to wait and try the same code again; the retry uses the same key and code', async () => {
+    const seen: { code: string; publicKey: string }[] = [];
+    const srv = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
+      seen.push(JSON.parse(Buffer.concat(chunks).toString()));
+      const limited = seen.length === 1;
+      res.writeHead(limited ? 429 : 201, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(limited ? { error: { code: 'rate_limited', message: 'too many requests' } } : { gatewayId: 'egw_synthetic_1' }));
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+    cleanup.push(() => new Promise((r) => { srv.close(() => r()); }));
+    const api = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`, dir = tmp(), code = 'TEC-AAAA-BBBB-CCCC-DDDD';
+    await expect(enrol(dir, api, code)).rejects.toThrow(/Wait one minute.*the code has not been used/);
+    expect((await enrol(dir, api, code)).gatewayId).toBe('egw_synthetic_1');
+    expect(seen[1]!.code).toBe(code);
+    expect(seen[1]!.publicKey).toBe(seen[0]!.publicKey);
   });
 });
