@@ -11,6 +11,10 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### CI: headroom for the PostgreSQL job
+
+- **Changed:** `api-postgres` ("API tests on PostgreSQL 16") job limit raised from 15 to 25 minutes. Measured times on 19 Dec 2026 were 10.7, 12.4 and 13.7 minutes; the earlier PGlite timeout after #29 showed the same trend. No tests, test timeouts or check names change.
+
 ### C.9H planning packages (documentation only)
 
 - **Added:** draft [Field employee trial plan](docs/99-c9h-field-employee-trial.md), [Edge laboratory plan](docs/100-c9h-edge-laboratory-plan.md) and [Edge gateway procurement specification](docs/101-c9h-edge-procurement-specification.md), with the owner decisions each needs (OA-C9H-01 to 03). Nothing is approved, scheduled, purchased or contacted; no supplier is recommended; no prices, retention periods or employment terms are set.

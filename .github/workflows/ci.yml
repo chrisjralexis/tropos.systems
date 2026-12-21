@@ -75,7 +75,10 @@ jobs:
   api-postgres:
     name: API tests on PostgreSQL 16 (RLS as non-superuser)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 -> 25 after C.9EF: measured job times on main and PRs on 19 Dec 2026 were 10.7, 12.4 and 13.7 minutes, so the
+    # old limit left ~9% headroom (the PGlite job timed out the same way after #29). A limit, not a target: a run that
+    # suddenly needs much longer is still stopped and investigated.
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
