@@ -58,7 +58,24 @@ jobs:
           "$tools/aapt2" dump badging app-release.apk > badging.txt
           grep -E "^package:|sdkVersion|^uses-permission" badging.txt
           grep -q "^package: name='gd.reap.tropos.driver'" badging.txt
-          if grep -E "^uses-permission" badging.txt | grep -E "RECORD_AUDIO|LOCATION|SYSTEM_ALERT_WINDOW|EXTERNAL_STORAGE"; then echo "a blocked permission is in the compiled application"; exit 1; fi
+          # Libraries add permissions when the application is compiled, which the generated project does not show. All of them
+          # are listed here (docs/104, D4), so a new one is a decision and not a surprise.
+          cat > allowed.txt <<'LIST'
+          android\.permission\.(CAMERA|INTERNET|POST_NOTIFICATIONS|VIBRATE)
+          android\.permission\.(ACCESS_WIFI_STATE|ACCESS_NETWORK_STATE|RECEIVE_BOOT_COMPLETED|WAKE_LOCK|USE_BIOMETRIC|USE_FINGERPRINT|READ_APP_BADGE)
+          com\.google\.android\.c2dm\.permission\.RECEIVE
+          com\.google\.android\.finsky\.permission\.BIND_GET_INSTALL_REFERRER_SERVICE
+          gd\.reap\.tropos\.driver\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          com\.sec\.android\.provider\.badge\.permission\.(READ|WRITE)
+          com\.(htc|huawei\.android|oppo)\.launcher\.permission\.(READ_SETTINGS|WRITE_SETTINGS|UPDATE_SHORTCUT|CHANGE_BADGE)
+          com\.(sonyericsson|sonymobile)\.home\.permission\.(BROADCAST_BADGE|PROVIDER_INSERT_BADGE)
+          com\.(anddoes|majeur)\.launcher\.permission\.(UPDATE_COUNT|UPDATE_BADGE)
+          me\.everything\.badger\.permission\.BADGE_COUNT_(READ|WRITE)
+          LIST
+          sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p" badging.txt | sort -u > requested.txt
+          test -s requested.txt
+          if grep -vxE -f allowed.txt requested.txt; then echo "::error::the compiled application asks for a permission that is not listed (above)"; exit 1; fi
+          echo "$(wc -l < requested.txt) permissions, all listed"
 
   ios:
     name: iOS application compiles (simulator, unsigned)

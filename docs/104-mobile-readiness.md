@@ -8,7 +8,8 @@ checked, how, and what is left. Emulation in a desktop browser is not a device t
 | Web build runs in a browser | Yes, in CI | Yes, in CI |
 | Emulated phone journeys | Yes, web build only | Yes: `field.spec.ts`, `field-offline.spec.ts`, `field-phone.spec.ts` (Chromium as Pixel 7) |
 | JavaScript bundle and native projects generated | Yes: `scripts/verify-native-config.mjs` (Android and iOS) | Not applicable |
-| Native binary compiled (APK or IPA) | **No** | Not applicable |
+| Native application compiled | **Yes, unsigned** (21 December 2026, GitHub runners, `Native build` workflow): Android release variant for arm64, 42.6 MB; iOS release configuration for the simulator, Xcode 26.6. Not signed for a store, not kept, not run | Not applicable |
+| Application for a real iPhone, or signed for a store | **No** (needs the Apple and Google accounts) | Not applicable |
 | Installed and used on a real Android phone | **No** | **No** |
 | Installed and used on a real iPhone | **No** | **No** |
 
@@ -56,14 +57,15 @@ browser versions, and each result.
 ## Driver: findings, no code changed
 
 The repository rule is to read the exact Expo 57 documentation before changing Driver code. `docs.expo.dev` is not
-reachable from the development environment, so nothing was changed. The following come from the installed packages.
+reachable from the development environment, so nothing was changed. The following come from the installed packages and the
+compiled application.
 
 | # | Finding | Proposed change once the documentation can be read |
 |---|---|---|
 | D1 | `expo-secure-store` 57.0.4 adds a Face ID permission text to the iOS project, with default wording. The application never asks for authentication when it reads a token (`apps/driver/src/data/auth.ts`), so the text claims a use that does not exist | Set the plugin option `faceIDPermission` to `false`; remove `NSFaceIDUsageDescription` from the allow-list in `scripts/verify-native-config.mjs` |
 | D2 | Tokens are stored for this device only and when unlocked, and the plugin excludes them from Android backup | None |
-| D3 | Both native projects generate without warnings, with four Android permissions | None. Generation does not prove that the project compiles |
+| D3 | Both native projects generate without warnings and compile | None |
+| D4 | The compiled Android application asks for **29** permissions. Earlier documents say four: those are the ones Tropos declares, and libraries add the rest when the application is compiled. They cover network state, start-up, wake lock and push messages, biometrics (`expo-secure-store`), the install referrer (`expo-application`) and icon badges of several phone makers (`expo-notifications`). None gives access to location, microphone, contacts or files, and none of the blocked permissions is present | Remove those the application does not use (biometrics, install referrer, icon badges) with `android.blockedPermissions`. Until then the workflow fails when a new one appears. The store privacy answers must be based on the compiled list |
 
-**Needed for the next steps:** `docs.expo.dev` in the environment's allowed hosts; for a compiled binary, an Android SDK
-(Android) or a macOS computer with Xcode (iOS); for testing, real phones. Store accounts are described in
+**Needed for the next steps:** `docs.expo.dev` in the environment's allowed hosts; for testing, real phones. Store accounts are described in
 [docs/70](70-driver-native-testing.md) and are the owner's decision.
