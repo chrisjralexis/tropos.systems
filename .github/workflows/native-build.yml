@@ -62,15 +62,9 @@ jobs:
           # are listed here (docs/104, D4), so a new one is a decision and not a surprise.
           cat > allowed.txt <<'LIST'
           android\.permission\.(CAMERA|INTERNET|POST_NOTIFICATIONS|VIBRATE)
-          android\.permission\.(ACCESS_WIFI_STATE|ACCESS_NETWORK_STATE|RECEIVE_BOOT_COMPLETED|WAKE_LOCK|USE_BIOMETRIC|USE_FINGERPRINT|READ_APP_BADGE)
+          android\.permission\.(ACCESS_WIFI_STATE|ACCESS_NETWORK_STATE|RECEIVE_BOOT_COMPLETED|WAKE_LOCK)
           com\.google\.android\.c2dm\.permission\.RECEIVE
-          com\.google\.android\.finsky\.permission\.BIND_GET_INSTALL_REFERRER_SERVICE
           gd\.reap\.tropos\.driver\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
-          com\.sec\.android\.provider\.badge\.permission\.(READ|WRITE)
-          com\.(htc|huawei\.android|oppo)\.launcher\.permission\.(READ_SETTINGS|WRITE_SETTINGS|UPDATE_SHORTCUT|CHANGE_BADGE)
-          com\.(sonyericsson|sonymobile)\.home\.permission\.(BROADCAST_BADGE|PROVIDER_INSERT_BADGE)
-          com\.(anddoes|majeur)\.launcher\.permission\.(UPDATE_COUNT|UPDATE_BADGE)
-          me\.everything\.badger\.permission\.BADGE_COUNT_(READ|WRITE)
           LIST
           sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p" badging.txt | sort -u > requested.txt
           test -s requested.txt
@@ -107,4 +101,5 @@ jobs:
         working-directory: apps/driver/ios/build/Build/Products/Release-iphonesimulator
         run: |
           ls -l TroposDriver.app/main.jsbundle
+          if /usr/libexec/PlistBuddy -c 'Print NSFaceIDUsageDescription' TroposDriver.app/Info.plist 2>/dev/null; then echo "::error::Face ID is declared but not used"; exit 1; fi
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' TroposDriver.app/Info.plist)" = gd.reap.tropos.driver
