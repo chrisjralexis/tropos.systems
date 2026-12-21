@@ -57,10 +57,11 @@ if (busy.length) {
   process.exit(3);
 }
 
-// 2 · Latest builds.
+// 2 · Latest builds: the real (production) ones. The development setting of the demo is for its servers only; a build that
+// inherits it is a different application (Field Mobile without its offline start, development React everywhere).
 const run = (label, cmdArgs, extraEnv = {}) => {
   process.stdout.write(`• ${label}… `);
-  const r = spawnSync('npm', cmdArgs, { stdio: ['ignore', 'pipe', 'pipe'], env: demoEnv(process.env, extraEnv) });
+  const r = spawnSync('npm', cmdArgs, { stdio: ['ignore', 'pipe', 'pipe'], env: demoEnv(process.env, { NODE_ENV: 'production', ...extraEnv }) });
   if (r.status !== 0) { console.log('failed'); console.error(String(r.stdout).slice(-2000), String(r.stderr).slice(-2000)); process.exit(1); }
   console.log('done');
 };
@@ -201,6 +202,10 @@ if (SMOKE && !stopping) {
     if (!t.ok) fails.push(`Field persona ${email} → ${t.status}`);
   }
   if (!fieldLinks.length) fails.push('Experience Centre has no Field persona links');
+  // Field Mobile must be able to open without a connection: its page registers the service worker only in a production build.
+  const fieldPage = await (await fetch('http://127.0.0.1:5177/')).text();
+  const fieldCode = (await Promise.all([...fieldPage.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map(async (m) => (await fetch(`http://127.0.0.1:5177${m[1]}`)).text()))).join('');
+  if (!fieldCode.includes('/sw.js') || !(await fetch('http://127.0.0.1:5177/sw.js')).ok) fails.push('Field Mobile cannot start offline (not a production build)');
   if (!journeys) fails.push(`Journey fixtures: ${journeyNote}`);
   if (EDGE) {
     if (!edgeLab) fails.push(`Edge laboratory: ${edgeNote}`);

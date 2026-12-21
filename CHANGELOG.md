@@ -11,6 +11,11 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Demonstration builds
+
+- **Fixed (demo):** `npm run demo` built the web applications in development mode, so Field Mobile could not be opened again without a connection. It now makes the same production builds as CI and the images, and `npm run demo:smoke` checks Field's offline start. Deployed builds were not affected.
+- **Changed (tests):** the Experience Centre visual reference shows the wording corrected in #35 (inspected; no layout change).
+
 ### Field on a phone
 
 - **Fixed (Field, data):** a decimal reading typed in a visit form lost its decimal point (`12.5` was stored as `125`). Numbers are now kept as typed and read once, on saving. A decimal comma is accepted; text that is not one plain number, or could be a thousands separator (`1,234`), is refused with an explanation. Forms filled in before this version should be checked where a decimal was expected.
