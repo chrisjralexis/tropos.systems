@@ -42,3 +42,24 @@ test('a failed status check shows unknown, then retries rather than inventing he
   await flush();
   assert.equal(elements.api.textContent, 'CORE API ONLINE');
 });
+
+test('C.9I: Field Mobile health and the Edge laboratory state are shown from the checked status, never assumed', async () => {
+  const elements = Object.fromEntries(['api', 'build-info', ...ids.map((id) => `health-${id}`), 'health-field', 'health-edge'].map((id) => [id, {}]));
+  const responses = [
+    { ...good, apps: [...good.apps, { id: 'field', name: 'Field Mobile', version: '0.1.0-alpha.1', available: true }], edge: { version: '0.1.0-alpha.1', simulator: true, uplink: 'offline' } },
+    { ...good, edge: { version: '0.1.0-alpha.1', simulator: false, uplink: null } },
+  ];
+  let retry;
+  vm.runInNewContext(source, {
+    location: { hostname: 'localhost', protocol: 'http:' },
+    document: { hidden: false, querySelectorAll: () => [], getElementById: (id) => elements[id] },
+    AbortSignal, setInterval: (fn) => { retry = fn; },
+    fetch: async () => ({ ok: true, json: async () => responses.shift() }),
+  });
+  await flush();
+  assert.equal(elements['health-field'].textContent, 'ONLINE');
+  assert.equal(elements['health-edge'].textContent, 'LAB · UPLINK OFFLINE');
+  await retry(); await flush();
+  assert.equal(elements['health-edge'].textContent, 'LAB NOT RUNNING');
+  assert.equal(elements['health-edge'].className, 'pill down');
+});

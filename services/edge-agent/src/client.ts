@@ -15,7 +15,7 @@ export async function signedFetch<T>(id: Identity, method: 'GET' | 'POST', p: st
   const path = url.pathname;
   let r: Response;
   try {
-    r = await fetch(url, { method, signal: AbortSignal.timeout(timeoutMs), headers: { 'content-type': 'application/json', [H.gateway]: id.gatewayId, [H.timestamp]: ts, [H.nonce]: nonce,
+    r = await fetch(url, { method, redirect: 'error', signal: AbortSignal.timeout(timeoutMs), headers: { 'content-type': 'application/json', [H.gateway]: id.gatewayId, [H.timestamp]: ts, [H.nonce]: nonce,
       [H.signature]: signBytes(id, canonicalRequest(method, path, ts, nonce, raw)) }, body: method === 'GET' ? undefined : raw });
   } catch (e) { throw new NetworkError(e instanceof Error ? e.message : String(e)); }
   const body = await r.json().catch(() => null);

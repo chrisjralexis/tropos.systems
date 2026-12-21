@@ -46,6 +46,9 @@ export const ACCOUNTS = [
   { email: 'facilities@example.invalid', label: 'Harbour Foods facilities (fictional)', note: 'Single C&I site', scope: '1 site' },
   { email: 'technician@example.invalid', label: 'REAP O&M technician', note: 'Granted one site only', scope: '1 site · limited' },
 ];
+/** C.9I: Experience Centre deep links may also open Field work in Energy as REAP's synthetic field roles. The sign-in
+ *  list above is unchanged; this only widens the development-only ?as= allow-list. */
+export const DEEP_LINK_ACCOUNTS = [...ACCOUNTS.map((a) => a.email), 'service.manager@example.invalid', 'field.supervisor@example.invalid'];
 
 const P = {
   measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device (synthetic here)' },
@@ -200,7 +203,7 @@ export function EnergyApp() {
     if (auth.mode !== 'dev') return;
     // A persona link always signs in as that persona (even if another demo account is signed in), then drops ?as=.
     const as = new URLSearchParams(location.search).get('as');
-    if (as && ACCOUNTS.some((a) => a.email === as)) { history.replaceState(null, '', '/' + location.hash); void signIn(as, true); }
+    if (as && DEEP_LINK_ACCOUNTS.includes(as)) { history.replaceState(null, '', '/' + location.hash); void signIn(as, true); }
   }, [auth.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const signOut = async () => {
     if (auth.mode === 'oidc') await holder.clear(); // revokes at Core and clears the cookie

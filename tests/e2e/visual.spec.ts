@@ -11,8 +11,10 @@ test.use({ viewport: { width: 390, height: 844 } });
 const opts = { fullPage: false, maxDiffPixelRatio: 0.01, animations: 'disabled' as const };
 
 test('visual: Experience Centre', async ({ page }) => {
+  // The page shows the commit it was built from; a fixed one keeps the baseline valid from commit to commit.
+  await page.route('**/demo/status', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), commit: '000000000000', dirty: false } }); });
   await page.goto('http://127.0.0.1:3000/start.html');
-  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('#build-info')).toContainText('000000000000');
   await expect(page).toHaveScreenshot('experience-centre-390.png', { ...opts, mask: [page.locator('.pill')] });
 });
 

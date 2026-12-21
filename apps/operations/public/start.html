@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex" />
 <link rel="icon" href="/assets/reap-mark.png" />
 <title>Tropos Experience Centre · Tropos Systems</title>
-<meta name="description" content="Tropos Systems — Intelligence. Integration. Transformation. Development and evaluation entry point for Tropos Operations, Energy, Driver and Transition." />
+<meta name="description" content="Tropos Systems — Intelligence. Integration. Transformation. Development and evaluation entry point for Tropos Energy, Operations, Driver, Transition, Field, Edge and Intelligence." />
 <style>
   :root { --teal:#174C4F; --teal-deep:#0E3336; --lime:#E3E52C; --ink:#14151A; --muted:#5F6270; --line:#E4E2DD; --bg:#F6F5F2; --card:#fff; --amber-bg:#FDF6E7; --amber:#7A4E06; --ok:#0A6E55; --ok-bg:#E6F4F0; --bad:#8E2B20; --bad-bg:#FDF1EF; }
   * { box-sizing: border-box; }
@@ -54,8 +54,8 @@
   <div class="wrap">
     <div class="top"><div class="brand">TROPOS<span>by REAP · Experience Centre</span></div><span id="api" class="pill wait"><i></i>CHECKING CORE API</span></div>
     <div class="hero">
-      <h1>One platform for EV charging, fleets and renewable energy assets.</h1>
-      <p>Open the real applications below. They share one Tropos Core API and one synthetic database, so a change made in one app shows up in the others.</p>
+      <h1>One platform for renewable energy assets, field service, EV charging and the energy transition.</h1>
+      <p>Open the real applications below: Energy, Operations, Driver, Transition, Field Mobile, and the Edge laboratory. They share one Tropos Core API and one synthetic database, so a change made in one app shows up in the others.</p>
       <p id="build-info" role="status" style="margin-top:12px;font-size:12px">Checking application versions and source commit…</p>
     </div>
   </div>
@@ -70,8 +70,16 @@
       <li><b>Acceptance checklist:</b> <code>docs/qa/c9.4-owner-acceptance-package.md</code> (C.9.4 additions) and <code>docs/qa/c9.3-owner-acceptance-checklist.md</code>.</li>
     </ul>
   </details>
-  <details class="note" id="new-in-c9r" open><summary><b>Release candidate 1.0.0-rc.1 (C.9R)</b>: owner acceptance, guided Energy pilot walk-through, what changed</summary>
-    <p><b>Status:</b> release candidate for owner acceptance. Not merged, tagged, published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
+  <details class="note" id="new-in-c9i" open><summary><b>New since release candidate 1.0.0-rc.1 (C.9I)</b>: Field Mobile, the Edge laboratory and five guided journeys</summary>
+    <p><b>Status:</b> development after the release candidate; not part of <code>v1.0.0-rc.1</code> and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
+    <ol>
+      <li><b>Field Mobile</b> runs with the demonstration (<a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a>, <a data-app="field" data-as="field.supervisor@example.invalid" data-field-as="field.supervisor@example.invalid" href="#">supervisor</a>).</li>
+      <li><b>Edge laboratory</b>: the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent start with <code>npm run demo</code>. Rehearse an outage with <code>npm run demo:edge -- offline</code> and <code>npm run demo:edge -- online</code>.</li>
+      <li><b>Journeys A–E</b> below walk through real screens in order. Each step says which persona to use.</li>
+    </ol>
+  </details>
+  <details class="note" id="new-in-c9r"><summary><b>Release candidate 1.0.0-rc.1 (C.9R)</b>: owner acceptance, guided Energy pilot walk-through, what changed</summary>
+    <p><b>Status:</b> release candidate for owner acceptance, tagged <code>v1.0.0-rc.1</code>. Not published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
     <ol>
       <li><b>Guided Energy pilot walk-through.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a> → a facility → <i>Data &amp; integrations</i> (CSV import: <i>Check file</i> first) → <i>Equipment</i> (one record per unit) → <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/maintenance" href="#">Maintenance</a> (recurrence is per physical unit; each figure states its period) → <i>Reports</i> → prepare a monthly report.</li>
       <li><b>Controlled reporting.</b> Submit as the energy manager; <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">engineering reviewer</a> opens the preview, approves and issues; <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">customer</a> opens the document, then accepts or disputes. Acceptance is an explicit decision recorded against the exact document; it does not show the document was read in full and is not an engineering approval.</li>
@@ -137,7 +145,7 @@
     </ol>
   </details>
   <section class="flows" aria-label="Testing modes" style="margin-bottom:18px">
-    <div class="flow"><b>1 · Synthetic sandbox <small>default</small></b>Operating scenarios with fictional organisations, chargers, payments, fleets and energy sites, in all four apps. Nothing is real.</div>
+    <div class="flow"><b>1 · Synthetic sandbox <small>default</small></b>Operating scenarios with fictional organisations, chargers, payments, fleets and energy sites, in every app. Nothing is real.</div>
     <div class="flow"><b>2 · Public-data intelligence <small>real published statistics</small></b>World Bank indicators for 14 Caribbean countries (dataset version 2026-11-11), with source, licence and year on every figure. <a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Open Grenada's public-data profile</a>
       <p class="not">Shown only when an approved snapshot is loaded on this machine (docs/public-data/README.md); otherwise the page says nothing is cleared. Separate from the synthetic scenarios: no public figure is Tropos activity.</p></div>
     <div class="flow"><b>3 · Authorised operational data <small>future · disabled</small></b>Live chargers, payments, vehicles and inverter data from authorised integrations. Not enabled: each needs an approved integration-test plan (docs/06-integrations.md).</div>
@@ -195,6 +203,37 @@
       </ul>
     </article>
     <article class="card">
+      <div class="head"><span class="kicker">MOBILE WEB · FIELD SERVICE</span><span id="health-field" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Field</h2>
+      <p>For the people doing the work: assigned visits, offline work packages, observations, measurements with instrument provenance, evidence, time, and supervisor review. No location tracking or scoring.</p>
+      <a class="btn" data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">Open Field Mobile</a>
+      <ul class="roles">
+        <li><a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">REAP field technician <small>Field Mobile</small></a></li>
+        <li><a data-app="field" data-as="field.supervisor@example.invalid" data-field-as="field.supervisor@example.invalid" href="#">REAP field supervisor <small>Field Mobile</small></a></li>
+        <li><a data-app="energy" data-as="service.manager@example.invalid" data-hash="#/field" href="#">REAP service manager <small>Field work in Energy · dispatch, delegations</small></a></li>
+        <li><a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">Field supervisor <small>Field work in Energy · review queue</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">MACHINE · CONNECTIVITY</span><span id="health-edge" class="pill wait" role="status">CHECKING</span></div>
+      <h2>Tropos Edge</h2>
+      <p>Read-only data acquisition from site equipment through an approved gateway: identity by key fingerprint, store-and-forward, data loss always reported. No equipment commands. The equipment here is a synthetic simulator.</p>
+      <a class="btn" data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Open Edge &amp; connectivity</a>
+      <ul class="roles">
+        <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Energy manager <small>gateways, approval, mappings</small></a></li>
+        <li><a data-app="energy" data-as="facilities@example.invalid" data-hash="#/edge" href="#">Harbour Foods (client) <small>read-only view</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
+      <div class="head"><span class="kicker">ASSISTANCE · GOVERNED</span></div>
+      <h2>Tropos Intelligence</h2>
+      <p>Evidence-cited assistance inside the products, through one governed AI gateway with budgets. In this sandbox the model is the free in-process mock; no external AI is called.</p>
+      <ul class="roles">
+        <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/performance" href="#">Energy Copilot <small>Harbour Foods · performance</small></a></li>
+        <li><a href="/?role=admin&amp;view=health">AI controls and budgets <small>platform admin · system health</small></a></li>
+      </ul>
+    </article>
+    <article class="card">
       <div class="head"><span class="kicker">WEB · PLATFORM</span></div>
       <h2>Platform administration</h2>
       <p>Organisations, subscriptions, integrations and their verification level, territories, approvals and incidents.</p>
@@ -208,6 +247,51 @@
       </ul>
     </article>
   </section>
+
+  <h3 id="journeys">C.9I GUIDED JOURNEYS</h3>
+  <p class="lede">Five end-to-end journeys through the real applications. Every record is synthetic. Steps marked <i>person</i> are decisions the software records but does not make.</p>
+  <div class="flows">
+    <div class="flow" id="journey-a"><b>A · Renewable energy asset management</b><ol>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a>: the <i>Needs engineering attention</i> queue.</li>
+      <li>Open <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/overview" href="#">Harbour Foods</a>: “Is it generating now?” comes from the latest reading and its age.</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/performance" href="#">Performance</a> and <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/equipment" href="#">Equipment</a>: generation against expectation, per unit.</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/maintenance" href="#">Maintenance</a>: raise or open a work order for the issue.</li>
+      <li><a data-app="energy" data-as="service.manager@example.invalid" data-hash="#/field" href="#">Service manager → Field work → Dispatch</a>: create a visit under the work order and assign the technician (needs the customer's approved delegation; see Service delegations).</li>
+      <li>After Journey B: <a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">review queue</a> shows the completed record.</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Reports</a>: prepare a maintenance report (or, after Journey C, an Edge diagnostic summary); a <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">different person</a> approves and issues.</li>
+    </ol><p class="not">A completed visit is not commissioning acceptance; an issued report carries no signature or professional certification.</p></div>
+    <div class="flow" id="journey-b"><b>B · REAP employee service visit (Field Mobile)</b><ol>
+      <li><a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">Technician signs in to Field</a> and opens the assigned visit; <i>Accept</i>.</li>
+      <li><i>Download for offline use</i>: the work package lists the installation, equipment with label references, the form and instruments, and when it expires.</li>
+      <li>Identify the equipment: <i>Equipment</i> → enter or scan its label reference.</li>
+      <li><i>Start visit</i>; record an observation, a measurement (choose an instrument: its calibration state is shown), and attach a photograph (any synthetic image).</li>
+      <li>Record time (no rates or pay anywhere).</li>
+      <li>Go offline (browser developer tools → Network → Offline), record another observation: it shows <i>waiting to send</i>. Go back online and <i>Sync</i>: it is applied once.</li>
+      <li><i>Submit for review</i>. As the <a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">supervisor</a>, verify or request changes (never your own visit).</li>
+      <li><b>Conflict:</b> while the technician is offline with a queued change, the service manager <i>unassigns</i> the visit (or the customer revokes the delegation in Service delegations). On reconnecting, the change is <i>quarantined</i> or a <i>conflict</i>, shown under Sync and in <a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">Sync exceptions</a>; it is never applied silently.</li>
+    </ol><p class="not">Verification is a supervisor's check of the recorded activity, not engineering approval. No continuous location, rankings or payroll exist.</p></div>
+    <div class="flow" id="journey-c"><b>C · Edge-assisted diagnostics</b><ol>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Energy manager → Edge &amp; connectivity</a>: the laboratory gateway is already enrolled, approved and mapped to the simulator; gateway connectivity, equipment communication and telemetry freshness are shown as separate facts.</li>
+      <li>Register another: <i>Create gateway</i> (the code is shown once), then in a terminal <code>npm run demo:edge -- enrol &lt;code&gt;</code>; compare the printed fingerprint and <i>Approve</i>; add a mapping to <code>127.0.0.1:15020</code>.</li>
+      <li>Outage: <code>npm run demo:edge -- offline</code>, wait a minute, then <code>npm run demo:edge -- online</code>. The agent buffered locally; everything arrives once, none doubled. Revocation: <i>Revoke</i> a gateway and its agent is refused (it keeps its data).</li>
+      <li>Diagnostics in a visit: the <a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a> opens a visit in progress at Harbour Foods (under a delegation that covers diagnostic sessions) → <i>Edge diagnostics</i> → choose the gateway → <i>Start</i>.</li>
+      <li>Wait for a few readings, <i>Mark intervention now</i> with a note, wait for more, then <i>End session</i>. Submitting is refused while a session is open.</li>
+      <li>The <a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">supervisor</a> sees the before → after comparison in the review queue and verifies.</li>
+      <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">Reports</a> → <i>Edge diagnostic summary</i> from the verified visit → submit; a <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">different person</a> approves and issues.</li>
+    </ol><p class="not">The comparison is descriptive: no limits, no diagnosis, no normalisation for irradiance or load. It is not proof of savings or improvement, and not commissioning. The simulator describes no real product.</p></div>
+    <div class="flow" id="journey-d"><b>D · Electric mobility</b><ol>
+      <li><a data-app="driver" data-as="driver.demo@example.invalid" href="#">Demo driver</a>: find a charger, start a simulated session, pay from the wallet, see the receipt.</li>
+      <li><a href="/?role=operator&amp;view=op-overview">Charge operator → Overview</a>: the session, tariff and revenue (labelled SIMULATED), refunds and reconciliation.</li>
+      <li><a href="/?role=fleet">Fleet manager</a>: vehicles, the advisory charging schedule (nothing is sent to a charger), fleet charging.</li>
+      <li><a data-app="driver" data-as="fleet.driver@example.invalid" href="#">Fleet driver</a>: the assigned vehicle; <a data-app="driver" data-as="driver.demo@example.invalid" href="#">driver analytics</a> by period.</li>
+    </ol><p class="not">Chargers, payments and tariffs are simulated; no payment provider or charger is connected.</p></div>
+    <div class="flow" id="journey-e"><b>E · Institutional energy transition</b><ol>
+      <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Public statistics</a>: real published World Bank figures, each with source, licence and year (when an approved snapshot is loaded).</li>
+      <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" href="#">Utility data officer</a>: submit a dataset.</li>
+      <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" href="#">Regulator analyst</a>: review; <a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" href="#">ministry director</a>: approve and publish; indicators show their verification state.</li>
+      <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" href="#">Regional analyst</a>: comparison across territories, with disclosure controls.</li>
+    </ol><p class="not">Institutional records are fictional demonstration data; only the Public data section shows official statistics.</p></div>
+  </div>
 
   <h3>ENERGY TRANSITION JOURNEYS</h3>
   <p class="lede">Tropos Transition for governments, utilities, regulators and regional institutions. <strong>All data is synthetic</strong>: Grenada figures are invented, and Islands A and B are fictional. Nothing implies official or government-supplied data.</p>

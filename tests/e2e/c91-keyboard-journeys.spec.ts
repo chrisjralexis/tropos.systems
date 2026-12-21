@@ -24,6 +24,8 @@ const focusOnBody = (page: Page) => page.evaluate(() => document.activeElement =
 test('keyboard journey: Energy: open a site from the portfolio and return, using Tab and Enter only', async ({ page }) => {
   await page.goto('http://127.0.0.1:5174/?as=energy.manager%40example.invalid');
   await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible({ timeout: 20_000 });
+  // The heading is shown while the table is still loading; there is no row to Tab to until it has.
+  await expect(page.locator('table tbody').first().locator('a, button').first()).toBeVisible({ timeout: 20_000 });
   const site = await tabTo(page, /\S/, { within: 'table tbody' });
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(site, { timeout: 15_000 });
@@ -46,7 +48,9 @@ test('keyboard journey: Operations: switch screens from the navigation with Tab 
 
 test('keyboard journey: Transition: reach and follow a register link without a mouse', async ({ page }) => {
   await page.goto('http://127.0.0.1:5176/?as=transition.viewer%40example.invalid');
-  await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 });
+  // Signed in (the sign-in screen has a heading of its own, so a heading alone does not show that).
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Tropos Transition' })).toBeVisible();
   await tabTo(page, /register/i);
   await page.keyboard.press('Enter');
   await expect(page.locator('.table-scroll').first()).toBeVisible({ timeout: 15_000 });

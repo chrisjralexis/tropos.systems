@@ -11,6 +11,30 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### C.9I — Ecosystem integration, Experience Centre and local assurance (pull request #35)
+
+- **Added:** `npm run demo` now starts **Field Mobile** (:5177) and an **Edge laboratory**: the synthetic Modbus simulator, a demonstration gateway enrolled with its own key and approved by fingerprint, its read-only agent, and a local uplink relay switched with `npm run demo:edge -- offline|online` (`scripts/demo-edge.mjs`). `npm run demo:edge -- enrol <code>` enrols an additional synthetic gateway. The launcher checks the Edge ports, prints every component version and the git revision, prepares journey fixtures through the API (`scripts/demo-journeys.mjs`), and stops only what it started.
+- **Added:** Experience Centre cards for Field, Edge and Intelligence; five guided journeys (A–E; [docs/102](docs/102-c9i-demonstration-journeys.md)); status pills for Field Mobile and the Edge laboratory; `npm run demo:smoke` now checks Field personas and Edge laboratory telemetry.
+- **Added:** combined Field–Edge browser journey `tests/e2e/c9i-field-edge.spec.ts` with the real agent and simulator (closes C.9EF limitation 5).
+- **Changed:** Field Mobile disables "Submit for review" while an Edge diagnostic session is open and says why (the server rule is unchanged); Field Mobile accepts Experience Centre persona links in development sign-in; Energy's development deep links also accept the synthetic service manager and field supervisor (the sign-in list is unchanged); the demo's Core API process allows more development sign-ins per minute (300) so personas, journeys and the Edge laboratory can sign in.
+- **Added:** [local QA procedure](docs/qa/c9i-local-qa-procedure.md) mapped to the eight required CI jobs; [staging preparation](docs/qa/c9i-staging-preparation.md) (Field Mobile and Edge ingestion are not in the staging package yet); roadmap section for the first operational use; owner actions OA-C9I-01 to 03; `.replit` exposes Field Mobile (5177 → 8000).
+- **Migrations:** none in the first part. **Versions:** unchanged.
+
+### C.9I closure: Field and Edge integrity, dependency advisory (pull request #35)
+
+- **Fixed (Field):** work recorded during a sync, or in a second tab, can no longer be overwritten; an expired sign-in or a refused upload no longer removes evidence from the device; rejected records stay until the person removes them; only a complete server answer settles work; requests are split by size.
+- **Added (Field):** a downloaded visit opens after a restart without a connection, for the last person who signed in on the device, for at most 72 hours. Signing out ends it.
+- **Fixed (Edge):** batches respect the byte limit as well as the count; data is deleted only after an acknowledgement that accounts for every observation; server errors, refusals and a full disk no longer stop the agent.
+- **Fixed (Core):** Edge telemetry and health accept the documented 256 KB; repeated loss reports are recorded once; a reused batch id with other content is refused; a different reading for a recorded instant is refused instead of counted as a duplicate; an offline visit action and its record are one transaction.
+- **Fixed (Transition):** the signed-in application has a top-level heading.
+- **Security:** `plist` 5.0.1 through a scoped npm override (GHSA-rwwr-mcmf-whxp). It is used only by Expo's iOS project generation, which the native configuration check now covers.
+- **Migration:** `0082_edge_delivery_integrity.sql` (additive). **Versions:** unchanged.
+- **Governance:** [owner's standing development mandate](docs/qa/owner-standing-development-mandate.md); [assurance reconciliation](docs/qa/c9i-assurance-reconciliation.md).
+
+### CI: malware scanner readiness (#34)
+
+- **Fixed:** the scanner rehearsal waits until clamd reports recent *loaded* signatures and requests a bounded reload when they are stale (`scripts/clamd-wait.mjs`). The under-7-day gate is unchanged.
+
 ### CI: headroom for the PostgreSQL job
 
 - **Changed:** `api-postgres` ("API tests on PostgreSQL 16") job limit raised from 15 to 25 minutes. Measured times on 19 Dec 2026 were 10.7, 12.4 and 13.7 minutes; the earlier PGlite timeout after #29 showed the same trend. No tests, test timeouts or check names change.

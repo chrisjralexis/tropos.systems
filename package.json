@@ -3,7 +3,7 @@
   "version": "1.0.0-rc.1",
   "license": "UNLICENSED",
   "private": true,
-  "description": "Tropos ecosystem monorepo \u2014 Driver (Expo), Operations (web), Energy (web), Core API and shared packages. REAP Ltd.",
+  "description": "Tropos ecosystem monorepo — Driver (Expo), Operations (web), Energy (web), Core API and shared packages. REAP Ltd.",
   "workspaces": [
     "apps/*",
     "packages/*",
@@ -34,6 +34,7 @@
     "demo": "node scripts/demo.mjs",
     "preflight": "node scripts/preflight.mjs",
     "demo:smoke": "node scripts/demo.mjs --smoke",
+    "demo:edge": "node scripts/demo-edge.mjs",
     "demo:preview-check": "node scripts/preview-tour.mjs",
     "db:preflight": "node scripts/upgrade-preflight.mjs",
     "docs:generate": "tsx scripts/gen-reference.ts && tsx scripts/gen-schema-docs.ts && tsx scripts/gen-api-docs.ts && tsx scripts/gen-client-map.ts",
@@ -50,5 +51,10 @@
     "htmlparser2": "^12.0.0",
     "typescript": "~6.0.3",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "simple-plist": {
+      "plist": "5.0.1"
+    }
   }
 }

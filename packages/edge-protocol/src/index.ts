@@ -8,7 +8,10 @@ export const EDGE_PROTOCOL = 1;
 export const SUPPORTED_PROTOCOLS = [1, 1] as const; // inclusive range
 export const MIN_AGENT_VERSION = '0.1.0';
 export const MAX_BATCH_OBSERVATIONS = 2000;
+/** Limit of a whole signed request body, in UTF-8 bytes. A batch must respect BOTH this and MAX_BATCH_OBSERVATIONS. */
 export const MAX_BATCH_BYTES = 256 * 1024;
+/** Room kept for the message around the observations (protocol, agent, batch identity). */
+export const BATCH_ENVELOPE_BYTES = 2 * 1024;
 export const CLOCK_SKEW_MS = 10 * 60_000;
 /** Older than this, an observation is accepted but flagged stale (it was buffered through an outage). */
 export const STALE_AFTER_MS = 6 * 3_600_000;
@@ -87,7 +90,26 @@ export const TelemetryBatch = z.object({
   observations: z.array(Observation).max(MAX_BATCH_OBSERVATIONS),
 });
 export type TelemetryBatch = z.infer<typeof TelemetryBatch>;
-export type TelemetryAck = { batchId: string; sequence: number; accepted: number; duplicates: number; rejected: { index: number; reason: string }[]; stale: number; replayed?: boolean };
+const count = z.number().int().nonnegative();
+export const TelemetryAck = z.object({
+  batchId: z.string(), sequence: count, accepted: count, duplicates: count,
+  rejected: z.array(z.object({ index: count, reason: z.string() })), stale: count, replayed: z.boolean().optional(),
+});
+export type TelemetryAck = z.infer<typeof TelemetryAck>;
+/**
+ * The gateway deletes its only copy of a batch on the strength of an acknowledgement, so the acknowledgement must
+ * account for that batch exactly: same id and sequence, and every observation accepted, duplicate or rejected (once).
+ * Anything else (an intermediary's 200, a truncated body, another batch) is not an acknowledgement; the data is kept.
+ */
+export function verifyAck(body: unknown, sent: { id: string; sequence: number; count: number }): { ok: true; ack: TelemetryAck } | { ok: false; reason: string } {
+  const p = TelemetryAck.safeParse(body);
+  if (!p.success) return { ok: false, reason: 'not a telemetry acknowledgement' };
+  const a = p.data;
+  if (a.batchId !== sent.id || a.sequence !== sent.sequence) return { ok: false, reason: 'acknowledgement names another batch' };
+  if (new Set(a.rejected.map((r) => r.index)).size !== a.rejected.length || a.rejected.some((r) => r.index >= sent.count)) return { ok: false, reason: 'acknowledgement rejects observations that were not sent' };
+  if (a.accepted + a.duplicates + a.rejected.length !== sent.count || a.stale > a.accepted) return { ok: false, reason: 'acknowledgement does not account for every observation' };
+  return { ok: true, ack: a };
+}
 
 export const Health = z.object({
   protocol: z.number().int(),
@@ -97,7 +119,12 @@ export const Health = z.object({
   oldestUnacknowledgedAt: z.iso.datetime({ offset: true }).nullable(),
   diskFreeBytes: z.number().int().nonnegative().nullable(),
   /** Observations evicted because local storage was full (counted, never silent), since the last report. */
-  dataLoss: z.array(z.object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }), observations: z.number().int().positive(), reason: z.enum(['queue_full', 'disk_full', 'corrupt']) })).max(100),
+  dataLoss: z.array(z.object({
+    /** Stable id of this loss record on the gateway: a report repeated after a lost response is recorded once. */
+    id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+    from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }), observations: z.number().int().positive(), reason: z.enum(['queue_full', 'disk_full', 'corrupt']) })).max(100),
+  /** Observations Tropos Core refused as a request; kept on the gateway, not sent again until it restarts. */
+  refusedObservations: z.number().int().nonnegative().optional(),
   polls: z.array(z.object({ equipment: z.string(), ok: z.boolean(), at: z.iso.datetime({ offset: true }), error: z.string().max(200).optional() })).max(500),
 });
 export type Health = z.infer<typeof Health>;

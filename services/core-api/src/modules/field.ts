@@ -105,7 +105,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
   }
 
   // ── Transition (REST and sync share it) ──
-  async function transition(c: Context<Env>, p: Principal, v: Row, action: VisitAction, opts: { note?: string; assigneeUserId?: string; clientOpId?: string; ctx?: DbContext }): Promise<{ state: string; version: number }> {
+  async function transition(c: Context<Env>, p: Principal, v: Row, action: VisitAction, opts: { note?: string; assigneeUserId?: string; clientOpId?: string; ctx?: DbContext; /** Runs in the same transaction, so the change and its record cannot be separated. */ record?: (q: Queryable, version: number) => Promise<void> }): Promise<{ state: string; version: number }> {
     const rule = VISIT_ACTIONS[action];
     const by = rule.by;
     if (action === 'cancel') {
@@ -155,6 +155,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       for (const t of new Set([s(v.tenant_id), ...(v.provider_tenant_id ? [s(v.provider_tenant_id)] : [])])) {
         await audit(q, c, { tenantId: t, action: `field.visit.${action}`, category: 'energy', targetType: 'service_visit', targetId: s(v.id), detail: { from: v.state, to, offline: !!opts.clientOpId } });
       }
+      await opts.record?.(q, u.rows[0]!.version);
     });
     return { state: to, version: Number(v.version) + 1 };
   }
@@ -324,7 +325,15 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       result === 'conflict' || result === 'quarantined' ? JSON.stringify({ baseVersion: op.baseVersion ?? null, payload: op.payload }) : null, op.createdAt ?? null, deps.now()]);
   }
 
+  /** The same operation can arrive twice at once (two browser tabs, or a retry while the first request still runs). The
+   *  operation id is unique, so one of them is stored; the other then finds it and returns the original result. */
   async function processOp(c: Context<Env>, p: Principal, op: z.infer<typeof Op>): Promise<OpResult> {
+    try { return await applyOp(c, p, op); } catch (e) {
+      if ((e as { code?: string }).code !== '23505' && !/duplicate key/.test(String((e as Error)?.message))) throw e;
+      return applyOp(c, p, op);
+    }
+  }
+  async function applyOp(c: Context<Env>, p: Principal, op: z.infer<typeof Op>): Promise<OpResult> {
     const prior = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM field_sync_operations WHERE op_id=$1', [op.opId]))).rows[0];
     if (prior) {
       if (prior.user_id !== p.userId) return { opId: op.opId, result: 'rejected', reason: 'operation id already used' };
@@ -359,8 +368,8 @@ export function registerField(app: Hono<Env>, deps: Deps) {
         if (!t.success) throw new Reject('invalid transition payload');
         if (op.baseVersion == null || op.baseVersion !== Number(v.version)) throw new Reject(`the visit is now version ${v.version} (${v.state}); it changed while offline`, true);
         let r: { state: string; version: number };
-        try { r = await transition(c, p, v, t.data.action, { note: t.data.note, clientOpId: op.opId, ctx }); } catch (e) { if (e instanceof ApiError) throw new Reject(e.message); throw e; }
-        await deps.db.tx(ctx, (q) => record(q, sender, p, op, 'applied', { entityId: s(v.id), version: r.version }));
+        try { r = await transition(c, p, v, t.data.action, { note: t.data.note, clientOpId: op.opId, ctx,
+          record: (q, version) => record(q, sender, p, op, 'applied', { entityId: s(v.id), version }) }); } catch (e) { if (e instanceof ApiError) throw new Reject(e.message); throw e; }
         return { opId: op.opId, result: 'applied', entityId: s(v.id), version: r.version };
       }
       if (op.kind === 'time.record') {

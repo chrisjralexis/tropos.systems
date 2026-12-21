@@ -1,6 +1,6 @@
 # Tropos — Caribbean energy & mobility platform (REAP Ltd.)
 
-Monorepo for the Tropos ecosystem, **release candidate 1.0.0-rc.1** (branch `release/1.0`, not yet merged or deployed). Five products share a backend, an identity model and a data standard:
+Monorepo for the Tropos ecosystem. **Release candidate `v1.0.0-rc.1`** is tagged at `2392b27` on `main`; `main` has since gained Tropos Field, Tropos Edge and their integration (PRs #27–#32). Nothing is deployed. The products share one backend, identity model and data standard:
 
 | Product | What it is |
 |---|---|
@@ -8,6 +8,8 @@ Monorepo for the Tropos ecosystem, **release candidate 1.0.0-rc.1** (branch `rel
 | **Operations** | Charging network, fleet, organisations, ministry and platform administration |
 | **Energy** | Solar and storage asset management |
 | **Transition** | Energy-transition MRV for governments and regional institutions |
+| **Field** | Mobile web app for the people doing service work: visits, offline capture, evidence, supervisor review (alpha) |
+| **Edge** | Read-only data acquisition from site equipment through approved gateways; agent and protocol (laboratory alpha, synthetic simulator only) |
 | **Tropos Core** | The shared backend, including Tropos Intelligence (an AI gateway with hard budgets, **off** by default) |
 
 > **Status: development sandbox.** Three kinds of data, never mixed:
@@ -25,11 +27,14 @@ Monorepo for the Tropos ecosystem, **release candidate 1.0.0-rc.1** (branch `rel
 | `apps/operations` | Tropos Operations — operators, fleets, organisations, ministry, site owners, platform admins | `npm run dev:operations` (5175 dev; 3000 production server) |
 | `apps/energy` | Tropos Energy — solar and storage asset management | `npm run dev:energy` (5174) |
 | `apps/transition` | Tropos Transition — energy-transition MRV for governments | `npm run dev:transition` (5176) |
+| `apps/field` | Tropos Field Mobile — installable web app for technicians and supervisors | `npm run build -w @tropos/field && npm run start -w @tropos/field` (5177) |
+| `services/edge-agent` | Tropos Edge agent and synthetic Modbus simulator (read-only) | `npx tsx services/edge-agent/src/cli.ts simulate` |
+| `packages/edge-protocol` | Edge telemetry protocol 1, request signing, descriptive diagnostics | — |
 | `packages/shared` | Domain model and rules: units, money, RBAC, capabilities, energy KPIs, Transition indicators, fixtures | — |
 | `packages/api-client` | Typed client and sign-in helpers used by every app | — |
 | `packages/design-tokens` | Brand tokens shared by mobile and web | — |
 | `apps/website` | Corporate website: static, built not for publication by default | `npm run build -w @tropos/website` |
-| `database/migrations` | PostgreSQL schema with row-level security (0001–0052) | `npm run db:migrate` |
+| `database/migrations` | PostgreSQL schema with row-level security (73 migrations, head `0082_edge_delivery_integrity.sql`) | `npm run db:migrate` |
 | `docs/` | [Handbook](docs/handbook/README.md), ADRs, OpenAPI, runbooks, historical phase reports | [docs/README.md](docs/README.md) |
 
 ## Quick start
@@ -37,7 +42,8 @@ Monorepo for the Tropos ecosystem, **release candidate 1.0.0-rc.1** (branch `rel
 ```sh
 nvm use 22            # Node 22+
 npm install
-npm run demo          # everything; open http://localhost:3000/start.html (Tropos Experience Centre); Ctrl+C stops it
+npm run demo          # everything incl. Field Mobile and the Edge laboratory; open http://localhost:3000/start.html; Ctrl+C stops it
+npm run demo:edge -- offline|online   # rehearse an Edge connectivity outage while the demo runs
 npm run dev           # Core API :4000 · Energy :5174 · Transition :5176 · Operations :3000 (no Driver)
 ```
 
@@ -54,14 +60,14 @@ npm run test:e2e      # Playwright: Driver, Energy, Operations, Transition, acce
 npm run docs:generate # regenerate docs/57 and the handbook's reference pages after schema, API or client changes
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of the above, plus:
+CI (`.github/workflows/ci.yml`) runs all of the above (eight required jobs: `release/required-checks.json`), plus:
 - the API suite on PostgreSQL 16 as a non-superuser, so row-level security is genuinely enforced;
 - backup and restore drills;
 - a container smoke test.
 
 ## Ground rules
 
-1. The release candidate is `release/1.0` (draft PR #26 → `main`); `main` is not yet updated. Changes go through reviewed PRs; the merge and release sequence is in [docs/79 §12](docs/79-release-manifest-and-consolidation.md#12-exact-merge-and-release-sequence-c92-supersedes-10). Current state: [docs/00-current-status.md](docs/00-current-status.md).
+1. `main` is protected: changes go through pull requests with the required checks. `v1.0.0-rc.1` is an immutable tag at `2392b27`; later work on `main` is not part of it. Local CI-equivalent procedure when GitHub Actions is unavailable: [docs/qa/c9i-local-qa-procedure.md](docs/qa/c9i-local-qa-procedure.md). Current state: [docs/00-current-status.md](docs/00-current-status.md).
 2. Never commit secrets, `.env`, real customer, driver or energy data, or the confidential business case.
 3. Never display a reading without its source and freshness; unknown is "—".
 4. No real charger, inverter, battery, vehicle or payment connection without a written, authorised integration-test plan ([docs/06](docs/06-integrations.md)).

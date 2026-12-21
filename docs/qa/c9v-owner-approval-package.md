@@ -4,6 +4,10 @@
 `chrisjralexis` is on **GitHub Pro**. This replaces the earlier GitHub Free analysis. No further subscription upgrade or
 organisation migration is recommended at this stage.
 
+**Update, 21 Dec 2026.** The owner made the repository **public** again and granted a
+[standing development mandate](owner-standing-development-mandate.md) for routine work and merges. Rows about visibility
+and Actions minutes below describe 18 December. S10 is still open (OA-C9I-04).
+
 Approving a row does not approve the next row. Credentials never go in issues, PR descriptions or these documents.
 
 ## 1. Decisions taken (not asked again)

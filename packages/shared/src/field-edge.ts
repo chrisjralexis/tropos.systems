@@ -80,7 +80,10 @@ export const FIELD_SYNC_PROTOCOL = 1;
 export const FIELD_OFFLINE_SCHEMA = 1;
 export const FIELD_SYNC_KINDS = ['observation.create', 'measurement.create', 'form.save', 'visit.transition', 'time.record'] as const;
 export type FieldSyncKind = (typeof FIELD_SYNC_KINDS)[number];
-export type FieldSyncResult = 'applied' | 'duplicate' | 'conflict' | 'rejected' | 'quarantined';
+export const FIELD_SYNC_RESULTS = ['applied', 'duplicate', 'conflict', 'rejected', 'quarantined'] as const;
+export type FieldSyncResult = (typeof FIELD_SYNC_RESULTS)[number];
+/** Operations in one sync request, in bytes: below the 64 KB limit of JSON requests at the API and the web servers. */
+export const FIELD_SYNC_MAX_BYTES = 60 * 1024;
 /** How long a downloaded work package may be used offline before it must be refreshed (never beyond the delegation). */
 export const WORK_PACKAGE_OFFLINE_HOURS = 72;
 

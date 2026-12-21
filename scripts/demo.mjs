@@ -1,19 +1,24 @@
 // npm run demo — the whole Tropos ecosystem on synthetic data with one command (local or private Replit preview).
 //   Core API :4000 · Operations :3000 (Experience Centre at /start.html) · Energy :5174 · Transition :5176 · Driver (web) :8081
+//   Field Mobile :5177 · Edge laboratory (C.9I): synthetic Modbus simulator 127.0.0.1:15020, local uplink :4010, control :4011
 // Flags:
+//   --no-edge   do not start the Edge laboratory (simulator, demonstration gateway and agent)
 //   --rebuild   re-export the Driver web build even if it looks current
 //   --smoke     start everything, verify health and every Experience Centre link, shut down, exit 0/1
 //   --open      open the Experience Centre in the default browser once everything is healthy (C.9.6)
 // Development only: refuses to run with TROPOS_ENV staging/production. Never deploy this publicly.
 // It never stops processes it did not start: occupied ports are reported, not taken over.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { demoEnv, ignoredSettings } from './demo-env.mjs';
+import { EDGE_PORTS, startEdgeLab } from './demo-edge.mjs';
+import { seedJourneys } from './demo-journeys.mjs';
 
 const args = new Set(process.argv.slice(2));
 const SMOKE = args.has('--smoke');
+const EDGE = !args.has('--no-edge');
 // C.9.6: the tested baseline is Node 22; stop early with the fix instead of failing later in a build.
 if (Number(process.versions.node.split('.')[0]) < 22) { console.error(`Tropos needs Node.js 22 or newer (found ${process.version}). Run \`node scripts/preflight.mjs\` for guidance.`); process.exit(2); }
 if (!existsSync('node_modules/.package-lock.json')) { console.error('Dependencies are not installed. Run `npm ci` in the repository root first (or `node scripts/preflight.mjs` for a full check).'); process.exit(2); }
@@ -29,7 +34,12 @@ const APPS = [
   { key: 'energy', name: 'Energy', port: 5174, health: '/' },
   { key: 'transition', name: 'Transition', port: 5176, health: '/healthz' },
   { key: 'driver', name: 'Driver (web)', port: 8081, health: '/' },
+  { key: 'field', name: 'Field Mobile', port: 5177, health: '/healthz' },
 ];
+// The Edge laboratory's loopback ports are checked too, so a stale run is reported rather than half-started.
+const EDGE_NEEDS = EDGE ? [
+  { name: 'Edge simulator', port: EDGE_PORTS.simulator }, { name: 'Edge uplink relay', port: EDGE_PORTS.uplink }, { name: 'Edge control', port: EDGE_PORTS.control },
+] : [];
 
 // 1 · Ports: report what is in the way and stop; never kill anything.
 const free = (port) => new Promise((resolve) => {
@@ -37,7 +47,7 @@ const free = (port) => new Promise((resolve) => {
   s.listen(port, '0.0.0.0');
 });
 const busy = [];
-for (const a of APPS) if (!(await free(a.port))) busy.push(a);
+for (const a of [...APPS, ...EDGE_NEEDS]) if (!(await free(a.port))) busy.push(a);
 if (busy.length) {
   console.error('\nThese ports are already in use, so the demo cannot start:');
   for (const a of busy) console.error(`  :${a.port}  (needed for ${a.name})`);
@@ -58,6 +68,7 @@ const newest = (dir) => { let m = 0; for (const e of readdirSync(dir, { withFile
 run('Building Operations', ['run', 'build', '-w', 'tropos-operations']);
 run('Building Energy', ['run', 'build', '-w', '@tropos/energy']);
 run('Building Transition', ['run', 'build', '-w', '@tropos/transition']);
+run('Building Field Mobile', ['run', 'build', '-w', '@tropos/field']);
 const driverDir = 'apps/driver/dist-demo-live';
 const driverStale = !existsSync(`${driverDir}/index.html`) || Math.max(newest('apps/driver/src'), newest('packages/shared/src')) > statSync(`${driverDir}/index.html`).mtimeMs;
 if (args.has('--rebuild') || driverStale) run('Exporting Tropos Driver for the web (about a minute)', ['run', 'export:web', '-w', 'tropos-driver', '--', '--clear', '--output-dir', 'dist-demo-live'], { EXPO_PUBLIC_TROPOS_API_URL: '/api' });
@@ -76,16 +87,21 @@ const ignored = ignoredSettings();
 if (ignored.length) console.log(`• Ignoring ${ignored.length} setting(s) from your shell so the demo stays synthetic: ${ignored.join(', ')}`);
 if (revision) console.log(`Tropos demonstration: code revision ${revision} (also shown at http://localhost:4000/v1/meta as "build")`);
 const cmds = {
-  api: ['npm', ['run', 'start', '-w', '@tropos/core-api'], { PORT: '4000' }],
+  // C.9I: the guided journeys, the Edge laboratory and persona links sign in many synthetic accounts in the first minute;
+  // the sign-in rate limit is raised for this local, development-only process (as the browser-test configuration does).
+  api: ['npm', ['run', 'start', '-w', '@tropos/core-api'], { PORT: '4000', AUTH_RATE_LIMIT_PER_MIN: '300' }],
   ops: ['npm', ['run', 'start', '-w', 'tropos-operations'], { PORT: '3000' }],
   energy: ['npm', ['run', 'start', '-w', '@tropos/energy'], { PORT: '5174' }],
   transition: ['npm', ['run', 'start', '-w', '@tropos/transition'], { PORT: '5176' }],
   driver: ['node', ['scripts/driver-server.mjs', driverDir, '8081'], {}],
+  field: ['npm', ['run', 'start', '-w', '@tropos/field'], { PORT: '5177' }],
 };
 const kids = new Map();
 let stopping = false;
+let edgeLab = null;
 const stop = (code) => {
   if (stopping) return; stopping = true;
+  void edgeLab?.cleanup();
   for (const [, p] of kids) { try { process.kill(-p.pid, 'SIGTERM'); } catch { /* already gone */ } }
   setTimeout(() => { for (const [, p] of kids) { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } } process.exit(code); }, 4000).unref();
   Promise.all([...kids.values()].map((p) => new Promise((r) => (p.exitCode != null || p.signalCode ? r() : p.once('exit', r))))).then(() => process.exit(code));
@@ -112,8 +128,31 @@ const healthy = async (a, ms = 120_000) => {
   return false;
 };
 const status = await Promise.all(APPS.map(async (a) => [a, await healthy(a)]));
-console.log('\n  Tropos demo status');
-for (const [a, ok] of status) console.log(`  ${ok ? '✓' : '✗'} ${a.name.padEnd(13)} http://localhost:${a.port}${ok ? '' : '  (did not become healthy)'}`);
+// 4b · The Edge laboratory starts once Core is healthy. Its children are not fatal to the demo: if the laboratory fails,
+// the reason is printed and every application keeps running.
+let edgeNote = EDGE ? 'not started' : 'off (--no-edge)';
+let journeys = null, journeyNote = 'not prepared';
+if (status.every(([, ok]) => ok)) {
+  try { journeys = await seedJourneys(); journeyNote = `delegation approved by the customer; visit ${journeys.visitId} assigned to the field technician`; }
+  catch (e) { journeyNote = `not prepared (${e instanceof Error ? e.message : e})`; }
+}
+if (EDGE && status.every(([, ok]) => ok)) {
+  const spawnManaged = (key, cmd, a2, e2) => {
+    const p = spawn(cmd, a2, { stdio: ['ignore', 'pipe', 'pipe'], env: e2, detached: true });
+    const tag = (d) => { if (!SMOKE || /error|fail/i.test(String(d))) process.stdout.write(String(d).split('\n').filter(Boolean).map((l) => `[${key}] ${l}`).join('\n') + '\n'); };
+    p.stdout.on('data', tag); p.stderr.on('data', tag);
+    p.on('exit', (code, sig) => { if (!stopping) console.error(`\n${key} stopped (${sig ?? `exit ${code}`}); the applications keep running.`); });
+    kids.set(key, p);
+  };
+  try { edgeLab = await startEdgeLab({ env, spawnManaged }); edgeNote = `running · gateway ${edgeLab.gatewayId} · simulator 127.0.0.1:${EDGE_PORTS.simulator} · uplink: npm run demo:edge -- offline|online`; }
+  catch (e) { edgeNote = `failed to start (${e instanceof Error ? e.message : e}); applications unaffected`; }
+}
+const versionOf = (dir) => { try { return JSON.parse(readFileSync(`${dir}/package.json`, 'utf8')).version; } catch { return '?'; } };
+const DIRS = { api: 'services/core-api', ops: 'apps/operations', energy: 'apps/energy', transition: 'apps/transition', driver: 'apps/driver', field: 'apps/field' };
+console.log(`\n  Tropos demo status · ecosystem ${versionOf('.')} · revision ${revision ?? 'unavailable'}`);
+for (const [a, ok] of status) console.log(`  ${ok ? '✓' : '✗'} ${a.name.padEnd(13)} ${versionOf(DIRS[a.key]).padEnd(14)} http://localhost:${a.port}${ok ? '' : '  (did not become healthy)'}`);
+console.log(`  ${edgeLab ? '✓' : EDGE ? '✗' : '–'} ${'Edge lab'.padEnd(13)} ${versionOf('services/edge-agent').padEnd(14)} ${edgeNote}`);
+console.log(`  ${journeys ? '✓' : '✗'} ${'Journeys'.padEnd(13)} ${''.padEnd(14)} ${journeyNote}`);
 if (status.some(([, ok]) => !ok)) { console.error('\nOne or more applications failed to start; see the log lines above.'); stop(1); }
 else if (!SMOKE) {
   console.log('\n  Tropos Experience Centre → http://localhost:3000/start.html  (synthetic data only · Ctrl+C to stop)');
@@ -154,7 +193,29 @@ if (SMOKE && !stopping) {
   }
   if (!trLinks.length) fails.push('Experience Centre has no Transition persona links');
   for (const p of ['/', '/api/v1/sites']) { const r = await fetch(`http://127.0.0.1:8081${p}`); if (!r.ok) fails.push(`Driver ${p} → ${r.status}`); }
+  // C.9I: Field Mobile, its personas, and the Edge laboratory (gateway active and delivering).
+  const fieldLinks = [...html.matchAll(/data-field-as="([^"]+)"/g)].map((m) => m[1]);
+  for (const p of ['/', '/healthz']) { const r = await fetch(`http://127.0.0.1:5177${p}`); if (!r.ok) fails.push(`Field ${p} → ${r.status}`); }
+  for (const email of [...new Set(fieldLinks)]) {
+    const t = await fetch('http://127.0.0.1:5177/api/v1/auth/dev-login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) });
+    if (!t.ok) fails.push(`Field persona ${email} → ${t.status}`);
+  }
+  if (!fieldLinks.length) fails.push('Experience Centre has no Field persona links');
+  if (!journeys) fails.push(`Journey fixtures: ${journeyNote}`);
+  if (EDGE) {
+    if (!edgeLab) fails.push(`Edge laboratory: ${edgeNote}`);
+    else {
+      const t = await (await fetch('http://127.0.0.1:4000/v1/auth/dev-login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'energy.manager@example.invalid' }) })).json();
+      let seen = false;
+      for (let i = 0; i < 60 && !seen; i++) {
+        const g = await (await fetch(`http://127.0.0.1:4000/v1/edge/gateways/${edgeLab.gatewayId}`, { headers: { authorization: `Bearer ${t.token}` } })).json();
+        seen = g.gateway?.status === 'active' && (g.mappings ?? []).some((m) => m.lastObservedAt);
+        if (!seen) await new Promise((r) => setTimeout(r, 1000));
+      }
+      if (!seen) fails.push('Edge laboratory: no telemetry from the demonstration gateway within 60 s');
+    }
+  }
   if ((await fetch('http://127.0.0.1:8081/..%2f..%2fpackage.json')).status === 200 && (await (await fetch('http://127.0.0.1:8081/..%2f..%2fpackage.json')).text()).includes('"workspaces"')) fails.push('Driver server served a file outside its build directory');
-  console.log(`\n  Experience Centre links checked: ${ops.length} Operations roles, ${new Set(asLinks).size} Energy and Driver personas, ${new Set(trLinks).size} Transition personas, ${apiLinks.length} API, Driver`);
+  console.log(`\n  Experience Centre links checked: ${ops.length} Operations roles, ${new Set(asLinks).size} Energy and Driver personas, ${new Set(trLinks).size} Transition personas, ${new Set(fieldLinks).size} Field personas, ${apiLinks.length} API, Driver${EDGE ? ', Edge laboratory telemetry' : ''}`);
   if (fails.length) { console.error('  ✗ ' + fails.join('\n  ✗ ')); stop(1); } else { console.log('  ✓ all links resolve; shutting down\n'); stop(0); }
 }

@@ -1,6 +1,29 @@
-# Roadmap: C.9, C.9A, C.10, C.11, D and E (updated C.9.3)
+# Roadmap: C.9, C.9A, C.10, C.11, D and E (updated C.9I)
 
 Owner actions (OA-…) are in the [owner action register](qa/owner-action-register.md). All costs are illustrative, in USD per month unless stated.
+
+## C.9I update: the shortest credible path to REAP's first operational use
+
+Assessed on 20 December 2026 against `main` `e4678c9` plus the local C.9I branch. **Development maturity is not
+operational or commercial readiness**: a feature that passes its tests has still not been used by REAP's people, has no
+customer, earns no revenue and, for Edge, has not touched a physical device.
+
+| Step | What it means | Development maturity | Operational readiness | Commercial readiness | Waits on |
+|---|---|---|---|---|---|
+| 1 | Internal Energy monitoring and asset management (REAP's own and consenting clients' sites) | Built and tested (C.9.4–C.9R); connectors read-only, off | None: no staging, no live data | None | Staging (OA-09–OA-14, OA-C9V-06); one approved connector test plan (OA-20) |
+| 2 | Internal Field service management (REAP staff on REAP sites) | Built and tested (C.9F.1, C.9EF); alpha | None: not used by staff | Not applicable yet | Staging with Field Mobile (ST-01); employee trial (OA-C9H-01) |
+| 3 | Synthetic and laboratory Edge validation | Synthetic simulator, agent and protocol tested; laboratory plan drafted | None | None | Laboratory decision, hardware, electrical personnel (OA-C9H-02, OA-C9H-03) |
+| 4 | Private staging acceptance | Deployment package exists; **predates Field and Edge** (ST-01 to ST-06) | Not started | — | Actions capacity, C.9I review, staging amendments, Gate C |
+| 5 | Employee trial (docs/99) | Software ready for a trial on staging | Not started | — | Step 4; HR/legal review |
+| 6 | Consenting Energy pilot (C.9A) | Pilot packages and acceptance documents exist | Not started | Pilot agreement wording (OA-15) | Steps 1 and 4; a consenting client; connector access |
+| 7 | Commercial asset management and O&M offering | Reports, maintenance and Field records support it | Not started | No prices, terms or contracts (OA-18) | Steps 5 and 6 succeed; owner commercial decisions |
+
+**Recommended order:** 4 (with ST-01; Edge host later) → 1 and 2 internally on staging → 5 → 6 → 7. Step 3 runs in
+parallel when the owner funds it and joins at 6 only for consenting sites with bench-tested equipment.
+
+**Independent workstreams (unchanged):** Operations and charging (D.1), Driver and fleet (D.2), Transition (D.3) and
+Intelligence (C.10) do not wait for the Energy–Field–Edge path and it does not wait for them. No new product module is
+proposed.
 
 ## C.9.4 update: what moved, and what can run in parallel
 

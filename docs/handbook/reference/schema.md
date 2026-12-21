@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 145. **Migrations:** 72.
+**Tables:** 145. **Migrations:** 73.
 
 ## Contents
 
@@ -2379,8 +2379,11 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 | `config_revision` | integer |  |  |  |
 | `ack` | jsonb |  |  |  |
 | `received_at` | timestamp with time zone |  |  |  |
+| `content_sha256` | text | yes |  | SHA-256 of the observations acknowledged under this batch id. |
 
 **Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (gateway_id, batch_id)
+
+**Checks:** ((content_sha256 ~ '^[0-9a-f]{64}$'::text))
 
 ### edge_data_loss
 
@@ -2398,10 +2401,11 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 | `observations` | integer |  |  |  |
 | `reason` | text |  |  |  |
 | `reported_at` | timestamp with time zone |  |  |  |
+| `loss_ref` | text | yes |  | The gateway's stable id of the loss record; a repeated report is recorded once. NULL for agents that do not send one. |
 
-**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (gateway_id, loss_ref); unique index edge_data_loss_once
 
-**Checks:** ((to_at >= from_at)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
+**Checks:** ((to_at >= from_at)); ((loss_ref ~ '^[A-Za-z0-9_-]{8,64}$'::text)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
 
 ### edge_diagnostic_sessions
 

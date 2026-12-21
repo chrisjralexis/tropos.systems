@@ -15,7 +15,7 @@ This register prevents duplicate numbers on parallel branches. A branch claims a
 | 0001–0068 | release/1.0 | Released candidate (0068 = runtime identity, C.9V) | applied in CI; never edit |
 | 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | 0069 used (`0069_field_edge_shared.sql`); 0070 still reserved |
 | 0071–0079 | feature/field-foundation | Visits, visit events, observations, measurements, instruments, time, materials, client operations | 0071 used (`0071_field_visits.sql`); 0072–0079 still reserved |
-| 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | 0080 used (`0080_edge_gateways.sql`); 0081 used (`0081_edge_diagnostic_sessions.sql`, C.9EF); 0082–0089 still reserved |
+| 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | 0080 used (`0080_edge_gateways.sql`); 0081 used (`0081_edge_diagnostic_sessions.sql`, C.9EF); 0082 used (`0082_edge_delivery_integrity.sql`, C.9I); 0083–0089 still reserved |
 | 0090– | unallocated | — | — |
 
 The shared block merges first, so Field and Edge both build on one equipment identity and one delegation model.
@@ -110,7 +110,11 @@ observations. Example:
 **Acknowledgement**
 - The response is a durable acknowledgement: `{ batchId, sequence, accepted, rejected: [{ index, reason }] }`.
 - The server sends it only after commit.
-- A replayed `batch.id` returns the original acknowledgement.
+- A replayed `batch.id` returns the original acknowledgement. The same id with different observations is refused (422).
+- The gateway deletes a batch only if the acknowledgement names it (`batchId`, `sequence`) and accounts for every
+  observation: `accepted + duplicates + rejected = sent`.
+- The first reading recorded for an equipment, parameter and instant is kept. The same reading again is a duplicate; a
+  different one is rejected with a reason.
 - Unsupported `protocol` or `agent.version` gets a 409 with `{ supported: { protocol: [1,1], agent: ">=0.1.0" } }`.
 
 **Physical meaning and data quality**
@@ -124,7 +128,8 @@ observations. Example:
 - queue depth;
 - oldest unacknowledged observation;
 - disk free;
-- the data-loss counter;
+- the data-loss counter: each loss record has a stable `id`, so a repeated report is recorded once;
+- `refusedObservations` (optional): readings Tropos Core refused as a request, kept on the gateway;
 - last poll result per equipment.
 
 ## 5. Field sync protocol 1 (draft contract)
@@ -133,6 +138,9 @@ observations. Example:
   refs, forms (with versions), instructions, selected documents, and `expiresAt`. It never contains financial data.
 - **Upload:** `POST /v1/field/sync` sends ordered operations:
   `[{ opId, kind, entity, entityId, baseVersion, payload, createdAt }]`.
+
+A request holds at most 200 operations and 60 KB of operations. The device removes work from its queue only when the
+answer has exactly one known result for every operation sent.
 
 Per-operation results:
 

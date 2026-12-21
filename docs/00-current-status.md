@@ -2,10 +2,15 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9V (Package A), 17 December 2026 ([release governance report](qa/c9v-release-governance-report.md)). Earlier: [C.9R](qa/c9r-release-acceptance.md), [C.9.6.3](qa/c9.6.3-report.md), [C.9.6.1](qa/c9.6.1-report.md), [C.9.6](qa/phase-c9.6-report.md), [C.9.5](qa/phase-c9.5-report.md), [C.9.4](qa/phase-c9.4-report.md).
-**Branch:** `release/1.0`, version **1.0.0-rc.1** (release candidate). Draft consolidation PR **#26** targets `main` and contains every phase. The earlier stacked PRs (#1–#25) end at C.8. **Nothing is merged into `main`, tagged, published or deployed**: those steps wait for the owner ([owner action register](qa/owner-action-register.md)).
+**Last updated:** Phase C.9I (pull request #35, not merged), 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
-**Which code a demonstration is running:** `npm run demo` prints the git revision. The API reports it at `http://localhost:4000/v1/meta` as `"build"`. Compare it with `git log -1 --format=%h` on the branch you expect.
+**Where the code is (four distinct things):**
+1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
+2. **`main` after the tag** — `c57cfa9`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33). Each merged with all required checks passing on GitHub. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0081_edge_diagnostic_sessions.sql` (72 migrations).
+3. **C.9I** — branch `feature/c9i-ecosystem-experience`, pull request #35, updated from `c57cfa9`: Experience Centre with Field Mobile, the Edge laboratory and guided journeys; a combined Field–Edge browser test; Field and Edge integrity corrections with migration `0082_edge_delivery_integrity.sql` ([reconciliation](qa/c9i-assurance-reconciliation.md)). **Not merged.** Its CI results are in the [C.9I report §5](qa/c9i-ecosystem-experience-report.md).
+4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
+
+**Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
 
 ## Products
 
@@ -17,8 +22,22 @@
 | **Tropos Driver** (Expo; web build tested) | Charging journeys, wallet, map, garage, notifications, interruption messaging; **C.9.4:** charging summary with honest provenance (SIMULATED, missing readings and unpriced sessions shown), manual home-charging log | Payments, OEM telematics | Native device testing and store builds; referrals; car-derived analytics; connected home chargers |
 | **Tropos Transition** | Submissions with validation; review, approval and publication by different people; MRV indicators with a verification matrix; NDC tracker; regional comparison; jurisdiction onboarding; institutional invitations **with an identity provider for brand-new users, renewal and e-mail (C.7.2–C.7.3)**; commercial contributions (disabled by default) | Synthetic demonstration jurisdictions only. **C.9.4:** fiscal-year conventions (calendar default, publisher-recorded) and electricity-system lifecycle | Network losses and demand indicators; an institution's approved methodology |
 | **Tropos Intelligence** | AI gateway: budgets, reservations, alerts, emergency switch, metadata-only metering; **C.9.0 fixes AI-01–AI-06**; **Anthropic adapter (off)** tested against a mock server | In-process mock model (demo only) | Any approved external AI use (OA-16, OA-17, OA-31); per-model settlement for fallbacks |
+| **Tropos Field** (C.9F.1, C.9EF; alpha) | Visits under work orders with an enforced lifecycle; customer-approved, expiring service delegations; Field Mobile (installable web app) with offline work packages, operation-based sync (applied / duplicate / conflict / rejected / quarantined, never last-write-wins), observations, measurements with instrument calibration evidence, evidence upload with scanning, time entries (no rates or pay); supervisor review in Energy; Edge diagnostic sessions inside visits | Development sign-in only in the demo | Native build (C.9F.2 decision after the employee trial, docs/99); background sync; validated secure device storage |
+| **Tropos Edge** (C.9E.1, C.9EF; laboratory alpha) | Gateway identity (Ed25519, typed-fingerprint approval, signed requests, replay protection); read-only agent (writes refused in code); bounded store-and-forward with reported data loss; telemetry protocol 1 (idempotent); Edge & connectivity in Energy; descriptive before/after diagnostics; controlled "Edge diagnostic summary" report | Equipment is the **synthetic simulator** only; one synthetic profile | Any real equipment profile or physical interoperability (bench tests docs/100); signed packages and updates (C.9E.4); merge into energy intervals |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.9I (pull request #35, not merged) in one paragraph
+
+`npm run demo` now runs every product: Energy, Operations, Driver, Transition, **Field Mobile** (:5177) and an **Edge
+laboratory** (synthetic simulator, a gateway enrolled and approved by fingerprint, its read-only agent, and a local uplink
+that `npm run demo:edge -- offline|online` switches). The launcher reports versions, revision, port conflicts and health,
+prepares journey fixtures through the API (a customer-approved delegation and an assigned visit), and stops only what it
+started. The Experience Centre adds Field, Edge and Intelligence cards and five guided journeys (A asset management, B
+service visit with offline conflict, C Edge-assisted diagnostics, D e-mobility, E institutional transition). A combined
+Field–Edge Playwright journey with the real agent and simulator now exists. Field Mobile disables submission while a
+diagnostic session is open; Energy deep links open Field work as the service manager or field supervisor. Local results
+only; see the [C.9I report](qa/c9i-ecosystem-experience-report.md).
 
 ## C.9V (Package A) in one paragraph
 
@@ -39,8 +58,8 @@ Prepared for the owner, and **nothing executed**:
 - the branch register (VG-08: every branch is contained in `release/1.0`);
 - the approval package.
 
-Field and Edge are designed only ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
-[docs/98](98-field-edge-contracts-and-plan.md)). Their code starts after the approved consolidation.
+Field and Edge were designed in C.9V ([ADR-0009](adr/0009-tropos-field.md), [ADR-0010](adr/0010-tropos-edge.md),
+[docs/98](98-field-edge-contracts-and-plan.md)) and have since been implemented on `main` (C.9F.1, C.9E.1, C.9EF; see the Products table).
 
 Repository governance (18 Dec): **private**, owner account on **GitHub Pro**, rulesets enforced on `main` (pull requests only, the required checks — the live ruleset lists 7 until the owner adds "Core API tests (PGlite)", [S10](qa/c9v-owner-approval-package.md) — no force-push or deletion), historical branches and `v*` tags protected. GitHub secret scanning and code scanning are not available on this plan; CI scans and tests compensate ([approval package §3](qa/c9v-owner-approval-package.md)).
 

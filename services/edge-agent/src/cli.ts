@@ -18,8 +18,14 @@ if (cmd === 'enrol') {
   let stop = false;
   process.on('SIGTERM', () => { stop = true; }); process.on('SIGINT', () => { stop = true; });
   do {
-    const r = await agent.cycle();
-    console.log(JSON.stringify({ at: new Date().toISOString(), ...r, upload: { ...r.upload, acked: r.upload.acked.length } }));
+    // One failed cycle is reported and the next one still runs: a gateway must not stop acquiring because of one error.
+    try {
+      const r = await agent.cycle();
+      console.log(JSON.stringify({ at: new Date().toISOString(), ...r, upload: { ...r.upload, acked: r.upload.acked.length } }));
+    } catch (e) {
+      console.error(JSON.stringify({ at: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) }));
+      if (once) process.exitCode = 1;
+    }
     if (once) break;
     const wait = (agent.config?.pollSeconds ?? 60) * 1000;
     for (let t = 0; t < wait && !stop; t += 250) await new Promise((ok) => setTimeout(ok, 250));
