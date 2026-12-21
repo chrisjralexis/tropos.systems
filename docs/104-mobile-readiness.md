@@ -54,18 +54,21 @@ browser versions, and each result.
 8. Deny the camera, then allow it in the settings. The app explains, then works.
 9. Use VoiceOver or TalkBack, and the largest text size, for one complete visit.
 
-## Driver: findings, no code changed
+## Driver: findings
 
 The repository rule is to read the exact Expo 57 documentation before changing Driver code. `docs.expo.dev` is not
-reachable from the development environment, so nothing was changed. The following come from the installed packages and the
-compiled application.
+reachable from the development environment. On 21 December 2026 the owner approved using the installed Expo packages, which
+are the exact versions the application uses, as the reference for D1 and D4 only. The rule stays for other Driver work.
 
-| # | Finding | Proposed change once the documentation can be read |
+| # | Finding | Result |
 |---|---|---|
-| D1 | `expo-secure-store` 57.0.4 adds a Face ID permission text to the iOS project, with default wording. The application never asks for authentication when it reads a token (`apps/driver/src/data/auth.ts`), so the text claims a use that does not exist | Set the plugin option `faceIDPermission` to `false`; remove `NSFaceIDUsageDescription` from the allow-list in `scripts/verify-native-config.mjs` |
+| D1 | `expo-secure-store` 57.0.4 added a Face ID permission text to the iOS project, with default wording. The application never asks for authentication when it reads a token, so the text claimed a use that does not exist | **Corrected:** plugin option `faceIDPermission: false`. The generated project and the compiled application are both checked |
 | D2 | Tokens are stored for this device only and when unlocked, and the plugin excludes them from Android backup | None |
 | D3 | Both native projects generate without warnings and compile | None |
-| D4 | The compiled Android application asks for **29** permissions. Earlier documents say four: those are the ones Tropos declares, and libraries add the rest when the application is compiled. They cover network state, start-up, wake lock and push messages, biometrics (`expo-secure-store`), the install referrer (`expo-application`) and icon badges of several phone makers (`expo-notifications`). None gives access to location, microphone, contacts or files, and none of the blocked permissions is present | Remove those the application does not use (biometrics, install referrer, icon badges) with `android.blockedPermissions`. Until then the workflow fails when a new one appears. The store privacy answers must be based on the compiled list |
+| D4 | The compiled Android application asked for **29** permissions. Earlier documents said four: those are the ones Tropos declares, and libraries add the rest when the application is compiled. None gave access to location, microphone, contacts or files | **Corrected:** 19 are blocked, because the code that needs them is never called: biometrics (`expo-secure-store`), install referrer (`expo-application`) and icon badges of several phone makers (`expo-notifications`). **10 remain:** the four declared; network and Wi-Fi state; start-up, wake lock and push messages; and one internal to Android. The `Native build` workflow fails if any other appears. The store privacy answers must be based on this list |
 
-**Needed for the next steps:** `docs.expo.dev` in the environment's allowed hosts; for testing, real phones. Store accounts are described in
+If the application later uses Face ID or fingerprint, an icon badge or the install referrer, the matching block must be removed
+first; a test fails as a reminder.
+
+**Needed for the next steps:** `docs.expo.dev` in the environment's allowed hosts for further Driver work; for testing, real phones. Store accounts are described in
 [docs/70](70-driver-native-testing.md) and are the owner's decision.

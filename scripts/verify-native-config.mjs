@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const app = path.resolve('apps/driver');
 const ALLOWED = new Set(['android.permission.CAMERA', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS', 'android.permission.VIBRATE']);
-const IOS_USAGE = new Set(['NSCameraUsageDescription', 'NSFaceIDUsageDescription']);
+const IOS_USAGE = new Set(['NSCameraUsageDescription']);
 const pkgPath = path.join(app, 'package.json');
 const pkg = readFileSync(pkgPath, 'utf8');
 let failed = false;

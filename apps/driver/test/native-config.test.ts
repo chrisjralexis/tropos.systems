@@ -1,5 +1,5 @@
 // C.9.2.5: the native build configuration is validated statically (not a device test).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { validate } from '../scripts/validate-native-config.mjs';
 
@@ -21,5 +21,14 @@ describe('Driver native configuration', () => {
     const errs: string[] = validate(bad, eas);
     expect(errs.join('\n')).toMatch(/unexpected Android permission android.permission.ACCESS_FINE_LOCATION/);
     expect(errs.join('\n')).toMatch(/ACCESS_BACKGROUND_LOCATION must be in android.blockedPermissions/);
+    expect(errs.join('\n')).toMatch(/USE_BIOMETRIC must be in android.blockedPermissions/);
+  });
+  it('Face ID is not declared, because the application never asks for it', () => {
+    const bad = structuredClone(app);
+    bad.expo.plugins = bad.expo.plugins.map((p: unknown) => (Array.isArray(p) && p[0] === 'expo-secure-store' ? 'expo-secure-store' : p));
+    expect(validate(bad, eas).join('\n')).toMatch(/faceIDPermission must be false/);
+    // The declaration would become necessary again with either of these.
+    const src = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter((f) => /\.tsx?$/.test(String(f))).map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
+    expect(src).not.toMatch(/requireAuthentication|canUseBiometricAuthentication|getInstallReferrerAsync|setBadgeCountAsync/);
   });
 });

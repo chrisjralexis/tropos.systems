@@ -11,6 +11,10 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Driver permissions
+
+- **Fixed (Driver):** the compiled Android application asks for 10 permissions instead of 29. Fingerprint, install tracking and icon-badge permissions added by libraries and never used are blocked. The iOS application no longer claims to use Face ID. The native build checks both. See [docs/104](docs/104-mobile-readiness.md).
+
 ### Demonstration builds
 
 - **Fixed (demo):** `npm run demo` built the web applications in development mode, so Field Mobile could not be opened again without a connection. It now makes the same production builds as CI and the images, and `npm run demo:smoke` checks Field's offline start. Deployed builds were not affected.
