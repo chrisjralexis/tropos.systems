@@ -15,7 +15,17 @@ never moved to another commit (a correction is a new version).
 
 - **Fixed (Edge):** a damaged local queue no longer stops a gateway. The file is set aside, the readings that can be read are saved and delivered, and the damage is reported once. The number lost is stated as unknown.
 - **Fixed (Field):** work saved on a device by a newer version of the app is left untouched and not sent until the app is updated.
+- **Fixed (Operations):** on a narrow screen, the "Roles & data access" table can be scrolled with the keyboard. The every-screen sweep now applies the accessibility rules at phone width as well.
+- **Changed (tests):** every page load of the every-screen sweep fails after 60 seconds and names the requests still pending, instead of using the test's ten minutes (Firefox, B42).
 - **Versions, migrations:** unchanged.
+
+### Field and Edge staging package (ST-01 to ST-06; not deployed)
+
+- **Added:** opt-in staging services `field` (Tropos Field Mobile) and `edge-ingress`, the only public route for gateways: four machine paths passed on unchanged, everything else 404, with body, rate, time and concurrency limits. Neither runs unless its compose profile is chosen ([docs/103](docs/103-field-edge-staging-package.md)).
+- **Added:** Edge monitoring. The worker opens and resolves signals (out of contact, no accepted reading, equipment not answering, rejected readings, backlog, data loss), alerts once when each opens and ends, and Energy shows them with the gateway.
+- **Added:** sizing model with measured row sizes (`scripts/edge-sizing.mjs`) and a staging acceptance test through the public surfaces, run in CI's container job.
+- **Changed:** a telemetry batch is stored with one database statement instead of one per reading.
+- **Migration:** `0083_edge_gateway_signals.sql` (additive). **Versions:** unchanged.
 
 ### C.9I — Ecosystem integration, Experience Centre and local assurance (pull request #35)
 

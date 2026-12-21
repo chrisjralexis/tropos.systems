@@ -85,6 +85,10 @@
       "count": 4,
       "pattern": "alarm ownership check before linking it to a work order (no data returned); EV sessions aggregated (no identifiers) after visibleSite(); audit"
     },
+    "src/modules/field-diagnostics.ts": {
+      "count": 5,
+      "pattern": "C.9EF diagnostic sessions: every call runs only after the visit's own rules (visibleVisit, then isWorker for changes, or recordsVisible for reading, so a provider whose delegation ended sees nothing). (1) visitDiagnostics reads the visit's sessions, then (2) per session the session's devices, their mapped profiles and edge_observations / edge_data_loss bounded to that session's gateway, devices and window (no other telemetry); (3) the assignee's gateway list reads active gateways and their mapped equipment at the visit's installation only; (4) starting checks the gateway is active at the visit's installation with mapped equipment (same 422 for unknown, elsewhere or inactive); (5) marking or ending reads the session by id within this visit"
+    },
     "src/modules/field-edge.ts": {
       "count": 4,
       "pattern": "C.9FE: (1) delegationInForce() and (2) asset-label resolution look up a device or an in-force delegation across organisations, then return data only after siteAllowed() or an active, in-period delegation for the caller's own provider field role (otherwise the same 404 as an unknown reference); (3) a proposal checks that the named installations belong to the customer (yes/no only, same 422 either way); (4) reissue reads the device's tenant and site, then requires siteAllowed() energy.read (404) and energy.write (403)"
@@ -92,10 +96,6 @@
     "src/modules/field.ts": {
       "count": 19,
       "pattern": "C.9F.1 Field: (a) delegatedSites() lists installations of delegations IN FORCE for the caller's own field roles, which becomes app.delegated_sites for RLS; (b) loadVisit()/visitEvidenceAccess() read one visit with its delegation, then every endpoint returns or changes it only after canSee/isWorker/canDispatch/canReview (assignee, provider permission plus delegation in force, or owner site permission), otherwise the same 404; (c) yes/no consistency checks before a write (work order and delegation for a new visit, eligible assignee's field.work membership, equipment at the installation, evidence attached to this visit, instrument of the sender's organisation, measurement being corrected, current form version, calibration document of the same organisation); (d) the visit list reads names (work order, installation) only for visit ids RLS already admitted; (e) the work package reads the installation and its equipment register only for the assignee with authority, and never prices; (f) sync reads a prior result by operation id and returns it only to the same user, and checks whether the sender ever held the visit (otherwise a detail-free rejection); (g) C.9EF: before submitting, a yes/no check that no diagnostic session of this visit is still open"
-    },
-    "src/modules/field-diagnostics.ts": {
-      "count": 5,
-      "pattern": "C.9EF diagnostic sessions: every call runs only after the visit's own rules (visibleVisit, then isWorker for changes, or recordsVisible for reading, so a provider whose delegation ended sees nothing). (1) visitDiagnostics reads the visit's sessions, then (2) per session the session's devices, their mapped profiles and edge_observations / edge_data_loss bounded to that session's gateway, devices and window (no other telemetry); (3) the assignee's gateway list reads active gateways and their mapped equipment at the visit's installation only; (4) starting checks the gateway is active at the visit's installation with mapped equipment (same 422 for unknown, elsewhere or inactive); (5) marking or ending reads the session by id within this visit"
     },
     "src/modules/fleet-onboarding.ts": {
       "count": 2,
@@ -204,6 +204,10 @@
     "src/services/csms.ts": {
       "count": 5,
       "pattern": "CSMS ingestion (no user session; secret URL token + private network): reads/writes only rows of the tenant that owns the station resolved from chargers.ocpp_id; csms_messages/csms_transactions have no app-role write grant; command acknowledgement timeout job (system, all tenants, audited)"
+    },
+    "src/services/edge-monitor.ts": {
+      "count": 1,
+      "pattern": "ST-05: worker job only (no request path); reads gateway facts of all organisations, writes edge_gateway_signals; alerts carry identifiers only"
     },
     "src/services/energy-connectors.ts": {
       "count": 5,

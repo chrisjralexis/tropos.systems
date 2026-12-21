@@ -11,7 +11,17 @@ type Gateway = { id: string; tenantId: string; energySiteId: string; siteName: s
   agentVersion: string | null; lastSeenAt: string | null; connectivity: 'never_connected' | 'online' | 'offline'; lastHealth: { queueDepth?: number; oldestUnacknowledgedAt?: string | null } | null; revokeReason: string | null };
 type Detail = { gateway: Gateway; keys: { fingerprint: string; status: string; submittedAt: string }[]; enrolmentCodes: { state: string; expiresAt: string }[];
   mappings: { id: string; deviceId: string; device: string; profile: string; host: string; port: number; unitId: number; communication: { ok: boolean; at: string; error: string | null } | null; lastObservedAt: string | null; lastGoodAt: string | null }[];
-  dataLoss: { from: string; to: string; observations: number; reason: string }[]; batches: { count: number; lastReceivedAt: string | null } };
+  dataLoss: { from: string; to: string; observations: number; reason: string }[]; batches: { count: number; lastReceivedAt: string | null };
+  signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number }; openedAt: string; resolvedAt: string | null }[] };
+/** What each communication problem means and what to look at. Never a statement about the condition of the equipment. */
+const SIGNAL: Record<string, { title: string; look: string }> = {
+  offline: { title: 'No contact with the gateway', look: 'Check its power and internet connection. Readings are kept on the gateway and sent when it returns.' },
+  telemetry_stale: { title: 'In contact, but no reading accepted', look: 'Check the equipment communication below, and whether readings are being rejected.' },
+  equipment_unreachable: { title: 'Some equipment does not answer', look: 'Check the local address, unit id and cabling of the equipment marked below.' },
+  deliveries_rejected: { title: 'Readings were rejected', look: 'Usually the mapping, the profile or the gateway clock.' },
+  queue_backlog: { title: 'Readings are waiting on the gateway', look: 'It is in contact but is not clearing its backlog.' },
+  data_loss: { title: 'The gateway reported lost readings', look: 'The missing period is listed under reported data loss. It is never filled in.' },
+};
 type Obs = { data: { deviceId: string; parameter: string; value: number | null; unit: string; quality: string; observedAt: string; stale: boolean }[];
   counters: { deviceId: string; observedKwh: number; resets: number; gaps: number; intervals: unknown[] }[]; basis: string };
 const STATUS_TONE: Record<string, Tone> = { pending: 'neutral', awaiting_approval: 'warn', active: 'ok', revoked: 'danger', decommissioned: 'neutral' };
@@ -118,6 +128,11 @@ function GatewayDetail({ id, fetcher, canWrite, toast, onChanged }: { id: string
         </Notice>
       ) : null}
       {g.status === 'revoked' || g.status === 'decommissioned' ? <Notice tone="danger" title={`Gateway ${g.status}`}>{g.revokeReason ?? '—'}</Notice> : null}
+      {d.signals.filter((x) => !x.resolvedAt).map((x) => (
+        <Notice key={x.signal} tone={x.signal === 'offline' || x.signal === 'data_loss' ? 'danger' : 'warn'} title={`${SIGNAL[x.signal]?.title ?? words(x.signal)} · since ${fmtDate(x.openedAt, { time: true })}`}>
+          {x.detail.observations != null ? `${x.detail.observations} readings. ` : ''}{x.detail.reasons?.length ? `Reason: ${x.detail.reasons.join('; ')}. ` : ''}{SIGNAL[x.signal]?.look ?? ''}
+        </Notice>
+      ))}
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', margin: '8px 0' }}>
         <Fact label="Gateway connectivity" value={<Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>} note={g.lastSeenAt ? `last contact ${fmtAge(g.lastSeenAt)}` : 'no contact yet'} />
         <Fact label="Queued on the gateway" value={g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)} note={g.lastHealth?.oldestUnacknowledgedAt ? `oldest ${fmtAge(g.lastHealth.oldestUnacknowledgedAt)}` : '—'} />

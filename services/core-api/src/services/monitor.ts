@@ -24,7 +24,13 @@ export async function healthChecks(deps: Deps): Promise<Check[]> {
     failedRefunds: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_operations WHERE state='failed'`)).rows[0]!.n),
     stuckOutbox: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_operations WHERE state='pending' AND created_at < $1`, [new Date(deps.now().getTime() - 15 * 60_000).toISOString()])).rows[0]!.n),
     pendingWebhooks: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM payment_webhooks WHERE processed_at IS NULL AND received_at < $1`, [new Date(deps.now().getTime() - 15 * 60_000).toISOString()])).rows[0]!.n),
+    gateways: (await q.query<{ active: number; affected: number }>(`SELECT (SELECT count(*)::int FROM edge_gateways WHERE status='active') AS active, (SELECT count(DISTINCT gateway_id)::int FROM edge_gateway_signals WHERE resolved_at IS NULL) AS affected`)).rows[0]!,
+    syncWaiting: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM field_sync_operations WHERE result IN ('conflict','quarantined') AND resolution IS NULL AND received_at < $1`, [new Date(deps.now().getTime() - 48 * 3_600_000).toISOString()])).rows[0]!.n),
   }));
+  // Edge signals raise their own alerts when they open and end (edge-monitor.ts); this line shows the current state.
+  checks.push({ name: 'edge.gateways', ok: true, detail: `active ${r.gateways.active} · with an open signal ${r.gateways.affected}` });
+  // For information: supervisors decide these in Energy → Field work. They are not a platform fault.
+  checks.push({ name: 'field.sync', ok: true, detail: `conflicts and quarantined changes waiting for a supervisor > 48 h: ${r.syncWaiting}` });
   checks.push({ name: 'payments.outbox', ok: r.failedRefunds === 0 && r.stuckOutbox === 0, detail: `failed ${r.failedRefunds} · pending >15 min ${r.stuckOutbox}` });
   checks.push({ name: 'payments.webhooks', ok: r.pendingWebhooks === 0, detail: `unprocessed >15 min ${r.pendingWebhooks}` });
   return checks;

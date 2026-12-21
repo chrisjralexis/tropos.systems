@@ -2,12 +2,12 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** Phase C.9I (pull request #35, not merged), 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
+**Last updated:** C.9I (#35) and the Field and Edge staging package (#36) merged, 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
 **Where the code is (four distinct things):**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
-2. **`main` after the tag** — `c57cfa9`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33). Each merged with all required checks passing on GitHub. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0081_edge_diagnostic_sessions.sql` (72 migrations).
-3. **C.9I** — branch `feature/c9i-ecosystem-experience`, pull request #35, updated from `c57cfa9`: Experience Centre with Field Mobile, the Edge laboratory and guided journeys; a combined Field–Edge browser test; Field and Edge integrity corrections with migration `0082_edge_delivery_integrity.sql` ([reconciliation](qa/c9i-assurance-reconciliation.md)). **Not merged.** Its CI results are in the [C.9I report §5](qa/c9i-ecosystem-experience-report.md).
+2. **`main` after the tag** — `da6286d`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre and Field/Edge integrity (#35), Field and Edge staging package (#36). Each was merged with all eight checks passing on the merged commit's pull request. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0083_edge_gateway_signals.sql` (74 migrations).
+3. **`main`'s own run after #35** (`38220b6`) — seven checks passed; the cross-browser check failed on one Firefox page load that passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)). No product defect was found.
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
@@ -27,7 +27,7 @@
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
 
-## C.9I (pull request #35, not merged) in one paragraph
+## C.9I in one paragraph
 
 `npm run demo` now runs every product: Energy, Operations, Driver, Transition, **Field Mobile** (:5177) and an **Edge
 laboratory** (synthetic simulator, a gateway enrolled and approved by fingerprint, its read-only agent, and a local uplink

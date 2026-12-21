@@ -9,7 +9,7 @@ import type { V } from '../types';
 export function FleetAccess({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px 18px 8px", "overflowX": "auto" }}>
+      <div className="ops-scroll" tabIndex={0} role="region" aria-label="Data access by role (scrolls sideways)" style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px 18px 8px", "overflowX": "auto" }}>
         <div style={{ "display": "flex", "flexWrap": "wrap", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
           <div>
             <div style={{ "font": "600 16px Archivo,sans-serif" }}>
