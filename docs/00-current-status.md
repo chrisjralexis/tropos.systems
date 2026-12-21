@@ -6,8 +6,8 @@
 
 **Where the code is (four distinct things):**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
-2. **`main` after the tag** — `e4678c9`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32). Each merged with all required checks passing on GitHub. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0081_edge_diagnostic_sessions.sql` (72 migrations).
-3. **C.9I** — branch `feature/c9i-ecosystem-experience`, pull request #35, on top of `e4678c9`: Experience Centre with Field Mobile, the Edge laboratory and guided journeys; a combined Field–Edge browser test; documentation. **Not merged.** Its CI results are in the [C.9I report §5](qa/c9i-ecosystem-experience-report.md); the malware scanner rehearsal is blocked by a CI readiness defect that also affects `main`, fixed in PR #34 (stacked on #33, the PostgreSQL job limit).
+2. **`main` after the tag** — `c57cfa9`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33). Each merged with all required checks passing on GitHub. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0081_edge_diagnostic_sessions.sql` (72 migrations).
+3. **C.9I** — branch `feature/c9i-ecosystem-experience`, pull request #35, updated from `c57cfa9`: Experience Centre with Field Mobile, the Edge laboratory and guided journeys; a combined Field–Edge browser test; documentation. **Not merged.** Its CI results are in the [C.9I report §5](qa/c9i-ecosystem-experience-report.md).
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.

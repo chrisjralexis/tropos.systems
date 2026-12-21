@@ -109,7 +109,7 @@ Code under test: branch head `7511cf3` plus the Operations test update committed
 
 CI-CLAM-01 is not caused by C.9I. The pinned image contains signatures of 13 December; the updater fetched newer ones
 before clamd was listening, so clamd was not told to reload. The same job failed on #33 for the same reason, and passes on
-#34, which waits for fresh loaded signatures and keeps the 7-day limit.
+#34 (merged 21 December 2026), which waits for fresh loaded signatures and keeps the 7-day limit.
 
 ## 6. Screenshots (actual running applications, synthetic data)
 
@@ -129,10 +129,10 @@ before clamd was listening, so clamd was not told to reload. The same job failed
 | Priority | Id | Item | Type | Owner / next step |
 |---|---|---|---|---|
 | — | OA-C9I-01 | GitHub Actions capacity (was P0) | Resolved 21 Dec 2026 | — |
-| P0 | CI-CLAM-01 | Scanner readiness accepts a clamd still serving the image's old signatures; the rehearsal then fails on every branch | Defect (already on `main`) | PR #34 |
+| — | CI-CLAM-01 | Scanner readiness accepted a clamd still serving the image's old signatures (was P0; already on `main`) | Resolved 21 Dec 2026 | #34 merged (`c57cfa9`) |
 | P0 | S10 | "Core API tests (PGlite)" not in the live `main` ruleset | Dependency | Owner |
 | P1 | ST-01, ST-02 | Field Mobile and Edge ingestion absent from the staging package | Gap | Infrastructure PR after approval (OA-C9I-03) |
-| P1 | PR #33 | PostgreSQL job ran 13.7 of 15 minutes; limit raise in #33 | Risk | Merged together with, or before, #34 |
+| — | PR #33 | PostgreSQL job ran 13.7 of 15 minutes (was P1) | Resolved 21 Dec 2026 | Limit of 25 minutes merged with #34 |
 | P1 | C9I-T1 | Browser suites share one database and assume pristine fixtures (C9I-04); new suites must avoid counted fixtures | Test design risk | Convention recorded here; consider per-suite fixtures later |
 | P2 | ST-03 to ST-06 | Proxy limits, Edge sizing, Edge monitoring, staging acceptance scenarios | Gap | With staging |
 | P2 | C9I-D1 | Field Mobile not covered by the Design System adoption measure | Measurement gap | Extend `ds-adoption.mjs` scope in a later phase |

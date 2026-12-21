@@ -20,6 +20,14 @@ never moved to another commit (a correction is a new version).
 - **Added:** [local QA procedure](docs/qa/c9i-local-qa-procedure.md) mapped to the eight required CI jobs; [staging preparation](docs/qa/c9i-staging-preparation.md) (Field Mobile and Edge ingestion are not in the staging package yet); roadmap section for the first operational use; owner actions OA-C9I-01 to 03; `.replit` exposes Field Mobile (5177 → 8000).
 - **Migrations:** none. **Versions:** unchanged.
 
+### CI: malware scanner readiness (#34)
+
+- **Fixed:** the scanner rehearsal waits until clamd reports recent *loaded* signatures and requests a bounded reload when they are stale (`scripts/clamd-wait.mjs`). The under-7-day gate is unchanged.
+
+### CI: headroom for the PostgreSQL job
+
+- **Changed:** `api-postgres` ("API tests on PostgreSQL 16") job limit raised from 15 to 25 minutes. Measured times on 19 Dec 2026 were 10.7, 12.4 and 13.7 minutes; the earlier PGlite timeout after #29 showed the same trend. No tests, test timeouts or check names change.
+
 ### C.9H planning packages (documentation only)
 
 - **Added:** draft [Field employee trial plan](docs/99-c9h-field-employee-trial.md), [Edge laboratory plan](docs/100-c9h-edge-laboratory-plan.md) and [Edge gateway procurement specification](docs/101-c9h-edge-procurement-specification.md), with the owner decisions each needs (OA-C9H-01 to 03). Nothing is approved, scheduled, purchased or contacted; no supplier is recommended; no prices, retention periods or employment terms are set.
