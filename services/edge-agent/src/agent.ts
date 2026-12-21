@@ -16,6 +16,8 @@ export async function enrol(dataDir: string, api: string, code: string): Promise
   const r = await fetch(new URL('/v1/edge/enrol', api), { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, publicKey: id.publicKeyB64, agentVersion: AGENT_VERSION, hardware: process.env.TROPOS_EDGE_HARDWARE ?? `${process.platform}-${process.arch}` }) });
   const j = await r.json().catch(() => ({})) as { gatewayId?: string; fingerprint?: string; error?: { message?: string } };
+  // The limit is applied before the code is looked at, so the single-use code is still valid.
+  if (r.status === 429) throw new Error('Too many enrolment or sign-in attempts from this address. Wait one minute and run the same command again: the code has not been used.');
   if (!r.ok || !j.gatewayId) throw new Error(j.error?.message ?? `enrolment refused (${r.status})`);
   saveEnrolment(dataDir, j.gatewayId, api);
   return { gatewayId: j.gatewayId, fingerprint: id.fingerprint };

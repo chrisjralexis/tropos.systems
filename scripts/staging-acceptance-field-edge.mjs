@@ -112,7 +112,13 @@ try {
   wire = link(linkPort, new URL(EDGE)); await wire.up();
   const g = await must(manager, 'POST', '/v1/edge/gateways', { tenantId: CUST, energySiteId: SITE, name: 'SYNTHETIC acceptance gateway', pollSeconds: 5 }, 201, 'gateway created');
   const gw = g.gateway.id;
-  const e = await agent('enrol', '--api', `http://127.0.0.1:${linkPort}`, '--code', g.enrolmentCode, '--data', data);
+  // Everyone in this test shares one address, and enrolment counts towards the same per-address limit as sign-in. An
+  // installer would wait and repeat the command with the same code, so this does too; any other failure ends the test.
+  let e;
+  for (let i = 0; !e; i++) {
+    try { e = await agent('enrol', '--api', `http://127.0.0.1:${linkPort}`, '--code', g.enrolmentCode, '--data', data); }
+    catch (err) { if (i >= 8 || !/the code has not been used/.test(String(err.stderr ?? err.message))) throw err; await sleep(10_000); }
+  }
   check(e.gatewayId === gw, 'the gateway enrols through the Edge host');
   check((await agent('run', '--once', '--data', data)).config === 'not_approved', 'before approval it is given nothing');
   await must(manager, 'POST', `/v1/edge/gateways/${gw}/approve`, { fingerprint: e.fingerprint }, 200, 'its key is approved by fingerprint');

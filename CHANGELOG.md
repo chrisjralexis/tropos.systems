@@ -15,6 +15,7 @@ never moved to another commit (a correction is a new version).
 
 - **Fixed (Edge):** a damaged local queue no longer stops a gateway. The file is set aside, the readings that can be read are saved and delivered, and the damage is reported once. The number lost is stated as unknown.
 - **Fixed (Field):** work saved on a device by a newer version of the app is left untouched and not sent until the app is updated.
+- **Changed (Edge):** when enrolment is refused because of too many attempts from one address, the agent says to wait a minute and that the code has not been used. The staging acceptance test does the same instead of failing by chance.
 - **Fixed (Operations):** on a narrow screen, the "Roles & data access" table can be scrolled with the keyboard. The every-screen sweep now applies the accessibility rules at phone width as well.
 - **Changed (tests):** every page load of the every-screen sweep fails after 60 seconds and names the requests still pending, instead of using the test's ten minutes (Firefox, B42).
 - **Versions, migrations:** unchanged.
