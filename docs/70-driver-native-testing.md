@@ -1,8 +1,10 @@
 # 70 · Tropos Driver: native readiness review and internal testing procedure (Phase 6 WS7)
 
 **Status:**
-- **Not yet done:** no iOS or Android binary has been built or installed, and none can be until REAP's Apple Developer and Google Play Console accounts exist.
+- **Compiled, not installed:** both applications compile unsigned in the `Native build` workflow ([docs/104](104-mobile-readiness.md)). Nothing has been installed on a phone. Signed builds and store testing need REAP's Apple Developer and Google Play Console accounts.
 - **Still disabled:** live payments, live charging and telematics. Internal builds point at **staging**, which runs `beta_staging` (simulated chargers and payments).
+
+The evidence for both mobile applications, and the open Driver findings, are in [docs/104](104-mobile-readiness.md).
 
 ## 1 · Readiness review (code as of Phase 6)
 
@@ -15,7 +17,7 @@
 | Active sessions | Double taps send nothing; one session per driver enforced by the database; unconfirmed starts fail after 2 min, not retried | Core `concurrency`; e2e | — |
 | Payments and receipts | Card capture recorded before the provider call; an unconfirmed outcome is never retried and is shown as needing attention (Phase 6 WS3) | Core `ambiguous-outcomes` | Real provider sandbox (Stage C) |
 | Vehicles and fleet assignments | Personal vehicles private (RLS); fleet vehicle appears and disappears with the assignment | Core `security-audit`, `cross-platform` | — |
-| Location | **Not requested.** Distances are from a labelled reference point. Adding `expo-location` needs the Expo SDK 57 documentation (blocked in this environment), a "while using the app" rationale, and an allow-list update in `scripts/verify-native-config.mjs` | `verify-native-config` (4 Android permissions: camera, internet, notifications, vibrate) | Stage C |
+| Location | **Not requested.** Distances are from a labelled reference point. Adding `expo-location` needs the Expo SDK 57 documentation (blocked in this environment), a "while using the app" rationale, and an allow-list update in `scripts/verify-native-config.mjs` | `verify-native-config` (4 declared Android permissions: camera, internet, notifications, vibrate; the compiled application has 29, see [docs/104](104-mobile-readiness.md) D4) | Stage C |
 | Push | `expo-notifications` installed; notifications are in-app only. Push needs APNs and FCM credentials and a server-side sender | `app.json` | Stage C |
 | Build configuration | Bundle and package id `gd.reap.tropos.driver`. EAS profiles: `development` (emulator), `beta-internal` (APK), `beta-testflight`, `production`. Store version from EAS (remote) | `apps/driver/eas.json` | Replace `api.staging.tropos.invalid` with the real staging host |
 | Accessibility | 90 responsive and axe checks on the web build (Phase 5.4); buttons named; 24 px minimum targets | e2e `driver-ui` | VoiceOver, TalkBack, 200 % font scaling, safe areas on notched devices |

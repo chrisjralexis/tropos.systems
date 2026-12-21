@@ -45,8 +45,8 @@ jobs:
       # list, so a new workspace is tested without editing this file.
       - name: Workspace unit tests (all workspaces except Core API, which runs in core-api-pglite)
         run: node scripts/test-workspaces.mjs --exclude @tropos/core-api
-      - name: Web builds (Operations, Energy, Transition)
-        run: npm run build -w tropos-operations -w @tropos/energy -w @tropos/transition
+      - name: Builds (every workspace that has one - Operations, Energy, Transition, Field, website, Core API)
+        run: npm run build
       - name: Driver native configuration (expo prebuild; permission allow-list; no binary built)
         run: node scripts/verify-native-config.mjs
       - name: Software bill of materials (CycloneDX) and licence check

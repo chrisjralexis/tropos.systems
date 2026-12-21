@@ -6,8 +6,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
 import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, diagnosticLine, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
 import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, type Tone } from '@tropos/ui-web';
-import { FieldStore, forgetPerson, InvalidAnswer, Offline, rememberedPerson, rememberPerson, SignInNeeded, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type Transport, type WorkPackage } from './offline';
+import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
+import { flipSign, NUMBER_HINT, readNumber } from './number';
+import { createTransport } from './transport';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
 const kv: KeyValueStore = {
@@ -101,40 +103,17 @@ export function FieldApp() {
   useEffect(() => { let current = true; setStoreState('checking'); store?.schema().then((r) => { if (current) setStoreState(r.ok ? 'ok' : 'newer'); }).catch(() => { if (current) setStoreState('ok'); }); return () => { current = false; }; }, [store]);
   const bearer = useCallback(async () => (auth.mode === 'oidc' ? await holder.accessToken() : token), [auth.mode, token]);
 
-  /** Answers that decide nothing about the work itself: it stays queued on this device. */
-  const undecided = (r: Response) => {
-    if (r.status === 401) throw new SignInNeeded('sign in again');
-    if (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 425) throw new Offline(`Tropos Core is busy (${r.status})`);
-  };
-  /** The network side of the offline store. A failed fetch is "offline": nothing was decided by the server. */
-  const transport = useMemo<Transport>(() => ({
-    async sync(operations) {
-      let r: Response;
-      try { r = await fetch(`${API}/v1/field/sync`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await bearer()}` }, body: JSON.stringify({ protocol: 1, operations }) }); }
-      catch { throw new Offline('offline'); }
-      undecided(r);
-      const j = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(j?.error?.message ?? `sync refused (${r.status})`);
-      if (j?.protocol !== 1) throw new InvalidAnswer('Tropos Core did not confirm the changes. Nothing was removed from this device.');
-      return j.results;
-    },
-    async upload(op) {
-      let r: Response;
-      try {
-        r = await fetch(`${API}/v1/documents/upload?ownerType=service_visit&ownerId=${encodeURIComponent(op.visitId)}&kind=${op.contentType === 'application/pdf' ? 'inspection_report' : 'photo'}`, { method: 'POST',
-          headers: { authorization: `Bearer ${await bearer()}`, 'content-type': op.contentType, 'x-filename': encodeURIComponent(op.filename), 'idempotency-key': op.opId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128) }, body: op.file });
-      } catch { throw new Offline('offline'); }
-      undecided(r);
-      const j = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(j?.error?.message ?? `upload refused (${r.status})`);
-      return { id: j?.id };
-    },
-  }), [bearer]);
+  const transport = useMemo(() => createTransport({ api: API, bearer }), [bearer]);
   const [syncing, setSyncing] = useState(false);
-  const syncNow = useCallback(async () => {
-    if (!store || syncing || storeState !== 'ok') return;
+  /** `quiet`: started by the app, not by the person. It reports what was sent or refused, not that it is still waiting. */
+  const latestSync = useRef<(quiet?: boolean) => Promise<void>>(async () => { /* set below */ });
+  const sending = useRef(false), again = useRef(false);
+  const syncNow = useCallback(async (quiet = false) => {
+    if (!store || storeState !== 'ok') return;
+    // Asked while a sync is finishing: that one may already have looked at the queue for the last time, so look once more.
+    if (sending.current) { again.current = true; return; }
     if (!me) { setToast({ msg: 'Sign in to send what is waiting on this device.', tone: 'warn' }); return; }
-    setSyncing(true);
+    sending.current = true; again.current = false; setSyncing(true);
     try {
       const before = new Set((await store.attention()).map((o) => o.opId));
       const r = await store.flush(transport);
@@ -143,12 +122,29 @@ export function FieldApp() {
       const changed = new Set((await store.attention()).filter((o) => !before.has(o.opId)).map((o) => o.visitId));
       for (const id of changed) { try { await store.refreshPackage(await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`)); } catch { /* no longer available to this person, or offline */ } }
       const attention = (await store.attention()).length;
-      setToast(r.signIn ? { msg: `Your sign-in has expired. ${r.remaining} change${r.remaining === 1 ? ' is' : 's are'} kept on this device; sign in again to send.`, tone: 'warn' }
+      if (!quiet || r.sent || r.signIn) setToast(r.signIn ? { msg: `Your sign-in has expired. ${r.remaining} change${r.remaining === 1 ? ' is' : 's are'} kept on this device; sign in again to send.`, tone: 'warn' }
         : r.offline ? { msg: `Offline: ${r.remaining} change${r.remaining === 1 ? '' : 's'} waiting to send.`, tone: 'warn' }
         : attention ? { msg: `Sent. ${attention} item${attention === 1 ? ' needs' : 's need'} your attention (see Sync).`, tone: 'warn' } : { msg: r.sent ? 'All changes sent.' : 'Nothing to send.', tone: 'ok' });
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
-    finally { setSyncing(false); setTick((t) => t + 1); }
-  }, [store, transport, syncing, me, client, storeState]);
+    finally {
+      sending.current = false; setSyncing(false); setTick((t) => t + 1);
+      if (again.current) { again.current = false; if ((await store.queue().catch(() => [])).length) void latestSync.current(true); }
+    }
+  }, [store, transport, me, client, storeState]);
+  // A phone suspends the app in a pocket and often reports "online" with no usable signal, so waiting for a connection
+  // event is not enough: what is queued is tried again when the app is opened, and every minute while it is open.
+  latestSync.current = syncNow;
+  useEffect(() => {
+    if (!store || !me || storeState !== 'ok') return;
+    const retry = () => {
+      if (document.visibilityState !== 'visible') return;
+      setOnline(navigator.onLine);
+      if (navigator.onLine) void store.queue().then((q) => { if (q.length) void latestSync.current(true); }).catch(() => { /* storage unavailable: shown when the person records */ });
+    };
+    const t = setInterval(retry, 60_000);
+    document.addEventListener('visibilitychange', retry); addEventListener('pageshow', retry);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', retry); removeEventListener('pageshow', retry); };
+  }, [store, me, storeState]);
   useEffect(() => { if (online && store && me && storeState === 'ok') void syncNow(); }, [online, store, me, storeState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (email: string) => {
@@ -206,7 +202,7 @@ export function FieldApp() {
         ) : null}
         {store && storeState === 'ok' ? (route.name === 'visit'
           ? <VisitScreen key={route.id} id={route.id} client={client} store={store} online={online && !!me} tick={tick} bump={() => setTick((t) => t + 1)} sync={syncNow} setToast={setToast} />
-          : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={syncNow} online={online && !!me} changed={() => setTick((t) => t + 1)} />
+          : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={() => void syncNow()} online={online && !!me} changed={() => setTick((t) => t + 1)} />
           : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
         <p className="fd-foot">Data on this device is protected by the device lock and this browser profile only. Offline copies expire; signing out removes what has been sent.</p>
       </div>
@@ -274,6 +270,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const [queued, setQueued] = useState<QueuedOp[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const { draft, remember } = useDraft(store, id);
   // C.9I: an open Edge diagnostic session blocks submission (server rule); known only while online.
   const [sessionOpen, setSessionOpen] = useState(false);
   const load = useCallback(async () => {
@@ -283,6 +280,9 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     if (online) { try { setErr(null); setDetail(await client.request<Detail>('GET', `/v1/field/visits/${id}`)); } catch (e) { setErr(e); } }
   }, [client, store, id, online]);
   useEffect(() => { void load(); }, [load, tick]);
+  // A finished visit takes no more records, so nothing typed for it is kept on the device.
+  const finished = ['verified', 'closed', 'cancelled'].includes(detail?.visit.state ?? '');
+  useEffect(() => { if (finished) void store.saveDraft(id, {}).catch(() => { /* removed next time */ }); }, [finished, store, id]);
   const visit: Visit | null = (pkg?.visit as Visit | undefined) ?? detail?.visit ?? null;
   // The local copy holds the version the next queued action is based on; the server's state is shown when online.
   const shownState = queued.length && pkg ? pkg.visit.state : detail?.visit.state ?? pkg?.visit.state;
@@ -340,8 +340,8 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
 
       {pkg ? <EquipmentCard pkg={pkg} client={client} online={online} /> : null}
       <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} onOpenChange={setSessionOpen} />
-      {working && pkg?.visit.form ? <FormCard pkg={pkg} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
-      {working ? <RecordCard pkg={pkg} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
+      {working && draft && pkg?.visit.form ? <FormCard pkg={pkg} draft={draft} remember={remember} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
+      {working && draft ? <RecordCard pkg={pkg} draft={draft} remember={remember} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
           try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); }
           catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
@@ -356,6 +356,38 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
         {!queued.length && !detail?.observations.length && !detail?.measurements.length ? <p className="fd-muted">{online ? 'Nothing recorded yet.' : 'Records already sent are shown when you are online.'}</p> : null}
       </Card>
     </>
+  );
+}
+/** What is typed on a visit, kept on the device as it is typed (see offline.ts). Null until it has been read back. */
+type Remember = <K extends keyof VisitDraft>(part: K, value: VisitDraft[K]) => void;
+function useDraft(store: FieldStore, id: string): { draft: VisitDraft | null; remember: Remember } {
+  const [draft, setDraft] = useState<VisitDraft | null>(null);
+  const current = useRef<VisitDraft>({}), pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const write = useCallback(() => {
+    if (!pending.current) return;
+    clearTimeout(pending.current); pending.current = null;
+    void store.saveDraft(id, current.current).catch(() => { /* storage unavailable: saving the record reports it */ });
+  }, [store, id]);
+  useEffect(() => {
+    let live = true;
+    store.draft(id).catch(() => ({})).then((d) => { if (live) { current.current = d; setDraft(d); } });
+    const hidden = () => { if (document.visibilityState === 'hidden') write(); };
+    document.addEventListener('visibilitychange', hidden); addEventListener('pagehide', write);
+    return () => { live = false; write(); document.removeEventListener('visibilitychange', hidden); removeEventListener('pagehide', write); };
+  }, [store, id, write]);
+  const remember = useCallback<Remember>((part, value) => {
+    current.current = { ...current.current, [part]: value };
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(write, 300);
+    if (value === undefined) write(); // the record was saved, or the text was emptied
+  }, [write]);
+  return { draft, remember };
+}
+/** A number as text with a sign button (the decimal keypad of an iPhone has no minus key). */
+function NumberInput({ value, onChange, ...ids }: { value: string; onChange: (v: string) => void } & ReturnType<typeof a>) {
+  return (
+    <span className="fd-number"><Input {...ids} inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
+      <Button aria-label="Change sign" aria-controls={ids.id} onClick={() => onChange(flipSign(value))}>±</Button></span>
   );
 }
 type GatewayOption = { id: string; name: string; lastSeenAt: string | null; devices: { id: string; label: string; lastObservedAt: string | null }[] };
@@ -451,23 +483,36 @@ function EquipmentCard({ pkg, client, online }: { pkg: WorkPackage; client: Retu
     try { const a = await client.request<{ kind: string; manufacturer: string | null; model: string | null; serial: string | null; siteName: string }>('GET', `/v1/assets/resolve?ref=${encodeURIComponent(r)}`); setFound(`${a.siteName}: ${words(a.kind)} · ${dash(a.manufacturer)} ${dash(a.model)} · serial ${dash(a.serial)}`); }
     catch { setFound('Not found, or not equipment you can see.'); }
   };
+  // The camera is on only while scanning: it stops on a result, on request, when the app is left and when the visit is closed.
+  const stopScan = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') stopScan.current?.(); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => { document.removeEventListener('visibilitychange', hidden); stopScan.current?.(); };
+  }, []);
   const scan = async () => {
-    setScanning(true);
+    let stopped = false, stream: MediaStream | null = null;
+    const stop = () => { stopped = true; stream?.getTracks().forEach((t) => t.stop()); };
+    stopScan.current = stop;
+    setScanning(true); setFound(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (stopped) { stop(); return; } // left while the permission question was open
       const v = video.current!; v.srcObject = stream; await v.play();
       const Det = (globalThis as unknown as { BarcodeDetector: new (o: { formats: string[] }) => { detect(s: HTMLVideoElement): Promise<{ rawValue: string }[]> } }).BarcodeDetector;
       const det = new Det({ formats: ['qr_code'] });
-      for (let i = 0; i < 150; i++) { const codes = await det.detect(v).catch(() => []); if (codes[0]) { setRef(codes[0].rawValue); await look(codes[0].rawValue); break; } await new Promise((r) => setTimeout(r, 200)); }
-      stream.getTracks().forEach((t) => t.stop());
-    } catch { setFound('The camera is not available; type the label reference instead.'); } finally { setScanning(false); }
+      let code: string | null = null;
+      for (let i = 0; i < 150 && !code && !stopped; i++) { code = (await det.detect(v).catch(() => []))[0]?.rawValue ?? null; if (!code) await new Promise((r) => setTimeout(r, 200)); }
+      stop();
+      if (code) { setRef(code); await look(code); } else if (stopScan.current === stop) setFound('No label was read. Try again, or type the label reference.');
+    } catch { if (!stopped) setFound('The camera is not available; type the label reference instead.'); } finally { stop(); setScanning(false); }
   };
   return (
     <Card title="Equipment at this installation" subtitle="Label references are not secret and grant nothing on their own.">
       <div className="fd-row">
         <Field label="Label reference (TA-…)">{(f0) => <Input {...a(f0)} value={ref} onChange={(e) => setRef(e.target.value)} placeholder="TA-0123456789ABCDEF" autoCapitalize="characters" />}</Field>
         <Button onClick={() => void look(ref)} disabled={!ref.trim()}>Look up</Button>
-        {canScan ? <Button onClick={() => void scan()} disabled={scanning}>{scanning ? 'Scanning…' : 'Scan label'}</Button> : null}
+        {canScan ? <Button onClick={() => (scanning ? stopScan.current?.() : void scan())}>{scanning ? 'Stop scanning' : 'Scan label'}</Button> : null}
       </div>
       <video ref={video} className="fd-video" hidden={!scanning} muted playsInline />
       {found ? <p role="status">{found}</p> : null}
@@ -476,36 +521,63 @@ function EquipmentCard({ pkg, client, online }: { pkg: WorkPackage; client: Retu
   );
 }
 
-function FormCard({ pkg, onSave }: { pkg: WorkPackage; onSave: (answers: Record<string, unknown>) => void }) {
+function FormCard({ pkg, draft, remember, onSave }: { pkg: WorkPackage; draft: VisitDraft; remember: Remember; onSave: (answers: Record<string, unknown>) => Promise<boolean> }) {
   const t = pkg.form as FormTemplate | null;
-  const [answers, setAnswers] = useState<Record<string, unknown>>(pkg.formResponse?.answers ?? {});
+  const base = pkg.formResponse?.version ?? 0;
+  // Unsaved answers are shown again only over the version they were typed on.
+  const [v, setV] = useState<{ answers: Record<string, unknown>; numbers: Record<string, string> }>(() => {
+    if (draft.form?.base === base) return { answers: draft.form.answers, numbers: draft.form.numbers };
+    const saved = pkg.formResponse?.answers ?? {};
+    return { answers: saved, numbers: Object.fromEntries(Object.entries(saved).filter(([, x]) => typeof x === 'number').map(([k, x]) => [k, String(x)])) };
+  });
+  const [checked, setChecked] = useState(false);
   if (!t) return null;
-  const set = (k: string, v: unknown) => setAnswers((a) => { const n = { ...a }; if (v === '' || v == null) delete n[k]; else n[k] = v; return n; });
+  const { answers, numbers } = v;
+  const change = (n: typeof v) => { setV(n); remember('form', { base, ...n }); };
+  const set = (k: string, x: unknown) => { const n = { ...answers }; if (x === '' || x == null) delete n[k]; else n[k] = x; change({ answers: n, numbers }); };
+  // Numbers stay as typed until the form is saved; one that cannot be read stops the save and is shown.
+  const invalid = t.fields.filter((f) => f.type === 'number' && (numbers[f.id] ?? '').trim() !== '' && readNumber(numbers[f.id]!) == null).map((f) => f.id);
+  const save = () => {
+    setChecked(true);
+    if (invalid.length) return;
+    const out = { ...answers };
+    for (const f of t.fields) if (f.type === 'number') { const n = readNumber(numbers[f.id] ?? ''); if (n == null) delete out[f.id]; else out[f.id] = n; }
+    void onSave(out).then((ok) => { if (ok) { remember('form', undefined); setChecked(false); } });
+  };
   return (
     <Card title={t.title} subtitle={`Version ${t.version} · draft template, not approved by REAP engineering · records what was observed; no pass/fail limits`}>
       {t.fields.map((f) => (
-        <Field key={f.id} label={f.type === 'number' ? `${f.label} (${f.unit})` : f.label} required={!!f.required}>{(f0) =>
+        <Field key={f.id} label={f.type === 'number' ? `${f.label} (${f.unit})` : f.label} required={!!f.required} error={checked && invalid.includes(f.id) ? NUMBER_HINT : null}>{(f0) =>
           f.type === 'choice' ? <Select {...a(f0)} value={(answers[f.id] as string) ?? ''} onChange={(e) => set(f.id, e.target.value)}><option value="">—</option>{f.options.map((o) => <option key={o} value={o}>{words(o)}</option>)}</Select>
-          : f.type === 'number' ? <Input {...a(f0)} inputMode="decimal" value={answers[f.id] == null ? '' : String(answers[f.id])} onChange={(e) => set(f.id, e.target.value === '' ? '' : Number(e.target.value))} />
+          : f.type === 'number' ? <NumberInput {...a(f0)} value={numbers[f.id] ?? ''} onChange={(x) => change({ answers, numbers: { ...numbers, [f.id]: x } })} />
           : f.type === 'check' ? <input {...a(f0)} type="checkbox" checked={answers[f.id] === true} onChange={(e) => set(f.id, e.target.checked)} />
           : <TextArea {...a(f0)} rows={3} value={(answers[f.id] as string) ?? ''} onChange={(e) => set(f.id, e.target.value)} />}
         </Field>
       ))}
-      <Button variant="primary" onClick={() => onSave(answers)}>Save form</Button>
+      {checked && invalid.length ? <Notice tone="warn" role="alert">The form was not saved. Correct the number marked above.</Notice> : null}
+      <Button variant="primary" onClick={save}>Save form</Button>
     </Card>
   );
 }
 
-function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
+const EMPTY_O = { kind: 'note', severity: '', text: '', deviceId: '' };
+const EMPTY_M = { parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' };
+function RecordCard({ pkg, draft, remember, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; draft: VisitDraft; remember: Remember; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
   const equipment = ((pkg?.equipment as { id: string; kind: string; serial: string | null }[]) ?? []);
   const instruments = ((pkg?.instruments as { id: string; name: string; calibrationState: string }[]) ?? []);
-  const [o, setO] = useState({ kind: 'note', severity: '', text: '', deviceId: '' });
-  const [m, setM] = useState({ parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' });
+  const [o, putO] = useState({ ...EMPTY_O, ...draft.observation });
+  const [m, putM] = useState({ ...EMPTY_M, ...draft.measurement });
   const [file, setFile] = useState<File | null>(null);
-  const [note, setNote] = useState('');
+  const [note, putNote] = useState(draft.evidenceNote ?? '');
+  const setO = (n: typeof o) => { putO(n); remember('observation', n.text || n.deviceId ? n : undefined); };
+  const setM = (n: typeof m) => { putM(n); remember('measurement', n.value || n.parameter ? n : undefined); };
+  const setNote = (n: string) => { putNote(n); remember('evidenceNote', n || undefined); };
+  // The inputs are emptied after each choice, so the same file can be chosen again after it was removed.
+  const pick = (e: { target: HTMLInputElement }) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; };
   // What was typed is cleared only once it is stored on the device.
   const [saving, setSaving] = useState(false);
   const save = (f: () => Promise<boolean>, clear: () => void) => { if (saving) return; setSaving(true); void f().then((ok) => { if (ok) clear(); }).finally(() => setSaving(false)); };
+  const reading = readNumber(m.value);
   const paramOk = /^[a-z][a-z0-9_]{1,63}$/.test(m.parameter);
   return (
     <>
@@ -514,24 +586,29 @@ function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: Wo
         {o.kind === 'defect' || o.kind === 'safety' ? <Field label="Severity">{(f0) => <Select {...a(f0)} value={o.severity} onChange={(e) => setO({ ...o, severity: e.target.value })}><option value="">—</option>{['low', 'medium', 'high', 'critical'].map((s) => <option key={s}>{s}</option>)}</Select>}</Field> : null}
         <Field label="Equipment (optional)">{(f0) => <Select {...a(f0)} value={o.deviceId} onChange={(e) => setO({ ...o, deviceId: e.target.value })}><option value="">—</option>{equipment.map((d) => <option key={d.id} value={d.id}>{words(d.kind)} {dash(d.serial)}</option>)}</Select>}</Field>
         <Field label="What you observed" required>{(f0) => <TextArea {...a(f0)} rows={3} value={o.text} onChange={(e) => setO({ ...o, text: e.target.value })} />}</Field>
-        <Button variant="primary" disabled={saving || !o.text.trim()} onClick={() => save(() => onObservation({ kind: o.kind, text: o.text.trim(), ...(o.severity ? { severity: o.severity } : {}), ...(o.deviceId ? { deviceId: o.deviceId } : {}), recordedAt: new Date().toISOString() }), () => setO({ kind: 'note', severity: '', text: '', deviceId: '' }))}>Record observation</Button>
+        <Button variant="primary" disabled={saving || !o.text.trim()} onClick={() => save(() => onObservation({ kind: o.kind, text: o.text.trim(), ...(o.severity ? { severity: o.severity } : {}), ...(o.deviceId ? { deviceId: o.deviceId } : {}), recordedAt: new Date().toISOString() }), () => setO(EMPTY_O))}>Record observation</Button>
       </Card>
       <Card title="Add a measurement" subtitle="Each reading states where it came from. No acceptance limits are applied here.">
         <Field label="Parameter" hint="lower case with underscores, e.g. dc_string_voltage" error={m.parameter && !paramOk ? 'Use lower-case letters, digits and underscores' : null} required>{(f0) => <Input {...a(f0)} value={m.parameter} onChange={(e) => setM({ ...m, parameter: e.target.value })} />}</Field>
         <div className="fd-row">
-          <Field label="Value" required>{(f0) => <Input {...a(f0)} inputMode="decimal" value={m.value} onChange={(e) => setM({ ...m, value: e.target.value })} />}</Field>
+          <Field label="Value" error={m.value.trim() && !/^[+\-\u2212\u2013]?$/.test(m.value.trim()) && reading == null ? NUMBER_HINT : null} required>{(f0) => <NumberInput {...a(f0)} value={m.value} onChange={(x) => setM({ ...m, value: x })} />}</Field>
           <Field label="Unit" required>{(f0) => <Input {...a(f0)} value={m.unit} onChange={(e) => setM({ ...m, unit: e.target.value })} placeholder="V, A, kW, °C" />}</Field>
         </div>
         <Field label="Source of the reading">{(f0) => <Select {...a(f0)} value={m.provenance} onChange={(e) => setM({ ...m, provenance: e.target.value })}>{MEASUREMENT_PROVENANCE.filter((p) => p !== 'synthetic' && p !== 'edge').map((p) => <option key={p} value={p}>{p}</option>)}</Select>}</Field>
         {m.provenance === 'instrument' ? <Field label="Instrument" required>{(f0) => <Select {...a(f0)} value={m.instrumentId} onChange={(e) => setM({ ...m, instrumentId: e.target.value })}><option value="">—</option>{instruments.map((i) => <option key={i.id} value={i.id}>{i.name} ({words(i.calibrationState)})</option>)}</Select>}</Field> : null}
         <Field label="Equipment (optional)">{(f0) => <Select {...a(f0)} value={m.deviceId} onChange={(e) => setM({ ...m, deviceId: e.target.value })}><option value="">—</option>{equipment.map((d) => <option key={d.id} value={d.id}>{words(d.kind)} {dash(d.serial)}</option>)}</Select>}</Field>
         <Field label="Method (optional)">{(f0) => <Input {...a(f0)} value={m.method} onChange={(e) => setM({ ...m, method: e.target.value })} />}</Field>
-        <Button variant="primary" disabled={saving || !paramOk || m.value === '' || !Number.isFinite(Number(m.value)) || !m.unit.trim() || (m.provenance === 'instrument' && !m.instrumentId)}
-          onClick={() => save(() => onMeasurement({ parameter: m.parameter, value: Number(m.value), unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
+        <Button variant="primary" disabled={saving || !paramOk || reading == null || !m.unit.trim() || (m.provenance === 'instrument' && !m.instrumentId)}
+          onClick={() => save(() => onMeasurement({ parameter: m.parameter, value: reading!, unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
             ...(m.instrumentId && m.provenance === 'instrument' ? { instrumentId: m.instrumentId } : {}), ...(m.deviceId ? { deviceId: m.deviceId } : {}), ...(m.method ? { method: m.method } : {}) }), () => setM({ ...m, value: '' }))}>Record measurement</Button>
       </Card>
       <Card title="Add evidence" subtitle="Photo or PDF, up to 15 MB. Shown as not yet accepted until it passes the malware scan.">
-        <Field label="File">{(f0) => <input {...a(f0)} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}</Field>
+        <div className="fd-row">
+          {/* `capture` opens the camera at once and hides the phone's files, so a PDF or an earlier photo needs its own input. */}
+          <label className="tp-btn fd-pick"><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={pick} />Take a photo</label>
+          <label className="tp-btn fd-pick"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={pick} />Choose a photo or PDF</label>
+        </div>
+        {file ? <p role="status">Selected: {file.name || 'photo'} ({Math.max(1, Math.round(file.size / 1024))} KB) <button type="button" className="fd-x" aria-label="Remove the selected file" onClick={() => setFile(null)}>×</button></p> : null}
         <Field label="What it shows">{(f0) => <Input {...a(f0)} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <Button variant="primary" disabled={saving || !file} onClick={() => { if (file) save(() => onEvidence(file, note.trim()), () => { setFile(null); setNote(''); }); }}>Attach evidence</Button>
       </Card>

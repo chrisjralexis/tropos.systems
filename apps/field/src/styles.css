@@ -22,3 +22,17 @@ body { margin: 0; background: var(--tp-color-surface); }
 .fd-x { background: none; border: 0; font-size: 20px; min-width: 44px; min-height: 44px; cursor: pointer; }
 .fd-video { width: 100%; max-height: 260px; background: #000; border-radius: var(--tp-radius-md); }
 .fd-foot { color: var(--tp-color-text-muted); font-size: 12px; }
+/* Below 16 px, an iPhone zooms the page when a field is touched. */
+.fd-main .tp-input { font-size: 16px; min-height: 44px; }
+/* Room between controls, so a finger meets the right one. */
+.fd-main .tp-field:not(.fd-row .tp-field) { margin-bottom: var(--tp-space-3); }
+.fd-main .fd-row { margin-bottom: var(--tp-space-2); }
+.fd-number { display: flex; gap: var(--tp-space-2); }
+.fd-number .tp-btn { min-width: 44px; min-height: 44px; }
+.fd-pick { position: relative; cursor: pointer; }
+.fd-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.fd-pick:focus-within { outline: var(--tp-focus-width) solid var(--tp-focus-color); outline-offset: var(--tp-focus-offset); }
+/* The page reaches behind the notch and the home indicator (viewport-fit=cover); its content does not. */
+.tp-shell__header { padding: env(safe-area-inset-top) max(var(--tp-space-4), env(safe-area-inset-right)) 0 max(var(--tp-space-4), env(safe-area-inset-left)); }
+@media (max-width: 1023px) { .tp-shell__main { padding-left: max(var(--tp-space-6), env(safe-area-inset-left)); padding-right: max(var(--tp-space-6), env(safe-area-inset-right)); padding-bottom: calc(var(--tp-space-10) + env(safe-area-inset-bottom)); } }
+@media (max-width: 767px) { .tp-shell__main { padding-left: max(var(--tp-space-4), env(safe-area-inset-left)); padding-right: max(var(--tp-space-4), env(safe-area-inset-right)); } }
