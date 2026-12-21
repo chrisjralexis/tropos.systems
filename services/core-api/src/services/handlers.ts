@@ -2,6 +2,7 @@
 import type { Deps } from '../modules/common';
 import type { JobHandler } from './jobs';
 import { runMonitor } from './monitor';
+import { runEdgeMonitor } from './edge-monitor';
 import { retentionSweep } from '../modules/privacy';
 import { generateMaintenance, runScheduledReports } from '../modules/maintenance';
 import { deliverPush } from '../modules/driver';
@@ -16,6 +17,7 @@ import { measureUsage } from '../modules/saas';
 export function jobHandlers(deps: Deps, extra: Record<string, JobHandler> = {}): Record<string, JobHandler> {
   return {
     'monitor.check': async () => { await runMonitor(deps); },
+    'edge.monitor': async () => { await runEdgeMonitor(deps); },
     'retention.sweep': async () => { await retentionSweep(deps); await purgeExpiredSecrets(deps.db, deps.now()); },
     'maintenance.generate': async () => { await generateMaintenance(deps); },
     'reports.scheduled': async () => { await runScheduledReports(deps); },

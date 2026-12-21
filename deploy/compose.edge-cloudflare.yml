@@ -20,3 +20,5 @@ services:
     environment: { TRUSTED_PROXY_HOPS: "3" }
   migrate:
     environment: { TRUSTED_PROXY_HOPS: "3" }
+  edge-ingress:                             # only with --profile edge
+    environment: { EDGE_PROXY_HOPS: "2" }

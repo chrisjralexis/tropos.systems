@@ -28,7 +28,12 @@ const PINNED_OFF = { ENERGY_CONNECTORS: 'off', ALLOW_UNVERIFIED_CONNECTORS: 'off
 /** Settings a named local rehearsal may relax (the API also requires TROPOS_REHEARSAL=local for each). */
 const REHEARSAL_MAY_RELAX = ['AUTH_MODE', 'OBJECT_STORAGE'];
 /** Tropos's own containers (built from deploy/Dockerfile). */
-const TROPOS = ['migrate', 'api', 'api-b', 'worker', 'operations', 'energy', 'transition'];
+const TROPOS = ['migrate', 'api', 'api-b', 'worker', 'operations', 'energy', 'transition', 'field', 'edge-ingress'];
+/** Tropos containers on the reverse-proxy network: they serve pages or pass requests on, and hold no server secret. */
+const FRONT = ['operations', 'energy', 'transition', 'field', 'edge-ingress'];
+const SERVER_SECRETS = ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'SESSION_SECRET', 'SESSION_SECRET_PREVIOUS', 'PAYMENT_WEBHOOK_SECRET', 'AWS_SECRET_ACCESS_KEY', 'SMTP_PASSWORD', 'PG_CA_CERT'];
+/** ST-02: everything the gateway ingress may be given. It holds no credential of any kind. */
+const INGRESS_ENV = ['TROPOS_ENV', 'TROPOS_API_URL', 'PORT', 'HSTS', 'EDGE_PROXY_HOPS', 'EDGE_ENROL_PER_MIN', 'EDGE_REQUESTS_PER_MIN', 'EDGE_MAX_IN_FLIGHT', 'EDGE_UPSTREAM_TIMEOUT_MS', 'EDGE_BODY_TIMEOUT_MS'];
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
 /** C.9.2.3: where the managed database's CA appears inside the API, worker and migration containers. */
 export const CA_PATH = '/run/secrets/pg-ca.crt';
@@ -63,6 +68,8 @@ export function checkCompose(base, routing, keys = configKeys()) {
     if (s.ports?.length) out.push(`base: ${name} publishes host ports (${s.ports.join(', ')}); use expose and the reverse proxy`);
     const nets = Array.isArray(s.networks) ? s.networks : Object.keys(s.networks ?? {});
     if (PRIVATE.includes(name) && nets.includes('edge')) out.push(`base: ${name} is on the edge network; it must be private`);
+    // Field Mobile and the gateway ingress are opt-in: starting the stack must not expose them (docs/qa/c9i-staging-preparation.md).
+    if (['field', 'edge-ingress'].includes(name) && !(s.profiles ?? []).length) out.push(`base: ${name} must be opt-in (a compose profile)`);
   }
   const env = svcs.api?.environment ?? {};
   for (const k of Object.keys(env)) if (!keys.has(k) && !['ENGINE', 'PORT'].includes(k) && !keys.has(k.replace(/^CAP_/, 'CAP_'))) out.push(`api: ${k} is not read by the API (renamed or misspelt?)`);
@@ -109,6 +116,13 @@ export function checkResolved(cfg, target = 'staging', keys = configKeys()) {
     if (PRIVATE.includes(name) && nets.includes(edge)) out.push(`resolved: ${name} is on the reverse-proxy network (${edge}); it must be private`);
     if (PRIVATE.includes(name) && /traefik\.http\.routers/.test(JSON.stringify(s.labels ?? {}))) out.push(`resolved: ${name} has a public router`);
     const env = s.environment ?? {};
+    if (FRONT.includes(name)) for (const k of SERVER_SECRETS) if (env[k]) out.push(`resolved: ${name} is given ${k}; services on the reverse-proxy network hold no server secret`);
+    if (name === 'edge-ingress') {
+      for (const k of Object.keys(env)) if (!INGRESS_ENV.includes(k)) out.push(`resolved: edge-ingress is given ${k}; it needs no such setting`);
+      if (env.TROPOS_API_URL !== 'http://api-lb:4000') out.push(`resolved: edge-ingress must pass requests to the private API only (http://api-lb:4000; found ${JSON.stringify(env.TROPOS_API_URL ?? null)})`);
+      const want = expectedHops(svcs).hops;
+      if (target === 'staging' && want && Number(env.EDGE_PROXY_HOPS) !== Number(want) - 1) out.push(`resolved: edge-ingress: EDGE_PROXY_HOPS is ${env.EDGE_PROXY_HOPS ?? 'unset'}; expected ${Number(want) - 1}, one less than the API's TRUSTED_PROXY_HOPS`);
+    }
     // C.9.1 (DEP-06/07): immutable image, least privilege and limits.
     if (s.privileged) out.push(`resolved: ${name} is privileged`);
     if (s.network_mode === 'host' || s.pid === 'host' || s.ipc === 'host') out.push(`resolved: ${name} shares a host namespace`);

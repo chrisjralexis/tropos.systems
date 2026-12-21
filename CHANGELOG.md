@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field and Edge staging package (ST-01 to ST-06; not deployed)
+
+- **Added:** opt-in staging services `field` (Tropos Field Mobile) and `edge-ingress`, the only public route for gateways: four machine paths passed on unchanged, everything else 404, with body, rate, time and concurrency limits. Neither runs unless its compose profile is chosen ([docs/103](docs/103-field-edge-staging-package.md)).
+- **Added:** Edge monitoring. The worker opens and resolves signals (out of contact, no accepted reading, equipment not answering, rejected readings, backlog, data loss), alerts once when each opens and ends, and Energy shows them with the gateway.
+- **Added:** sizing model with measured row sizes (`scripts/edge-sizing.mjs`) and a staging acceptance test through the public surfaces, run in CI's container job.
+- **Changed:** a telemetry batch is stored with one database statement instead of one per reading.
+- **Migration:** `0083_edge_gateway_signals.sql` (additive). **Versions:** unchanged.
+
 ### C.9I — Ecosystem integration, Experience Centre and local assurance (pull request #35)
 
 - **Added:** `npm run demo` now starts **Field Mobile** (:5177) and an **Edge laboratory**: the synthetic Modbus simulator, a demonstration gateway enrolled with its own key and approved by fingerprint, its read-only agent, and a local uplink relay switched with `npm run demo:edge -- offline|online` (`scripts/demo-edge.mjs`). `npm run demo:edge -- enrol <code>` enrols an additional synthetic gateway. The launcher checks the Edge ports, prints every component version and the git revision, prepares journey fixtures through the API (`scripts/demo-journeys.mjs`), and stops only what it started.
