@@ -70,8 +70,8 @@
       <li><b>Acceptance checklist:</b> <code>docs/qa/c9.4-owner-acceptance-package.md</code> (C.9.4 additions) and <code>docs/qa/c9.3-owner-acceptance-checklist.md</code>.</li>
     </ul>
   </details>
-  <details class="note" id="new-in-c9i" open><summary><b>Local development build (C.9I, unpublished)</b>: Field Mobile, the Edge laboratory and five guided journeys</summary>
-    <p><b>Status:</b> local feature branch on top of <code>main</code> (after release candidate <code>v1.0.0-rc.1</code>). Not pushed, not CI-verified, not deployed. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
+  <details class="note" id="new-in-c9i" open><summary><b>New since release candidate 1.0.0-rc.1 (C.9I)</b>: Field Mobile, the Edge laboratory and five guided journeys</summary>
+    <p><b>Status:</b> development after the release candidate; not part of <code>v1.0.0-rc.1</code> and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
     <ol>
       <li><b>Field Mobile</b> runs with the demonstration (<a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a>, <a data-app="field" data-as="field.supervisor@example.invalid" data-field-as="field.supervisor@example.invalid" href="#">supervisor</a>).</li>
       <li><b>Edge laboratory</b>: the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent start with <code>npm run demo</code>. Rehearse an outage with <code>npm run demo:edge -- offline</code> and <code>npm run demo:edge -- online</code>.</li>
@@ -79,7 +79,7 @@
     </ol>
   </details>
   <details class="note" id="new-in-c9r"><summary><b>Release candidate 1.0.0-rc.1 (C.9R)</b>: owner acceptance, guided Energy pilot walk-through, what changed</summary>
-    <p><b>Status:</b> release candidate for owner acceptance. Not merged, tagged, published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
+    <p><b>Status:</b> release candidate for owner acceptance, tagged <code>v1.0.0-rc.1</code>. Not published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
     <ol>
       <li><b>Guided Energy pilot walk-through.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a> → a facility → <i>Data &amp; integrations</i> (CSV import: <i>Check file</i> first) → <i>Equipment</i> (one record per unit) → <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/maintenance" href="#">Maintenance</a> (recurrence is per physical unit; each figure states its period) → <i>Reports</i> → prepare a monthly report.</li>
       <li><b>Controlled reporting.</b> Submit as the energy manager; <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">engineering reviewer</a> opens the preview, approves and issues; <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">customer</a> opens the document, then accepts or disputes. Acceptance is an explicit decision recorded against the exact document; it does not show the document was read in full and is not an engineering approval.</li>
@@ -145,7 +145,7 @@
     </ol>
   </details>
   <section class="flows" aria-label="Testing modes" style="margin-bottom:18px">
-    <div class="flow"><b>1 · Synthetic sandbox <small>default</small></b>Operating scenarios with fictional organisations, chargers, payments, fleets and energy sites, in all four apps. Nothing is real.</div>
+    <div class="flow"><b>1 · Synthetic sandbox <small>default</small></b>Operating scenarios with fictional organisations, chargers, payments, fleets and energy sites, in every app. Nothing is real.</div>
     <div class="flow"><b>2 · Public-data intelligence <small>real published statistics</small></b>World Bank indicators for 14 Caribbean countries (dataset version 2026-11-11), with source, licence and year on every figure. <a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Open Grenada's public-data profile</a>
       <p class="not">Shown only when an approved snapshot is loaded on this machine (docs/public-data/README.md); otherwise the page says nothing is cleared. Separate from the synthetic scenarios: no public figure is Tropos activity.</p></div>
     <div class="flow"><b>3 · Authorised operational data <small>future · disabled</small></b>Live chargers, payments, vehicles and inverter data from authorised integrations. Not enabled: each needs an approved integration-test plan (docs/06-integrations.md).</div>

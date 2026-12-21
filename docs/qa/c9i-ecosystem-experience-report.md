@@ -40,7 +40,7 @@ readings are synthetic.
 | Replit | Field Mobile exposed (5177 → 8000) | `.replit`, `docs/handbook/04-local-setup.md` |
 | Documentation | Status, README, handbook, journeys (docs/102), local QA procedure, staging preparation, roadmap, owner actions, CHANGELOG, screenshots | `docs/…` |
 
-**Migrations:** none. **Versions:** unchanged (no component's released surface changed). **Release tags:** none created
+**Migrations:** none in this part; 0082 in the closure work (§10). **Versions:** unchanged (no component's released surface changed). **Release tags:** none created
 or moved.
 
 ## 3. Defects found and fixed in this phase
@@ -138,7 +138,7 @@ before clamd was listening, so clamd was not told to reload. The same job failed
 | P2 | C9I-D1 | Field Mobile not covered by the Design System adoption measure | Measurement gap | Extend `ds-adoption.mjs` scope in a later phase |
 | P2 | C9I-U1 | Evidence upload shows queued/sent, not progress | UX | Later Field iteration |
 | P2 | XB-1 | Firefox and WebKit not runnable locally (not installed) | Environment | CI job 8 |
-| P2 | C9I-V1 | Opt-in visual baselines stale: Energy sign-in (pre-existing, since C.9.6) and Experience Centre (changed in C.9I) | Test maintenance | Review and update on the CI Linux image |
+| — | C9I-V1 | Opt-in visual baselines (was P2) | Resolved 21 Dec 2026 (§10) | — |
 | P2 | C9I-K1 | Container, ClamAV and Transition-container jobs not runnable here (build cannot reach Debian mirrors) | Environment | CI jobs 4–6 |
 | P3 | CI-C9R-01 | Firefox first-navigation timeout (accepted residual, B42) | Accepted risk | Re-open only on new evidence |
 | — | OA-C9H-01..03 | Employee trial, laboratory, procurement decisions | Dependency | Owner |
@@ -175,7 +175,20 @@ needs the base commit `e4678c9`, so `git clone <bundle>` does not work; fetch it
 `git fetch <bundle> feature/c9i-ecosystem-experience:feature/c9i-ecosystem-experience`. The branch is also on GitHub since
 21 December 2026.
 
-## 10. Pull request
+## 10. Closure work, 21 December 2026
+
+Done under the [owner's standing development mandate](owner-standing-development-mandate.md).
+
+| Finding | Cause | Correction |
+|---|---|---|
+| Job 1 failed on `63957de`: 13 high advisories | One new advisory, `plist` < 5.0.1, reached through Expo's iOS project generation; no shipped code uses it | Scoped npm override to 5.0.1; Expo and React Native versions unchanged; the native check now generates and inspects iOS as well as Android. 6 moderate advisories remain (`css-what`, `minimatch`; build tooling and static SVG), no compatible upstream fix yet |
+| Job 7 failed on `63957de`: one flaky keyboard journey | The test pressed Tab before the portfolio table had loaded | The test waits for a row. Its Transition counterpart passed only by catching the sign-in heading; the signed-in application had no top-level heading, which is corrected |
+| Field and Edge integrity | See the [reconciliation](c9i-assurance-reconciliation.md) | 22 corrections with regression tests; migration 0082 |
+| Visual baselines (C9I-V1) | Inspected: the reviewer account and the Experience Centre link (Energy); the new introduction (Experience Centre) | Both intended; updated. The Experience Centre baseline no longer depends on the commit shown on the page. Its out-of-date "unpublished" wording was corrected |
+
+The CI result of the merged commit is on pull request #35.
+
+## 11. Pull request
 
 Opened as #35 on 21 December 2026 from the prepared description in [c9i-pr-description.md](c9i-pr-description.md).
 Merging needs all required checks and the owner's approval.

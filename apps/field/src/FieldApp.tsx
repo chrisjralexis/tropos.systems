@@ -83,12 +83,15 @@ export function FieldApp() {
     : createTroposClient({ baseUrl: API, getToken: () => token, timeoutMs: 20_000 }), [token, auth.mode]);
   useEffect(() => {
     if (!token) { setMe(null); return; }
-    client.me().then((m) => { setMe(m); setOfflineAs(null); void rememberPerson(offlineKv, { userId: m.user.id, displayName: m.user.displayName }).catch(() => { /* offline start is then unavailable */ }); })
+    let current = true; // an answer that arrives after signing out must not bring the person back
+    client.me().then((m) => { if (!current) return; setMe(m); setOfflineAs(null); void rememberPerson(offlineKv, { userId: m.user.id, displayName: m.user.displayName }).catch(() => { /* offline start is then unavailable */ }); })
       .catch(async (e) => {
+        if (!current) return;
         setMe(null);
         // No answer: open this person's offline copies. An answer that refuses the session is respected.
-        if (!answered(e)) setOfflineAs(await rememberedPerson(offlineKv).catch(() => null));
+        if (!answered(e)) { const p = await rememberedPerson(offlineKv).catch(() => null); if (current) setOfflineAs(p); }
       });
+    return () => { current = false; };
   }, [client, token, online]);
   const person = me ? { id: me.user.id, displayName: me.user.displayName } : offlineAs ? { id: offlineAs.userId, displayName: offlineAs.displayName } : null;
   const personId = person?.id ?? null;
@@ -163,10 +166,12 @@ export function FieldApp() {
       const unsent = await store.unsent();
       if (unsent) { setConfirmOut(unsent); return; }
     }
-    if (store) await store.signOut(); // synced data removed; unsent work stays for this person only
+    // Access ends first: if the page is closed during the clean-up below, nobody can reopen this person's copies.
     await forgetPerson(offlineKv).catch(() => { /* nothing stored */ });
+    tokenStore.set(null);
+    if (store) await store.signOut(); // synced data removed; unsent work stays for this person only
     if (auth.mode === 'oidc') await holder.clear();
-    tokenStore.set(null); setToken(null); setOfflineAs(null); setMe(null); setConfirmOut(null); location.hash = '';
+    setToken(null); setOfflineAs(null); setMe(null); setConfirmOut(null); location.hash = '';
   };
 
   if (auth.checking) return <Shell><Skeleton height={120} /></Shell>;

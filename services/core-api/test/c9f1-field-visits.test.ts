@@ -157,10 +157,12 @@ describe('lifecycle, work package and sync', () => {
 
   it('an applied visit action and its sync record are one transaction: if the record fails, nothing changed', async () => {
     const v0 = (await sys('SELECT version, state FROM service_visits WHERE id=$1', [W]))[0];
-    await sys(`CREATE FUNCTION zz_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'SYNTHETIC failure'; END $$`);
-    await sys(`CREATE TRIGGER zz_fail BEFORE INSERT ON field_sync_operations FOR EACH ROW EXECUTE FUNCTION zz_fail()`);
     const t = { ...op('visit.transition', W, { action: 'pause' }), baseVersion: v0.version };
-    try { expect((await sync(T1, [t])).status).toBe(500); } finally { await sys('DROP TRIGGER zz_fail ON field_sync_operations'); await sys('DROP FUNCTION zz_fail()'); }
+    // Fail exactly the statement that records the operation, inside its transaction.
+    const db = h.deps.db as { tx: (ctx: unknown, f: (q: any) => Promise<unknown>) => Promise<unknown> };
+    const real = db.tx;
+    db.tx = (ctx, f) => real.call(db, ctx, (q: any) => f({ ...q, query: (text: string, params?: unknown[]) => (/INSERT INTO field_sync_operations/.test(text) ? Promise.reject(new Error('SYNTHETIC failure')) : q.query(text, params)) }));
+    try { expect((await sync(T1, [t])).status).toBe(500); } finally { db.tx = real; }
     expect((await sys('SELECT version, state FROM service_visits WHERE id=$1', [W]))[0]).toEqual(v0);
     expect((await sync(T1, [t])).json.results[0].result).toBe('applied'); // the retry succeeds instead of conflicting with itself
     expect((await sync(T1, [{ ...op('visit.transition', W, { action: 'resume' }), baseVersion: v0.version + 1 }])).json.results[0].result).toBe('applied');

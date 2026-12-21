@@ -139,7 +139,7 @@ export function TransitionApp() {
   return (
     <>
       <header className="tt-bar">
-        <div className="tt-brand"><b>Tropos Transition</b><span>Energy Transition &amp; Climate Intelligence{auth.mode === 'dev' ? <> · <a href={experienceCentreUrl(location)}>Back to the Experience Centre</a></> : null}</span></div>
+        <div className="tt-brand"><h1 className="tt-brand-title">Tropos Transition</h1><span>Energy Transition &amp; Climate Intelligence{auth.mode === 'dev' ? <> · <a href={experienceCentreUrl(location)}>Back to the Experience Centre</a></> : null}</span></div>
         <div className="row">
           {js.length ? (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Country
