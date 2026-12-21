@@ -20,7 +20,8 @@ const at = (f: typeof fetch, timeoutSignal?: (ms: number) => AbortSignal) => cre
 test('a request that never finishes ends as "offline", so the one sync of this device is not blocked', async () => {
   const limits: number[] = [];
   const hang = ((_u: string, i: RequestInit) => new Promise((_ok, fail) => i.signal!.addEventListener('abort', () => fail(i.signal!.reason)))) as unknown as typeof fetch;
-  const t = at(hang, (ms) => { limits.push(ms); return AbortSignal.timeout(5); });
+  // An ordinary timer: AbortSignal.timeout does not keep Node running, so the test could end before it fired.
+  const t = at(hang, (ms) => { limits.push(ms); const c = new AbortController(); setTimeout(() => c.abort(), 5); return c.signal; });
   await assert.rejects(t.sync(ops), Offline);
   await assert.rejects(t.upload(file), Offline);
   assert.deepEqual(limits, [45_000, uploadTimeoutMs(1)]);
