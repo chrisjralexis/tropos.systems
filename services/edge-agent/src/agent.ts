@@ -3,7 +3,7 @@
 // commands: the only thing the agent ever receives is its configuration and acknowledgements.
 import { statfsSync } from 'node:fs';
 import path from 'node:path';
-import { decodeRegisters, EDGE_PROTOCOL, GatewayConfig, MAX_BATCH_OBSERVATIONS, registerCount, type Observation, type TelemetryAck } from '@tropos/edge-protocol';
+import { decodeRegisters, EDGE_PROTOCOL, GatewayConfig, MAX_BATCH_OBSERVATIONS, registerCount, verifyAck, type Observation, type TelemetryAck } from '@tropos/edge-protocol';
 import { readRegisters } from './modbus';
 import { Queue } from './queue';
 import { HttpStatusError, NetworkError, signedFetch } from './client';
@@ -21,6 +21,7 @@ export async function enrol(dataDir: string, api: string, code: string): Promise
   return { gatewayId: j.gatewayId, fingerprint: id.fingerprint };
 }
 
+export type UploadStop = 'empty' | 'limit' | 'offline' | 'unsupported' | 'not_approved' | 'server_error' | 'refused' | 'invalid_ack';
 type PollResult = { equipment: string; ok: boolean; at: string; error?: string };
 export class Agent {
   readonly id: Identity;
@@ -33,7 +34,8 @@ export class Agent {
   }
   close() { this.queue.close(); }
 
-  async pullConfig(): Promise<'ok' | 'not_approved' | 'offline'> {
+  /** 'error' means Tropos Core answered but not with a usable configuration: the last valid one stays in use. */
+  async pullConfig(): Promise<'ok' | 'not_approved' | 'offline' | 'error'> {
     try {
       const c = GatewayConfig.parse(await signedFetch(this.id, 'GET', '/v1/edge/config'));
       this.config = c;
@@ -42,8 +44,7 @@ export class Agent {
     } catch (e) {
       if (!this.config) { const saved = this.queue.meta('config'); if (saved) this.config = GatewayConfig.parse(JSON.parse(saved)); }
       if (e instanceof HttpStatusError && e.status === 401) return 'not_approved';
-      if (e instanceof NetworkError) return 'offline';
-      throw e;
+      return e instanceof NetworkError ? 'offline' : 'error';
     }
   }
 
@@ -71,28 +72,46 @@ export class Agent {
     return out.length;
   }
 
-  /** Send batches until the queue is empty or the network fails. A batch is deleted only after its acknowledgement. */
-  async upload(maxBatches = 50): Promise<{ sent: number; acked: TelemetryAck[]; stopped: 'empty' | 'offline' | 'unsupported' | 'not_approved' }> {
+  /**
+   * Send batches until the queue is empty or something stops delivery. A batch is deleted only after an acknowledgement
+   * that accounts for every observation in it. Nothing here throws for a server answer, so one bad answer can never stop
+   * polling, buffering or health reporting.
+   *
+   * A request refused as such (400, 413, 422) is cut in half and retried, down to one observation. A single observation
+   * that is still refused is set aside ON the gateway (kept, counted in health) so it cannot block what is behind it. At
+   * most one is set aside per call: if everything is being refused, the cause is not the data, and the data stays queued.
+   */
+  async upload(maxRequests = 50): Promise<{ sent: number; acked: TelemetryAck[]; stopped: UploadStop }> {
     const acked: TelemetryAck[] = [];
-    for (let i = 0; i < maxBatches; i++) {
-      const b = this.queue.nextBatch(MAX_BATCH_OBSERVATIONS);
-      if (!b) return { sent: i, acked, stopped: 'empty' };
+    let limit = MAX_BATCH_OBSERVATIONS, setAside = 0;
+    const done = (stopped: UploadStop) => ({ sent: acked.length, acked, stopped });
+    for (let i = 0; i < maxRequests; i++) {
+      const b = this.queue.nextBatch(limit);
+      if (!b) return done('empty');
+      let body: unknown;
       try {
-        const ack = await signedFetch<TelemetryAck>(this.id, 'POST', '/v1/edge/telemetry', {
+        body = await signedFetch<unknown>(this.id, 'POST', '/v1/edge/telemetry', {
           protocol: EDGE_PROTOCOL, agent: { version: AGENT_VERSION, hardware: process.env.TROPOS_EDGE_HARDWARE }, configRevision: this.config?.configRevision ?? 0,
           batch: { id: b.id, sequence: b.sequence, createdAt: new Date().toISOString() }, observations: b.observations });
-        if (ack.batchId !== b.id) throw new Error('acknowledgement names another batch');
-        this.queue.acknowledge(b.id);
-        acked.push(ack);
       } catch (e) {
-        if (e instanceof NetworkError) return { sent: i, acked, stopped: 'offline' };
+        if (e instanceof NetworkError) return done('offline');
+        if (!(e instanceof HttpStatusError)) throw e;
         // Unsupported version: keep the data buffered and wait for an operator-initiated update.
-        if (e instanceof HttpStatusError && e.status === 409) return { sent: i, acked, stopped: 'unsupported' };
-        if (e instanceof HttpStatusError && e.status === 401) return { sent: i, acked, stopped: 'not_approved' };
-        throw e;
+        if (e.status === 409) return done('unsupported');
+        if (e.status === 401) return done('not_approved');
+        if (![400, 413, 422].includes(e.status)) return done('server_error'); // busy or failing: try again next cycle
+        if (b.observations.length > 1) { this.queue.release(b.id); limit = Math.floor(b.observations.length / 2); continue; }
+        if (setAside) { this.queue.release(b.id); return done('refused'); }
+        this.queue.setAside(b.id); setAside += 1; limit = MAX_BATCH_OBSERVATIONS;
+        continue;
       }
+      const v = verifyAck(body, { id: b.id, sequence: b.sequence, count: b.observations.length });
+      if (!v.ok) return done('invalid_ack'); // the same batch, with the same id, is sent again next cycle
+      this.queue.acknowledge(b.id);
+      acked.push(v.ack);
+      limit = Math.min(MAX_BATCH_OBSERVATIONS, limit * 2);
     }
-    return { sent: maxBatches, acked, stopped: 'empty' };
+    return done('limit');
   }
 
   async health(): Promise<boolean> {
@@ -100,10 +119,11 @@ export class Agent {
     let disk: number | null = null;
     try { const s = statfsSync(this.dataDir); disk = Number(s.bavail) * Number(s.bsize); } catch { disk = null; }
     try {
-      await signedFetch(this.id, 'POST', '/v1/edge/health', { protocol: EDGE_PROTOCOL, agent: { version: AGENT_VERSION }, configRevision: this.config?.configRevision ?? 0,
-        queueDepth: this.queue.depth(), oldestUnacknowledgedAt: this.queue.oldest(), diskFreeBytes: disk,
-        dataLoss: loss.map(({ from, to, observations, reason }) => ({ from, to, observations, reason })), polls: this.polls.slice(0, 500) });
-      this.queue.lossReported(loss.map((l) => l.id));
+      const r = await signedFetch<{ received?: unknown } | null>(this.id, 'POST', '/v1/edge/health', { protocol: EDGE_PROTOCOL, agent: { version: AGENT_VERSION }, configRevision: this.config?.configRevision ?? 0,
+        queueDepth: this.queue.depth(), oldestUnacknowledgedAt: this.queue.oldest(), diskFreeBytes: disk, refusedObservations: this.queue.refused(),
+        dataLoss: loss.map(({ ref, from, to, observations, reason }) => ({ id: ref, from, to, observations, reason })), polls: this.polls.slice(0, 500) });
+      if (r?.received !== true) return false; // not Tropos Core's answer: the loss stays unreported and is sent again
+      this.queue.lossReported(loss.map((l) => l.ref));
       return true;
     } catch (e) { if (e instanceof NetworkError || e instanceof HttpStatusError) return false; throw e; }
   }

@@ -152,6 +152,35 @@ describe('mappings and telemetry', () => {
     expect(s.json).toMatchObject({ accepted: 1, stale: 1 });
   });
 
+  it('accepts a batch up to the protocol byte limit and refuses more (not the general 64 KB API limit)', async () => {
+    const n = 700; // more than an hour of four parameters every 20 s
+    const items = Array.from({ length: n }, (_, i) => obs('edev_harbour_inv1', 'ac_active_power', i / 10, 'kW', 0, { observedAt: new Date(h.deps.now().getTime() - 3 * 3_600_000 - i * 1000).toISOString(), raw: { register: 0, type: 'int32', scale: 0.001, raw: i } }));
+    const b = batch('batch_long_backlog', items);
+    expect(Buffer.byteLength(JSON.stringify(b))).toBeGreaterThan(64 * 1024);
+    const r = await signed(G, 'POST', '/v1/edge/telemetry', b);
+    expect(r.status, JSON.stringify(r.json).slice(0, 200)).toBe(200);
+    expect(r.json).toMatchObject({ accepted: n, duplicates: 0, rejected: [] });
+    const big = batch('batch_above_limit', Array.from({ length: 1900 }, () => items[0]));
+    expect(Buffer.byteLength(JSON.stringify(big))).toBeGreaterThan(256 * 1024);
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', big)).status).toBe(400);
+    expect((await signed(G, 'POST', '/v1/field/sync', { x: 'y'.repeat(70 * 1024) })).status).toBe(400); // other routes keep the general limit
+  });
+
+  it('never acknowledges readings it did not store: a reused batch id and a different reading for the same instant', async () => {
+    const at = { observedAt: '2026-11-20T09:00:00.000Z', collectedAt: '2026-11-20T09:00:00.000Z' };
+    const first = [obs('edev_harbour_inv1', 'inverter_temperature', 40, '°C', 0, at)];
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_content_01', first))).json).toMatchObject({ accepted: 1 });
+    // The same content under the same id is a replay (the envelope may differ); other content is refused.
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_content_01', first))).json).toMatchObject({ accepted: 1, replayed: true });
+    const other = [obs('edev_harbour_inv1', 'inverter_temperature', 55, '°C', 0, { observedAt: '2026-11-20T09:01:00.000Z' })];
+    expect((await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_content_01', other))).status).toBe(422);
+    expect(await sys(`SELECT 1 FROM edge_observations WHERE device_id='edev_harbour_inv1' AND parameter='inverter_temperature' AND observed_at='2026-11-20T09:01:00Z'`)).toHaveLength(0);
+    // Same instant: the same value is a duplicate, a different value or quality is refused, and the first reading stands.
+    const r = await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_content_02', [first[0], { ...first[0]!, value: 41 }, { ...first[0]!, value: null, quality: 'invalid' }]));
+    expect(r.json).toMatchObject({ accepted: 0, duplicates: 1, rejected: [{ index: 1, reason: 'a different reading is already recorded for this instant' }, { index: 2 }] });
+    expect((await sys(`SELECT value, quality FROM edge_observations WHERE device_id='edev_harbour_inv1' AND parameter='inverter_temperature' AND observed_at='2026-11-20T09:00:00Z'`)).map((x: any) => [Number(x.value), x.quality])).toEqual([[40, 'good']]);
+  });
+
   it('counter energy is derived between real readings; a reset is flagged and never counted', async () => {
     await signed(G, 'POST', '/v1/edge/telemetry', batch('batch_000006', [obs('edev_harbour_inv1', 'ac_energy_total_kwh', 2, 'kWh', 0.5), obs('edev_harbour_inv1', 'ac_energy_total_kwh', 3, 'kWh', 0.25)]));
     const r = await h.req('GET', '/v1/edge/observations?energySiteId=esite_harbour_cold&parameter=ac_energy_total_kwh', { as: U.harbour });
@@ -178,6 +207,25 @@ describe('mappings and telemetry', () => {
     expect(d.json.mappings[0]).toMatchObject({ communication: { ok: false, error: 'timeout' }, lastGoodAt: expect.any(String) });
     expect(JSON.stringify(d.json)).not.toMatch(/code_hash|TEC-|BEGIN PRIVATE|public_key/);
     expect(d.json.keys[0]).toMatchObject({ fingerprint: G.fingerprint, status: 'approved' });
+  });
+
+  it('a loss report repeated after a lost response is recorded once; reports without an id still work', async () => {
+    const loss = { id: 'loss_synthetic_0001', from: '2026-11-19T08:00:00.000Z', to: '2026-11-19T08:10:00.000Z', observations: 40, reason: 'queue_full' };
+    const report = (dataLoss: unknown[]) => signed(G, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss, polls: [] });
+    const before = (await sys('SELECT count(*)::int AS n FROM edge_data_loss WHERE gateway_id=$1', [G.id]))[0].n;
+    const audits = async () => (await sys(`SELECT count(*)::int AS n FROM audit_events WHERE action='edge.data_loss.reported' AND target_id=$1`, [G.id]))[0].n;
+    const a0 = await audits();
+    expect((await report([loss])).json).toMatchObject({ received: true, dataLossRecorded: 1 });
+    const both = await Promise.all([report([loss]), report([loss, { ...loss, id: 'loss_synthetic_0002' }])]); // also under concurrency
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(both.reduce((n, r) => n + r.json.dataLossRecorded, 0)).toBe(1);
+    expect((await sys('SELECT count(*)::int AS n FROM edge_data_loss WHERE gateway_id=$1', [G.id]))[0].n).toBe(before + 2);
+    expect(await audits()).toBe(a0 + 2);
+    const { id: _id, ...legacy } = loss;
+    expect((await report([legacy])).json.dataLossRecorded).toBe(1);
+    // The same id from another gateway is that gateway's own record.
+    const g2 = await newGateway(); await enrolAndApprove(g2);
+    expect((await signed(g2, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [loss], polls: [] })).json.dataLossRecorded).toBe(1);
   });
 });
 

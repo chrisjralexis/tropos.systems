@@ -3,7 +3,7 @@
   "version": "1.0.0-rc.1",
   "license": "UNLICENSED",
   "private": true,
-  "description": "Tropos ecosystem monorepo \u2014 Driver (Expo), Operations (web), Energy (web), Core API and shared packages. REAP Ltd.",
+  "description": "Tropos ecosystem monorepo — Driver (Expo), Operations (web), Energy (web), Core API and shared packages. REAP Ltd.",
   "workspaces": [
     "apps/*",
     "packages/*",
@@ -51,5 +51,10 @@
     "htmlparser2": "^12.0.0",
     "typescript": "~6.0.3",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "simple-plist": {
+      "plist": "5.0.1"
+    }
   }
 }

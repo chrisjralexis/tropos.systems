@@ -3,10 +3,10 @@
 // the server does not apply is shown, never retried silently. Nothing that approves, accepts, authorises, disposes of
 // evidence, commands equipment or changes permissions is possible here — online or offline.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, type KeyValueStore } from '@tropos/api-client';
+import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
 import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, diagnosticLine, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
 import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, type Tone } from '@tropos/ui-web';
-import { FieldStore, Offline, type OpOutcome, type QueuedOp, type Transport, type WorkPackage } from './offline';
+import { FieldStore, forgetPerson, InvalidAnswer, Offline, rememberedPerson, rememberPerson, SignInNeeded, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type Transport, type WorkPackage } from './offline';
 import { idbKV } from './idb';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -19,6 +19,11 @@ const tokenStore = {
   get: () => { try { return sessionStorage.getItem('tropos.field.token'); } catch { return null; } },
   set: (v: string | null) => { try { if (v) sessionStorage.setItem('tropos.field.token', v); else sessionStorage.removeItem('tropos.field.token'); } catch { /* unavailable */ } },
 };
+const offlineKv = idbKV();
+/** Tropos Core gave an answer. No network, a timeout or a failing server (5xx) say nothing about the session. */
+const answered = (e: unknown) => e instanceof TroposApiError && e.status > 0 && e.status < 500;
+/** One sync at a time across the tabs of this browser; without Web Locks, one per tab (the server still applies each operation once). */
+const exclusive: Exclusive = (name, f) => (navigator.locks ? navigator.locks.request(name, f) as ReturnType<typeof f> : f());
 const DEV_ACCOUNTS = [
   { email: 'field.technician@example.invalid', label: 'REAP field technician (synthetic)' },
   { email: 'field.supervisor@example.invalid', label: 'REAP field supervisor (synthetic)' },
@@ -39,8 +44,11 @@ export function FieldApp() {
   const [auth, setAuth] = useState<Auth>({ mode: null, error: '', checking: true });
   const [token, setToken] = useState<string | null>(tokenStore.get());
   const [me, setMe] = useState<Me | null>(null);
+  // Set when the app was opened without a connection by the person who last signed in here: their offline copies only.
+  const [offlineAs, setOfflineAs] = useState<OfflinePerson | null>(null);
   const [route, setRoute] = useState<Route>(parse());
   const [online, setOnline] = useState(navigator.onLine);
+  const [attempt, setAttempt] = useState(0);
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'warn' } | null>(null);
   const [tick, setTick] = useState(0); // bumps after local changes so lists refresh
   useEffect(() => { const f = () => setRoute(parse()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -48,14 +56,16 @@ export function FieldApp() {
   useEffect(() => {
     (async () => {
       // Fail closed: without a confirmed sign-in mode, no sign-in is offered (never the development accounts).
-      let mode: Auth['mode'] = null, error = '';
+      let mode: Auth['mode'] = null, error = '', reached = true;
       try {
         const m = (await createTroposClient({ baseUrl: API, timeoutMs: 10_000 }).meta()) as { authMode?: string; auth?: { issuer?: string; clientId?: string } };
         if (m.authMode === 'dev') mode = 'dev';
         else if (m.authMode === 'oidc' && m.auth?.issuer && m.auth.clientId) mode = 'oidc';
         else error = 'Sign-in is not configured on Tropos Core. Contact your administrator.';
-      } catch { error = navigator.onLine ? 'Tropos Core did not answer, so sign-in is unavailable. Try again in a moment.' : 'You are offline. Sign in once while connected; downloaded visits then work offline.'; }
-      if (mode !== 'dev') tokenStore.set(null);
+      } catch (e) { reached = answered(e); error = navigator.onLine ? 'Tropos Core did not answer, so sign-in is unavailable. Try again in a moment.' : 'You are offline. Sign in once while connected; downloaded visits then work offline.'; }
+      // Only an answer from Tropos Core ends a development session; being offline does not.
+      if (reached && mode !== 'dev') tokenStore.set(null);
+      if (!reached) setOfflineAs(await rememberedPerson(offlineKv).catch(() => null));
       if (mode === 'oidc') {
         const q = new URLSearchParams(location.search);
         if (q.has('code') || q.has('error')) {
@@ -65,23 +75,41 @@ export function FieldApp() {
       }
       setAuth({ mode, error, checking: false });
     })();
-  }, []);
+  }, [attempt]);
+  // Opened offline: once the connection returns, find out how to sign in.
+  useEffect(() => { if (online && !auth.checking && auth.mode == null) setAttempt((n) => n + 1); }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   const client = useMemo(() => auth.mode === 'oidc'
     ? createTroposClient({ baseUrl: API, getToken: () => holder.accessToken(), onUnauthorized: async () => { const ok = await holder.refresh(); if (!ok) setToken(null); return ok; }, timeoutMs: 20_000 })
     : createTroposClient({ baseUrl: API, getToken: () => token, timeoutMs: 20_000 }), [token, auth.mode]);
-  useEffect(() => { if (!token) { setMe(null); return; } client.me().then(setMe).catch(() => setMe(null)); }, [client, token]);
-  const store = useMemo(() => (me ? new FieldStore(idbKV(), me.user.id) : null), [me]);
+  useEffect(() => {
+    if (!token) { setMe(null); return; }
+    client.me().then((m) => { setMe(m); setOfflineAs(null); void rememberPerson(offlineKv, { userId: m.user.id, displayName: m.user.displayName }).catch(() => { /* offline start is then unavailable */ }); })
+      .catch(async (e) => {
+        setMe(null);
+        // No answer: open this person's offline copies. An answer that refuses the session is respected.
+        if (!answered(e)) setOfflineAs(await rememberedPerson(offlineKv).catch(() => null));
+      });
+  }, [client, token, online]);
+  const person = me ? { id: me.user.id, displayName: me.user.displayName } : offlineAs ? { id: offlineAs.userId, displayName: offlineAs.displayName } : null;
+  const personId = person?.id ?? null;
+  const store = useMemo(() => (personId ? new FieldStore(offlineKv, personId, undefined, undefined, exclusive) : null), [personId]);
   const bearer = useCallback(async () => (auth.mode === 'oidc' ? await holder.accessToken() : token), [auth.mode, token]);
 
+  /** Answers that decide nothing about the work itself: it stays queued on this device. */
+  const undecided = (r: Response) => {
+    if (r.status === 401) throw new SignInNeeded('sign in again');
+    if (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 425) throw new Offline(`Tropos Core is busy (${r.status})`);
+  };
   /** The network side of the offline store. A failed fetch is "offline": nothing was decided by the server. */
   const transport = useMemo<Transport>(() => ({
     async sync(operations) {
       let r: Response;
       try { r = await fetch(`${API}/v1/field/sync`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await bearer()}` }, body: JSON.stringify({ protocol: 1, operations }) }); }
       catch { throw new Offline('offline'); }
-      if (r.status >= 500 || r.status === 429) throw new Offline(`Tropos Core is busy (${r.status})`);
-      const j = await r.json().catch(() => ({}));
+      undecided(r);
+      const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.error?.message ?? `sync refused (${r.status})`);
+      if (j?.protocol !== 1) throw new InvalidAnswer('Tropos Core did not confirm the changes. Nothing was removed from this device.');
       return j.results;
     },
     async upload(op) {
@@ -90,25 +118,32 @@ export function FieldApp() {
         r = await fetch(`${API}/v1/documents/upload?ownerType=service_visit&ownerId=${encodeURIComponent(op.visitId)}&kind=${op.contentType === 'application/pdf' ? 'inspection_report' : 'photo'}`, { method: 'POST',
           headers: { authorization: `Bearer ${await bearer()}`, 'content-type': op.contentType, 'x-filename': encodeURIComponent(op.filename), 'idempotency-key': op.opId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128) }, body: op.file });
       } catch { throw new Offline('offline'); }
-      if (r.status >= 500 || r.status === 429) throw new Offline(`Tropos Core is busy (${r.status})`);
-      const j = await r.json().catch(() => ({}));
+      undecided(r);
+      const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.error?.message ?? `upload refused (${r.status})`);
-      return { id: j.id };
+      return { id: j?.id };
     },
   }), [bearer]);
   const [syncing, setSyncing] = useState(false);
   const syncNow = useCallback(async () => {
     if (!store || syncing) return;
+    if (!me) { setToast({ msg: 'Sign in to send what is waiting on this device.', tone: 'warn' }); return; }
     setSyncing(true);
     try {
+      const before = new Set((await store.attention()).map((o) => o.opId));
       const r = await store.flush(transport);
+      // After a refused change the local copy no longer matches the server: replace it, so the next change is based on
+      // the real version instead of conflicting again.
+      const changed = new Set((await store.attention()).filter((o) => !before.has(o.opId)).map((o) => o.visitId));
+      for (const id of changed) { try { await store.refreshPackage(await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`)); } catch { /* no longer available to this person, or offline */ } }
       const attention = (await store.attention()).length;
-      setToast(r.offline ? { msg: `Offline: ${r.remaining} change${r.remaining === 1 ? '' : 's'} waiting to send.`, tone: 'warn' }
+      setToast(r.signIn ? { msg: `Your sign-in has expired. ${r.remaining} change${r.remaining === 1 ? ' is' : 's are'} kept on this device; sign in again to send.`, tone: 'warn' }
+        : r.offline ? { msg: `Offline: ${r.remaining} change${r.remaining === 1 ? '' : 's'} waiting to send.`, tone: 'warn' }
         : attention ? { msg: `Sent. ${attention} item${attention === 1 ? ' needs' : 's need'} your attention (see Sync).`, tone: 'warn' } : { msg: r.sent ? 'All changes sent.' : 'Nothing to send.', tone: 'ok' });
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
     finally { setSyncing(false); setTick((t) => t + 1); }
-  }, [store, transport, syncing]);
-  useEffect(() => { if (online && store) void syncNow(); }, [online, store]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [store, transport, syncing, me, client]);
+  useEffect(() => { if (online && store && me) void syncNow(); }, [online, store, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (email: string) => {
     if (auth.mode === 'oidc') { location.assign(await beginBffSignIn(kv, { redirectUri: `${location.origin}/`, returnHash: location.hash })); return; }
@@ -125,21 +160,29 @@ export function FieldApp() {
   const [confirmOut, setConfirmOut] = useState<number | null>(null);
   const signOut = async (force = false) => {
     if (store && !force) {
-      const unsent = (await store.queue()).length;
+      const unsent = await store.unsent();
       if (unsent) { setConfirmOut(unsent); return; }
     }
     if (store) await store.signOut(); // synced data removed; unsent work stays for this person only
+    await forgetPerson(offlineKv).catch(() => { /* nothing stored */ });
     if (auth.mode === 'oidc') await holder.clear();
-    tokenStore.set(null); setToken(null); setConfirmOut(null); location.hash = '';
+    tokenStore.set(null); setToken(null); setOfflineAs(null); setMe(null); setConfirmOut(null); location.hash = '';
   };
 
   if (auth.checking) return <Shell><Skeleton height={120} /></Shell>;
-  if (!token || !me) return <Shell><SignIn auth={auth} onSignIn={signIn} />{toast ? <Notice tone="warn" role="alert">{toast.msg}</Notice> : null}</Shell>;
+  if (!person) return <Shell><SignIn auth={auth} onSignIn={signIn} />{toast ? <Notice tone="warn" role="alert">{toast.msg}</Notice> : null}</Shell>;
   return (
-    <AppShell product="Tropos Field" context={me.user.displayName}
+    <AppShell product="Tropos Field" context={person.displayName}
       actions={<span className="fd-head"><Badge tone={online ? 'ok' : 'warn'} dot>{online ? 'Online' : 'Offline'}</Badge>
         <a className="fd-headlink" href="#/sync">Sync</a><button type="button" className="fd-headlink fd-headbtn" onClick={() => void signOut()}>Sign out</button></span>}>
       <div className="fd-main">
+        {!me ? (
+          <Notice tone="warn" title={`Opened offline as ${person.displayName}`}>
+            <p>You can work on visits already on this device. {online ? 'Sign in to send your work.' : 'Sign in when you are connected to send your work.'} Not you? Sign out.</p>
+            {online && auth.mode === 'oidc' ? <Button variant="primary" onClick={() => void signIn('')}>Sign in</Button> : null}
+            {online && auth.mode === 'dev' ? <div className="fd-row">{DEV_ACCOUNTS.map((d) => <Button key={d.email} onClick={() => void signIn(d.email)}>{d.label}</Button>)}</div> : null}
+          </Notice>
+        ) : null}
         {confirmOut != null ? (
           <Notice tone="warn" title={`${confirmOut} change${confirmOut === 1 ? ' has' : 's have'} not been sent`} role="alert">
             <p>Signing out keeps them on this device for your account only, and removes everything already sent. Connect and sync first if you can.</p>
@@ -148,9 +191,9 @@ export function FieldApp() {
         ) : null}
         {toast ? <div role="status" className={`fd-toast fd-toast--${toast.tone}`}>{toast.msg} <button className="fd-x" aria-label="Dismiss" onClick={() => setToast(null)}>×</button></div> : null}
         {store ? (route.name === 'visit'
-          ? <VisitScreen key={route.id} id={route.id} client={client} store={store} online={online} tick={tick} bump={() => setTick((t) => t + 1)} sync={syncNow} setToast={setToast} />
-          : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={syncNow} online={online} />
-          : <VisitsScreen client={client} store={store} online={online} tick={tick} />) : null}
+          ? <VisitScreen key={route.id} id={route.id} client={client} store={store} online={online && !!me} tick={tick} bump={() => setTick((t) => t + 1)} sync={syncNow} setToast={setToast} />
+          : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={syncNow} online={online && !!me} changed={() => setTick((t) => t + 1)} />
+          : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
         <p className="fd-foot">Data on this device is protected by the device lock and this browser profile only. Offline copies expire; signing out removes what has been sent.</p>
       </div>
     </AppShell>
@@ -231,7 +274,10 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const shownState = queued.length && pkg ? pkg.visit.state : detail?.visit.state ?? pkg?.visit.state;
   const download = async () => {
     setBusy(true);
-    try { const p = await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`); await store.savePackage(p); setToast({ msg: `Downloaded for offline use until ${fmtDate(p.expiresAt, { time: true })}.`, tone: 'ok' }); bump(); }
+    try { const p = await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`);
+      if (!(await store.refreshPackage(p))) { setToast({ msg: 'Send the waiting changes first; the offline copy is refreshed after that.', tone: 'warn' }); return; }
+      void navigator.storage?.persist?.().catch(() => false); // ask the browser not to evict offline work under storage pressure
+      setToast({ msg: `Downloaded for offline use until ${fmtDate(p.expiresAt, { time: true })}.`, tone: 'ok' }); bump(); }
     catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); } finally { setBusy(false); }
   };
   const online_action = async (action: string, note?: string) => {
@@ -243,9 +289,11 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       bump();
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); } finally { setBusy(false); }
   };
-  const queue = async (kind: Parameters<FieldStore['enqueue']>[0], payload: Record<string, unknown>, message: string) => {
-    try { await store.enqueue(kind, id, payload); setToast({ msg: online ? message : `${message} Saved on this device; it will be sent when you reconnect.`, tone: 'ok' }); bump(); if (online) await sync(); }
-    catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); }
+  const queue = async (kind: Parameters<FieldStore['enqueue']>[0], payload: Record<string, unknown>, message: string): Promise<boolean> => {
+    try { await store.enqueue(kind, id, payload); setToast({ msg: online ? message : `${message} Saved on this device; it will be sent when you reconnect.`, tone: 'ok' }); bump(); }
+    catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
+    if (online) void sync(); // saved on the device already; sending reports its own result
+    return true;
   };
 
   if (!visit) return err ? <ErrorState detail={failureText(err)} onRetry={() => void load()} /> : online ? <Skeleton height={160} /> : <EmptyState title="Not on this device">Download the visit while online to work on it offline.</EmptyState>;
@@ -281,8 +329,10 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       {working && pkg?.visit.form ? <FormCard pkg={pkg} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
       {working ? <RecordCard pkg={pkg} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
-          try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); if (online) await sync(); }
-          catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); }
+          try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); }
+          catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
+          if (online) void sync();
+          return true;
         }} /> : null}
 
       <Card title="Recorded on this visit">
@@ -432,13 +482,16 @@ function FormCard({ pkg, onSave }: { pkg: WorkPackage; onSave: (answers: Record<
   );
 }
 
-function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; onObservation: (p: Record<string, unknown>) => void; onMeasurement: (p: Record<string, unknown>) => void; onEvidence: (f: File, note: string) => void }) {
+function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
   const equipment = ((pkg?.equipment as { id: string; kind: string; serial: string | null }[]) ?? []);
   const instruments = ((pkg?.instruments as { id: string; name: string; calibrationState: string }[]) ?? []);
   const [o, setO] = useState({ kind: 'note', severity: '', text: '', deviceId: '' });
   const [m, setM] = useState({ parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' });
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState('');
+  // What was typed is cleared only once it is stored on the device.
+  const [saving, setSaving] = useState(false);
+  const save = (f: () => Promise<boolean>, clear: () => void) => { if (saving) return; setSaving(true); void f().then((ok) => { if (ok) clear(); }).finally(() => setSaving(false)); };
   const paramOk = /^[a-z][a-z0-9_]{1,63}$/.test(m.parameter);
   return (
     <>
@@ -447,7 +500,7 @@ function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: Wo
         {o.kind === 'defect' || o.kind === 'safety' ? <Field label="Severity">{(f0) => <Select {...a(f0)} value={o.severity} onChange={(e) => setO({ ...o, severity: e.target.value })}><option value="">—</option>{['low', 'medium', 'high', 'critical'].map((s) => <option key={s}>{s}</option>)}</Select>}</Field> : null}
         <Field label="Equipment (optional)">{(f0) => <Select {...a(f0)} value={o.deviceId} onChange={(e) => setO({ ...o, deviceId: e.target.value })}><option value="">—</option>{equipment.map((d) => <option key={d.id} value={d.id}>{words(d.kind)} {dash(d.serial)}</option>)}</Select>}</Field>
         <Field label="What you observed" required>{(f0) => <TextArea {...a(f0)} rows={3} value={o.text} onChange={(e) => setO({ ...o, text: e.target.value })} />}</Field>
-        <Button variant="primary" disabled={!o.text.trim()} onClick={() => { onObservation({ kind: o.kind, text: o.text.trim(), ...(o.severity ? { severity: o.severity } : {}), ...(o.deviceId ? { deviceId: o.deviceId } : {}), recordedAt: new Date().toISOString() }); setO({ kind: 'note', severity: '', text: '', deviceId: '' }); }}>Record observation</Button>
+        <Button variant="primary" disabled={saving || !o.text.trim()} onClick={() => save(() => onObservation({ kind: o.kind, text: o.text.trim(), ...(o.severity ? { severity: o.severity } : {}), ...(o.deviceId ? { deviceId: o.deviceId } : {}), recordedAt: new Date().toISOString() }), () => setO({ kind: 'note', severity: '', text: '', deviceId: '' }))}>Record observation</Button>
       </Card>
       <Card title="Add a measurement" subtitle="Each reading states where it came from. No acceptance limits are applied here.">
         <Field label="Parameter" hint="lower case with underscores, e.g. dc_string_voltage" error={m.parameter && !paramOk ? 'Use lower-case letters, digits and underscores' : null} required>{(f0) => <Input {...a(f0)} value={m.parameter} onChange={(e) => setM({ ...m, parameter: e.target.value })} />}</Field>
@@ -459,27 +512,30 @@ function RecordCard({ pkg, onObservation, onMeasurement, onEvidence }: { pkg: Wo
         {m.provenance === 'instrument' ? <Field label="Instrument" required>{(f0) => <Select {...a(f0)} value={m.instrumentId} onChange={(e) => setM({ ...m, instrumentId: e.target.value })}><option value="">—</option>{instruments.map((i) => <option key={i.id} value={i.id}>{i.name} ({words(i.calibrationState)})</option>)}</Select>}</Field> : null}
         <Field label="Equipment (optional)">{(f0) => <Select {...a(f0)} value={m.deviceId} onChange={(e) => setM({ ...m, deviceId: e.target.value })}><option value="">—</option>{equipment.map((d) => <option key={d.id} value={d.id}>{words(d.kind)} {dash(d.serial)}</option>)}</Select>}</Field>
         <Field label="Method (optional)">{(f0) => <Input {...a(f0)} value={m.method} onChange={(e) => setM({ ...m, method: e.target.value })} />}</Field>
-        <Button variant="primary" disabled={!paramOk || m.value === '' || !Number.isFinite(Number(m.value)) || !m.unit.trim() || (m.provenance === 'instrument' && !m.instrumentId)}
-          onClick={() => { onMeasurement({ parameter: m.parameter, value: Number(m.value), unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
-            ...(m.instrumentId && m.provenance === 'instrument' ? { instrumentId: m.instrumentId } : {}), ...(m.deviceId ? { deviceId: m.deviceId } : {}), ...(m.method ? { method: m.method } : {}) }); setM({ ...m, value: '' }); }}>Record measurement</Button>
+        <Button variant="primary" disabled={saving || !paramOk || m.value === '' || !Number.isFinite(Number(m.value)) || !m.unit.trim() || (m.provenance === 'instrument' && !m.instrumentId)}
+          onClick={() => save(() => onMeasurement({ parameter: m.parameter, value: Number(m.value), unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
+            ...(m.instrumentId && m.provenance === 'instrument' ? { instrumentId: m.instrumentId } : {}), ...(m.deviceId ? { deviceId: m.deviceId } : {}), ...(m.method ? { method: m.method } : {}) }), () => setM({ ...m, value: '' }))}>Record measurement</Button>
       </Card>
       <Card title="Add evidence" subtitle="Photo or PDF, up to 15 MB. Shown as not yet accepted until it passes the malware scan.">
         <Field label="File">{(f0) => <input {...a(f0)} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}</Field>
         <Field label="What it shows">{(f0) => <Input {...a(f0)} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-        <Button variant="primary" disabled={!file} onClick={() => { if (file) { onEvidence(file, note.trim()); setFile(null); setNote(''); } }}>Attach evidence</Button>
+        <Button variant="primary" disabled={saving || !file} onClick={() => { if (file) save(() => onEvidence(file, note.trim()), () => { setFile(null); setNote(''); }); }}>Attach evidence</Button>
       </Card>
     </>
   );
 }
 
-function SyncScreen({ store, tick, syncing, onSync, online }: { store: FieldStore; tick: number; syncing: boolean; onSync: () => void; online: boolean }) {
+function SyncScreen({ store, tick, syncing, onSync, online, changed }: { store: FieldStore; tick: number; syncing: boolean; onSync: () => void; online: boolean; changed: () => void }) {
   const [queue, setQueue] = useState<QueuedOp[]>([]);
   const [attention, setAttention] = useState<OpOutcome[]>([]);
-  useEffect(() => { void (async () => { setQueue(await store.queue()); setAttention((await store.attention()).reverse()); })(); }, [store, tick]);
+  const [kept, setKept] = useState<QueuedOp[]>([]);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  useEffect(() => { void (async () => { setQueue(await store.queue()); setAttention((await store.attention()).reverse()); setKept(await store.kept()); })(); }, [store, tick]);
+  const contentOf = (id: string) => kept.find((k) => k.opId === id);
   const meaning: Record<string, string> = {
     conflict: 'The record changed while you were offline. Your supervisor decides; nothing was overwritten.',
     quarantined: 'You no longer had authority for this visit when it arrived. It was not applied; your supervisor reviews it.',
-    rejected: 'Tropos Core could not accept it as sent.', upload_failed: 'The file could not be accepted as evidence.',
+    rejected: 'Tropos Core could not accept it as sent. What you recorded is still on this device.', upload_failed: 'The file could not be accepted as evidence. It is still on this device.',
   };
   return (
     <>
@@ -493,7 +549,20 @@ function SyncScreen({ store, tick, syncing, onSync, online }: { store: FieldStor
       <Card title="Needs attention" subtitle="These were not applied. They are never re-sent automatically.">
         {!attention.length ? <p className="fd-muted">Nothing needs attention.</p> : null}
         <ul className="fd-list">{attention.map((o) => (
-          <li key={o.opId} className="fd-item"><Badge tone={o.result === 'quarantined' ? 'danger' : 'warn'}>{words(o.result)}</Badge> {words(o.kind)} · {meaning[o.result] ?? ''}{o.reason ? ` (${o.reason})` : ''}</li>
+          <li key={o.opId} className="fd-item"><Badge tone={o.result === 'quarantined' ? 'danger' : 'warn'}>{words(o.result)}</Badge> {words(o.kind)} · {meaning[o.result] ?? ''}{o.reason ? ` (${o.reason})` : ''}
+            {contentOf(o.opId) ? <p>{describe(contentOf(o.opId)!)} <span className="fd-muted">{fmtDate(contentOf(o.opId)!.queuedAt, { time: true })}</span></p> : null}
+            {confirm === o.opId ? (
+              <Notice tone="warn" title="Remove this from the device?" role="alert">
+                <p>{contentOf(o.opId) ? 'Tropos Core does not have it. It cannot be recovered after this.' : 'Only this reminder is removed. Your supervisor still sees it.'}</p>
+                <div className="fd-row"><Button onClick={() => { setConfirm(null); void store.dismiss(o.opId).then(changed); }}>Remove</Button><Button variant="primary" onClick={() => setConfirm(null)}>Keep</Button></div>
+              </Notice>
+            ) : (
+              <div className="fd-row">
+                {o.result === 'upload_failed' && contentOf(o.opId) ? <Button onClick={() => void store.retryUpload(o.opId).then(() => { changed(); if (online) onSync(); })}>Try the file again</Button> : null}
+                <Button variant="ghost" onClick={() => setConfirm(o.opId)}>Remove</Button>
+              </div>
+            )}
+          </li>
         ))}</ul>
       </Card>
     </>

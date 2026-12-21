@@ -61,7 +61,7 @@ beforeAll(async () => {
   expect(p.status, JSON.stringify(p.json)).toBe(201);
   delegationId = p.json.id;
   expect((await h.req('POST', `/v1/service-delegations/${delegationId}/decision`, { as: U.harbour, body: { decision: 'approve' } })).status).toBe(200);
-  for (const wo of ['wo_c9f1_a', 'wo_c9f1_b', 'wo_c9f1_c', 'wo_c9f1_d', 'wo_c9f1_e', 'wo_c9f1_f', 'wo_c9f1_g']) await newWorkOrder(wo);
+  for (const wo of ['wo_c9f1_a', 'wo_c9f1_b', 'wo_c9f1_c', 'wo_c9f1_d', 'wo_c9f1_e', 'wo_c9f1_f', 'wo_c9f1_g', 'wo_c9f1_h']) await newWorkOrder(wo);
   await newWorkOrder('wo_c9f1_other', 'esite_c9f1_other');
 });
 afterAll(async () => { await h.close(); });
@@ -136,6 +136,34 @@ describe('lifecycle, work package and sync', () => {
     expect((await sys('SELECT count(*)::int AS n FROM field_observations WHERE client_op_id=$1', [o.opId]))[0].n).toBe(1);
     // Someone else re-using the id learns nothing and changes nothing.
     expect((await sync(T2, [o])).json.results[0]).toMatchObject({ result: 'rejected', reason: 'operation id already used' });
+  });
+
+  let W = '';
+  it('the same operation sent twice at once is applied once and both callers get its result', async () => {
+    W = await startedVisit('wo_c9f1_h');
+    const o = obs(W);
+    const rs = await Promise.all([sync(T1, [o]), sync(T1, [o]), sync(T1, [o])]);
+    expect(rs.map((r) => r.status), JSON.stringify(rs.map((r) => r.json))).toEqual([200, 200, 200]);
+    expect(rs.map((r) => r.json.results[0].result).sort()).toEqual(['applied', 'duplicate', 'duplicate']);
+    expect((await sys('SELECT count(*)::int AS n FROM field_observations WHERE client_op_id=$1', [o.opId]))[0].n).toBe(1);
+    // A visit action too: a second copy is the same action, never a false conflict for the technician.
+    const v0 = (await sys('SELECT version FROM service_visits WHERE id=$1', [W]))[0].version;
+    const t = { ...op('visit.transition', W, { action: 'pause' }), baseVersion: v0 };
+    const ts = await Promise.all([sync(T1, [t]), sync(T1, [t])]);
+    expect(ts.map((r) => r.json.results[0].result).sort(), JSON.stringify(ts.map((r) => r.json))).toEqual(['applied', 'duplicate']);
+    expect((await sys('SELECT count(*)::int AS n FROM service_visit_events WHERE client_op_id=$1', [t.opId]))[0].n).toBe(1);
+    expect((await sync(T1, [{ ...op('visit.transition', W, { action: 'resume' }), baseVersion: v0 + 1 }])).json.results[0].result).toBe('applied');
+  });
+
+  it('an applied visit action and its sync record are one transaction: if the record fails, nothing changed', async () => {
+    const v0 = (await sys('SELECT version, state FROM service_visits WHERE id=$1', [W]))[0];
+    await sys(`CREATE FUNCTION zz_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'SYNTHETIC failure'; END $$`);
+    await sys(`CREATE TRIGGER zz_fail BEFORE INSERT ON field_sync_operations FOR EACH ROW EXECUTE FUNCTION zz_fail()`);
+    const t = { ...op('visit.transition', W, { action: 'pause' }), baseVersion: v0.version };
+    try { expect((await sync(T1, [t])).status).toBe(500); } finally { await sys('DROP TRIGGER zz_fail ON field_sync_operations'); await sys('DROP FUNCTION zz_fail()'); }
+    expect((await sys('SELECT version, state FROM service_visits WHERE id=$1', [W]))[0]).toEqual(v0);
+    expect((await sync(T1, [t])).json.results[0].result).toBe('applied'); // the retry succeeds instead of conflicting with itself
+    expect((await sync(T1, [{ ...op('visit.transition', W, { action: 'resume' }), baseVersion: v0.version + 1 }])).json.results[0].result).toBe('applied');
   });
 
   it('validates records: provenance, equipment at the installation, instrument identity', async () => {

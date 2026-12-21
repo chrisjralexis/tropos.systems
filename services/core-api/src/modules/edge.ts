@@ -15,7 +15,7 @@ import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { z } from 'zod';
 import {
   CLOCK_SKEW_MS, EDGE_PROTOCOL, GatewayConfig, Health, MAX_BATCH_BYTES, MIN_AGENT_VERSION, Profile, SIGNATURE_HEADERS, SIGNATURE_WINDOW_MS, STALE_AFTER_MS,
-  SUPPORTED_PROTOCOLS, TelemetryBatch, canonicalRequest, counterIntervals, keyFingerprint, profileRef, versionAtLeast, type TelemetryAck,
+  SUPPORTED_PROTOCOLS, TelemetryBatch, canonicalRequest, counterIntervals, keyFingerprint, profileRef, sha256Hex, versionAtLeast, type TelemetryAck,
 } from '@tropos/edge-protocol';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
@@ -337,9 +337,12 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     const config = await configFor(g);
     const mapped = new Map(config.mappings.map((m) => [m.equipment, m]));
     const now = deps.now();
+    const content = sha256Hex(JSON.stringify(b.observations));
     const ack = await deps.db.sys(async (q) => {
       await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`edge:${s(g.id)}:${b.batch.id}`]);
-      const prior = (await q.query<{ ack: TelemetryAck }>('SELECT ack FROM edge_batches WHERE gateway_id=$1 AND batch_id=$2', [g.id, b.batch.id])).rows[0];
+      const prior = (await q.query<{ ack: TelemetryAck; content_sha256: string | null }>('SELECT ack, content_sha256 FROM edge_batches WHERE gateway_id=$1 AND batch_id=$2', [g.id, b.batch.id])).rows[0];
+      // Acknowledging different observations under a used id would make the gateway delete readings that were never stored.
+      if (prior?.content_sha256 && prior.content_sha256 !== content) throw new ApiError('unprocessable', 'batch id already used for different observations');
       if (prior) return { ...prior.ack, replayed: true } as TelemetryAck;
       const a: TelemetryAck = { batchId: b.batch.id, sequence: b.batch.sequence, accepted: 0, duplicates: 0, rejected: [], stale: 0 };
       for (const [i, o] of b.observations.entries()) {
@@ -358,10 +361,15 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         const ins = await q.query(`INSERT INTO edge_observations (tenant_id, energy_site_id, gateway_id, device_id, parameter, value, unit, quality, observed_at, collected_at, received_at, stale, batch_id, profile, raw)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (device_id, parameter, observed_at) DO NOTHING RETURNING id`,
           [g.tenant_id, g.energy_site_id, g.id, o.equipment, o.parameter, value, o.unit, o.quality, o.observedAt, o.collectedAt, now, stale, b.batch.id, o.profile, o.raw ? JSON.stringify(o.raw) : null]);
-        if (ins.rows.length) { a.accepted += 1; if (stale) a.stale += 1; } else a.duplicates += 1;
+        if (ins.rows.length) { a.accepted += 1; if (stale) a.stale += 1; continue; }
+        // The first reading recorded for an instant is kept. The same reading again is a duplicate; a different one is
+        // refused and said so, never counted as if it had been stored.
+        const kept = (await q.query<Row>('SELECT value, quality, unit FROM edge_observations WHERE device_id=$1 AND parameter=$2 AND observed_at=$3', [o.equipment, o.parameter, o.observedAt])).rows[0]!;
+        const same = kept.quality === o.quality && (kept.value == null ? value == null : value != null && Number(kept.value) === value);
+        if (same) a.duplicates += 1; else a.rejected.push({ index: i, reason: 'a different reading is already recorded for this instant' });
       }
-      await q.query(`INSERT INTO edge_batches (gateway_id, batch_id, tenant_id, sequence, agent_version, config_revision, ack, received_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [g.id, b.batch.id, g.tenant_id, b.batch.sequence, b.agent.version, b.configRevision, JSON.stringify(a), now]);
+      await q.query(`INSERT INTO edge_batches (gateway_id, batch_id, tenant_id, sequence, agent_version, config_revision, ack, received_at, content_sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [g.id, b.batch.id, g.tenant_id, b.batch.sequence, b.agent.version, b.configRevision, JSON.stringify(a), now, content]);
       await q.query('UPDATE edge_gateways SET last_seen_at=$2, agent_version=$3 WHERE id=$1', [g.id, now, b.agent.version]);
       return a;
     });
@@ -377,13 +385,19 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     if (!parsed.success) throw new ApiError('bad_request', 'invalid health report');
     const h = parsed.data;
     const now = deps.now();
-    await deps.db.sys(async (q) => {
-      for (const l of h.dataLoss) await q.query('INSERT INTO edge_data_loss (gateway_id, tenant_id, from_at, to_at, observations, reason, reported_at) VALUES ($1,$2,$3,$4,$5,$6,$7)', [g.id, g.tenant_id, l.from, l.to, l.observations, l.reason, now]);
+    const recorded = await deps.db.sys(async (q) => {
+      // A report repeated after a lost response carries the same loss ids and is recorded once.
+      const added: typeof h.dataLoss = [];
+      for (const l of h.dataLoss) {
+        const r = await q.query('INSERT INTO edge_data_loss (gateway_id, tenant_id, from_at, to_at, observations, reason, reported_at, loss_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (gateway_id, loss_ref) DO NOTHING RETURNING id', [g.id, g.tenant_id, l.from, l.to, l.observations, l.reason, now, l.id ?? null]);
+        if (r.rows.length) added.push(l);
+      }
       await q.query('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3, agent_version=$4 WHERE id=$1', [g.id, now, JSON.stringify({ ...h, receivedAt: now.toISOString() }), h.agent.version]);
-      if (h.dataLoss.length) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail) VALUES ($1,NULL,'edge_gateway','edge.data_loss.reported','energy','edge_gateway',$2,$3,$4)`,
-        [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ periods: h.dataLoss.length, observations: h.dataLoss.reduce((n, l) => n + l.observations, 0) })]);
+      if (added.length) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail) VALUES ($1,NULL,'edge_gateway','edge.data_loss.reported','energy','edge_gateway',$2,$3,$4)`,
+        [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ periods: added.length, observations: added.reduce((n, l) => n + l.observations, 0) })]);
+      return added.length;
     });
-    return c.json({ received: true, configRevision: g.config_revision, dataLossRecorded: h.dataLoss.length });
+    return c.json({ received: true, configRevision: g.config_revision, dataLossRecorded: recorded });
   });
 
   // Edge never grants equipment control: there is no route that sends anything to a gateway or to equipment.

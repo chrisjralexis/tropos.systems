@@ -15,6 +15,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { bodyLimit } from 'hono/body-limit';
+import { MAX_BATCH_BYTES } from '@tropos/edge-protocol';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors';
 import { createPgRateLimiter, createRateLimiter } from './rate-limit';
@@ -110,9 +111,12 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   // Transition CSV submissions and previews (C.4.3 GOV-01): the schema allows 2 MB of CSV, so the transport limit is
   // 4 MB (JSON escaping of the CSV). Before, the general 64 KB limit refused any file over about 64 KB.
   const transitionBody = bodyLimit({ maxSize: 4 * 1024 * 1024, onError: () => { throw new ApiError('unprocessable', 'CSV file larger than 2 MB; split it by period or agency'); } });
+  // Edge telemetry and health: the protocol's own limit. Under the general 64 KB limit a gateway that had buffered through
+  // an outage could never deliver its backlog.
+  const edgeBody = bodyLimit({ maxSize: MAX_BATCH_BYTES, onError: () => { throw new ApiError('bad_request', `request body above ${MAX_BATCH_BYTES} bytes`); } });
   const TRANSITION_CSV = /^\/v1\/transition\/submissions(\/preview)?$/;
   app.use('/v1/*', (c, next) => (c.req.path === '/v1/documents/upload' ? uploadBody(c, next) : /^\/v1\/energy\/sites\/[^/]+\/import$/.test(c.req.path) ? importBody(c, next)
-    : TRANSITION_CSV.test(c.req.path) ? transitionBody(c, next) : smallBody(c, next)));
+    : TRANSITION_CSV.test(c.req.path) ? transitionBody(c, next) : c.req.path === '/v1/edge/telemetry' || c.req.path === '/v1/edge/health' ? edgeBody(c, next) : smallBody(c, next)));
   app.use('/v1/*', async (c, next) => {
     const ip = clientIp(c, deps.cfg.TRUSTED_PROXY_HOPS);
     // Credential-presenting endpoints get a strict per-IP limit; refresh/logout use the general limit.
