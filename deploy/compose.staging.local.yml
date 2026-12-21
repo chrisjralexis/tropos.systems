@@ -52,6 +52,12 @@ services:
   transition:
     <<: *local-image
     ports: ["127.0.0.1:5176:5176"]
+  field:
+    <<: *local-image
+    ports: ["127.0.0.1:5177:5177"]
+  edge-ingress:
+    <<: *local-image
+    ports: ["127.0.0.1:5178:5178"]
 volumes:
   pgdata: {}
   objects: {}

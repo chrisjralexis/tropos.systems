@@ -30,6 +30,20 @@ services:
       traefik.http.routers.tropos-transition.entrypoints: websecure
       traefik.http.routers.tropos-transition.tls.certresolver: letsencrypt
       traefik.http.services.tropos-transition.loadbalancer.server.port: "5176"
+  field:                                    # only with --profile field
+    labels:
+      <<: *tls
+      traefik.http.routers.tropos-field.rule: Host(`${HOST_FIELD:-field.staging.example.invalid}`)
+      traefik.http.routers.tropos-field.entrypoints: websecure
+      traefik.http.routers.tropos-field.tls.certresolver: letsencrypt
+      traefik.http.services.tropos-field.loadbalancer.server.port: "5177"
+  edge-ingress:                             # only with --profile edge. Gateways only: no web page, no sign-in on this host
+    labels:
+      <<: *tls
+      traefik.http.routers.tropos-edge.rule: Host(`${HOST_EDGE:-edge.staging.example.invalid}`)
+      traefik.http.routers.tropos-edge.entrypoints: websecure
+      traefik.http.routers.tropos-edge.tls.certresolver: letsencrypt
+      traefik.http.services.tropos-edge.loadbalancer.server.port: "5178"
 networks:
   edge:
     name: dokploy-network

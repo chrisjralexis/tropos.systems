@@ -2,7 +2,8 @@
 
 **Branch:** `feature/c9i-ecosystem-experience`, from `main` `e4678c9`. Phase work was done locally on 20 December 2026
 and triggered no GitHub Actions run. With the owner's approval the branch was pushed and pull request #35 opened on
-21 December 2026. **Not merged.** §5 keeps local and GitHub results apart. All organisations, people, equipment and
+21 December 2026. Merged on 21 December 2026 as `38220b6` after
+all eight required jobs passed on `65961b0` (run 50901284921). §5 keeps local and GitHub results apart. All organisations, people, equipment and
 readings are synthetic.
 
 ## 1. Baseline assessment (verified 20 Dec 2026)

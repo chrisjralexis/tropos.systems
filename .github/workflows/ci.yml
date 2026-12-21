@@ -133,10 +133,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE: docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml -f deploy/compose.smoke.yml
+      COMPOSE: docker compose --env-file deploy/smoke.env -f deploy/compose.staging.yml -f deploy/compose.staging.local.yml -f deploy/compose.smoke.yml --profile field --profile edge
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
         with: { persist-credentials: false }
+      # The Edge agent and the synthetic simulator of the acceptance test run on the runner, as a gateway would.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
       - name: Build the production image
         run: docker build -f deploy/Dockerfile --build-arg GIT_SHA=${GITHUB_SHA::12} -t tropos:ci . && docker image ls tropos:ci
       - name: Runtime image is minimal, pinned and unprivileged (C.9.2.1; distroless, no shell)
@@ -174,11 +178,17 @@ jobs:
             'HOST_OPERATIONS=operations.staging.example.invalid' 'HOST_ENERGY=energy.staging.example.invalid' > "$RUNNER_TEMP/staging.env"
           docker compose --env-file "$RUNNER_TEMP/staging.env" -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json > "$RUNNER_TEMP/staging.json"
           node scripts/check-deploy.mjs --resolved "$RUNNER_TEMP/staging.json"
+          # The same with the opt-in services, also behind the Cloudflare overlay. Without the profiles neither service exists.
+          node -e 'const s=require(process.argv[1]).services;if(s.field||s["edge-ingress"])process.exit(1)' "$RUNNER_TEMP/staging.json"
+          docker compose --env-file "$RUNNER_TEMP/staging.env" -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml --profile field --profile edge config --format json > "$RUNNER_TEMP/staging-fe.json"
+          node scripts/check-deploy.mjs --resolved "$RUNNER_TEMP/staging-fe.json"
+          docker compose --env-file "$RUNNER_TEMP/staging.env" -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml -f deploy/compose.edge-cloudflare.yml --profile field --profile edge config --format json > "$RUNNER_TEMP/staging-cf.json"
+          node scripts/check-deploy.mjs --resolved "$RUNNER_TEMP/staging-cf.json"
           $COMPOSE config --format json > "$RUNNER_TEMP/rehearsal.json"
           node scripts/check-deploy.mjs --resolved "$RUNNER_TEMP/rehearsal.json" --rehearsal
           ! node scripts/check-deploy.mjs --resolved "$RUNNER_TEMP/rehearsal.json" > /dev/null 2>&1  # a rehearsal must never pass as staging
-      - name: Start database, migrations, API, worker, Operations, Energy and the mock IdP
-        run: $COMPOSE up -d db idp migrate api worker operations energy
+      - name: Start database, migrations, API, worker, Operations, Energy, Field, the Edge ingress and the mock IdP
+        run: $COMPOSE up -d db idp migrate api worker operations energy field edge-ingress
       - name: Containers run as a non-root user
         run: test "$($COMPOSE exec -T api node -e "process.stdout.write(String(process.getuid()))")" = "10001"
       - name: Bootstrap the first admin and run the container smoke test
@@ -187,6 +197,10 @@ jobs:
           INVITE_TOKEN=$($COMPOSE exec -T api node services/core-api/dist/cli.mjs bootstrap-admin container.admin@example.invalid | sed -n 's/.*: \([A-Za-z0-9_-]\{20,\}\)$/\1/p' | tail -1)
           test -n "$INVITE_TOKEN"
           INVITE_TOKEN=$INVITE_TOKEN EXPECT_BUILD=${GITHUB_SHA::12} node scripts/container-smoke.mjs
+      - name: Field and Edge staging acceptance (ST-06; synthetic organisations, simulator, real agent)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5177/healthz >/dev/null && curl -sf http://127.0.0.1:5178/healthz >/dev/null && break; sleep 2; done
+          node scripts/staging-acceptance-field-edge.mjs
       - name: Container logs on failure
         if: failure()
         run: $COMPOSE logs --no-color --tail=200

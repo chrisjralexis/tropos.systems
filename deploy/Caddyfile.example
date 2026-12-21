@@ -19,6 +19,16 @@ transition.staging.example.invalid {
 	encode zstd gzip
 	reverse_proxy transition:5176
 }
+field.staging.example.invalid {
+	# Tropos Field Mobile (compose --profile field).
+	encode zstd gzip
+	reverse_proxy field:5177
+}
+edge.staging.example.invalid {
+	# Gateways only (compose --profile edge). Do not rewrite, compress or buffer: requests are signed. The ingress answers
+	# only the four machine paths and applies the limits; everything else is 404.
+	reverse_proxy edge-ingress:5178
+}
 api.staging.example.invalid {
 	# Driver mobile app and CSMS webhooks only. TRUSTED_PROXY_HOPS must count this proxy.
 	reverse_proxy api:4000

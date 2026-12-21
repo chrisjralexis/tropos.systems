@@ -220,3 +220,26 @@ test('resolved (C.9.3): a third-party image on a mutable tag is refused in stagi
   assert.match(checkResolved(c, 'staging').join('\n'), /clamav image is "clamav\/clamav:stable"; staging pins third-party images by digest/);
   assert.doesNotMatch(checkResolved(c, 'rehearsal').join('\n'), /pins third-party images/);
 });
+
+// ST-01/ST-02: Field Mobile and the gateway ingress.
+const ingress = () => ({ ...hard, networks: { backend: null, edge: null }, environment: { TROPOS_ENV: 'staging', TROPOS_API_URL: 'http://api-lb:4000', PORT: '5178', HSTS: 'on', EDGE_PROXY_HOPS: '1' }, labels: { 'traefik.http.routers.tropos-edge.rule': 'Host(`e.example.invalid`)' } });
+test('resolved: the gateway ingress passes as configured, holds no secret and reaches only the private API', () => {
+  const c = resolved();
+  c.services['edge-ingress'] = ingress();
+  c.services.field = { ...hard, networks: { backend: null, edge: null }, environment: { TROPOS_API_URL: 'http://api-lb:4000', PORT: '5177' } };
+  assert.deepEqual(checkResolved(c), []);
+  c.services['edge-ingress'].environment = { ...ingress().environment, DATABASE_URL: 'x', TROPOS_API_URL: 'https://elsewhere.example.invalid', EDGE_PROXY_HOPS: '2' };
+  c.services['edge-ingress'].cap_drop = [];
+  c.services.field.environment.SESSION_SECRET = 'x';
+  const p = checkResolved(c).join('\n');
+  for (const re of [/edge-ingress is given DATABASE_URL; services on/, /private API only/, /EDGE_PROXY_HOPS is 2; expected 1/, /edge-ingress does not drop all/, /field is given SESSION_SECRET/]) assert.match(p, re);
+  assert.doesNotMatch(p, /: x|"x"/); // values are never printed
+});
+
+test('base: Field Mobile and the gateway ingress are opt-in', () => {
+  const b = parse(readFileSync('deploy/compose.staging.yml', 'utf8'), { merge: true });
+  assert.deepEqual(b.services.field.profiles, ['field']);
+  assert.deepEqual(b.services['edge-ingress'].profiles, ['edge']);
+  delete b.services['edge-ingress'].profiles;
+  assert.match(checkCompose(b).join('\n'), /edge-ingress must be opt-in/);
+});

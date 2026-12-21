@@ -34,7 +34,7 @@ Monorepo for the Tropos ecosystem. **Release candidate `v1.0.0-rc.1`** is tagged
 | `packages/api-client` | Typed client and sign-in helpers used by every app | — |
 | `packages/design-tokens` | Brand tokens shared by mobile and web | — |
 | `apps/website` | Corporate website: static, built not for publication by default | `npm run build -w @tropos/website` |
-| `database/migrations` | PostgreSQL schema with row-level security (73 migrations, head `0082_edge_delivery_integrity.sql`) | `npm run db:migrate` |
+| `database/migrations` | PostgreSQL schema with row-level security (74 migrations, head `0083_edge_gateway_signals.sql`) | `npm run db:migrate` |
 | `docs/` | [Handbook](docs/handbook/README.md), ADRs, OpenAPI, runbooks, historical phase reports | [docs/README.md](docs/README.md) |
 
 ## Quick start
