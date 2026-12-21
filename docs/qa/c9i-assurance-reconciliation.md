@@ -37,7 +37,7 @@ Result: **Sound** = already correct, now or previously tested · **Fixed** = gen
 | F12 | A visit action and its sync record cannot be separated | Two transactions | Fixed: one |
 | F13 | Order, replay after a lost answer, conflict and quarantine | As documented | Sound |
 | F14 | Another account on the device sees nothing | Keys are scoped to the person | Sound |
-| F15 | A newer local data schema is kept read-only | The store reports it; the app does not yet show it | Open (only schema 1 exists) |
+| F15 | A newer local data schema is kept read-only | The store reported it; the app did not show it | Fixed after C.9I: the app leaves the work untouched, sends nothing and asks for an update |
 | E1 | Batches respect both protocol limits | Only the count was applied. A long backlog exceeded the byte limit and could never be delivered | Fixed: cut by bytes; an old oversized batch is cut again |
 | E2 | Tropos Core accepts what the protocol allows | A general 64 KB limit applied to telemetry instead of the documented 256 KB | Fixed on the two Edge routes only |
 | E3 | Data is deleted only on a valid acknowledgement | Only the batch id was compared | Fixed: identity, sequence and every observation must be accounted for |
@@ -48,7 +48,7 @@ Result: **Sound** = already correct, now or previously tested · **Fixed** = gen
 | E8 | An acknowledgement never covers unstored readings | A used batch id with other content got the old acknowledgement; a different value for a recorded instant was counted as a duplicate | Fixed: refused and named; the first reading stands |
 | E9 | The private key survives a power cut while enrolling | The file was rewritten in place | Fixed: atomic replacement |
 | E10 | Replay, tampering, revocation, scope, unit and clock checks | As documented | Sound |
-| E11 | A damaged local queue file | The agent does not start; the gateway shows as offline | Open: automatic recovery with an honest loss statement needs a protocol change (unknown count) |
+| E11 | A damaged local queue file | The agent did not start; the gateway showed as offline | Fixed after C.9I: the file is set aside, readable readings are saved and sent, and the damage is reported once with the number lost stated as unknown |
 | T1 | Tests wait for the state they need | Two keyboard journeys could start before the page was ready. One hid a defect: the signed-in Transition application had no top-level heading | Fixed: both |
 
 ## 4. Evidence

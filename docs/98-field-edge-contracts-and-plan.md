@@ -129,6 +129,8 @@ observations. Example:
 - oldest unacknowledged observation;
 - disk free;
 - the data-loss counter: each loss record has a stable `id`, so a repeated report is recorded once;
+- `queueDamage` (optional): the local queue file was damaged and replaced; how many readings were saved. How many were
+  lost is unknown and is never estimated;
 - `refusedObservations` (optional): readings Tropos Core refused as a request, kept on the gateway;
 - last poll result per equipment.
 

@@ -2,7 +2,7 @@
 // server failures, loss reports after a lost response, disk full, identity safety. Synthetic data only; loopback only.
 import { afterEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, readdirSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -53,7 +53,7 @@ async function core(script: (r: Req, n: number) => Answer | undefined = () => un
   loadOrCreateIdentity(dir);
   saveEnrolment(dir, 'egw_synthetic01', `http://127.0.0.1:${(srv.address() as AddressInfo).port}`);
   const agent = new Agent(dir);
-  cleanup.push(async () => { agent.close(); });
+  cleanup.push(async () => { try { agent.close(); } catch { /* the test closed it */ } });
   return { agent, reqs, stored, dir, telemetry: () => reqs.filter((r) => r.path.endsWith('telemetry')) };
 }
 
@@ -189,6 +189,42 @@ describe('loss reports', () => {
     const q = new Queue(f); const ref = q.unreportedLoss()[0]!.ref; q.close();
     expect(ref).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     const r = new Queue(f); expect(r.unreportedLoss()[0]!.ref).toBe(ref); expect(r.nextBatch(5)!.observations).toEqual([o(1)]); r.close();
+  });
+});
+
+describe('a damaged queue file', () => {
+  const damaged = (f: string) => readdirSync(path.dirname(f)).filter((x) => /damaged-\d{14}$/.test(x));
+  it('partly damaged: the gateway starts, saves what can be read, keeps the file, and never guesses the loss', async () => {
+    const { agent, dir, stored, reqs } = await core();
+    agent.queue.push(many(5000)); agent.close();
+    const f = path.join(dir, 'queue.db');
+    { const db = new DatabaseSync(f); db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.close(); }
+    const size = statSync(f).size, fd = openSync(f, 'r+');
+    writeSync(fd, Buffer.alloc(8192, 0xa5), 0, 8192, Math.floor(size / 2 / 4096) * 4096); closeSync(fd); // two pages in the middle
+    const again = new Agent(dir); cleanup.push(async () => { again.close(); });
+    const n = again.queue.depth();
+    expect(n).toBeGreaterThan(4000); expect(n).toBeLessThan(5000);
+    expect(damaged(f)).toHaveLength(1);
+    expect((await again.upload()).stopped).toBe('empty');
+    expect(stored.size).toBe(n);
+    expect(await again.health()).toBe(true);
+    expect(reqs.at(-1)!.json.queueDamage).toEqual({ at: expect.any(String), recovered: n });
+    expect(reqs.at(-1)!.json.dataLoss).toEqual([]); // no invented number
+    await again.health();
+    expect(reqs.at(-1)!.json.queueDamage).toBeUndefined(); // reported once it has been received
+  });
+  it('unreadable: starts empty, still reports it, and goes on working', () => {
+    const f = path.join(tmp(), 'q.db');
+    writeFileSync(f, Buffer.alloc(20_000, 0x5a));
+    const q = new Queue(f);
+    expect(q.damage()).toMatchObject({ recovered: 0 }); expect(damaged(f)).toHaveLength(1);
+    q.push(many(3)); expect(q.depth()).toBe(3); q.close();
+    const r = new Queue(f); expect(r.depth()).toBe(3); expect(r.damage()).not.toBeNull(); expect(damaged(f)).toHaveLength(1); r.close();
+  });
+  it('other errors are not mistaken for damage (nothing is set aside)', () => {
+    const d = tmp();
+    expect(() => new Queue(path.join(d, 'missing', 'q.db'))).toThrow();
+    expect(readdirSync(d)).toEqual([]);
   });
 });
 

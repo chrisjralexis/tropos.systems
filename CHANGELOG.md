@@ -11,6 +11,12 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field and Edge recovery
+
+- **Fixed (Edge):** a damaged local queue no longer stops a gateway. The file is set aside, the readings that can be read are saved and delivered, and the damage is reported once. The number lost is stated as unknown.
+- **Fixed (Field):** work saved on a device by a newer version of the app is left untouched and not sent until the app is updated.
+- **Versions, migrations:** unchanged.
+
 ### C.9I — Ecosystem integration, Experience Centre and local assurance (pull request #35)
 
 - **Added:** `npm run demo` now starts **Field Mobile** (:5177) and an **Edge laboratory**: the synthetic Modbus simulator, a demonstration gateway enrolled with its own key and approved by fingerprint, its read-only agent, and a local uplink relay switched with `npm run demo:edge -- offline|online` (`scripts/demo-edge.mjs`). `npm run demo:edge -- enrol <code>` enrols an additional synthetic gateway. The launcher checks the Edge ports, prints every component version and the git revision, prepares journey fixtures through the API (`scripts/demo-journeys.mjs`), and stops only what it started.

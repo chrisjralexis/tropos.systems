@@ -115,15 +115,17 @@ export class Agent {
   }
 
   async health(): Promise<boolean> {
-    const loss = this.queue.unreportedLoss();
+    const loss = this.queue.unreportedLoss(), damage = this.queue.damage();
     let disk: number | null = null;
     try { const s = statfsSync(this.dataDir); disk = Number(s.bavail) * Number(s.bsize); } catch { disk = null; }
     try {
       const r = await signedFetch<{ received?: unknown } | null>(this.id, 'POST', '/v1/edge/health', { protocol: EDGE_PROTOCOL, agent: { version: AGENT_VERSION }, configRevision: this.config?.configRevision ?? 0,
         queueDepth: this.queue.depth(), oldestUnacknowledgedAt: this.queue.oldest(), diskFreeBytes: disk, refusedObservations: this.queue.refused(),
+        ...(damage ? { queueDamage: { at: damage.at, recovered: damage.recovered } } : {}),
         dataLoss: loss.map(({ ref, from, to, observations, reason }) => ({ id: ref, from, to, observations, reason })), polls: this.polls.slice(0, 500) });
       if (r?.received !== true) return false; // not Tropos Core's answer: the loss stays unreported and is sent again
       this.queue.lossReported(loss.map((l) => l.ref));
+      if (damage) this.queue.damageReported();
       return true;
     } catch (e) { if (e instanceof NetworkError || e instanceof HttpStatusError) return false; throw e; }
   }

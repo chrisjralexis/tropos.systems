@@ -3,6 +3,7 @@
 //   run      --data DIR [--once]                  pull configuration, poll read-only, queue, send, report health
 //   simulate --port N                             synthetic Modbus TCP inverter (describes no real product)
 import { Agent, enrol } from './agent';
+import { isDamaged } from './queue';
 import { startSimulator, tick } from './simulator';
 
 const args = process.argv.slice(2);
@@ -13,7 +14,8 @@ if (cmd === 'enrol') {
   const r = await enrol(opt('data') ?? './edge-data', opt('api') ?? 'http://127.0.0.1:4000', opt('code') ?? '');
   console.log(JSON.stringify({ gatewayId: r.gatewayId, fingerprint: r.fingerprint, next: 'Ask an administrator to compare this fingerprint and approve the gateway in Tropos Energy.' }));
 } else if (cmd === 'run') {
-  const agent = new Agent(opt('data') ?? './edge-data', { queueCap: Number(opt('queue-cap') ?? 100_000) });
+  const open = () => new Agent(opt('data') ?? './edge-data', { queueCap: Number(opt('queue-cap') ?? 100_000) });
+  let agent = open();
   const once = args.includes('--once');
   let stop = false;
   process.on('SIGTERM', () => { stop = true; }); process.on('SIGINT', () => { stop = true; });
@@ -25,6 +27,8 @@ if (cmd === 'enrol') {
     } catch (e) {
       console.error(JSON.stringify({ at: new Date().toISOString(), error: e instanceof Error ? e.message : String(e) }));
       if (once) process.exitCode = 1;
+      // The queue file was damaged while running: opening it again sets it aside and saves what can be read.
+      if (isDamaged(e)) { try { agent.close(); } catch { /* already closed */ } agent = open(); }
     }
     if (once) break;
     const wait = (agent.config?.pollSeconds ?? 60) * 1000;
