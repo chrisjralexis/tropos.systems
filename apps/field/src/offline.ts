@@ -14,6 +14,9 @@
 //  • The local copy of a visit tracks the version the next operation is based on; nothing is last-write-wins.
 //  • A downloaded work package expires (at most 72 hours, never beyond the delegation); an expired package is removed.
 //  • Sign-out removes synced data; unsynchronised work is kept for the same person, and the app warns first.
+//  • What is typed and not yet saved is a DRAFT: kept on this device so that it survives the phone closing the app (taking
+//    a photo is enough for that on a phone with little memory). It is never sent. Saving the record removes it in the same
+//    write that queues the record, so a saved record can never come back as a draft and be recorded twice.
 //  • Browser storage is protected by the device lock and browser profile only. It is not validated secure storage.
 import { FIELD_OFFLINE_SCHEMA, FIELD_SYNC_MAX_BYTES, FIELD_SYNC_PROTOCOL, FIELD_SYNC_RESULTS, WORK_PACKAGE_OFFLINE_HOURS, type FieldSyncKind, type FieldSyncResult } from '@tropos/shared';
 
@@ -51,6 +54,8 @@ export type EvidenceOp = { opId: string; kind: 'evidence'; visitId: string; file
 export type QueuedOp = (ServerOp | EvidenceOp) & { queuedAt: string };
 export type OpOutcome = { opId: string; kind: string; visitId: string; result: FieldSyncResult | 'upload_failed'; reason?: string; entityId?: string; at: string };
 export type WorkPackage = { expiresAt: string; visit: { id: string; version: number; state: string; form: { key: string; version: number } | null } & Record<string, unknown>; formResponse: { answers: Record<string, unknown>; version: number } | null } & Record<string, unknown>;
+/** Unsaved text of a visit. Numbers are kept as typed. `form.base` is the form version the answers were typed over. */
+export type VisitDraft = { observation?: Record<string, string>; measurement?: Record<string, string>; evidenceNote?: string; form?: { base: number; answers: Record<string, unknown>; numbers: Record<string, string> } };
 type SyncResult = { opId: string; result: FieldSyncResult; reason?: string; entityId?: string; version?: number; original?: { result: FieldSyncResult; reason?: string; entityId?: string; version?: number } };
 export type Transport = {
   sync(ops: ServerOp[]): Promise<SyncResult[]>;
@@ -69,6 +74,16 @@ const SETTLED: readonly string[] = ['applied', 'duplicate'];
 const KEPT: readonly string[] = ['rejected', 'upload_failed'];
 const MAX_SETTLED_OUTCOMES = 500;
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+const nonEmpty = (d: VisitDraft): VisitDraft | undefined => (Object.values(d).some((v) => v !== undefined && v !== '') ? d : undefined);
+/** The draft without what is now a record. A measurement keeps its parameter and unit for the next reading. */
+function withoutSaved(d: VisitDraft | undefined, kind: QueuedOp['kind']): VisitDraft | undefined {
+  if (!d) return undefined;
+  if (kind === 'observation.create') return nonEmpty({ ...d, observation: undefined });
+  if (kind === 'measurement.create') return nonEmpty({ ...d, measurement: d.measurement && { ...d.measurement, value: '' } });
+  if (kind === 'form.save') return nonEmpty({ ...d, form: undefined });
+  if (kind === 'evidence') return nonEmpty({ ...d, evidenceNote: undefined });
+  return d;
+}
 const randomId = () => `op_${Date.now().toString(36)}_${[...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 /** Runs `f` while no other tab does. In the app this is a Web Lock; without one, only this store is serialised. */
 export type Exclusive = <T>(name: string, f: () => Promise<T>) => Promise<T>;
@@ -124,6 +139,11 @@ export class FieldStore {
     return out;
   }
 
+  // ── Drafts ──
+  private draftKey = (visitId: string) => `${this.p}draft:${visitId}`;
+  async draft(visitId: string): Promise<VisitDraft> { return (await this.kv.get<VisitDraft>(this.draftKey(visitId))) ?? {}; }
+  async saveDraft(visitId: string, d: VisitDraft) { const v = nonEmpty(d); if (v) await this.kv.set(this.draftKey(visitId), v); else await this.kv.del(this.draftKey(visitId)); }
+
   // ── Queue ──
   async queue(): Promise<QueuedOp[]> { return (await this.kv.get<QueuedOp[]>(this.k.queue)) ?? []; }
   async outcomes(): Promise<OpOutcome[]> { return (await this.kv.get<OpOutcome[]>(this.k.outcomes)) ?? []; }
@@ -136,9 +156,9 @@ export class FieldStore {
 
   /** Queue a record or a visit action against the local copy. Returns the operation id. */
   async enqueue(kind: FieldSyncKind, visitId: string, payload: Record<string, unknown>): Promise<string> {
-    const { queue } = this.k, pk = this.pkg(visitId);
+    const { queue } = this.k, pk = this.pkg(visitId), dk = this.draftKey(visitId);
     // The operation and the version it creates locally are stored together, or not at all.
-    return this.kv.update([queue, pk], (c) => {
+    return this.kv.update([queue, pk, dk], (c) => {
       const pkg = c[pk] as WorkPackage | undefined;
       if (!pkg || this.expired(pkg)) throw new Error('Download the visit before working offline (or the offline copy has expired).');
       let baseVersion: number | null | undefined;
@@ -153,18 +173,18 @@ export class FieldStore {
       const at = this.now().toISOString();
       const op: QueuedOp = { opId: this.newId(), kind, visitId, baseVersion, payload, createdAt: at, queuedAt: at };
       if (bytes(op) > FIELD_SYNC_MAX_BYTES) throw new Error('This record is too long to send. Shorten the text and save it again.');
-      return { set: { [queue]: [...((c[queue] as QueuedOp[] | undefined) ?? []), op], [pk]: pkg }, result: op.opId };
+      return { set: { [queue]: [...((c[queue] as QueuedOp[] | undefined) ?? []), op], [pk]: pkg, [dk]: withoutSaved(c[dk] as VisitDraft | undefined, kind) }, result: op.opId };
     });
   }
 
   async enqueueEvidence(visitId: string, file: Blob, filename: string, contentType: string, observation: EvidenceOp['observation']): Promise<string> {
     if (file.size > 15 * 1024 * 1024) throw new Error('Files above 15 MB cannot be sent as evidence from Field (large survey data needs a separate route).');
-    const { queue } = this.k, pk = this.pkg(visitId);
-    return this.kv.update([queue, pk], (c) => {
+    const { queue } = this.k, pk = this.pkg(visitId), dk = this.draftKey(visitId);
+    return this.kv.update([queue, pk, dk], (c) => {
       const pkg = c[pk] as WorkPackage | undefined;
       if (!pkg || this.expired(pkg)) throw new Error('Download the visit before working offline (or the offline copy has expired).');
       const op: QueuedOp = { opId: this.newId(), kind: 'evidence', visitId, file, filename, contentType, observation, queuedAt: this.now().toISOString() };
-      return { set: { [queue]: [...((c[queue] as QueuedOp[] | undefined) ?? []), op] }, result: op.opId };
+      return { set: { [queue]: [...((c[queue] as QueuedOp[] | undefined) ?? []), op], [dk]: withoutSaved(c[dk] as VisitDraft | undefined, 'evidence') }, result: op.opId };
     });
   }
 
@@ -259,9 +279,9 @@ export class FieldStore {
       [outcomes]: ((c[outcomes] as OpOutcome[] | undefined) ?? []).filter((o) => o.opId !== opId) }, result: undefined }));
   }
 
-  /** On sign-out: remove synced data (packages, settled results); keep work that exists only on this device. */
+  /** On sign-out: remove synced data (packages, settled results); keep work that exists only on this device (also drafts). */
   async signOut(): Promise<{ keptUnsynced: number }> {
-    for (const k of await this.kv.keys(this.p)) if (!k.endsWith(':queue') && !k.endsWith(':schema') && !k.endsWith(':kept') && !k.endsWith(':outcomes')) await this.kv.del(k);
+    for (const k of await this.kv.keys(this.p)) if (!k.endsWith(':queue') && !k.endsWith(':schema') && !k.endsWith(':kept') && !k.endsWith(':outcomes') && !k.startsWith(`${this.p}draft:`)) await this.kv.del(k);
     await this.kv.update([this.k.outcomes], (c) => ({ set: { [this.k.outcomes]: ((c[this.k.outcomes] as OpOutcome[] | undefined) ?? []).filter((o) => !SETTLED.includes(o.result)) }, result: undefined }));
     return { keptUnsynced: await this.unsent() };
   }

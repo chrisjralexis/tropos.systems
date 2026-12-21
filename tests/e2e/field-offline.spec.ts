@@ -114,7 +114,7 @@ test('an expired sign-in and a refused file never remove evidence from the devic
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
   let answer: { status: number; message: string } | null = { status: 401, message: 'session expired' };
   await context.route('**/api/v1/documents/upload**', (r) => (answer ? r.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify({ error: { message: answer.message } }) }) : r.fallback()));
-  await page.getByLabel('File').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: png });
+  await page.getByLabel('Choose a photo or PDF').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: png });
   await page.getByLabel('What it shows').fill('SYNTHETIC evidence');
   await page.getByRole('button', { name: 'Attach evidence' }).click();
   await expect(page.getByText(/Your sign-in has expired/)).toBeVisible();

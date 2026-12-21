@@ -4,6 +4,8 @@
 - **Not yet done:** no iOS or Android binary has been built or installed, and none can be until REAP's Apple Developer and Google Play Console accounts exist.
 - **Still disabled:** live payments, live charging and telematics. Internal builds point at **staging**, which runs `beta_staging` (simulated chargers and payments).
 
+The evidence for both mobile applications, and the open Driver findings, are in [docs/104](104-mobile-readiness.md).
+
 ## 1 · Readiness review (code as of Phase 6)
 
 | Area | Finding | Evidence | Remaining |

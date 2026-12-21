@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field on a phone
+
+- **Fixed (Field, data):** a decimal reading typed in a visit form lost its decimal point (`12.5` was stored as `125`). Numbers are now kept as typed and read once, on saving. A decimal comma is accepted; text that is not one plain number, or could be a thousands separator (`1,234`), is refused with an explanation. Forms filled in before this version should be checked where a decimal was expected.
+- **Fixed (Field):** a record saved just as another was being sent could stay on the device while the app said "Online"; it is now sent. Waiting work is tried again when the app is opened and every minute while it is open. A request on a weak signal ends after a time limit instead of blocking later ones.
+- **Fixed (Field):** an existing photo or a PDF can be attached from a phone (before, only the camera opened). The camera turns off when scanning ends or the visit is left.
+- **Added (Field):** what is typed and not yet saved survives the phone closing the app. A sign button, because an iPhone's decimal keypad has no minus key. PNG icons for installing on Android and iPhone; layout clear of the notch; no zoom when a field is touched.
+- **Docs:** [mobile readiness](docs/104-mobile-readiness.md) for Driver and Field. **Versions, migrations:** unchanged.
+
 ### Field and Edge recovery
 
 - **Fixed (Edge):** a damaged local queue no longer stops a gateway. The file is set aside, the readings that can be read are saved and delivered, and the damage is reported once. The number lost is stated as unknown.

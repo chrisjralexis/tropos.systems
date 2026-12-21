@@ -142,7 +142,8 @@ observations. Example:
   `[{ opId, kind, entity, entityId, baseVersion, payload, createdAt }]`.
 
 A request holds at most 200 operations and 60 KB of operations. The device removes work from its queue only when the
-answer has exactly one known result for every operation sent.
+answer has exactly one known result for every operation sent. A request that does not finish in time decides nothing: the
+work stays queued and is sent again under the same id.
 
 Per-operation results:
 
