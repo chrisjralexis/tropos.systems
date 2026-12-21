@@ -11,7 +11,7 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-### C.9I — Ecosystem integration, Experience Centre and local assurance (local branch `feature/c9i-ecosystem-experience`; not yet CI-verified)
+### C.9I — Ecosystem integration, Experience Centre and local assurance (pull request #35)
 
 - **Added:** `npm run demo` now starts **Field Mobile** (:5177) and an **Edge laboratory**: the synthetic Modbus simulator, a demonstration gateway enrolled with its own key and approved by fingerprint, its read-only agent, and a local uplink relay switched with `npm run demo:edge -- offline|online` (`scripts/demo-edge.mjs`). `npm run demo:edge -- enrol <code>` enrols an additional synthetic gateway. The launcher checks the Edge ports, prints every component version and the git revision, prepares journey fixtures through the API (`scripts/demo-journeys.mjs`), and stops only what it started.
 - **Added:** Experience Centre cards for Field, Edge and Intelligence; five guided journeys (A–E; [docs/102](docs/102-c9i-demonstration-journeys.md)); status pills for Field Mobile and the Edge laboratory; `npm run demo:smoke` now checks Field personas and Edge laboratory telemetry.

@@ -1,8 +1,9 @@
 # C.9I · Ecosystem integration, Experience Centre and local assurance — implementation report
 
-**Branch:** `feature/c9i-ecosystem-experience` (local only), from `main` `e4678c9`. **Not pushed, no pull request, no
-GitHub Actions run** (Actions minutes exhausted for the period; zero minutes used by this phase). All results below are
-**local** and are not CI verification. All organisations, people, equipment and readings are synthetic.
+**Branch:** `feature/c9i-ecosystem-experience`, from `main` `e4678c9`. Phase work was done locally on 20 December 2026
+and triggered no GitHub Actions run. With the owner's approval the branch was pushed and pull request #35 opened on
+21 December 2026. **Not merged.** §5 keeps local and GitHub results apart. All organisations, people, equipment and
+readings are synthetic.
 
 ## 1. Baseline assessment (verified 20 Dec 2026)
 
@@ -79,20 +80,36 @@ Code under test: branch head `7511cf3` plus the Operations test update committed
 
 | Required job / check | Status | Evidence |
 |---|---|---|
-| 1 · Secrets, types, unit & API tests (PGlite) | Passed locally (after one fix) | Passed locally (after one fix)_DETAIL |
+| 1 · Secrets, types, unit & API tests (PGlite) | Passed locally (after one fix) | `npm run check`: first run failed one test (`apps/operations/tests/server.test.mjs` expected the old status app list); updated for the intended change, then the Operations tests re-run and passed (16 + 49). Script tests 103 passed. Web builds, native-config check, SBOM and licence inventory (539 packages, 0 flagged) and `npm audit --audit-level=high` (0 high, 6 moderate) passed |
 | 2 · Core API tests (PGlite) | Passed locally | 1 118 passed, 37 skipped (inside `npm run check`) |
-| 3 · API tests on PostgreSQL 16 (RLS as non-superuser) | Passed locally (tests); backup drills not run | Passed locally (tests); backup drills not run_DETAIL |
-| 4 · Docker image build + container smoke test | Blocked by environment | Blocked by environment_DETAIL |
-| 5 · Malware scanner rehearsal (ClamAV) | Blocked by environment | Blocked by environment_DETAIL |
-| 6 · Docker container smoke with Transition | Blocked by environment | Blocked by environment_DETAIL |
-| 7 · Browser end-to-end (Chromium) | Passed locally | Passed locally_DETAIL |
-| 8 · Cross-browser smoke | Partly passed locally; partly blocked | Partly passed locally; partly blocked_DETAIL |
+| 3 · API tests on PostgreSQL 16 (RLS as non-superuser) | Passed locally (tests); backup drills not run | 1 148 passed, 7 skipped on PostgreSQL 16 with a non-superuser owner. The job's backup and restore drills were not run locally |
+| 4 · Docker image build + container smoke test | Blocked by environment | The image build's OS-patch stage could not resolve `deb.debian.org` |
+| 5 · Malware scanner rehearsal (ClamAV) | Blocked by environment | The container jobs could not be run here; the scanner image was not started |
+| 6 · Docker container smoke with Transition | Blocked by environment | Uses the same image build as job 4 |
+| 7 · Browser end-to-end (Chromium) | Passed locally | 219 passed, 4 skipped, 0 failed (8.6 min, retries 0) |
+| 8 · Cross-browser smoke | Partly passed locally; partly blocked | mobile-chromium: 9 passed. Firefox and WebKit are not installed here |
 | `npm run demo:smoke` | Passed locally | all apps healthy; 51 Operations roles, 16 Energy/Driver personas, 5 Transition, 2 Field personas, 4 API links, Driver, Edge laboratory telemetry |
 | Combined Field–Edge journey (new) | Passed locally | `tests/e2e/c9i-field-edge.spec.ts`, retries 0, passed in two consecutive runs and inside the full suite |
 | Edge outage rehearsal in the running demonstration | Passed locally | uplink offline 45 s → readings buffered → online → delivered once (2 → 7, all distinct) |
-| Visual baselines (opt-in, not a CI job) | Failed locally (stale baselines; not regenerated) | Failed locally (stale baselines; not regenerated)_DETAIL |
-| **All of the above on GitHub** | **Requires GitHub Actions** | Not run: Actions capacity exhausted |
+| Visual baselines (opt-in, not a CI job) | Failed locally (stale baselines; not regenerated) | 2 differences: Energy sign-in (baseline predates the engineering reviewer account) and the Experience Centre (changed intentionally). See C9I-V1 |
 | Physical equipment interoperability | **Requires independent or physical validation** | docs/100 laboratory plan |
+
+**GitHub CI on pull request #35** (commit `3b72b30`, run 50891639038, 21 December 2026): 7 of 8 jobs passed.
+
+| Job | GitHub result |
+|---|---|
+| 1 · Secrets, types, unit & API tests | Passed |
+| 2 · Core API tests (PGlite) | Passed (1 118 passed, 37 skipped) |
+| 3 · PostgreSQL 16 | Passed (1 148 passed, 7 skipped) |
+| 4 · Docker image build + smoke | Passed |
+| 5 · Malware scanner rehearsal | **Failed:** loaded signatures 8.58 days old, limit 7 (CI-CLAM-01) |
+| 6 · Docker smoke with Transition | Passed |
+| 7 · Browser end-to-end | Passed (219 passed, 4 skipped, including the new Field–Edge journey) |
+| 8 · Cross-browser (Firefox, WebKit, mobile) | Passed (36 passed) |
+
+CI-CLAM-01 is not caused by C.9I. The pinned image contains signatures of 13 December; the updater fetched newer ones
+before clamd was listening, so clamd was not told to reload. The same job failed on #33 for the same reason, and passes on
+#34, which waits for fresh loaded signatures and keeps the 7-day limit.
 
 ## 6. Screenshots (actual running applications, synthetic data)
 
@@ -111,10 +128,11 @@ Code under test: branch head `7511cf3` plus the Operations test update committed
 
 | Priority | Id | Item | Type | Owner / next step |
 |---|---|---|---|---|
-| P0 | OA-C9I-01 | GitHub Actions capacity exhausted: no change can be CI-verified or merged | Dependency | Owner (billing) |
+| — | OA-C9I-01 | GitHub Actions capacity (was P0) | Resolved 21 Dec 2026 | — |
+| P0 | CI-CLAM-01 | Scanner readiness accepts a clamd still serving the image's old signatures; the rehearsal then fails on every branch | Defect (already on `main`) | PR #34 |
 | P0 | S10 | "Core API tests (PGlite)" not in the live `main` ruleset | Dependency | Owner |
 | P1 | ST-01, ST-02 | Field Mobile and Edge ingestion absent from the staging package | Gap | Infrastructure PR after approval (OA-C9I-03) |
-| P1 | PR #33 | PostgreSQL job ran 13.7 of 15 minutes; limit raise awaiting CI | Risk | Merge after OA-C9I-01 |
+| P1 | PR #33 | PostgreSQL job ran 13.7 of 15 minutes; limit raise in #33 | Risk | Merged together with, or before, #34 |
 | P1 | C9I-T1 | Browser suites share one database and assume pristine fixtures (C9I-04); new suites must avoid counted fixtures | Test design risk | Convention recorded here; consider per-suite fixtures later |
 | P2 | ST-03 to ST-06 | Proxy limits, Edge sizing, Edge monitoring, staging acceptance scenarios | Gap | With staging |
 | P2 | C9I-D1 | Field Mobile not covered by the Design System adoption measure | Measurement gap | Extend `ds-adoption.mjs` scope in a later phase |
@@ -141,7 +159,7 @@ The updated roadmap and the shortest path to first operational use are in
 [docs/89 § C.9I update](../89-roadmap-c9-to-e.md#c9i-update-the-shortest-credible-path-to-reaps-first-operational-use).
 Staging preparation and the owner checklist: [c9i-staging-preparation.md](c9i-staging-preparation.md).
 
-## 9. Local commits and recovery
+## 9. Commits and recovery
 
 | # | Commit | Subject |
 |---|---|---|
@@ -151,10 +169,13 @@ Staging preparation and the owner checklist: [c9i-staging-preparation.md](c9i-st
 | 4 | `3d04b49` | test: status endpoint lists Field Mobile and the Edge laboratory; docs: C.9I report, local QA procedure, prepared PR description |
 | 5 | (this commit) | docs: C.9I report commit list and recovery bundle |
 
-Recovery bundle: `tropos-c9i-ecosystem-experience.bundle` (sent with the C.9I report; contains the `feature/c9i-ecosystem-experience` commits; it requires the base `main` commit `e4678c9`, which every clone of the repository already has) (verify with `git bundle verify`; restore with
-`git clone <bundle> tropos-c9i && cd tropos-c9i && git checkout feature/c9i-ecosystem-experience`, or into an existing
-clone with `git fetch <bundle> feature/c9i-ecosystem-experience:feature/c9i-ecosystem-experience`).
+Recovery bundle: `tropos-c9i-ecosystem-experience.bundle` (sent with this report). It holds only the commits above and
+needs the base commit `e4678c9`, so `git clone <bundle>` does not work; fetch it into an existing clone of the repository:
+`git bundle verify <bundle>`, then
+`git fetch <bundle> feature/c9i-ecosystem-experience:feature/c9i-ecosystem-experience`. The branch is also on GitHub since
+21 December 2026.
 
-## 10. Prepared pull request (not opened)
+## 10. Pull request
 
-The prepared description is in [c9i-pr-description.md](c9i-pr-description.md). Submit only after OA-C9I-01 and OA-C9I-02.
+Opened as #35 on 21 December 2026 from the prepared description in [c9i-pr-description.md](c9i-pr-description.md).
+Merging needs all required checks and the owner's approval.

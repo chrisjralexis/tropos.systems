@@ -1,11 +1,10 @@
-# Prepared pull request (not opened)
+# Pull request description (opened as #35 on 21 December 2026)
 
 **Title:** feat: C.9I Experience Centre with Field Mobile and the Edge laboratory, guided journeys, combined Field–Edge browser test
 
 **Base:** `main` · **Head:** `feature/c9i-ecosystem-experience`
 
-**Submit only after** GitHub Actions capacity is restored (OA-C9I-01) and the owner approves pushing the branch
-(OA-C9I-02). Every required check must then pass on GitHub; the local results below do not replace them.
+Every required check must pass on GitHub before merging; the local results below do not replace them.
 
 ---
 
