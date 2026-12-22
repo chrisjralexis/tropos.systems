@@ -110,7 +110,6 @@ Chargers, the charging back-end (CitrineOS) and payments are simulated ([08](../
 - Demo-mode samples are not reconciled between screens ([11-technical-debt.md](../11-technical-debt.md)).
 - Times are displayed, and reporting periods (today, month, quarter, year) are calculated, in Grenada's zone (P-2).
 - Energy orchestration is a design (FUTURE).
-- A support case has no currency of its own (B57).
 - The organisation (portfolio) dashboard is not yet on the design system (B33); most views still have inline styles (B27).
 
 ## Tests

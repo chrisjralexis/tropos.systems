@@ -1,18 +1,18 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
 
 | Id | Action | Why | Blocks | Suggested by |
 |---|---|---|---|---|
-| OA-01 | Approve the consolidation strategy ([79 §3](../79-release-manifest-and-consolidation.md#3-consolidation-and-merge-strategy-recommended)) | Merging into `main` | Release 1.0 | Start of C.9 |
-| OA-02 | Approve closing stacked PRs #1–#25 after the merge (branches kept) | Housekeeping | — | After OA-01 |
+| OA-01 | **Done:** merged as #26 (OA-C9V-04). Approve the consolidation strategy ([79 §3](../79-release-manifest-and-consolidation.md#3-consolidation-and-merge-strategy-recommended)) | Merging into `main` | Release 1.0 | Start of C.9 |
+| OA-02 | **Done:** closed, branches kept. Approve closing stacked PRs #1–#25 after the merge (branches kept) | Housekeeping | — | After OA-01 |
 | OA-03 | **Repository made public by the owner on 21 Dec 2026** (private from 18 Dec 2026). Still to confirm in Settings, now that a public repository offers them: secret scanning, push protection, and approval before workflows run for external contributors. Earlier note, while private: secret scanning and push protection are not offered for private repositories on Pro; compensating controls in the [approval package §3](c9v-owner-approval-package.md). Decide repository visibility (recommend private) and enable secret scanning, push protection, Dependabot, private vulnerability reporting | Public repository exposure ([79 §8](../79-release-manifest-and-consolidation.md#8-public-repository-implications-and-governance)) | Commercial pilots | Before any pilot |
 | OA-04 | Choose a licence or a proprietary notice | No licence today | Public release | Before C.9 |
 | OA-05 | Trade-mark search and registration decision for "Tropos" | IP protection | Website, marketing | C.9 |
 | OA-06 | **Done 18 Dec 2026:** enforced rulesets (see OA-C9V-01). Apply branch protection and required checks ([79 §5](../79-release-manifest-and-consolidation.md#5-required-checks-and-branch-protection-proposed-settings)) | Integration cannot read or set it | Release process | With OA-01 |
-| OA-07 | Approve semantic versioning and tag `v1.0.0-rc.1` | Immutable release | Staging deploy | After OA-01 |
+| OA-07 | **Done:** tagged at `2392b27`. Approve semantic versioning and tag `v1.0.0-rc.1` | Immutable release | Staging deploy | After OA-01 |
 | OA-08 | Create GitHub Environments `staging` and `production` with reviewers | Manual deploys only | Deploys | C.9 |
 | OA-09 | Choose and register the domain; choose the DNS provider | Hosts ([81](../81-domains-dns-and-website.md)) | Staging | C.9 |
 | OA-10 | Choose the hosting provider and server for Dokploy | [80](../80-dokploy-staging-package.md) | Staging | C.9 |
@@ -79,16 +79,19 @@ The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-
 | OA-C101-01 | Have counsel review the notice a fleet driver acknowledges. Then give the approved text a new version, so that everybody reads it again | It is a draft. Until 22 December 2026 the page in Operations stated periods and limits that Tropos does not apply; it now states what Tropos applies ([report](phase-c10.1-report.md)) | Fleet drivers using Tropos | Before any trial with drivers |
 | OA-C101-02 | Decide support response times, if any, and who answers a stranded driver by telephone | Operations now says that none are set. Tropos does not page anyone | Charging offered to the public | Before the charging pilot |
 | OA-ST-01 | Decide how long Edge readings are kept (for example detailed readings for a number of months, then hourly values) | Readings are append-only and nothing deletes them; storage grows with gateways and polling ([sizing](../103-field-edge-staging-package.md#4-sizing)) | More than about five gateways | Before a wider roll-out |
+| OA-C104-01 | Let a developer who has never seen Tropos do the [first day](../handbook/12-onboarding.md) without help, and collect every place where the handbook was not enough. Before that, go through [16 §3 and §6](../handbook/16-technical-ownership.md#3--when-a-developer-starts) | The handover was rehearsed by the process that wrote the handbook ([report](phase-c10.4-report.md)). Only a person shows whether it is enough | A handover that does not depend on one person | Before a developer takes over |
 | OA-C9I-03 | **Engineering done 21 Dec 2026** ([docs/103](../103-field-edge-staging-package.md)); deployment stays reserved. Approve the staging amendments for Field Mobile and Edge ingestion ([staging preparation](c9i-staging-preparation.md) ST-01 to ST-06) as a separate infrastructure PR | Staging package predates Field and Edge | Staging with Field and Edge | With Gate C |
 
 ## Prioritised checklist (C.9.4)
+
+The first two rows were brought up to date in C.10.4.
 
 The checklist gives no prices: the costs are in [93](../93-infrastructure-schedule-and-budget.md). The merge and release sequence is in [79 §12](../79-release-manifest-and-consolidation.md#12-exact-merge-and-release-sequence-c92-supersedes-10), and the deployment steps are in the [C.9.3 plan](c9.3-deployment-execution-plan.md).
 
 | Priority | Actions | Unblocks |
 |---|---|---|
-| **0. Now, no cost** | OA-38 owner browser acceptance ([C.9.4 package](c9.4-owner-acceptance-package.md)) · **OA-03 make the repository private** · OA-41 release-history option | Owner confidence; IP protection; a clean `main` |
-| **1. Immediate (Gate B)** | In this order:<br>1. OA-25 CODEOWNERS and OA-06 branch protection;<br>2. review of PR #26;<br>3. OA-01 merge (method per OA-41);<br>4. OA-07 tag `v1.0.0-rc.1`;<br>5. OA-24 image publication (A14 resolved: patched build), with OA-40;<br>6. OA-02 close superseded PRs.<br><br>Also: OA-03 repository visibility and scanning | An immutable, scanned image that staging can run |
+| **0. Now, no cost** | OA-C9V-02 a second administrator · OA-03 confirm secret scanning and push protection · OA-C104-01 a developer tries the first day · OA-38 owner browser acceptance ([latest package](c9.6-owner-acceptance-package.md)) | Continuity; protection of a public repository; owner confidence |
+| **1. Gate B** | **Done:** merge to `main`, branch protection with eight checks, code owner, old pull requests closed, tags `v1.0.0-rc.1` and `v1.0.0-rc.2` (OA-01, 02, 06, 07, 25, 41). **Open:** OA-24 publish the image, with OA-40 | An immutable, scanned image that staging can run |
 | **2. Before staging (Gate C)** | OA-C9R-01 scanner acceptance · OA-42 Traefik digest at VM build · OA-09 domain and DNS · OA-10, OA-33 VM provider and a dedicated Dokploy host · OA-11 managed PostgreSQL (with its CA certificate) · OA-12 bucket · OA-13 identity provider · OA-14 budget · OA-27 incident owner · OA-08 GitHub environments · OA-39 staging access control · then OA-37 acceptance sign-off | Staging deployment and acceptance |
 | **3. Before any pilot** | OA-C9R-02 named pilot engineer and support · OA-C9R-03 pilot criteria · OA-C963-01 report approval matrix · OA-C963-02 retention and disposal · OA-35 Driver build inputs (parallel) · OA-15 counsel review · OA-19, OA-34 e-mail · OA-20 pilot clients and Huawei access · OA-28 manual accessibility review · OA-29 other vendors' documentation (if needed) | Live Energy pilot (C.9A) |
 | **4. Before commercial use** | OA-C963-03 SLA decision · OA-36 host revenue-share policy · OA-04 licence · OA-05 trade mark · OA-18, OA-30 pricing · OA-21 penetration test · OA-26 website publication | Paid customers and production |

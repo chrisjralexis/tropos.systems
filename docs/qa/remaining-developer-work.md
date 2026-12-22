@@ -264,10 +264,18 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | Not built. The console uses the currency of the organisation's other records | 0.5 |
+| B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | **Closed** in C.10.4: a case answers with the currency of its payment | — |
 | B58 | Transition: an emission factor for heavy fuel oil and other fuels, so that a country that burns them has power-sector CO₂ | Not built. An institution has to choose the factor; until then the figure is unavailable, with the reason | 0.5 after the decision |
 | B27 | Design System 2.0 on remaining screens | Partial. Every React file 28 % → 30 % (Transition 0 % → 34 %, Driver 7 % → 12 %) | 15–25 |
 | B42 | Firefox first page | Seven jobs with the newer Playwright, no hang. Count again at 50 | — |
+
+## C.10.4 changes
+
+[Report](phase-c10.4-report.md). Closed: B47, B57. **In which order to work:** [handbook 15](../handbook/15-developer-pathway.md).
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| A23 | A developer who has never seen Tropos does the [first day](../handbook/12-onboarding.md) without help, and writes down where the handbook was not enough | Not done. The automated rehearsals prepare for it and do not replace it | 1, plus corrections |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
@@ -275,9 +283,6 @@ first Energy pilot about 15–30 after Gates C and P.
 
 ## D · Technical debt (known)
 
-| Item | Note |
-|---|---|
-| Operations views are design ports with inline styles | Kept on purpose (design fidelity). A shared token layer exists for Energy and Transition; Operations adoption would be incremental |
-| `services/core-api/src/modules/*` route modules are large | Split by sub-domain when next touched; routes are covered by the OpenAPI contract test |
-| Three moderate dependency advisories (C9-SEC-01) | **Reviewed in C.6.5, unchanged in C.9.0 and C.9.2** (Expo 57.0.34 still pins it): a single `minimatch` 10.2.6 chain under `@expo/fingerprint` (Expo build tooling, not shipped in any server or app bundle; patterns come from project config). npm's only fix is a semver-major Expo change. Re-check on the next Expo upgrade |
-| Entitlement enforcement defaults to report mode outside production | Intended; staging should run `ENTITLEMENT_MODE=enforce` for acceptance |
+Kept in one place since C.10.4: [handbook 11 · Technical debt](../handbook/11-technical-debt.md), with evidence, a way out and
+the advisories of the build tools (C9-SEC-01). One intended behaviour that looks like debt: outside production, entitlements are
+reported and not enforced; staging runs `ENTITLEMENT_MODE=enforce`.

@@ -92,6 +92,7 @@
 |---|---|---|
 | Everything but the browser | `npm run check` | Secret scan, versions, generated references, documentation, types, all unit and API tests on PGlite. The API suite takes most of the time: see the [first-day page](12-onboarding.md) for measured times |
 | One workspace, one file | `npm test -w @tropos/energy`; in `services/core-api`: `npx vitest run test/charging.test.ts` | Use this while you work |
+| The API suite, faster | In `services/core-api`, in four terminals: `npx vitest run --shard=1/4` to `4/4` | It normally runs one file after another. Each part has its own database in memory (PGlite); 8 minutes instead of 20 on 4 cores. Not with one PostgreSQL server: the parts would share its roles |
 | API on PostgreSQL 16 | `TEST_DATABASE_URL=… npm test -w @tropos/core-api` | Required for RLS, trigger and concurrency changes. Use a non-superuser owner (setup page §4.7) |
 | Browser | `npm run e2e:prepare && npm run test:e2e` | Builds the web apps and both Driver web exports; Playwright with axe, traces off. First time: `npx playwright install chromium`. It starts its own servers: stop the demo first |
 | One browser test | `npx playwright test tests/e2e/energy.spec.ts --trace off --project chromium` | After `e2e:prepare` |

@@ -37,7 +37,7 @@ npm run demo
 
 The command:
 - builds what is needed;
-- exports the Driver for the web on the first run (about a minute);
+- exports the Driver for the web on the first run (about half a minute);
 - starts every app, prints the URLs, component versions and git revision, and checks each one is healthy;
 - starts the **Edge laboratory** (C.9I): the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent;
 - prepares journey fixtures through the API (a customer-approved delegation and a visit assigned to the field technician).
@@ -48,7 +48,7 @@ The command:
 
 | App | URL | Notes |
 |---|---|---|
-| **Experience Centre** | http://localhost:3000/start.html | Guided journeys through every product; links sign you in as the right synthetic account |
+| **Experience Centre** | http://localhost:3000/start.html | Guided journeys through every product; links sign you in as the right synthetic account (in the Driver: **Sign in**, then **Continue**) |
 | Tropos Operations | http://localhost:3000 | production server (`apps/operations/server.mjs`); `?mode=demo` shows the labelled design samples |
 | Tropos Energy | http://localhost:5174 | |
 | Tropos Transition | http://localhost:5176 | |
@@ -121,6 +121,7 @@ Start Core first, then the app you need, in separate terminals.
 - The Vite dev servers proxy `/api` to `TROPOS_API_PROXY` (default `http://localhost:4000`).
 - To enrol an Edge gateway by hand, see [the Edge guide](products/edge.md). `npm run demo` does it for you.
 - The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver` (in PowerShell: `$env:EXPO_PUBLIC_TROPOS_API_URL='http://localhost:4000'; npm run dev:driver`).
+- Expo sends usage statistics to its maker (`cdp.expo.dev`). `EXPO_NO_TELEMETRY=1` switches that off.
 - Driver on a phone or simulator: `npm run start -w tropos-driver`; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
 
 ## 4.4 · Synthetic demonstration accounts
@@ -196,15 +197,36 @@ The API applies migrations at start-up; with `AUTO_SEED=on` it also seeds. **Nev
 
 ## 4.7 · PostgreSQL locally, as CI runs it
 
-Row-level security is enforced only for a non-superuser, so create a non-superuser owner:
+You need a PostgreSQL **16** server on port 5432, and its programs `psql`, `pg_dump` and `pg_restore` in the same version. Install
+the package of your system, or use the image that CI uses:
 
 ```sh
-psql -U postgres -c "CREATE USER tropos_owner PASSWORD 'devpass' CREATEROLE;"
-psql -U postgres -c "CREATE DATABASE tropos_test OWNER tropos_owner;"
+docker run --rm -d --name tropos-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16   # stop it with: docker stop tropos-pg
+export PGPASSWORD=postgres                                                                  # synthetic, for this machine only
+```
+
+Row-level security is enforced only for a non-superuser, so create a non-superuser owner, then run the API suite:
+
+```sh
+psql -h localhost -U postgres -c "CREATE USER tropos_owner PASSWORD 'devpass' CREATEROLE;"
+psql -h localhost -U postgres -c "CREATE DATABASE tropos_test OWNER tropos_owner;"
 TEST_DATABASE_URL=postgres://tropos_owner:devpass@localhost:5432/tropos_test npm test -w @tropos/core-api
 ```
 
 Migration 0005 creates the non-login role `tropos_app`. The API connects with the owner login and switches to `tropos_app` inside every request transaction, so RLS applies.
+
+**Backup and restore drill.** It needs two new, empty databases. It starts Core with synthetic data on the first, uploads documents,
+saves database and files, restores both into the second and compares them:
+
+```sh
+psql -h localhost -U postgres -c "CREATE DATABASE tropos_drill_src OWNER tropos_owner;"
+psql -h localhost -U postgres -c "CREATE DATABASE tropos_drill_dst OWNER tropos_owner;"
+node scripts/backup-drill.mjs postgres://tropos_owner:devpass@localhost:5432/tropos_drill_src postgres://tropos_owner:devpass@localhost:5432/tropos_drill_dst
+```
+
+- The last line must read `backup drill: database and files restored and verified`. It takes less than a minute.
+- To repeat it, drop both databases and create them again: a restore into a database that holds tables is refused.
+- Without the PostgreSQL programs, put `PG_DOCKER_IMAGE=postgres:16` in front (Linux only: it uses the host's network). The scripts need `bash`: on Windows, use WSL 2.
 
 ## 4.8 · Replit
 
@@ -287,7 +309,7 @@ This is for REAP staff who want to look at every product and try the journeys th
 
 1. `npm ci` (once, and after an update).
 2. `npm run demo`. Wait until it prints "ready" with the list of addresses.
-3. Open http://localhost:3000/start.html. Choose a product; it opens signed in as a synthetic account. The page also shows whether each product answers, its version and the source revision.
+3. Open http://localhost:3000/start.html. Choose a product; it opens signed in as a synthetic account (in the Driver: **Sign in**, then **Continue**). The page also shows whether each product answers, its version and the source revision.
 4. Stop with Ctrl+C.
 
 `localhost` addresses work **only on the computer running the demo**. They cannot be opened from another computer or a phone, and they are not on the internet.

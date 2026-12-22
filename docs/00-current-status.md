@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 22 December 2026. C.10.4 (developer handover) is in progress: Operations totals over the whole period (#57), then the handbook, the product guides and this index of documents. Before it: C.10.3C (#53 to #56), a newer test browser (#52), C.10.3B (#50, #51), version 1.0.0-rc.2 (#49, tagged), C.10.3A (#48), C.10.2 (#45 to #47), C.10.1 (#43, #44), Tropos Intelligence (#42) and earlier. Reports: [C.10.3C](qa/phase-c10.3c-report.md), [C.10.3B](qa/phase-c10.3b-report.md), [C.10.3A](qa/phase-c10.3a-report.md), [rc.2 notes](../release/notes/v1.0.0-rc.2.md), [release readiness](qa/c10.2-release-readiness.md), [C.10.1](qa/phase-c10.1-report.md), [C.9I](qa/c9i-ecosystem-experience-report.md), [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
+**Last updated:** 22 December 2026. **C.10.4, the preparation for a developer handover, is complete** ([report](qa/phase-c10.4-report.md)): Operations totals over the whole period (#57), handbook and product guides (#58), maintainability (#59), integration guide, pathway and ownership (#60), cold-start rehearsal (#61). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come. Before it: C.10.3C (#53 to #56), a newer test browser (#52), C.10.3B (#50, #51), version 1.0.0-rc.2 (#49, tagged), C.10.3A (#48), C.10.2 (#45 to #47), C.10.1 (#43, #44), Tropos Intelligence (#42) and earlier. Reports: [C.10.3C](qa/phase-c10.3c-report.md), [C.10.3B](qa/phase-c10.3b-report.md), [C.10.3A](qa/phase-c10.3a-report.md), [rc.2 notes](../release/notes/v1.0.0-rc.2.md), [release readiness](qa/c10.2-release-readiness.md), [C.10.1](qa/phase-c10.1-report.md), [C.9I](qa/c9i-ecosystem-experience-report.md), [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
 **Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
@@ -26,6 +26,14 @@
 | **Tropos Edge** (C.9E.1, C.9EF; laboratory alpha) | Gateway identity (Ed25519, typed-fingerprint approval, signed requests, replay protection); read-only agent (writes refused in code); bounded store-and-forward with reported data loss, forgotten only when Tropos Core's receipt names it (C.10.2); telemetry protocol 1 (idempotent); Edge & connectivity in Energy; descriptive before/after diagnostics; controlled "Edge diagnostic summary" report | Equipment is the **synthetic simulator** only; one synthetic profile | Any real equipment profile or physical interoperability (bench tests docs/100); signed packages and updates (C.9E.4); merge into energy intervals |
 | **Corporate website** | **Redesigned in C.9.2:** 11 pages (homepage, 5 products, 7 industry solutions, about, pilot, contact, privacy), real screenshots of the synthetic demonstration with recorded provenance, self-hosted typeface, honest status labels ([preview](qa/c9.2-website-preview.md)) | — | Publication (built `noindex`, no enquiries, no live links; OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.10.4 in one paragraph
+
+Preparation for a developer who takes over; no new product. The handbook describes today's system and has a guide for every
+product; every document is classified as current, generated, plan or historical. A review of the whole code corrected what was
+small and certain, and recorded the rest ([11](handbook/11-technical-debt.md)). Contract tests hold every future payment, charging
+and equipment adapter to the same rules. The first day was rehearsed in fresh copies, with the times and what went wrong
+([report](qa/phase-c10.4-report.md)). **An automated rehearsal does not replace a person who tries it for the first time.**
 
 ## C.10.3C in one paragraph
 
@@ -293,8 +301,9 @@ Use this page, the remaining-work register and the owner action register instead
 | #50, #51; #52 | C.10.3B; newer test browser |
 | #53 to #56 | C.10.3C: Operations, Driver, four countries in Transition, report |
 | #57 | Operations totals over the whole period (B47) |
+| #58 to #61 | C.10.4: handbook and guides; maintainability; integrations, pathway, ownership; cold-start rehearsal, report and B57 |
 
 **`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
 #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
-after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`) and #56 (`bbcac2b`). After #35 (`38220b6`) and #45 (`71ebed2`)
+after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`) and #59 (`068b163`). After #35 (`38220b6`) and #45 (`71ebed2`)
 one Firefox page load failed and passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)); no product defect was found.
