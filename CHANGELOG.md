@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Reliability and staging preparation (C.10.5)
+
+- **Fixed (Edge agent, data integrity, B50):** a gateway whose queue file was damaged again before Tropos Core had acknowledged the first damage reported only the second. Each damage is now its own incident, kept outside the queue, and survives restarts, power cuts and the next damage. Two damages in the same second no longer replace each other's file. When it happens during an outage, the gateway keeps its last configuration and goes on polling.
+- **Fixed (Energy, integrity):** a gateway that reported a damaged queue was shown with "0, none reported". Energy says that an unknown number of readings was lost, and the monitor opens its data-loss signal.
+- **Added (Energy, B49):** when Tropos Core refuses a gateway's health report, Energy shows when and why, in Core's own words. A report that did not arrive, a gateway without contact and one that never reported are named as such. What the last accepted report said about queue and equipment is no longer shown as present.
+- **Added (API):** `healthReport` and `queueDamage` in the answers about gateways. **Migration:** `0091_edge_health_refusals.sql` (additive: two nullable columns, one index). Versions unchanged; protocol 1 unchanged.
+
 ### Developer handover (C.10.4)
 
 - **Changed (documentation):** the developer handbook describes the present system: nine product guides, first-day path, local setup with what was tried on which operating system, workflow from branch to `main`, the eight checks, database identities. Every document is classified as current, generated, plan or historical.

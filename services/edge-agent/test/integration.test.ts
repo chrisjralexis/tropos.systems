@@ -3,13 +3,15 @@
 // rehearse a connectivity outage. Synthetic data only; nothing connects to real equipment or networks.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, statSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { Queue } from '../src/queue';
 
+const T0 = Date.UTC(2026, 10, 20, 12, 0, 0);
+const sample = { equipment: 'edev_harbour_inv1', parameter: 'device_status', value: 1, unit: 'code', profile: 'synthetic.inverter@1', quality: 'good' as const };
 const run = promisify(execFile);
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const TSX = path.join(ROOT, 'node_modules', '.bin', 'tsx');
@@ -115,6 +117,24 @@ describe('gateway lifecycle with real processes', () => {
     const q = new Queue(path.join(data, 'queue.db'));
     try { expect(q.unreportedLoss()).toEqual([]); } finally { q.close(); }
   }, 60_000); // five real processes with pauses between readings
+
+  it('a queue destroyed twice during an outage: polling goes on with the last configuration, and the real Tropos Core keeps two incidents of unknown size, each once (B50)', async () => {
+    const file = path.join(data, 'queue.db'), damages = async () => (await call('GET', `/v1/edge/gateways/${gatewayId}`)).json;
+    const before = (await damages()).dataLoss;
+    /** One page of the readings is overwritten; the pages with the configuration stay readable. */
+    const damage = () => { { const q = new Queue(file); q.push(Array.from({ length: 2000 }, (_, i) => ({ ...sample, observedAt: new Date(T0 + i * 1000).toISOString(), collectedAt: new Date(T0 + i * 1000).toISOString() }))); q.close(); }
+      const size = statSync(file).size, fd = openSync(file, 'r+'); writeSync(fd, Buffer.alloc(8192, 0xa5), 0, 8192, Math.floor(size / 2 / 4096) * 4096); closeSync(fd); };
+    await net1.down();
+    damage(); const a = await agent('run', '--once', '--data', data); expect(a).toMatchObject({ config: 'offline', read: 4, health: false });
+    damage(); const b = await agent('run', '--once', '--data', data); expect(b).toMatchObject({ config: 'offline', read: 4, health: false });
+    await net1.up();
+    for (let i = 0; i < 3; i++) expect(await agent('run', '--once', '--data', data)).toMatchObject({ config: 'ok', health: true, queueDepth: 0 });
+    const d = await damages();
+    expect(d.queueDamage).toHaveLength(2); expect(new Set(d.queueDamage.map((x: any) => x.at)).size).toBe(2);
+    expect(d.queueDamage.every((x: any) => x.recovered > 0)).toBe(true);
+    expect(d.dataLoss).toEqual(before); // no number was invented for either
+    expect(d.gateway.healthReport).toMatchObject({ acceptedAt: expect.any(String), refusedAt: null });
+  }, 60_000);
 
   it('after revocation the agent is refused and keeps its data; nothing is deleted without an acknowledgement', async () => {
     expect((await call('POST', `/v1/edge/gateways/${gatewayId}/revoke`, { reason: 'SYNTHETIC end of laboratory run' })).status).toBe(200);

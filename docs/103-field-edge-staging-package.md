@@ -92,7 +92,7 @@ opens and once when it ends. Open signals are shown with the gateway in Energy â
 | `equipment_unreachable` | Its last health report names equipment that did not answer | â€” |
 | `deliveries_rejected` | Tropos Core rejected readings, with the reasons | In the last 15 minutes |
 | `queue_backlog` | Oldest unsent reading is over an hour old, or readings are set aside | From the health report |
-| `data_loss` | The gateway reported lost readings | In the last 15 minutes |
+| `data_loss` | The gateway reported lost readings, or a damaged queue that lost an unknown number (`damagedQueues`) | In the last 15 minutes |
 
 While a gateway is offline its other signals stay as they are: nothing new is known. Alerts carry identifiers only. A
 signal describes communication, never the condition of equipment.

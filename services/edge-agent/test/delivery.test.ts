@@ -199,7 +199,7 @@ describe('loss reports', () => {
 });
 
 describe('a damaged queue file', () => {
-  const damaged = (f: string) => readdirSync(path.dirname(f)).filter((x) => /damaged-\d{14}$/.test(x));
+  const damaged = (f: string) => readdirSync(path.dirname(f)).filter((x) => /damaged-\d{17}$/.test(x));
   it('partly damaged: the gateway starts, saves what can be read, keeps the file, and never guesses the loss', async () => {
     const { agent, dir, stored, reqs } = await core();
     agent.queue.push(many(5000)); agent.close();

@@ -7,8 +7,8 @@ import { keyFingerprint } from '@tropos/edge-protocol';
 
 export type Identity = { privateKey: KeyObject; publicKeyB64: string; fingerprint: string; gatewayId: string | null; api: string | null };
 const FILE = 'identity.json';
-/** Replace the file in one step: a power cut during a write must not destroy the only copy of the private key. */
-function writeIdentity(f: string, value: unknown) {
+/** Replace the file in one step: a power cut during a write must not destroy the only copy (the private key; the damage list). */
+export function replaceJsonFile(f: string, value: unknown) {
   const tmp = `${f}.tmp`;
   writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
   const fd = openSync(tmp, 'r+'); try { fsyncSync(fd); } finally { closeSync(fd); }
@@ -20,7 +20,7 @@ export function loadOrCreateIdentity(dir: string): Identity {
   const f = path.join(dir, FILE);
   if (!existsSync(f)) {
     const { privateKey } = generateKeyPairSync('ed25519');
-    writeIdentity(f, { privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }), gatewayId: null, api: null });
+    replaceJsonFile(f, { privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }), gatewayId: null, api: null });
   }
   chmodSync(f, 0o600);
   const j = JSON.parse(readFileSync(f, 'utf8')) as { privateKeyPem: string; gatewayId: string | null; api: string | null };
@@ -31,6 +31,6 @@ export function loadOrCreateIdentity(dir: string): Identity {
 export function saveEnrolment(dir: string, gatewayId: string, api: string) {
   const f = path.join(dir, FILE);
   const j = JSON.parse(readFileSync(f, 'utf8'));
-  writeIdentity(f, { ...j, gatewayId, api });
+  replaceJsonFile(f, { ...j, gatewayId, api });
 }
 export const signBytes = (id: Identity, data: string) => sign(null, Buffer.from(data), id.privateKey).toString('base64');

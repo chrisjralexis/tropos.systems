@@ -60,3 +60,48 @@ test('Edge & connectivity: create, approve by fingerprint, see readings as separ
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => `${x.id}: ${x.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 });
+
+test('a refused health report, one that did not arrive and an unknown loss are told apart, and never look like "all fine" (B49, B50)', async ({ page, request }) => {
+  const name = `SYNTHETIC reports ${Date.now()}`;
+  const auth = { authorization: `Bearer ${(await (await request.post(`${API}/v1/auth/dev-login`, { data: { email: 'energy.manager@example.invalid' } })).json()).token}` };
+  const made = await (await request.post(`${API}/v1/edge/gateways`, { headers: auth, data: { tenantId: 'ten_harbour', energySiteId: 'esite_harbour_cold', name } })).json();
+  const id = made.gateway.id as string, { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const { fingerprint } = await (await request.post(`${API}/v1/edge/enrol`, { data: { code: made.enrolmentCode, publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), agentVersion: '0.1.0-alpha.1' } })).json();
+  expect((await request.post(`${API}/v1/edge/gateways/${id}/approve`, { headers: auth, data: { fingerprint } })).status()).toBe(200);
+  const report = async (over: object = {}) => (await signedPost(request, id, privateKey, '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 4, oldestUnacknowledgedAt: new Date(Date.now() - 120_000).toISOString(), diskFreeBytes: null, dataLoss: [], polls: [], ...over })).status();
+  expect(await report({ queueDamage: { at: new Date(Date.now() - 3_600_000).toISOString(), recovered: 2 } })).toBe(200);
+  expect(await report({ protocol: 9 })).toBe(409);
+
+  await page.goto(`${ENERGY}/?as=${encodeURIComponent('energy.manager@example.invalid')}#/edge`);
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row).toContainText('Health report refused');
+  await row.getByRole('button', { name: 'Details' }).click();
+  const card = page.locator('.tp-card').filter({ hasText: `${name} · ` }).last();
+  const refused = card.getByText('Tropos Core refuses this gateway’s health report');
+  await expect(refused).toBeVisible();
+  await expect(card).toContainText('uses a version of the protocol that Tropos Core does not support');
+  await expect(card).toContainText('in the last accepted report'); // the queue of 4 is not called present
+  await expect(card).toContainText('An unknown number of observations');
+  await expect(card).toContainText('a storage failure lost an unknown number');
+  await expect(card).not.toContainText('none reported');
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(axe.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => x.id)).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(refused).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  // Accepted again: the refusal is over; the unknown loss is not.
+  expect(await report()).toBe(200);
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(refused).toHaveCount(0);
+  await expect(card).toContainText('last accepted just now');
+  await expect(card).toContainText('An unknown number of observations');
+
+  // In contact, but the reports stop arriving: Tropos Core says so, and does not pretend to know why.
+  const late = { acceptedAt: new Date(Date.now() - 40 * 60_000).toISOString(), refusedAt: null, refusedReason: null };
+  await page.route((u) => u.pathname === `/api/v1/edge/gateways/${id}`, async (route) => { const r = await route.fetch(), b = await r.json(); await route.fulfill({ response: r, json: { ...b, gateway: { ...b.gateway, connectivity: 'online', healthReport: late } } }); });
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(card).toContainText('In contact, but no health report accepted since');
+  await expect(card).toContainText('Tropos Core cannot see why');
+});

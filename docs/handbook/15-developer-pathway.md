@@ -20,8 +20,7 @@ Good first tasks. Nothing here waits for anybody.
 
 | Item | Problem → done when | Where | Tests | Who |
 |---|---|---|---|---|
-| **B49** | Why Core refused a gateway's health report is only visible on the gateway → Energy shows the last reason and its time | `modules/edge.ts`, a column on `edge_gateways` (migration from 0084), `EdgeConnectivity.tsx` | API: a refused report is kept for its own gateway only; browser: the reason is shown | Dev |
-| **B50** | A queue damaged twice before the first report reports only the second → both are reported | `services/edge-agent/src/queue.ts` | `edge-agent/test/delivery.test.ts`: two damages, one report each | Dev |
+| **B59** | Nobody is told when a gateway's health reports are refused or stop arriving → a monitoring signal opens and closes, like the others | `services/edge-monitor.ts` (`judge`), the list of signals in a migration, `EdgeConnectivity.tsx` | `edge-monitor.test.ts`: opens once, alerts once, ends once; not while the gateway is offline | Dev |
 | **B25** | A facility cannot be closed → it can, with a reason and a date; it leaves the portfolio's figures and stays readable | `modules/energy.ts`, `domain/energy.ts`, `PortfolioWorkspace.tsx`, a migration | History unchanged; no new data accepted; reports of earlier periods still work | Dev; ask the owner for the wording |
 | **B39** | After a replaced inverter there is no new acceptance → the replacement opens a commissioning record for that device | `modules/energy-commissioning.ts`, `Commissioning.tsx` | Two people; the old record is untouched | Dev |
 | **B29** | Files without a record are found only when somebody looks → a nightly **dry run** that alerts and deletes nothing | `modules/storage-reconcile.ts`, `services/engine.ts` | Runs once a night with two workers; deletes nothing | Dev; the owner agrees to the alert |

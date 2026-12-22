@@ -7,6 +7,7 @@ import { canonicalRequest, keyFingerprint, SIGNATURE_HEADERS as H } from '@tropo
 import { harness, U } from './helpers';
 import { createApp } from '../src/http/app';
 import { allowedEquipmentHost } from '../src/modules/edge';
+import { runEdgeMonitor } from '../src/services/edge-monitor';
 
 let h: Awaited<ReturnType<typeof harness>>;
 let app: ReturnType<typeof createApp>;
@@ -267,6 +268,73 @@ describe('mappings and telemetry', () => {
     const other = await report([{ ...loss, id: 'loss_reused_0003' }, { ...loss, observations: 9 }]);
     expect(other.status).toBe(409); expect(other.json).not.toHaveProperty('receipt');
     expect(await rows()).toEqual(kept); // the new incident in the refused report is not half-stored either
+  });
+});
+
+describe('a refused health report, and damages of unknown size (C.10.5: B49, B50)', () => {
+  let g: Gw & { code: string };
+  const report = (over: object = {}, o: Parameters<typeof signed>[4] = {}) => signed(g, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [], polls: [], ...over }, o);
+  const detail = async (as = U.harbour) => (await h.req('GET', `/v1/edge/gateways/${g.id}`, { as })).json;
+  const healthReport = async () => (await detail()).gateway.healthReport;
+  beforeAll(async () => { g = await newGateway(); await enrolAndApprove(g); });
+
+  it('before any report nothing is claimed', async () => {
+    expect(await healthReport()).toEqual({ acceptedAt: null, refusedAt: null, refusedReason: null });
+    expect(await detail()).toMatchObject({ dataLoss: [], queueDamage: [] });
+  });
+
+  it('a signed report that is refused leaves its time and a reason from Core\'s own list; the last accepted report stays as it was', async () => {
+    expect((await report({ queueDepth: 7 })).status).toBe(200);
+    const accepted = (await healthReport()).acceptedAt; expect(accepted).toBe(h.deps.now().toISOString());
+    const loss = { id: 'loss_refused_0001', from: '2026-11-19T01:00:00.000Z', to: '2026-11-19T01:10:00.000Z', observations: 3, reason: 'queue_full' };
+    expect((await report({ queueDepth: 7, dataLoss: [loss] })).status).toBe(200);
+    const evil = '<img src=x onerror=alert(1)> SYNTHETIC text of the gateway';
+    for (const [over, status, reason] of [
+      [{ protocol: 9, note: evil }, 409, 'unsupported_protocol'],
+      [{ queueDepth: evil }, 400, 'invalid_report'],
+      [{ dataLoss: [loss, loss] }, 400, 'invalid_report'],
+      [{ dataLoss: [{ ...loss, observations: 4 }] }, 409, 'conflicting_loss'],
+    ] as const) {
+      h.advance(MIN);
+      const r = await report(over); expect([r.status, r.json.error.code]).toEqual([status, status === 409 ? 'conflict' : 'bad_request']); // the answer to the gateway is what it was
+      expect(await healthReport()).toEqual({ acceptedAt: accepted, refusedAt: h.deps.now().toISOString(), refusedReason: reason });
+    }
+    const d = await detail();
+    expect(d.gateway.lastHealth.queueDepth).toBe(7); expect(d.dataLoss).toHaveLength(1);
+    expect(JSON.stringify(d)).not.toMatch(/onerror|SYNTHETIC text/);
+    expect((await h.req('GET', '/v1/edge/gateways', { as: U.harbour })).json.data.find((x: any) => x.id === g.id).healthReport.refusedReason).toBe('conflicting_loss');
+    // Accepted again: the refusal is history, older than the last accepted report.
+    h.advance(MIN); expect((await report()).status).toBe(200);
+    const now = await healthReport(); expect(now.acceptedAt > now.refusedAt).toBe(true);
+  });
+
+  it('only the gateway itself can leave a refusal: another key, a changed body, an old time or a replay leave none', async () => {
+    const before = await healthReport(); h.advance(MIN);
+    expect((await report({ protocol: 9 }, { key: newKey().key })).status).toBe(401);
+    expect((await report({ protocol: 9 }, { ts: new Date(h.deps.now().getTime() - 10 * MIN).toISOString() })).status).toBe(401);
+    const ok = await report(); expect((await report({ protocol: 9 }, { nonce: ok.nonce })).status).toBe(401);
+    expect((await h.req('POST', '/v1/edge/health', { as: U.energyMgr, body: { protocol: 9 } })).status).toBe(401); // a person's session
+    expect((await healthReport()).refusedAt).toBe(before.refusedAt);
+  });
+
+  it('a refusal is seen only by people of that installation, and the database keeps the list of reasons', async () => {
+    expect((await h.req('GET', `/v1/edge/gateways/${g.id}`, { as: U.host })).status).toBe(404);
+    expect((await h.req('GET', `/v1/edge/gateways/${g.id}`, {})).status).toBe(401);
+    expect((await h.req('GET', '/v1/edge/gateways', { as: U.host })).json.data ?? []).not.toContainEqual(expect.objectContaining({ id: g.id }));
+    await expect(sys(`UPDATE edge_gateways SET health_refused_reason='anything a gateway says' WHERE id=$1`, [g.id])).rejects.toThrow();
+    await expect(sys('UPDATE edge_gateways SET health_refused_reason=NULL WHERE id=$1', [g.id])).rejects.toThrow(); // time and reason belong together
+  });
+
+  it('two damages are two incidents, each once, each with an unknown number of lost readings, and an operator is told', async () => {
+    const first = { at: '2026-11-19T06:00:00.123Z', recovered: 12 }, second = { at: '2026-11-19T06:00:00.124Z', recovered: 0 };
+    for (const queueDamage of [first, first, second, first, second]) expect((await report({ queueDamage })).status).toBe(200);
+    const d = await detail();
+    expect(d.queueDamage).toEqual([{ ...second, reportedAt: expect.any(String) }, { ...first, reportedAt: expect.any(String) }].map((x) => expect.objectContaining(x)));
+    expect(d.dataLoss).toHaveLength(1); // no number is invented for them
+    await runEdgeMonitor(h.deps);
+    const signal = (await detail()).signals.find((x: any) => x.signal === 'data_loss' && !x.resolvedAt);
+    expect(signal.detail).toMatchObject({ damagedQueues: 2 });
+    expect((await h.req('GET', `/v1/edge/gateways/${g.id}`, { as: U.host })).status).toBe(404);
   });
 });
 

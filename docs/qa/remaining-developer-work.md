@@ -241,8 +241,8 @@ New:
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B49 | Edge agent says why a health report was not accepted: **closed** in C.10.3B. Showing the reason in Energy needs Tropos Core to keep it (a database change) | Partial | 1 |
-| B50 | Edge agent: a queue damaged a second time before the first damage was reported reports only the second | Not built. Both mean "an unknown number was lost" | 0.5 |
+| B49 | A refused health report: the agent says why (C.10.3B), and Energy shows Core's reason | **Closed** in C.10.5 | — |
+| B50 | Edge agent: a queue damaged again before the first damage was acknowledged | **Closed** in C.10.5: each damage is its own incident | — |
 | B51 | Windows: only the start-up is tested. `npm run check`, the browser tests, stopping with Ctrl+C and a desktop edition of Windows are not | Not tested | 1–2 |
 | B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42) | Waiting for a decision | 1–2 |
 
@@ -276,6 +276,14 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
 | A23 | A developer who has never seen Tropos does the [first day](../handbook/12-onboarding.md) without help, and writes down where the handbook was not enough | Not done. The automated rehearsals prepare for it and do not replace it | 1, plus corrections |
+
+## C.10.5 changes
+
+Closed: B49, B50.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B59 | Edge monitor: a signal when health reports are refused or stop arriving. Energy shows it; nobody is alerted | Not built | 1 |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);

@@ -59,7 +59,8 @@ test('energy engineer: a gateway out of contact is not shown as if its equipment
   const g = await call(request, 'energy.manager', 'POST', '/v1/edge/gateways', { tenantId: 'ten_harbour', energySiteId: SITE, name: `SYNTHETIC facts ${Date.now()}` });
   const id = g.gateway.id as string, ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   let state: 'online' | 'offline' = 'online', reading = 2;
-  const facts = () => ({ status: 'active', connectivity: state, lastSeenAt: ago(state === 'online' ? 0 : 200), lastHealth: { queueDepth: 3, oldestUnacknowledgedAt: null } });
+  const facts = () => ({ status: 'active', connectivity: state, lastSeenAt: ago(state === 'online' ? 0 : 200), lastHealth: { queueDepth: 3, oldestUnacknowledgedAt: null },
+    healthReport: { acceptedAt: ago(state === 'online' ? 0 : 200), refusedAt: null, refusedReason: null } });
   await page.route((u) => u.pathname === '/api/v1/edge/gateways', async (route) => { const r = await route.fetch(), b = await r.json(); await route.fulfill({ response: r, json: { ...b, data: b.data.map((x: { id: string }) => (x.id === id ? { ...x, ...facts() } : x)) } }); });
   await page.route((u) => u.pathname === `/api/v1/edge/gateways/${id}`, async (route) => { const r = await route.fetch(), b = await r.json(); await route.fulfill({ response: r, json: { ...b, gateway: { ...b.gateway, ...facts() },
     mappings: [{ id: 'm1', deviceId: 'edev_harbour_inv1', device: 'inverter SYNTHETIC', profile: 'synthetic.inverter@1', host: '127.0.0.1', port: 502, unitId: 1, communication: { ok: true, at: ago(reading), error: null }, lastObservedAt: ago(reading), lastGoodAt: ago(reading) }] } }); });

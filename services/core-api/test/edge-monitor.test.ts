@@ -77,7 +77,7 @@ describe('signals', () => {
     expect(await open()).toEqual(['offline']);
   });
   it('uses the same contact limit as the screen', async () => {
-    const f = { id: G, tenant_id: 't', energy_site_id: 'e', poll_seconds: 60, approved_at: new Date(0), last_health: null, mapped_since: null, last_accepted_at: null, rejected: 0, rejected_batches: 0, reasons: null, lost: 0 };
+    const f = { id: G, tenant_id: 't', energy_site_id: 'e', poll_seconds: 60, approved_at: new Date(0), last_health: null, mapped_since: null, last_accepted_at: null, rejected: 0, rejected_batches: 0, reasons: null, lost: 0, damaged: 0 };
     const now = new Date(1_800_000_000_000);
     expect(judge({ ...f, last_seen_at: new Date(now.getTime() - contactLimitMs(60)) }, now).open).toEqual({});
     expect(Object.keys(judge({ ...f, last_seen_at: new Date(now.getTime() - contactLimitMs(60) - 1) }, now).open)).toEqual(['offline']);

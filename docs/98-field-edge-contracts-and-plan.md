@@ -17,7 +17,7 @@ This register prevents duplicate numbers on parallel branches. A branch claims a
 | 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | 0069 used (`0069_field_edge_shared.sql`); 0070 still reserved |
 | 0071–0079 | feature/field-foundation | Visits, visit events, observations, measurements, instruments, time, materials, client operations | 0071 used (`0071_field_visits.sql`); 0072–0079 still reserved |
 | 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | 0080 used (`0080_edge_gateways.sql`); 0081 used (`0081_edge_diagnostic_sessions.sql`, C.9EF); 0082 used (`0082_edge_delivery_integrity.sql`, C.9I); 0083 used (`0083_edge_gateway_signals.sql`, ST-05); 0084–0089 still reserved |
-| 0090–0099 | shared maintenance (any branch; claim the number here first) | Indexes, comments, small shared corrections | 0090 used (`0090_session_order_and_table_comments.sql`, C.10.4) |
+| 0090–0099 | shared maintenance (any branch; claim the number here first) | Indexes, comments, small shared corrections | 0090 used (`0090_session_order_and_table_comments.sql`, C.10.4); 0091 used (`0091_edge_health_refusals.sql`, C.10.5) |
 | 0100– | unallocated | — | — |
 
 The shared block merges first, so Field and Edge both build on one equipment identity and one delegation model.
@@ -136,7 +136,8 @@ observations. Example:
 - disk free;
 - the data-loss counter: each loss record has a stable `id`, so a repeated report is recorded once;
 - `queueDamage` (optional): the local queue file was damaged and replaced; how many readings were saved. How many were
-  lost is unknown and is never estimated;
+  lost is unknown and is never estimated. A report names one damage, the oldest first; several are sent one report after
+  another (C.10.5). `at` identifies the damage: Core records each once;
 - `refusedObservations` (optional): readings Tropos Core refused as a request, kept on the gateway;
 - last poll result per equipment;
 - `reportId` (optional, C.10.2): new for every report.
@@ -148,9 +149,17 @@ observations. Example:
   and no other, names the damaged queue it sent, and `dataLossRecorded` equals the number `recorded`.
 - With any other answer (a bare `{ received: true }`, a web page, a cut-off body, the receipt of an earlier report)
   everything stays and is sent again with the same ids. Incidents recorded while a report is under way wait for the next.
-- The receipted incidents are cleared together, in one local transaction.
+- The receipted losses are cleared together, in one local transaction, and then the damage. If the gateway stops in
+  between, the damage is sent once more under the same `at` and answered with `already_recorded`.
+- **Damages are listed outside the queue** (`queue.db.damage.json`, replaced in one step), because a record inside the
+  queue is lost with the next damage. The entry is written before the damaged file is set aside, so a power cut cannot
+  hide it. The damaged file is kept beside the queue and never deleted or overwritten by the agent.
 - An id used twice in a report is refused (400). An id used again for a different incident is refused (409). Neither
   stores anything.
+- **A refused report is visible in Energy (C.10.5).** Core keeps the time and one of its own reasons
+  (`unsupported_protocol`, `invalid_report`, `conflicting_loss`), only when the signature was valid. A request with an
+  invalid signature leaves nothing, because anybody could have sent it; a report that never arrived leaves nothing
+  either. Core does not guess a reason for them.
 - Compatibility: see [docs/103](103-field-edge-staging-package.md) §6. Protocol 1 is unchanged.
 
 ## 5. Field sync protocol 1 (draft contract)
