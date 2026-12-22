@@ -11,7 +11,7 @@
 // portfolio, departments (budgets), users & access; national overview; site
 // performance (host statement); organisations, system health, audit log; fleet
 // driver's vehicle; energy flow. Others remain design samples and say so.
-import { ageLabel, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
+import { ageLabel, caseAmount, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
 import { consolePeriods, lastDayOf } from './model/periods';
 import { tenantForRole } from './model/roles';
 import { amount, mainCurrency, symbolOf as sym } from './model/money';
@@ -346,20 +346,19 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
 
     // Disputes: real cases; refund/decline via the decision API (outbox-backed refunds).
     const cases = d.disputes == null ? null : queueOrder(d.disputes as SupportCase[]);
-    const minor = (v: number | null) => (v == null ? '—' : money(v / 100, 2));
     o.caseQueueTitle = 'UNDECIDED FIRST · OLDEST ON TOP';
     if (cases && cases.length) {
       const selIx = Math.max(0, cases.findIndex((x) => x.id === s.casePickLive)); // by id: the order changes when a case is decided
       o.cases = cases.map((x, i) => { const sla = caseSla(x); const [sb, sf] = slaStyle(sla); const active = i === selIx; return {
-        id: caseRef(x.id, 'CS'), driver: x.reporter, site: x.siteName ?? '—', tx: x.receiptNumber ?? '—', reason: x.description, amountLabel: minor(disputedMinor(x)),
+        id: caseRef(x.id, 'CS'), driver: x.reporter, site: x.siteName ?? '—', tx: x.receiptNumber ?? '—', reason: x.description, amountLabel: caseAmount(x, disputedMinor(x)),
         age: ageLabel(x.ageHours), sla, slaBg: sb, slaFg: sf,
         pick: () => h.setState({ casePickLive: x.id, refundKind: null, declineReason: '' }), pressed: active ? 'true' : 'false', bg: active ? '#F1F3FE' : '#fff', border: active ? '1px solid #2B54D8' : '1px solid #E4E2DD' }; });
       const sel = cases[selIx]!;
       const selSla = caseSla(sel);
       const evidence = evidenceText(sel);
       o.sel = { ...out.sel, id: o.cases[selIx].id, driver: sel.reporter, site: sel.siteName ?? '—', tx: sel.receiptNumber ?? '—', reason: sel.description, claim: sel.description, kwh: sel.evidence?.energyKwh?.toFixed(1) ?? '—',
-        amountLabel: minor(sel.paidMinor), partialLabel: minor(disputedMinor(sel)), disputedLabel: minor(disputedMinor(sel)), evidence, sla: selSla };
-      o.refundAmount = money(refundAmountMinor(s.refundKind, sel) / 100, 2);
+        amountLabel: caseAmount(sel, sel.paidMinor), partialLabel: caseAmount(sel, disputedMinor(sel)), disputedLabel: caseAmount(sel, disputedMinor(sel)), evidence, sla: selSla };
+      o.refundAmount = caseAmount(sel, refundAmountMinor(s.refundKind, sel));
       o.refundWarning = s.refundKind === 'decline'
         ? 'The driver sees your reason in Tropos Driver. The decision and your user id are written to the audit log.'
         : 'Sandbox: the refund goes through the payment outbox to the simulated provider (wallet refunds credit the driver\u2019s wallet). Your user id is written to the audit log.';

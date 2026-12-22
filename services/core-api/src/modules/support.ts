@@ -13,6 +13,8 @@ import { ApiError, notFound } from '../http/errors';
 import { decideRefund, processOutbox } from '../services/payments';
 
 type Row = Record<string, unknown>;
+/** The payment a case is about: the one it names, otherwise the latest one of its session. */
+const CASE_PAYMENT_CURRENCY = `(SELECT p.currency FROM payments p WHERE p.id = sc.payment_id OR (sc.payment_id IS NULL AND p.session_id = sc.session_id) ORDER BY p.created_at DESC LIMIT 1)`;
 
 export function registerSupport(app: Hono<Env>, deps: Deps) {
   async function createCase(c: Context<Env, any>, fields: { tenantId: string; reporter: string; category: string; siteId?: string | null; sessionId?: string | null; paymentId?: string | null; description: string; requestedAmountMinor?: number | null; channel?: string }) {
@@ -65,9 +67,9 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/support/cases/mine', async (c) => {
     const p = requireAuth(c);
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, category, session_id, state, decision, decision_reason, requested_amount_minor, created_at, updated_at FROM support_cases WHERE reporter_user_id=$1 ORDER BY created_at DESC LIMIT 50`, [p.userId]))).rows;
+    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT sc.id, sc.category, sc.session_id, sc.state, sc.decision, sc.decision_reason, sc.requested_amount_minor, sc.created_at, sc.updated_at, ${CASE_PAYMENT_CURRENCY} AS currency FROM support_cases sc WHERE sc.reporter_user_id=$1 ORDER BY sc.created_at DESC LIMIT 50`, [p.userId]))).rows;
     return c.json({ data: rows.map((r) => ({ id: r.id, category: r.category, sessionId: r.session_id, state: r.state, decision: r.decision, decisionReason: r.decision_reason,
-      requestedAmountMinor: r.requested_amount_minor == null ? null : num(r.requested_amount_minor), createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) })) });
+      requestedAmountMinor: r.requested_amount_minor == null ? null : num(r.requested_amount_minor), currency: (r.currency as string) ?? null, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) })) });
   });
 
   // Operator inbox (support.manage). Reporter identity is a display name only.
@@ -77,7 +79,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     const kind = c.req.query('kind'); // 'disputes' → billing cases with money attached
     const rows = (await deps.db.tx(ctxFor(p, 'support.manage'), (q) => q.query<Row>(
       `SELECT sc.*, st.name AS site_name, cs.meter_start_wh, cs.meter_stop_wh, cs.gross_minor, cs.state AS session_state, cs.failure_reason,
-         pay.amount_minor AS paid_minor, ${effectivePaymentStatusSql('pay')} AS payment_status, pay.receipt_number,
+         pay.amount_minor AS paid_minor, pay.currency AS currency, ${effectivePaymentStatusSql('pay')} AS payment_status, pay.receipt_number,
          (SELECT coalesce(sum(amount_minor),0) FROM refunds r WHERE r.payment_id=pay.id AND r.state IN ('approved','processed')) AS refunded_minor
        FROM support_cases sc LEFT JOIN sites st ON st.id=sc.site_id LEFT JOIN charging_sessions cs ON cs.id=sc.session_id
        LEFT JOIN payments pay ON pay.id = coalesce(sc.payment_id, (SELECT id FROM payments WHERE session_id=sc.session_id ORDER BY created_at DESC LIMIT 1))
@@ -89,6 +91,8 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
       id: r.id, tenantId: r.tenant_id, category: r.category, channel: r.channel, state: r.state, siteId: r.site_id, siteName: r.site_name ?? null,
       sessionId: r.session_id, reporter: name.get(r.reporter_user_id) ?? 'Unknown', description: r.description,
       requestedAmountMinor: r.requested_amount_minor == null ? null : num(r.requested_amount_minor),
+      /** Of every amount in this case: the currency of the payment. null when nothing was paid (B57). */
+      currency: (r.currency as string) ?? null,
       paidMinor: r.paid_minor == null ? null : num(r.paid_minor), refundedMinor: num(r.refunded_minor), paymentStatus: r.payment_status ?? null, receiptNumber: r.receipt_number ?? null,
       evidence: r.session_id ? { energyKwh: r.meter_stop_wh != null ? (num(r.meter_stop_wh) - num(r.meter_start_wh)) / 1000 : null, sessionState: r.session_state, failureReason: r.failure_reason ?? null, source: 'measured' } : null,
       assigneeUserId: r.assignee_user_id ?? null, assigneeName: r.assignee_user_id ? name.get(r.assignee_user_id) ?? null : null, decision: r.decision, decisionReason: r.decision_reason, ageHours: Math.round((now - Date.parse(iso(r.created_at)!)) / 360_000) / 10,

@@ -1,6 +1,8 @@
 // Phase 6.4 §7: view models for Refunds & disputes and the Support inbox, extracted from live.ts with tests
 // (tests/cases.test.ts). Pure functions over the support-case shape returned by GET /v1/support/cases.
 
+import { amount } from './money';
+
 /** A support case as Tropos Core returns it (the fields the console uses). */
 export interface SupportCase {
   id: string;
@@ -15,6 +17,8 @@ export interface SupportCase {
   ageHours: number;
   siteName: string | null;
   receiptNumber: string | null;
+  /** The currency of every amount in the case; null when nothing was paid. */
+  currency: string | null;
   paidMinor: number | null;
   requestedAmountMinor: number | null;
   decision: 'refund' | 'decline' | null;
@@ -45,6 +49,9 @@ export const queueOrder = (cases: readonly SupportCase[]): SupportCase[] =>
 
 /** What the driver disputes: the amount asked for, or the whole payment. null when neither is recorded (never 0). */
 export const disputedMinor = (x: SupportCase): number | null => x.requestedAmountMinor ?? x.paidMinor;
+
+/** An amount of the case in the currency it was paid in, never in the console's (B57). */
+export const caseAmount = (x: Pick<SupportCase, 'currency'>, minor: number | null): string => (minor == null || !x.currency ? '—' : amount({ amountMinor: minor, currency: x.currency }, 2));
 
 /** KPI counts over undecided cases. */
 export function disputeCounts(cases: readonly SupportCase[]) {

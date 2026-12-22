@@ -347,7 +347,7 @@ paths:
       responses: { '201': { description: refund, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: 'not found, or not permitted (no existence leak)' }, '409': { description: 'idempotency key reused with a different body, or still running' }, '422': { description: exceeds refundable, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } }
 
   /v1/support/cases:
-    get: { summary: 'Support inbox (support.manage)', responses: { '200': { description: ok } } }
+    get: { summary: 'Support inbox (support.manage)', responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object, required: [id, category, state, currency, requestedAmountMinor], properties: { id: { type: string }, category: { type: string }, state: { type: string }, currency: { type: [string, 'null'], description: 'Of every amount in the case: the currency of the payment; null when nothing was paid' }, requestedAmountMinor: { type: [integer, 'null'] }, paidMinor: { type: [integer, 'null'] }, refundedMinor: { type: integer } } } } } } } } } } }
     post: { summary: 'Report an issue — routed to the site operator', responses: { '201': { description: created } } }
   /v1/vehicles:
     get: { summary: 'Vehicles — scope=mine (owned/assigned) or scope=tenant (vehicles.read). SoC/range are DataPoints gated by active consent. Archived vehicles are not listed; kmPerKwh is null when unknown', parameters: [{ name: scope, in: query, schema: { type: string, enum: [mine, tenant] } }], responses: { '200': { description: ok } } }
@@ -443,7 +443,7 @@ paths:
   /v1/sessions/{id}/refund-request:
     post: { summary: 'Driver disputes their own completed, paid session (opens a billing case routed to the operator)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: case opened }, '409': { description: already open or not paid } } }
   /v1/support/cases/mine:
-    get: { summary: 'The caller''s own support cases and decisions', responses: { '200': { description: ok } } }
+    get: { summary: 'The caller''s own support cases and decisions', responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { type: object, required: [id, category, state, currency, requestedAmountMinor], properties: { id: { type: string }, category: { type: string }, state: { type: string }, currency: { type: [string, 'null'], description: 'Of every amount in the case: the currency of the payment; null when nothing was paid' }, requestedAmountMinor: { type: [integer, 'null'] } } } } } } } } } } }
   /v1/support/cases/{id}/events:
     get: { summary: 'Case thread (reporter or operator)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
   /v1/support/cases/{id}/reply:

@@ -53,6 +53,10 @@ describe('what came back', () => {
     expect(caseView(c, [paid])).toEqual({ id: 'sup_ab12', ref: 'CS-AB12', title: 'Refund request', about: 'Sent 21 Dec · REAP Charge · Grand Anse, 20 Dec, 14:46 · EC$ 39.66 back asked', status: 'REFUND APPROVED', tone: 'ok', outcome: 'Meter agrees with you.' });
     expect(caseView({ ...c, decision: 'decline' }, [paid])).toMatchObject({ status: 'DECLINED', tone: 'warn' });
   });
+  it('uses the currency of the payment when Core names it, also for a session that is not in the list (B57)', () => {
+    expect(caseView({ ...c, currency: 'USD' }, [paid]).about).toContain('US$ 39.66 back asked');
+    expect(caseView({ ...c, currency: 'USD' }, []).about).toBe('Sent 21 Dec · US$ 39.66 back asked');
+  });
   it('never gives an amount without a currency', () => {
     expect(caseView(c, []).about).toBe('Sent 21 Dec');
   });

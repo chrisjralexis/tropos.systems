@@ -51,17 +51,18 @@ export function reportNotice(call: ReportCall, target: ReportTarget | null): str
 
 export const caseRef = (id: string) => `CS-${id.replace(/^sup_/, '').toUpperCase()}`;
 
-export interface MyCase { id: string; category: string; sessionId: string | null; state: string; decision: string | null; decisionReason: string | null; requestedAmountMinor: number | null; createdAt: string; updatedAt: string }
+export interface MyCase { id: string; category: string; sessionId: string | null; state: string; decision: string | null; decisionReason: string | null; requestedAmountMinor: number | null; /** Of the payment; null when nothing was paid. */ currency?: string | null; createdAt: string; updatedAt: string }
 export interface CaseView { id: string; ref: string; title: string; about: string; status: string; tone: 'ok' | 'warn' | 'muted'; outcome: string | null }
 
 const CASE_TITLE: Record<string, string> = { charger_fault: 'Charger problem', billing: 'Payment question', app: 'App problem', access: 'Access problem', other: 'Report' };
 const CASE_STATE: Record<string, string> = { open: 'SENT', in_progress: 'BEING HANDLED', waiting: 'ANSWERED', resolved: 'CLOSED', closed: 'CLOSED' };
 
-/** One of the driver's own reports. The amount uses the session's currency; without it no amount is shown. */
+/** One of the driver's own reports. The amount is in the currency that was paid; without one no amount is shown. */
 export function caseView(c: MyCase, history: readonly Pick<LiveHistoryItem, 'sessionId' | 'site' | 'date' | 'currency'>[]): CaseView {
   const h = c.sessionId ? history.find((x) => x.sessionId === c.sessionId) : undefined;
   const sent = new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'America/Grenada' });
-  const asked = c.requestedAmountMinor != null && h?.currency ? `${moneyText(c.requestedAmountMinor, h.currency)} back asked` : null;
+  const currency = c.currency ?? h?.currency;
+  const asked = c.requestedAmountMinor != null && currency ? `${moneyText(c.requestedAmountMinor, currency)} back asked` : null;
   return {
     id: c.id, ref: caseRef(c.id), title: c.requestedAmountMinor != null ? 'Refund request' : CASE_TITLE[c.category] ?? 'Report',
     about: [`Sent ${sent}`, h ? `${h.site}, ${h.date}` : null, asked].filter(Boolean).join(' · '),

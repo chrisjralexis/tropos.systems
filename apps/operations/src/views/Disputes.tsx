@@ -60,7 +60,7 @@ export function Disputes({ v }: { v: V }) {
                 {v.sel.disputedLabel ?? v.sel.amountLabel}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#5F6270" }}>
-                {v.currency}{" in dispute"}
+                {"in dispute"}
               </div>
             </div>
           </div>
@@ -111,7 +111,7 @@ export function Disputes({ v }: { v: V }) {
               <>
                 <div style={{ "padding": "15px 16px", "background": "#FDF1EF", "border": "1px solid #EDC8C2", "borderRadius": "11px" }}>
                   <div style={{ "font": "600 14px Archivo,sans-serif", "color": "#8E2B20" }}>
-                    {v.refundLabel}{" — "}{v.refundAmount}{" "}{v.currency}{"?"}
+                    {v.refundLabel}{" — "}{v.refundAmount}{"?"}
                   </div>
                   <div style={{ "marginTop": "7px", "font": "400 12.5px/1.55 Archivo,sans-serif", "color": "#8E2B20", "textWrap": "pretty" }}>
                     {v.refundWarning}
