@@ -43,7 +43,10 @@ The Edge correction of C.10.2 (a loss is forgotten only on a receipt) was kept a
     pull request; not rerun, but reproduced by delaying the answer).
 - Complete local run: 1,185 Core API tests; every other workspace; 253 browser journeys; 735 screen visits at seven widths
   with no finding; the four visual references unchanged.
-- Pull request: the eight required checks on the exact commit.
+- Pull request: the eight required checks on the exact commit. Two earlier commits did not pass. The first failed on the
+  Field mistake above. On the second, seven passed and the cross-browser check failed: Firefox did not open its first page
+  (B42). That happened before any changed page was loaded, but it is now more frequent than our register said, so B42 was
+  recounted and corrected.
 
 ## 4. Performance
 
@@ -88,3 +91,4 @@ above 8.
 4. **B55: wording inside reports.** Raw codes ("no_telemetry"), dates as 2026-11-01, notes that begin in lower case. A change of
    approved wording, so it needs REAP's agreement.
 5. **B49:** say on the Edge page why a health report was not accepted.
+6. **B42:** Firefox sometimes does not open its first page in CI. Try the current Playwright in a pull request of its own.
