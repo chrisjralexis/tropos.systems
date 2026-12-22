@@ -64,8 +64,10 @@ jobs:
         run: |
           set -m
           npm run demo > "$RUNNER_TEMP/demo.log" 2>&1 & demo=$!
-          for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:5177/ && break; sleep 2; done
-          for port in 4000 3000 5174 5176 5177 8081; do curl -s -o /dev/null "http://localhost:$port/" || { echo "port $port does not answer"; tail -40 "$RUNNER_TEMP/demo.log"; exit 1; }; done
+          trap 'kill -KILL -- "-$demo" 2>/dev/null || true' EXIT # a failure here must not occupy the ports of later steps
+          answers() { curl -sf -o /dev/null http://localhost:4000/readyz && for port in 3000 5174 5176 5177 8081; do curl -sf -o /dev/null "http://localhost:$port/" || return 1; done; }
+          for i in $(seq 1 90); do answers && break; sleep 2; done
+          answers || { tail -40 "$RUNNER_TEMP/demo.log"; exit 1; }
           kill -INT -- "-$demo"
           for i in $(seq 1 20); do left=$(lsof -nP -iTCP -sTCP:LISTEN | grep -E ':(4000|3000|5174|5176|5177|8081|15020) ' || true); [ -z "$left" ] && break; sleep 1; done
           [ -z "$left" ] || { echo "still listening:"; echo "$left"; exit 1; }

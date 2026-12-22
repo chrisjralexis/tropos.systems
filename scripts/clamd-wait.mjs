@@ -5,7 +5,7 @@
 // to prove a recent loaded daily database before running the live rehearsal.
 // Usage: node scripts/clamd-wait.mjs <host> <port> <timeoutSeconds>
 import { Socket } from 'node:net';
-import { pathToFileURL } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 const DAY_MS = 86_400_000;
 // Keep the existing independent live scanner gate (<7 days). Do not increase
@@ -102,6 +102,6 @@ async function main() {
   console.log(`CLAMD-READY after ${r.elapsedSeconds.toFixed(1)} s · ${r.version} · signature age ${r.ageDays.toFixed(2)} days`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (startedDirectly(import.meta.url)) {
   try { await main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

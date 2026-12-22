@@ -15,7 +15,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { tsxCommand } from './platform.mjs';
+import { startedDirectly, tsxCommand } from './platform.mjs';
 
 export const EDGE_PORTS = { simulator: 15020, uplink: 4010, control: 4011 };
 const CLI = path.resolve('services/edge-agent/src/cli.ts');
@@ -85,7 +85,7 @@ export async function startEdgeLab({ env, spawnManaged, log = console.log }) {
 // `npm run demo:edge -- offline|online|status` (talks to the running launcher only, on loopback).
 // `npm run demo:edge -- enrol TEC-XXXX-XXXX-XXXX-XXXX` enrols an ADDITIONAL synthetic gateway created in Energy → Edge &
 // connectivity, prints its fingerprint for approval, then runs its agent in this terminal until Ctrl+C (Journey C).
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/demo-edge.mjs')) {
+if (startedDirectly(import.meta.url)) {
   const action = process.argv[2] ?? 'status';
   if (action === 'enrol') {
     const code = process.argv[3] ?? '';

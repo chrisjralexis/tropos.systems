@@ -4,9 +4,8 @@
 // create roles and hold ADMIN on tropos_app and tropos_system (true for the owner that ran the migrations with CREATEROLE).
 //   node scripts/db-runtime-login.mjs <owner-url> [login] [password]   → prints the runtime URL (same host, db and TLS)
 // Never use for a real deployment's credentials: the password here is supplied on the command line.
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { startedDirectly } from './platform.mjs';
 
 const require = createRequire(import.meta.url);
 const ident = (s) => { if (!/^[a-z_][a-z0-9_]{0,62}$/.test(s)) throw new Error(`invalid role name: ${s}`); return s; };
@@ -36,7 +35,7 @@ export async function ensureRuntimeLogin(ownerUrl, login = 'tropos_runtime', pas
   return u.toString();
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const [owner, login, password] = process.argv.slice(2);
   if (!owner) { console.error('usage: db-runtime-login.mjs <owner-url> [login] [password]'); process.exit(2); }
   console.log(await ensureRuntimeLogin(owner, login ?? 'tropos_runtime', password ?? (await import('node:crypto')).randomBytes(18).toString('hex')));

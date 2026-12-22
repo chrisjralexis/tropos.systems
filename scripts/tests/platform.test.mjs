@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,6 +54,7 @@ test('a script does its work wherever the repository is: on a Windows drive, or 
   const all = execFileSync('git', ['ls-files', '*.mjs', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => /^(scripts|tools|tests|apps|services|packages)\//.test(f) && f !== 'scripts/tests/platform.test.mjs');
   assert.ok(all.length > 300);
   for (const f of all) assert.doesNotMatch(read(f), /=== `file:\/\/|`file:\/\/\$\{process|import\.meta\.url\)\.pathname/, `${f}: use fileURLToPath or pathToFileURL`);
+  for (const f of all.filter((x) => /^(apps\/driver\/)?scripts\/[^/]+\.mjs$/.test(x) && x !== 'scripts/platform.mjs')) assert.doesNotMatch(read(f), /(===|&&) .*process\.argv\[1\]|process\.argv\[1\]\)? ===/, `${f}: use startedDirectly`);
 
   const dir = path.join(mkdtempSync(path.join(os.tmpdir(), 'tropos-')), 'My projects');
   mkdirSync(path.join(dir, 'apps/one'), { recursive: true });
@@ -63,6 +64,12 @@ test('a script does its work wherever the repository is: on a Windows drive, or 
   const failing = run('node -e "process.exit(3)"');
   assert.notEqual(failing.status, 0, failing.stdout); assert.match(failing.stderr, /one: tests failed/);
   assert.equal(run('node -e "0"').status, 0);
+  // The same behind a symbolic link (the temporary folder of macOS is one). Windows lets only administrators make them.
+  if (process.platform !== 'win32') {
+    const link = `${dir} link`; symlinkSync(dir, link);
+    writeFileSync(path.join(dir, 'apps/one/package.json'), JSON.stringify({ name: 'one', version: '1.0.0', scripts: { test: 'node -e "process.exit(3)"' } }));
+    assert.notEqual(spawnSync(process.execPath, [path.join(link, 'test-workspaces.mjs')], { cwd: link }).status, 0);
+  }
 });
 
 test('Expo started in the repository root names the right command instead of a missing App', () => {

@@ -3,7 +3,7 @@
 //   node scripts/edge-sizing.mjs --gateways 5 --devices 2 --parameters 4 --poll 60 --retention-days 365
 //   node scripts/edge-sizing.mjs --measure postgres://…   # measure the row sizes on a DISPOSABLE migrated database
 // Planning arithmetic only: it makes no recommendation about how long REAP keeps readings.
-import { pathToFileURL } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 /** Bytes per row including indexes, PostgreSQL 16, measured with --measure (docs/103). Re-measure after a schema change. */
 export const MEASURED = { observation: 544, batch: 582, compressedObservation: 20 };
@@ -48,7 +48,7 @@ async function measure(url) {
 }
 
 const human = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`);
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (startedDirectly(import.meta.url)) {
   const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
   if (arg('measure')) console.log(JSON.stringify(await measure(arg('measure'))));
   else {

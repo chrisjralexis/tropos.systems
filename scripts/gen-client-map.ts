@@ -10,7 +10,7 @@ const target = join(root, 'docs', 'handbook', 'reference', 'client-api-map.md');
 const APPS: [string, string][] = [['Tropos Driver', 'apps/driver/src'], ['Tropos Operations', 'apps/operations/src'], ['Tropos Energy', 'apps/energy/src'],
   ['Tropos Transition', 'apps/transition/src'], ['Tropos Field', 'apps/field/src'], ['Tropos Edge agent', 'services/edge-agent/src'],
   ['Shared API client', 'packages/api-client/src']];
-const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.(tsx?|mjs)$/.test(n) ? [p] : []; });
+const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? files(p) : /\.(tsx?|mjs)$/.test(n) ? [p] : []; });
 // "/v1/sessions/${id}/stop" → "/v1/sessions/{…}/stop"; query strings dropped.
 const norm = (s: string) => s.replace(/\$\{[^}]*\}/g, '{…}').replace(/\?.*$/, '').replace(/\{…\}\{…\}/g, '{…}')
   // A {…} not after '/' builds a query string (`/v1/sessions${q}`): drop it and anything after it.
@@ -37,7 +37,7 @@ for (const [name, dir] of APPS) {
     const paths = new Set<string>();
     for (const m of text.matchAll(/[`'"](\/v1\/[^`'"\s]*)[`'"]/g)) paths.add(norm(m[1]!));
     if (!f.includes('packages/api-client')) for (const m of text.matchAll(/\b(?:client|api|c|cl|core|apiClient)\.(\w+)\(/g)) { const e = METHODS.get(m[1]!); if (e) paths.add(`${e.split(' ')[1]} (via client.${m[1]})`); }
-    if (paths.size) rows.push([relative(root, f), [...paths].sort()]);
+    if (paths.size) rows.push([relative(root, f).replace(/\\/g, '/'), [...paths].sort()]);
   }
   if (!rows.length) continue;
   out.push(`## ${name}`, '', '| File | API paths |', '|---|---|');
