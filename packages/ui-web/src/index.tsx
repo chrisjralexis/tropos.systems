@@ -243,6 +243,17 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   return <div className="tp-segmented" role="group" aria-label={label}>{options.map((o) => <button key={o.id} type="button" className="tp-chip" aria-pressed={o.id === value} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>;
 }
 
+/** Multiple-choice chips. A choice that would break `min` or `max` stays focusable, does nothing and says so to assistive
+ *  technology; state the rule in visible text next to the group. `color` adds an identity mark, never the only cue. */
+export function ChipSet({ options, value, onChange, label, min = 0, max = Infinity }: { options: { id: string; label: string; color?: string }[]; value: string[]; onChange: (v: string[]) => void; label: string; min?: number; max?: number }) {
+  return <div className="tp-chipset" role="group" aria-label={label}>{options.map((o) => {
+    const on = value.includes(o.id), blocked = on ? value.length <= min : value.length >= max;
+    return <button key={o.id} type="button" className="tp-chip" aria-pressed={on} aria-disabled={blocked || undefined}
+      onClick={() => { if (!blocked) onChange(options.map((x) => x.id).filter((x) => (x === o.id ? !on : value.includes(x)))); }}>
+      {o.color ? <i className="tp-chip__mark" style={{ background: o.color }} aria-hidden /> : null}{o.label}</button>;
+  })}</div>;
+}
+
 /** Inclusive date range with presets. Dates are ISO yyyy-mm-dd; `to` is never before `from`. */
 export function DateRange({ from, to, onChange, presets, max }: { from: string; to: string; onChange: (r: { from: string; to: string }) => void; presets?: { label: string; from: string; to: string }[]; max?: string }) {
   const err = from && to && to < from ? 'The end date is before the start date.' : null;

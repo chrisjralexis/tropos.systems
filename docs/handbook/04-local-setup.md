@@ -131,6 +131,8 @@ In demo and development, sign in by choosing an account; there are no passwords.
 | `transition.reviewer@example.invalid` | reviewer (Grenada) | Transition |
 | `transition.publisher@example.invalid` | publisher (Grenada) | Transition |
 | `transition.viewer@example.invalid` | viewer (Grenada) | Transition |
+| `transition.fourcountries@example.invalid` | programme officer: viewer in Grenada, Barbados, Saint Lucia and Jamaica | Transition: four dashboards and the comparison |
+| `transition.{barbados,saintlucia,jamaica}@example.invalid`, with `-reviewer` or `-data` before the `@` | publisher, reviewer and contributor of each country | Transition |
 | `transition.islanda@example.invalid`, `transition.islandb@example.invalid` | officers of the fictional Islands A and B | Transition |
 | `transition.regional@example.invalid` | regional analyst | Transition: regional view |
 

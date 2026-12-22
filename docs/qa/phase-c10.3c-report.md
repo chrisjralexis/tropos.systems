@@ -128,3 +128,105 @@ nothing. All were reproduced on the previous build before they were changed.
 - **A21** Real phones. Nothing here was tried on one.
 - Station photos and an operator's support telephone number do not exist in Tropos Core. They need real content, not code.
 - Directions, battery level and payments stay simulated or unavailable, and say so.
+
+## 3. Transition: four countries, side by side
+
+Grenada stays the country Transition opens with. Barbados, Saint Lucia and Jamaica are new, each with its own agencies, people,
+datasets and declared targets. **Every figure is invented.** Naming a country does not mean that its government or any institution
+has adopted or endorsed Tropos, or supplied data; every page and the sign-in page say so.
+
+### 3.1 The four dashboards
+
+One screen for every country, driven by the same data model. No screen knows a country by name.
+
+| 2025, synthetic | Grenada | Barbados | Saint Lucia | Jamaica |
+|---|---|---|---|---|
+| Renewable share of generation | 8.4 % | 20.8 % | 5.5 % | 18.1 % |
+| Renewable share of installed capacity | 21.6 % | 33.1 % (example of verified data) | 19.3 % | 26.8 % |
+| CO₂ per unit of electricity | 581 kg/MWh | 480 kg/MWh | 585 kg/MWh | **—** no emission factor for heavy fuel oil |
+| Electric vehicles | 266 | 2,850 | **—** submitted, not published | 1,440 |
+
+The countries differ on purpose, so that a comparison shows what is not known as clearly as what is. Barbados and Saint Lucia
+each hold a submission that awaits review; it must never appear, and tests look for it.
+
+A dashboard now reads from the general to the particular: one sentence, four headline figures, generation by technology and the trend,
+efficiency and emissions, progress towards the country's own declared targets, projects, and what is published. Methods,
+approvals and uncertainty are one step below each figure.
+
+![Grenada](../screenshots/c103c/transition-grenada.png)
+![Barbados](../screenshots/c103c/transition-barbados.png)
+![Saint Lucia](../screenshots/c103c/transition-saint-lucia.png)
+![Jamaica](../screenshots/c103c/transition-jamaica.png)
+
+### 3.2 The comparison
+
+- **Choose** two, three or four countries, a period, any of ten indicators, and the country to measure differences from. Each period says how
+  many of the chosen countries published data for it. The address keeps the choice.
+- **Read** charts or one table. One fixed order and one fixed colour for each country, always with its name. No ranking, no average.
+- **Judge** which indicators can be compared, and why not. Differences appear only where they can. Shares differ in percentage points.
+- **Check** what each country published, when, in which version, and what was verified. A link leads to a country's dashboard if the
+  account may open it.
+
+| Indicators | Kind |
+|---|---|
+| Renewable share of generation; renewable share of installed capacity | Share, % |
+| CO₂ per unit of electricity; fuel used per MWh from diesel | Ratio (emissions intensity, efficiency) |
+| Renewable electricity generated; electricity supplied (MWh); renewable installed capacity (MW AC); battery storage (MW); power-sector CO₂ (t); electric vehicles | Amount: follows the size of the country, and the page says so |
+
+![The four countries side by side](../screenshots/c103c/transition-comparison-four.png)
+![Before and after](../screenshots/c103c/transition-comparison-before-after.png)
+![Tablet and phone](../screenshots/c103c/transition-comparison-tablet-phone.png)
+
+**Left out on purpose.** Climate targets are not placed side by side: each has its own baseline, scope and year, and a country's consent to
+regional sharing covers generation, capacity and vehicles, not targets or projects. Nothing is given per person or per unit of GDP: Tropos
+holds no such data. Measured consumption is not available either; "electricity supplied" is what went into the grid, and says so. There
+is no map: no part of the ecosystem has one that could be reused for countries.
+
+### 3.3 Who sees what
+
+Nothing was opened for the comparison. It reads generation, capacity and vehicle data that a country published **and** opted in to share.
+
+| Attempt | Answer |
+|---|---|
+| Barbados's revised generation and Saint Lucia's vehicle file, both awaiting review | Never in the comparison, for anybody |
+| A country that did not opt in, asked for by name | Named as not shared, without a figure |
+| Barbados opts out | It leaves the comparison at once, for its own members as well |
+| A viewer, or a publisher of Grenada, changes Barbados's sharing | Refused |
+| A regional analyst opens a country's dashboard | Refused; the page offers no link |
+| A member of one country opens another country's dashboard or targets | "Not found" |
+| The person with four countries submits, reviews, approves or publishes | Refused: a viewer in each of the four |
+| Energy, Operations or Driver accounts | Refused |
+
+Each view of a comparison is recorded in the audit log with the countries asked for. In each new country the person who submits a dataset is not the
+person who reviews or publishes it.
+
+### 3.4 What was wrong
+
+| ID | Before | Now |
+|---|---|---|
+| C103C-29 | A malformed period, country or identifier in the address gave an internal error (500), in 37 places, and an entry in the error log | Refused as a bad request (400) |
+| C103C-30 | The comparison: a free-text period, every country in one table, "GD-MAIN" as a boundary, one line for every rule | Choices, charts and a table, names instead of codes |
+| C103C-31 | "132,917.3 t CO₂" from an estimate; "15.3 of 71.1" without a unit | 132,917 t; "15.3 of 71.1 MW AC installed" |
+| C103C-32 | An unavailable CO₂ figure with "COMPLETE" next to it, and a summary that left it out without a word (shown by Jamaica) | No such label; "power-sector CO₂ is not available" |
+| C103C-33 | "hfo generation reported without fuel data or a factor: …" | "Heavy fuel oil is burned for electricity, but …" |
+| C103C-34 | On a phone, the sections took four lines above every page | One line, with the open section in view |
+
+### 3.5 What was checked
+
+- 24 new unit and API tests (9 shared rules, 10 Core API, 5 of the application) and 12 new browser journeys. Core API suite: 1,206 pass.
+  Browser suite: 294 journeys pass, together with the Transition journeys changed for the new screens.
+- Three existing tests changed on purpose: two used Saint Lucia or "every country" as an empty case, one expected three headline figures.
+- The dashboards and the comparison at 320, 390, 430, 768, 1024, 1440 and 1920 px: 133 screen visits, 0 findings.
+- The picture of the sign-in page used in the automatic comparison was replaced: the page has new accounts and says that no
+  institution has adopted Tropos. Old and new were looked at side by side. The other three references are unchanged.
+- Colours: every pair of the four was checked for colour blindness and contrast.
+- No migration, no new dependency (two packages of this repository are now used by Transition), no version change.
+- **Speed:** the comparison of four countries answers in 20 ms (median of 40, in-memory database; the old view of two countries took 13 ms).
+  The application is 10 kB larger to download as JavaScript and 6 kB as styles (compressed), because it now carries the design system.
+
+### 3.6 Left open
+
+- CO₂ needs a registered factor for heavy fuel oil, chosen by an institution. Tropos does not choose one.
+- The methods are drafts. No institution has approved them, and nobody outside the project has reviewed the comparison.
+- The demonstration uses the names of real countries, as the brief asks. Before showing it in public the owner may prefer fictional
+  names; that is a change of the fixtures only.

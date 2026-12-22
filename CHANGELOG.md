@@ -29,6 +29,15 @@ never moved to another commit (a correction is a new version).
 - **Changed (Driver, phone):** text of 11 px or more and controls of 44 px or more on every screen; the map can always be left for the list; money is written one way ("EC$ 1.85/kWh").
 - **Migrations, API operations, versions:** unchanged.
 
+### Four countries in Transition, side by side (C.10.3C)
+
+- **Added (Transition, synthetic data):** Barbados, Saint Lucia and Jamaica beside Grenada, each with its own agencies, people, dashboard and declared targets. All figures are invented; no institution of these countries has adopted or endorsed Tropos, or supplied data.
+- **Added (Transition):** compare two to four countries: choose countries, period, indicators and the country to measure differences from; charts or a table; which indicators can be compared and why not; what each country published. The address keeps the choice.
+- **Changed (Transition):** the country dashboard shows installed capacity, efficiency, CO₂ per unit of electricity, progress towards declared targets and projects; methods and approvals are one step away. The sections are one row on a phone.
+- **Added (API):** `GET /v1/transition/regional` accepts `jurisdictions`, and `period` may be left out. Existing fields are unchanged.
+- **Fixed (API):** a malformed period, country or identifier in the address of Transition, reporting and reconciliation requests (37 places) gave an internal error (500). It is refused as a bad request (400).
+- **Migrations, versions:** unchanged.
+
 ### A newer test browser (C.10.3B)
 
 - **Changed (tests only):** Playwright 1.66.1 (was 1.63.0). With the old version about 1 in 80 first pages in Firefox never opened; with the new one none did in 3,599 (B42). After an update, run `npx playwright install` once on your own computer.

@@ -1,6 +1,6 @@
 // Synthetic development seed. Idempotent: wipes and reloads fixture tenants.
 // Single source: @tropos/shared/fixtures (the same data the Driver app ships).
-import { CHARGING_SITES, ENERGY_SITES, FLEET_ASSIGNMENTS, NETWORK_TENANT, SITE_AGREEMENTS, TENANTS, TRANSITION_AGENCIES, TRANSITION_DATASETS, TRANSITION_MONTHLY_DATASETS, TRANSITION_JURISDICTIONS, TRANSITION_OPT_IN, TRANSITION_SYSTEMS, TRANSITION_USERS, USERS, VEHICLES } from '@tropos/shared/fixtures';
+import { CHARGING_SITES, ENERGY_SITES, FLEET_ASSIGNMENTS, NETWORK_TENANT, SITE_AGREEMENTS, TENANTS, TRANSITION_AGENCIES, TRANSITION_GUEST, TRANSITION_DATASETS, TRANSITION_MONTHLY_DATASETS, TRANSITION_JURISDICTIONS, TRANSITION_OPT_IN, TRANSITION_SYSTEMS, TRANSITION_USERS, USERS, VEHICLES } from '@tropos/shared/fixtures';
 import { insertObservation, writeManifest } from '../services/transition-data';
 import { priceSession, tariffFromDecimal, validateSubmission, METHOD_REGISTER_VERSION } from '@tropos/shared';
 import type { Db, Queryable } from './db';
@@ -214,6 +214,8 @@ async function seedTransition(q: Queryable, now: Date) {
   await insertMany(q, 'users', ['id', 'email', 'display_name', 'mfa_enrolled'], TRANSITION_USERS.map((u) => [u.id, u.email, u.displayName, false]));
   await insertMany(q, 'transition_members', ['user_id', 'jurisdiction', 'agency_id', 'role'],
     TRANSITION_USERS.flatMap((u) => (u.jurisdiction ? u.roles.map((r) => [u.id, u.jurisdiction, u.agency, r]) : [])));
+  await insertMany(q, 'users', ['id', 'email', 'display_name', 'mfa_enrolled'], [[TRANSITION_GUEST.id, TRANSITION_GUEST.email, TRANSITION_GUEST.displayName, false]]);
+  await insertMany(q, 'transition_members', ['user_id', 'jurisdiction', 'agency_id', 'role'], TRANSITION_GUEST.memberships.map((m) => [TRANSITION_GUEST.id, m.jurisdiction, m.agency, 'viewer']));
   await insertMany(q, 'transition_regional_members', ['user_id', 'agency_id'], TRANSITION_USERS.filter((u) => !u.jurisdiction).map((u) => [u.id, u.agency]));
   const reviewer = (j: string) => TRANSITION_USERS.find((u) => u.jurisdiction === j && (u.roles as readonly string[]).includes('reviewer'))!.id;
   const publisher = (j: string) => TRANSITION_USERS.find((u) => u.jurisdiction === j && (u.roles as readonly string[]).includes('publisher'))!.id;

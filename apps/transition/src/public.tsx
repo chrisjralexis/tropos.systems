@@ -1,34 +1,7 @@
-// C.9.6.1 (package E): regional comparison and public-data views, moved unchanged out of TransitionApp.tsx.
+// C.9.6.1 (package E): public-data views, moved unchanged out of TransitionApp.tsx. The comparison of submitted data is in regional.tsx.
 import { useMemo, useState } from 'react';
 import { SeriesChart } from './analytics';
-import { PERIOD_RE } from './state';
-import { API, n, useLoad, COMPARABILITY_TEXT, ASSESSMENT_LABEL, INDICATOR_LABEL, Pending, type Client, Status, Coverage, Basis } from './ui';
-
-export function Regional({ client }: { client: Client }) {
-  const [period, setPeriod] = useState('2025');
-  const valid = PERIOD_RE.test(period);
-  const r = useLoad<any>(valid ? () => client.request('GET', `/v1/transition/regional?period=${period}`) : null, [period]);
-  const v = (x: any) => (x.value == null ? <span className="sub">— {x.reason ?? ''}</span> : <>{x.value.toLocaleString('en-GB')} {x.unit} <Status s={x.inputStatus} /> <Coverage c={x.coverage} /></>);
-  return (
-    <section className="card"><h2>CARICOM regional comparison</h2>
-      <div className="row" style={{ alignItems: 'flex-end' }}><label>Period (YYYY or YYYY-MM)<input value={period} onChange={(e) => setPeriod(e.target.value)} size={8} aria-invalid={!valid} /></label></div>
-      {!valid ? <p className="sub" role="alert">Enter a year (2025) or a month (2025-06).</p> : r.data ? (
-        <>
-          <p className="sub">{r.data.note}</p><Basis b={r.data.dataBasis} />
-          {!r.data.harmonised ? <p className="sub" role="note">Not harmonised: datasets were submitted under different methodology registers ({r.data.methodologyVersions.join(', ')}).</p> : null}
-          {r.data.compatibility ? <div role="note" aria-label="Comparability" className="sub" style={{ marginTop: 8 }}><strong>{COMPARABILITY_TEXT[r.data.compatibility.assessment as string] ?? (r.data.compatibility.comparable ? 'Comparable.' : 'Compare with care:')}</strong>
-            {r.data.compatibility.indicators ? <ul>{Object.entries(r.data.compatibility.indicators as Record<string, any>).map(([k, a]) => (
-              <li key={k}>{INDICATOR_LABEL[k] ?? k}: {ASSESSMENT_LABEL[a.assessment as string] ?? a.assessment} ({a.usable} countr{a.usable === 1 ? 'y' : 'ies'} with usable data){[...a.reasons, ...a.caveats].length ? ` — ${[...a.reasons, ...a.caveats].join(' ')}` : ''}</li>))}</ul>
-              : r.data.compatibility.issues.length ? <ul>{r.data.compatibility.issues.map((t: string) => <li key={t}>{t}</li>)}</ul> : null} {r.data.compatibility.boundaryNote}</div> : null}
-          <div className="table-scroll" tabIndex={0}><table style={{ marginTop: 10 }}><thead><tr><th>Jurisdiction</th><th>Renewable generation share</th><th>Renewable capacity share</th><th>Fossil-fuel share of generation</th><th>Electric vehicles</th><th>Boundary and period</th></tr></thead>
-            <tbody>{r.data.jurisdictions.map((j: any) => j.included
-              ? <tr key={j.jurisdiction}><td>{j.name}{j.synthetic ? <> <span className="pill warn">SYNTHETIC</span></> : null}</td><td>{v(j.reGenerationShare)}</td><td>{v(j.reCapacityShare)}</td><td>{v(j.fossilGenerationShare)}</td><td>{v(j.evStock)}</td><td className="sub">{j.compatibility ? <>{j.compatibility.boundary.join(', ')} · {j.compatibility.periodBasis} · generation share v{j.compatibility.methods.re_generation_share ?? '—'}</> : '—'}</td></tr>
-              : <tr key={j.jurisdiction}><td>{j.name}</td><td colSpan={5} className="sub">{j.reason}</td></tr>)}</tbody></table></div>
-        </>
-      ) : <Pending s={r} what="this report" />}
-    </section>
-  );
-}
+import { API, n, useLoad, Pending, type Client } from './ui';
 
 // ── Public data (Phase 6.7) ─────────────────────────────────────────────────────────────────────────────────────
 // National reference statistics from licensed public sources (World Bank WDI first). Kept visually and in the data

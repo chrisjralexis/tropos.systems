@@ -128,6 +128,10 @@ textarea.tp-input { padding: 8px 12px; min-height: 84px; resize: vertical; }
 a.tp-chip { text-decoration: none; }
 /* The chosen filter, and the page a row of links is on: shown, not only announced. */
 .tp-chip[aria-pressed='true'], .tp-chip[aria-checked='true'], .tp-chip[aria-current='page'] { background: var(--tp-color-text); color: #fff; border-color: var(--tp-color-text); }
+.tp-chipset { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-chip__mark { width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff; flex: none; }
+.tp-chip[aria-disabled='true'] { cursor: not-allowed; }
+.tp-chip[aria-disabled='true']:not([aria-pressed='true']) { color: var(--tp-color-text-muted); background: var(--tp-stone75); }
 .tp-segmented { display: inline-flex; padding: 3px; gap: 2px; background: var(--tp-stone75); border-radius: var(--tp-radius-sm); }
 .tp-segmented .tp-chip { border: 0; border-radius: 6px; background: transparent; min-height: 30px; }
 .tp-segmented .tp-chip[aria-pressed='true'], .tp-segmented .tp-chip[aria-checked='true'] { background: var(--tp-color-card); color: var(--tp-color-text); box-shadow: var(--tp-elevation-1); }

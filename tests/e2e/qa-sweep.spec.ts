@@ -219,6 +219,8 @@ for (const width of WIDTHS) {
       ['transition.contributor', ['submissions/GD']],
       ['transition.publisher', ['review/GD', 'methodology/GD']],
       ['transition.regional', ['regional']],
+      // C.10.3C: the four-country viewer; a dashboard with missing data (JM), one without vehicles (LC), and comparisons.
+      ['transition.fourcountries', ['dashboard/BB', 'dashboard/LC', 'dashboard/JM', 'regional', 'regional?c=BB,JM&p=2023']],
     ] as const) {
       await open(page, `${TRANSITION}/?as=${as}%40example.invalid#/${sections[0]}`, `Transition (${as})`);
       await page.waitForTimeout(800);

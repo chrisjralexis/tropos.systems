@@ -67,7 +67,7 @@ Open **http://localhost:3000/start.html**, the Experience Centre (development on
 | 5 | National transition progress compared with synthetic countries | Energy transition → *National progress and regional comparison* | Generation share ≠ capacity share, each with numerator and denominator; NDC economy-wide progress never inferred; only opted-in, published countries in the regional view |
 
 **What to say about Tropos Transition:**
-- All data is synthetic. Islands A and B are fictional.
+- All data is synthetic. The figures of Grenada, Barbados, Saint Lucia and Jamaica are invented; Islands A and B are fictional. Do not present a country as a customer or a source of data.
 - Nothing is official or supplied by any government.
 - The product does not satisfy UNFCCC reporting obligations by itself.
 

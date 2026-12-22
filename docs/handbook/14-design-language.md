@@ -94,6 +94,7 @@ Showcase with every state: Operations `/design-system.html` (linked from the Exp
 | `Tabs`, `TabPanel` | arrow keys, Home, End | WAI-ARIA tabs |
 | `Field`, `Input`, `Select`, `TextArea` | hint, error, disabled, required | Label, hint and error wired by id |
 | `SearchField`, `Segmented`, `DateRange` | presets, invalid range | Period selectors use `Segmented` |
+| `ChipSet` | chosen, not chosen, blocked by the minimum or maximum | Several choices at once (countries, indicators). State the rule next to it |
 | `DataTable`, `Pagination` | sort (nulls last), client or server paging, empty, loading, selected row | Numeric columns right-aligned, tabular |
 | `EmptyState`, `ErrorState`, `Skeleton` | — | Errors never show substitute figures |
 | `Dialog` (and drawer), `ConfirmDialog` | open/close, Escape, focus return | Native `<dialog>`; confirmation states the consequence |

@@ -8,13 +8,13 @@
 import { DEFAULT_TIMEZONE, localDate, csvCell } from '@tropos/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { assessComparability, computeIndicators, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, deriveAnnual, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
+import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, deriveAnnual, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
   TRANSITION_FACTORS, TRANSITION_METHODS, validateSubmission, CSV_HEADERS, INSTALLED_STAGES, PIPELINE_STAGES, PROJECT_STAGES, type CoverageDecl, type DataStatus, type IndicatorValue, type Observation } from '@tropos/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR, FLOW_METRICS, fiscalYears, type Convention } from '../services/fiscal-years';
 import { approvalFor, insertObservation, methodApprovals, observations, OBS_KINDS, periodInputs, periodsOf, rangeInputs, reproduce, writeManifest, yearInputs } from '../services/transition-data';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { arg, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
@@ -134,7 +134,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── country dashboard (published data only, for every role) ──
   app.get('/v1/transition/jurisdictions/:code/dashboard', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const periodQ = c.req.query('period');
     const r = await tx(p, async (q) => {
@@ -146,7 +146,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       // Default: the latest COMPLETE year (annual dataset or twelve months), never a part-year.
       const complete = [];
       for (const y of periods) { const b = (await yearInputs(q, pub.used, y)).basis; if (b === 'annual_dataset' || b === 'derived_12_months') complete.push(y); }
-      const period = periodQ ? PERIOD.parse(periodQ) : complete.at(-1) ?? periods.at(-1) ?? null;
+      const period = periodQ ? arg(PERIOD, periodQ) : complete.at(-1) ?? periods.at(-1) ?? null;
       const all = systems.map((x) => x.id as string);
       const pick = parseSystemSelection(c.req.query('systems'), all); // MRV-01: a set, validated, canonical order
       if (!pick.ok) throw new ApiError('bad_request', pick.error);
@@ -185,9 +185,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   const Series = z.object({ granularity: z.enum(['monthly', 'annual']).default('monthly'), from: z.string().optional(), to: z.string().optional(), systems: z.string().optional(), bySystem: z.enum(['0', '1']).optional() });
   app.get('/v1/transition/jurisdictions/:code/series', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
-    const rq = Series.parse(Object.fromEntries(new URL(c.req.url).searchParams));
+    const rq = queryParams(c, Series);
     const M = /^\d{4}-(0[1-9]|1[0-2])$/, Y = /^\d{4}$/;
     const r = await tx(p, async (q) => {
       const systems = (await q.query<Row>('SELECT id, name FROM transition_systems WHERE jurisdiction=$1 ORDER BY id', [code])).rows;
@@ -272,7 +272,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     : { ...CALENDAR, authorityReference: null, decidedAt: null, note: null };
   app.get('/v1/transition/jurisdictions/:code/reporting-convention', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const rows = (await tx(p, (q) => q.query<Row>('SELECT * FROM transition_reporting_conventions WHERE jurisdiction=$1 ORDER BY version DESC', [code]))).rows;
     return c.json({ jurisdiction: code, current: conventionDto(rows.find((r) => r.status === 'active')), history: rows.map((r) => ({ ...conventionDto(r), status: r.status })),
@@ -287,7 +287,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   }).strict();
   app.post('/v1/transition/jurisdictions/:code/reporting-convention', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const roles = await rolesIn(p, code);
     need(roles, 'publisher');
     const req = await body(c, ConventionIn);
@@ -311,11 +311,11 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   const FiscalQ = z.object({ metric: z.enum(FLOW_METRICS).default('generation_mwh'), systems: z.string().optional() });
   app.get('/v1/transition/jurisdictions/:code/fiscal-years', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const level = c.req.query('metric');
     if (level && !(FLOW_METRICS as readonly string[]).includes(level)) throw new ApiError('bad_request', `fiscal-year totals are given for flow metrics only (${FLOW_METRICS.join(', ')}); capacity, storage and vehicle stock are levels and are never summed across months`);
-    const rq = FiscalQ.parse(Object.fromEntries(new URL(c.req.url).searchParams));
+    const rq = queryParams(c, FiscalQ);
     const today = await jurisdictionToday(deps.db, code, deps.now());
     const r = await tx(p, async (q) => {
       const conv = conventionDto((await q.query<Row>(`SELECT * FROM transition_reporting_conventions WHERE jurisdiction=$1 AND status='active'`, [code])).rows[0]);
@@ -344,9 +344,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── methodology and factor governance, per jurisdiction (Phase 6.2 §7) ──
   app.get('/v1/transition/jurisdictions/:code/methods', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const roles = await rolesIn(p, code);
-    const period = c.req.query('period') ? PERIOD.parse(c.req.query('period')) : String(deps.now().getUTCFullYear());
+    const period = c.req.query('period') ? arg(PERIOD, c.req.query('period')) : String(deps.now().getUTCFullYear());
     const r = await tx(p, async (q) => ({
       confirmed: await methodApprovals(q, code),
       all: (await q.query<Row>(`SELECT d.*, d.decided_on::text decided_on, c.confirmed_at, (d.proposed_by=$2) mine FROM transition_method_decisions d LEFT JOIN transition_method_confirmations c ON c.decision_id=d.id WHERE d.jurisdiction=$1 ORDER BY d.id DESC`, [code, p.userId])).rows,
@@ -369,7 +369,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     applicability: z.string().max(1000).optional(), limitations: z.string().max(1000).optional(), supersedesId: z.number().int().positive().optional() });
   app.post('/v1/transition/jurisdictions/:code/method-decisions', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, Decision);
     const roles = await rolesIn(p, code);
     if (!roles.has('reviewer') && !roles.has('publisher')) throw new ApiError('forbidden', 'a reviewer or publisher records a methodology decision');
@@ -388,7 +388,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   });
   app.post('/v1/transition/method-decisions/:id/confirm', async (c) => {
     const p = requireAuth(c);
-    const id = z.coerce.number().int().positive().parse(c.req.param('id'));
+    const id = arg(z.coerce.number().int().positive(), c.req.param('id'));
     const out = await tx(p, async (q) => {
       const d = (await q.query<Row>('SELECT jurisdiction, proposed_by FROM transition_method_decisions WHERE id=$1', [id])).rows[0];
       if (!d) throw notFound('decision');
@@ -411,7 +411,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     monthly: (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 1) + 44 * 86_400_000).toISOString().slice(0, 10) };
   app.get('/v1/transition/jurisdictions/:code/quality', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const roles = await rolesIn(p, code);
     const today = await jurisdictionToday(deps.db, code, deps.now());
     const r = await tx(p, async (q) => {
@@ -481,7 +481,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── national renewable energy register (published) ──
   app.get('/v1/transition/jurisdictions/:code/register', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const r = await tx(p, async (q) => {
       const pub = await published(q, code);
@@ -539,7 +539,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── NDC tracker (published targets; progress only where an energy indicator is linked) ──
   app.get('/v1/transition/jurisdictions/:code/ndc', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const r = await tx(p, async (q) => {
       const pub = await published(q, code);
@@ -675,10 +675,10 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   const TEMPLATE_SCOPES = ['generation', 'imports_exports', 'capacity', 'ev', 'projects', 'ndc', 'policy'] as const;
   app.get('/v1/transition/jurisdictions/:code/templates/:scope', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
-    const scope = z.enum(TEMPLATE_SCOPES).parse(c.req.param('scope'));
-    const period = PERIOD.parse(c.req.query('period') ?? String(deps.now().getUTCFullYear() - 1));
+    const scope = arg(z.enum(TEMPLATE_SCOPES), c.req.param('scope'));
+    const period = arg(PERIOD, c.req.query('period') ?? String(deps.now().getUTCFullYear() - 1));
     const r = await tx(p, async (q) => {
       const lc = await lifecycleOf(q, code);
       const systems = (await q.query<Row>('SELECT id, name FROM transition_systems WHERE jurisdiction=$1 ORDER BY id', [code])).rows.filter((x) => activeIn(lc, [x.id as string], period).length);
@@ -741,7 +741,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/transition/submissions', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.query('jurisdiction') ?? '');
+    const code = arg(CODE, c.req.query('jurisdiction') ?? '');
     await rolesIn(p, code);
     // RLS: viewers see published/superseded only; contributors, reviewers and publishers see the whole queue.
     const rows = (await tx(p, (q) => q.query<Row>(`SELECT d.*, (SELECT count(*) FROM transition_reviews r WHERE r.dataset_id=d.id)::int steps FROM transition_datasets d WHERE d.jurisdiction=$1 ORDER BY d.created_at DESC LIMIT 200`, [code]))).rows;
@@ -837,7 +837,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // checked against the database, or marked legacy. Each manifest downloads from /releases/:datasetId.
   app.get('/v1/transition/jurisdictions/:code/releases', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
     const rows = await tx(p, async (q) => (await q.query<Row>(`SELECT d.id, d.kind, d.title, d.period_label, d.version, d.state, d.synthetic, d.methodology_version, d.supersedes_id,
         r.manifest_sha256, r.published_at, transition_manifest_sha256(r.manifest) = r.manifest_sha256 AS verified, l.reason AS legacy_reason
@@ -854,7 +854,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   const Share = z.object({ optIn: z.boolean(), reason: z.string().min(3).max(300) });
   app.post('/v1/transition/jurisdictions/:code/sharing', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, Share);
     need(await rolesIn(p, code), 'publisher');
     // The app role has no write grant on jurisdictions: the publisher check above is the authorisation.
@@ -868,16 +868,30 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── CARICOM regional comparison: published, opted-in, harmonised data only ──
   app.get('/v1/transition/regional', async (c) => {
     const p = requireAuth(c);
-    const period = PERIOD.parse(c.req.query('period') ?? '');
-    const allowed = await tx(p, async (q) => (await q.query<Row>('SELECT 1 FROM transition_regional_members WHERE user_id=$1 UNION ALL SELECT 1 FROM transition_members WHERE user_id=$1 LIMIT 1', [p.userId])).rows.length > 0);
-    if (!allowed) throw new ApiError('forbidden', 'no Tropos Transition access for this account');
+    // C.10.3C: `period` may be left out (the latest year two countries share); `jurisdictions` limits the comparison to
+    // the countries asked for, so comparability is judged over exactly those.
+    const periodQ = c.req.query('period');
+    const asked = periodQ == null ? null : arg(PERIOD, periodQ);
+    const only = arg(z.array(CODE).min(1).max(8).optional(), c.req.query('jurisdictions') ? [...new Set(c.req.query('jurisdictions')!.split(','))] : undefined);
+    const member = await tx(p, async (q) => ({ codes: (await q.query<Row>('SELECT DISTINCT jurisdiction FROM transition_members WHERE user_id=$1', [p.userId])).rows.map((x) => x.jurisdiction as string),
+      regional: (await q.query<Row>('SELECT 1 FROM transition_regional_members WHERE user_id=$1 LIMIT 1', [p.userId])).rows.length > 0 }));
+    if (!member.regional && !member.codes.length) throw new ApiError('forbidden', 'no Tropos Transition access for this account');
     // Cross-country by design, so read with the system role, but ONLY published datasets of jurisdictions that opted
     // in. Nothing unpublished, nothing from a jurisdiction that has not opted in, no row-level data returned.
-    const r = await deps.db.sys(async (q) => ({
-      js: (await q.query<Row>('SELECT code, name, regional_opt_in FROM transition_jurisdictions ORDER BY code')).rows,
-      ds: (await q.query<Row>(`SELECT d.* FROM transition_datasets d JOIN transition_jurisdictions j ON j.code=d.jurisdiction WHERE j.regional_opt_in AND d.state='published' AND (d.period_label=$1 OR d.period_label LIKE $1 || '-%') AND d.kind IN ('generation','capacity','ev')`, [period])).rows,
-      sys: (await q.query<Row>(`SELECT s.id, s.jurisdiction, s.commissioned_on::text AS commissioned_on, s.retired_on::text AS retired_on FROM transition_systems s JOIN transition_jurisdictions j ON j.code=s.jurisdiction WHERE j.regional_opt_in`)).rows,
-    }));
+    const { shared, selectable, period, r } = await deps.db.sys(async (q) => {
+      const js = (await q.query<Row>('SELECT code, name, regional_opt_in FROM transition_jurisdictions ORDER BY code')).rows;
+      const unknown = (only ?? []).filter((x) => !js.some((j) => j.code === x));
+      if (unknown.length) throw new ApiError('bad_request', `unknown jurisdiction: ${unknown.join(', ')}`);
+      const all = (await q.query<Row>(`SELECT d.jurisdiction, d.kind, d.period_label, d.synthetic FROM transition_datasets d JOIN transition_jurisdictions j ON j.code=d.jurisdiction WHERE j.regional_opt_in AND d.state='published' AND d.kind IN ('generation','capacity','ev')`)).rows;
+      const selectable = all.filter((d) => includeSynthetic() || !d.synthetic).map((d) => ({ jurisdiction: d.jurisdiction as string, kind: d.kind as string, period: d.period_label as string }));
+      const period = asked ?? defaultComparisonPeriod(selectable) ?? String(deps.now().getUTCFullYear() - 1);
+      return { shared: js, selectable, period, r: {
+        js: js.filter((j) => !only || only.includes(j.code as string)),
+        ds: (await q.query<Row>(`SELECT d.*, rel.published_at FROM transition_datasets d JOIN transition_jurisdictions j ON j.code=d.jurisdiction LEFT JOIN transition_releases rel ON rel.dataset_id=d.id
+          WHERE j.regional_opt_in AND d.state='published' AND (d.period_label=$1 OR d.period_label LIKE $1 || '-%') AND d.kind IN ('generation','capacity','ev') AND ($2::text[] IS NULL OR d.jurisdiction = ANY($2))`, [period, only ?? null])).rows,
+        sys: (await q.query<Row>(`SELECT s.id, s.jurisdiction, s.name, s.commissioned_on::text AS commissioned_on, s.retired_on::text AS retired_on FROM transition_systems s JOIN transition_jurisdictions j ON j.code=s.jurisdiction WHERE j.regional_opt_in`)).rows,
+      } };
+    });
     const ds = includeSynthetic() ? r.ds : r.ds.filter((d) => !d.synthetic);
     const perJ = new Map<string, Awaited<ReturnType<typeof periodInputs>>>();
     await deps.db.sys(async (q) => { for (const j of new Set(ds.map((d) => d.jurisdiction as string))) perJ.set(j, await periodInputs(q, ds.filter((d) => d.jurisdiction === j), period)); });
@@ -888,10 +902,17 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       if (!mine.length) return { jurisdiction: j.code, name: j.name, included: false, reason: `No published data for ${period}.` };
       const jsys = r.sys.filter((s) => s.jurisdiction === j.code);
       const systems = activeIn(new Map(jsys.map((s) => [s.id as string, { commissioned: (s.commissioned_on as string | null) ?? null, retired: (s.retired_on as string | null) ?? null }])), jsys.map((s) => s.id as string), period);
-      const ind = computeIndicators(perJ.get(j.code as string)!.obs, systems, { allSystems: systems });
+      const input = perJ.get(j.code as string)!;
+      const ind = computeIndicators(input.obs, systems, { allSystems: systems });
+      const measures = comparisonValues(ind, generationMix(input.obs, systems, systems));
+      // What this country published for the period, of the three kinds that may be compared across countries.
+      const reporting = ['generation', 'capacity', 'ev'].map((kind) => {
+        const used = input.datasets.filter((d) => d.kind === kind);
+        return { kind, published: used.length > 0, datasets: used.length, version: used.length === 1 ? num(used[0]!.version) : null, publishedAt: iso(used.map((d) => d.published_at).filter(Boolean).sort().at(-1) ?? null) };
+      });
       const pick = (k: string) => { const x = ind.find((i) => i.indicator === k)!; return { value: x.value, unit: x.unit, inputStatus: x.inputStatus, reason: x.reason, coverage: x.coverage.level, method: x.method }; };
       const periods = [...new Set(mine.filter((d) => OBS_KINDS.includes(d.kind as string)).map((d) => d.period_label as string))].sort();
-      return { jurisdiction: j.code, name: j.name, included: true, synthetic: mine.some((d) => d.synthetic), methodologyVersions: [...new Set(mine.map((d) => d.methodology_version))],
+      return { jurisdiction: j.code, name: j.name, included: true, measures, reporting, systems: jsys.filter((s) => systems.includes(s.id as string)).map((s) => s.name), synthetic: mine.some((d) => d.synthetic), methodologyVersions: [...new Set(mine.map((d) => d.methodology_version))],
         compatibility: { periodBasis: periods.includes(period) ? (period.length === 4 ? 'annual dataset' : 'monthly dataset') : periods.length ? `${periods.length} monthly datasets` : 'none', boundary: systems,
           methods: Object.fromEntries(['re_generation_share', 're_capacity_share'].map((k) => [k, ind.find((i) => i.indicator === k)?.method ?? null])) },
         reGenerationShare: pick('re_generation_share'), reSupplyShare: pick('re_supply_share'), reCapacityShare: pick('re_capacity_share'), fossilGenerationShare: pick('fossil_generation_share'), evStock: pick('ev_stock') };
@@ -902,9 +923,17 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     const entries: RegionalEntry[] = rows.filter((x) => x.included).map((x: any) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis,
       registerVersions: x.methodologyVersions, indicators: Object.fromEntries(REGIONAL_KEYS.map((k) => [k, x[FIELD[k]]])) }));
     const assessed = assessComparability(entries, REGIONAL_KEYS);
+    // C.10.3C: the same assessment for every comparison measure, over exactly the countries asked for.
+    const comparability = assessComparability(rows.filter((x) => x.included).map((x: any) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis,
+      registerVersions: x.methodologyVersions, indicators: x.measures })), COMPARISON_MEASURES.map((m) => m.key));
     const issues = [...assessed.issues, ...(entries.length === 0 ? ['No country has published, shared data for this period.'] : [])];
-    await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'transition.regional.viewed', category: 'data_access', targetType: 'region', targetId: 'CARICOM', detail: { period } }));
+    await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'transition.regional.viewed', category: 'data_access', targetType: 'region', targetId: 'CARICOM', detail: { period, jurisdictions: only ?? 'all' } }));
     return c.json({
+      // The countries to choose from, and whether this account can open their own dashboard (its own membership only).
+      countries: shared.map((j) => ({ code: j.code, name: j.name, shared: !!j.regional_opt_in, dashboardAccess: member.codes.includes(j.code as string) })),
+      // Every period with shared data and the countries that published it, so a choice says how many it can compare.
+      availablePeriods: [...new Set(selectable.map((d) => d.period))].sort().map((x) => ({ period: x, granularity: granularityOf(x), countries: [...new Set(selectable.filter((d) => d.period === x).map((d) => d.jurisdiction))].sort() })),
+      measures: COMPARISON_MEASURES, comparability: comparability.indicators,
       period, region: 'CARICOM', harmonised: versions.size <= 1, methodologyVersions: [...versions], jurisdictions: rows,
       compatibility: { comparable: assessed.comparable, assessment: assessed.assessment, indicators: assessed.indicators, issues,
         boundaryNote: 'Each country is shown for its own declared electricity systems; boundaries are listed per country and are not adjusted.' },
@@ -916,9 +945,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   // ── annual report card and machine-readable export ──
   app.get('/v1/transition/jurisdictions/:code/report', async (c) => {
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     await rolesIn(p, code);
-    const period = PERIOD.parse(c.req.query('period') ?? '');
+    const period = arg(PERIOD, c.req.query('period') ?? '');
     const format = c.req.query('format') === 'csv' ? 'csv' : c.req.query('format') === 'evidence' ? 'evidence' : 'json';
     const r = await tx(p, async (q) => {
       const all = await published(q, code);

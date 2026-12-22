@@ -1,21 +1,28 @@
-// Tropos Transition demonstration data — ENTIRELY SYNTHETIC (Phase 6 WS8).
-// Grenada's records here are invented for demonstration: they are not GRENLEC, PURC, ministry or statistics-office
-// data, and the "NDC" rows are an illustrative example, not Grenada's NDC. The comparison jurisdictions XA and XB use
-// ISO 3166 user-assigned codes so that no real country's figures are implied.
+// Tropos Transition demonstration data — ENTIRELY SYNTHETIC (Phase 6 WS8; four countries since C.10.3C).
+// The records of Grenada, Barbados, Saint Lucia and Jamaica are INVENTED for demonstration. They are not data of any
+// government, utility, regulator or statistics office, no institution has adopted, endorsed or supplied anything, and the
+// "NDC" rows are an illustrative example, not any country's NDC. XA and XB are fictional jurisdictions (ISO 3166
+// user-assigned codes): XB shares nothing regionally and shows that such a country stays out of every comparison.
 import type { DatasetKind } from '../domain/transition';
 
 export const TRANSITION_JURISDICTIONS = [
   { code: 'GD', name: 'Grenada', hostingNote: 'Demo hosting. A production deployment needs a hosting and retention decision by the Government of Grenada.' },
+  { code: 'BB', name: 'Barbados', hostingNote: 'Demo hosting. No institution of Barbados has adopted Tropos or supplied data.' },
+  { code: 'LC', name: 'Saint Lucia', hostingNote: 'Demo hosting. No institution of Saint Lucia has adopted Tropos or supplied data.' },
+  { code: 'JM', name: 'Jamaica', hostingNote: 'Demo hosting. No institution of Jamaica has adopted Tropos or supplied data.' },
   { code: 'XA', name: 'Synthetic Island A (fictional)', hostingNote: 'Fictional jurisdiction for demonstrations.' },
   { code: 'XB', name: 'Synthetic Island B (fictional)', hostingNote: 'Fictional jurisdiction for demonstrations.' },
 ] as const;
-/** XA has opted in to regional sharing; XB has not, so its data must not appear in regional views. */
-export const TRANSITION_OPT_IN = ['GD', 'XA'] as const;
+/** Synthetic sharing decisions: XB has not opted in, so its data must not appear in regional views. */
+export const TRANSITION_OPT_IN = ['GD', 'BB', 'LC', 'JM', 'XA'] as const;
 
 export const TRANSITION_SYSTEMS = [
   { id: 'GD-MAIN', jurisdiction: 'GD', name: 'Grenada main grid', boundaryNote: 'Synthetic boundary: mainland Grenada interconnected system. To be confirmed with the utility and regulator.' },
   { id: 'GD-CARRIACOU', jurisdiction: 'GD', name: 'Carriacou', boundaryNote: 'Synthetic boundary: Carriacou system. To be confirmed.' },
   { id: 'GD-PM', jurisdiction: 'GD', name: 'Petite Martinique', boundaryNote: 'Synthetic boundary: Petite Martinique supply. To be confirmed.' },
+  { id: 'BB-MAIN', jurisdiction: 'BB', name: 'Barbados grid', boundaryNote: 'Synthetic boundary: one national system. Not confirmed with any institution.' },
+  { id: 'LC-MAIN', jurisdiction: 'LC', name: 'Saint Lucia grid', boundaryNote: 'Synthetic boundary: one national system. Not confirmed with any institution.' },
+  { id: 'JM-MAIN', jurisdiction: 'JM', name: 'Jamaica grid', boundaryNote: 'Synthetic boundary: one national system. Not confirmed with any institution.' },
   { id: 'XA-MAIN', jurisdiction: 'XA', name: 'Island A grid', boundaryNote: 'Fictional.' },
   { id: 'XB-MAIN', jurisdiction: 'XB', name: 'Island B grid', boundaryNote: 'Fictional.' },
 ] as const;
@@ -25,6 +32,12 @@ export const TRANSITION_AGENCIES = [
   { id: 'tag_gd_utility', jurisdiction: 'GD', name: 'Electricity utility (synthetic account)', kind: 'utility' },
   { id: 'tag_gd_regulator', jurisdiction: 'GD', name: 'Utilities regulator (synthetic account)', kind: 'regulator' },
   { id: 'tag_gd_stats', jurisdiction: 'GD', name: 'Statistics office (synthetic account)', kind: 'statistics' },
+  { id: 'tag_bb_ministry', jurisdiction: 'BB', name: 'Energy ministry of Barbados (synthetic account)', kind: 'ministry' },
+  { id: 'tag_bb_regulator', jurisdiction: 'BB', name: 'Utilities regulator of Barbados (synthetic account)', kind: 'regulator' },
+  { id: 'tag_lc_ministry', jurisdiction: 'LC', name: 'Energy ministry of Saint Lucia (synthetic account)', kind: 'ministry' },
+  { id: 'tag_lc_regulator', jurisdiction: 'LC', name: 'Utilities regulator of Saint Lucia (synthetic account)', kind: 'regulator' },
+  { id: 'tag_jm_ministry', jurisdiction: 'JM', name: 'Energy ministry of Jamaica (synthetic account)', kind: 'ministry' },
+  { id: 'tag_jm_regulator', jurisdiction: 'JM', name: 'Utilities regulator of Jamaica (synthetic account)', kind: 'regulator' },
   { id: 'tag_xa_ministry', jurisdiction: 'XA', name: 'Island A energy office (fictional)', kind: 'ministry' },
   { id: 'tag_xb_ministry', jurisdiction: 'XB', name: 'Island B energy office (fictional)', kind: 'ministry' },
   { id: 'tag_regional', jurisdiction: null, name: 'Regional energy institution (synthetic account)', kind: 'regional' },
@@ -39,10 +52,23 @@ export const TRANSITION_USERS = [
   { id: 'usr_tr_review', email: 'transition.reviewer@example.invalid', displayName: 'Regulator analyst (synthetic)', jurisdiction: 'GD', agency: 'tag_gd_regulator', roles: ['reviewer'] },
   { id: 'usr_tr_publish', email: 'transition.publisher@example.invalid', displayName: 'Ministry energy director (synthetic)', jurisdiction: 'GD', agency: 'tag_gd_ministry', roles: ['publisher'] },
   { id: 'usr_tr_viewer', email: 'transition.viewer@example.invalid', displayName: 'Statistics officer (synthetic)', jurisdiction: 'GD', agency: 'tag_gd_stats', roles: ['viewer'] },
+  { id: 'usr_tr_bb_data', email: 'transition.barbados-data@example.invalid', displayName: 'Barbados data officer (synthetic)', jurisdiction: 'BB', agency: 'tag_bb_ministry', roles: ['contributor'] },
+  { id: 'usr_tr_bb_review', email: 'transition.barbados-reviewer@example.invalid', displayName: 'Barbados regulator analyst (synthetic)', jurisdiction: 'BB', agency: 'tag_bb_regulator', roles: ['reviewer'] },
+  { id: 'usr_tr_bb_publish', email: 'transition.barbados@example.invalid', displayName: 'Barbados energy director (synthetic)', jurisdiction: 'BB', agency: 'tag_bb_ministry', roles: ['publisher'] },
+  { id: 'usr_tr_lc_data', email: 'transition.saintlucia-data@example.invalid', displayName: 'Saint Lucia data officer (synthetic)', jurisdiction: 'LC', agency: 'tag_lc_ministry', roles: ['contributor'] },
+  { id: 'usr_tr_lc_review', email: 'transition.saintlucia-reviewer@example.invalid', displayName: 'Saint Lucia regulator analyst (synthetic)', jurisdiction: 'LC', agency: 'tag_lc_regulator', roles: ['reviewer'] },
+  { id: 'usr_tr_lc_publish', email: 'transition.saintlucia@example.invalid', displayName: 'Saint Lucia energy director (synthetic)', jurisdiction: 'LC', agency: 'tag_lc_ministry', roles: ['publisher'] },
+  { id: 'usr_tr_jm_data', email: 'transition.jamaica-data@example.invalid', displayName: 'Jamaica data officer (synthetic)', jurisdiction: 'JM', agency: 'tag_jm_ministry', roles: ['contributor'] },
+  { id: 'usr_tr_jm_review', email: 'transition.jamaica-reviewer@example.invalid', displayName: 'Jamaica regulator analyst (synthetic)', jurisdiction: 'JM', agency: 'tag_jm_regulator', roles: ['reviewer'] },
+  { id: 'usr_tr_jm_publish', email: 'transition.jamaica@example.invalid', displayName: 'Jamaica energy director (synthetic)', jurisdiction: 'JM', agency: 'tag_jm_ministry', roles: ['publisher'] },
   { id: 'usr_tr_xa', email: 'transition.islanda@example.invalid', displayName: 'Island A energy officer (fictional)', jurisdiction: 'XA', agency: 'tag_xa_ministry', roles: ['contributor', 'reviewer', 'publisher'] },
   { id: 'usr_tr_xb', email: 'transition.islandb@example.invalid', displayName: 'Island B energy officer (fictional)', jurisdiction: 'XB', agency: 'tag_xb_ministry', roles: ['contributor', 'reviewer', 'publisher'] },
   { id: 'usr_tr_regional', email: 'transition.regional@example.invalid', displayName: 'Regional analyst (synthetic)', jurisdiction: null, agency: 'tag_regional', roles: [] },
 ] as const;
+/** One person who was granted read access by each of the four countries separately (an ordinary viewer membership per
+ *  country: published data only, no regional role, no right to submit, review or publish). */
+export const TRANSITION_GUEST = { id: 'usr_tr_four', email: 'transition.fourcountries@example.invalid', displayName: 'Programme officer, four countries (synthetic)',
+  memberships: [{ jurisdiction: 'GD', agency: 'tag_gd_ministry' }, { jurisdiction: 'BB', agency: 'tag_bb_ministry' }, { jurisdiction: 'LC', agency: 'tag_lc_ministry' }, { jurisdiction: 'JM', agency: 'tag_jm_ministry' }] } as const;
 
 const G = 'system_id,period,metric,technology,value,data_status,note,coverage,lower,upper,uncertainty_pct,confidence,estimation_method,source_reliability,verification,missing_reason,coverage_pct';
 /** Technologies that do not exist in these (synthetic) systems are DECLARED not applicable, so that coverage is
@@ -58,10 +84,96 @@ const cap = (sys: string, y: string, d: number, su: number, sd: number, sci: num
     ...na(sys, y, 'capacity_mw_ac', NA_GEN),
     ...(bMw ? [`${sys},${y},storage_mw,battery,${bMw},reported,`, `${sys},${y},storage_mwh,battery,${bMwh},reported,`] : na(sys, y, 'storage_mw', ['battery']).concat(na(sys, y, 'storage_mwh', ['battery'])))].join('\n');
 
+// ── Barbados, Saint Lucia, Jamaica (C.10.3C): invented figures, one national system each, annual datasets ──
+type Tech = Partial<Record<'solar_utility' | 'solar_distributed' | 'solar_ci' | 'wind' | 'hydro' | 'diesel' | 'hfo', number>>;
+const ALL_GEN = ['solar_utility', 'solar_distributed', 'solar_ci', 'wind', 'geothermal', 'hydro', 'other_renewable', 'diesel', 'hfo', 'other_fossil'];
+const st = (t: string, verified: boolean) => (verified ? 'verified' : t === 'solar_distributed' ? 'estimated' : t === 'solar_utility' || t === 'wind' || t === 'hydro' ? 'measured' : 'reported');
+/** Every technology is declared: a value, or "not applicable" because the synthetic system does not have it. */
+const rowsOf = (sys: string, y: string, metric: string, v: Tech, verified: boolean) =>
+  ALL_GEN.map((t) => { const x = v[t as keyof Tech]; return x == null ? `${sys},${y},${metric},${t},,reported,,not_applicable` : `${sys},${y},${metric},${t},${x},${st(t, verified)},`; });
+const genC = (sys: string, y: string, v: Tech, litres: number, battery = 0) => [...rowsOf(sys, y, 'generation_mwh', v, false), `${sys},${y},diesel_litres,diesel,${litres},reported,`,
+  ...(battery ? [`${sys},${y},generation_mwh,battery,${battery},measured,discharge (excluded from generation)`] : []), ...na(sys, y, 'imports_mwh', ['all']), ...na(sys, y, 'exports_mwh', ['all'])].join('\n');
+const capC = (sys: string, y: string, v: Tech, mw = 0, mwh = 0, verified = false) => [...rowsOf(sys, y, 'capacity_mw_ac', v, verified),
+  ...(mw ? [`${sys},${y},storage_mw,battery,${mw},${verified ? 'verified' : 'reported'},`, `${sys},${y},storage_mwh,battery,${mwh},${verified ? 'verified' : 'reported'},`] : [...na(sys, y, 'storage_mw', ['battery']), ...na(sys, y, 'storage_mwh', ['battery'])])].join('\n');
+const NDC_H = 'ndc_version,code,scope,description,conditionality,baseline_year,target_year,indicator,target_value,unit,responsible_agency,implementation_status,evidence_ref,baseline_value,target_direction';
+const NDC_V = 'Illustrative example (synthetic)';
+const PROJ_H = 'system_id,name,technology,segment,status,ac_mw,dc_mwp,storage_mw,storage_mwh,commissioned_year,data_status,responsible_org,planned_commissioning,milestones';
+
 export interface TransitionDatasetFixture {
   id: string; jurisdiction: string; agency: string; kind: DatasetKind; title: string; period: string; version: number;
   state: 'validated' | 'published' | 'superseded'; submittedBy: string; csv: string;
 }
+const countrySet = (code: string, name: string): ((kind: DatasetKind, period: string, what: string, csv: string, more?: { version?: number; state?: 'validated' | 'published' }) => TransitionDatasetFixture) => {
+  const k = code.toLowerCase();
+  return (kind, period, what, csv, more = {}) => ({ id: `tds_${k}_${{ generation: 'gen', capacity: 'cap', projects: 'proj', ndc: 'ndc', ev: 'ev', policy: 'policy' }[kind]}_${period}${more.version && more.version > 1 ? `_v${more.version}` : ''}`,
+    jurisdiction: code, agency: `tag_${k}_ministry`, kind, title: `${what} (synthetic)`.replace('{name}', name), period, version: more.version ?? 1, state: more.state ?? 'published', submittedBy: `usr_tr_${k}_data`, csv });
+};
+const BB = countrySet('BB', 'Barbados'), LC = countrySet('LC', 'Saint Lucia'), JM = countrySet('JM', 'Jamaica');
+/**
+ * The three countries differ on purpose, so that a comparison shows what is not known as clearly as what is:
+ *  - Barbados: every kind published; end-of-2025 capacity independently verified (synthetic verification).
+ *  - Saint Lucia: the vehicle registry was submitted and is NOT published, and there is no policy workspace.
+ *  - Jamaica: starts in 2024 and burns heavy fuel oil, for which Tropos holds no emission factor: CO₂ is unavailable.
+ */
+const COUNTRY_DATASETS: TransitionDatasetFixture[] = [
+  BB('generation', '2023', 'Electricity generation 2023', `${G}\n${genC('BB-MAIN', '2023', { diesel: 821000, solar_utility: 47000, solar_distributed: 66000, solar_ci: 19000 }, 187600000)}`),
+  BB('generation', '2024', 'Electricity generation 2024', `${G}\n${genC('BB-MAIN', '2024', { diesel: 797000, solar_utility: 58000, solar_distributed: 77000, solar_ci: 24000 }, 181300000, 2600)}`),
+  BB('generation', '2025', 'Electricity generation 2025', `${G}\n${genC('BB-MAIN', '2025', { diesel: 763000, solar_utility: 79000, solar_distributed: 91000, solar_ci: 30000 }, 172400000, 7400)}`),
+  // Submitted and awaiting review: must never be visible to viewers, other countries or regional views.
+  BB('generation', '2025', 'Electricity generation 2025, revised, awaiting review', `${G}\n${genC('BB-MAIN', '2025', { diesel: 700000, solar_utility: 140000, solar_distributed: 95000, solar_ci: 31000 }, 158000000, 7400)}`, { version: 2, state: 'validated' }),
+  BB('capacity', '2024', 'Installed capacity at end of 2024', `${G}\n${capC('BB-MAIN', '2024', { diesel: 236, solar_utility: 31, solar_distributed: 47, solar_ci: 14 }, 5, 20)}`),
+  BB('capacity', '2025', 'Installed capacity at end of 2025', `${G}\n${capC('BB-MAIN', '2025', { diesel: 236, solar_utility: 43, solar_distributed: 56, solar_ci: 18 }, 15, 60, true)}`),
+  BB('ev', '2024', 'Electric vehicles registered, end of 2024', `${G}\n,2024,ev_stock,ev_bev,1430,reported,\n,2024,ev_stock,ev_phev,310,reported,`),
+  BB('ev', '2025', 'Electric vehicles registered, end of 2025', `${G}\n,2025,ev_stock,ev_bev,2360,reported,\n,2025,ev_stock,ev_phev,490,reported,`),
+  BB('projects', '2025', 'Renewable energy project register 2025', `${PROJ_H}
+BB-MAIN,Synthetic solar farm A,solar_utility,utility_scale,operational,25,30,,,2023,reported,Independent power producer (synthetic),,
+BB-MAIN,Synthetic solar farm B,solar_utility,utility_scale,operational,18,22,,,2025,reported,Independent power producer (synthetic),,
+BB-MAIN,Distributed rooftop solar (aggregate),solar_distributed,residential_distributed,operational,56,63,,,2025,estimated,,,
+BB-MAIN,Synthetic grid battery,battery,utility_scale,operational,,,15,60,2025,reported,Utility (synthetic),,
+BB-MAIN,Synthetic solar farm C,solar_utility,utility_scale,under_construction,30,36,,,,reported,Independent power producer (synthetic),2026,Civil works@2026-03@completed;Commissioning@2026-12@scheduled
+BB-MAIN,Synthetic onshore wind (pipeline),wind,utility_scale,feasibility,30,,,,,projected,Ministry (synthetic),2029,Wind measurement@2027-06@scheduled`),
+  BB('ndc', '2025', "NDC tracker (illustrative example, not {name}'s NDC)", `${NDC_H}
+${NDC_V},E-1,electricity,Raise renewable electricity generation share,conditional,2015,2030,re_generation_share,60,%,Energy ministry (synthetic),in_progress,synthetic,3,increase
+${NDC_V},E-2,electricity,Raise renewable installed capacity share,unconditional,2015,2030,re_capacity_share,65,%,Energy ministry (synthetic),in_progress,synthetic,5,increase
+${NDC_V},T-1,transport,Electric vehicles in use,conditional,2020,2030,ev_stock,12000,vehicles,Transport authority (synthetic),in_progress,synthetic,350,increase
+${NDC_V},X-1,economy_wide,Economy-wide greenhouse gas reduction against baseline,conditional,2015,2030,,30,% below baseline,Climate ministry (synthetic),unknown,synthetic,,decrease`),
+  BB('policy', '2025', 'Energy policy workspace (illustrative example)', `record_type,ref,target_code,title,date,period,value,unit,status,responsible,evidence_ref,conditionality,policy_version,scenario,note
+milestone,M-E1-2027,E-1,Interim milestone for renewable generation share,,2027,35,%,declared,Energy ministry (synthetic),synthetic,conditional,,,illustrative
+action,A-01,E-1,Storage procurement round,,,,,in_progress,Energy ministry (synthetic),synthetic,,,,declared status
+action,A-02,T-1,Public fleet replacement programme,,,,,in_progress,Transport authority (synthetic),synthetic,,,,declared status`),
+
+  LC('generation', '2023', 'Electricity generation 2023', `${G}\n${genC('LC-MAIN', '2023', { diesel: 391000, solar_utility: 5100, solar_distributed: 3800, solar_ci: 2500 }, 90800000)}`),
+  LC('generation', '2024', 'Electricity generation 2024', `${G}\n${genC('LC-MAIN', '2024', { diesel: 389000, solar_utility: 5200, solar_distributed: 4900, solar_ci: 3400 }, 90100000)}`),
+  LC('generation', '2025', 'Electricity generation 2025', `${G}\n${genC('LC-MAIN', '2025', { diesel: 383000, solar_utility: 11800, solar_distributed: 6400, solar_ci: 4300 }, 88500000)}`),
+  LC('capacity', '2024', 'Installed capacity at end of 2024', `${G}\n${capC('LC-MAIN', '2024', { diesel: 87, solar_utility: 3, solar_distributed: 3.7, solar_ci: 2.2 })}`),
+  LC('capacity', '2025', 'Installed capacity at end of 2025', `${G}\n${capC('LC-MAIN', '2025', { diesel: 87, solar_utility: 13, solar_distributed: 4.9, solar_ci: 2.9 })}`),
+  LC('ev', '2025', 'Electric vehicles registered, end of 2025, awaiting review', `${G}\n,2025,ev_stock,ev_bev,431,reported,\n,2025,ev_stock,ev_phev,77,reported,`, { state: 'validated' }),
+  LC('projects', '2025', 'Renewable energy project register 2025', `${PROJ_H}
+LC-MAIN,Synthetic solar farm 1,solar_utility,utility_scale,operational,3,3.6,,,2018,reported,Utility (synthetic),,
+LC-MAIN,Synthetic solar farm 2,solar_utility,utility_scale,operational,10,12,,,2025,reported,Independent power producer (synthetic),,
+LC-MAIN,Synthetic solar and storage (pipeline),solar_utility,utility_scale,procurement,12,14.5,,,,projected,Independent power producer (synthetic),2027,Tender award@2026-10@delayed
+LC-MAIN,Synthetic geothermal study,geothermal,utility_scale,feasibility,20,,,,,projected,Ministry (synthetic),2032,Exploration drilling@2028-06@scheduled`),
+  LC('ndc', '2025', "NDC tracker (illustrative example, not {name}'s NDC)", `${NDC_H}
+${NDC_V},E-1,electricity,Raise renewable electricity generation share,conditional,2015,2030,re_generation_share,35,%,Energy ministry (synthetic),in_progress,synthetic,1,increase
+${NDC_V},E-2,electricity,Raise renewable installed capacity share,unconditional,2015,2030,re_capacity_share,40,%,Energy ministry (synthetic),in_progress,synthetic,1,increase
+${NDC_V},T-1,transport,Electric vehicles in use,conditional,2020,2030,ev_stock,4000,vehicles,Transport authority (synthetic),in_progress,synthetic,40,increase`),
+
+  JM('generation', '2024', 'Electricity generation 2024', `${G}\n${genC('JM-MAIN', '2024', { hfo: 2470000, diesel: 742000, wind: 231000, hydro: 148000, solar_utility: 126000, solar_distributed: 57000, solar_ci: 43000 }, 171900000)}`),
+  JM('generation', '2025', 'Electricity generation 2025', `${G}\n${genC('JM-MAIN', '2025', { hfo: 2390000, diesel: 718000, wind: 238000, hydro: 152000, solar_utility: 171000, solar_distributed: 74000, solar_ci: 54000 }, 166100000, 9100)}`),
+  JM('capacity', '2025', 'Installed capacity at end of 2025', `${G}\n${capC('JM-MAIN', '2025', { hfo: 510, diesel: 215, wind: 88, hydro: 25, solar_utility: 83, solar_distributed: 41, solar_ci: 28 }, 20, 20)}`),
+  JM('ev', '2025', 'Electric vehicles registered, end of 2025', `${G}\n,2025,ev_stock,ev_bev,1180,estimated,registry sample\n,2025,ev_stock,ev_phev,260,estimated,registry sample`),
+  JM('projects', '2025', 'Renewable energy project register 2025', `${PROJ_H}
+JM-MAIN,Synthetic wind farm 1,wind,utility_scale,operational,52,,,,2016,reported,Independent power producer (synthetic),,
+JM-MAIN,Synthetic wind farm 2,wind,utility_scale,operational,36,,,,2019,reported,Independent power producer (synthetic),,
+JM-MAIN,Synthetic run-of-river hydro (aggregate),hydro,utility_scale,operational,25,,,,1998,reported,Utility (synthetic),,
+JM-MAIN,Synthetic solar farm 1,solar_utility,utility_scale,operational,83,100,,,2025,reported,Independent power producer (synthetic),,
+JM-MAIN,Synthetic solar round (pipeline),solar_utility,utility_scale,approved,90,108,,,,projected,Independent power producer (synthetic),2028,Financial close@2027-02@scheduled;Commissioning@2028-09@scheduled
+JM-MAIN,Synthetic wind extension,wind,utility_scale,proposed,40,,,,,projected,Developer (synthetic),,`),
+  JM('ndc', '2025', "NDC tracker (illustrative example, not {name}'s NDC)", `${NDC_H}
+${NDC_V},E-1,electricity,Raise renewable electricity generation share,conditional,2015,2030,re_generation_share,45,%,Energy ministry (synthetic),in_progress,synthetic,8,increase
+${NDC_V},E-2,electricity,Raise renewable installed capacity share,unconditional,2015,2030,re_capacity_share,50,%,Energy ministry (synthetic),in_progress,synthetic,11,increase
+${NDC_V},X-1,economy_wide,Economy-wide greenhouse gas reduction against baseline,conditional,2015,2030,,25,% below baseline,Climate ministry (synthetic),unknown,synthetic,,decrease`),
+];
 /** Synthetic datasets. Published ones carry a full review history in the seed (contributor → reviewer → publisher). */
 export const TRANSITION_DATASETS: TransitionDatasetFixture[] = [
   // Deliberately INCOMPLETE (published): Petite Martinique did not report and Carriacou's distributed solar is not
@@ -113,6 +225,7 @@ contribution,C-02,E-2,Synthetic hybrid PV + BESS,,,1.2,MW,in_progress,Utility (s
   // Awaiting review: must never be visible to viewers, other countries or regional views.
   { id: 'tds_gd_gen_2025_v2', jurisdiction: 'GD', agency: 'tag_gd_utility', kind: 'generation', title: 'Electricity generation 2025, revised (synthetic, awaiting review)', period: '2025', version: 2, state: 'validated', submittedBy: 'usr_tr_contrib',
     csv: `${G}\n${gen('GD-MAIN', '2025', 199500, 6400, 8100, 3500, 47100000, 1800)}\n${gen('GD-CARRIACOU', '2025', 9300, 900, 420, 0, 2280000, 150)}\n${gen('GD-PM', '2025', 1250, 0, 90, 0, 316000)}` },
+  ...COUNTRY_DATASETS,
   { id: 'tds_xa_gen_2025', jurisdiction: 'XA', agency: 'tag_xa_ministry', kind: 'generation', title: 'Island A generation 2025 (fictional)', period: '2025', version: 1, state: 'published', submittedBy: 'usr_tr_xa',
     csv: `${G}\n${gen('XA-MAIN', '2025', 120000, 21000, 9000, 4000, 28500000)}` },
   { id: 'tds_xa_cap_2025', jurisdiction: 'XA', agency: 'tag_xa_ministry', kind: 'capacity', title: 'Island A capacity 2025 (fictional)', period: '2025', version: 1, state: 'published', submittedBy: 'usr_tr_xa',

@@ -1,11 +1,18 @@
-// C.9.6.1 (package E): country dashboard and monthly analytics, moved unchanged out of TransitionApp.tsx.
+// Country dashboard (redrawn with the design system in C.10.3C) and monthly analytics.
 import { useEffect, useRef, useState } from 'react';
+import { comparisonMeasure, comparisonValues, measureText } from '@tropos/shared';
+import { Badge, Card, DataTable, EmptyState, Field, MetricCard, MetricGrid, Select } from '@tropos/ui-web';
+import { Country, isoCodes } from './identity';
 import { MixChart, TrendChart } from './charts';
 import { fmt, SeriesChart } from './analytics';
-import { PERIOD_RE, periodChoices } from './state';
+import { PERIOD_RE, periodChoices, plainReason } from './state';
 import { n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
 
-export function Dashboard({ client, code }: { client: Client; code: string }) {
+const DATASET_NAME: Record<string, string> = { generation: 'Electricity generation', capacity: 'Installed capacity', projects: 'Project register', ndc: 'Climate targets (NDC)', ev: 'Electric vehicles', policy: 'Policies and milestones' };
+/** What each share is a share of. */
+const SHARE_OF: Record<string, string> = { re_generation_share: 'MWh generated', re_supply_share: 'MWh supplied', fossil_generation_share: 'MWh generated', re_capacity_share: 'MW AC installed' };
+
+export function Dashboard({ client, code, name }: { client: Client; code: string; name: string }) {
   // A link may name a period (#/dashboard/GD?period=2023); otherwise the latest published period.
   const linked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('period');
   const [period, setPeriod] = useState<string>(linked && PERIOD_RE.test(linked) ? linked : '');
@@ -17,73 +24,108 @@ export function Dashboard({ client, code }: { client: Client; code: string }) {
   const d = useLoad<any>(() => client.request('GET', `/v1/transition/jurisdictions/${code}/dashboard${period ? `?period=${period}` : ''}`), [code, period]);
   useEffect(() => { if (d.data?.periods) setChoices(periodChoices(d.data.periods)); }, [d.data]);
   // The selector stays usable while a period loads; figures for the previous selection are never shown meanwhile.
-  const selector = (
-    <label>Period<select value={period || d.data?.period || ''} onChange={(e) => setPeriod(e.target.value)} disabled={!choices.length}>
-      {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>);
-  if (d.error) return <div className="card"><div className="row" style={{ justifyContent: 'flex-end' }}>{selector}</div><Pending s={d} what="the dashboard" /></div>;
-  if (!d.data) return <div className="card"><div className="row" style={{ justifyContent: 'space-between' }}><p className="sub" role="status">Loading {code}{period ? ` · ${period}` : ''}…</p>{selector}</div></div>;
+  const selector = <div className="tt-period"><Field label="Period">{(f) => <Select id={f.id} value={period || d.data?.period || ''} onChange={(e) => setPeriod(e.target.value)} disabled={!choices.length}>
+    {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>}</Field></div>;
+  const head = <div><div className="tt-eyebrow">National energy dashboard · {period || d.data?.period || '—'}</div><h2 className="tt-title"><Country code={code} name={name} /> <span className="mono">{isoCodes(code)}</span></h2></div>;
+  if (!d.data) return <Card><div className="tt-between">{head}{selector}</div><Pending s={d} what={d.error ? 'the dashboard' : `${name}${period ? `, ${period}` : ''}`} /></Card>;
   const x = d.data;
+  const measures = comparisonValues(x.indicators, x.generationMix ?? []);
+  /** One indicator: the value, what it is based on, and how it was calculated one step away. */
   const tile = (k: string, label: string) => {
     const i = x.indicators.find((v: any) => v.indicator === k);
     if (!i) return null;
+    const digits = comparisonMeasure(k)?.decimals ?? (i.unit === '%' ? 1 : 0);
     return (
-      <div key={k} className="card tile">
-        <div className="l">{label}</div>
-        <div className="v">{i.value == null ? '—' : `${i.status === 'partial' ? '≥ ' : ''}${i.value.toLocaleString('en-GB')}${i.unit === '%' ? ' %' : ` ${i.unit}`}`}{i.secondary?.value != null ? <span className="sub"> / {i.secondary.value} {i.secondary.unit}</span> : null}</div>
-        <div className="row" style={{ gap: 6 }}><Status s={i.inputStatus} /><Coverage c={i.coverage?.level} /><MethodLink m={i.method} /></div>
-        <div className="sub" style={{ marginTop: 6 }}>{i.reason ? `${i.status === 'partial' ? 'Partial' : 'Unavailable'}: ${i.reason}` : i.denominator != null ? `${n(i.numerator)} of ${n(i.denominator)}` : i.notes[0] ?? ''}</div>
-        {i.uncertainty?.quantified ? <div className="sub">Range {i.uncertainty.lower}–{i.uncertainty.upper}{i.unit === '%' ? ' %' : ` ${i.unit}`} (stated uncertainty{i.uncertainty.confidence ? `, ${i.uncertainty.confidence} confidence` : ''})</div>
-          : i.value != null ? <div className="sub">Uncertainty not quantified</div> : null}
-        {i.approval ? <div className="sub">{i.approval.status === 'approved' ? `Approved here: ${i.approval.institution} (${i.approval.reference})${i.approval.synthetic ? ' — SYNTHETIC' : ''}` : 'Definition not approved in this jurisdiction'}</div> : null}
-        {i.factor ? <div className="sub">Factor {i.factor.id} ({i.factor.status})</div> : null}
-      </div>
+      <MetricCard key={k} label={label} unit={i.unit} value={i.value == null ? null : `${i.status === 'partial' ? '≥ ' : ''}${fmt(i.value, digits)}`} note={<>
+        <div className="tt-tags"><Status s={i.inputStatus} />{i.value == null && i.coverage?.level === 'complete' ? null : <Coverage c={i.coverage?.level} />}</div>
+        <div>{i.reason ? `${i.status === 'partial' ? 'Partial' : 'Unavailable'}: ${plainReason(i.reason)}` : i.denominator != null ? `${n(i.numerator)} of ${n(i.denominator)} ${SHARE_OF[k] ?? ''}` : i.secondary?.value != null ? `Stores ${fmt(i.secondary.value, 1)} ${i.secondary.unit}` : k === 'electricity_supplied' ? comparisonMeasure(k)!.definition : i.notes[0] ?? ''}</div>
+        <details><summary>How this is calculated</summary><div><MethodLink m={i.method} /></div>
+          {i.uncertainty?.quantified ? <div>Range {i.uncertainty.lower}–{i.uncertainty.upper}{i.unit === '%' ? ' %' : ` ${i.unit}`} (stated uncertainty{i.uncertainty.confidence ? `, ${i.uncertainty.confidence} confidence` : ''})</div> : i.value != null ? <div>Uncertainty not quantified</div> : null}
+          {i.approval ? <div>{i.approval.status === 'approved' ? `Approved here: ${i.approval.institution} (${i.approval.reference})${i.approval.synthetic ? ' — SYNTHETIC' : ''}` : 'Definition not approved in this jurisdiction'}</div> : null}
+          {i.factor ? <div>Emission factor {i.factor.id} ({i.factor.status})</div> : null}</details></>} />
     );
   };
+  const derived = (k: string) => { const m = comparisonMeasure(k)!, v = measures[k]!; return (
+    <MetricCard key={k} label={m.name} unit={m.unit} value={v.value == null ? null : measureText(m, v.value)} note={<><div className="tt-tags"><Status s={v.inputStatus} /></div><div>{v.value == null ? `Unavailable: ${plainReason(v.reason ?? 'not reported')}` : m.definition}</div>
+      <details><summary>How this is calculated</summary><div className="mono">{v.method}</div></details></>} />); };
   // C.9.6.3 (E3): an executive reading order. A one-sentence summary built only from published indicator values (never
-  // inferred), three headline indicators, the rest secondary; raw dataset identifiers move to an expandable section.
+  // inferred), the headline indicators, the rest secondary; raw dataset identifiers move to an expandable section.
   const ind = (k: string) => x.indicators.find((v: any) => v.indicator === k && v.value != null);
   const pct = (k: string) => { const i = ind(k); return i ? `${i.status === 'partial' ? 'at least ' : ''}${i.value.toLocaleString('en-GB')} %` : null; };
   const re = pct('re_generation_share'); const sup = ind('electricity_supplied'); const co2 = ind('power_sector_co2');
   const summary = x.period ? [
     re ? `Renewables generated ${re} of electricity` : 'The renewable generation share is not available for this period',
-    sup ? `${sup.value.toLocaleString('en-GB')} ${sup.unit} was supplied` : null,
-    co2 ? `power-sector CO₂ is estimated at ${co2.value.toLocaleString('en-GB')} ${co2.unit}` : null,
+    sup ? `${fmt(sup.value)} ${sup.unit} was supplied` : null,
+    co2 ? `power-sector CO₂ is estimated at ${fmt(co2.value)} ${co2.unit}` : 'power-sector CO₂ is not available',
   ].filter(Boolean).join('; ') + '.' : null;
-  const published = (x.reportingStatus ?? []).filter((r: any) => r.latestPublishedPeriod).length;
-  const synthetic = (x.reportingStatus ?? []).some((r: any) => r.synthetic);
+  const status = (x.reportingStatus ?? []) as { kind: string; latestPublishedPeriod: string | null; version: number | null; synthetic: boolean | null }[];
+  const published = status.filter((r) => r.latestPublishedPeriod).length;
+  const synthetic = status.some((r) => r.synthetic);
   const qs = x.period ? `?period=${encodeURIComponent(x.period)}` : '';
   return (
     <>
-      <section className="card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <div><h2>National energy dashboard · {x.period ?? 'no published period'}{x.granularity === 'monthly' ? ' (month)' : ''}</h2><div className="sub">Systems: {x.systems.map((s: any) => s.name).join(', ')}. Published data only.</div></div>
-          {selector}
-        </div>
-        {summary ? <p style={{ fontSize: 16, margin: '10px 0 6px' }}>{summary}{synthetic ? <> <span className="pill warn">SYNTHETIC</span></> : null}</p> : null}
-        <div className="sub">Reporting coverage: {published} of {(x.reportingStatus ?? []).length} datasets published{x.dataBasis?.label ? ` · ${x.dataBasis.label}` : ''}.
-          {' '}<a href={`#/analytics/${code}${qs}`}>Monthly analytics</a> · <a href={`#/quality/${code}`}>Data quality</a> · <a href={`#/methodology/${code}`}>Methodology</a></div>
+      <Card>
+        <div className="tt-between">{head}{selector}</div>
+        {summary ? <p className="tt-lead">{summary}{synthetic ? <> <Badge tone="warn">SYNTHETIC</Badge></> : null}</p> : <p className="tt-lead">Nothing is published yet.</p>}
+        <div className="sub">Reporting coverage: {published} of {status.length} datasets published. Systems: {x.systems.map((s: any) => s.name).join(', ')}.</div>
         <Basis b={x.dataBasis} />
-        {x.periodNotes?.length ? <ul className="sub">{x.periodNotes.map((t: string) => <li key={t}>{t}</li>)}</ul> : null}
-      </section>
-      <div className="grid" role="group" aria-label="Headline indicators" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,280px),1fr))' }}>
-        {tile('re_generation_share', 'Renewable generation share')}{tile('electricity_supplied', 'Electricity supplied')}{tile('power_sector_co2', 'Power-sector CO₂ (estimate)')}
-      </div>
-      {x.period ? <MixChart mix={x.generationMix} period={x.period} /> : null}
-      <TrendChart trend={x.trend} />
-      <h2 style={{ margin: '18px 0 8px', fontSize: 15 }}>More indicators</h2>
-      <div className="grid" role="group" aria-label="Other indicators">
-        {tile('re_supply_share', 'Renewable share of supply')}{tile('re_capacity_share', 'Renewable capacity share')}{tile('fossil_generation_share', 'Fossil-fuel share of generation')}
-        {tile('storage_capacity', 'Battery storage')}{tile('diesel_generation_co2', 'CO₂ from diesel generation (estimate)')}{tile('ev_stock', 'Electric vehicles')}
-      </div>
-      <section className="card"><h2>Reporting status</h2>
-        <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Dataset</th><th>Latest published period</th><th>Version</th><th>Data</th></tr></thead>
-          <tbody>{x.reportingStatus.map((r: any) => <tr key={r.kind}><td>{r.kind}</td><td>{r.latestPublishedPeriod ?? '—'}</td><td>{r.version ?? '—'}</td><td>{r.synthetic == null ? '—' : r.synthetic ? <span className="pill warn">SYNTHETIC</span> : 'submitted'}</td></tr>)}</tbody></table></div>
+        {x.periodNotes?.length ? <div className="sub">{x.periodNotes.map((t: string) => <div key={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</div>)}</div> : null}
+        <div className="tt-links"><a href={`#/regional${x.granularity === 'annual' ? `?p=${x.period}` : ''}`}>Compare countries</a><a href={`#/analytics/${code}${qs}`}>Monthly analytics</a><a href={`#/quality/${code}`}>Data quality</a><a href={`#/methodology/${code}`}>Methodology</a></div>
+      </Card>
+      <MetricGrid label="Headline indicators">
+        {tile('re_generation_share', 'Renewable generation share')}{tile('re_capacity_share', 'Renewable capacity share')}{tile('electricity_supplied', 'Electricity supplied')}{tile('power_sector_co2', 'Power-sector CO₂ (estimate)')}
+      </MetricGrid>
+      <div className="tt-split">{x.period ? <MixChart mix={x.generationMix} period={x.period} /> : null}<TrendChart trend={x.trend} /></div>
+      <h2 className="tt-section">Efficiency, emissions and other indicators</h2>
+      <MetricGrid label="Other indicators">
+        {derived('emissions_intensity')}{derived('diesel_fuel_rate')}{tile('diesel_generation_co2', 'CO₂ from diesel generation (estimate)')}{tile('re_supply_share', 'Renewable share of supply')}
+        {tile('fossil_generation_share', 'Fossil-fuel share of generation')}{tile('storage_capacity', 'Battery storage')}{tile('ev_stock', 'Electric vehicles')}
+      </MetricGrid>
+      <div className="tt-split"><Targets client={client} code={code} /><Projects client={client} code={code} /></div>
+      <Card title="Reporting status" subtitle="The latest published release of each kind of data.">
+        <DataTable rows={status} rowKey={(r) => r.kind} caption={`Published data of ${name}`} columns={[
+          { id: 'k', header: 'Data', cell: (r) => DATASET_NAME[r.kind] ?? r.kind }, { id: 'p', header: 'Latest published period', cell: (r) => r.latestPublishedPeriod ?? <span className="sub">Nothing published</span> },
+          { id: 'v', header: 'Version', cell: (r) => r.version ?? '—' }, { id: 's', header: 'Source', cell: (r) => (r.synthetic == null ? '—' : r.synthetic ? <Badge tone="warn">SYNTHETIC</Badge> : 'submitted') }]} />
         {x.datasetsUsed?.length ? (
-          <details style={{ marginTop: 10 }}><summary>Sources and identifiers used for {x.period}</summary>
-            <div className="sub" style={{ marginTop: 6 }}>Datasets used: {x.datasetsUsed.map((u: any) => `${u.kind} ${u.period} v${u.version}`).join(' · ')} · method register {x.dataBasis?.methodRegister}</div>
+          <details className="tt-more"><summary>Sources and identifiers used for {x.period}</summary>
+            <div className="sub">Datasets used: {x.datasetsUsed.map((u: any) => `${u.kind} ${u.period} v${u.version}`).join(' · ')} · method register {x.dataBasis?.methodRegister}</div>
           </details>) : null}
-      </section>
+      </Card>
     </>
+  );
+}
+
+/** Declared targets with the indicator that measures them. Tropos calculates the distance; it never declares a target met. */
+function Targets({ client, code }: { client: Client; code: string }) {
+  const d = useLoad<any>(() => client.request('GET', `/v1/transition/jurisdictions/${code}/ndc`), [code]);
+  const measured = ((d.data?.targets ?? []) as any[]).filter((t) => t.progress?.assessed && t.target);
+  const other = ((d.data?.targets ?? []) as any[]).length - measured.length;
+  return (
+    <Card title="Progress towards declared targets" subtitle={d.data?.targets?.[0]?.ndcVersion ?? 'Targets as declared by the country'} actions={<a href={`#/ndc/${code}`}>NDC tracker</a>}>
+      {!d.data ? <Pending s={d} what="the targets" /> : measured.length === 0 ? <EmptyState title="No target can be measured yet">{other ? `${other} declared target${other === 1 ? '' : 's'} without a comparable indicator.` : 'No targets are published.'}</EmptyState> : (
+        <>
+          <ul className="tt-targets">{measured.map((t) => { const p = t.progress; const share = p.progressPct; return (
+            <li key={t.code}><div className="tt-between"><b>{t.description}</b><span className="mono">{t.target.value.toLocaleString('en-GB')} {t.target.unit} by {t.targetYear}</span></div>
+              {share != null ? <div className="tt-progress" role="img" aria-label={`${share} % of the way from the baseline to the target`}><span style={{ width: `${Math.max(0, Math.min(100, share))}%` }} /></div> : null}
+              <div className="sub">{n(p.value)} {p.unit} in {p.period}{t.baselineValue != null ? `, from ${n(t.baselineValue)} ${t.target.unit} in ${t.baselineYear}` : ''}{share != null ? `: ${n(share)} % of the way` : ''}. {t.conditionality === 'conditional' ? 'Conditional on support. ' : ''}Declared status: {String(t.implementationStatus).replace(/_/g, ' ')}.</div></li>); })}</ul>
+          <p className="tt-foot">Calculated from published data. Tropos never declares a target met.{other ? ` ${other} other target${other === 1 ? ' needs' : 's need'} data that is not tracked here.` : ''}</p>
+        </>)}
+    </Card>
+  );
+}
+
+function Projects({ client, code }: { client: Client; code: string }) {
+  const d = useLoad<any>(() => client.request('GET', `/v1/transition/jurisdictions/${code}/register`), [code]);
+  const t = d.data?.totals; const count = (g: string) => ((d.data?.projects ?? []) as any[]).filter((p) => p.stageGroup === g).length;
+  const mw = (v: number | null | undefined) => (v == null ? null : fmt(v, 1));
+  return (
+    <Card title="Renewable energy projects" subtitle="Installed and planned capacity are never added together." actions={<a href={`#/register/${code}`}>Project register</a>}>
+      {!d.data ? <Pending s={d} what="the project register" /> : !d.data.projects?.length ? <EmptyState title="No projects are published" /> : (
+        <MetricGrid label="Projects">
+          <MetricCard label="In operation" value={mw(t.commissioned.acMw)} unit="MW AC" note={`${count('installed')} registered project${count('installed') === 1 ? '' : 's'}${t.commissioned.storageMw != null ? `, with ${fmt(t.commissioned.storageMw, 1)} MW of battery storage` : ''}. Rooftop systems may not be registered.`} />
+          <MetricCard label="Planned or being built" value={mw(t.pipeline.acMw)} unit="MW AC" note={`${count('pipeline')} project${count('pipeline') === 1 ? '' : 's'}. Not capacity until it operates.`} />
+        </MetricGrid>)}
+    </Card>
   );
 }
 
