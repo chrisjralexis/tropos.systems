@@ -62,16 +62,19 @@ const tokensOf = (s: string) => Math.ceil(s.length / 4);
  *  paid/external provider never relies on it; without the provider's own count the request is refused (fail closed). */
 export const reserveTokensOf = (s: string) => Math.ceil(s.length / 2) + 16;
 
-/** The in-process mock: deterministic, free, no network. It chooses the first values, one possible cause and one check, so
- *  the full gateway path can be exercised without an external model. It does not understand the question. */
+/** The in-process mock: deterministic, free, no network. It exercises the full gateway path without an external
+ *  model. It does not understand a question: it looks for two words of the suggested questions (docs/85) and otherwise
+ *  returns the first values, one possible cause and one check. */
 export function createMockProvider(): AiProvider {
   return {
     name: 'mock', model: 'tropos-mock-1', external: false,
     async complete(r) {
-      let offered: Pick<Statement, 'id' | 'kind'>[] = [];
+      let offered: Pick<Statement, 'id' | 'kind' | 'text'>[] = [];
       try { offered = JSON.parse(r.prompt.slice(r.prompt.indexOf(EVIDENCE_START) + EVIDENCE_START.length, r.prompt.lastIndexOf(EVIDENCE_END))) as typeof offered; } catch { /* nothing offered */ }
       const first = (kind: Statement['kind'], n: number) => offered.filter((s) => s.kind === kind).slice(0, n).map((s) => s.id);
-      const statements = [...first('observation', 6), ...first('hypothesis', 1), ...first('check', 1)];
+      const question = r.prompt.slice(0, r.prompt.indexOf(EVIDENCE_START)), missing = offered.filter((s) => s.text.startsWith('There is no value')).slice(0, 8).map((s) => s.id);
+      const statements = /site visit/i.test(question) ? [...first('check', 4), ...first('hypothesis', 2)] : /no data/i.test(question) && missing.length ? missing
+        : [...first('observation', 6), ...first('hypothesis', 1), ...first('check', 1)];
       const text = JSON.stringify({ answered: statements.length > 0, statements });
       return { text, inputTokens: tokensOf(r.system + r.prompt), outputTokens: Math.min(tokensOf(text), r.maxOutputTokens) };
     },

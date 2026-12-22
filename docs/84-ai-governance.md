@@ -6,6 +6,7 @@ Applies to every AI feature in Tropos. Owner: REAP (AI governance lead, to be na
 
 1. **Advisory only.** AI explains results Tropos has calculated. It does not decide, approve, publish or act.
 2. **Evidence first.** Every statement cites evidence it was given. Inferences are labelled as hypotheses. Unknown values stay unknown.
+   Since C.10 a model writes no text that a user reads: it chooses among statements Tropos wrote ([ADR-0011](adr/0011-ai-chooses-tropos-writes.md)).
 3. **Off unless approved.** Each feature, provider, data class and budget is approved separately and recorded.
 4. **No silent cost.** Hard budgets, alerts and an emergency switch apply before any paid provider exists.
 
@@ -52,7 +53,8 @@ External AI remains **off by default**, and no paid AI service is connected.
 ## 4. Lifecycle of an AI feature
 
 1. Proposal: purpose, users, evidence, output schema, prohibited-use check.
-2. Evaluation on synthetic data, covering accuracy, citation validity, hypothesis labelling and refusal behaviour.
+2. Evaluation on synthetic data, covering accuracy, citation validity, hypothesis labelling and refusal behaviour. One critical
+   failure blocks acceptance. Simulated replies and a real model are evaluated and reported separately ([evaluation](105-intelligence-evaluation.md)).
 3. Approval by the AI governance lead and the product owner, with a budget.
 4. Pilot with consenting organisations, with human review of outputs.
 5. Monitoring: usage, invalid-output rate, user reports, and a cost review each month.

@@ -35,11 +35,11 @@ const REASON: Record<string, string> = {
   provider_error: 'The AI service refused the request.', timeout: 'The AI request did not complete; whether it was processed is unknown and is being reconciled.', invalid_output: 'The AI answer did not meet Tropos\'s checks, so it is not shown.',
   access_revoked: 'Your access to this site changed while the question was being answered.', evidence_inconsistent: 'The calculated indicators contradict each other, so they were not sent for an explanation. Tell your administrator.',
 };
-const KIND: Record<Finding['kind'], [string, string, string]> = { observation: ['#E6F4F0', '#0A6E55', 'OBSERVATION'], hypothesis: ['#FDF6E7', '#7A4E06', 'HYPOTHESIS · CHECK ON SITE'], check: ['#EEF1FE', '#2B54D8', 'TO CHECK'] };
+const KIND: Record<Finding['kind'], [string, string, string]> = { observation: ['#E6F4F0', '#0A6E55', 'OBSERVATION'], hypothesis: ['#FDF6E7', '#7A4E06', 'HYPOTHESIS'], check: ['#EEF1FE', '#2B54D8', 'TO CHECK'] };
 /** An estimate stays an estimate when its inputs were simulated, so both are said. */
 const basisOf = (e: Evidence) => (e.value == null ? 'No data' : [e.estimate ? 'Estimated' : '', e.quality === 'estimated' && e.estimate ? '' : e.quality].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()));
 const SUGGESTED = COPILOT_QUESTIONS; // shared with the server (C.9.1: only these may go to an external provider)
-const fmt = (e: Evidence) => (e.value == null ? '—' : `${typeof e.value === 'number' ? e.value.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : e.value}${e.unit ? ` ${e.unit}` : ''}`);
+const fmt = (e: Evidence) => (e.value == null ? '—' : `${typeof e.value === 'number' ? e.value.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : e.value}${e.unit && e.unit !== 'count' ? ` ${e.unit}` : ''}`);
 
 export function CopilotCard({ client, siteId }: { client: Client; siteId: string }) {
   const [question, setQuestion] = useState('');

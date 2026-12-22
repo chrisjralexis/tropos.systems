@@ -22,10 +22,11 @@ sequenceDiagram
   F->>F: authorise caller, gather evidence with existing read paths
   F->>G: ask(feature, tenant, dataClass, question, evidence)
   G->>G: policy: AI_PROVIDER, feature registered, external provider vs data class
+  G->>G: write every statement Tropos would make about this evidence
   G->>DB: BEGIN; emergency switch; lock budgets FOR UPDATE; price; rate; reserve worst case; alerts; COMMIT
-  G->>P: complete(system, redacted prompt, output cap) with timeout
-  P-->>G: text, token counts
-  G->>G: parse JSON, schema check, evidence refs must be given refs
+  G->>P: complete(system, redacted question + list of statements, output cap) with timeout
+  P-->>G: ids of the chosen statements, token counts
+  G->>G: parse JSON, schema check, every id must have been offered; Tropos's own text is the answer
   G->>DB: settle actual cost (or release / unknown) + audit (metadata only)
   G-->>F: ok + answer, or unavailable/failed + reason
 ```
@@ -55,14 +56,15 @@ Model choice is a deployment setting recorded on every usage row (`provider`, `m
 | Concurrency-safe reservation | Budget rows locked FOR UPDATE; worst-case reserve from the provider's token count or a conservative estimate (AI-02); duplicate keys ⇒ `duplicate` (AI-05) | "concurrent requests cannot overspend" (PostgreSQL and PGlite); `c9-ai-gateway` |
 | Hard limits and alerts | Refuse if used + reserve > limit; 50/80/100 % alerts once per month | "budget exhaustion is a hard limit" |
 | Ambiguous outcomes | Timeout or lost connection → `unknown` (still counted, never retried); definite error → released; abandoned reservations swept to `unknown` every 10 minutes and resolved by an administrator (AI-05) | "mock failures"; `c9-ai-gateway`, `c9-ai-anthropic` |
-| Output validation | JSON + schema + cited refs ⊆ given refs | "mock failures" (invalid JSON, invented refs) |
-| Redaction | Addresses, phone numbers, links and long tokens removed before dispatch | "inputs are redacted" |
+| Output validation (C.10) | The model returns only ids of statements Tropos wrote (`ai-statements.ts`, [ADR-0011](adr/0011-ai-chooses-tropos-writes.md)). Any text, extra field or unknown id refuses the answer | `c10-intelligence-eval`; "mock failures" |
+| Redaction | Addresses, phone numbers, links and long tokens removed before dispatch; dates kept, and evidence-block markers removed (C.10) | "inputs are redacted"; `c10-intelligence-eval` |
+| Consistent evidence (C.10) | Two different values for one indicator, or a value that is not a number: nothing is sent (`evidence_inconsistent`) | `c10-intelligence-eval` |
 | Data class | External provider + customer data → refused before reservation | "an external provider is refused customer data" |
 | Emergency shutoff | `ai_controls`; audited and alerted; a missing row fails closed | "the emergency switch" |
 | Rate limit, idempotency, cache | Per organisation per minute; idempotency key; 10-minute in-process cache (no storage) | "rate limits per organisation…" |
 | Metering without content | `ai_usage` and audit hold metadata only; provider errors stored as a short code (AI-04); actual usage settled uncapped with overrun alerts (AI-03) | "metadata only" assertions; `c9-ai-gateway` |
 | Rate limit before token counting (C.9.2, AI-C92-02) | The per-organisation limit is checked in the preflight, before `countTokens` (itself a provider call), and again under the budget locks | `c91-ai-assurance` "over its rate limit is refused before token counting" |
-| Evidence must support figures (C.9.2, AI-C92-01) | `unsupportedFigures`: every number in an observation must equal a value of the evidence it cites, at the precision written (fraction ⇄ percent allowed). Otherwise `invalid_output`; the cost is still recorded | `c91-ai-assurance` output evidence validation; `c8-intelligence` invented-figure provider |
+| Evidence must support figures (C.9.2, AI-C92-01) | `unsupportedFigures`: every number must equal a value of the evidence it cites, with its sign, unit or currency, at the precision written (fraction ⇄ percent allowed). Since C.10 it is a second check on Tropos's own statements. Otherwise `invalid_output`; the cost is still recorded | `c91-ai-assurance` output evidence validation; `c8-intelligence` invented-figure provider |
 | In-flight revocation (C.9.2, AI-C92-03) | After the provider answers, the emergency switch and entitlement are re-checked. If either was withdrawn, the cost is settled (`outcome = withheld`), the answer is not returned and not cached | `c91-ai-assurance` "access withdrawn while a request is in flight" |
 
 Platform console: **Operations → Health → Tropos Intelligence**. It shows:

@@ -20,6 +20,12 @@ test('Energy Copilot with AI off: evidence shown, no answer, reason given, acces
   await expect(card.getByRole('cell', { name: 'Generation', exact: true })).toBeVisible();
   await expect(card.getByText(/not zero/)).toBeVisible();
   await expect(card).not.toContainText('currency');
+  // C.10: what Tropos itself says about the figures does not depend on AI: simulated data, unconfirmed tariffs, each
+  // indicator's own basis, and how current the readings are.
+  await expect(card.getByRole('heading', { name: 'Before you rely on these figures' })).toBeVisible();
+  await expect(card.getByText('These figures come from simulated readings, not from equipment.')).toBeVisible();
+  await expect(card.getByRole('row', { name: /^Expected generation Estimated / })).toBeVisible();
+  await expect(card.getByText(/Latest reading: \d{1,2} \w+ \d{4}/)).toBeVisible();
   // The rest of the Energy site page keeps working alongside it.
   await expect(page.getByText(/Daily generation and consumption|Hourly generation and consumption/)).toBeVisible();
   const axe = await new AxeBuilder({ page }).include('section[aria-labelledby="copilot-h"]').withTags(['wcag2a', 'wcag2aa']).analyze();
