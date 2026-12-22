@@ -410,8 +410,8 @@
     </ul>
   </details>
   <details class="group" id="history"><summary>What changed, by release <small>newest first</small></summary>
-  <details class="note" id="new-in-c9i" open><summary><b>Since release candidate 1.0.0-rc.1</b>: Field Mobile, the Edge laboratory, guided journeys</summary>
-    <p><b>Status:</b> development after the release candidate; not part of <code>v1.0.0-rc.1</code> and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
+  <details class="note" id="new-in-c9i" open><summary><b>Release candidate 1.0.0-rc.2</b>: Field Mobile, the Edge laboratory, guided journeys</summary>
+    <p><b>Status:</b> for private staging only, once REAP approves its tag. Field and Edge are alpha. Not published and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
     <ol>
       <li><b>Field Mobile</b> runs with the demonstration (<a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a>, <a data-app="field" data-as="field.supervisor@example.invalid" data-field-as="field.supervisor@example.invalid" href="#">supervisor</a>).</li>
       <li><b>Edge laboratory</b>: the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent start with <code>npm run demo</code>. Rehearse an outage with <code>npm run demo:edge -- offline</code> and <code>npm run demo:edge -- online</code>.</li>
@@ -420,7 +420,7 @@
     </ol>
   </details>
   <details class="note" id="new-in-c9r"><summary><b>Release candidate 1.0.0-rc.1 (C.9R)</b>: owner acceptance, guided Energy pilot walk-through, what changed</summary>
-    <p><b>Status:</b> release candidate for owner acceptance, tagged <code>v1.0.0-rc.1</code>. Not published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
+    <p><b>Status:</b> the earlier release candidate, tagged <code>v1.0.0-rc.1</code>. Not published or deployed; synthetic data only; no live integrations, payments, AI or equipment control. The build this page is serving is shown <a href="#build-info">at the top of this page</a> and at <a data-app="api" data-path="/v1/meta" href="#">/v1/meta</a> (<code>build</code>).</p>
     <ol>
       <li><b>Guided Energy pilot walk-through.</b> <a data-app="energy" data-as="energy.manager@example.invalid" href="#">Energy manager → Portfolio</a> → a facility → <i>Data &amp; integrations</i> (CSV import: <i>Check file</i> first) → <i>Equipment</i> (one record per unit) → <a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/maintenance" href="#">Maintenance</a> (recurrence is per physical unit; each figure states its period) → <i>Reports</i> → prepare a monthly report.</li>
       <li><b>Controlled reporting.</b> Submit as the energy manager; <a data-app="energy" data-as="engineering.reviewer@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">engineering reviewer</a> opens the preview, approves and issues; <a data-app="energy" data-as="facilities@example.invalid" data-hash="#/site/esite_harbour_cold/reports" href="#">customer</a> opens the document, then accepts or disputes. Acceptance is an explicit decision recorded against the exact document; it does not show the document was read in full and is not an engineering approval.</li>

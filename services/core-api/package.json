@@ -1,6 +1,6 @@
 {
   "name": "@tropos/core-api",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "license": "UNLICENSED",
   "private": true,
   "description": "Tropos Core \u2014 modular-monolith API shared by Driver, Operations and Energy.",

@@ -1,9 +1,9 @@
 {
   "$comment": "C.9V VG-06: authoritative ecosystem-to-component compatibility manifest (docs/97-versioning-and-release-policy.md). Committed values only; build identity (commit, tree hash, timestamp, image digests, CI run) is produced at build time by scripts/release-record.mjs, never committed (no self-referential SHA). scripts/check-versions.mjs keeps this file consistent with package.json files, the lockfile, migrations, the OpenAPI contract and the CHANGELOG.",
   "schema": 1,
-  "ecosystem": { "version": "1.0.0-rc.1", "channel": "release-candidate" },
+  "ecosystem": { "version": "1.0.0-rc.2", "channel": "release-candidate" },
   "components": {
-    "core-api":      { "path": "services/core-api",      "version": "1.0.0-rc.1", "status": "release-candidate", "api": "v1" },
+    "core-api":      { "path": "services/core-api",      "version": "1.0.0-rc.2", "status": "release-candidate", "api": "v1" },
     "energy":        { "path": "apps/energy",            "version": "0.1.0", "status": "release-candidate", "api": "v1" },
     "operations":    { "path": "apps/operations",        "version": "0.1.0", "status": "release-candidate", "api": "v1" },
     "transition":    { "path": "apps/transition",        "version": "0.1.0", "status": "release-candidate", "api": "v1", "note": "opt-in capability; off in default staging" },
@@ -22,14 +22,14 @@
   "database": {
     "head": "0083_edge_gateway_signals.sql",
     "migrations": 74,
-    "minimumCompatibleSchema": "0067_report_customer_notices.sql",
+    "minimumCompatibleSchema": "0080_edge_gateways.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
   "api": {
     "major": "v1",
-    "contractVersion": "1.0.0-rc.1",
+    "contractVersion": "1.0.0-rc.2",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "14a4ea2f3447ceee49f580917da6a5850c885f0c94a8b5833712294170c84dbd",
+    "openapiSha256": "d736cea1fe5ede76833e6aeef44bc3e84ee3ad44d796d1b12611d974fd5c1b6d",
     "supportedMajors": ["v1"]
   },
   "protocols": {

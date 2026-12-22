@@ -19,7 +19,7 @@ approval for that exact action. The detailed approval package with commands is
 
 A commit is releasable only when all of the following hold:
 1. Every job in `release/required-checks.json` succeeded in the newest run, latest attempt, of `.github/workflows/ci.yml`
-   **for that exact commit**. There are seven jobs, including the malware scanner rehearsal. `scripts/release-checks.mjs`
+   **for that exact commit**. There are eight jobs, including the malware scanner rehearsal. `scripts/release-checks.mjs`
    enforces this.
 2. `scripts/check-versions.mjs --tag v<version>` passes: tag equals version, manifest and changelog are current.
 3. The required-check inventory is not weaker than on protected `main`. The publication gate also enforces the union of
@@ -79,6 +79,15 @@ list.
 13. **OWNER — close superseded PRs #1–#25** only after their inclusion is verified (docs/qa/c9v-branch-inventory.md)
     and approval is given. Branches are kept.
 
+### Later release candidates (from rc.2)
+
+1. One small pull request sets the version, the contract version, the manifest, the CHANGELOG heading and
+   `release/notes/v<version>.md`. The eight checks pass on it, and it is merged like any other.
+2. The eight checks pass on the resulting `main` commit.
+3. **OWNER — approve the annotated tag**, naming that commit.
+4. Create the tag. It is immutable from then on.
+5. **OWNER — approve publishing an image** (OA-24) and, separately, a deployment.
+
 ## 4. Branching model after consolidation (trunk-based)
 
 **`main`** is the integrated baseline:
@@ -117,10 +126,9 @@ development branch is created. Concretely, the 329-commit unmerged pattern is no
 **Environments:** development → private staging → pilot → production. One immutable digest is promoted through them.
 The illustrative sequence is:
 - `v1.0.0-rc.1`;
-- `v1.0.0-rc.2` (acceptance corrections; whether it also carries the work since rc.1 is OA-C102-01);
+- `v1.0.0-rc.2` (corrections and the work since rc.1, with Field and Edge as alpha; decided 22 Dec 2026, OA-C102-01);
 - `v1.0.0` (after owner and operational acceptance);
 - `v1.0.1`;
-- `v1.1.0-alpha.1` (Field and Edge foundations, if compatible);
 - `v1.1.0`.
 
 ## 7. Deployment record (every environment, every deployment)
@@ -139,7 +147,7 @@ Production rollback follows docs/97 §11: database compatibility first, and oper
 
 ## 8. CI
 
-- The seven required jobs stay as they are.
+- The eight required jobs stay as they are.
 - Field and Edge unit and API tests join the existing jobs.
 - A dedicated Field-sync or Edge-integration job is added only when needed, and then joins the inventory.
 - Path filters may skip a job's expensive steps, but never the required job itself, and never the shared security,

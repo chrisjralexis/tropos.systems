@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Tropos Core API
-  version: 1.0.0-rc.1
+  version: 1.0.0-rc.2
   description: |
     Shared API for Tropos Driver, Operations and Energy. Development sandbox:
     synthetic data, simulated chargers/payments/telematics. All money is integer

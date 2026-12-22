@@ -5,12 +5,13 @@ import { readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkVersions, checkTag, checkDriverBump, channelOf, readInputs, SEMVER } from '../check-versions.mjs';
+import { checkVersions, checkTag, checkDriverBump, channelOf, oldestCompatible, readInputs, SEMVER } from '../check-versions.mjs';
 import { checkGovernance, requiredUnion, FLOOR } from '../check-release-governance.mjs';
 import { floorMissing } from '../release-checks.mjs';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const real = readInputs();
+const eco = real.manifest.ecosystem.version; // the candidate in the working tree, so that a new version needs no change here
 const with_ = (fn) => { const i = clone({ ...real, openapi: undefined, changelog: undefined }); i.openapi = real.openapi; i.changelog = real.changelog; fn(i); return checkVersions(i).join('\n'); };
 
 test('the repository as committed is consistent', () => {
@@ -43,13 +44,23 @@ test('changes that need a compatibility review are detected: migrations, API con
   assert.match(with_((i) => { i.manifest.database.minimumCompatibleSchema = '0099_none.sql'; }), /is not a migration/);
 });
 
+test('rc.2: the oldest build that runs on this schema is worked out from the migrations, not typed in', () => {
+  const m = ['0001_a.sql', '0002_b.sql', '0003_c.sql', '0004_d.sql'];
+  assert.equal(oldestCompatible(m, {}), '0004_d.sql');                                                                     // nothing declared: only this build
+  assert.equal(oldestCompatible(m, { '0004_d.sql': '0002_b.sql', '0003_c.sql': '0002_b.sql' }), '0002_b.sql');
+  assert.equal(oldestCompatible(m, { '0004_d.sql': '0003_c.sql', '0003_c.sql': '0001_a.sql', '0002_b.sql': '0001_a.sql' }), '0003_c.sql'); // one later migration needs 0003
+  assert.equal(oldestCompatible(m, { '0004_d.sql': '0001_a.sql', '0002_b.sql': '0001_a.sql' }), '0003_c.sql');              // 0003 is not declared: breaking
+  assert.match(with_((i) => { i.manifest.database.minimumCompatibleSchema = '0067_report_customer_notices.sql'; }), /minimumCompatibleSchema 0067_.* ≠ 0080_edge_gateways.sql/);
+  assert.match(with_((i) => { delete i.schemaCompat['0083_edge_gateway_signals.sql']; }), /minimumCompatibleSchema .* ≠ 0083_edge_gateway_signals.sql/);
+});
+
 test('incompatible component combinations are refused', () => {
   assert.match(with_((i) => { i.manifest.components.driver.api = 'v2'; }), /requires API v2, which the Core API does not support/);
   assert.match(with_((i) => { i.manifest.protocols.edgeTelemetry = { status: 'established', version: 2, minSupported: 3 }; }), /minSupported must be an integer ≤ version/);
 });
 
 test('the changelog must describe the ecosystem version', () => {
-  assert.match(with_((i) => { i.changelog = '# Changelog\n'; }), /CHANGELOG.md has no "## \[1.0.0-rc.1\]"/);
+  assert.match(with_((i) => { i.changelog = '# Changelog\n'; }), new RegExp(`CHANGELOG.md has no "## \\[${eco}\\]"`));
 });
 
 test('Driver: own version, integer build numbers, identifiers match; build numbers increase on change', () => {
@@ -67,10 +78,12 @@ test('Driver: own version, integer build numbers, identifiers match; build numbe
 });
 
 test('tags name exactly the ecosystem version', () => {
-  assert.deepEqual(checkTag('v1.0.0-rc.1', real.manifest), []);
-  assert.match(checkTag('v1.0.0', real.manifest).join(), /≠ v1.0.0-rc.1/);
-  assert.match(checkTag('1.0.0-rc.1', real.manifest).join(), /must be v/);
-  assert.match(checkTag('v1.0.0-rc.2', real.manifest).join(), /≠/);
+  assert.deepEqual(checkTag(`v${eco}`, real.manifest), []);
+  assert.match(checkTag('v1.0.0', real.manifest).join(), new RegExp(`≠ v${eco}`));
+  assert.match(checkTag(eco, real.manifest).join(), /must be v/);
+  assert.match(checkTag('v1.0.0-rc.99', real.manifest).join(), /≠/);
+  // An earlier candidate's tag can never name a later commit.
+  if (eco !== '1.0.0-rc.1') assert.match(checkTag('v1.0.0-rc.1', real.manifest).join(), /≠/);
 });
 
 const inventory = JSON.parse(readFileSync('release/required-checks.json', 'utf8'));

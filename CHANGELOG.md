@@ -11,6 +11,26 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.0-rc.2] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.2` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. Notes: [release/notes/v1.0.0-rc.2.md](release/notes/v1.0.0-rc.2.md).
+
+- **Added:** Tropos Field and Tropos Edge, both `0.1.0-alpha.1`. **Changed and fixed:** the parts below.
+- **Breaking:** none. 43 API operations are new; none of the 317 earlier ones was removed.
+- **Migrations:** `0069`, `0071`, `0080`, `0081`, `0082`, `0083`, all additive. To return to 1.0.0-rc.1, restore a backup: that
+  build does not run on the new schema.
+- **Fixed (release manifest):** `/v1/meta` said that a build knowing schema `0067` can run on this database. Since the Field and
+  Edge migrations it must know `0080`. The start-up check was always right: it reads the database. `scripts/check-versions.mjs`
+  now works the value out from the migrations.
+- **Known limitations:** see the notes. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; real phones; screen readers; a decision on three
+  third-party images.
+
+The parts follow, newest first, as they were merged. A limitation named in an older part may have been removed by a newer one.
+
 ### What Energy, Field and Edge say is true (C.10.3A)
 
 - **Fixed (Energy reports, integrity):** days without any data were left out of the count and the chart, so a month with data on 14 of 30 days could read "All days in the period were complete". Every day and month of the period is now counted and drawn; the CSV lists them with empty cells. The completeness figure and the calculations were right and are unchanged. Issued documents stay as they are; a report approved in the old wording must be reviewed again before it is issued (report renderer 2.2).
@@ -252,7 +272,7 @@ Additive. Tropos Field `0.1.0-alpha.1` (internal testing only; not published, no
 Shared Tropos Field / Tropos Edge foundation (`feature/field-edge-shared`; docs/98 §1, ADR-0009, ADR-0010). Additive:
 no existing endpoint, role or permission changes meaning.
 
-### Added
+#### Added
 - **Service delegations** (`/v1/service-delegations`, `…/{id}/decision`, `…/{id}/revoke`): a provider organisation
   proposes a time-limited delegation for named installations and activities of a customer organisation; only the
   customer approves or declines (never a person who is also a member of the provider); either party revokes with a
@@ -269,12 +289,12 @@ no existing endpoint, role or permission changes meaning.
   `org_admin`, `energy_owner` and `energy_manager` for decisions on their own organisation; `om_technician` gains
   `field.work`).
 
-### Migrations
+#### Migrations
 - `0069_field_edge_shared.sql` (additive; `schema_compat` minimum 0068): `energy_devices.asset_ref` (backfilled,
   unique, format-checked), `service_delegations` (RLS visible to both parties only, no deletion, guarded transitions,
   immutable scope and decisions), `energy_source_precedence` (RLS per organisation).
 
-### Known limitations
+#### Known limitations
 - No Field or Edge application yet (C.9F.1 / C.9E.1). No user interface for delegations or precedence; API only.
 - Source precedence is recorded and returned; ingestion does not apply it yet.
 
