@@ -95,13 +95,13 @@ test('Phase C.1: site form preserves AC capacity and validates numeric inputs be
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await saved).status()).toBe(201);
   await expect(page.getByText('Site registered.')).toBeVisible();
-  await page.getByRole('table').getByRole('link', { name: /C1 SYNTHETIC registered planned facility/ }).click();
+  await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC registered planned facility/ }).click();
   await expect(page.getByText(/223.2 kWp.*200 kW AC/).first()).toBeVisible();
   await expect(page.getByText(/planned, not yet commissioned/).first()).toBeVisible();
 });
 
 test('Phase C.1: independent synthetic battery registration stores capacity without connecting telemetry', async ({ page }) => {
-  await page.getByRole('table').getByRole('link', { name: /C1 SYNTHETIC independent battery test bench/ }).click();
+  await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC independent battery test bench/ }).click();
   await page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: /^Equipment/ }).click();
   await page.getByRole('button', { name: 'Add equipment', exact: true }).click();
   const form = page;
@@ -129,7 +129,7 @@ for (const [resource, route, section, empty] of [
       status: 503, contentType: 'application/json',
       body: '{"error":{"code":"unavailable","message":"Synthetic temporary outage"}}',
     }));
-    await page.getByRole('table').getByRole('link', { name: /C1 SYNTHETIC proposed facility/ }).click();
+    await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC proposed facility/ }).click();
     await page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: new RegExp(`^${section}`) }).click();
     await expect(page.getByRole('alert').filter({ hasText: `${resource} could not be loaded.` })).toBeVisible();
     await expect(page.getByText(empty, { exact: true })).not.toBeVisible();
@@ -148,14 +148,15 @@ test('Phase C.1: planned-site forms and documents remain usable at phone and tab
     await expect(page.getByLabel('AC capacity (kW)')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.getByRole('table').getByRole('link', { name: /C1 SYNTHETIC proposed facility/ }).click();
-    const sections = page.getByRole('navigation', { name: 'Site sections' });
-    await sections.getByRole('link', { name: /^Documents & warranty/ }).click();
+    await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC proposed facility/ }).click();
+    // C.10.3B: a phone has one menu for the sections; a tablet has the links.
+    const section = (label: string) => (name === 'phone' ? page.getByRole('combobox', { name: 'Section' }).selectOption({ label }) : page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: label }).click());
+    await section('Documents & warranty');
     await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.getByRole('button', { name: /Portfolio/ }).click();
-    await page.getByRole('table').getByRole('link', { name: /C1 SYNTHETIC independent battery test bench/ }).click();
-    await sections.getByRole('link', { name: /^Equipment/ }).click();
+    await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC independent battery test bench/ }).click();
+    await section('Equipment');
     await page.getByRole('button', { name: 'Add equipment', exact: true }).click();
     await page.getByRole('combobox', { name: 'Kind', exact: true }).selectOption('battery');
     await expect(page.getByLabel('Battery capacity (kWh)')).toBeVisible();

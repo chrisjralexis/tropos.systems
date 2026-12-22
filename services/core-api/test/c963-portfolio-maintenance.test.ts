@@ -37,6 +37,7 @@ describe('portfolio maintenance workspace', () => {
     expect(r.json.summary.overdue).toBeGreaterThanOrEqual(1);
     expect(r.json.attention[0]).toMatchObject({ siteId: 'esite_res_morne' });
     expect(r.json.attention[0].reasons.join(' ')).toMatch(/overdue/);
+    for (const a of r.json.attention) expect(a.severeFindings > 0, a.siteId).toBe(/finding/.test(a.reasons.join(' '))); // C.10.3B: a number, not only a sentence
     const wo4 = r.json.workOrders.find((w: any) => w.id === 'wo_4');
     expect(wo4).toMatchObject({ dueStatus: 'overdue', severity: 'minor', severitySource: 'alarm', assignee: null });
     expect(wo4.daysOverdue).toBeGreaterThanOrEqual(1);

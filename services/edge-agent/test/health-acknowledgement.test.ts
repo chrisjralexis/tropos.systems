@@ -17,7 +17,7 @@ const o = (i: number): Observation => ({ equipment: 'edev_synthetic_inverter_000
 let cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => { for (const f of cleanup.reverse()) await f(); cleanup = []; });
 
-type Reply = unknown | 'drop';
+type Reply = unknown | 'drop' | { status: number; body?: unknown };
 /** What Tropos Core answers: this gateway, this report, every incident in it. `known` ids were stored by an earlier report. */
 const receipt = (j: any, known: string[] = []) => {
   const dataLoss = j.dataLoss.map((l: any) => ({ id: l.id, state: known.includes(l.id) ? 'already_recorded' : 'recorded' }));
@@ -34,6 +34,8 @@ async function gatewayWithTwoLosses(reply: (json: any, n: number) => Reply) {
     const json = JSON.parse(Buffer.concat(chunks).toString()); reports.push(json);
     const a = reply(json, reports.length);
     if (a === 'drop') { req.socket.destroy(); return; }
+    const refused = a && typeof a === 'object' && 'status' in a ? (a as { status: number; body?: unknown }) : null;
+    if (refused) { res.writeHead(refused.status, { 'content-type': 'application/json' }); res.end(JSON.stringify(refused.body ?? null)); return; }
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(typeof a === 'string' ? a : JSON.stringify(a));
   });
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
@@ -144,4 +146,26 @@ it('the queue forgets all the receipted incidents together, or none when it is i
   db.exec('DROP TRIGGER interrupted');
   q.incidentsReported(refs, at(99)); // another damage than the one still waiting
   expect(q.unreportedLoss()).toEqual([]); expect(q.damage()).toEqual(DAMAGE);
+});
+
+describe('the person at the gateway is told why a report was not accepted (B49)', () => {
+  const refusal = (status: number, message?: string) => () => ({ status, body: message ? { error: { code: 'x', message } } : null });
+  it.each<[string, (j: any) => Reply, RegExp]>([
+    ['a Tropos Core without receipts', () => ({ received: true }), /^Tropos Core answered without a receipt\. It may be an older version: update Tropos Core before gateways$/],
+    ['a receipt for another report', (j) => change(j, (r) => { r.receipt.reportId = 'another-synthetic-report-01'; }), /receipt was not usable: receipt names another gateway or report/],
+    ['no connection', () => 'drop', /^Tropos Core could not be reached$/],
+    ['a refused signature', refusal(401), /did not accept this gateway \(HTTP 401\): check its approval and its clock/],
+    ['a reused incident', refusal(409, 'a data-loss id was already used for another incident'), /refused the report \(HTTP 409\): a data-loss id was already used for another incident$/],
+    ['a server error', refusal(503, 'stack trace that says nothing here'), /^Tropos Core is busy or failing \(HTTP 503\)$/],
+    ['a long message with control characters', refusal(400, `bad\u001b[31m\n${'x'.repeat(400)}`), /^Tropos Core refused the report \(HTTP 400\): bad \[31m x{1,160}$/],
+  ])('%s', async (_name, reply, says) => {
+    const { agent, pending } = await gatewayWithTwoLosses(reply);
+    expect(await agent.health()).toBe(false);
+    expect(agent.healthReason).toMatch(says); expect(pending()).toHaveLength(2); // and nothing is forgotten
+  });
+  it('says nothing once a report is accepted', async () => {
+    const { agent } = await gatewayWithTwoLosses((j, n) => (n === 1 ? 'drop' : receipt(j)));
+    await agent.health(); expect(agent.healthReason).not.toBeNull();
+    expect(await agent.health()).toBe(true); expect(agent.healthReason).toBeNull();
+  });
 });

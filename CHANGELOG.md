@@ -11,7 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-Nothing yet.
+### Energy says the same in every place (C.10.3B)
+
+- **Fixed (Energy):** a facility's page went blank when it had consumption and no generation, or the reverse, for a whole hour, day, month or year of the chart. The missing value is now "—".
+- **Fixed (Energy, charts):** days without data were left out. Every hour, day, month or year of the period keeps its place and is marked "No data".
+- **Changed (Energy):** the portfolio and Maintenance show one list of facilities that need attention: overdue and soon due work, alarms, serious findings, low output and data gaps. A list that could not read something says so.
+- **Changed (Energy, phone):** the ten sections of a facility are one menu instead of five rows.
+- **Added (Edge agent):** when a health report is not accepted, the agent says why (`healthReason`).
+- **Added (API):** `severeFindings` for each facility in `GET /v1/energy/maintenance/portfolio`. **Fixed (API document):** 18 descriptions were cut off at a comma.
+- **Migrations, versions:** unchanged.
 
 ## [1.0.0-rc.2] — release candidate for private staging
 

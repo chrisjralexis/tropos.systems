@@ -17,6 +17,8 @@ import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioWorkspace } from './PortfolioWorkspace';
+import type { SiteWork } from './attention';
+import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { SetupSummary } from './SetupSummary';
 import { formatMoney, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
@@ -177,6 +179,9 @@ export function EnergyApp() {
   useEffect(() => { setDraft({}); setUi((u) => ({ ...u, form: null, dayIx: null })); }, [route.name === 'site' ? route.id : null, token]); // eslint-disable-line react-hooks/exhaustive-deps
   const portfolio = useLoad(token ? () => client.energySites() : null, [token]);
   const siteId = route.name === 'site' ? route.id : null;
+  // B54: the portfolio's attention list includes work, for those who may see it. Maintenance reads its own.
+  const seesWork = (me?.permissions ?? []).includes('workorders.read');
+  const siteWork = useLoad(token && seesWork && route.name === 'portfolio' ? () => client.request<{ attention: SiteWork[] }>('GET', '/v1/energy/maintenance/portfolio?pageSize=5') : null, [token, seesWork, route.name === 'portfolio']);
   const tab: SiteTab = route.name === 'site' ? route.tab : 'overview';
   const site = useLoad<EnergySiteDetail>(token && siteId ? () => client.energySite(siteId, { bucket: bucket as 'day', from: periodStart(bucket) }) : null, [token, siteId, bucket]);
 
@@ -291,29 +296,32 @@ export function EnergyApp() {
       isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', `${fmtKwh(d.gridImportKwh)} / ${fmtKwh(d.gridExportKwh)}`, weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
       tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', 'Share of expected 15-min intervals'),
     ];
-    const series = d.series;
+    // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.
+    const series = wholePeriod(d.series, d.period, bucket, d.timezone), none = series.filter(silent).length;
+    const val = (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kWh`);
     if (series.length) {
-      const max = Math.max(1, ...series.map((x) => Math.max(x.generationKwh, x.consumptionKwh)));
+      const max = Math.max(1, ...series.map((x) => Math.max(x.generationKwh ?? 0, x.consumptionKwh ?? 0)));
       const rawStep = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
       const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= rawStep)!;
       const nTicks = Math.ceil(max / step), nice = step * nTicks;
       for (let i = 0; i <= nTicks; i++) { const v = i * step; ticks.push({ pos: (i / nTicks) * 100 + '%', label: v >= 1000 ? v / 1000 + 'k' : String(Math.round(v * 10) / 10) }); }
-      const sel = ui.dayIx == null ? series.length - 1 : Math.min(ui.dayIx, series.length - 1);
+      const last = series.reduce((a, x, i) => (silent(x) ? a : i), 0); // opens on the newest one that has data
+      const sel = ui.dayIx == null ? last : Math.min(ui.dayIx, series.length - 1);
       days = series.map((x, i) => {
         const dt = new Date(x.t.slice(0, 10) + 'T12:00:00Z');
         const label = bucket === 'hour' ? `${x.t.slice(11, 13)}:00 ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}` : bucket === 'month' ? `${MON[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` : bucket === 'year' ? String(dt.getUTCFullYear()) : `${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`;
         return {
-          iso: bucket === 'hour' ? x.t.slice(0, 16) : bucket === 'month' ? x.t.slice(0, 7) : bucket === 'year' ? x.t.slice(0, 4) : x.t.slice(0, 10), label, genH: ((x.generationKwh / nice) * 100).toFixed(1) + '%', conH: ((x.consumptionKwh / nice) * 100).toFixed(1) + '%',
-          tick: i % 5 === 4 || i === 0 ? label : '', mark: x.complete ? '' : '◌',
-          aria: `${label}: generation ${x.generationKwh.toFixed(1)} kWh, consumption ${x.consumptionKwh.toFixed(1)} kWh${x.complete ? '' : `, incomplete ${bucket}`}`,
+          iso: bucket === 'hour' ? x.t.slice(0, 16) : bucket === 'month' ? x.t.slice(0, 7) : bucket === 'year' ? x.t.slice(0, 4) : x.t.slice(0, 10), label, genH: (((x.generationKwh ?? 0) / nice) * 100).toFixed(1) + '%', conH: (((x.consumptionKwh ?? 0) / nice) * 100).toFixed(1) + '%',
+          tick: i % 5 === 4 || i === 0 ? label : '', mark: x.complete || silent(x) ? '' : '◌', silent: silent(x),
+          aria: silent(x) ? `${label}: no data` : `${label}: generation ${x.generationKwh == null ? 'no data' : val(x.generationKwh)}, consumption ${x.consumptionKwh == null ? 'no data' : val(x.consumptionKwh)}${x.complete ? '' : `, incomplete ${bucket}`}`,
           pressed: i === sel ? 'true' : 'false', bg: i === sel ? '#F3F1EC' : 'transparent', pick: () => setUi((u) => (u.dayIx === i ? u : { ...u, dayIx: i })),
-          genLabel: x.generationKwh.toFixed(1) + ' kWh', conLabel: x.consumptionKwh.toFixed(1) + ' kWh',
-          dataLabel: x.complete ? 'complete' : 'gaps · some 15-min intervals missing', dataFg: x.complete ? '#54576A' : '#7A4E06',
+          genLabel: val(x.generationKwh), conLabel: val(x.consumptionKwh),
+          dataLabel: silent(x) ? 'no data' : x.complete ? 'complete' : 'gaps · some 15-min intervals missing', dataFg: x.complete ? '#54576A' : '#7A4E06',
         };
       });
       const sx = series[sel]!;
-      readout = { date: chartPeriod(sx.t, bucket), gen: sx.generationKwh.toFixed(1) + ' kWh', con: sx.consumptionKwh.toFixed(1) + ' kWh', state: sx.complete ? `complete ${bucket}` : `◌ incomplete ${bucket} — some intervals missing` };
-      chartLabel = `${BUCKET_TITLE[bucket]}, ${series.length} periods in local time (${d.timezone}). Generation ${fmtKwh(d.generationKwh)}, consumption ${fmtKwh(d.consumptionKwh)}. Use Show table for values.`;
+      readout = { date: chartPeriod(sx.t, bucket), gen: val(sx.generationKwh), con: val(sx.consumptionKwh), state: silent(sx) ? 'no data received' : sx.complete ? `complete ${bucket}` : `◌ incomplete ${bucket} — some intervals missing` };
+      chartLabel = `${BUCKET_TITLE[bucket]}, ${series.length} periods in local time (${d.timezone})${none ? `, ${none} without data` : ''}. Generation ${fmtKwh(d.generationKwh)}, consumption ${fmtKwh(d.consumptionKwh)}. Use Show table for values.`;
     } else {
       chartLabel = isPlanned ? 'No data: this facility is planned and has no telemetry yet.' : 'No intervals received in this period.';
     }
@@ -414,11 +422,11 @@ export function EnergyApp() {
         {/* C.9E.1: Edge gateways, equipment communication and observed values (read-only acquisition). */}
         {(me?.permissions ?? []).includes('energy.read') ? <a href="#/edge" className="tp-chip" aria-current={route.name === 'edge' ? 'page' : undefined}>Edge &amp; connectivity</a> : null}
       </nav>
-      {route.name === 'maintenance' ? <MaintenanceWorkspace fetcher={fetcher} />
+      {route.name === 'maintenance' ? <MaintenanceWorkspace fetcher={fetcher} sites={sites} sitesFailed={!!portfolio.error} />
         : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
-        : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} />}
+        : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!me ? null : !seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
     </>) : null,
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,

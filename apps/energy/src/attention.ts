@@ -1,0 +1,41 @@
+// B54 (C.10.3B): one answer to "which facilities need somebody, and why". The portfolio used to know alarms, output and
+// data; Maintenance knew work, findings and serious alarms. On the same day they named different facilities.
+// Only what Tropos Core returned is a reason, and each reason names its evidence. No fault is inferred.
+import type { EnergySiteSummaryDto } from '@tropos/shared';
+
+/** A facility in the maintenance overview (GET /v1/energy/maintenance/portfolio, `attention`). */
+export interface SiteWork { siteId: string; siteName: string; organisation: string; overdue: number; dueSoon: number; severeFindings: number; openAlarms: { critical: number; major: number; minor: number } }
+export type Attention = { level: 'investigate' | 'watch'; reasons: string[] };
+type Summary = Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'>;
+const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/** Why somebody should look at this facility. null = nothing to act on. A planned facility can have work, never low output. */
+export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | null {
+  const serious: string[] = [], rest: string[] = [];
+  if (w?.overdue) serious.push(`${many(w.overdue, 'job')} overdue`);
+  const alarms = Math.max(s?.lifecycle === 'planned' ? 0 : s?.openAlarms ?? 0, w ? w.openAlarms.critical + w.openAlarms.major + w.openAlarms.minor : 0);
+  if (alarms) serious.push(many(alarms, 'open alarm'));
+  if (w?.severeFindings) serious.push(`${many(w.severeFindings, 'open critical or major finding')}`);
+  if (s && s.lifecycle !== 'planned') {
+    // With measured sunlight the finding is a performance ratio, not a share of the expected generation (C.10.1).
+    const u = s.underperformance;
+    const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
+    if (u?.severity === 'investigate') serious.push(why); else if (u?.severity === 'watch') rest.push(why);
+    if (s.generationKwh == null) rest.push('no generation data in the period');
+    else if (s.dataCompleteness < 0.9) rest.push(`data completeness ${Math.round(s.dataCompleteness * 100)} %`);
+  }
+  if (w?.dueSoon) rest.push(`${many(w.dueSoon, 'job')} due within 7 days`);
+  return serious.length || rest.length ? { level: serious.length ? 'investigate' : 'watch', reasons: [...serious, ...rest] } : null;
+}
+
+export interface Row { id: string; name: string; owner: string; attention: Attention; tab: 'maintenance' | 'performance' }
+/** Every facility that needs somebody, most urgent first. `ids`: only these (the filter of the page that asks). */
+export function attentionList(sites: (Summary & { id: string; name: string; portfolio: string })[], work: SiteWork[], ids?: Set<string>): Row[] {
+  const byId = new Map(sites.map((s) => [s.id, s])), workOf = new Map(work.map((w) => [w.siteId, w]));
+  const rank = (id: string) => { const w = workOf.get(id); return (w ? w.overdue * 10 + w.openAlarms.critical * 8 + w.openAlarms.major * 4 + w.severeFindings * 3 + w.dueSoon : 0) + (byId.get(id)?.openAlarms ?? 0); };
+  return [...new Set([...byId.keys(), ...workOf.keys()])].filter((id) => !ids || ids.has(id)).flatMap((id): Row[] => {
+    const s = byId.get(id), w = workOf.get(id), attention = attentionOf(s, w);
+    // The link goes to where the first reason can be dealt with.
+    return attention ? [{ id, name: s?.name ?? w!.siteName, owner: s?.portfolio ?? w!.organisation, attention, tab: w?.overdue || w?.severeFindings || w?.dueSoon || s?.openAlarms ? 'maintenance' : 'performance' }] : [];
+  }).sort((a, b) => Number(b.attention.level === 'investigate') - Number(a.attention.level === 'investigate') || rank(b.id) - rank(a.id) || a.name.localeCompare(b.name));
+}

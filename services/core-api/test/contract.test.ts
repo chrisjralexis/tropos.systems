@@ -14,6 +14,8 @@ describe('OpenAPI contract', () => {
     for (const [path, item] of Object.entries(spec.paths)) for (const [m, op] of Object.entries(item)) {
       expect(op.summary, `${m} ${path} summary`).toBeTruthy();
       expect(op.responses, `${m} ${path} responses`).toBeTruthy();
+      // B56: an unquoted comma ends a description, and the rest becomes a field without a value.
+      for (const [code, r] of Object.entries(op.responses as Record<string, Record<string, unknown>>)) expect(Object.entries(r).filter(([, v]) => v === null).map(([k]) => k), `${m} ${path} ${code}: put quotes around the description`).toEqual([]);
     }
   });
 

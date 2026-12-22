@@ -3,31 +3,15 @@
 // capacity kept apart, filters (customer/portfolio, parish, lifecycle, attention, search) that survive reload in the
 // URL, and a sortable table with provenance. Rules (data honesty, ADR-0008):
 //  • planned facilities never receive generation, yield, savings or attention for performance;
-//  • attention comes only from data the API returns: open alarms, the API's own underperformance severity, data
-//    completeness under 90 %, and an operating site with no data in the period. No fault is inferred from a
-//    portfolio-level deviation; the reason names the evidence;
+//  • attention comes only from data the API returns, by the same rule as Maintenance (attention.ts);
 //  • unknown values are "—"; synthetic data is labelled by the provenance tag; money keeps its currency.
 import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { AttentionCard, type Missing } from './AttentionCard';
+import { attentionList, attentionOf, type SiteWork } from './attention';
 import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, SearchField, Segmented, Select, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
 type Pf = { sites: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
-export type Attention = { level: 'investigate' | 'watch'; reasons: string[] };
-
-/** Why an engineer should look at this site, from returned evidence only. null = nothing to act on (or planned). */
-export function attentionOf(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'>): Attention | null {
-  if (s.lifecycle === 'planned') return null;
-  const reasons: string[] = []; let level: Attention['level'] = 'watch';
-  if (s.openAlarms > 0) { reasons.push(`${s.openAlarms} open alarm${s.openAlarms === 1 ? '' : 's'}`); level = 'investigate'; }
-  // With measured sunlight the finding is a performance ratio, not a share of the expected generation (C.10.1).
-  const u = s.underperformance;
-  const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
-  if (u?.severity === 'investigate') { reasons.push(why); level = 'investigate'; } else if (u?.severity === 'watch') reasons.push(why);
-  if (s.generationKwh == null) reasons.push('no generation data in the period');
-  else if (s.dataCompleteness < 0.9) reasons.push(`data completeness ${Math.round(s.dataCompleteness * 100)} %`);
-  return reasons.length ? { level, reasons } : null;
-}
-
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
  *  sensor, so the same heading meant two different things (C.10.1). null = nothing to compare. */
 export function vsExpected(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'generationKwh' | 'expectedKwh'>): number | null {
@@ -52,19 +36,19 @@ function useHashFilter<T extends string>(key: string, initial: T): [T, (v: T) =>
   return [v, set];
 }
 
-export function PortfolioWorkspace({ sites, pf, periodLabel, onOpen }: { sites: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; onOpen: (id: string) => void }) {
+export function PortfolioWorkspace({ sites, pf, periodLabel, work, missing, loadingWork }: { sites: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {
   const [q, setQ] = useHashFilter<string>('q', '');
   const [life, setLife] = useHashFilter<Life>('life', 'all');
   const [att, setAtt] = useHashFilter<Att>('att', 'all');
   const [owner, setOwner] = useHashFilter<string>('portfolio', '');
   const [parish, setParish] = useHashFilter<string>('parish', '');
 
-  const rows = useMemo(() => sites.map((s) => ({ s, a: attentionOf(s) })), [sites]);
+  const rows = useMemo(() => { const of = new Map(work.map((w) => [w.siteId, w])); return sites.map((s) => ({ s, a: attentionOf(s, of.get(s.id)) })); }, [sites, work]);
   const operating = sites.filter((s) => s.lifecycle !== 'planned');
   const planned = sites.filter((s) => s.lifecycle === 'planned');
   const sum = (xs: EnergySiteSummaryDto[], f: (s: EnergySiteSummaryDto) => number | null) => xs.reduce((a, s) => a + (f(s) ?? 0), 0);
   const acKnown = operating.filter((s) => s.acKw != null);
-  const queue = rows.filter((r) => r.a).sort((x, y) => (x.a!.level === y.a!.level ? y.s.openAlarms - x.s.openAlarms : x.a!.level === 'investigate' ? -1 : 1));
+  const queue = useMemo(() => attentionList(sites, work), [sites, work]);
   const owners = [...new Set(sites.map((s) => s.portfolio))].sort();
   const parishes = [...new Set(sites.map((s) => s.parish))].sort();
   const shown = rows.filter(({ s, a }) => (life === 'all' || s.lifecycle === life) && (att === 'all' || (att === 'attention' ? !!a : !a))
@@ -80,27 +64,14 @@ export function PortfolioWorkspace({ sites, pf, periodLabel, onOpen }: { sites: 
         <MetricCard label="Planned capacity" value={fmtNumber(sum(planned, (s) => s.dcKwp), 1)} unit="kWp DC" note={`${planned.length} planned · no generation is attributed`} />
         <MetricCard label={`Generation, ${periodLabel}`} value={pf ? kwh(pf.generationKwh) : '—'}
           source={SRC[weakest(operating.map((s) => s.provenance?.generation))] ?? 'none'} note={pf ? `${pf.generationSitesReporting} of ${operating.length} operating sites reporting; gaps are not filled` : undefined} />
-        <MetricCard label="Sites needing attention" value={queue.length} note={queue.length ? `${queue.filter((r) => r.a!.level === 'investigate').length} to investigate` : 'None'} />
+        <MetricCard label="Sites needing attention" value={queue.length} note={queue.length ? `${queue.filter((r) => r.attention.level === 'investigate').length} to investigate` : 'None'} />
         <MetricCard label="Open alarms" value={pf?.openAlarms ?? '—'} source="reported" />
         <MetricCard label="Mean data completeness" value={pct(completeness)} source="calculated" note="Share of expected 15-minute intervals, operating sites" />
         <MetricCard label="Estimated savings" value={pf?.estimatedSavings ? fmtMoney(pf.estimatedSavings.amountMinor, pf.estimatedSavings.currency) : '—'} source={pf?.estimatedSavings ? 'estimated' : 'none'}
           note={pf?.estimatedSavings ? 'Estimate from recorded tariffs; not invoiced revenue' : 'Not shared with your role, or no tariff recorded'} />
       </MetricGrid>
 
-      <Card title="Needs engineering attention" subtitle="From open alarms, the expected-yield check and data completeness. Each reason names its evidence; no fault is inferred from portfolio totals.">
-        {queue.length ? (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
-            {queue.slice(0, 8).map(({ s, a }) => (
-              <li key={s.id} style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', borderBottom: '1px solid var(--tp-color-line)', paddingBottom: 8 }}>
-                <div style={{ minWidth: 0 }}>
-                  <a href={`#/site/${s.id}/${s.openAlarms ? 'maintenance' : 'performance'}`} style={{ fontWeight: 600, color: 'var(--tp-color-brand)' }}>{s.name}</a>
-                  <div style={{ fontSize: 13, color: 'var(--tp-color-text-secondary)' }}>{a!.reasons.join(' · ')}</div>
-                </div>
-                <Badge tone={a!.level === 'investigate' ? 'danger' : 'warn'} dot>{a!.level === 'investigate' ? 'Investigate' : 'Watch'}</Badge>
-              </li>))}
-          </ul>
-        ) : <EmptyState title="Nothing needs attention">No open alarms, no site below its expected yield and no data gaps over 10 % in this period.</EmptyState>}
-      </Card>
+      <AttentionCard rows={queue} missing={missing} loading={loadingWork} period={periodLabel} />
 
       <Card title="Sites" subtitle={`${shown.length} of ${sites.length} shown`}>
         <div className="tp-stack">

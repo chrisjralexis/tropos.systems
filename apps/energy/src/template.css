@@ -29,3 +29,10 @@ h1:focus{outline:none}
 /* C.5.1: visible focus for the day strip and the equipment table scroller */
 .en-day:focus-visible{outline:2px solid #0E4A4A;outline-offset:-2px}
 .en-scroll:focus-visible{outline:2px solid #0E4A4A;outline-offset:2px;border-radius:6px}
+
+/* C.10.3B (B53): a place in the chart for which nothing was received */
+.en-none{position:absolute;left:0;right:0;top:0;height:230px;background:repeating-linear-gradient(135deg,#EFEDE8 0 5px,#F8F7F4 5px 10px)}
+/* C.10.3B (B48): site sections as one menu on a phone */
+.en-section{display:none}
+@media (max-width:600px){.en-tabs{display:none!important}.en-section{display:grid;gap:4px;margin:0 0 16px;font:500 12px Archivo,sans-serif;color:#54576A}
+.en-section select{min-height:44px;padding:0 12px;border:1px solid #D8D5CF;border-radius:10px;background:#fff;font:600 16px Archivo,sans-serif;color:#0E3336}}

@@ -130,6 +130,14 @@ export function Template({ v }: { v: V }) {
               <p style={{ "margin": "0 0 18px", "font": "400 14px/1.5 Archivo,sans-serif", "color": "#54576A" }}>
                 {v.site.sub}
               </p>
+              {/* B48: on a phone the ten sections took five rows. One menu names them all; the links stay on wider screens. */}
+              {v.tabs ? (
+                <label className="en-section">Section
+                  <select value={v.tabs.find((t: any) => t.current)?.id} onChange={(e) => { location.hash = v.tabs.find((t: any) => t.id === e.target.value).href; }}>
+                    {v.tabs.map((t: any) => <option key={t.id} value={t.id}>{t.label}{t.count ? ` (${t.count})` : ''}</option>)}
+                  </select>
+                </label>
+              ) : null}
               {v.tabs ? (
                 <nav aria-label="Site sections" className="en-tabs" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', margin: '0 0 16px', paddingBottom: '2px', borderBottom: '1px solid #E4E2DD' }}>
                   {v.tabs.map((t: any) => (
@@ -185,6 +193,10 @@ export function Template({ v }: { v: V }) {
                   <span style={{ "color": "#5F6270" }}>
                     ◌ = incomplete day (gaps or partial period)
                   </span>
+                  <span style={{ "display": "inline-flex", "alignItems": "center", "gap": "6px" }}>
+                    <span className="en-none" style={{ "position": "static", "width": "10px", "height": "10px", "borderRadius": "3px", "border": "1px solid #D8D5CF" }}></span>
+                    No data
+                  </span>
                 </div>
                 {v.showChart ? (
                   <>
@@ -214,6 +226,7 @@ export function Template({ v }: { v: V }) {
                               tabIndex={(v.days.some((x: any) => x.pressed === 'true') ? d.pressed === 'true' : d$i === 0) ? 0 : -1}
                               style={{ "flex": "1 0 24px", "minWidth": "24px", "height": "100%", "padding": "0", "border": "0", "background": "transparent", "cursor": "pointer", "position": "relative" }}>
                               <span className="en-hover" style={{ "position": "absolute", "inset": "0", "background": `${d.bg}`, "borderRadius": "3px" }}></span>
+                              {d.silent ? <span aria-hidden="true" className="en-none"></span> : null}
                               <span style={{ "position": "absolute", "left": "0", "right": "0", "top": "0", "height": "230px", "display": "flex", "alignItems": "flex-end", "justifyContent": "center", "gap": "1px" }}>
                                 <span style={{ "width": "36%", "maxWidth": "12px", "height": `${d.genH}`, "background": "#00918A", "borderRadius": "3px 3px 0 0" }}></span>
                                 <span style={{ "width": "36%", "maxWidth": "12px", "height": `${d.conH}`, "background": "#B5650A", "borderRadius": "3px 3px 0 0" }}></span>
