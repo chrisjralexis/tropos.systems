@@ -111,13 +111,14 @@ async function inspect(page: Page, app: string, screen: string, width: number) {
       const px = parseFloat(getComputedStyle(e).fontSize);
       if (px < 11) small.add(`${px}px "${e.textContent!.trim().slice(0, 30)}"`);
     }
-    // Cut off: past the right edge, with no ancestor the user can scroll sideways. The outermost element is named.
+    // Cut off: past the right edge, and not inside a region of its own that scrolls sideways (a table). When the whole
+    // screen's container (the one with the heading) is what scrolls or clips, the content is cut off for the reader.
     const cut: string[] = [];
     for (const e of Array.from(document.querySelectorAll('body *'))) {
       const r = e.getBoundingClientRect(); const pr = e.parentElement?.getBoundingClientRect();
       if (r.right <= w + 1 || r.left >= w || !r.height || !pr || pr.right > w + 1 || e.closest('svg,[aria-hidden="true"]') || !(e.textContent || '').trim()) continue;
       let scrolls = false;
-      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) { scrolls = true; break; }
+      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && !a.matches('main') && !a.querySelector('h1')) { scrolls = true; break; }
       if (!scrolls) cut.push(`${e.tagName.toLowerCase()} ends at ${Math.round(r.right)}px "${(e.textContent || '').trim().slice(0, 40)}"`);
     }
     return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5), cut: cut.slice(0, 5) };

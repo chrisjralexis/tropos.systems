@@ -18,17 +18,17 @@ export function Costs({ v }: { v: V }) {
         <div style={{ "marginTop": "16px", "display": "flex", "flexDirection": "column", "gap": "10px" }}>
           {(v.costRows ?? []).map((r: any, r$i: number) => (
             <Fragment key={r$i}>
-              <div style={{ "display": "flex", "alignItems": "center", "gap": "14px" }}>
-                <div style={{ "width": "160px", "flex": "none", "font": "500 12.5px Archivo,sans-serif", "whiteSpace": "nowrap", "overflow": "hidden", "textOverflow": "ellipsis" }}>
+              <div className="ops-costrow">
+                <div style={{ "font": "500 12.5px/1.35 Archivo,sans-serif", "minWidth": "0", "overflowWrap": "anywhere" }}>
                   {r.name}
                 </div>
-                <div style={{ "flex": "1", "height": "22px", "background": "#F6F5F2", "borderRadius": "4px", "overflow": "hidden" }}>
+                <div className="ops-costrow__bar" style={{ "height": "22px", "background": "#F6F5F2", "borderRadius": "4px", "overflow": "hidden" }}>
                   <div style={{ "width": `${r.w}`, "height": "22px", "background": "#174C4F" }}></div>
                 </div>
-                <div style={{ "width": "86px", "flex": "none", "textAlign": "right", "font": "600 12.5px 'JetBrains Mono',monospace", "whiteSpace": "nowrap" }}>
+                <div style={{ "textAlign": "right", "font": "600 12.5px 'JetBrains Mono',monospace", "whiteSpace": "nowrap" }}>
                   {r.value}
                 </div>
-                <div style={{ "width": "74px", "flex": "none", "textAlign": "right", "font": "500 11.5px 'JetBrains Mono',monospace", "color": "#5F6270", "whiteSpace": "nowrap" }}>
+                <div style={{ "textAlign": "right", "font": "500 11.5px 'JetBrains Mono',monospace", "color": "#5F6270", "whiteSpace": "nowrap" }}>
                   {r.perKm}{"/km"}
                 </div>
               </div>

@@ -38,3 +38,6 @@ body,.ops-root{background:#fff!important}
 .ops-prov > summary { list-style: none; }
 .ops-prov > summary::after { content: '▾'; font-size: 10px; }
 .ops-prov[open] > summary::after { content: '▴'; }
+/* Cost by vehicle (C.10.1): on a phone the bar goes below its line; in one row the last column ran off the screen. */
+.ops-costrow{display:grid;grid-template-columns:160px minmax(0,1fr) minmax(86px,auto) 74px;align-items:center;gap:14px}
+@media (max-width:600px){.ops-costrow{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px}.ops-costrow__bar{grid-row:2;grid-column:1/-1}}
