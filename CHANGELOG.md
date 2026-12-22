@@ -11,6 +11,17 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Field work by name (C.10.1)
+
+- **Changed (Energy):** a visit is planned by choosing a job, an activity and a person by name. Before, the work order reference and the person's user id had to be typed. "Plan a visit" on a work order opens planning with that job chosen. A visit can be given to somebody else, and each one says what happens next.
+- **Added (Energy, review):** the supervisor sees who did the work, what was asked, the equipment, the photos and files, and the time spent, and can confirm the time. Before, a photo was only mentioned ("evidence attached").
+- **Changed (Energy):** offline work that could not be saved is explained in words with what was sent, instead of a code listing.
+- **Added (Energy):** a provider can ask a customer for approval, and the customer sees which installation it is approving, by name. Visits are listed at the facility, for the office and the customer.
+- **Added (Field):** the technician sees the dispatcher's instructions; they were stored and never shown.
+- **Fixed (Energy):** opened directly or reloaded, Field work was blank until a tab was pressed.
+- **Added (API):** `GET /v1/field/dispatch/work-orders` and `/v1/field/dispatch/people`. A provider sees only a customer's open jobs at installations, and of kinds, covered by a delegation in force. Names of people are given to their own colleagues only; the customer learns the provider, not the employee.
+- **Migrations, versions:** unchanged.
+
 ### Readable text and steady layouts (C.10.1)
 
 - **Changed (Operations):** the smallest text is 11 px, as in the design system; about 175 labels were 8.5 to 10.5 px. The headline figures of nine screens use the shared metric cards: each figure shows its source beside it, and figures in a row stand level. The charge operator's overview shows that its live figures are simulated; before, it did not say so.

@@ -5,7 +5,7 @@
 export const DELEGATION_ACTIVITIES = ['service_visit', 'preventive_maintenance', 'corrective_maintenance', 'inspection',
   'commissioning_support', 'measurement', 'uav_inspection', 'energy_audit', 'diagnostic_session'] as const;
 export type DelegationActivity = (typeof DELEGATION_ACTIVITIES)[number];
-/** C.11: the activities that suit a job of this kind, the usual one first. It orders the choices of a dispatcher, and limits
+/** C.10.1: the activities that suit a job of this kind, the usual one first. It orders the choices of a dispatcher, and limits
  *  which of a customer's open jobs a service provider is shown: only those its delegation has an activity for. */
 export const WORK_ORDER_ACTIVITIES: Record<string, readonly DelegationActivity[]> = {
   corrective: ['corrective_maintenance', 'diagnostic_session', 'measurement', 'inspection', 'service_visit'],

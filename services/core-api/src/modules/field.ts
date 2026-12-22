@@ -89,7 +89,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return [...new Map(ok.map((m) => [m.id, { userId: m.id, name: m.name, role: m.role }])).values()];
   }
   const eligibleWorker = async (userId: string, v: Row) => (await eligibleWorkers(v)).some((w) => w.userId === userId);
-  /** C.11: names of the caller's own colleagues only. Of another organisation's people the caller learns the organisation. */
+  /** C.10.1: names of the caller's own colleagues only. Of another organisation's people the caller learns the organisation. */
   async function people(p: Principal, ids: unknown[]): Promise<Record<string, string>> {
     const mine = tenantsWithAny(p, CONTEXT_PERMS), wanted = [...new Set(ids.filter((x): x is string => typeof x === 'string'))];
     if (!mine.length || !wanted.length) return {};
@@ -222,7 +222,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return c.json({ id, state, version: 1 }, 201);
   });
 
-  // ── Dispatch choices (C.11): jobs and people by name, so that nobody has to know an identifier ──
+  // ── Dispatch choices (C.10.1): jobs and people by name, so that nobody has to know an identifier ──
   /** The work order and who would perform it, if `p` may send a visit there; the same 404 for every other case. */
   async function dispatchTarget(p: Principal, workOrderId: string, provider: string | null): Promise<Row> {
     const wo = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, energy_site_id FROM work_orders WHERE id=$1', [workOrderId]))).rows[0];
@@ -250,7 +250,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       FROM work_orders w JOIN energy_sites e ON e.id=w.energy_site_id JOIN tenants t ON t.id=w.tenant_id
       WHERE w.state NOT IN ('done','cancelled') AND (w.tenant_id = ANY($1::text[]) OR w.energy_site_id = ANY($2::text[]))
       ORDER BY w.due_on NULLS LAST, w.created_at DESC, w.id LIMIT 500`, [own, [...new Set(delegations.flatMap((d) => d.sites))]]))).rows;
-    return c.json({ data: rows.flatMap((w) => {
+    return c.json({ truncated: rows.length === 500, data: rows.flatMap((w) => {
       const suited = WORK_ORDER_ACTIVITIES[s(w.kind)] ?? DELEGATION_ACTIVITIES;
       const job = { workOrderId: w.id, title: w.title, kind: w.kind, state: w.state, dueOn: w.due_on ? String(iso(w.due_on)).slice(0, 10) : null, energySiteId: w.energy_site_id, siteName: w.site_name, organisation: w.tenant_name, openVisits: w.open_visits };
       const out: unknown[] = [];

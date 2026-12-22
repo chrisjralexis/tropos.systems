@@ -1,4 +1,4 @@
-// C.11 Review: a supervisor sees what the technician recorded, who did it, the photos and files, and the time, before
+// C.10.1 Review: a supervisor sees what the technician recorded, who did it, the photos and files, and the time, before
 // deciding. Verification is of recorded activity only: never commissioning acceptance, report approval or any sign-off.
 import { useCallback, useEffect, useState } from 'react';
 import { FORM_TEMPLATES, diagnosticLine, type VisitDiagnostics } from '@tropos/shared';

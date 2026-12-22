@@ -354,7 +354,7 @@ export function EnergyApp() {
         const note = window.prompt('What is wrong with this work? REAP will follow up.')?.trim();
         if (note) void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'disputed', note }), 'Dispute sent to REAP.');
       },
-      // C.11: send a technician to this job (Field work); the API decides whether this person may.
+      // C.10.1: send a technician to this job (Field work); the API decides whether this person may.
       planHref: next && (writeWo || (me?.permissions ?? []).includes('field.dispatch')) ? `#/field?job=${w.id}` : '',
       canAdvance: writeWo && !!next, nextLabel: next === 'done' ? 'Close with findings' : next === 'in_progress' ? 'Start work' : 'Schedule',
       advance: () => {
@@ -420,7 +420,7 @@ export function EnergyApp() {
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} />}
     </>) : null,
-    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Service delegations, dispatch, review of submitted visits and offline sync exceptions' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
+    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: d ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${d.id}/${id}`, current: id === tab, count: id === 'maintenance' ? (d.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,

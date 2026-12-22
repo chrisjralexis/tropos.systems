@@ -69,6 +69,10 @@ installations covered by an active delegation · **—** never.
 | Acknowledge attendance or completion | — | — | — | — | — | — | — | own sites |
 | Manage delegations | — | — | — | — | provider side | — | ✓ (customer approval) | — |
 
+**What a provider's dispatcher sees of a customer (C.10.1).** Open work orders at installations covered by a delegation
+in force, if one of its activities suits the kind of work: title, kind, due date, installation. Not findings, costs, other
+jobs or the customer's people. In the other direction the customer sees the provider organisation, not the employee's name.
+
 **Implementation.** New roles in `packages/shared/src/rbac.ts`: `field_technician`, `field_engineer`,
 `field_supervisor`, `dispatcher`, `service_manager`. The existing `om_technician` maps to `field_technician`, with
 compatibility kept.

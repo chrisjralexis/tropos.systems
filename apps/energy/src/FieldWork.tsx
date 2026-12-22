@@ -14,6 +14,9 @@ type Delegation = { id: string; providerTenantId: string; customerTenantId: stri
   status: string; state: string; decisionNote: string | null; revokeReason: string | null };
 type Exception = { opId: string; tenantId: string; userId: string; visitId: string | null; visit: { title: string; siteName: string } | null; kind: string; result: string; reason: string | null; payload: unknown; clientCreatedAt: string | null; receivedAt: string };
 
+/** Cards below each other; `minmax(0, …)` lets a wide table scroll inside its card instead of widening the page on a phone. */
+const stack = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 } as const;
+
 export function FieldWorkspace({ fetcher, permissions, tenants, sites, toast }: { fetcher: Fetcher; permissions: string[]; tenants: Tenant[]; sites: Site[]; toast: Toast }) {
   const can = (p: string) => permissions.includes(p);
   const tabs = [
@@ -27,7 +30,7 @@ export function FieldWorkspace({ fetcher, permissions, tenants, sites, toast }: 
   const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0]?.id ?? '';
   if (!tabs.length) return <EmptyState title="No field work permissions">Field work needs a dispatcher, supervisor, service manager or delegation role.</EmptyState>;
   return (
-    <div className="tp-root" style={{ display: 'grid', gap: 12 }}>
+    <div className="tp-root" style={stack}>
       <Tabs items={tabs} value={tab} onChange={setTab} label="Field work" />
       <TabPanel id={tab}>
         {tab === 'dispatch' ? <Dispatch fetcher={fetcher} toast={toast} /> : null}
@@ -103,23 +106,24 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
   const mine = [...new Map(tenants.filter((t) => manager.has(t.id)).map((t) => [t.id, t])).values()];
   const customers = [...new Map(tenants.filter((t) => approver.has(t.id)).map((t) => [t.id, t])).values()];
   return (
-    <>
+    <div style={stack}>
     <Card title="Service delegations" subtitle="A provider works on a customer's installations only for the activities and period the customer approved. A delegation grants no membership of the customer's organisation.">
       {!rows.length ? <EmptyState title="No delegations" /> : null}
       {rows.map((d) => {
         const canDecide = approver.has(d.customerTenantId) && !member.has(d.providerTenantId) && d.status === 'proposed';
-        const canRevoke = (approver.has(d.customerTenantId) || manager.has(d.providerTenantId)) && (d.status === 'proposed' || d.status === 'active');
+        // Before a decision the customer approves or declines; only the provider can take its own request back.
+        const canRevoke = !canDecide && (approver.has(d.customerTenantId) || manager.has(d.providerTenantId)) && (d.status === 'proposed' || d.status === 'active');
         const note = notes[d.id] ?? '';
         return (
           <div key={d.id} style={{ borderTop: '1px solid var(--tp-color-line)', padding: '10px 0', display: 'grid', gap: 6 }}>
             <span><Badge tone={STATE_TONE[d.state] ?? 'neutral'}>{words(d.state)}</Badge> <strong>{d.provider ?? d.providerTenantId}</strong> for <strong>{d.customer ?? d.customerTenantId}</strong>{d.reference ? ` · ${d.reference}` : ''}</span>
             <span style={{ color: 'var(--tp-color-text-muted)' }}>{d.installations ? d.installations.map((x) => x.name ?? x.id).join(', ') : `${d.energySiteIds.length} installation${d.energySiteIds.length === 1 ? '' : 's'}`} · {d.activities.map(words).join(', ')} · {fmtDate(d.effectiveFrom)} to {fmtDate(d.expiresAt)}</span>
             {approver.has(d.customerTenantId) && member.has(d.providerTenantId) && d.status === 'proposed' ? <Notice tone="info">You belong to the provider as well, so someone else in the customer's organisation decides.</Notice> : null}
-            {canDecide || canRevoke ? <Field label={canDecide ? 'Note (optional for approval)' : 'Reason (required to revoke)'}>{(i) => <Input id={i.id} value={note} onChange={(e) => setNotes({ ...notes, [d.id]: e.target.value })} />}</Field> : null}
+            {canDecide || canRevoke ? <Field label={canDecide ? 'Note (optional for approval)' : 'Reason (at least 5 characters)'}>{(i) => <Input id={i.id} value={note} onChange={(e) => setNotes({ ...notes, [d.id]: e.target.value })} />}</Field> : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {canDecide ? <Button variant="primary" onClick={() => void post(d, 'decision', { decision: 'approve', note: note || undefined }, 'Delegation approved.')}>Approve</Button> : null}
               {canDecide ? <Button onClick={() => void post(d, 'decision', { decision: 'decline', note: note || undefined }, 'Delegation declined.')}>Decline</Button> : null}
-              {canRevoke ? <Button variant="danger" disabled={note.trim().length < 5} onClick={() => void post(d, 'revoke', { reason: note }, 'Delegation revoked; access ended now.')}>Revoke</Button> : null}
+              {canRevoke ? <Button variant="danger" disabled={note.trim().length < 5} onClick={() => void post(d, 'revoke', { reason: note }, d.status === 'proposed' ? 'Request withdrawn.' : 'Delegation revoked; access ended now.')}>{d.status === 'proposed' ? 'Withdraw request' : 'Revoke'}</Button> : null}
             </div>
           </div>
         );
@@ -131,7 +135,7 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
         {customers.map((t) => <div key={t.id} style={{ marginTop: 6 }}><strong>{t.name}</strong>: <code>{t.id}</code><ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>{sites.filter((x) => x.tenantId === t.id).map((x) => <li key={x.id}>{x.name}: <code style={{ overflowWrap: 'anywhere' }}>{x.id}</code></li>)}</ul></div>)}
       </Card>
     ) : null}
-    </>
+    </div>
   );
 }
 

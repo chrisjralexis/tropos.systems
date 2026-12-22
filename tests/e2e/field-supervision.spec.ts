@@ -1,4 +1,4 @@
-// C.11: the office side of Field work as an employee does it, by name and without identifiers: ask the customer for
+// C.10.1: the office side of Field work as an employee does it, by name and without identifiers: ask the customer for
 // approval, plan a visit for a job, give it to somebody else, look at the evidence, send it back, check it, and find it
 // again at the facility. The technician's phone work is prepared through the API (its own journeys are in field*.spec.ts).
 // Every person, organisation, reading and photo is synthetic.
@@ -21,6 +21,8 @@ const TECH = 'field.technician@example.invalid', SUP = 'field.supervisor@example
 /** No internal identifier may be something the person has to read, except the two codes that are meant to be handed over. */
 const ids = /\b(?:usr|wo|svv|sdl|sop)_[a-z0-9_]+/;
 const axe = async (page: Page) => { const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze(); expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]); };
+/** Nothing may widen the page on a phone; a table scrolls inside its card. */
+const fitsPhone = async (page: Page) => { const was = page.viewportSize()!; await page.setViewportSize({ width: 375, height: 800 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await page.setViewportSize(was); };
 
 test('approval, planning, review with evidence and the facility\'s record, without identifiers', async ({ browser, request }) => {
   test.setTimeout(120_000);
@@ -66,6 +68,7 @@ test('approval, planning, review with evidence and the facility\'s record, witho
   await expect(row).toContainText(`Waiting for ${name} to accept`);
   expect(await svc.locator('.tp-root').first().innerText()).not.toMatch(ids);
   await axe(svc);
+  await fitsPhone(svc);
 
   // ── The technician sees the instructions, then records (through the API) an observation with a photo, and time.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
@@ -100,6 +103,7 @@ test('approval, planning, review with evidence and the facility\'s record, witho
   await expect(sup.getByRole('button', { name: 'Send back for changes' })).toBeDisabled();
   await sup.getByLabel(/^Note/).fill('Please add which inverter.');
   await axe(sup);
+  await fitsPhone(sup);
   await sup.getByRole('button', { name: 'Send back for changes' }).click();
   await expect(sup.getByText('Sent back to the technician with your note.')).toBeVisible();
   await phone.reload();
@@ -116,8 +120,7 @@ test('approval, planning, review with evidence and the facility\'s record, witho
   await expect(visit).toContainText('checked');
   await expect(visit).toContainText(/REAP.* staff/);
   await expect(visit).not.toContainText(name);
-  await cust.setViewportSize({ width: 375, height: 800 });
-  expect(await cust.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await fitsPhone(cust);
 });
 
 test('work a phone could not save is explained in words, and only a decision is recorded', async ({ browser, request }) => {

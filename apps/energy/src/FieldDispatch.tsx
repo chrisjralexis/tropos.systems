@@ -1,4 +1,4 @@
-// C.11 Dispatch: a visit is made by choosing a job, an activity and a person by name. The API decides which jobs and
+// C.10.1 Dispatch: a visit is made by choosing a job, an activity and a person by name. The API decides which jobs and
 // people a dispatcher may choose (own organisation, or a customer's delegation in force); nothing here widens that.
 import { useCallback, useEffect, useState } from 'react';
 import { FORM_TEMPLATES } from '@tropos/shared';
@@ -22,6 +22,7 @@ export function useVisits(fetcher: Fetcher) {
 const EMPTY = { activity: '', assigneeUserId: '', formKey: '', scheduledStart: '', instructions: '' };
 function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toast; onCreated: () => Promise<void> }) {
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [err, setErr] = useState('');
   const [job, setJob] = useState<Job | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -30,7 +31,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
   const choose = useCallback((j: Job | null) => { setJob(j); setF({ ...EMPTY, activity: j?.activities[0] ?? '' }); }, []);
   const load = useCallback(async () => {
     try {
-      setErr(''); const r = await api<{ data: Job[] }>(fetcher, 'GET', '/v1/field/dispatch/work-orders'); setJobs(r.data);
+      setErr(''); const r = await api<{ data: Job[]; truncated: boolean }>(fetcher, 'GET', '/v1/field/dispatch/work-orders'); setJobs(r.data); setTruncated(r.truncated);
       // Opened from a work order in a facility's Maintenance section.
       const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('job');
       const hit = r.data.filter((j) => j.workOrderId === wanted);
@@ -62,6 +63,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
         <EmptyState title="No open jobs to plan">Raise a work order in the facility's Maintenance section first. For a customer's facility, the customer must also have approved a service delegation.</EmptyState>
       ) : (
         <>
+          {truncated ? <Notice tone="info">Only the 500 jobs with the earliest due dates are listed.</Notice> : null}
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
             <Field label="Job" required>{(i) => (
               <Select id={i.id} value={job ? keyOf(job) : ''} onChange={(e) => choose(jobs.find((j) => keyOf(j) === e.target.value) ?? null)}>
@@ -114,7 +116,7 @@ export function Dispatch({ fetcher, toast }: { fetcher: Fetcher; toast: Toast })
   };
   const shown = (rows ?? []).filter((v) => all || !FINISHED.includes(v.state) || (v.state === 'verified' && v.workOrder.state !== 'done'));
   return (
-    <>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <NewVisit fetcher={fetcher} toast={toast} onCreated={load} />
       <Card title="Visits" subtitle="Visits of your organisation and of customers who have approved you.">
         {err ? <ErrorState detail={err} onRetry={() => void load()} /> : rows == null ? <Skeleton height={80} /> : (
@@ -137,7 +139,7 @@ export function Dispatch({ fetcher, toast }: { fetcher: Fetcher; toast: Toast })
           </>
         )}
       </Card>
-    </>
+    </div>
   );
 }
 
