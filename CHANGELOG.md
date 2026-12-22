@@ -19,6 +19,7 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Transition, regional comparison):** the highest value of a measure always filled its bar, so a share of 38 % looked complete. A share now fills its part of 0 to 100 %; every other bar names its scale. A value of zero has no bar, and a missing one stays "—". Example data that passed the input checks is labelled "example: verified inputs", not "verified".
 - **Added (API document):** the answers of all 14 Tropos Edge operations are described and tested against real ones. No behaviour changed.
 - **Added (API):** `healthReport` and `queueDamage` in the answers about gateways. **Migration:** `0091_edge_health_refusals.sql` (additive: two nullable columns, one index). Versions unchanged; protocol 1 unchanged.
+- **Security (dependencies):** corrected the advisories published on 22 December 2026 for `domutils` (high), `css-what` (moderate) and `hono` (low). The first two come with `react-native-svg`, whose CSS part the Driver does not use; it now gets `css-select` 7.0.0 through `overrides`. Hono is 4.13.27; the affected AWS Lambda adapter is not used.
 
 ### Developer handover (C.10.4)
 
