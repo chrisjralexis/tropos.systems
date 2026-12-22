@@ -4,7 +4,8 @@
 // before and after the intervention are deterministic). A REAP technician runs a diagnostic session on a customer
 // visit; a supervisor verifies; the customer's report staff prepare a controlled diagnostic summary that a different
 // person approves and issues. Isolation, revocation and the closed-window rule are checked along the way.
-// All organisations, people, equipment and readings are synthetic. Screenshots are written to docs/screenshots/c9i/.
+// All organisations, people, equipment and readings are synthetic. Screenshots go to generated-artifacts/c9i/, which
+// Git ignores: running the tests never changes a file of the repository. The pictures in docs/screenshots/c9i/ are the record of C.9I.
 import { test, expect, devices, type APIRequestContext, type Page } from '@playwright/test';
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
@@ -20,7 +21,7 @@ const ROOT = process.cwd();
 const TSX = path.join(ROOT, 'node_modules', '.bin', 'tsx');
 const CLI = path.join(ROOT, 'services', 'edge-agent', 'src', 'cli.ts');
 const SIM_PORT = 15120;
-const SHOTS = path.join(ROOT, 'docs', 'screenshots', 'c9i');
+const SHOTS = path.join(ROOT, 'generated-artifacts', 'c9i');
 mkdirSync(SHOTS, { recursive: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 const pause = () => new Promise((r) => setTimeout(r, 1100)); // distinct observation instants
