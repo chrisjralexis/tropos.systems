@@ -8,15 +8,16 @@
 // equipment read from the simulator says so beside its name.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, ProvenanceTag, Select, Skeleton, fmtAge, fmtDate, type Tone } from '@tropos/ui-web';
+import { healthState, lossFigure, outOfDate, refusal, type HealthReport, type HealthState } from './edge-health';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type Site = { id: string; tenantId: string; name: string };
 type Gateway = { id: string; tenantId: string; energySiteId: string; siteName: string | null; name: string; status: string; configRevision: number; pollSeconds: number;
-  agentVersion: string | null; lastSeenAt: string | null; connectivity: 'never_connected' | 'online' | 'offline'; lastHealth: { queueDepth?: number; oldestUnacknowledgedAt?: string | null } | null; revokeReason: string | null };
+  agentVersion: string | null; lastSeenAt: string | null; connectivity: 'never_connected' | 'online' | 'offline'; lastHealth: { queueDepth?: number; oldestUnacknowledgedAt?: string | null } | null; healthReport?: HealthReport; revokeReason: string | null };
 type Detail = { gateway: Gateway; keys: { fingerprint: string; status: string; submittedAt: string }[]; enrolmentCodes: { state: string; expiresAt: string }[];
   mappings: { id: string; deviceId: string; device: string; profile: string; host: string; port: number; unitId: number; communication: { ok: boolean; at: string; error: string | null } | null; lastObservedAt: string | null; lastGoodAt: string | null }[];
-  dataLoss: { from: string; to: string; observations: number; reason: string }[]; batches: { count: number; lastReceivedAt: string | null };
-  signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number }; openedAt: string; resolvedAt: string | null }[] };
+  dataLoss: { from: string; to: string; observations: number; reason: string }[]; queueDamage?: { at: string; recovered: number; reportedAt: string }[]; batches: { count: number; lastReceivedAt: string | null };
+  signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number; damagedQueues?: number }; openedAt: string; resolvedAt: string | null }[] };
 /** What each communication problem means and what to look at. Never a statement about the condition of the equipment. */
 const SIGNAL: Record<string, { title: string; look: string }> = {
   offline: { title: 'No contact with the gateway', look: 'Check its power and internet connection. A gateway that still runs keeps readings in its own storage and sends them when it is back. That storage is limited: in a long outage the oldest readings are lost, and a storage failure can lose more. The gateway reports the losses it could count.' },
@@ -24,16 +25,17 @@ const SIGNAL: Record<string, { title: string; look: string }> = {
   equipment_unreachable: { title: 'Some equipment does not answer', look: 'Check the local address, unit id and cabling of the equipment marked below.' },
   deliveries_rejected: { title: 'Readings were rejected', look: 'Usually the mapping, the profile or the gateway clock.' },
   queue_backlog: { title: 'Readings are waiting on the gateway', look: 'It is in contact but is not clearing its backlog.' },
-  data_loss: { title: 'The gateway reported lost readings', look: 'The missing period is listed under reported data loss. It is never filled in.' },
+  data_loss: { title: 'The gateway reported lost readings', look: 'What is known is listed under reported data loss. It is never filled in.' },
 };
 type Obs = { data: { deviceId: string; parameter: string; value: number | null; unit: string; quality: string; observedAt: string; stale: boolean }[];
   counters: { deviceId: string; observedKwh: number; resets: number; gaps: number; intervals: unknown[] }[]; basis: string };
 const STATUS_TONE: Record<string, Tone> = { pending: 'neutral', awaiting_approval: 'warn', active: 'ok', revoked: 'danger', decommissioned: 'neutral' };
 const CONN: Record<Gateway['connectivity'], { label: string; tone: Tone }> = { online: { label: 'Online', tone: 'ok' }, offline: { label: 'Offline', tone: 'danger' }, never_connected: { label: 'Never connected', tone: 'neutral' } };
 const words = (s: string) => s.replace(/_/g, ' ');
-/** Too old to call present: 15 minutes, or three polls and two minutes if longer. The rule of the monitoring signal
- *  `telemetry_stale` (docs/103 §5). The API's `stale` is another fact: the reading was already old when it arrived. */
-export const outOfDate = (at: string, pollSeconds: number, now = Date.now()) => now - Date.parse(at) > Math.max(15 * 60_000, (3 * pollSeconds + 120) * 1000);
+const REPORT: Record<HealthState, { label: string; tone: Tone }> = { current: { label: 'Accepted', tone: 'ok' }, refused: { label: 'Refused', tone: 'warn' }, overdue: { label: 'Overdue', tone: 'warn' },
+  unreachable: { label: 'Not known now', tone: 'neutral' }, none: { label: 'None received', tone: 'neutral' } };
+/** Where a fact comes from when it is not present: the last contact, or the last report that was accepted. */
+const asOf = (s: HealthState) => (s === 'refused' || s === 'overdue' ? 'in the last accepted report' : 'at the last contact');
 
 async function api<T>(f: Fetcher, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const r = await f(path, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
@@ -76,8 +78,9 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
             columns={[
               { id: 'name', header: 'Gateway', cell: (g) => <><strong>{g.name}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{g.siteName ?? '—'}</span></> },
               { id: 'status', header: 'Status', cell: (g) => <Badge tone={STATUS_TONE[g.status] ?? 'neutral'}>{words(g.status)}</Badge> },
-              { id: 'conn', header: 'Gateway connectivity', cell: (g) => <><Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>{g.lastSeenAt ? <span style={{ color: 'var(--tp-color-text-muted)' }}> · {fmtAge(g.lastSeenAt)}</span> : null}</> },
-              { id: 'queue', header: 'Queued on gateway', numeric: true, cell: (g) => (g.lastHealth?.queueDepth == null ? '—' : <>{g.lastHealth.queueDepth}{g.connectivity === 'offline' ? <Then> at the last contact</Then> : null}</>) },
+              { id: 'conn', header: 'Gateway connectivity', cell: (g) => <><Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>{g.lastSeenAt ? <span style={{ color: 'var(--tp-color-text-muted)' }}> · {fmtAge(g.lastSeenAt)}</span> : null}
+                {g.status === 'active' && ['refused', 'overdue'].includes(healthState(g)) ? <><br /><Badge tone="warn">{healthState(g) === 'refused' ? 'Health report refused' : 'No recent health report'}</Badge></> : null}</> },
+              { id: 'queue', header: 'Queued on gateway', numeric: true, cell: (g) => (g.lastHealth?.queueDepth == null ? '—' : <>{g.lastHealth.queueDepth}{healthState(g) === 'current' ? null : <Then> {asOf(healthState(g))}</Then>}</>) },
               { id: 'agent', header: 'Agent', cell: (g) => g.agentVersion ?? '—' },
               { id: 'open', header: '', cell: (g) => <Button size="sm" onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Close' : 'Details'}</Button> },
             ]} />
@@ -131,6 +134,9 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
   const pending = d.keys.find((k) => k.status === 'pending');
   const act = async (path: string, body: unknown, msg: string) => { try { await api(fetcher, 'POST', `/v1/edge/gateways/${id}/${path}`, body); toast(msg); await load(); onChanged(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); } };
   const offline = g.connectivity === 'offline' && g.status === 'active';
+  // What the gateway says about its queue and equipment is present only while its reports are accepted.
+  const report = healthState(g), present = g.status === 'active' && report === 'current', hr = g.healthReport, damages = d.queueDamage ?? [];
+  const loss = lossFigure(d.dataLoss.reduce((n, l) => n + l.observations, 0), d.dataLoss.length, damages.length);
   const latest = (dev: string, p: string) => obs?.data.filter((o) => o.deviceId === dev && o.parameter === p).at(-1);
   return (
     <Card title={`${g.name} · ${g.siteName ?? '—'}`} subtitle={`Configuration revision ${g.configRevision} · poll every ${g.pollSeconds} s · ${d.batches.count} batch${d.batches.count === 1 ? '' : 'es'} received`}>
@@ -150,15 +156,28 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
           Everything below is what it last reported. {SIGNAL.offline!.look}
         </Notice>
       ) : null}
+      {g.status === 'active' && report === 'refused' ? (
+        <Notice tone="warn" title="Tropos Core refuses this gateway’s health report">
+          <p>Last refused {fmtAge(hr!.refusedAt!)}, because {refusal(hr!.refusedReason).why}. {refusal(hr!.refusedReason).todo}</p>
+          <p style={{ marginBottom: 0 }}>{hr!.acceptedAt ? `What is shown below about its queue and equipment is from the last accepted report, ${fmtDate(hr!.acceptedAt, { time: true })}.` : 'No report has been accepted yet, so its queue and equipment are not known.'} The gateway keeps its records of lost readings and sends them again. Readings are accepted separately.</p>
+        </Notice>
+      ) : null}
+      {g.status === 'active' && report === 'overdue' ? (
+        <Notice tone="warn" title={hr?.acceptedAt ? `In contact, but no health report accepted since ${fmtDate(hr.acceptedAt, { time: true })}` : 'In contact, but no health report has been accepted'}>
+          <p style={{ marginBottom: hr?.acceptedAt ? undefined : 0 }}>No recent report has arrived. Tropos Core cannot see why: look at the output of the agent on the gateway.{hr?.refusedAt && (!hr.acceptedAt || hr.refusedAt > hr.acceptedAt) ? ` The last one that arrived was refused on ${fmtDate(hr.refusedAt, { time: true })}, because ${refusal(hr.refusedReason).why}.` : ''}</p>
+          {hr?.acceptedAt ? <p style={{ marginBottom: 0 }}>What is shown below about its queue and equipment is from the last accepted report.</p> : null}
+        </Notice>
+      ) : null}
       {d.signals.filter((x) => !x.resolvedAt && x.signal !== 'offline').map((x) => (
         <Notice key={x.signal} tone={x.signal === 'data_loss' ? 'danger' : 'warn'} title={`${SIGNAL[x.signal]?.title ?? words(x.signal)} · since ${fmtDate(x.openedAt, { time: true })}`}>
-          {x.detail.observations != null ? `${x.detail.observations} readings. ` : ''}{x.detail.reasons?.length ? `Reason: ${x.detail.reasons.join('; ')}. ` : ''}{SIGNAL[x.signal]?.look ?? ''}
+          {x.detail.observations != null ? `${x.detail.observations} readings. ` : ''}{x.detail.damagedQueues ? 'Its storage failed, and an unknown number of readings was lost. ' : ''}{x.detail.reasons?.length ? `Reason: ${x.detail.reasons.join('; ')}. ` : ''}{SIGNAL[x.signal]?.look ?? ''}
         </Notice>
       ))}
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', margin: '8px 0' }}>
         <Fact label="Gateway connectivity" value={<Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>} note={g.lastSeenAt ? `last contact ${fmtAge(g.lastSeenAt)}` : 'no contact yet'} />
-        <Fact label="Queued on the gateway" value={g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)} note={`${g.lastHealth?.oldestUnacknowledgedAt ? `oldest ${fmtAge(g.lastHealth.oldestUnacknowledgedAt)}` : g.lastHealth ? 'nothing waiting' : '—'}${offline ? ' · at the last contact' : ''}`} />
-        <Fact label="Reported data loss" value={String(d.dataLoss.reduce((n, l) => n + l.observations, 0))} note={d.dataLoss.length ? `${d.dataLoss.length} period${d.dataLoss.length === 1 ? '' : 's'}; never filled in` : 'none reported'} />
+        <Fact label="Queued on the gateway" value={g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)} note={`${g.lastHealth?.oldestUnacknowledgedAt ? `oldest ${fmtAge(g.lastHealth.oldestUnacknowledgedAt)}` : g.lastHealth ? 'nothing waiting' : '—'}${g.lastHealth && !present ? ` · ${asOf(report)}` : ''}`} />
+        <Fact label="Health report" value={<Badge tone={g.status === 'active' ? REPORT[report].tone : 'neutral'}>{g.status === 'active' || report === 'none' ? REPORT[report].label : 'Not known now'}</Badge>} note={report === 'refused' ? `refused ${fmtAge(hr!.refusedAt!)}` : hr?.acceptedAt ? `last accepted ${fmtAge(hr.acceptedAt)}` : 'none accepted yet'} />
+        <Fact label="Reported data loss" value={loss.value} note={loss.note} />
         <Fact label="Key" value={d.keys.find((k) => k.status === 'approved')?.fingerprint.slice(0, 19) ?? '—'} note={d.keys.find((k) => k.status === 'approved') ? 'approved' : 'no approved key'} />
       </div>
       <h3 style={{ margin: '12px 0 4px' }}>Equipment</h3>
@@ -167,7 +186,7 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
           columns={[
             { id: 'dev', header: 'Equipment', cell: (x) => <>{x.device}{x.profile.startsWith('synthetic.') ? <> <ProvenanceTag source="simulated" /><br /><Then>A simulator, not real equipment</Then></> : null}<br /><span style={{ color: 'var(--tp-color-text-muted)', fontFamily: 'var(--tp-font-mono)', fontSize: 12 }}>{x.profile} · {x.host}:{x.port} · unit {x.unitId}</span></> },
             { id: 'comm', header: 'Equipment communication', cell: (x) => (!x.communication ? <><Badge tone="neutral">Not reported</Badge></>
-              : offline ? <><Badge tone="neutral">Not known now</Badge><br /><Then>{x.communication.ok ? 'Answered' : 'Did not answer'} at the last contact</Then></>
+              : !present ? <><Badge tone="neutral">Not known now</Badge><br /><Then>{x.communication.ok ? 'Answered' : 'Did not answer'} {asOf(report)}</Then></>
               : <Badge tone={x.communication.ok ? 'ok' : 'danger'}>{x.communication.ok ? 'Answered last poll' : `No answer: ${x.communication.error ?? '—'}`}</Badge>) },
             { id: 'fresh', header: 'Telemetry freshness', cell: (x) => { const old = !!x.lastGoodAt && outOfDate(x.lastGoodAt, g.pollSeconds);
               return !x.lastGoodAt ? <Badge tone="neutral">No reading received</Badge> : <><Badge tone={old ? 'warn' : offline ? 'neutral' : 'ok'}>{old ? 'Out of date' : offline ? 'Last known' : 'Current'}</Badge><br /><Then>last good value {fmtAge(x.lastGoodAt)}</Then></>; } },
@@ -181,13 +200,16 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
         <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', alignItems: 'end' }}>
           <Field label="Equipment">{(i) => <Select id={i.id} value={m.deviceId} onChange={(e) => setM({ ...m, deviceId: e.target.value })}><option value="">—</option>{devices.map((x) => <option key={x.id} value={x.id}>{words(x.kind)} {x.serial ?? ''}</option>)}</Select>}</Field>
           <Field label="Profile">{(i) => <Select id={i.id} value={m.profile} onChange={(e) => setM({ ...m, profile: e.target.value })}><option value="">—</option>{profiles.map((p) => <option key={p.ref} value={p.ref}>{p.ref} ({words(p.verification)})</option>)}</Select>}</Field>
-          <Field label="Local address" hint="Private network address">{(i) => <Input id={i.id} value={m.host} onChange={(e) => setM({ ...m, host: e.target.value })} placeholder="192.168.1.20" />}</Field>
+          <Field label="Local address">{(i) => <Input id={i.id} value={m.host} onChange={(e) => setM({ ...m, host: e.target.value })} placeholder="192.168.1.20" />}</Field>
           <Field label="Port">{(i) => <Input id={i.id} inputMode="numeric" value={m.port} onChange={(e) => setM({ ...m, port: e.target.value })} />}</Field>
           <Field label="Unit id">{(i) => <Input id={i.id} inputMode="numeric" value={m.unitId} onChange={(e) => setM({ ...m, unitId: e.target.value })} />}</Field>
           <Button disabled={!m.deviceId || !m.profile || !m.host} onClick={() => void act('mappings', { deviceId: m.deviceId, profile: m.profile, host: m.host.trim(), port: Number(m.port), unitId: Number(m.unitId) }, 'Equipment mapped; the gateway picks it up at its next configuration pull.')}>Map equipment</Button>
+          <span style={{ gridColumn: '1 / -1' }}><Then>The local address is one of the private network at the installation.</Then></span>
         </div>
       ) : null}
-      {d.dataLoss.length ? <><h3 style={{ margin: '12px 0 4px' }}>Reported data loss</h3><ul>{d.dataLoss.map((l, i) => <li key={i}>{l.observations} observations from {fmtDate(l.from, { time: true })} to {fmtDate(l.to, { time: true })} ({words(l.reason)})</li>)}</ul></> : null}
+      {d.dataLoss.length || damages.length ? <><h3 style={{ margin: '12px 0 4px' }}>Reported data loss</h3><ul>
+        {damages.map((x) => <li key={x.at}>An unknown number of observations: the gateway’s storage was damaged. Noticed {fmtDate(x.at, { time: true })}; {x.recovered === 0 ? 'none of the waiting ones' : `${x.recovered} of the waiting ones`} could be saved.</li>)}
+        {d.dataLoss.map((l, i) => <li key={i}>{l.observations} observations from {fmtDate(l.from, { time: true })} to {fmtDate(l.to, { time: true })} ({words(l.reason)})</li>)}</ul></> : null}
       {write ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12 }}>
           {['pending', 'active'].includes(g.status) ? <Button onClick={() => void (async () => { try { const r = await api<{ enrolmentCode: string; expiresAt: string }>(fetcher, 'POST', `/v1/edge/gateways/${id}/enrolment-code`); toast(`New enrolment code (shown once): ${r.enrolmentCode}`); await load(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); } })()}>{g.status === 'active' ? 'Rotate key (new code)' : 'New enrolment code'}</Button> : null}

@@ -65,7 +65,11 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     pollSeconds: g.poll_seconds, agentVersion: g.agent_version ?? null, hardware: g.hardware ?? null, lastSeenAt: iso(g.last_seen_at),
     // Connectivity is a fact about the gateway only; equipment communication and data freshness are reported separately.
     connectivity: !g.last_seen_at ? 'never_connected' : now.getTime() - new Date(s(g.last_seen_at)).getTime() <= contactLimitMs(Number(g.poll_seconds)) ? 'online' : 'offline',
-    lastHealth: g.last_health ?? null, approvedAt: iso(g.approved_at), revokedAt: iso(g.revoked_at), revokeReason: g.revoke_reason ?? null, createdAt: iso(g.created_at),
+    lastHealth: g.last_health ?? null,
+    // What Core knows about the reports themselves (B49): the last one it accepted and the last signed one it refused.
+    // The later of the two holds now. A report that never arrived leaves nothing here, and Core cannot say why.
+    healthReport: { acceptedAt: iso((g.last_health as { receivedAt?: string } | null)?.receivedAt), refusedAt: iso(g.health_refused_at), refusedReason: g.health_refused_reason ?? null },
+    approvedAt: iso(g.approved_at), revokedAt: iso(g.revoked_at), revokeReason: g.revoke_reason ?? null, createdAt: iso(g.created_at),
   });
   async function issueCode(c: Context<Env>, p: Principal, g: Row) {
     const code = newCode();
@@ -132,6 +136,8 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         FROM edge_equipment_mappings m JOIN energy_devices d ON d.id=m.device_id WHERE m.gateway_id=$1 AND m.removed_at IS NULL ORDER BY m.created_at`, [g.id])).rows,
       codes: (await q.query<Row>('SELECT id, expires_at, created_at, used_at, withdrawn_at FROM edge_enrolments WHERE gateway_id=$1 ORDER BY created_at DESC LIMIT 10', [g.id])).rows,
       loss: (await q.query<Row>('SELECT from_at, to_at, observations, reason, reported_at FROM edge_data_loss WHERE gateway_id=$1 ORDER BY reported_at DESC LIMIT 50', [g.id])).rows,
+      // Damaged queues (B50): each once, as it was reported. How many readings were lost with them is not known.
+      damage: (await q.query<Row>(`SELECT detail, occurred_at FROM audit_events WHERE target_id=$1 AND tenant_id=$2 AND action='edge.queue.damaged' ORDER BY occurred_at DESC, id DESC LIMIT 50`, [g.id, t])).rows,
       signals: (await q.query<Row>('SELECT signal, detail, opened_at, last_observed_at, resolved_at FROM edge_gateway_signals WHERE gateway_id=$1 ORDER BY resolved_at IS NOT NULL, opened_at DESC LIMIT 20', [g.id])).rows,
       batches: (await q.query<Row>('SELECT count(*)::int AS n, max(received_at) AS last FROM edge_batches WHERE gateway_id=$1', [g.id])).rows[0]!,
     }));
@@ -149,6 +155,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
           communication: poll ? { ok: poll.ok, at: poll.at, error: poll.error ?? null } : null, lastObservedAt: iso(m.last_observed_at), lastGoodAt: iso(m.last_good_at) };
       }),
       dataLoss: d.loss.map((l) => ({ from: iso(l.from_at), to: iso(l.to_at), observations: l.observations, reason: l.reason, reportedAt: iso(l.reported_at) })),
+      queueDamage: d.damage.map((x) => { const v = x.detail as { at: string; recovered: number }; return { at: v.at, recovered: v.recovered, reportedAt: iso(x.occurred_at) }; }),
       signals: d.signals.map((x) => ({ signal: x.signal, detail: x.detail, openedAt: iso(x.opened_at), lastObservedAt: iso(x.last_observed_at), resolvedAt: iso(x.resolved_at) })),
       batches: { count: d.batches.n, lastReceivedAt: iso(d.batches.last) },
     });
@@ -403,17 +410,25 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     return c.json({ ...ack, configRevision: config.configRevision });
   });
 
+  /** A signed report that is refused leaves its time and Core's own reason (B49), so that people see it in Energy and not
+   *  only at the gateway. Nothing the gateway wrote is kept. The answer to the gateway stays the error. */
+  async function refuseHealth(g: Row, reason: 'unsupported_protocol' | 'invalid_report' | 'conflicting_loss', error: ApiError): Promise<never> {
+    await deps.db.sys((q) => q.query('UPDATE edge_gateways SET health_refused_at=$2, health_refused_reason=$3 WHERE id=$1', [g.id, deps.now(), reason]));
+    throw error;
+  }
   app.post('/v1/edge/health', async (c) => {
     const raw = await readRaw(c);
     const g = await signedGateway(c, raw);
-    const j = parseJson(raw) as { protocol?: unknown };
-    if (j?.protocol !== EDGE_PROTOCOL) throw unsupported();
+    let j: { protocol?: unknown };
+    try { j = parseJson(raw) as { protocol?: unknown }; } catch (e) { return refuseHealth(g, 'invalid_report', e as ApiError); }
+    if (j?.protocol !== EDGE_PROTOCOL) return refuseHealth(g, 'unsupported_protocol', unsupported());
     const parsed = Health.safeParse(j);
-    if (!parsed.success) throw new ApiError('bad_request', 'invalid health report');
+    if (!parsed.success) return refuseHealth(g, 'invalid_report', new ApiError('bad_request', 'invalid health report'));
     const h = parsed.data;
     const now = deps.now();
     const ids = h.dataLoss.flatMap((l) => l.id ?? []);
-    if (new Set(ids).size !== ids.length) throw new ApiError('bad_request', 'a data-loss id is used twice');
+    if (new Set(ids).size !== ids.length) return refuseHealth(g, 'invalid_report', new ApiError('bad_request', 'a data-loss id is used twice'));
+    const reused = new ApiError('conflict', 'a data-loss id was already used for another incident');
     const done = await deps.db.sys(async (q) => {
       // A report repeated after a lost response carries the same loss ids and is recorded once.
       const added: typeof h.dataLoss = [], states = new Map<string, 'recorded' | 'already_recorded'>();
@@ -423,7 +438,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         if (!l.id) continue;
         // "Already recorded" is said only of the same incident; an id used for another one would hide a loss.
         if (!r.rows.length && !(await q.query('SELECT 1 FROM edge_data_loss WHERE gateway_id=$1 AND loss_ref=$2 AND from_at=$3 AND to_at=$4 AND observations=$5 AND reason=$6', [g.id, l.id, l.from, l.to, l.observations, l.reason])).rows.length)
-          throw new ApiError('conflict', 'a data-loss id was already used for another incident');
+          throw reused; // nothing of the report is stored
         states.set(l.id, r.rows.length ? 'recorded' : 'already_recorded');
       }
       await q.query('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3, agent_version=$4 WHERE id=$1', [g.id, now, JSON.stringify({ ...h, receivedAt: now.toISOString() }), h.agent.version]);
@@ -434,7 +449,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
         SELECT $1,NULL,'edge_gateway','edge.queue.damaged','energy','edge_gateway',$2,$3,$4::jsonb WHERE NOT EXISTS (SELECT 1 FROM audit_events WHERE tenant_id=$1 AND target_id=$2 AND action='edge.queue.damaged' AND detail->>'at'=$5) RETURNING id`,
         [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ at: h.queueDamage.at, recovered: h.queueDamage.recovered, lost: 'unknown' }), h.queueDamage.at]);
       return { recorded: added.length, states, damage: h.queueDamage ? { at: h.queueDamage.at, state: damage!.rows.length ? 'recorded' as const : 'already_recorded' as const } : null };
-    });
+    }).catch((e: unknown) => { if (e === reused) return refuseHealth(g, 'conflicting_loss', reused); throw e; });
     // The receipt (C.10.2) goes out only after the transaction above has committed. Older agents ignore it.
     const receipt: HealthReceipt | undefined = h.reportId && ids.length === h.dataLoss.length
       ? { gatewayId: g.id as string, reportId: h.reportId, dataLoss: [...done.states].map(([id, state]) => ({ id, state })), queueDamage: done.damage } : undefined;

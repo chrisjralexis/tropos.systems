@@ -22,7 +22,7 @@ export const contactLimitMs = (pollSeconds: number) => 3 * pollSeconds * 1000 + 
 
 type GatewayFacts = {
   id: string; tenant_id: string; energy_site_id: string; poll_seconds: number; last_seen_at: string | Date | null; approved_at: string | Date; last_health: Health | null;
-  mapped_since: string | Date | null; last_accepted_at: string | Date | null; rejected: number; rejected_batches: number; reasons: string[] | null; lost: number;
+  mapped_since: string | Date | null; last_accepted_at: string | Date | null; rejected: number; rejected_batches: number; reasons: string[] | null; lost: number; damaged: number;
 };
 type Health = { receivedAt?: string; queueDepth?: number; oldestUnacknowledgedAt?: string | null; refusedObservations?: number; polls?: { equipment: string; ok: boolean }[] };
 const ms = (t: string | Date | null | undefined) => (t == null ? null : new Date(t).getTime());
@@ -45,7 +45,8 @@ export function judge(g: GatewayFacts, now: Date): { open: Partial<Record<EdgeSi
     if ((oldest != null && t - oldest > BACKLOG_MS) || (h.refusedObservations ?? 0) > 0) open.queue_backlog = { queueDepth: h.queueDepth ?? null, oldestUnacknowledgedAt: h.oldestUnacknowledgedAt ?? null, refusedObservations: h.refusedObservations ?? 0 };
   }
   if (g.rejected > 0) open.deliveries_rejected = { observations: g.rejected, batches: g.rejected_batches, reasons: (g.reasons ?? []).slice(0, 5) };
-  if (g.lost > 0) open.data_loss = { observations: g.lost };
+  // A damaged queue lost a number of readings that nobody knows; it is said so, not counted as none.
+  if (g.lost > 0 || g.damaged > 0) open.data_loss = { ...(g.lost > 0 ? { observations: g.lost } : {}), ...(g.damaged > 0 ? { damagedQueues: g.damaged } : {}) };
   return { open, unknown: [] };
 }
 
@@ -61,7 +62,8 @@ export async function runEdgeMonitor(deps: Deps): Promise<{ gateways: number; op
         (SELECT min(m.created_at) FROM edge_equipment_mappings m WHERE m.gateway_id=g.id AND m.removed_at IS NULL) AS mapped_since,
         (SELECT b.received_at FROM edge_batches b WHERE b.gateway_id=g.id AND (b.ack->>'accepted')::int > 0 ORDER BY b.received_at DESC LIMIT 1) AS last_accepted_at,
         coalesce(r.rejected, 0)::int AS rejected, coalesce(r.batches, 0)::int AS rejected_batches, r.reasons,
-        (SELECT coalesce(sum(l.observations), 0)::int FROM edge_data_loss l WHERE l.gateway_id=g.id AND l.reported_at > $1) AS lost
+        (SELECT coalesce(sum(l.observations), 0)::int FROM edge_data_loss l WHERE l.gateway_id=g.id AND l.reported_at > $1) AS lost,
+        (SELECT count(*)::int FROM audit_events a WHERE a.target_id=g.id AND a.action='edge.queue.damaged' AND a.occurred_at > $1) AS damaged
       FROM edge_gateways g
       LEFT JOIN LATERAL (SELECT count(*) AS rejected, count(DISTINCT b.batch_id) AS batches, array_agg(DISTINCT x->>'reason') AS reasons
         FROM edge_batches b, jsonb_array_elements(b.ack->'rejected') x WHERE b.gateway_id=g.id AND b.received_at > $1) r ON true

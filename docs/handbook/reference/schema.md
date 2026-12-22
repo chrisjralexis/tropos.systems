@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 146. **Migrations:** 75.
+**Tables:** 146. **Migrations:** 76.
 
 ## Contents
 
@@ -2377,10 +2377,12 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 | `revoked_by` | text | yes |  |  |
 | `revoked_at` | timestamp with time zone | yes |  |  |
 | `revoke_reason` | text | yes |  |  |
+| `health_refused_at` | timestamp with time zone | yes |  | When Tropos Core last refused a signed health report of this gateway. Compare with receivedAt in last_health: the later one says what holds now. |
+| `health_refused_reason` | text | yes |  | Why, from a fixed list: unsupported_protocol, invalid_report, conflicting_loss. Never text sent by the gateway. |
 
 **Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
-**Checks:** (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((status <> ALL (ARRAY['revoked'::text, 'decommissioned'::text])) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); ((id ~ '^egw_[a-z0-9]{8,40}$'::text)); (((length(name) >= 1) AND (length(name) <= 120))); (((poll_seconds >= 5) AND (poll_seconds <= 3600))); ((status = ANY (ARRAY['pending'::text, 'awaiting_approval'::text, 'active'::text, 'revoked'::text, 'decommissioned'::text])))
+**Checks:** (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((status <> ALL (ARRAY['revoked'::text, 'decommissioned'::text])) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); (((health_refused_at IS NULL) = (health_refused_reason IS NULL))); ((health_refused_reason = ANY (ARRAY['unsupported_protocol'::text, 'invalid_report'::text, 'conflicting_loss'::text]))); ((id ~ '^egw_[a-z0-9]{8,40}$'::text)); (((length(name) >= 1) AND (length(name) <= 120))); (((poll_seconds >= 5) AND (poll_seconds <= 3600))); ((status = ANY (ARRAY['pending'::text, 'awaiting_approval'::text, 'active'::text, 'revoked'::text, 'decommissioned'::text])))
 
 ### edge_observations
 

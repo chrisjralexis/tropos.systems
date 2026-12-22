@@ -43,7 +43,7 @@ reports it once), job `edge.monitor`. Endpoints: [API reference](../reference/ap
 - **Read-only by construction.** Write function codes are refused in code and by a test. Core has no way to send a command.
 - **Scope comes from the gateway's record,** never from what the gateway says about itself.
 - **Delete only after an acknowledgement** that names the batch and accounts for every reading (`verifyAck`). A status of 200 alone proves nothing.
-- **Losses are counted and reported.** A full queue drops the oldest and says how many. A damaged queue says "an unknown number".
+- **Losses are counted and reported.** A full queue drops the oldest and says how many. A damaged queue says "an unknown number"; each damage is its own incident, listed outside the queue until Core has named it in a receipt.
 - **Nothing is invented.** No zero for a missing value, no energy from power, no filled gaps. A counter that jumps back is a reset.
 - **Units are not converted.** A profile states them.
 - **Duplicates count once:** one value per equipment, parameter and moment.
@@ -59,7 +59,7 @@ gateway has no user account, and no user can act as a gateway. Local addresses m
 | What | Where |
 |---|---|
 | Contract, signing, decoding, diagnostics | `packages/edge-protocol/test` |
-| Agent: queue, power cut, damaged file, lost answers | `services/edge-agent/test` (`integration.test.ts` runs the real agent against Core) |
+| Agent: queue, power cut, damaged file (also twice), lost answers | `services/edge-agent/test` (`repeated-damage.test.ts`; `integration.test.ts` runs the real agent against Core) |
 | API: enrolment, replay, scope, idempotency, loss | `services/core-api/test/c9e1-edge.test.ts`, `edge-monitor.test.ts`, `c9ef-diagnostics.test.ts` |
 | Browser | `tests/e2e/edge.spec.ts`, `c9i-field-edge.spec.ts` |
 | Containers | `scripts/staging-acceptance-field-edge.mjs` (CI) |
@@ -79,8 +79,9 @@ installed firmware, then a bench test ([how to write one](../08-integrations.md#
 ## Limitations
 
 - No automatic updates: a decision for later, after the update path has been validated.
-- Why Core refused a health report is visible on the gateway, not in Energy (B49).
-- If a queue is damaged twice before the first damage was reported, only the second is reported (B50).
+- **Health reports in Energy:** a refused report is shown with Core's reason. When a report does not arrive, or its signature is not accepted, Core cannot say why; the output of the agent (`healthReason`) can. No alert is sent for either: the monitor judges queue and equipment only from a recent accepted report (B59).
+- **Damaged queue files stay on the gateway** until a person has looked at them and removes them. They take space on its disk.
+- If the list of damages and the queue are destroyed together, the earlier damages are reported as one more loss of unknown size, without their own times.
 - Modbus TCP only. No RTU, SunSpec discovery, MQTT or vendor protocols.
 
 ## Extending it safely

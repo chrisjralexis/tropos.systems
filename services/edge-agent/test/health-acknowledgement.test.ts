@@ -69,7 +69,7 @@ describe('an answer that does not account for the report clears nothing', () => 
   ];
   it.each(answers)('%s', async (_name, reply) => {
     const { agent, pending } = await gatewayWithTwoLosses(reply);
-    agent.queue.setMeta('damage', JSON.stringify(DAMAGE));
+    agent.queue.noteDamage(DAMAGE);
     const before = pending();
     expect(await agent.health()).toBe(false);
     expect(pending()).toEqual(before);
@@ -80,7 +80,7 @@ describe('an answer that does not account for the report clears nothing', () => 
 describe('a receipt that accounts for the report', () => {
   it('clears the incidents it names and the damaged queue, once', async () => {
     const { agent, reports, pending } = await gatewayWithTwoLosses((j) => receipt(j));
-    agent.queue.setMeta('damage', JSON.stringify(DAMAGE));
+    agent.queue.noteDamage(DAMAGE);
     expect(await agent.health()).toBe(true);
     expect(pending()).toEqual([]); expect(agent.queue.damage()).toBeNull();
     expect(await agent.health()).toBe(true);
@@ -100,7 +100,7 @@ describe('a receipt that accounts for the report', () => {
   it('an incident recorded while the report is on its way stays for the next report', async () => {
     let during: (() => void) | null = null;
     const { agent, reports, pending } = await gatewayWithTwoLosses((j) => { during?.(); during = null; return receipt(j); });
-    during = () => { agent.queue.push([o(5)]); agent.queue.setMeta('damage', JSON.stringify(DAMAGE)); };
+    during = () => { agent.queue.push([o(5)]); agent.queue.noteDamage(DAMAGE); };
     expect(await agent.health()).toBe(true);
     const later = pending(); expect(later).toHaveLength(1);
     expect(reports[0].dataLoss.map((l: any) => l.id)).not.toContain(later[0]);
@@ -138,9 +138,9 @@ describe('a receipt that accounts for the report', () => {
 it('the queue forgets all the receipted incidents together, or none when it is interrupted', () => {
   const q = new Queue(path.join(mkdtempSync(path.join(tmpdir(), 'edge-ack-')), 'q.db'), 2);
   cleanup.push(() => q.close());
-  q.push([o(1), o(2), o(3)]); q.push([o(4)]); q.setMeta('damage', JSON.stringify(DAMAGE));
+  q.push([o(1), o(2), o(3)]); q.push([o(4)]); q.noteDamage(DAMAGE);
   const refs = q.unreportedLoss().map((l) => l.ref), db = (q as unknown as { db: { exec(s: string): void } }).db;
-  db.exec(`CREATE TRIGGER interrupted BEFORE DELETE ON meta WHEN old.k='damage' BEGIN SELECT RAISE(ABORT, 'synthetic interruption'); END`);
+  db.exec(`CREATE TRIGGER interrupted BEFORE UPDATE ON loss WHEN old.ref='${refs[1]}' BEGIN SELECT RAISE(ABORT, 'synthetic interruption'); END`);
   expect(() => q.incidentsReported(refs, DAMAGE.at)).toThrow('synthetic interruption');
   expect(q.unreportedLoss().map((l) => l.ref)).toEqual(refs); expect(q.damage()).toEqual(DAMAGE);
   db.exec('DROP TRIGGER interrupted');

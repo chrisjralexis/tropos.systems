@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { periodStart, periodWords } from '../src/dates';
-import { outOfDate } from '../src/EdgeConnectivity';
+import { outOfDate } from '../src/edge-health';
 
 test('30 days is left to Tropos Core, which counts them as the portfolio does; other ranges start on a local day', () => {
   const evening = Date.parse('2026-12-23T02:30:00Z'); // 22:30 on 22 December in Grenada
