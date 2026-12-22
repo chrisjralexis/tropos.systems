@@ -309,9 +309,9 @@ Use this page, the remaining-work register and the owner action register instead
 | #53 to #56 | C.10.3C: Operations, Driver, four countries in Transition, report |
 | #57 | Operations totals over the whole period (B47) |
 | #58 to #61 | C.10.4: handbook and guides; maintainability; integrations, pathway, ownership; cold-start rehearsal, report and B57 |
-| #63, #62, PR_TWO, PR_THREE | C.10.5: advisories of 22 December; Edge; Transition and the API document; Windows and macOS, staging assessment and report |
+| #62 to #65 | C.10.5: Edge; advisories of 22 December; Transition and the API document; Windows and macOS, staging assessment, report |
 
 **`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
 #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
-after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`) and MAIN_RUNS. The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
+after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`), #63 (`853db2b`) and #62 (`fe0d3a4`). For #64 and #65 see the [report](qa/phase-c10.5-report.md#11-pull-requests-commits-and-runs). The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
 one Firefox page load failed and passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)); no product defect was found.

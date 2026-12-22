@@ -9,8 +9,6 @@ name: Developer tasks on Windows and macOS
 # Synthetic data only; nothing is deployed. Standard hosted computers.
 on:
   workflow_dispatch:
-  push:
-    branches: ['chore/c10.5-platforms'] # TRIAL ONLY, removed before merging
 
 permissions:
   contents: read

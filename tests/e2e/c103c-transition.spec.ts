@@ -157,6 +157,18 @@ test('a failed answer for a new choice says so and never leaves the earlier figu
   await expect(page.getByRole('heading', { name: /^2024:/ })).toBeVisible();
 });
 
+test('the earlier figures go at the same moment as the earlier choice, not a moment later (C.10.5)', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveCount(4);
+  // Read in the page itself, before the browser can draw again: from outside, the moment is too short to be seen every time.
+  const shown = await countries(page).getByRole('button', { name: 'Saint Lucia' }).evaluate(async (b) => {
+    (b as HTMLButtonElement).click(); for (let i = 0; i < 20; i++) await Promise.resolve();
+    return { figures: document.querySelectorAll('.tt-compare li').length, says: document.querySelector('[role=status]')?.textContent ?? '' };
+  });
+  expect(shown).toEqual({ figures: 0, says: expect.stringMatching(/^Loading .* for Grenada, Barbados and Jamaica/) });
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveCount(3);
+});
+
 for (const width of [320, 390, 768]) test(`nothing is cut off and the page does not scroll sideways at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await as(page, FOUR, '#/regional');

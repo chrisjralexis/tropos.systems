@@ -1,5 +1,5 @@
 // C.9.6.1 (package E): shared helpers of the Transition app, moved unchanged out of TransitionApp.tsx.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { failureText, TroposApiError, type createTroposClient } from '@tropos/api-client';
 import { Badge, Button } from '@tropos/ui-web';
 import { COVERAGE_TEXT, createLatest, type CoverageLevel } from './state';
@@ -20,7 +20,8 @@ export function useLoad<T>(fn: (() => Promise<T>) | null, deps: unknown[]) {
     fn().then((data) => { if (latest.current.isCurrent(ticket)) setState({ data, loading: false }); })
       .catch((e) => { if (latest.current.isCurrent(ticket)) setState({ loading: false, error: failureText(e) }); });
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { run(); return () => latest.current.cancel(); }, [run]);
+  // Before the browser draws: otherwise the earlier figures stay for a moment under a new country or period (C.10.5).
+  useLayoutEffect(() => { run(); return () => latest.current.cancel(); }, [run]);
   return { ...state, reload: () => run(true) };
 }
 

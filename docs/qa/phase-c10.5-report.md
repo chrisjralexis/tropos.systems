@@ -13,7 +13,7 @@ cannot be published at present: one high finding in a Debian package has no corr
 
 ## 2. Defects reproduced and corrected
 
-Every correction has a test that failed before it.
+Each was reproduced first and is held by a test that failed before the correction (for the advisories, the dependency check itself).
 
 | Found | Effect | Corrected in |
 |---|---|---|
@@ -21,12 +21,13 @@ Every correction has a test that failed before it.
 | Two damages within a second: the second damaged file replaced the first. A power cut while a file was set aside: no incident at all | The same | #62 |
 | Energy showed a gateway with a damaged queue as "0, none reported" | A false statement about data quality | #62 |
 | **B49.** Why Core refused a health report was visible on the gateway only; old facts looked present | Nobody could act on it | #62 |
-| Transition: the highest value filled the whole bar | A share of 38 % looked complete | PR_TWO |
-| Transition: "verified" beside invented data | Could be taken for a real validation | PR_TWO |
+| Transition: the highest value filled the whole bar | A share of 38 % looked complete | #64 |
+| Transition: "verified" beside invented data | Could be taken for a real validation | #64 |
+| Transition: for a moment after a new country or period, the earlier figures stood under the new heading. Found because a test of this milestone failed in CI | Figures under the wrong heading, too short to read | #64 |
 | `domutils` and others: advisories published during this work | The dependency check stopped every pull request | #63 |
-| Too large a file: the server answered and closed while the browser was still sending. The answer was lost (macOS; on Linux in 1 of 12 attempts) | "Could not be reached" instead of "larger than 8 MB" | PR_THREE |
-| Two scripts did **nothing and reported success** on Windows, in a folder with a space in its name, or behind a symbolic link: the tests of the workspaces, and the check of the Driver's native settings. Ten more did so behind a symbolic link, the release checks among them | A green result without a test. CI on Linux was not affected | PR_THREE |
-| On Windows: the document checks, the client map and `npm run e2e:prepare` failed | A developer could not follow the handbook | PR_THREE |
+| Too large a file: the server answered and closed while the browser was still sending. The answer was lost (macOS; on Linux in 1 of 12 attempts) | "Could not be reached" instead of "larger than 8 MB" | #65 |
+| Two scripts did **nothing and reported success** on Windows, in a folder with a space in its name, or behind a symbolic link: the tests of the workspaces, and the check of the Driver's native settings. Ten more did so behind a symbolic link, the release checks among them | A green result without a test. CI on Linux was not affected | #65 |
+| On Windows: the document checks, the client map and `npm run e2e:prepare` failed | A developer could not follow the handbook | #65 |
 
 ## 3. Edge
 
@@ -49,7 +50,7 @@ Consent, publication and access rules were not touched; the data are invented.
 
 ## 5. Windows and macOS
 
-Hosted computers of GitHub, by hand, about five minutes each ([workflow](../../.github/workflows/developer-tasks.yml), [run EVIDENCE_RUN](https://github.com/chrisjralexis/troposEVapp/actions/runs/EVIDENCE_RUN)). It is not a required check and costs nothing for a public repository.
+Hosted computers of GitHub, started by hand, six to eight minutes each ([workflow](../../.github/workflows/developer-tasks.yml), [run 51171210101](https://github.com/chrisjralexis/troposEVapp/actions/runs/51171210101) of `5e2d44d`, the content of this milestone; only texts and the way it is started changed afterwards). It is not a required check and costs nothing for a public repository.
 
 | Tried from a clean copy | Windows (PowerShell) | macOS |
 |---|---|---|
@@ -57,7 +58,7 @@ Hosted computers of GitHub, by hand, about five minutes each ([workflow](../../.
 | Secrets, versions, documents, generated references, types | Works, after corrections | Works |
 | Tests of the scripts and of ten workspaces, with the gateway against the real Core | Works, after corrections | Works, after corrections |
 | Core: charging, isolation, Edge, API document | Works | Works |
-| Each application alone; the whole demonstration with every link | Works | Works |
+| Each application alone, the Driver included; the whole demonstration with every link | Works | Works |
 | Stop with Ctrl+C | **Not tested** | Works |
 | Two browser test files, one of them with a gateway | Works, after corrections | Works, after corrections |
 
@@ -81,8 +82,8 @@ Scanned on 22 December 2026 with Trivy 0.76.2, high and critical findings. [Firs
 
 PostgreSQL `16-alpine` (32 high, 1 critical) is used in rehearsals only and never deployed.
 
-- **BusyBox:** the flaw is in resuming an FTP download with `wget`. Nothing was found in the HAProxy and ClamAV images' own scripts that calls `wget`. In a trial, updating the three packages left **no** high or critical finding in any of the three images, and the programs still started. Nothing was adopted or published.
-- **`libc6`:** the flaw is in converting characters for a language setting that uses the character set CP1255. The Tropos image contains that converter but no language settings at all, and Tropos calls none. This is an engineering assessment, **not an acceptance of the risk**.
+- **BusyBox:** the flaw is in resuming an FTP download with `wget`. The start scripts of the HAProxy and ClamAV images do not call `wget`; Traefik was not looked at. In a trial, updating the three packages left **no** high or critical finding in any of the three images, and the programs still started. Nothing was adopted or published.
+- **`libc6`:** the flaw is in converting characters for a language setting that uses the character set CP1255. The Tropos image contains that converter but no language settings at all, and Tropos selects none. This is an engineering assessment, **not an acceptance of the risk**.
 - **npm:** after #63, no high or critical finding; three moderate ones remain in Expo's build tools. A clean npm audit says nothing about the images above.
 
 The readiness record of rc.2 said that the Tropos image had no high finding. That was true of the scan of the morning, not of rc.2's own run; it is [corrected](c10.2-release-readiness.md#11-nomination-22-december-2026).
@@ -124,4 +125,13 @@ contracts; a developer from outside who tries the first day (OA-C104-01); a pers
 
 ## 11. Pull requests, commits and runs
 
-PR_TABLE
+| Pull request | Checked commit, run | On `main`, run |
+|---|---|---|
+| #63 Dependencies: advisories of 22 December | `36d9055`, [51167401822](https://github.com/chrisjralexis/troposEVapp/actions/runs/51167401822): 11 of 11 | `853db2b`, [51171457731](https://github.com/chrisjralexis/troposEVapp/actions/runs/51171457731): 11 of 11 |
+| #62 Edge | `34bc823`, [51171485439](https://github.com/chrisjralexis/troposEVapp/actions/runs/51171485439): 8 of 8 | `fe0d3a4`, [51176135773](https://github.com/chrisjralexis/troposEVapp/actions/runs/51176135773): 8 of 8 |
+| #64 Transition; API document | `be88acc`, [51181271735](https://github.com/chrisjralexis/troposEVapp/actions/runs/51181271735): 8 of 8 | `18ee99a`, [51185758100](https://github.com/chrisjralexis/troposEVapp/actions/runs/51185758100). Awaited before #65 is merged |
+| #65 Windows and macOS, staging assessment, this report | In the pull request | The prospective commit. See [00](../00-current-status.md) and the closing message |
+
+In the run of #64: 1,273 API tests on PostgreSQL 16 and 1,243 in the embedded database, 313 browser tests in Chromium, 44 in Firefox, WebKit and phone emulation. No test passed only on a repeat. Two first runs failed, and neither was simply repeated: #62 on the advisories (corrected with #63), #64 on the figures that stayed for a moment
+(reproduced, corrected, new test).
+No test was removed or weakened, and no screenshot baseline was changed.
