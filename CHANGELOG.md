@@ -11,6 +11,10 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### A newer test browser (C.10.3B)
+
+- **Changed (tests only):** Playwright 1.66.1 (was 1.63.0). With the old version about 1 in 80 first pages in Firefox never opened; with the new one none did in 3,599 (B42). After an update, run `npx playwright install` once on your own computer.
+
 ### Energy says the same in every place (C.10.3B)
 
 - **Fixed (Energy):** a facility's page went blank when it had consumption and no generation, or the reverse, for a whole hour, day, month or year of the chart. The missing value is now "—".

@@ -18,7 +18,7 @@ Exact versions are locked in `package-lock.json`. Direct dependencies:
 | vite / @vitejs/plugin-react | 8.4.0 / 6.3.0 | MIT | energy |
 | typescript | 6.0.3 | Apache-2.0 | all |
 | vitest | 5.1.2 | MIT | tests |
-| @playwright/test | 1.63.0 | Apache-2.0 | e2e |
+| @playwright/test | 1.66.1 | Apache-2.0 | e2e |
 | @axe-core/playwright | 4.14.1 | **MPL-2.0** | e2e (dev only) |
 
 Transitive licence census (lockfile, 636 packages): MIT 521 · ISC 31 · Apache-2.0 16 · MPL-2.0 14 · BSD 19 · BlueOak 9 · others small; **14 packages with no licence field in their metadata** need a manual check before commercial distribution. One package is dual `BSD-3-Clause OR GPL-2.0` (choose BSD).
