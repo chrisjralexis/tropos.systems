@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { Card, LabelChip, ScreenHeader, SectionLabel, Toggle } from '../components/ui';
+import { Button } from '../components/ds';
 
 export default function WalletScreen() {
   const {
@@ -20,7 +21,10 @@ export default function WalletScreen() {
     hold,
     monthSpend,
     live,
+    liveDriver,
+    walletActivity,
   } = useApp();
+  const [shown, setShown] = useState(6);
   const insets = useSafeAreaInsets();
 
   return (
@@ -37,17 +41,19 @@ export default function WalletScreen() {
           <Text style={styles.heroBalance}>{balance}</Text>
           <Text style={styles.heroCurrency}>{currencyLabel}</Text>
         </View>
-        <Text style={styles.heroNote}>≈ {balanceKwh} kWh at today&rsquo;s public tariff</Text>
+        {live && liveDriver.balanceMinor == null ? <Text style={styles.heroNote}>Your balance could not be loaded yet.</Text>
+          : balanceKwh != null ? <Text style={styles.heroNote}>≈ {balanceKwh} kWh at the price of the station you last opened</Text> : null}
         <View style={styles.heroActions}>
-          <Pressable style={styles.topUpBtn} onPress={goTopup}>
+          <Pressable style={styles.topUpBtn} onPress={goTopup} accessibilityRole="button">
             <Text style={styles.topUpBtnText}>Top up</Text>
           </Pressable>
-          <Pressable style={styles.statementsBtn} onPress={goHistory}>
-            <Text style={styles.statementsBtnText}>Statements</Text>
+          <Pressable style={styles.statementsBtn} onPress={goHistory} accessibilityRole="button" accessibilityHint="Opens your charging history">
+            <Text style={styles.statementsBtnText}>{live ? 'History' : 'Statements'}</Text>
           </Pressable>
         </View>
       </View>
 
+      {!live ? (
       <View style={styles.autoRow}>
         <View style={styles.autoCopy}>
           <Text style={styles.rowTitle}>Auto top-up</Text>
@@ -55,14 +61,32 @@ export default function WalletScreen() {
             Add {autoAmount} when balance drops below {autoThreshold}
           </Text>
         </View>
-        {live ? <Text style={styles.rowSub}>Not in the beta</Text> : <Toggle value={autoTopUp} onToggle={toggleAutoTopUp} label="Automatic top-up" />}
+        <Toggle value={autoTopUp} onToggle={toggleAutoTopUp} label="Automatic top-up" />
       </View>
+      ) : (
+      <View>
+        <SectionLabel style={styles.sectionSpacing}>WALLET ACTIVITY</SectionLabel>
+        <Card>
+          {walletActivity.length === 0 ? <Text style={[styles.rowSub, { padding: 16 }]}>{liveDriver.balanceMinor == null ? 'Wallet activity could not be loaded yet.' : 'No top-ups, charges or refunds yet.'}</Text> : null}
+          {walletActivity.slice(0, shown).map((l, i, a) => (
+            <View key={l.key} style={[styles.activityRow, i < a.length - 1 && styles.cardRowBorder]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>{l.title}</Text>
+                <Text style={styles.rowSub}>{l.detail}</Text>
+              </View>
+              <Text style={[styles.activityAmount, l.credit && { color: colors.successText }]}>{l.amount}</Text>
+            </View>
+          ))}
+        </Card>
+        {walletActivity.length > shown ? <View style={{ marginTop: 8 }}><Button label="Show earlier activity" variant="secondary" onPress={() => setShown((n) => n + 20)} /></View> : null}
+      </View>
+      )}
 
       {live ? (
         <Card style={{ padding: 16 }}>
           <Text style={styles.rowTitle}>Beta sandbox payments</Text>
           <Text style={styles.rowSub}>
-            Top-ups and charging use a payment simulator in the beta. No card details are collected and no real money moves. Saved cards, employer billing and card holds arrive with the payment provider.
+            Top-ups and charging use a payment simulator in the beta. No card details are collected and no real money moves. Automatic top-up, saved cards and employer billing are not in the beta.
           </Text>
         </Card>
       ) : (
@@ -177,6 +201,8 @@ export default function WalletScreen() {
 }
 
 const styles = StyleSheet.create({
+  activityRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  activityAmount: { fontFamily: fonts.mono.semibold, fontSize: 14, color: colors.textPrimary },
   container: { flex: 1, backgroundColor: colors.screenBg },
   content: { paddingHorizontal: 20, gap: 16 },
   hero: { backgroundColor: colors.tealDeep, borderRadius: 16, padding: 18 },
@@ -232,16 +258,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandChipText: { fontFamily: fonts.mono.semibold, fontSize: 9, color: colors.textSecondary },
-  brandChipTextSmall: { fontFamily: fonts.mono.semibold, fontSize: 8, color: colors.textSecondary },
+  brandChipText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.textSecondary },
+  brandChipTextSmall: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.textSecondary },
   walletMethodName: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.textPrimary },
   readyPill: { paddingVertical: 4, paddingHorizontal: 8, backgroundColor: colors.successBg, borderRadius: 6 },
-  readyPillText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, color: colors.successText },
+  readyPillText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.successText },
   cardNumber: { fontFamily: fonts.mono.semibold, fontSize: 14.5, color: colors.textPrimary },
   cardExpiry: { marginTop: 3, fontFamily: fonts.archivo.regular, fontSize: 11.5, color: colors.textFaint },
   cardExpired: { marginTop: 3, fontFamily: fonts.archivo.regular, fontSize: 11.5, color: colors.danger },
   defaultPill: { paddingVertical: 4, paddingHorizontal: 8, backgroundColor: colors.tealTint, borderRadius: 6 },
-  defaultPillText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, letterSpacing: 0.8, color: colors.teal },
+  defaultPillText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.teal },
   chevron: { fontFamily: fonts.archivo.regular, fontSize: 14, color: colors.textFaint },
   addMethod: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.teal },
   addPlus: { fontFamily: fonts.archivo.regular, fontSize: 16, color: colors.teal },
@@ -258,7 +284,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
   },
   linkedPill: { paddingVertical: 4, paddingHorizontal: 8, backgroundColor: colors.tealTint, borderRadius: 6 },
-  linkedPillText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, color: colors.teal },
+  linkedPillText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.teal },
   authTitle: { fontFamily: fonts.archivo.semibold, fontSize: 14, color: colors.textPrimary },
   authSub: { marginTop: 3, fontFamily: fonts.archivo.regular, fontSize: 11.5, color: colors.textFaint },
   authSubSuccess: { marginTop: 3, fontFamily: fonts.archivo.regular, fontSize: 11.5, color: colors.successText },

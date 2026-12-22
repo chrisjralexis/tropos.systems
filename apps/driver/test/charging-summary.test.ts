@@ -20,8 +20,8 @@ describe('chargingSummaryView', () => {
       spendByCurrency: [{ currency: 'USD', sessions: 1, pricedSessions: 1, grossMinor: 1250, refundedMinor: 0 }, { currency: 'XCD', sessions: 3, pricedSessions: 3, grossMinor: 9000, refundedMinor: 500 }],
       monthly: Array.from({ length: 12 }, (_, i) => month(i, i === 11 ? 80 : i === 10 ? 40 : 0)) });
     expect(v.tag).toBe('MEASURED');
-    expect(v.tiles.find((t) => t.label === 'SPENT')!.value).toBe('USD 12.50 · XCD 90.00');
-    expect(v.tiles.find((t) => t.label === 'SPENT')!.note).toBe('Before refunds. Refunded: XCD 5.00');
+    expect(v.tiles.find((t) => t.label === 'SPENT')!.value).toBe('US$ 12.50 · EC$ 90.00');
+    expect(v.tiles.find((t) => t.label === 'SPENT')!.note).toBe('Before refunds. Refunded: EC$ 5.00');
     expect(v.bars).toHaveLength(12);
     expect(v.bars.at(-1)).toMatchObject({ label: 'Dec', fullLabel: 'Dec 2026', height: 84, current: true, partial: true, showLabel: true });
     expect(v.bars.at(-2)!.height).toBe(42);

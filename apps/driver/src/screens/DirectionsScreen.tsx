@@ -5,13 +5,14 @@ import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { DRIVER, NETWORKS } from '../data/sites';
 import TroposMapView from '../components/TroposMapView';
+import { arrivalPct } from '../state/liveMapping';
 
 const MAX_STEPS = 7;
 /** Outer guard: if the map never reports a route, say so rather than spin forever. */
 const ROUTE_GUARD_MS = 6000;
 
 export default function DirectionsScreen() {
-  const { goMap, openStation, selectedSite, routeId, route, setRoute, soc } = useApp();
+  const { goMap, openStation, selectedSite, routeId, route, setRoute, arrivalFrom } = useApp();
   const insets = useSafeAreaInsets();
   const net = NETWORKS[selectedSite.network];
 
@@ -25,7 +26,8 @@ export default function DirectionsScreen() {
 
   const road = route?.source === 'road';
   // Arrival charge is always an estimate, and only offered against a real road distance.
-  const arrival = route && road ? Math.max(0, Math.round(soc - route.km / 3.9)) : null;
+  // C.10.3C: from this vehicle's own reported level and range. It used the demo car's battery in the live build.
+  const arrival = arrivalPct(arrivalFrom.soc, arrivalFrom.rangeKm, route && road ? route.km : null);
 
   const provenance = !route
     ? 'CALCULATING ROUTE…'
@@ -52,7 +54,7 @@ export default function DirectionsScreen() {
         onRoute={(_id, r) => setRoute(r)}
       />
 
-      <Pressable style={[styles.backBtn, { top: insets.top + 18 }]} onPress={goMap}>
+      <Pressable style={[styles.backBtn, { top: insets.top + 18 }]} onPress={goMap} accessibilityRole="button" accessibilityLabel="Back">
         <Text style={styles.backChevron}>‹</Text>
       </Pressable>
 
@@ -87,7 +89,7 @@ export default function DirectionsScreen() {
           <Text style={styles.footnote}>
             {route && !road
               ? 'No drive time or arrival charge without a road route. Open in Maps for directions.'
-              : 'Arrival charge is an estimate from your current battery level.'}
+              : arrival == null ? 'No arrival charge: your car has not reported a current battery level and range.' : 'Arrival charge is an estimate from the battery level and range your car last reported.'}
           </Text>
 
           {shown.length > 0 && (
@@ -110,10 +112,10 @@ export default function DirectionsScreen() {
           )}
 
           <View style={styles.actions}>
-            <Pressable style={styles.primaryBtn} onPress={openInMaps}>
+            <Pressable style={styles.primaryBtn} onPress={openInMaps} accessibilityRole="button">
               <Text style={styles.primaryBtnText}>Open in Maps</Text>
             </Pressable>
-            <Pressable style={styles.secondaryBtn} onPress={() => openStation(selectedSite.id)}>
+            <Pressable style={styles.secondaryBtn} onPress={() => openStation(selectedSite.id)} accessibilityRole="button">
               <Text style={styles.secondaryBtnText}>Charger details</Text>
             </Pressable>
           </View>
@@ -157,7 +159,7 @@ const styles = StyleSheet.create({
   },
   netRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   netDot: { width: 6, height: 6, borderRadius: 3 },
-  netName: { fontFamily: fonts.mono.semibold, fontSize: 9, letterSpacing: 0.9 },
+  netName: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.9 },
   title: { marginTop: 8, fontFamily: fonts.archivo.semibold, fontSize: 19, lineHeight: 23, color: colors.textPrimary },
   subtitle: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 13, color: colors.textMuted },
   tiles: { marginTop: 14, flexDirection: 'row', gap: 8 },
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
   provenance: {
     marginTop: 12,
     fontFamily: fonts.mono.medium,
-    fontSize: 9.5,
+    fontSize: 11,
     letterSpacing: 0.9,
     color: colors.textFaint,
   },
@@ -183,7 +185,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 9,
     fontFamily: fonts.mono.medium,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 1.35,
     color: colors.textFaint,
   },

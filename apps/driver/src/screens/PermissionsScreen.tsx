@@ -1,13 +1,68 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
-import { Card, Toggle } from '../components/ui';
+import { Card, ScreenHeader, Toggle } from '../components/ui';
+import { Button, ConfirmSheet } from '../components/ds';
 
 export default function PermissionsScreen() {
-  const { goEv, goGarage, scopes, toggleScope, sourceLabel, evUpdated, live, liveDriver, activeVehicleIndex } = useApp();
-  const liveVeh = live ? liveDriver.vehicles[activeVehicleIndex] ?? liveDriver.vehicles[0] : undefined;
+  const { live } = useApp();
+  return live ? <LivePermissions /> : <DemoPermissions />;
+}
+
+/**
+ * Live: exactly what this vehicle's consent covers. C.10.3C: this screen used to show an invented connection date,
+ * switches that saved nothing and a "Disconnect" button that disconnected nothing.
+ */
+function LivePermissions() {
+  const { goEv, goConnect, sourceLabel, evUpdated, liveDriver, liveEv, vehicles, activeVehicleIndex } = useApp();
+  const insets = useSafeAreaInsets();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const veh = vehicles[activeVehicleIndex] ?? vehicles[0] ?? null;
+  const consentId = liveEv?.consentId ?? null;
+  const stop = async () => { setBusy(true); await liveDriver.revokeConsent(consentId!); setBusy(false); setAsk(false); };
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
+      <ScreenHeader title="Vehicle permissions" onBack={goEv} />
+      {!consentId ? (
+        <Card style={{ padding: 16 }}>
+          <Text style={styles.scopeName}>{veh ? `${veh.name} shares nothing with Tropos` : 'No vehicle yet'}</Text>
+          <Text style={[styles.scopeWhy, { marginBottom: 12 }]}>{veh ? 'Charging works normally. Without a data link, Tropos does not show a battery level or range.' : 'Add your vehicle in Garage first.'}</Text>
+          {veh ? <Button label="Connect vehicle data" variant="secondary" onPress={goConnect} /> : null}
+        </Card>
+      ) : (<>
+        <Card>
+          <View style={[styles.provRow, styles.provRowBorder]}><Text style={styles.provLabel}>Vehicle</Text><Text style={styles.provValue}>{veh ? `${veh.name} · ${veh.plate}` : '—'}</Text></View>
+          <View style={[styles.provRow, styles.provRowBorder]}><Text style={styles.provLabel}>Source</Text><Text style={styles.provValue}>{sourceLabel}</Text></View>
+          <View style={[styles.provRow, styles.provRowBorder]}><Text style={styles.provLabel}>Shared since</Text><Text style={styles.provValueMono}>{liveEv?.sharedSince ?? '—'}</Text></View>
+          <View style={styles.provRow}><Text style={styles.provLabel}>Last reading</Text><Text style={styles.provValueMono}>{evUpdated}</Text></View>
+        </Card>
+        <View style={styles.scopeList}>
+          {(liveEv?.scopes ?? []).map((x) => (
+            <View key={x.id} style={styles.scopeCard}>
+              <View style={styles.scopeNameRow}>
+                <Text style={styles.scopeName}>{x.name}</Text>
+                <Text style={[styles.scopeState, { color: x.on ? colors.successText : colors.textFaint }]}>{x.on ? 'SHARED' : 'NOT SHARED'}</Text>
+              </View>
+              <Text style={styles.scopeWhy}>{x.why}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.notice}>
+          <Text style={styles.noticeText}>Read-only: Tropos cannot start, stop, unlock or control your vehicle. To change what is shared, stop sharing and connect the vehicle again.</Text>
+        </View>
+        <Button label="Stop sharing and erase this vehicle's data" variant="secondary" onPress={() => setAsk(true)} />
+        <ConfirmSheet visible={ask} title="Stop sharing vehicle data?" consequence="Tropos erases the stored battery, range and charging-status readings of this vehicle now. Your charging sessions and receipts are kept."
+          confirmLabel="Stop sharing and erase" onConfirm={() => void stop()} onCancel={() => setAsk(false)} busy={busy} />
+      </>)}
+    </ScrollView>
+  );
+}
+
+function DemoPermissions() {
+  const { goEv, goGarage, scopes, toggleScope, sourceLabel, evUpdated } = useApp();
   const insets = useSafeAreaInsets();
 
   return (
@@ -22,15 +77,6 @@ export default function PermissionsScreen() {
         </Pressable>
         <Text style={styles.title}>Vehicle permissions</Text>
       </View>
-
-      {liveVeh?.telematics.consentId ? (
-        <Card style={{ padding: 16 }}>
-          <Text style={styles.provLabel}>{liveVeh.model} shares {liveVeh.telematics.scopes.join(', ') || '—'} with Tropos (read-only).</Text>
-          <Pressable style={{ marginTop: 10 }} accessibilityRole="button" onPress={() => void liveDriver.revokeConsent(liveVeh.telematics.consentId!)}>
-            <Text style={[styles.provValue, { color: colors.danger }]}>Stop sharing and erase this vehicle's data</Text>
-          </Pressable>
-        </Card>
-      ) : null}
 
       <Card>
         <View style={[styles.provRow, styles.provRowBorder]}>
@@ -123,7 +169,7 @@ const styles = StyleSheet.create({
   scopeCopy: { flex: 1, paddingRight: 8 },
   scopeNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   scopeName: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.textPrimary },
-  scopeState: { fontFamily: fonts.mono.semibold, fontSize: 10, letterSpacing: 1 },
+  scopeState: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1 },
   scopeWhy: { marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 12.5, lineHeight: 18.5, color: colors.textFaint },
   notice: { paddingVertical: 14, paddingHorizontal: 16, backgroundColor: '#F1F0EB', borderRadius: 13 },
   noticeText: { fontFamily: fonts.archivo.regular, fontSize: 12.5, lineHeight: 20, color: colors.textMuted },

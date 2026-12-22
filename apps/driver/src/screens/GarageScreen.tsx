@@ -185,11 +185,11 @@ const styles = StyleSheet.create({
   vehicleNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   vehicleName: { fontFamily: fonts.archivo.semibold, fontSize: 17 },
   tag: { paddingVertical: 3, paddingHorizontal: 7, borderRadius: 5 },
-  tagText: { fontFamily: fonts.mono.semibold, fontSize: 9, letterSpacing: 0.9 },
+  tagText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.9 },
   vehicleMeta: { marginTop: 5, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1 },
   linkRow: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 7 },
   linkDot: { width: 7, height: 7, borderRadius: 4 },
-  linkLabel: { fontFamily: fonts.mono.medium, fontSize: 10, letterSpacing: 0.9 },
+  linkLabel: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 0.9 },
   actionRow: { flexDirection: 'row', gap: 9 },
   connectBtn: {
     flex: 1,

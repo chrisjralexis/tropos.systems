@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
-import { LiveDeferred } from '../components/live';
+import { DeferredBanner } from '../components/live';
 import { Card, LabelChip, ScreenHeader, SectionLabel, Toggle } from '../components/ui';
 import HomeChargingLog from '../components/HomeChargingLog';
 
@@ -24,7 +24,6 @@ export default function HomeChargeScreen() {
     walletCurrencyCode,
   } = useApp();
   const insets = useSafeAreaInsets();
-  const [preview, setPreview] = React.useState(!live);
 
   return (
     <ScrollView
@@ -36,19 +35,11 @@ export default function HomeChargeScreen() {
       {/* C.9.4.6: the live build offers a manual log; the connected-charger design below stays a labelled sample. */}
       {live ? <View style={{ marginBottom: 22 }}><HomeChargingLog defaultCurrency={walletCurrencyCode} /></View> : null}
 
-      {/* C.9.5: the connected-charger and solar design is a separately labelled preview, collapsed in the live build so
-          it is never read as the driver's data. The design demo build shows it open. */}
-      <Pressable onPress={() => setPreview((v) => !v)} style={styles.previewToggle} accessibilityRole="button" accessibilityState={{ expanded: preview }}
-        accessibilityHint={`${preview ? 'Hides' : 'Shows'} the design preview; it is not your data`}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.previewTitle}>Preview · connected home charger and solar</Text>
-          <Text style={styles.previewSub}>Not available in this build. Sample figures, not your data.</Text>
-        </View>
-        <Text style={styles.previewChevron}>{preview ? '−' : '+'}</Text>
-      </Pressable>
-      {preview ? <>
-      <LiveDeferred what="Connected home charger and solar scheduling" />
-
+      {/* C.10.3C: no design preview in the live build. Its "Charge now instead" started a real session at the last
+          selected station, and its figures were samples. */}
+      {live ? (
+        <DeferredBanner what="Connected home charger" body="Tropos cannot connect to a home charger or schedule solar charging yet. Your own records above are the only home charging Tropos knows." />
+      ) : <>
       <View style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={{ flex: 1 }}>
@@ -131,7 +122,7 @@ export default function HomeChargeScreen() {
           <View style={styles.rowCopy}>
             <Text style={styles.rowTitle}>Employer reimbursement</Text>
             <Text style={styles.rowSub}>
-              96 kWh of home charging submitted for September at {homeRate} {currencyLabel} / kWh
+              96 kWh of home charging submitted for September at {currencyLabel} {homeRate} / kWh
             </Text>
           </View>
           <View style={styles.submittedPill}>
@@ -147,22 +138,18 @@ export default function HomeChargeScreen() {
           </Pressable>
         </View>
       </View>
-      </> : null}
+      </>}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  previewToggle: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radii.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderDashed, backgroundColor: colors.offWhite, marginBottom: 16, gap: 12 },
-  previewTitle: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.textPrimary },
-  previewSub: { marginTop: 2, fontFamily: fonts.archivo.regular, fontSize: 12.5, color: colors.textMuted },
-  previewChevron: { fontFamily: fonts.mono.medium, fontSize: 22, color: colors.textMuted, width: 24, textAlign: 'center' },
   container: { flex: 1, backgroundColor: colors.screenBg },
   content: { paddingHorizontal: 20, gap: 16 },
   hero: { backgroundColor: colors.tealDeep, borderRadius: 16, padding: 18 },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroTitle: { fontFamily: fonts.archivo.semibold, fontSize: 16.5, color: colors.textOnDark },
-  heroMeta: { marginTop: 5, fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1, color: colors.textOnDarkMuted }, // C.3: on the dark hero (was textMuted, 2.4:1)
+  heroMeta: { marginTop: 5, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1, color: colors.textOnDarkMuted }, // C.3: on the dark hero (was textMuted, 2.4:1)
   pluggedPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -173,7 +160,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   pluggedDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
-  pluggedText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, letterSpacing: 0.8, color: colors.lime },
+  pluggedText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.lime },
   heroPanel: {
     marginTop: 16,
     paddingVertical: 13,
@@ -233,7 +220,7 @@ const styles = StyleSheet.create({
   },
   reimbursementTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   submittedPill: { paddingVertical: 4, paddingHorizontal: 8, backgroundColor: colors.tealTint, borderRadius: 6 },
-  submittedText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, color: colors.teal },
+  submittedText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.teal },
   reimbursementActions: { marginTop: 13, flexDirection: 'row', gap: 8 },
   secondaryBtn: {
     height: 42,

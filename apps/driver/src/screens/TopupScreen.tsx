@@ -30,19 +30,22 @@ export default function TopupScreen() {
       <ScreenHeader title="Top up" onBack={goWallet} />
 
       <Text style={styles.intro}>
-        Balance today is <Text style={styles.introStrong}>{balance} {currencyLabel}</Text>. Top-ups are in your wallet's
-        currency ({currencyLabel}).{live ? ' The beta uses a payment simulator: no card details are collected and no real money moves.' : ''}
+        Balance today is <Text style={styles.introStrong}>{currencyLabel} {balance}</Text>. Top-ups are in your wallet&rsquo;s
+        currency.{live ? ' The beta uses a payment simulator: no card details are collected and no real money moves.' : ''}
       </Text>
 
-      <View style={styles.grid}>
+      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={`Amount, ${currencyLabel}`}>
         {topupOptions.map((option) => (
           <Pressable
             key={option.amount}
             style={[styles.amountBtn, option.selected && styles.amountBtnSelected]}
             onPress={() => pickTopup(option.amount)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: option.selected }}
+            aria-checked={option.selected}
           >
             <Text style={[styles.amountValue, option.selected && styles.amountValueSelected]}>{option.label}</Text>
-            <Text style={styles.amountKwh}>≈ {option.kwh} kWh</Text>
+            {option.kwh != null ? <Text style={styles.amountKwh}>≈ {option.kwh} kWh</Text> : null}
           </Pressable>
         ))}
       </View>
@@ -67,14 +70,14 @@ export default function TopupScreen() {
           <View style={styles.successPanel}>
             <View style={styles.successDot} />
             <Text style={styles.successText}>
-              Top-up successful. New balance {balance} {currencyLabel}.
+              Top-up successful. New balance {currencyLabel} {balance}.
             </Text>
           </View>
         )}
         <Pressable style={[styles.confirmBtn, live && liveDriver.busy.topup && { opacity: 0.6 }]} onPress={confirmTopup} disabled={live && liveDriver.busy.topup}
           accessibilityRole="button" accessibilityState={{ disabled: live && liveDriver.busy.topup, busy: live && liveDriver.busy.topup }}>
           <Text style={styles.confirmBtnText}>
-            {live && liveDriver.busy.topup ? 'Adding…' : `Add ${topupTotal} ${currencyLabel}`}
+            {live && liveDriver.busy.topup ? 'Adding…' : `Add ${currencyLabel} ${topupTotal}`}
           </Text>
         </Pressable>
         <Text style={styles.footerNote}>{live ? 'If the top-up is refused you will see why here; nothing is added and nothing is charged. Unused balance is refundable on request.' : 'Unused balance stays on your account and is refundable on request.'}</Text>

@@ -65,7 +65,7 @@ function DemoDeclined() {
           </View>
 
           <Text style={styles.heading}>
-            We couldn&rsquo;t hold {hold} {currencyLabel} on your card
+            We couldn&rsquo;t hold {currencyLabel} {hold} on your card
           </Text>
           <Text style={styles.body}>
             Your bank declined the pre-authorisation for Visa ···· 4417. Nothing has been charged and the charger is
@@ -75,7 +75,7 @@ function DemoDeclined() {
           <View style={styles.actions}>
             <Pressable style={styles.primaryBtn} onPress={payFromBalance}>
               <Text style={styles.primaryBtnText}>
-                Use wallet balance ({balance} {currencyLabel})
+                Use wallet balance ({currencyLabel} {balance})
               </Text>
             </Pressable>
             <Pressable
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.danger },
-  statusText: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.35, color: colors.dangerInk },
+  statusText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.35, color: colors.dangerInk },
   heading: {
     marginTop: 13,
     fontFamily: fonts.archivo.semibold,

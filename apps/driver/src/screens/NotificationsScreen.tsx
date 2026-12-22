@@ -39,6 +39,7 @@ export default function NotificationsScreen() {
       {live ? (
         <LiveNotifications
           items={liveDriver.notifications}
+          loaded={liveDriver.notificationsOk}
           onMarkAll={() => void liveDriver.markAllRead()}
           prefs={liveDriver.privacy?.preferences?.notify ?? null}
           onPref={(k, on) => void liveDriver.setNotify(k, on)}
@@ -55,7 +56,7 @@ export default function NotificationsScreen() {
                   <Text style={styles.itemTime}>14:25</Text>
                 </View>
                 <Text style={styles.itemBody}>
-                  27.3 kWh at Grand Anse · {finalCost} {currencyLabel} charged to Visa ···· 4417.
+                  27.3 kWh at Grand Anse · {currencyLabel} {finalCost} charged to Visa ···· 4417.
                 </Text>
               </Pressable>
 
@@ -80,7 +81,7 @@ export default function NotificationsScreen() {
                   <Text style={styles.itemTime}>Yest.</Text>
                 </View>
                 <Text style={styles.itemBodyRead}>
-                  You stayed connected 22 minutes after the charge finished at True Blue Bay. {idleFee} {currencyLabel}{' '}
+                  You stayed connected 22 minutes after the charge finished at True Blue Bay. {currencyLabel} {idleFee}{' '}
                   per minute after 15 minutes.
                 </Text>
               </View>

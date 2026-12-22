@@ -83,8 +83,8 @@ function LiveScan() {
           <View style={styles.infoCard}>
             <InfoRow label="Charger" value={`${found.ocppId} · ${found.standard}`} />
             <InfoRow label="Power" value={found.powerKw == null ? '—' : `${found.powerKw} kW`} />
-            <InfoRow label="Tariff" value={found.tariff ? `${amount(found.tariff.energyPriceMinorPerKwh)} ${fCur}/kWh` : 'Not published'} />
-            {found.tariff && found.tariff.idleFeeMinorPerMin > 0 ? <InfoRow label="Idle fee" value={`${amount(found.tariff.idleFeeMinorPerMin)} ${fCur}/min after ${found.tariff.idleGraceMin} min · not billed in the beta`} /> : null}
+            <InfoRow label="Tariff" value={found.tariff ? `${fCur} ${amount(found.tariff.energyPriceMinorPerKwh)}/kWh` : 'Not published'} />
+            {found.tariff && found.tariff.idleFeeMinorPerMin > 0 ? <InfoRow label="Idle fee" value={`${fCur} ${amount(found.tariff.idleFeeMinorPerMin)}/min after ${found.tariff.idleGraceMin} min · not billed in the beta`} /> : null}
             {found.access === 'restricted' ? <InfoRow label="Access" value="Members only" /> : null}
             <InfoRow label="Vehicle" value={veh ? `${veh.name} · ${veh.connector}` : 'None selected'} />
             <InfoRow label="Pay with" value={veh?.ownership === 'fleet' ? 'Fleet account' : 'Tropos wallet (sandbox)'} />
@@ -106,7 +106,7 @@ function LiveScan() {
         <View style={styles.bottom}>
           <View style={styles.infoCard}>
             <InfoRow label="Selected station" value={selectedSite.name} />
-            <InfoRow label="Tariff" value={priceKwh === '—' ? 'Not published' : `${priceKwh} ${currencyLabel}/kWh`} />
+            <InfoRow label="Tariff" value={priceKwh === '—' ? 'Not published' : `${currencyLabel} ${priceKwh}/kWh`} />
             <InfoRow label="Pay with" value={veh?.ownership === 'fleet' ? 'Fleet account' : 'Tropos wallet (sandbox)'} last />
           </View>
           <Pressable style={[styles.startBtn, (busy || selectedSite.status !== 'live') && styles.disabled]} disabled={busy || selectedSite.status !== 'live'} onPress={startSession}
@@ -169,14 +169,14 @@ function DemoScan() {
       <View style={styles.bottom}>
         <View style={styles.infoCard}>
           <InfoRow label="Charger" value="GND-GA-01 · CCS2" />
-          <InfoRow label="Tariff" value={`${priceKwh} ${currencyLabel}/kWh`} />
+          <InfoRow label="Tariff" value={`${currencyLabel} ${priceKwh}/kWh`} />
           <InfoRow label="Pay with" value="Visa ···· 4417" last />
         </View>
         <Pressable style={styles.startBtn} onPress={startSession}>
           <Text style={styles.startBtnText}>Start charging</Text>
         </Pressable>
         <Text style={styles.holdCaption}>
-          An authorisation hold of {hold} {currencyLabel} is placed, then adjusted to the final amount.
+          An authorisation hold of {currencyLabel} {hold} is placed, then adjusted to the final amount.
         </Text>
       </View>
     </View>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   topRow: { paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: { width: 44, height: 44, borderWidth: 1, borderColor: colors.tealBorderDark, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   backChevron: { fontSize: 20, color: colors.textOnDark },
-  topLabel: { fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1.5, color: colors.textOnDarkMuted },
+  topLabel: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.5, color: colors.textOnDarkMuted },
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 22, paddingHorizontal: 28, paddingVertical: 12 },
   notice: { fontFamily: fonts.archivo.medium, fontSize: 13, lineHeight: 18, color: colors.amberDarkText, backgroundColor: colors.amberDarkBg, borderColor: colors.amberDarkBorder, borderWidth: 1, borderRadius: 12, padding: 12 },
   disabled: { opacity: 0.5 },

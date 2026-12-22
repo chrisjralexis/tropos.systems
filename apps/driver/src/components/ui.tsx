@@ -44,11 +44,7 @@ export function Toggle({
 }) {
   return (
     <Pressable
-      style={[
-        styles.toggleTrack,
-        { backgroundColor: value ? colors.teal : colors.borderStrong },
-        disabled && styles.toggleDisabled,
-      ]}
+      style={styles.toggleTarget}
       onPress={disabled ? undefined : onToggle}
       disabled={disabled}
       accessibilityRole="switch"
@@ -56,13 +52,23 @@ export function Toggle({
       aria-checked={value}
       accessibilityLabel={label}
     >
-      <View style={[styles.toggleKnob, value ? styles.toggleKnobOn : styles.toggleKnobOff]} />
+      <View style={[styles.toggleTrack, { backgroundColor: value ? colors.teal : colors.borderStrong }, disabled && styles.toggleDisabled]}>
+        <View style={[styles.toggleKnob, value ? styles.toggleKnobOn : styles.toggleKnobOff]} />
+      </View>
     </Pressable>
   );
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/** Font size for a row of three figures. A figure never breaks over two lines on a narrow phone ("482.4 / 4"): the whole
+ *  row gets smaller together, by its longest value. */
+export function figureSize(values: string[], base: number, width: number): number {
+  if (width >= 360) return base;
+  const n = Math.max(...values.map((v) => v.length));
+  return n <= 5 ? base : Math.min(base, n <= 6 ? 15 : n <= 7 ? 13 : 11);
 }
 
 /** Bottom padding that clears the tab bar on screens that show it. */
@@ -93,7 +99,7 @@ export const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: fonts.mono.medium,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 1.35,
     color: colors.textFaint,
   },
@@ -105,10 +111,12 @@ export const styles = StyleSheet.create({
   },
   labelChipText: {
     fontFamily: fonts.mono.semibold,
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.9,
     color: colors.amberInk,
   },
+  /** 44 px target around the 30 px switch. */
+  toggleTarget: { minHeight: 44, minWidth: 50, justifyContent: 'center' },
   toggleTrack: {
     width: 50,
     height: 30,

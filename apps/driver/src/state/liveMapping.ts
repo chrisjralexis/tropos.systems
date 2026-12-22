@@ -178,8 +178,8 @@ export function chargingSummaryView(s: ChargingSummary | null, barMaxPx = 84, la
     { label: 'ENERGY DELIVERED', value: s.energyKwh == null ? dash : `${s.energyKwh.toFixed(0)} kWh`,
       note: s.averageKwhPerSession == null ? (s.sessions ? 'No meter readings recorded yet' : 'No completed sessions yet') : `${s.averageKwhPerSession.toFixed(1)} kWh per metered session` },
     { label: 'AVERAGE SESSION', value: s.averageDurationMinutes == null ? dash : `${s.averageDurationMinutes} min`, note: 'Plugged-in time, start to stop' },
-    { label: 'SPENT', value: spend.length ? spend.map((c) => `${c.currency} ${money(c.grossMinor)}`).join(' · ') : (s.sessions ? dash : '0.00'),
-      note: refunds.length ? `Before refunds. Refunded: ${refunds.map((c) => `${c.currency} ${money(c.refundedMinor)}`).join(' · ')}` : 'Session prices before refunds, by currency' },
+    { label: 'SPENT', value: spend.length ? spend.map((c) => `${sym(c.currency)} ${money(c.grossMinor)}`).join(' · ') : (s.sessions ? dash : '0.00'),
+      note: refunds.length ? `Before refunds. Refunded: ${refunds.map((c) => `${sym(c.currency)} ${money(c.refundedMinor)}`).join(' · ')}` : 'Session prices before refunds, by currency' },
   ];
   const recent = lastMonths == null ? s.monthly : s.monthly.slice(-lastMonths);
   const max = Math.max(0, ...recent.map((m) => m.energyKwh ?? 0));
@@ -261,4 +261,42 @@ export function homeChargingFormOf(e: import('@tropos/api-client').HomeChargingE
     date: `${s.getFullYear()}-${pad(s.getMonth() + 1)}-${pad(s.getDate())}`, start: hm(s), end: e.endedAt ? hm(new Date(e.endedAt)) : '',
     kwh: String(e.energyKwh), cost: e.costMinor != null ? (e.costMinor / 100).toFixed(2) : '', currency: e.currency ?? '', note: e.note ?? '',
   };
+}
+
+// ── C.10.3C: the connected vehicle (My EV, Vehicle permissions). These screens showed design samples in the live build:
+// a last session, 142 kWh, a connection date. Everything here comes from the driver's sessions and consents. ──
+export const TELEMATICS_SCOPES: { id: string; name: string; why: string }[] = [
+  { id: 'soc', name: 'Battery level', why: 'Shown on Home, My EV and in your fleet\'s readiness.' },
+  { id: 'range', name: 'Range', why: 'The car\'s own estimate of the distance it can still drive.' },
+  { id: 'charge_state', name: 'Charging status', why: 'Whether the car reports that it is charging.' },
+  { id: 'odometer', name: 'Odometer', why: 'Optional. The distance driven in total.' },
+  { id: 'location', name: 'Vehicle location', why: 'Optional. Tropos works without it.' },
+];
+export interface LiveEvView {
+  monthKwh: string; monthSpend: string; monthSpendLabel: string; monthSessions: string; lastSession: string | null;
+  consentId: string | null; sharedSince: string | null; scopes: { id: string; name: string; why: string; on: boolean }[];
+}
+type ConsentRow = { id: string; vehicleId: string; scopes: string[]; grantedAt: string | null; revokedAt: string | null };
+export function liveEvView(v: Pick<VehicleDto, 'id' | 'telematics'> | null, d: { history: readonly LiveHistoryItem[]; spending: Spending | null; privacy: { consents?: ConsentRow[] } | null }): LiveEvView {
+  const month = v && d.spending ? vehicleView(d.spending, v.id) : null;
+  const personal = month?.spend.filter((x) => x.paidBy === 'personal') ?? [];
+  const last = v ? d.history.filter((h) => h.vehicleId === v.id && h.state === 'completed' && h.at).sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!))[0] : undefined;
+  const consentId = v?.telematics.consentId ?? null;
+  const consent = consentId ? (d.privacy?.consents ?? []).find((c) => c.id === consentId) : undefined;
+  const given = consentId ? v!.telematics.scopes : [];
+  return {
+    monthKwh: month ? month.kwh.toFixed(0) : '—', monthSessions: month ? String(month.sessions) : '—',
+    // One currency: the figure alone, with the currency in its label. More than one: each amount with its own.
+    monthSpend: !month ? '—' : personal.length === 1 ? amt(personal[0]!.minor) : personal.length ? personal.map((x) => `${x.currency} ${amt(x.minor)}`).join(' · ') : month.spend.length ? 'Fleet' : '0.00',
+    monthSpendLabel: personal.length === 1 ? `${personal[0]!.currency} this month` : !personal.length && month?.spend.length ? 'billed to your fleet' : 'spent this month',
+    lastSession: last ? `${last.date.split(',')[0]} · ${last.kwh === '—' ? 'energy not known' : `${last.kwh} kWh`}` : null,
+    consentId, sharedSince: consent?.grantedAt ? new Date(consent.grantedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Grenada' }) : null,
+    scopes: TELEMATICS_SCOPES.map((x) => ({ ...x, on: given.includes(x.id) })),
+  };
+}
+
+/** Battery left on arrival, from the car's own level and range and a real road distance. Unknown → null, never a guess. */
+export function arrivalPct(soc: number | null, rangeKm: number | null, roadKm: number | null): number | null {
+  if (soc == null || rangeKm == null || roadKm == null || soc <= 0 || rangeKm <= 0) return null;
+  return Math.max(0, Math.round(soc - (roadKm * soc) / rangeKm));
 }

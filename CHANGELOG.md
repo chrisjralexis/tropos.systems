@@ -21,6 +21,14 @@ never moved to another commit (a correction is a new version).
 - **Changed (Operations, phone):** shorter header, the chosen screen stays in view in the menu.
 - **Migrations, API operations, versions:** unchanged.
 
+### Driver shows the driver's own records (C.10.3C)
+
+- **Fixed (Driver, money):** a top-up that went through was shown as failed when the balance could not be reloaded, and the next tap paid again. Reports, vehicles, consents and preferences had the same fault.
+- **Fixed (Driver, integrity):** "Report a problem", My EV, Vehicle permissions, stations and Refer & earn showed values of the design demo to signed-in drivers. A button in a home-charging preview started a real session.
+- **Added (Driver):** "Your reports", with the operator's decision and messages; a report about one station; wallet activity; history filters that filter.
+- **Changed (Driver, phone):** text of 11 px or more and controls of 44 px or more on every screen; the map can always be left for the list; money is written one way ("EC$ 1.85/kWh").
+- **Migrations, API operations, versions:** unchanged.
+
 ### A newer test browser (C.10.3B)
 
 - **Changed (tests only):** Playwright 1.66.1 (was 1.63.0). With the old version about 1 in 80 first pages in Firefox never opened; with the new one none did in 3,599 (B42). After an update, run `npx playwright install` once on your own computer.

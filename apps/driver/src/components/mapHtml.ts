@@ -123,7 +123,7 @@ export function buildHtml() {
     else if (s.state === 'unknown') { statusText = 'Status unknown — not current'; statusColor = '#54576A'; }
     else if (s.state === 'busy') { statusText = 'All ' + s.total + ' in use'; statusColor = net.deep; }
     else { statusText = s.avail + ' of ' + s.total + ' free'; statusColor = '#0A6E55'; }
-    var priceLine = s.price == null ? 'Fleet card' : s.price.toFixed(2) + ' ' + s.cur + '/kWh';
+    var priceLine = s.price == null ? (s.access === 'restricted' ? 'Fleet card' : 'No public price') : s.cur + ' ' + s.price.toFixed(2) + '/kWh';
     var accessChip = s.access === 'restricted'
       ? '<span style="padding:2px 6px;border-radius:5px;background:#F2F0EB;font:600 8.5px \\'JetBrains Mono\\',monospace;color:#54576A">FLEET</span>' : '';
     return '<div>' +
@@ -133,7 +133,7 @@ export function buildHtml() {
       '<div class="pop-name">' + s.name + '</div>' +
       '<div class="pop-sub">' + s.address + ' · ' + s.parish + '<br>' + s.crow.toFixed(1) + ' km from ' + DRIVER.label + ' (straight line)</div>' +
       '<div class="pop-rule"></div>' +
-      '<div class="pop-row"><span>' + s.maxKw + ' kW · ' + s.types.join(' / ') + '</span><span>' + priceLine + '</span></div>' +
+      '<div class="pop-row"><span>' + s.maxKw + ' kW · ' + s.types.join(' / ') + '</span><span style="white-space:nowrap">' + priceLine + '</span></div>' +
       '<div class="pop-row" style="margin-top:5px"><span>' + s.hours + '</span></div>' +
       '<div class="pop-status" style="color:' + statusColor + '">' + statusText + '</div>' +
       '<div class="pop-btns">' +

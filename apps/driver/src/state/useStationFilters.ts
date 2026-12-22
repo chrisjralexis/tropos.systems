@@ -1,9 +1,15 @@
 // Station finder state: search, network/availability filters, selection, routing, favourites.
 import { useMemo, useState } from 'react';
 import { isCompatible } from '@tropos/shared';
-import { ALL_SITES, siteById, type NetworkId } from '../data/sites';
+import { ALL_SITES, siteById, type DerivedSite, type NetworkId } from '../data/sites';
 import { MAP_PROVIDERS } from '../config/mapProviders';
 import type { MapMode, NetFilter, RouteResult } from './AppState';
+
+/** The closest station a driver can use: open to everyone and in service, whatever the map's filters are. */
+export function closestStation(sites: readonly DerivedSite[]): DerivedSite {
+  const usable = sites.filter((s) => s.status === 'live' && s.access === 'public');
+  return [...(usable.length ? usable : sites)].sort((a, b) => a.km - b.km)[0]!;
+}
 
 /** `inlet`: the active vehicle's charging port (null = no vehicle), for the "fits my vehicle" filter. */
 export function useStationFilters(sitesVersion: number, inlet: string | null = null) {
@@ -40,6 +46,7 @@ export function useStationFilters(sitesVersion: number, inlet: string | null = n
     filteredSites,
     selectedSite: siteById(selectedId),
     nearestSite: filteredSites[0] ?? ALL_SITES[0],
+    homeSite: closestStation(ALL_SITES),
     actions: {
       selectSite: setSelectedId,
       setQuery: (next: string) => { setQueryState(next); setSelectedId(''); }, // typing clears the selection so the map refits

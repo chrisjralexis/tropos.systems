@@ -6,6 +6,9 @@ import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { currencyLabel as curLabel } from '../state/chargingFlow';
 import { Connector, DerivedSite, NETWORKS } from '../data/sites';
+import { siteStatus } from '../state/siteStatus';
+import { ScreenHeader } from '../components/ui';
+import { Button } from '../components/ds';
 
 const SUPPORT_PHONE: Record<string, string> = {
   reap: '+1 473 000 0000',
@@ -14,12 +17,10 @@ const SUPPORT_PHONE: Record<string, string> = {
 };
 
 function rollup(s: DerivedSite) {
-  if (s.status === 'planned') return { text: 'PLANNED', bg: colors.tagNeutralBg, fg: colors.textSecondary, dot: colors.chipMuted };
-  if (s.state === 'offline') return { text: 'OFFLINE', bg: colors.dangerTint, fg: colors.dangerInk, dot: colors.danger };
-  if (s.state === 'unknown') return { text: 'STATUS UNKNOWN', bg: colors.tagNeutralBg, fg: colors.textSecondary, dot: colors.chipMuted };
-  if (s.access === 'restricted') return { text: 'FLEET', bg: colors.govTint, fg: colors.govInk, dot: colors.gov };
-  if (s.state === 'busy') return { text: 'ALL IN USE', bg: NETWORKS[s.network].tint, fg: NETWORKS[s.network].deep, dot: NETWORKS[s.network].color };
-  return { text: 'OPEN', bg: colors.successBg, fg: colors.successText, dot: colors.success };
+  const st = siteStatus(s);
+  // A working fleet station is not "open": say who may use it before anything else.
+  return s.access === 'restricted' && s.status === 'live' && s.state !== 'offline' && s.state !== 'unknown'
+    ? { text: 'FLEET', bg: colors.govTint, color: colors.govInk, dot: colors.gov } : { ...st, text: st.text.toUpperCase() };
 }
 
 function connectorStatus(k: Connector) {
@@ -27,7 +28,7 @@ function connectorStatus(k: Connector) {
     case 'available':
       return { text: 'AVAILABLE', color: colors.successText, dot: colors.success };
     case 'inuse':
-      return { text: `IN USE · ${(k.eta ?? '').toUpperCase()}`, color: colors.teal, dot: colors.teal };
+      return { text: k.eta ? `IN USE · ${k.eta.toUpperCase()}` : 'IN USE', color: colors.teal, dot: colors.teal };
     case 'faulted':
       return { text: 'FAULTED', color: colors.dangerInk, dot: colors.danger };
     case 'offline':
@@ -40,7 +41,7 @@ function connectorStatus(k: Connector) {
 }
 
 export default function StationScreen() {
-  const { goMap, goScan, goDirections, selectedSite, favs, toggleFav, currencyLabel, formatMoney, live } = useApp();
+  const { goMap, goScan, goDirections, goIssueSite, selectedSite, favs, toggleFav, currencyLabel, formatMoney, live } = useApp();
   const insets = useSafeAreaInsets();
 
   const s = selectedSite;
@@ -48,9 +49,18 @@ export default function StationScreen() {
   const status = rollup(s);
   const fav = !!favs[s.id];
   const restricted = s.access === 'restricted';
+  const cur = live ? curLabel(s.currency ?? null) : currencyLabel;
+  // Live: the fee and its grace period come from the published tariff; without a tariff the fee is not known (not "none").
+  const idle = live && !s.tariff ? { value: '—', label: 'Idle fee not published' }
+    : s.idle === 0 ? { value: 'None', label: 'No idle fee' }
+    : { value: `${cur} ${formatMoney(s.idle)}`, label: `Idle fee per min after ${live ? s.tariff!.idleGraceMin : 15} min${live ? '; not billed in the beta' : ''}` };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 112 }}>
+      {/* Live: Tropos holds no station photo, so no placeholder for one; the space goes to the station itself. */}
+      {live ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: insets.top + 22 }}><ScreenHeader title="Charging station" onBack={goMap} /></View>
+      ) : (
       <View style={styles.photo}>
         <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
           <Defs>
@@ -63,10 +73,11 @@ export default function StationScreen() {
         <View style={styles.photoLabelChip}>
           <Text style={styles.photoLabel}>SITE PHOTO — {s.photo}</Text>
         </View>
-        <Pressable style={[styles.backBtn, { top: insets.top + 18 }]} onPress={goMap}>
+        <Pressable style={[styles.backBtn, { top: insets.top + 18 }]} onPress={goMap} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
       </View>
+      )}
 
       <View style={styles.body}>
         <View style={styles.netRow}>
@@ -90,17 +101,17 @@ export default function StationScreen() {
             <Text style={styles.address}>
               {s.address}
               {'\n'}
-              {s.parish}, Grenada
+              {s.parish}{!live || !s.territory || s.territory === 'GD' ? ', Grenada' : ''}
             </Text>
           </View>
           <View style={[styles.statusChip, { backgroundColor: status.bg }]}>
             <View style={[styles.statusDot, { backgroundColor: status.dot }]} />
-            <Text style={[styles.statusText, { color: status.fg }]}>{status.text}</Text>
+            <Text style={[styles.statusText, { color: status.color }]}>{status.text}</Text>
           </View>
         </View>
 
         <View style={styles.actionsRow}>
-          <Pressable style={styles.directionsBtn} onPress={() => goDirections(s.id)}>
+          <Pressable style={styles.directionsBtn} onPress={() => goDirections(s.id)} accessibilityRole="button">
             <Text style={styles.directionsBtnText}>Directions</Text>
           </Pressable>
           <Pressable style={[styles.favBtn, fav && styles.favBtnSet]} onPress={() => toggleFav(s.id)} accessibilityRole="button" accessibilityState={{ selected: fav }} accessibilityLabel={fav ? 'Remove from favourites' : 'Add to favourites'}>
@@ -131,15 +142,12 @@ export default function StationScreen() {
 
         <View style={styles.statsGrid}>
           <StatCard
-            value={s.price == null ? 'Fleet' : formatMoney(s.price)}
-            label={s.price == null ? 'No public tariff' : `${live ? curLabel(s.currency ?? null) : currencyLabel} per kWh`}
+            value={s.price != null ? `${cur} ${formatMoney(s.price)}` : restricted ? 'Fleet' : '—'}
+            label={s.price != null ? 'per kWh, tax included' : restricted ? 'No public tariff' : 'Price not published'}
           />
           <StatCard value={`${s.maxKw} kW`} label={s.types.join(' / ')} />
           <StatCard value={s.hours} label="Operating hours" small />
-          <StatCard
-            value={s.idle === 0 ? 'None' : formatMoney(s.idle)}
-            label={s.idle === 0 ? 'No idle fee' : 'Idle fee / min after 15m'}
-          />
+          <StatCard value={idle.value} label={idle.label} />
         </View>
 
         <Text style={styles.sectionLabel}>CONNECTORS · {s.connectors.length}</Text>
@@ -169,10 +177,10 @@ export default function StationScreen() {
                   {!!k.note && <Text style={styles.connectorNote}>{k.note}</Text>}
                 </View>
                 {startable ? (
-                  <Pressable style={styles.startBtn} onPress={goScan}>
+                  <Pressable style={styles.startBtn} onPress={goScan} accessibilityRole="button">
                     <Text style={styles.startBtnText}>Start charging</Text>
                   </Pressable>
-                ) : (
+                ) : live ? null : (
                   <View style={styles.inertBtn}>
                     <Text style={styles.inertBtnText}>
                       {restricted ? 'Fleet card' : k.state === 'inuse' ? 'Notify me' : '—'}
@@ -184,6 +192,7 @@ export default function StationScreen() {
           })}
         </View>
 
+        {s.amenities.length ? (<>
         <Text style={styles.sectionLabel}>AMENITIES &amp; ACCESS</Text>
         <View style={styles.amenityRow}>
           {s.amenities.map((a) => (
@@ -192,7 +201,12 @@ export default function StationScreen() {
             </View>
           ))}
         </View>
+        </>) : null}
 
+        {live ? (
+          // C.10.3C: the live build showed the design's invented telephone numbers here.
+          <View style={styles.reportBtn}><Button label="Report a problem with this station" variant="secondary" onPress={() => goIssueSite(s)} /></View>
+        ) : (
         <View style={styles.supportCard}>
           <View style={{ flex: 1 }}>
             <Text style={styles.supportTitle}>Support</Text>
@@ -200,6 +214,7 @@ export default function StationScreen() {
           </View>
           <Text style={styles.supportPhone}>{SUPPORT_PHONE[s.network]}</Text>
         </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -215,10 +230,11 @@ function StatCard({ value, label, small }: { value: string; label: string; small
 }
 
 const styles = StyleSheet.create({
+  reportBtn: { marginTop: 22 },
   container: { flex: 1, backgroundColor: colors.screenBg },
   photo: { height: 216, backgroundColor: '#DEDBD4', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photoLabelChip: { backgroundColor: 'rgba(255,255,255,0.7)', paddingVertical: 7, paddingHorizontal: 11, borderRadius: 6 },
-  photoLabel: { fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1.2, color: '#75786A' },
+  photoLabel: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.2, color: '#75786A' },
   backBtn: {
     position: 'absolute',
     left: 16,
@@ -235,9 +251,9 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 18 },
   netRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   netDot: { width: 6, height: 6, borderRadius: 3 },
-  netName: { fontFamily: fonts.mono.semibold, fontSize: 9, letterSpacing: 0.9 },
+  netName: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.9 },
   fleetChip: { paddingVertical: 2, paddingHorizontal: 6, backgroundColor: colors.tagNeutralBg, borderRadius: 5 },
-  fleetChipText: { fontFamily: fonts.mono.semibold, fontSize: 8.5, color: colors.textSecondary },
+  fleetChipText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.textSecondary },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   mark: { width: 24, height: 24 },
@@ -245,7 +261,7 @@ const styles = StyleSheet.create({
   address: { marginTop: 5, fontFamily: fonts.archivo.regular, fontSize: 14, lineHeight: 20, color: colors.textMuted },
   statusChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontFamily: fonts.mono.semibold, fontSize: 10 },
+  statusText: { fontFamily: fonts.mono.semibold, fontSize: 11 },
   actionsRow: { marginTop: 16, flexDirection: 'row', gap: 9 },
   directionsBtn: {
     flex: 1,
@@ -293,14 +309,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealTint,
     borderRadius: 13,
   },
-  cardLabel: { fontFamily: fonts.mono.medium, fontSize: 9.5, letterSpacing: 1.1, color: colors.textFaint },
+  cardLabel: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.1, color: colors.textFaint },
   cardBody: { marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 13, lineHeight: 19, color: colors.textMuted },
   statsGrid: { marginTop: 20, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   statCard: { width: '48%', backgroundColor: colors.cardBg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 13 },
   statCardValue: { fontFamily: fonts.mono.semibold, fontSize: 17, color: colors.textPrimary },
   statCardValueSmall: { fontSize: 14, lineHeight: 19 },
   statCardLabel: { marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 11.5, color: colors.textFaint },
-  sectionLabel: { marginTop: 22, marginBottom: 10, fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1.35, color: colors.textFaint },
+  sectionLabel: { marginTop: 22, marginBottom: 10, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.35, color: colors.textFaint },
   connectorRow: {
     backgroundColor: colors.cardBg,
     borderWidth: 1,
