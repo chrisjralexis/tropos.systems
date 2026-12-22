@@ -34,6 +34,7 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
 import { ago, dayHm, dur, getDisplayZone, hm, isoCurrency, kwhS, major, monthToDate, pct, setDisplayZone, sumMoney } from './model/format';
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
 import { hostView, type HostSite } from './model/host';
+import { noticeRetention, noticeStates } from './model/notice';
 import { cappedNote, revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type PaymentRecord, type SiteRevenue } from './model/finance';
 import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
@@ -218,6 +219,11 @@ export interface Helpers {
 }
 
 /** Replace design fixtures with Core data for connected views. Returns the patched values. */
+/** Core counts cases open longer than a day. That is not a breach of a service level: none is set (C.10.1). */
+const OVER_24H = { label: 'OPEN OVER 24 H', note: 'no response time is set' };
+/** What each readiness figure counts here; the prototype's notes described a 09:00 window and a deferral plan. */
+const READY_NOTE: Record<string, string> = { 'IN THIS WINDOW': 'vehicles with a departure set', 'READY TO GO': 'at or above the charge needed', CHARGING: 'session in progress', 'WAITING BY PLAN': 'not plugged in, can still reach the charge needed', 'ACTION REQUIRED': 'will miss a departure', 'STALE TELEMETRY': 'last reading is old' };
+
 export function applyLive(out: any, live: Live, h: Helpers): any {
   const d = live.data;
   const { s, money, cur } = h;
@@ -245,6 +251,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // Typed view models (model/sessions.ts, model/chargers.ts; Phase 6.1 §10).
     const chargers = d.chargers as OperatorCharger[];
     const sessions = d.sessions as OperatorSession[];
+    o.supportCommitments = null; // none is recorded or enforced; the prototype's response times were shown to operators (C.10.1)
     const fc = fleetCounts(chargers), sc = sessionCounts(sessions), td = todayTotals(sessions);
     const mtd = sumMoney((d.report?.sites ?? []).map((r: any) => r.gross));
     o.opKpis = [
@@ -263,7 +270,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...faulted.map((c) => ({ title: `${c.ocppId} has a faulted connector`, body: `${c.siteName} · ${c.connectors.filter((k: any) => k.status === 'faulted').map((k: any) => k.note ?? `connector ${k.connectorNo}`).join('; ')}`, dot: '#C13B2E', tag: 'FAULT' })),
       ...offline.map((c) => ({ title: c.lastSeenAt ? `${c.ocppId} no heartbeat for ${ago(c.lastSeenAt)}` : `${c.ocppId} has never reported`, body: `${c.siteName} · last message ${dayHm(c.lastSeenAt)}`, dot: '#C13B2E', tag: 'OFFLINE' })),
       ...(d.disputes == null ? [{ title: 'Billing disputes could not be loaded', body: 'Open disputes are unknown, not zero. Retry before relying on this list.', dot: '#B4700A', tag: 'UNKNOWN' }] : []),
-      ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
+      ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').sort((a, b) => b.ageHours - a.ageHours).map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
     ]; // the full list: the view shortens it and says so (C.10.1; it used to be cut to four and called "4 items")
     // One currency per chart; sessions billed in another currency are not converted or added (counted separately).
     const rbd = revenueByDay(sessions, isoCurrency(cur));
@@ -353,7 +360,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       const refundedMtd = d.payments == null ? { refunds: null, refundsCurrency: null, refundsMixed: false } : revenueSummary([], d.payments as PaymentRecord[]);
       o.disputeKpis = out.disputeKpis.map((k: any) => k.label === 'OPEN CASES' ? { ...k, value: String(n.open), note: `${n.waiting} awaiting the driver` }
         : k.label === 'REFUNDED MTD' ? { ...k, value: refundedMtd.refunds == null ? '—' : sym(refundedMtd.refundsCurrency ?? cur) + ' ' + money(refundedMtd.refunds, 2), note: refundedMtd.refundsMixed ? 'refunds in different currencies: not added together' : 'processed refunds' }
-        : k.label === 'BREACHING SLA' ? { ...k, value: String(n.breaching), note: 'open over 24 h' }
+        : k.label === 'BREACHING SLA' ? { ...k, ...OVER_24H, value: String(n.breaching) }
         : { ...k, value: '—', note: 'not yet calculated from records' });
     } else {
       // No disputes, or disputes unavailable: an empty list and a neutral panel, never the design's sample cases.
@@ -362,7 +369,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       o.sel = { ...out.sel, id: '—', driver: '—', site: '—', tx: '—', reason: cases ? 'No billing disputes.' : 'Billing disputes could not be loaded. Open disputes are unknown, not zero.', claim: '—', kwh: '—', amountLabel: '—', partialLabel: '—', evidence: '—', sla: '—' };
       o.caseClosed = true; o.refundDone = false;
       o.commitRefund = cannot('Billing disputes'); o.askDriver = cannot('Billing disputes');
-      o.disputeKpis = out.disputeKpis.map((k: any) => ({ ...k, value: cases && k.label !== 'REFUNDED MTD' ? '0' : '—', note }));
+      // Without cases the counts are 0; a rate or a median of nothing is unknown, not 0 (C.10.1).
+      o.disputeKpis = out.disputeKpis.map((k: any) => ({ ...k, value: cases && (k.label === 'OPEN CASES' || k.label === 'BREACHING SLA') ? '0' : '—', note, ...(k.label === 'BREACHING SLA' ? OVER_24H : {}) }));
     }
 
     // Support inbox (non-billing cases) + replies.
@@ -541,7 +549,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       o.fvPrioritise = () => h.toast('Priority changes need the depot scheduler (not connected yet). Departure and required charge are saved to Tropos Core.', 'info');
       o.fvPause = () => h.toast('Pausing a fleet session needs an operator command on the charger; it is not exposed to fleet managers yet.', 'info');
     }
-    o.readyKpis = out.readyKpis.map((k: any) => ({ ...k, value: String({ 'IN THIS WINDOW': ready.filter((r) => r.assignment?.departureAt).length, 'READY TO GO': ready.filter((r) => r.readiness === 'READY').length, CHARGING: ready.filter((r) => r.charging).length, 'WAITING BY PLAN': ready.filter((r) => r.readiness === 'WAITING').length, 'ACTION REQUIRED': ready.filter((r) => r.readiness === 'ACTION REQUIRED').length, 'STALE TELEMETRY': ready.filter((r) => r.freshness === 'stale').length }[k.label as 'CHARGING'] ?? k.value) }));
+    o.readyKpis = out.readyKpis.map((k: any) => ({ ...k, note: READY_NOTE[k.label] ?? k.note, value: String({ 'IN THIS WINDOW': ready.filter((r) => r.assignment?.departureAt).length, 'READY TO GO': ready.filter((r) => r.readiness === 'READY').length, CHARGING: ready.filter((r) => r.charging).length, 'WAITING BY PLAN': ready.filter((r) => r.readiness === 'WAITING').length, 'ACTION REQUIRED': ready.filter((r) => r.readiness === 'ACTION REQUIRED').length, 'STALE TELEMETRY': ready.filter((r) => r.freshness === 'stale').length }[k.label as 'CHARGING'] ?? k.value) }));
     const stale = ready.filter((r) => r.freshness === 'stale');
     o.staleBanner = stale.length ? `${stale.length} vehicle${stale.length === 1 ? ' has' : 's have'} not reported recently (${stale.map((r) => r.plate).join(', ')}). Their battery levels are the last known values, not current ones. Do not dispatch on these figures.` : 'Every connected vehicle has reported recently.';
     o.readyScope = `${ready.length} vehicles · ${ready.filter((r) => r.soc.value == null).length} have no telematics integration and show no battery figure.`;
@@ -731,10 +739,22 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const glyph: Record<string, string> = { full: '●', own_or_aggregate: '◐', none: '○' };
     o.fleetRoleCols = (d.matrix.roles as any[]).map((r) => String(r.role).replace(/_/g, ' ').toUpperCase());
     o.fleetAccessRows = (d.matrix.rows as any[]).map((r) => ({ label: r.label, note: r.note, cells: (r.cells as string[]).map((x) => glyph[x] ?? '○') }));
+    // What the readiness view shows, from the same settings as "Roles & data access", never a fixed "off for this fleet".
+    const mon = Object.fromEntries((d.matrix.monitoring as any[]).map((m) => [m.key, m]));
+    o.scopeNotes = [out.scopeNotes[0], out.scopeNotes[1], ...(['location', 'behaviour'] as const).filter((k) => mon[k]).map((k) => ({ label: mon[k].label, note: mon[k].note, dot: mon[k].state === 'ON' ? '#0E8F6E' : '#C9C6BE' }))];
     o.monitorRows = (d.matrix.monitoring as any[]).map((m) => ({ label: m.label, note: m.note, state: m.state, bg: m.state === 'ON' ? '#E6F4F0' : '#F2F0EB', fg: m.state === 'ON' ? '#0A6E55' : '#54576A' }));
   } else if (live.role === 'fleet') blank(o, ['fleetAccessRows', 'fleetRoleCols', 'monitorRows'], why('matrix', 'data-access matrix'), cannot('Data-access matrix'));
 
   // ── Fleet driver: privacy notice acknowledgement (draft notice text pending counsel) ──
+  if (live.role === 'driver') {
+    // C.10.1: the periods and settings Core applies, never the prototype's (model/notice.ts).
+    const mine = (d.vehicles as any[]).find((x) => x.assignment) ?? d.vehicles[0];
+    o.noticeTag = 'DRAFT · WAITING FOR LEGAL REVIEW'; o.offDuty = false;
+    o.noticeVehicle = mine ? `${mine.make} ${mine.model} ${mine.plate}` : 'The vehicle assigned to you';
+    o.noticeRetention = noticeRetention(d.privacy ?? {});
+    o.noticeStates = d.privacy ? noticeStates(d.privacy, mine?.id) : [];
+    o.noticeNever = 'Driving behaviour. Vehicle location is received only if you give consent for it in Tropos Driver, and you can withdraw it there. Battery and charging readings are received whenever the vehicle is connected, also outside working hours.';
+  }
   if (live.role === 'driver' && d.privacy) {
     const ack = d.privacy.preferences?.noticeVersion === d.privacy.currentNoticeVersion;
     o.ackLabel = ack ? `Acknowledged · ${dayHm(d.privacy.preferences.noticeAcknowledgedAt)}` : 'I understand';

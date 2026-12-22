@@ -649,6 +649,12 @@ export class OpsApp extends Component<OpsProps, any> {
         { label: 'Driving-behaviour analytics', note: 'Harsh braking, acceleration, speed against limit.', state: 'OFF', bg: '#F2F0EB', fg: '#54576A' },
         { label: 'Battery, charging and readiness', note: 'Required for depot scheduling. Cannot be turned off while the fleet uses Tropos charging.', state: 'ON', bg: '#E6F4F0', fg: '#0A6E55' },
       ],
+      supportCommitments: [['First response, in-app', '2 HOURS'], ['First response, stranded driver', '15 MINUTES'], ['Refund decision', '24 HOURS'], ['Money back on the card', '3 WORKING DAYS']],
+      noticeTag: 'SHOWN ONCE, ON ASSIGNMENT', offDuty: true,
+      noticeVehicle: 'Van 07',
+      noticeStates: [{ label: 'Vehicle location', state: 'DISABLED' }, { label: 'Driving-behaviour analytics', state: 'DISABLED' }, { label: 'Outside working hours', state: 'NOT COLLECTED' }],
+      noticeNever: 'Location, driving behaviour and anything outside working hours. If the fleet ever wants one of these, you are shown a new notice before it starts.',
+      noticeRetention: [{ label: 'Readiness and battery readings', period: '90 DAYS' }, { label: 'Charging and cost records', period: '7 YEARS' }, { label: 'Driver assignment history', period: '24 MONTHS' }, { label: 'Location', period: 'NOT HELD' }],
       noticeGets: [
         'Battery state of charge and estimated range',
         'Charging status and which charger you used',

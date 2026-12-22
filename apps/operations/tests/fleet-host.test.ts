@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bucketOf, fleetAttention, fleetSummary, statusBoard, type FleetVehicle } from '../src/model/fleet';
 import { hostView, type HostSite } from '../src/model/host';
+import { noticeRetention, noticeStates } from '../src/model/notice';
 import { cappedNote, SESSION_LIMIT, type OperatorSession } from '../src/model/sessions';
 
 const v = (plate: string, readiness: string, charging = false): FleetVehicle => ({ plate, readiness, reason: `because ${plate}`, charging: charging ? { charger: 'C1' } : null });
@@ -55,4 +56,14 @@ test('site owner: a site billed in two currencies has no amount, and sites in di
   assert.equal(hostView([site(), site()], f).rows[2]!.gross, '1166.18');
   assert.equal(kpi(hostView([site({ currency: 'BBD' })], f), 'YOUR SHARE').value, 'Bds$ 93', 'the site’s own currency');
   assert.deepEqual(hostView([], f).rows, []);
+});
+
+test('driver notice: periods and settings are the ones Core applies, and a missing period is not invented', () => {
+  const retention = [{ dataClass: 'vehicle_telemetry', retainDays: 395, action: 'delete' }, { dataClass: 'payments', retainDays: null, action: 'keep' }, { dataClass: 'jobs', retainDays: 30, action: 'delete' }];
+  assert.deepEqual(noticeRetention({ retention }), [{ label: 'Readiness and battery readings', period: '395 DAYS' }, { label: 'Charging and cost records', period: 'KEPT · PERIOD UNDER REVIEW' }]);
+  assert.deepEqual(noticeRetention({}), []);
+  const location = (revokedAt: string | null, vehicleId = 'v1') => ({ consents: [{ vehicleId, scopes: ['soc', 'location'], revokedAt }] });
+  assert.equal(noticeStates(location(null), 'v1')[0]!.state, 'ON, WITH YOUR CONSENT');
+  assert.equal(noticeStates(location('2026-12-01T00:00:00Z'), 'v1')[0]!.state, 'OFF');
+  assert.equal(noticeStates(location(null, 'v2'), 'v1')[0]!.state, 'OFF', 'consent for another vehicle');
 });

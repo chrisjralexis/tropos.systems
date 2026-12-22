@@ -104,9 +104,11 @@ test('fleet overview: month figures are labelled as month, and every vehicle is 
   const { token } = await (await request.post('http://127.0.0.1:4000/v1/auth/dev-login', { data: { email: 'fleet.manager@example.invalid' } })).json();
   const vehicles = (await (await request.get('http://127.0.0.1:4000/v1/fleet/readiness', { headers: { authorization: `Bearer ${token}` } })).json()).data.length;
   expect(vehicles).toBeGreaterThan(0);
+  const board = page.getByRole('list', { name: 'Vehicles by status' }).getByRole('listitem');
+  await expect(board).toHaveCount(5);
   let sum = 0;
-  for (const label of ['READY', 'CHARGING', 'WAITING', 'OFFLINE', 'ACTION REQUIRED']) {
-    const tile = page.getByText(label, { exact: true }).last().locator('xpath=ancestor::div[2]');
+  for (const label of ['ACTION REQUIRED', 'READY', 'CHARGING', 'WAITING', 'NO CURRENT DATA']) {
+    const tile = board.filter({ has: page.getByText(label, { exact: true }) });
     sum += Number(await tile.locator('text=/^\\d+$/').first().innerText());
   }
   expect(sum).toBe(vehicles);
@@ -594,7 +596,7 @@ test('C.9.6.3 (C962-08): in the sandbox, figures that would be metered are label
   await signedIn(page);
   await expect(page.getByText('Fleet readiness').first()).toBeVisible();
   await expect(page.getByText(/^measured$/i)).toHaveCount(0); // any capitalisation: the shared card writes "Measured" and shows it in capitals
-  await expect(page.locator('main')).toContainText(/CHARGING NOW\s*SIMULATED/i);
+  await expect(page.locator('main')).toContainText(/from vehicle readings\s*SIMULATED/i); // the status board (C.10.1; was the CHARGING NOW figure)
   await expect(page.locator('main')).toContainText(/ENERGY · MONTH\s*SIMULATED/i);
   await expect(page.locator('main')).not.toContainText('28 vehicles across two depots');
 });

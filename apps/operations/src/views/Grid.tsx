@@ -94,7 +94,7 @@ export function Grid({ v }: { v: V }) {
             </span>
           </div>
           <div style={{ "marginTop": "9px", "font": "400 13px/1.6 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-            Once the utility is a tenant rather than a data recipient, the same connectors become a dispatchable resource: an event window, a target reduction, per-site opt-in, and settlement against measured curtailment. The figures above are the evidence base for that conversation — this view exists to make the utility want the next module.
+            Not available, and nothing here controls a charger. If the utility and the site owners agree in future, charging could be reduced at set times, with each site choosing to take part and the reduction measured.
           </div>
           <div style={{ "marginTop": "14px", "display": "flex", "gap": "8px", "flexWrap": "wrap" }}>
             <div style={{ "padding": "9px 13px", "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "9px", "font": "500 12px Archivo,sans-serif", "color": "#54576A" }}>

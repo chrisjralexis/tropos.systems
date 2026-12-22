@@ -75,6 +75,11 @@ export const LIVE_DESCRIPTIONS: Record<string, string> = {
   vehicles: 'Every vehicle in your fleet with its state of charge, status and departure. Telemetry age is shown; stale or missing data is marked.',
   national: 'Tropos-connected chargers in your territory: where charging exists and how it is used. Not a census of all chargers and not national statistics; small groups are withheld.',
   grid: 'Charging demand on the Tropos network by hour of day. Tropos has no utility data, so system peak and feeder headroom are not shown.',
+  emissions: 'Energy delivered to vehicles and the emissions avoided, each figure with its method and assumptions.',
+  energy: 'Solar, battery, building load and grid at one of your energy sites. View only.',
+  driver: 'The vehicle assigned to you: its battery, the charge it needs and when it leaves.',
+  support: 'Problems reported by drivers, each one linked to the charging session it is about.',
+  disputes: 'Every contested session with its meter readings. A refund is a decision with a recorded reason.',
   'op-overview': 'Faults, active sessions and revenue for every site you operate.',
   'host-site': 'Your hosted sites: energy delivered, utilisation and the revenue share due to you. Nothing about individual drivers; small counts are withheld.',
 };
