@@ -5,12 +5,13 @@ Use this to show Tropos to clients, government stakeholders, investors and devel
 ## Launch
 
 ```
-git fetch origin release/1.0
-git checkout release/1.0                      # the release candidate (draft PR #26); main is not yet updated
+git checkout main                             # the current build
 git pull --ff-only
 npm ci
 npm run demo                                  # prints "code revision <hash>"
 ```
+
+**On Windows, or if it does not start:** [handbook §4.2](handbook/04-local-setup.md#windows-powershell).
 
 **Check that you are looking at the latest code:** the revision printed by `npm run demo`, and `"build"` at http://localhost:4000/v1/meta, must equal `git log -1 --format=%h`. If a screen described below is missing, the browser is probably showing an older build: stop the demo, run `npm run e2e:prepare` (rebuilds Operations, Energy, Transition and the Driver web export) and start again.
 

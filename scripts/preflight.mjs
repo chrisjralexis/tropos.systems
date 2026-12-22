@@ -17,10 +17,12 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { npmCommand, whoHoldsPort } from './platform.mjs';
 
 export const DEMO_PORTS = [
   { port: 3000, name: 'Operations and Experience Centre' }, { port: 4000, name: 'Core API' }, { port: 5174, name: 'Energy' },
-  { port: 5176, name: 'Transition' }, { port: 8081, name: 'Driver (web)' },
+  { port: 5176, name: 'Transition' }, { port: 8081, name: 'Driver (web)' }, { port: 5177, name: 'Field Mobile' },
+  { port: 15020, name: 'Edge simulator' }, { port: 4010, name: 'Edge uplink' }, { port: 4011, name: 'Edge control' },
 ];
 export const WEBSITE_PORT = { port: 4600, name: 'Corporate website preview (optional)' };
 const SENSITIVE = /^(DATABASE_URL|AI_|ANTHROPIC_|OPENAI_|MAIL_|SMTP_|S3_|AWS_|OIDC_|SESSION_SECRET|PAYMENT_|HUAWEI_|SOLAREDGE_|CITRINEOS_|CSMS_|OCM_|OPEN_CHARGE_MAP)/;
@@ -107,7 +109,7 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
     if (tr.ok && tr.out === '1') add('System', { level: 'warn', title: 'Node.js is running under Rosetta (Intel build on Apple Silicon)', fix: 'Install the Apple Silicon (arm64) build of Node.js 22 for better speed; the demo still works.' });
   }
   add('Tools', checkNode());
-  const npm = sh(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--version']);
+  const npm = sh(...npmCommand(['--version']));
   add('Tools', npm.ok ? { level: 'ok', title: `npm ${npm.out}` } : { level: 'fail', title: 'npm is not available', fix: 'npm comes with Node.js: reinstall Node.js 22 LTS from https://nodejs.org and open a new terminal.' });
   const git = sh('git', ['--version']);
   add('Tools', git.ok ? { level: 'ok', title: git.out } : explainGitFailure(git.err));
@@ -122,16 +124,16 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
     if (path.resolve(process.cwd()) !== path.resolve(root)) add('Repository', { level: 'warn', title: `You are in ${process.cwd()}, not the repository root`, fix: `cd "${root}" before running npm commands.` });
     if (git.ok) {
       const top = sh('git', ['rev-parse', '--show-toplevel'], root);
-      if (!top.ok) add('Repository', { level: 'fail', title: 'The folder is not a Git checkout (downloaded as a ZIP?)', fix: 'Clone it instead: `git clone https://github.com/chrisjralexis/troposEVapp.git && cd troposEVapp && git checkout release/1.0`.' });
+      if (!top.ok) add('Repository', { level: 'fail', title: 'The folder is not a Git checkout (downloaded as a ZIP?)', fix: 'Clone it instead: `git clone https://github.com/chrisjralexis/troposEVapp.git`, then `cd troposEVapp`.' });
       else {
         const head = sh('git', ['rev-parse', 'HEAD'], root).out;
         const branch = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root).out;
-        add('Repository', { level: branch === 'release/1.0' || !!expect ? 'ok' : 'warn', title: `Branch ${branch} at ${head.slice(0, 12)}`,
-          ...(branch === 'release/1.0' || expect ? {} : { fix: 'The owner build is on release/1.0: `git fetch origin release/1.0 && git checkout release/1.0`. (main is older.)' }) });
+        add('Repository', { level: branch === 'main' || !!expect ? 'ok' : 'warn', title: `Branch ${branch} at ${head.slice(0, 12)}`,
+          ...(branch === 'main' || expect ? {} : { fix: `The current build is on main${branch === 'release/1.0' ? ' (release/1.0 stopped at 1.0.0-rc.1 and has no Field or Edge)' : ''}: \`git checkout main\`, then \`git pull --ff-only\`, then \`npm ci\`.` }) });
         if (expect) {
           const want = sh('git', ['rev-parse', `${expect}^{commit}`], root);
           add('Repository', want.ok && want.out === head ? { level: 'ok', title: `At the expected revision ${expect.slice(0, 12)}` }
-            : { level: 'fail', title: `Not at the expected revision ${expect}`, fix: want.ok ? `git fetch origin && git checkout ${expect}` : `That commit is not in this checkout. Run \`git fetch origin release/1.0\` first.` });
+            : { level: 'fail', title: `Not at the expected revision ${expect}`, fix: want.ok ? `git checkout ${expect}` : 'That commit is not in this checkout. Run `git fetch origin` first.' });
         }
         const dirty = sh('git', ['status', '--porcelain', '--untracked-files=no'], root);
         if (dirty.ok && dirty.out) add('Repository', { level: 'warn', title: `${dirty.out.split('\n').length} file(s) changed locally`, fix: 'Your own changes are kept. If you did not mean to change anything, review with `git status` before updating.' });
@@ -153,7 +155,7 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
   if (free != null) add('Resources', free < 2e9 ? { level: 'fail', title: `Only ${(free / 1e9).toFixed(1)} GB free disk`, fix: 'Free at least 3 GB (dependencies and builds need about 2.5 GB).' }
     : free < 4e9 ? { level: 'warn', title: `${(free / 1e9).toFixed(1)} GB free disk`, fix: 'About 3 GB is needed; consider freeing some space.' } : { level: 'ok', title: `${(free / 1e9).toFixed(0)} GB free disk` });
   const mem = os.totalmem() / 1e9;
-  add('Resources', mem < 4 ? { level: 'warn', title: `${mem.toFixed(1)} GB memory`, fix: 'The full demo runs five servers; 8 GB is comfortable. Close other applications if it is slow.' } : { level: 'ok', title: `${mem.toFixed(0)} GB memory` });
+  add('Resources', mem < 4 ? { level: 'warn', title: `${mem.toFixed(1)} GB memory`, fix: 'The full demo runs several servers; 8 GB is comfortable. Close other applications if it is slow.' } : { level: 'ok', title: `${mem.toFixed(0)} GB memory` });
 
   // Ports
   for (const p of [...DEMO_PORTS, WEBSITE_PORT]) {
@@ -161,7 +163,7 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
     else {
       const who = whoHolds(p.port);
       add('Ports', { level: p === WEBSITE_PORT ? 'warn' : 'fail', title: `:${p.port} is in use${who ? ` by ${who}` : ''} (${p.name})`,
-        fix: 'Stop that program (for example an earlier `npm run demo` with Ctrl+C). Find it with `lsof -i :' + p.port + '`. Tropos never stops processes it did not start.' });
+        fix: 'Stop that program (for example an earlier `npm run demo` with Ctrl+C). Find it with `' + whoHoldsPort(p.port) + '`. Tropos never stops processes it did not start.' });
     }
   }
 

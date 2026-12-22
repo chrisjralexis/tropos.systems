@@ -1,0 +1,62 @@
+name: Windows start-up
+
+# Starts Tropos on Windows the way the handbook says (docs/handbook/04-local-setup.md §4.2), with synthetic data only.
+# Not one of the eight required checks: it runs only when something that can change the start-up changes, and a required
+# check that does not always run would block unrelated pull requests. Standard hosted runner; nothing is deployed.
+on:
+  pull_request:
+    paths: &paths
+      - 'scripts/demo*.mjs'
+      - 'scripts/dev-all.mjs'
+      - 'scripts/driver-*.mjs'
+      - 'scripts/platform.mjs'
+      - 'scripts/preflight.mjs'
+      - 'apps/*/server.mjs'
+      - 'apps/*/vite.config.ts'
+      - 'tools/bff.mjs'
+      - 'app.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.gitattributes'
+      - '.github/workflows/windows-start.yml'
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-start-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Tropos starts on Windows (demo, Driver web, prerequisite check)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run: { shell: powershell } # Windows PowerShell 5.1, as on an ordinary computer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Prerequisite check
+        run: node scripts/preflight.mjs --after-install
+      - name: The launchers' own tests
+        run: node --test scripts/tests/platform.test.mjs scripts/tests/preflight.test.mjs scripts/tests/demo-env.test.mjs
+      - name: Expo in the repository root names the right command
+        run: |
+          cmd /c "npx --no-install expo start --web > root.txt 2>&1"
+          if ($LASTEXITCODE -eq 0) { throw 'Expo started in the repository root' }
+          Get-Content root.txt
+          if (-not (Select-String -Path root.txt -SimpleMatch 'npm run dev:driver' -Quiet)) { throw 'the message is missing' }
+          exit 0
+        env: { CI: '1', EXPO_OFFLINE: '1', EXPO_NO_TELEMETRY: '1' }
+      - name: Tropos Driver for the web (npm run web -w tropos-driver -- --clear)
+        run: node scripts/driver-web-check.mjs
+      - name: Every Tropos app (npm run demo:smoke)
+        run: npm run demo:smoke

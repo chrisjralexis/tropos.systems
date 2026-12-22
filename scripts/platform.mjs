@@ -1,0 +1,24 @@
+// C.10.2: how the launchers start and stop programs on Windows, macOS and Linux. On Windows npm is a script that only
+// the command interpreter can start, `node_modules/.bin` holds no programs, and there are no process groups.
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+/** [program, arguments] that run npm. The arguments are fixed words from our scripts, never something typed in. */
+export const npmCommand = (args, platform = process.platform) =>
+  (platform === 'win32' ? [process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'npm', ...args]] : ['npm', args]);
+
+/** [program, arguments] that run a TypeScript file with tsx. */
+export const tsxCommand = (args) => [process.execPath, [createRequire(import.meta.url).resolve('tsx/cli'), ...args]];
+
+/** Own process group, so that stopping it reaches its children. On Windows that would open a new window instead. */
+export const ownGroup = (platform = process.platform) => (platform === 'win32' ? { windowsHide: true } : { detached: true });
+
+/** Stop a program started with ownGroup(), and everything it started. Nothing else is touched. */
+export function stopTree(pid, signal = 'SIGTERM', platform = process.platform, run = spawnSync) {
+  if (platform === 'win32') { run('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' }); return; }
+  try { process.kill(-pid, signal); } catch { /* already gone */ }
+}
+
+/** The command that shows which program holds a port. */
+export const whoHoldsPort = (port, platform = process.platform) =>
+  (platform === 'win32' ? `Get-Process -Id (Get-NetTCPConnection -LocalPort ${port} -State Listen).OwningProcess` : `lsof -i :${port}`);
