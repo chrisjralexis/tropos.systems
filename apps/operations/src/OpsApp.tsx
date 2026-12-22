@@ -248,7 +248,7 @@ export class OpsApp extends Component<OpsProps, any> {
     const usd = this.state.currency === 'USD';
     const g = Math.round((usd ? grossXcd / 2.7 : grossXcd) * 100);
     const n = Math.round(g / 1.15);
-    const f = (x) => (x / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, ' ');
+    const f = (x) => (x / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return { gross: f(g), net: f(n), vat: f(g - n), g, n, t: g - n };
   }
 
@@ -1097,7 +1097,7 @@ export class OpsApp extends Component<OpsProps, any> {
       const v = this.splitVat(gross); tg += v.g; tn += v.n; tt += v.t;
       return { name, meta, util, net: v.net, vat: v.vat, gross: v.gross, bg: 'transparent', font: '600 13.5px Archivo,sans-serif' };
     });
-    const f2 = (x) => (x / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, ' ');
+    const f2 = (x) => (x / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     hostSites.push({ name: 'All hosted sites', meta: 'September total', util: '33%', net: f2(tn), vat: f2(tt), gross: f2(tg), bg: '#FBFAF8', font: '600 14px Archivo,sans-serif' });
     const hostKpis = [
       { label: 'ENERGY DELIVERED', value: '4 180 kWh', note: 'September, Grand Anse' },

@@ -2,7 +2,7 @@
 export function SignIn({ profile, notice, error, onSignIn }: { profile: string; notice: string; error: string; onSignIn: () => void }) {
   return (
     <div style={{ minHeight: '100vh', background: '#EDEBE6', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '7px 22px', background: '#E3E52C', color: '#174C4F', font: "600 10px 'JetBrains Mono',monospace", letterSpacing: '.14em' }}>
+      <div style={{ padding: '7px 22px', background: '#E3E52C', color: '#174C4F', font: "600 11px 'JetBrains Mono',monospace", letterSpacing: '.14em' }}>
         {profile === 'staging' ? 'CLOSED BETA · STAGING' : 'TROPOS'}
       </div>
       <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px' }}>

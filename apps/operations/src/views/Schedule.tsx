@@ -43,7 +43,7 @@ export function Schedule({ v }: { v: V }) {
           <div className="ops-scroll" tabIndex={0} role="region" aria-label="Charging timeline (scrolls sideways)" style={{ overflowX: 'auto' }}>
             <div style={{ minWidth: 760 }}>
               <div aria-hidden style={{ display: 'flex', paddingLeft: 150, borderBottom: '1px solid var(--tp-color-border-subtle)', paddingBottom: 7 }}>
-                {hours.map((h) => <div key={h} style={{ flex: 1, font: "500 10px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{h}</div>)}
+                {hours.map((h) => <div key={h} style={{ flex: 1, font: "500 11px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{h}</div>)}
               </div>
               {rows.map((r) => {
                 const narrow = parseFloat(String(r.width)) < 12;
@@ -51,13 +51,13 @@ export function Schedule({ v }: { v: V }) {
                   <div key={r.vehicle} style={{ display: 'flex', alignItems: 'center', height: 44, borderBottom: '1px solid var(--tp-color-border-subtle)' }}>
                     <div style={{ width: 150, flex: 'none', paddingRight: 12 }}>
                       <div style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.vehicle}</div>
-                      <div style={{ marginTop: 2, font: "500 10px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{r.charger}</div>
+                      <div style={{ marginTop: 2, font: "500 11px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{r.charger}</div>
                     </div>
                     <div style={{ flex: 1, position: 'relative', height: 26, background: 'var(--tp-color-surface-sunken, #F6F5F2)', borderRadius: 5 }}>
                       <div title={r.label} style={{ position: 'absolute', top: 0, bottom: 0, left: r.left, width: r.width, minWidth: narrow ? 6 : undefined, background: r.color, borderRadius: 5, display: 'flex', alignItems: 'center', padding: narrow ? 0 : '0 8px', overflow: 'hidden' }}>
-                        {narrow ? null : <span style={{ font: "600 10px 'JetBrains Mono',monospace", color: r.textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.label}</span>}
+                        {narrow ? null : <span style={{ font: "600 11px 'JetBrains Mono',monospace", color: r.textColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.label}</span>}
                       </div>
-                      {narrow ? <span style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', left: `calc(${r.left} + ${r.width} + 8px)`, font: "600 10px 'JetBrains Mono',monospace", whiteSpace: 'nowrap' }}>{r.label}</span> : null}
+                      {narrow ? <span style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', left: `calc(${r.left} + ${r.width} + 8px)`, font: "600 11px 'JetBrains Mono',monospace", whiteSpace: 'nowrap' }}>{r.label}</span> : null}
                       <div aria-hidden style={{ position: 'absolute', top: -5, bottom: -5, left: r.deadline, width: 2, background: '#C13B2E' }} />
                     </div>
                   </div>
@@ -76,7 +76,7 @@ export function Schedule({ v }: { v: V }) {
                 <li key={pl.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--tp-color-border-subtle)' }}>
                   <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <strong>{pl.title}</strong><span style={{ font: "500 10.5px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{pl.version}</span>
+                      <strong>{pl.title}</strong><span style={{ font: "500 11px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{pl.version}</span>
                       <Badge tone={PLAN_TONE[pl.status] ?? 'neutral'}>{pl.status.charAt(0) + pl.status.slice(1).toLowerCase()}</Badge>
                     </div>
                     <div style={{ marginTop: 3, fontSize: 12, color: 'var(--tp-color-text-muted)' }}>{pl.meta}</div>

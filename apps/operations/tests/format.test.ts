@@ -12,7 +12,7 @@ test('sumMoney never adds across currencies and never counts a missing amount as
   assert.deepEqual(sumMoney([null, undefined]), { total: null, currency: null, missing: 2, mixed: false });
 });
 test('formatters', () => {
-  assert.equal(kwhS(12345.6), '12 346 kWh');
+  assert.equal(kwhS(12345.6), '12,346 kWh');
   assert.equal(pct(null), '—');
   assert.equal(pct(0.1234), '12.3%');
   assert.equal(dur('2026-12-01T10:00:00Z', '2026-12-01T11:02:03Z'), '1:02:03');

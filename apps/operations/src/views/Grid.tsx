@@ -5,32 +5,12 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { Kpis } from './Kpis';
 
 export function Grid({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(168px,1fr))", "gap": "10px" }}>
-        {(v.gridKpis ?? []).map((k: any, k$i: number) => (
-          <Fragment key={k$i}>
-            <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-              <div style={{ "display": "flex", "alignItems": "flex-start", "justifyContent": "space-between", "gap": "8px" }}>
-                <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
-                  {k.label}
-                </span>
-                <span title={k.srcTitle} style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${k.pBg}`, "color": `${k.pFg}`, "font": "600 8.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
-                  {k.src}
-                </span>
-              </div>
-              <div style={{ "marginTop": "11px", "font": "600 26px/1 'JetBrains Mono',monospace", "color": `${k.color}` }}>
-                {k.value}
-              </div>
-              <div style={{ "marginTop": "7px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
-                {k.note}
-              </div>
-            </div>
-          </Fragment>
-        ))}
-      </div>
+      <Kpis items={v.gridKpis} label="Grid impact" />
       <div style={{ "marginTop": "22px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
         <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
           <div>
@@ -59,7 +39,7 @@ export function Grid({ v }: { v: V }) {
                 <div style={{ "width": "100%", "flex": "none", "position": "relative", "height": `${h.sys}`, "background": "#DEDBD4", "borderRadius": "3px 3px 0 0", "minHeight": "4px" }}>
                   <div style={{ "position": "absolute", "left": "0", "right": "0", "bottom": "0", "flex": "none", "height": `${h.ev}`, "background": "#174C4F", "borderRadius": "3px 3px 0 0", "minHeight": "2px" }}></div>
                 </div>
-                <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "color": `${h.labelColor}` }}>
+                <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "color": `${h.labelColor}` }}>
                   {h.label}
                 </div>
               </div>
@@ -106,7 +86,7 @@ export function Grid({ v }: { v: V }) {
         </div>
         <div style={{ "background": "#fff", "border": "1px dashed #B9B6AE", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "display": "flex", "alignItems": "center", "gap": "9px" }}>
-            <span style={{ "padding": "3px 7px", "borderRadius": "5px", "background": "#E3E52C", "color": "#174C4F", "font": "600 9px 'JetBrains Mono',monospace", "letterSpacing": ".1em" }}>
+            <span style={{ "padding": "3px 7px", "borderRadius": "5px", "background": "#E3E52C", "color": "#174C4F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em" }}>
               FUTURE
             </span>
             <span style={{ "font": "600 15px Archivo,sans-serif" }}>

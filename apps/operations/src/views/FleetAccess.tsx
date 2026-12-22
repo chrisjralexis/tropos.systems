@@ -43,12 +43,12 @@ export function FleetAccess({ v }: { v: V }) {
         <table style={{ "marginTop": "16px", "width": "100%", "borderCollapse": "collapse", "minWidth": "720px" }}>
           <thead>
             <tr>
-              <th style={{ "textAlign": "left", "padding": "10px 14px 10px 0", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+              <th style={{ "textAlign": "left", "padding": "10px 14px 10px 0", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                 DATA CATEGORY
               </th>
               {(v.fleetRoleCols ?? []).map((c: any, c$i: number) => (
                 <Fragment key={c$i}>
-                  <th style={{ "textAlign": "center", "padding": "10px 10px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8", "whiteSpace": "nowrap" }}>
+                  <th style={{ "textAlign": "center", "padding": "10px 10px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8", "whiteSpace": "nowrap" }}>
                     {c}
                   </th>
                 </Fragment>
@@ -97,7 +97,7 @@ export function FleetAccess({ v }: { v: V }) {
                       {m.note}
                     </div>
                   </div>
-                  <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": `${m.bg}`, "color": `${m.fg}`, "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "flex": "none" }}>
+                  <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": `${m.bg}`, "color": `${m.fg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "flex": "none" }}>
                     {m.state}
                   </span>
                 </div>

@@ -5,32 +5,12 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { Kpis } from './Kpis';
 
 export function Readiness({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(168px,1fr))", "gap": "10px" }}>
-        {(v.readyKpis ?? []).map((k: any, k$i: number) => (
-          <Fragment key={k$i}>
-            <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-              <div style={{ "display": "flex", "alignItems": "flex-start", "justifyContent": "space-between", "gap": "8px" }}>
-                <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
-                  {k.label}
-                </span>
-                <span title={k.srcTitle} style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${k.pBg}`, "color": `${k.pFg}`, "font": "600 8.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
-                  {k.src}
-                </span>
-              </div>
-              <div style={{ "marginTop": "11px", "font": "600 26px/1 'JetBrains Mono',monospace", "color": `${k.color}` }}>
-                {k.value}
-              </div>
-              <div style={{ "marginTop": "7px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
-                {k.note}
-              </div>
-            </div>
-          </Fragment>
-        ))}
-      </div>
+      <Kpis items={v.readyKpis} label="Vehicle readiness" />
       <div style={{ "marginTop": "14px", "padding": "14px 16px", "background": "#FDF6E7", "border": "1px solid #E8D9B0", "borderRadius": "11px", "display": "flex", "alignItems": "flex-start", "gap": "11px" }}>
         <span style={{ "width": "8px", "height": "8px", "borderRadius": "4px", "background": "#B4700A", "marginTop": "5px", "flex": "none" }}></span>
         <div style={{ "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#7A4E06", "maxWidth": "880px", "textWrap": "pretty" }}>
@@ -50,31 +30,31 @@ export function Readiness({ v }: { v: V }) {
           <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "1040px" }}>
             <thead>
               <tr>
-                <th style={{ "textAlign": "left", "padding": "11px 18px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "left", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   VEHICLE
                 </th>
-                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   SOC
                 </th>
-                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   RANGE
                 </th>
-                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   STATUS
                 </th>
-                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   SOURCE
                 </th>
-                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   DEPARTS
                 </th>
-                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   NEEDS
                 </th>
-                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   CHARGER
                 </th>
-                <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   READY BY
                 </th>
               </tr>
@@ -84,7 +64,7 @@ export function Readiness({ v }: { v: V }) {
                 <Fragment key={v$i}>
                   <tr onClick={v.pick} style={{ "cursor": "pointer", "background": `${v.rowBg}` }}>
                     <td style={{ "padding": "13px 18px", "borderBottom": "1px solid #F3F1EC", "whiteSpace": "nowrap" }}>
-                      <button onClick={v.pick} aria-pressed={v.pressed} style={{ "border": "0", "background": "transparent", "padding": "0", "font": "600 13.5px Archivo,sans-serif", "color": "#14151A", "cursor": "pointer", "textAlign": "left" }}>
+                      <button onClick={v.pick} aria-pressed={v.pressed} style={{ "minHeight": "28px", "border": "0", "background": "transparent", "padding": "0", "font": "600 13.5px Archivo,sans-serif", "color": "#14151A", "cursor": "pointer", "textAlign": "left" }}>
                         {v.id}
                       </button>
                       <div style={{ "marginTop": "3px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
@@ -100,7 +80,7 @@ export function Readiness({ v }: { v: V }) {
                     <td style={{ "padding": "13px 14px", "borderBottom": "1px solid #F3F1EC", "whiteSpace": "nowrap" }}>
                       <span style={{ "display": "inline-flex", "alignItems": "center", "gap": "6px", "padding": "4px 9px", "borderRadius": "7px", "background": `${v.stBg}` }}>
                         <span style={{ "width": "7px", "height": "7px", "borderRadius": "4px", "background": `${v.stDot}` }}></span>
-                        <span style={{ "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": `${v.stFg}` }}>
+                        <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": `${v.stFg}` }}>
                           {v.status}
                         </span>
                       </span>
@@ -109,7 +89,7 @@ export function Readiness({ v }: { v: V }) {
                       <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "color": "#54576A" }}>
                         {v.source}
                       </div>
-                      <div style={{ "marginTop": "3px", "font": "400 10.5px 'JetBrains Mono',monospace", "color": `${v.ageColor}` }}>
+                      <div style={{ "marginTop": "3px", "font": "400 11px 'JetBrains Mono',monospace", "color": `${v.ageColor}` }}>
                         {v.age}
                       </div>
                     </td>
@@ -138,7 +118,7 @@ export function Readiness({ v }: { v: V }) {
             <div style={{ "font": "600 17px Archivo,sans-serif", "color": "#F1F5F3" }}>
               {v.fv.id}{" · "}{v.fv.model}
             </div>
-            <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+            <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
               {v.fv.depot}
             </span>
           </div>
@@ -147,7 +127,7 @@ export function Readiness({ v }: { v: V }) {
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                 {v.fv.soc}
               </div>
-              <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+              <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 state of charge
               </div>
             </div>
@@ -155,7 +135,7 @@ export function Readiness({ v }: { v: V }) {
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                 {v.fv.needs}
               </div>
-              <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+              <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 required by departure
               </div>
             </div>
@@ -163,7 +143,7 @@ export function Readiness({ v }: { v: V }) {
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                 {v.fv.power}
               </div>
-              <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+              <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 charging now
               </div>
             </div>
@@ -171,13 +151,13 @@ export function Readiness({ v }: { v: V }) {
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace", "color": `${v.fv.readyLight}` }}>
                 {v.fv.readyBy}
               </div>
-              <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+              <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 ready by
               </div>
             </div>
           </div>
           <div style={{ "marginTop": "18px", "padding": "15px 16px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px" }}>
-            <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+            <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
               WHY TROPOS CHOSE THIS PLAN
             </div>
             <div style={{ "marginTop": "9px", "font": "400 13px/1.6 Archivo,sans-serif", "color": "#F1F5F3", "textWrap": "pretty" }}>
@@ -204,7 +184,7 @@ export function Readiness({ v }: { v: V }) {
           {v.fvEditing ? (
             <>
               <div style={{ "marginTop": "12px", "padding": "13px 14px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px", "animation": "tpop .2s ease both" }}>
-                <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+                <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
                   {v.fvEditTitle}
                 </div>
                 <div style={{ "marginTop": "10px", "display": "flex", "gap": "7px", "flexWrap": "wrap" }}>

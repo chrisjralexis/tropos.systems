@@ -12,16 +12,16 @@ export function Driver({ v }: { v: V }) {
       <div style={{ "display": "flex", "gap": "22px", "flexWrap": "wrap", "alignItems": "flex-start" }}>
         <div style={{ "width": "330px", "flex": "none", "background": "#0C0D11", "borderRadius": "26px", "padding": "22px", "border": "8px solid #1B1D24" }}>
           <div style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between" }}>
-            <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".16em", "color": "#A9C6C5" }}>
+            <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".16em", "color": "#A9C6C5" }}>
               TROPOS FLEET
             </span>
-            <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "color": "#A9C6C5" }}>
+            <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "color": "#A9C6C5" }}>
               {v.drvClock ?? "06:12"}
             </span>
           </div>
           <div style={{ "marginTop": "22px", "display": "flex", "alignItems": "center", "gap": "8px" }}>
             <span style={{ "width": "8px", "height": "8px", "borderRadius": "4px", "background": "#0E8F6E" }}></span>
-            <span style={{ "font": "600 10.5px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#3FC59A" }}>
+            <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#3FC59A" }}>
               {v.drvState ?? "READY TO DEPART"}
             </span>
           </div>

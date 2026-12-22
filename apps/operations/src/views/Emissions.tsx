@@ -11,7 +11,7 @@ export function Emissions({ v }: { v: V }) {
     <>
       <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(300px,1fr))", "gap": "14px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
             REPORTING PERIOD
           </div>
           <div style={{ "marginTop": "12px", "display": "flex", "gap": "7px", "flexWrap": "wrap" }}>
@@ -23,7 +23,7 @@ export function Emissions({ v }: { v: V }) {
               </Fragment>
             ))}
           </div>
-          <div style={{ "marginTop": "20px", "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
+          <div style={{ "marginTop": "20px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
             FRAMEWORK
           </div>
           <div style={{ "marginTop": "11px", "display": "flex", "flexDirection": "column", "gap": "8px" }}>
@@ -33,7 +33,7 @@ export function Emissions({ v }: { v: V }) {
                   <span style={{ "font": "500 13.5px Archivo,sans-serif", "color": "#14151A" }}>
                     {fw.label}
                   </span>
-                  <span style={{ "padding": "4px 8px", "background": `${fw.tagBg}`, "borderRadius": "6px", "font": "600 9.5px 'JetBrains Mono',monospace", "color": `${fw.tagFg}`, "flex": "none" }}>
+                  <span style={{ "padding": "4px 8px", "background": `${fw.tagBg}`, "borderRadius": "6px", "font": "600 11px 'JetBrains Mono',monospace", "color": `${fw.tagFg}`, "flex": "none" }}>
                     {fw.tag}
                   </span>
                 </button>
@@ -46,7 +46,7 @@ export function Emissions({ v }: { v: V }) {
             <div style={{ "font": "600 16px Archivo,sans-serif", "color": "#F1F5F3" }}>
               {v.periodTitle}
             </div>
-            <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+            <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
               DRAFT · UNSUBMITTED
             </span>
           </div>
@@ -66,7 +66,7 @@ export function Emissions({ v }: { v: V }) {
                     <div style={{ "font": "600 20px/1 'JetBrains Mono',monospace", "color": "#E3E52C" }}>
                       {r.value}
                     </div>
-                    <div style={{ "marginTop": "5px", "font": "400 10.5px 'JetBrains Mono',monospace", "color": "#A9C6C5" }}>
+                    <div style={{ "marginTop": "5px", "font": "400 11px 'JetBrains Mono',monospace", "color": "#A9C6C5" }}>
                       {r.unit}
                     </div>
                   </div>
@@ -116,7 +116,7 @@ export function Emissions({ v }: { v: V }) {
                 </div>
               </div>
               <div style={{ "display": "flex", "alignItems": "center", "gap": "12px", "flex": "none" }}>
-                <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": `${r.bg}`, "color": `${r.fg}`, "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
+                <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": `${r.bg}`, "color": `${r.fg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
                   {r.state}
                 </span>
                 <button onClick={r.open} aria-label={`PDF of ${r.name}`} style={{ "border": "0", "background": "transparent", "padding": "4px 2px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#174C4F", "cursor": "pointer", "textDecoration": "underline" }}>

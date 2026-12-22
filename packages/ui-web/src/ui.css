@@ -54,7 +54,7 @@
 .tp-btn--ghost:hover { background: var(--tp-teal50); }
 .tp-btn--sm { min-height: var(--tp-control-sm); padding: 0 10px; font-size: 12px; }
 .tp-btn--lg { min-height: var(--tp-control-lg); padding: 0 18px; font-size: 14px; }
-.tp-btn--block { width: 100%; }
+.tp-btn--block { width: 100%; white-space: normal; padding-top: 8px; padding-bottom: 8px; line-height: 1.25; }
 .tp-btn[disabled], .tp-btn[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
 .tp-btn[aria-busy='true'] { cursor: progress; }
 .tp-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: tp-spin 700ms linear infinite; }
@@ -79,11 +79,16 @@
 .tp-card__sub { margin: 2px 0 0; color: var(--tp-color-text-muted); font-size: var(--tp-type-small-size); }
 .tp-metrics { display: grid; gap: var(--tp-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .tp-metric { background: var(--tp-color-card); border: 1px solid var(--tp-color-line); border-radius: var(--tp-radius-lg); padding: var(--tp-space-4); min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.tp-metric__label { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; font: 500 11px/14px var(--tp-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tp-color-text-muted); }
+/* The source goes below a label it does not fit beside, never into the next card. */
+.tp-metric__label { display: flex; flex-wrap: wrap; justify-content: space-between; align-content: flex-start; gap: 4px 8px; align-items: flex-start; font: 500 11px/14px var(--tp-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tp-color-text-muted); }
 .tp-metric__value { font: 500 28px/32px var(--tp-font-mono); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tp-metric__unit { font-size: 15px; margin-left: 4px; color: var(--tp-color-text-secondary); }
 .tp-metric__note { font-size: var(--tp-type-caption-size); line-height: var(--tp-type-caption-line); color: var(--tp-color-text-muted); }
 .tp-metric__value--none { color: var(--tp-color-text-muted); }
+/* Labels, figures and notes of one row share their lines, so the figures stand level when one label wraps. */
+@supports (grid-template-rows: subgrid) { .tp-metrics > .tp-metric { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px; align-content: start; } }
+/* Two figures side by side on a phone, so a dashboard is not a long column of cards. */
+@media (min-width: 360px) and (max-width: 600px) { .tp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .tp-metric { padding: var(--tp-space-3); } .tp-metric__value { font-size: 22px; line-height: 26px; } }
 
 /* Notices */
 .tp-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--tp-radius-md); border: 1px solid transparent; font-size: var(--tp-type-small-size); line-height: 1.5; }
@@ -117,7 +122,9 @@ textarea.tp-input { padding: 8px 12px; min-height: 84px; resize: vertical; }
 .tp-search .tp-input { padding-left: 34px; }
 .tp-search::before { content: ''; position: absolute; left: 12px; top: 50%; width: 11px; height: 11px; margin-top: -7px; border: 2px solid var(--tp-color-text-muted); border-radius: 50%; }
 .tp-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tp-control-sm); padding: 0 12px; border-radius: var(--tp-radius-pill); border: 1px solid var(--tp-color-line-strong); background: var(--tp-color-card); color: var(--tp-color-text-secondary); font: 500 13px var(--tp-font-sans); cursor: pointer; }
-.tp-chip[aria-pressed='true'], .tp-chip[aria-checked='true'] { background: var(--tp-color-text); color: #fff; border-color: var(--tp-color-text); }
+a.tp-chip { text-decoration: none; }
+/* The chosen filter, and the page a row of links is on: shown, not only announced. */
+.tp-chip[aria-pressed='true'], .tp-chip[aria-checked='true'], .tp-chip[aria-current='page'] { background: var(--tp-color-text); color: #fff; border-color: var(--tp-color-text); }
 .tp-segmented { display: inline-flex; padding: 3px; gap: 2px; background: var(--tp-stone75); border-radius: var(--tp-radius-sm); }
 .tp-segmented .tp-chip { border: 0; border-radius: 6px; background: transparent; min-height: 30px; }
 .tp-segmented .tp-chip[aria-pressed='true'], .tp-segmented .tp-chip[aria-checked='true'] { background: var(--tp-color-card); color: var(--tp-color-text); box-shadow: var(--tp-elevation-1); }

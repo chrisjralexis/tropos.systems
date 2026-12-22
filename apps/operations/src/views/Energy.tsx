@@ -27,7 +27,7 @@ export function Energy({ v }: { v: V }) {
               Concept. Same shell, same tables, same status vocabulary — one additional module.
             </div>
           </div>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#A9C6C5" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#A9C6C5" }}>
             {v.energyLive ?? "LIVE · 13:42"}
           </div>
         </div>
@@ -36,10 +36,10 @@ export function Energy({ v }: { v: V }) {
             <Fragment key={e$i}>
               <div style={{ "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "12px", "padding": "16px" }}>
                 <div style={{ "display": "flex", "alignItems": "flex-start", "justifyContent": "space-between", "gap": "8px" }}>
-                  <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#A9C6C5" }}>
+                  <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#A9C6C5" }}>
                     {e.label}
                   </span>
-                  <span style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${e.pBg}`, "color": `${e.pFg}`, "font": "600 8.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
+                  <span style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${e.pBg}`, "color": `${e.pFg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
                     {e.src}
                   </span>
                 </div>
@@ -54,7 +54,7 @@ export function Energy({ v }: { v: V }) {
           ))}
         </div>
         <div style={{ "marginTop": "16px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "12px", "padding": "18px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
             DISPATCH TODAY
           </div>
           <div style={{ "marginTop": "16px", "display": "flex", "flexDirection": "column", "gap": "12px" }}>

@@ -27,7 +27,7 @@ export function Health({ v }: { v: V }) {
                     <span style={{ "font": "600 13.5px Archivo,sans-serif" }}>
                       {v.name}
                     </span>
-                    <span style={{ "padding": "4px 8px", "borderRadius": "6px", "background": `${v.bg}`, "color": `${v.fg}`, "font": "600 9px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "flex": "none" }}>
+                    <span style={{ "padding": "4px 8px", "borderRadius": "6px", "background": `${v.bg}`, "color": `${v.fg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "flex": "none" }}>
                       {v.state}
                     </span>
                   </div>

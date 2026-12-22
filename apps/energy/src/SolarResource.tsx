@@ -39,7 +39,7 @@ function MonthlyBars({ label, values, unit }: { label: string; values: (number |
           {v == null
             ? <div title="no data" style={{ width: '100%', height: '40px', border: '1px dashed #B7B3AA', borderRadius: '4px', background: 'repeating-linear-gradient(45deg,#F3F1EC 0 4px,#fff 4px 8px)' }} />
             : <div style={{ width: '100%', height: `${Math.max(4, (v / max) * 96)}px`, background: '#E2A33A', borderRadius: '4px 4px 0 0' }} />}
-          <span aria-hidden="true" style={{ font: '400 10px Archivo,sans-serif', color: '#5F6270' }}>{MONTHS[i]![0]}</span>
+          <span aria-hidden="true" style={{ font: '400 11px Archivo,sans-serif', color: '#5F6270' }}>{MONTHS[i]![0]}</span>
         </div>
       ))}
     </div>
