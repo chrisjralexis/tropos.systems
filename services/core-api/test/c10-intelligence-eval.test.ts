@@ -6,6 +6,7 @@
 //
 // Every expectation is absolute: one critical failure fails the build.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { computePerformance, type PerformanceInput } from '@tropos/shared';
 import { U } from './helpers';
 import { unsupportedFigures, type Evidence } from '../src/services/intelligence';
@@ -91,6 +92,9 @@ describe('every statement on offer is true of its evidence', () => {
       'Worth checking: look at the modules for dirt, shading or damage.',
       'Worth checking: read the equipment\'s own event log for the period.',
     ]);
+    // The engineering lead's worksheet lists every one of them, so the review cannot miss a sentence.
+    const sheet = readFileSync(new URL('../../../docs/qa/c10-engineering-review-worksheet.md', import.meta.url), 'utf8');
+    for (const t of said) expect(sheet, t).toContain(t.replace(/^A possible cause of [a-z ]+: |^Worth checking: /, '').replace(/\. This has not been confirmed\.$|\.$/, ''));
   });
   it('a partial period, missing values and unconfirmed tariffs are said with the figure', () => {
     const t = texts(SITE_B);

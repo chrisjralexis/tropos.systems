@@ -105,7 +105,8 @@ Run: `cd services/core-api && npx vitest run test/c10-intelligence-eval.test.ts`
 ## 6. What must happen before a real model is used
 
 1. The owner approves a provider, a budget and the data terms (OA-16, OA-17, OA-31).
-2. REAP's engineering lead reviews the statements (OA-C10-01).
+2. REAP's engineering lead reviews the statements (OA-C10-01), on this [worksheet](qa/c10-engineering-review-worksheet.md)
+   (a draft; not started).
 3. A REAP engineer who did not write this code marks, for at least 50 questions over at least 10 synthetic sites, which
    statements an answer must contain, which it must not contain, and which questions cannot be answered.
 4. The model answers each question three times. Report separately: required statements present, unwanted statements,

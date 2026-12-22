@@ -8,6 +8,10 @@ changes are written here as text; they are applied only in a reviewed pull reque
 
 > **Update, 21 December 2026:** the engineering part of ST-01 to ST-06 is built and tested
 > ([docs/103](../103-field-edge-staging-package.md)). Nothing is deployed. The text below is the original assessment.
+>
+> **22 December 2026 (C.10.2):** rehearsed again in CI. Two additions: update Tropos Core before any gateway
+> ([docs/103 §6](../103-field-edge-staging-package.md#6-starting-it-after-the-owner-has-approved-a-deployment)), and scan the
+> third-party images again, because three now have high findings ([readiness §4](c10.2-release-readiness.md#4-open-findings)).
 
 ## 1. What the staging package already covers
 

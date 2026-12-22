@@ -117,7 +117,7 @@ development branch is created. Concretely, the 329-commit unmerged pattern is no
 **Environments:** development → private staging → pilot → production. One immutable digest is promoted through them.
 The illustrative sequence is:
 - `v1.0.0-rc.1`;
-- `v1.0.0-rc.2` (acceptance corrections);
+- `v1.0.0-rc.2` (acceptance corrections; whether it also carries the work since rc.1 is OA-C102-01);
 - `v1.0.0` (after owner and operational acceptance);
 - `v1.0.1`;
 - `v1.1.0-alpha.1` (Field and Edge foundations, if compatible);
