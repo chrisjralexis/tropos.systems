@@ -4,11 +4,14 @@ Tropos is owned by Renewable Energy Asset Performance Ltd. (REAP), Grenada. This
 professional teams REAP engages. [`AGENTS.md`](AGENTS.md) holds the engineering rules every contributor follows, whether a
 person or a development tool.
 
+New here: [first day and first week](docs/handbook/12-onboarding.md). How a change gets from a branch to `main`:
+[development workflow](docs/handbook/05-development.md#1--workflow).
+
 ## Before you commit
 
 - Run `npm run check` (secrets, scripts, generated references, documentation checks, types and all unit and API tests).
 - Add tests with every behaviour change, including a cross-tenant negative test for any new endpoint, and keep
-  [`docs/api/openapi.yaml`](docs/api/openapi.yaml) in step with the routes.
+  [`docs/api/openapi.yaml`](docs/api/openapi.yaml) in step with the routes. Regenerate the references with `npm run docs:generate`.
 - New migrations are additive where possible and insert their own `schema_compat` row
   ([compatibility policy](docs/qa/c9.3-schema-compatibility-matrix.md)). Never edit an applied migration.
 
@@ -51,6 +54,13 @@ Keep every third-party licence and copyright notice ([`docs/07-dependencies-lice
 The `design/` folder holds the original design prototypes that the Tropos design system
 ([`docs/handbook/14-design-language.md`](docs/handbook/14-design-language.md)) is built from. Its folder name and provenance
 notes are kept as a record of where the designs came from.
+
+## Pull requests
+
+- Branch from `main`; open the pull request against `main`. Keep it small enough to review in one sitting.
+- All eight required checks pass on the last commit and the branch is up to date before it is squash-merged.
+- A failing or flaky check is investigated. Never weaken a test, raise a timeout or renew a screenshot to hide it.
+- Say what was wrong, what changed and how it was tested. Say what was **not** tested.
 
 ## Confidential material
 

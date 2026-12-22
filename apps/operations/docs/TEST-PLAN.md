@@ -1,3 +1,5 @@
+> **Historical (prototype, November 2026).** Describes the first Operations prototype, not the application in this folder. Current: [product guide](../../../docs/handbook/products/operations.md).
+
 # Prototype UAT and verification
 
 The 18 cases below are extracted from the source. They are proposed manual steps, not passed tests. Record actual result, browser, date and severity. Use sample data only.

@@ -22,13 +22,13 @@ and end-to-end by `scripts/staging-smoke.mjs`).
 
 ## Running each profile locally
 
-* **Demo:** `npm install && node scripts/dev-all.mjs` (Core 4000, Energy 5174, Operations 3000).
+* **Demo:** `npm ci`, then `npm run demo` ([handbook §4](handbook/04-local-setup.md)).
 * **Production-like staging:** create an empty PostgreSQL database, then
   `STAGING_SMOKE_DATABASE_URL=postgres://… node scripts/staging-smoke.mjs`. It starts a mock IdP,
   migrates, bootstraps an admin invitation, and checks the guards. CI runs it on every push.
 * **Docker:** `deploy/compose.staging.yml` (template). Requires the variables it lists from a secret
-  store; a one-shot `migrate` service runs before the API. The image was **not built in this
-  session** (no Docker daemon available); CI does not build it either.
+  store; a one-shot `migrate` service runs before the API. CI builds the image and
+  rehearses this topology on every change ([handbook §9.4](handbook/09-deployment.md#94--ci-githubworkflowsciyml)).
 
 ## Staging bring-up (needs REAP approval before any paid service or public URL)
 

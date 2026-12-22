@@ -1,61 +1,79 @@
 # Tropos documentation
 
-> **Where things stand now: [00-current-status.md](00-current-status.md)** (authoritative; supersedes older readiness pages).
->
-> **Start with the [developer handbook](handbook/README.md).** It is the authoritative, current reference: overview, architecture and diagrams, setup, development, security, database, integrations, deployment, troubleshooting, technical debt, onboarding, launch prerequisites, product guides and generated references.
+**Two pages lead to everything else:**
 
-Documents in this folder fall into three groups. **Current** documents are kept up to date and are linked from the handbook. **Historical** documents carry a banner and record decisions and evidence at the time; they are not instructions. **Generated** documents are rebuilt by `npm run docs:generate` and checked by `npm run check`.
-
-## Current references
-
-| Topic | Document |
+| Question | Page |
 |---|---|
-| Developer handbook (start here) | [handbook/README.md](handbook/README.md) |
-| **Current status, readiness gates and external dependencies** | [00-current-status.md](00-current-status.md) |
-| Feature readiness, with evidence (Phase 6, historical) | [63-feature-readiness.md](63-feature-readiness.md) |
-| Release readiness of the current `main` (a possible second candidate) | [qa/c10.2-release-readiness.md](qa/c10.2-release-readiness.md) |
-| Risk register | [64-risk-register.md](64-risk-register.md) |
-| Roadmap and estimates | [65-phase6-roadmap.md](65-phase6-roadmap.md) |
-| Release candidate, stacked pull requests, consolidation plan, dependency review | [66-release-candidate.md](66-release-candidate.md) |
-| Deployment runbook | [67-deployment-runbook.md](67-deployment-runbook.md), with [42-deployment.md](42-deployment.md) (container, rollback) and [59-hosting-architecture.md](59-hosting-architecture.md) (hosting options) |
-| Operations runbook: backup, recovery, monitoring, incidents | [58-operations-runbook.md](58-operations-runbook.md) |
-| Environments, profiles and capabilities | [20-environments.md](20-environments.md), [52-capabilities.md](52-capabilities.md) |
-| Integration rules and per-integration designs | [06-integrations.md](06-integrations.md) (authorised test plans), [21-payments.md](21-payments.md), [22-vendor-integrations.md](22-vendor-integrations.md), [23-telematics.md](23-telematics.md), [24-ocpp-csms.md](24-ocpp-csms.md), [45-huawei-fusionsolar.md](45-huawei-fusionsolar.md), [46-energy-vendor-roadmap.md](46-energy-vendor-roadmap.md), [48-csms-integration.md](48-csms-integration.md), [54-integration-register.md](54-integration-register.md), [56-huawei-pilot-plan.md](56-huawei-pilot-plan.md) |
-| Energy data and the pilot | [53-energy-data.md](53-energy-data.md), [68-energy-pilot-programme.md](68-energy-pilot-programme.md), [73-energy-pilot-onboarding.md](73-energy-pilot-onboarding.md), [74-energy-pilot-acceptance.md](74-energy-pilot-acceptance.md), [samples/energy](samples/energy/README.md) |
-| Public data (Phase 6.7): sources, licensing, ingestion | [public-data/README.md](public-data/README.md), [source register](public-data/source-register.md), [licensing matrix](public-data/licensing-matrix.md), [data dictionary](public-data/data-dictionary.md), [permission requests](public-data/permission-requests.md), [NASA POWER](public-data/nasa-power.md), [Open Charge Map](public-data/open-charge-map.md), [phase6.7-progress.md](phase6.7-progress.md) |
-| Driver maps and native testing | [55-driver-maps-offline.md](55-driver-maps-offline.md), [70-driver-native-testing.md](70-driver-native-testing.md) |
-| Tropos Transition | [69-tropos-transition.md](69-tropos-transition.md), [71-transition-submission-workshop.md](71-transition-submission-workshop.md), [72-transition-reporting.md](72-transition-reporting.md), [75-cross-product-reporting.md](75-cross-product-reporting.md) (disabled by default) |
-| Privacy pack (for counsel) | [19-privacy.md](19-privacy.md) |
-| Regional configuration, SaaS structure, performance, infrastructure costs, pilot and beta programme | [47-caribbean-expansion.md](47-caribbean-expansion.md), [49-saas-commercial.md](49-saas-commercial.md), [50-performance.md](50-performance.md), [43-infrastructure-costs.md](43-infrastructure-costs.md), [60-beta-programme.md](60-beta-programme.md), [76-pilot-pathways.md](76-pilot-pathways.md) (C.6.4: five pilot pathways, decision points, administrator checklist) |
-| Dependencies and licences | [07-dependencies-licensing.md](07-dependencies-licensing.md), [sbom/](sbom/) |
-| Architecture decision records | [adr/](adr/) |
-| API contract | [api/openapi.yaml](api/openapi.yaml) |
-| Security inventories | [security/](security/) (privileged database paths, etc.) |
-| Data standards | [standards/](standards/) |
-| Demonstration script | [demo-guide.md](demo-guide.md) |
-| Current phase checkpoint | [phase6.3-progress.md](phase6.3-progress.md) |
+| How is it built, and how do I change it? | [Developer handbook](handbook/README.md) |
+| Where does it stand today? | [00 · Current status](00-current-status.md) |
 
-## Generated (do not edit)
+**Four kinds of document:**
+
+| Kind | Rule |
+|---|---|
+| **Current** | Kept up to date. Follow it |
+| **Generated** | Written by `npm run docs:generate`, compared by `npm run check`. Never edit it by hand |
+| **Plan or draft** | Prepared for a decision that has not been taken. Nothing in it is approved or done |
+| **Historical** | Evidence of what was decided and tested at the time. **Never an instruction,** even without a banner |
+
+`npm run check` fails when a document in this folder is missing from this page.
+
+## Current
+
+| Topic | Documents |
+|---|---|
+| Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.2.md) |
+| Environments and capabilities | [20](20-environments.md), [52](52-capabilities.md) |
+| Deployment | [67](67-deployment-runbook.md) runbook, [78](78-staging-setup-guide.md) staging step by step, [80](80-dokploy-staging-package.md) Dokploy, [42](42-deployment.md) container and rollback, [103](103-field-edge-staging-package.md) Field and Edge |
+| Operation: backup, recovery, monitoring, incidents | [58](58-operations-runbook.md) |
+| Identity, e-mail, messages | [94](94-identity-and-email-activation.md), [77](77-transactional-communications.md) |
+| Integrations | [82](82-api-guide-and-integration-register.md) register, [95](95-integration-activation-register.md) activation, [06](06-integrations.md) test plan before any live connection; designs: [21](21-payments.md) payments, [22](22-vendor-integrations.md) solar vendors, [23](23-telematics.md) vehicles, [24](24-ocpp-csms.md) and [48](48-csms-integration.md) charging, [45](45-huawei-fusionsolar.md) and [56](56-huawei-pilot-plan.md) Huawei, [46](46-energy-vendor-roadmap.md) other brands |
+| Energy data | [53](53-energy-data.md), [73](73-energy-pilot-onboarding.md) onboarding by file, [samples](samples/energy/README.md) |
+| Driver | [55](55-driver-maps-offline.md) maps and offline, [70](70-driver-native-testing.md) and [104](104-mobile-readiness.md) phones |
+| Transition | [69](69-tropos-transition.md), [71](71-transition-submission-workshop.md) submissions, [72](72-transition-reporting.md) reports, [75](75-cross-product-reporting.md) contributions from other products (off) |
+| Field and Edge | [98](98-field-edge-contracts-and-plan.md) contracts and migration numbers |
+| Intelligence | [83](83-tropos-intelligence.md) architecture, [84](84-ai-governance.md) governance, [85](85-energy-copilot.md) Copilot, [105](105-intelligence-evaluation.md) evaluation |
+| Public data | [public-data](public-data/README.md): [sources](public-data/source-register.md), [licences](public-data/licensing-matrix.md), [dictionary](public-data/data-dictionary.md), [permission requests](public-data/permission-requests.md) |
+| Website and domains | [81](81-domains-dns-and-website.md) |
+| Demonstrations | [102](102-c9i-demonstration-journeys.md) journeys, [guide](demo-guide.md) |
+| Performance, regions, subscriptions | [50](50-performance.md), [47](47-caribbean-expansion.md), [49](49-saas-commercial.md) |
+| Risks, privacy, licences | [64](64-risk-register.md), [19](19-privacy.md) (draft for counsel), [07](07-dependencies-licensing.md), [sbom](sbom/licences.md) |
+| Open work, owner decisions, quality evidence | [qa](qa/README.md) |
+| Decisions and their reasons | [adr](adr/) |
+| Security inventories, data standard | [security](security/), [standards](standards/DATA-STANDARDS.md) |
+
+## Generated
 
 | Document | Generator |
 |---|---|
-| [57-reference.md](57-reference.md): roles × permissions, profiles × capabilities, integration register, settings | `scripts/gen-reference.ts` |
-| [handbook/reference/schema.md](handbook/reference/schema.md): data dictionary | `scripts/gen-schema-docs.ts` |
-| [handbook/reference/api.md](handbook/reference/api.md): API reference | `scripts/gen-api-docs.ts` |
-| [handbook/reference/client-api-map.md](handbook/reference/client-api-map.md): client → API map | `scripts/gen-client-map.ts` |
+| [57 · Roles, capabilities, integrations, settings](57-reference.md) | `scripts/gen-reference.ts` |
+| [Data dictionary](handbook/reference/schema.md) | `scripts/gen-schema-docs.ts` |
+| [API reference](handbook/reference/api.md), from [openapi.yaml](api/openapi.yaml) | `scripts/gen-api-docs.ts` |
+| [Client → API map](handbook/reference/client-api-map.md) | `scripts/gen-client-map.ts` |
 
-## Historical (kept for the record; each carries a banner naming its current replacement)
+## Plans and drafts
+
+| Topic | Documents |
+|---|---|
+| Order of the remaining phases | [89](89-roadmap-c9-to-e.md) |
+| Pilots | [91](91-pilot-packages.md) all products, [87](87-live-energy-pilot-package.md), [68](68-energy-pilot-programme.md) and [74](74-energy-pilot-acceptance.md) Energy, [76](76-pilot-pathways.md) pathways, [60](60-beta-programme.md) beta programme |
+| Hosting and cost | [59](59-hosting-architecture.md), [43](43-infrastructure-costs.md), [93](93-infrastructure-schedule-and-budget.md), [90](90-owner-domain-and-hosting-guide.md) guide for the owner |
+| Commercial | [88](88-commercial-guide-and-cost-model.md) (assumptions, no prices) |
+| Field trial, Edge laboratory, gateway specification | [99](99-c9h-field-employee-trial.md), [100](100-c9h-edge-laboratory-plan.md), [101](101-c9h-edge-procurement-specification.md) |
+| Drones and digital twin | [86](86-uav-and-digital-twin-roadmap.md) |
+| Brand and domains | [branding](branding/domain-architecture.md) |
+
+## Historical
 
 | Group | Documents |
 |---|---|
-| Phase 1 onboarding package | [01](01-overview.md), [02](02-architecture.md), [03](03-data-model.md), [04](04-api.md), [05](05-security-privacy.md), [08](08-setup.md), [09](09-testing.md), [10](10-readiness-matrix.md), [11](11-backlog.md), [12](12-plan.md) |
+| Phase 1 | [01](01-overview.md), [02](02-architecture.md), [03](03-data-model.md), [04](04-api.md), [05](05-security-privacy.md), [08](08-setup.md), [09](09-testing.md), [10](10-readiness-matrix.md), [11](11-backlog.md), [12](12-plan.md) |
 | Phase 2 | [13](13-operations-parity.md), [14](14-energy.md), [15](15-driver.md), [16](16-interoperability.md), [17](17-release-gates.md), [18](18-merge-sequence.md) |
 | Phase 3 | [25](25-security-review.md), [26](26-feature-status.md), [27](27-beta-handbook.md), [28](28-launch-checklist.md), [29](29-developer-onboarding.md), [30](30-phase3-report.md) |
-| Phases 4–5.5 | [40](40-phase4-report.md), [41](41-engineering-audit.md), [51](51-beta-package.md), [62](62-developer-handover.md) |
-| Phase reports and checkpoints | [phase5](phase5-completion-report.md), [5.1](phase5.1-progress.md), [5.2](phase5.2-completion-report.md), [5.3](phase5.3-completion-report.md), [5.4](phase5.4-completion-report.md), [5.5](phase5.5-completion-report.md), [6](phase6-completion-report.md), [6.1](phase6.1-completion-report.md), [6.2](phase6.2-completion-report.md) (each with its progress file) |
-| Tropos Systems branding and proposed domains (Phase 6.8 planning) | [branding/domain-architecture.md](branding/domain-architecture.md) |
-| Phase 6.7.3 (public intelligence, integrity, ecosystem foundations) | [phase6.7.3-completion-report.md](phase6.7.3-completion-report.md), [phase6.7-progress.md](phase6.7-progress.md) |
-| QA and development programme (Phases C.2.2–D): brief, progress, defects, remaining work | [qa/development-programme.md](qa/development-programme.md), [qa/development-progress.md](qa/development-progress.md), [qa/consolidated-defect-register.md](qa/consolidated-defect-register.md), [qa/remaining-developer-work.md](qa/remaining-developer-work.md), [Replit handover](qa/claude-core-remediation-handover.md) |
-| Evidence and screenshots | [evidence/](evidence/), [screenshots/](screenshots/) |
-
-Operations-specific prototype documentation from the original design handoff remains in [`apps/operations/docs/`](../apps/operations/docs/).
+| Phases 4 and 5 | [40](40-phase4-report.md), [41](41-engineering-audit.md), [51](51-beta-package.md), [54](54-integration-register.md), [62](62-developer-handover.md) |
+| Phase 6 | [63](63-feature-readiness.md), [65](65-phase6-roadmap.md), [66](66-release-candidate.md) |
+| Consolidation; notes of the first candidate | [79](79-release-manifest-and-consolidation.md), [92](92-release-notes-1.0.0-rc.1.md) |
+| Reports and notes of each phase | 5: [report](phase5-completion-report.md) · 5.1: [notes](phase5.1-progress.md) · 5.2: [report](phase5.2-completion-report.md), [notes](phase5.2-progress.md) · 5.3: [report](phase5.3-completion-report.md), [notes](phase5.3-progress.md) · 5.4: [report](phase5.4-completion-report.md), [notes](phase5.4-progress.md) · 5.5: [report](phase5.5-completion-report.md), [notes](phase5.5-progress.md) · 6: [report](phase6-completion-report.md), [notes](phase6-progress.md) · 6.1: [report](phase6.1-completion-report.md), [notes](phase6.1-progress.md) · 6.2: [report](phase6.2-completion-report.md), [notes](phase6.2-progress.md) · 6.3: [report](phase6.3-completion-report.md), [notes](phase6.3-progress.md) · 6.4: [report](phase6.4-completion-report.md), [notes](phase6.4-progress.md) · 6.5: [report](phase6.5-completion-report.md), [notes](phase6.5-progress.md) · 6.6: [report](phase6.6-completion-report.md), [notes](phase6.6-progress.md) · 6.7: [notes](phase6.7-progress.md) · 6.7.3: [report](phase6.7.3-completion-report.md) |
+| Phases C.1 to C.10 | [qa](qa/README.md#historical-reports-and-evidence) |
+| Evidence and pictures | [evidence](evidence/), [screenshots](screenshots/), [pilot templates](pilot/) |
+| The first Operations prototype | [`apps/operations/docs`](../apps/operations/docs/) |

@@ -2,26 +2,31 @@
 
 ## 1 · Workflow
 
-1. **Branch.** Branch from the latest tested branch, not `main`. Name it `feature/<topic>`.
+1. **Branch from `main`.** `git fetch origin && git switch -c feature/<topic> origin/main`. `main` is protected: it changes through a pull request only.
 2. **Write the regression test first** when fixing a confirmed defect, and see it fail.
 3. **Make the change in the right layer.**
    - Shared rules go in `packages/shared`.
-   - Database rules go in a new migration: never edit an applied or pushed one.
+   - Database rules go in a new migration: never edit an applied or pushed one. Take the next number of the right range ([docs/98 §1](../98-field-edge-contracts-and-plan.md#1-migration-allocation-register)).
    - API routes go in `services/core-api/src/modules`.
    - View logic goes in an app's `model/` or `state/` modules.
+   - Web components come from `@tropos/ui-web`; colours and sizes from the tokens ([14](14-design-language.md)).
 4. **Keep the contract in step.** A new or changed endpoint needs:
    - an entry in `docs/api/openapi.yaml` (the contract test fails otherwise);
+   - its SHA-256 as `openapiSha256` in `release/compatibility.json` (`npm run check:versions` says so);
    - a **cross-organisation or cross-jurisdiction negative test** (another organisation gets 404, an anonymous caller gets 401).
 5. **Record any `db.sys(`** (RLS bypass). A new call must be listed, with its count and justification, in `docs/security/privileged-paths.json` (`test/privileged-paths.test.ts`).
-6. **Run the checks.** `git add -A && npm run check` must pass before you commit; read the output.
-7. **Run the PostgreSQL suite** for database or authorisation changes (§5.3).
-8. **Run the browser tests** for UI changes: `npm run e2e:prepare && npm run test:e2e`.
-9. **Commit and open a draft PR.** Use small, logically grouped commits and a draft PR against the previous branch. CI runs four jobs: checks, PostgreSQL, Docker smoke and browser e2e.
+6. **Regenerate the references** after a change of schema, API or client calls: `npm run docs:generate`.
+7. **Run the checks.** `git add -A && npm run check` must pass before you commit; read the output.
+8. **Run the PostgreSQL suite** for database or authorisation changes (§5).
+9. **Run the browser tests** for UI changes: `npm run e2e:prepare && npm run test:e2e`. They test the **built** applications, so build again after a change.
+10. **Commit** in small, logical steps, with a conventional prefix and your own identity ([CONTRIBUTING.md](../../CONTRIBUTING.md)). A change that a user or integrator can notice gets an entry in `CHANGELOG.md`.
+11. **Open a pull request against `main`.** All eight required checks must pass on the last commit, and the branch must be up to date with `main`. Then it is squash-merged. A failing check is investigated, not repeated until it passes.
 
 **Never:**
 - commit secrets, `.env`, real personal, customer or energy data, or the confidential business case;
 - connect real equipment or payments without an authorised integration-test plan ([docs/06](../06-integrations.md));
-- weaken a test or a security control to make a check pass.
+- weaken a test or a security control to make a check pass;
+- push to `main`, force-push a protected branch, or move a release tag.
 
 ## 2 · Coding conventions
 
@@ -72,18 +77,25 @@
 | Charging state machine and CSMS | `charging.test.ts`, `csms*.test.ts` |
 | Energy data, import and reports | `energy*.test.ts`, `report-integrity.test.ts`, `energy-samples.test.ts` |
 | Transition: workflow, integrity, indicators, releases | `transition*.test.ts`; `packages/shared/test/transition*.test.ts` |
+| Field: delegation, visits, offline sync | `c9fe-shared-foundation.test.ts`, `c9f1-field-visits.test.ts`, `c101-field-dispatch.test.ts`; `apps/field/tests` |
+| Edge: identity, delivery, loss | `c9e1-edge.test.ts`, `edge-monitor.test.ts`; `services/edge-agent/test`, `packages/edge-protocol/test` |
+| Intelligence: budgets, refusals, what a user may see | `c8-intelligence.test.ts`, `c9*-ai-*.test.ts`, `c10-intelligence-eval.test.ts` |
 | Contract | `contract.test.ts` (OpenAPI valid and matching the routes), `privileged-paths.test.ts` |
 | Configuration guards | `config.test.ts`; `scripts/profile-smoke.mjs` |
-| UI view models | `apps/operations/tests/*.test.ts`, `apps/driver` (Vitest), `apps/transition/tests` |
+| UI view models | `apps/{operations,energy,transition,field}/tests`, `apps/driver` (Vitest) |
+| No sample of the design on a live screen | `apps/operations/tests/no-samples-live.test.ts`; `tests/e2e/c103c-driver.spec.ts` |
 | Browser journeys and accessibility | `tests/e2e/*.spec.ts` |
 
 ## 5 · Testing strategy
 
 | Level | Command | Notes |
 |---|---|---|
-| Everything quick | `npm run check` | Secret scan, vendored-asset and documentation drift checks, typecheck (all workspaces), all unit and API tests on PGlite |
+| Everything but the browser | `npm run check` | Secret scan, versions, generated references, documentation, types, all unit and API tests on PGlite. The API suite takes most of the time: see the [first-day page](12-onboarding.md) for measured times |
+| One workspace, one file | `npm test -w @tropos/energy`; in `services/core-api`: `npx vitest run test/charging.test.ts` | Use this while you work |
 | API on PostgreSQL 16 | `TEST_DATABASE_URL=… npm test -w @tropos/core-api` | Required for RLS, trigger and concurrency changes. Use a non-superuser owner (setup page §4.7) |
-| Browser | `npm run e2e:prepare && npm run test:e2e` | Builds the web apps and both Driver web exports; Playwright with axe. Pass `--trace off` unless debugging |
+| Browser | `npm run e2e:prepare && npm run test:e2e` | Builds the web apps and both Driver web exports; Playwright with axe, traces off. First time: `npx playwright install chromium`. It starts its own servers: stop the demo first |
+| One browser test | `npx playwright test tests/e2e/energy.spec.ts --trace off --project chromium` | After `e2e:prepare` |
+| Every screen at several widths | `QA_SWEEP_WIDTHS=320,390,768,1440 npx playwright test tests/e2e/qa-sweep.spec.ts --trace off --project chromium` | For visual changes |
 | Backup and restore | `node scripts/backup-drill.mjs <src-url> <dst-url>` | Database **and** documents restored into a new database and verified |
 | Profiles | `node scripts/profile-smoke.mjs <url>`, `STAGING_SMOKE_DATABASE_URL=… node scripts/staging-smoke.mjs` | Production guards; staging with a mock identity provider |
 | Demo | `npm run demo:smoke` | Every Experience Centre link resolves |

@@ -1,16 +1,16 @@
 # 13 · Commercial launch prerequisites (single source of truth)
 
 This page lists what must be true before each kind of real use, and the decisions only REAP can make. It summarises and links to the detailed documents:
-- launch checklist (historical, Phase 3): [docs/28](../28-launch-checklist.md);
+- state today and gates: [docs/00](../00-current-status.md);
+- every open owner action, with what it blocks: [owner action register](../qa/owner-action-register.md) (it wins over this page where they differ);
 - risks: [docs/64](../64-risk-register.md);
-- readiness evidence: [docs/63](../63-feature-readiness.md);
-- costs: [docs/65](../65-phase6-roadmap.md).
+- costs: [docs/93](../93-infrastructure-schedule-and-budget.md); order of work: [docs/89](../89-roadmap-c9-to-e.md).
 
 ## 1 · Prerequisites by stage
 
 | Prerequisite | Energy pilot (Energy-only production) | Operations pilot (charging, simulated payments) | Driver closed beta (real charging and payments) | Transition Grenada pilot |
 |---|:-:|:-:|:-:|:-:|
-| Independent review of the release candidate and an approved consolidation of the stacked PRs (docs/66 §6) | ● | ● | ● | ● |
+| Independent review of the release candidate (an owner decision of December 2026 defers it; the consolidation on `main` is done) | ● | ● | ● | ● |
 | Provider account; managed PostgreSQL, bucket, ClamAV, TLS and alerts; secrets in a secret manager (docs/67) | ● | ● | ● | ● (hosting of government data agreed) |
 | Identity-provider tenant with MFA; first administrator bootstrapped | ● | ● | ● | ● |
 | Backup drill passed on the chosen provider; RPO/RTO agreed (docs/58) | ● | ● | ● | ● |
@@ -22,13 +22,14 @@ This page lists what must be true before each kind of real use, and the decision
 | Display time zone per organisation (P-2), if any tenant is outside Grenada's zone | | ● | ● | |
 | Institutional workshop held; definitions approved by the institutions; deadlines agreed (docs/71) | | | | ● |
 | Terms of service, privacy notice and support procedure published | ● | ● | ● | ● |
-| Repository settings checklist done by the owner (private vulnerability reporting, secret scanning, Dependabot alerts, branch protection; `docs/security/history-scan.md`) and decision D-11 taken | ● | ● | ● | ● |
+| Repository settings: branch protection is in force; secret scanning, push protection and private vulnerability reporting still to be confirmed by the owner (OA-03) | ● | ● | ● | ● |
+| Field and Edge, if a pilot uses them: employee trial (docs/99), laboratory and bench test (docs/100) | ● | | | |
 
 ## 2 · Decisions required from REAP
 
 | # | Decision | Why it blocks | Reference |
 |---|---|---|---|
-| D-1 | Consolidate the stacked PRs: option A (one merge of the top PR) or option B (phase by phase) | Nothing can be released from `main` until then | docs/66 §6 |
+| D-1 | **Decided and done, December 2026:** squash merge to `main`; the release candidates are tagged | — | docs/96 |
 | D-2 | Hosting provider and region (and, for Transition, where government data may be hosted) | No environment can be created | docs/59, docs/67 §2 |
 | D-3 | Identity provider (Entra ID, Auth0, Supabase Auth …) | Staging and production sign-in | docs/20 |
 | D-4 | Payment provider (WiPay, PowerTranz/FAC, a bank gateway) | Real payments and reconciliation | docs/21 |
@@ -46,7 +47,7 @@ This page lists what must be true before each kind of real use, and the decision
 
 ## 3 · Not prerequisites (already done in code)
 
-The following exist and are tested (evidence in docs/63):
+The following exist and are tested on synthetic data (evidence in [docs/00](../00-current-status.md)):
 - isolation by database RLS;
 - idempotent money handling with uniqueness backstops;
 - reconciliation cases;
@@ -56,4 +57,4 @@ The following exist and are tested (evidence in docs/63):
 - CSV energy onboarding;
 - Transition release integrity.
 
-They still need the review in D-1.
+They have not been reviewed by an independent person.

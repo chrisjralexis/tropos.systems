@@ -1,7 +1,8 @@
 # Field and Edge: shared contracts and implementation plan (C.9V preparation)
 
-**Status:** prepared under Package A because merge approval for PR #26 has not been given. Nothing here is implemented.
-No Field or Edge code is in the 1.0.0-rc.1 candidate. Architecture: [ADR-0009 Field](adr/0009-tropos-field.md),
+**Status:** built and merged as alpha (C.9FE, C.9F.1, C.9E.1, C.9EF; in 1.0.0-rc.2, not in rc.1). The contracts in §1 and §3 to §5
+are **in force**; the plan in the later sections is kept for the record. For developers: [Field guide](handbook/products/field.md),
+[Edge guide](handbook/products/edge.md). Architecture: [ADR-0009 Field](adr/0009-tropos-field.md),
 [ADR-0010 Edge](adr/0010-tropos-edge.md). Work starts on short-lived branches from `main` after the approved
 consolidation (docs/96 §3–4).
 

@@ -6,11 +6,11 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 
 - **Engines.** PostgreSQL 16 in staging and production, and in the CI test job. PGlite (the same SQL, in process) for demo, Replit and local tests.
 - **Logins and roles.**
-  - The API logs in with the **owner** role, which owns the schema and runs migrations.
-  - Every request transaction runs `SET LOCAL ROLE tropos_app` and sets the caller's tenant list and user id (`services/core-api/src/db/db.ts`).
-  - `tropos_app` is a non-owner role, so row-level security applies to it.
-- **Owner path.** `db.sys()` runs as the owner, without RLS, only in the reviewed places listed in `docs/security/privileged-paths.json`.
-- **Residual risk (R-46).** The owner can disable triggers. Restrict owner credentials to migrations and audit owner sessions at the provider.
+  - `tropos_owner` owns the schema and runs migrations, and nothing else (`MIGRATION_DATABASE_URL`).
+  - The API and the worker log in as a **runtime** login that owns nothing (`deploy/managed-db-setup.sql`). Production refuses to start as the owner (migration 0068, `src/db/identity.ts`). In development one login may do both.
+  - Every request transaction runs `SET LOCAL ROLE tropos_app` and sets the caller's tenant list and user id (`src/db/db.ts`). Row-level security applies to it.
+- **System path.** `db.sys()` runs as `tropos_system`: it sees all rows, but owns nothing, cannot change the schema and cannot rewrite append-only records. It is used only in the reviewed places listed in `docs/security/privileged-paths.json`.
+- **Residual risk (R-46).** The owner can disable triggers. Keep its credentials for the migration job only, and audit owner sessions at the provider.
 
 ## 7.2 · Domains and ownership
 
@@ -22,6 +22,10 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 | Money | `wallets`, `ledger_entries`, `payments`, `payment_operations`, `payment_webhooks`, `refunds`, `payment_disputes`, `payment_recon_*`, `receipt_sequences`, `site_agreements` | The organisation that receives the money; wallets and top-ups belong to `ten_public` |
 | Energy | `energy_sites`, `energy_devices`, `energy_intervals`, `device_readings`, `telemetry_raw`, `integration_connections`, `alarms`, `work_orders`, `maintenance_plans`, `inspections`, `documents` | Energy client organisation |
 | Platform | `territories`, `subscriptions`, `usage_snapshots`, `jobs`, `notifications`, `incidents`, `security_events`, `audit_events`, `audit_seals` | Platform; may reference an organisation |
+| Field | `service_delegations`, `service_visits`, `service_visit_events`, `field_*` | The customer's organisation; time entries belong to the provider |
+| Edge | `edge_*` | The organisation of the installation |
+| Intelligence | `ai_*` | Platform (budgets, prices, use without content) |
+| Public data, cross-product reporting | `public_*`, `ecosystem_*` | Platform; consents belong to the organisation |
 | Transition | `transition_*` | Jurisdiction (not an organisation); separate memberships |
 
 ## 7.3 · Financial-integrity constraints
@@ -58,12 +62,14 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 
 - **Location and naming.** `database/migrations/NNNN_name.sql`, forward-only, applied in order by `services/core-api/src/db/migrate.ts`.
 - **Checksums.** Each migration's checksum is stored in `schema_migrations`. Start-up refuses a migration that was edited after it was applied.
+- **Numbers.** Each area has a reserved range, so there are gaps. Take the next number of your range and record it in [docs/98 §1](../98-field-edge-contracts-and-plan.md#1-migration-allocation-register).
+- **What a migration must contain:** its own `schema_compat` row ([policy](../qa/c9.3-schema-compatibility-matrix.md)); for a new table with row-level security, a policy for `tropos_app` **and** a `system_access` policy for `tropos_system`; comments. Then update the schema head in `release/compatibility.json`. Tests and `npm run check:versions` fail otherwise.
 - **Dependencies.** Each table's creating migration is listed in the data dictionary. Later migrations add columns, constraints, RLS and triggers. **Never edit an applied or pushed migration**; add a new one.
 - **Before migrating a database that holds data:**
   1. take a backup (`scripts/db-backup.sh`);
   2. run `npm run db:preflight -- <url>` (read-only; exit 1 = stop);
   3. migrate a copy first.
-- **Rollback.** Migrations are additive. Rollback compatibility notes per phase are in [docs/66](../66-release-candidate.md). A failed migration rolls back completely.
+- **Rollback.** Migrations are additive. Which older application may run on which schema is recorded per migration (`schema_compat`; [matrix](../qa/c9.3-schema-compatibility-matrix.md)). A failed migration rolls back completely.
 - **Documenting.** Describe a new table or a non-obvious column with `COMMENT ON` in the same migration, then run `npm run docs:generate`.
 
 ## 7.7 · Data retention

@@ -1,5 +1,5 @@
-// Generates docs/handbook/reference/client-api-map.md: for every client source file in apps/*/src and
-// packages/api-client, the Core API paths it calls (string and template literals starting with /v1/). Together
+// Generates docs/handbook/reference/client-api-map.md: for every client source file in apps/*/src, services/edge-agent
+// and packages/api-client, the Core API paths it calls (string and template literals starting with /v1/). Together
 // with the screen tables in docs/handbook/products/*.md this answers "which file implements this screen, and
 // which endpoints does it use?". Run: node_modules/.bin/tsx scripts/gen-client-map.ts [--check]
 import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -8,7 +8,8 @@ import { join, relative } from 'node:path';
 const root = join(__dirname, '..');
 const target = join(root, 'docs', 'handbook', 'reference', 'client-api-map.md');
 const APPS: [string, string][] = [['Tropos Driver', 'apps/driver/src'], ['Tropos Operations', 'apps/operations/src'], ['Tropos Energy', 'apps/energy/src'],
-  ['Tropos Transition', 'apps/transition/src'], ['Shared API client', 'packages/api-client/src']];
+  ['Tropos Transition', 'apps/transition/src'], ['Tropos Field', 'apps/field/src'], ['Tropos Edge agent', 'services/edge-agent/src'],
+  ['Shared API client', 'packages/api-client/src']];
 const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.(tsx?|mjs)$/.test(n) ? [p] : []; });
 // "/v1/sessions/${id}/stop" → "/v1/sessions/{…}/stop"; query strings dropped.
 const norm = (s: string) => s.replace(/\$\{[^}]*\}/g, '{…}').replace(/\?.*$/, '').replace(/\{…\}\{…\}/g, '{…}')

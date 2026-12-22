@@ -1,11 +1,11 @@
 # 14 · Tropos design language
 
-**What this is.** The visual rules shared by Driver, Operations, Energy, Transition and the Experience Centre. It is the Tropos design system: it writes down the direction of the original design prototypes that the applications already follow; it is not a redesign.
+**What this is.** The visual rules shared by Driver, Operations, Energy, Transition, Field and the Experience Centre. It is the Tropos design system: it writes down the direction of the original design prototypes that the applications already follow; it is not a redesign.
 
-**Source of truth:** `packages/shared/src/design-tokens.ts`.
-- `services/core-api/test/design-tokens.test.ts` keeps Driver's `theme.ts` and Transition's `:root` variables equal to it.
-- The same test checks text contrast.
-- Energy and Operations repeat the same values inline, from the original design files. New code there should import `tokens` instead.
+**Source of truth:** `packages/design-tokens/src/index.ts`; `tokens.css` is generated from it (`npx tsx scripts/gen-design-tokens.ts`). `@tropos/shared` passes the colours on.
+- `services/core-api/test/design-tokens.test.ts` keeps the generated file, Driver's `theme.ts` and Transition's variables equal to it, and checks text contrast.
+- Web screens are built from `@tropos/ui-web` (§5). Older screens of Energy and Operations still repeat values inline; they move when they are reworked (B27).
+- §1 to §4 are the rules. §5 is the component library, with what each later phase added.
 
 ## 1 · Colour
 

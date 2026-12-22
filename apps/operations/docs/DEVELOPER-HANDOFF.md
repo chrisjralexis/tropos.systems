@@ -1,3 +1,5 @@
+> **Historical (prototype, November 2026).** Describes the first Operations prototype, not the application in this folder. Current: [product guide](../../../docs/handbook/products/operations.md).
+
 # Developer handoff | Tropos Operations
 **Version 0.1.0 — 29 November 2026 | REAP Charge / Grenada-first**
 

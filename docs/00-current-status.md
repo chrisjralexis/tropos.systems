@@ -2,14 +2,13 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 22 December 2026. C.10.3C complete: Operations (#53), Driver (#54), four countries in Transition (#55) and small corrections (the pull request that contains this line). Before it: a newer test browser (#52), C.10.3B (#50, #51), version 1.0.0-rc.2 (#49, tagged), C.10.3A (#48), C.10.2 (#45 to #47), C.10.1 (#43, #44), Tropos Intelligence (#42) and earlier. Reports: [C.10.3C](qa/phase-c10.3c-report.md), [C.10.3B](qa/phase-c10.3b-report.md), [C.10.3A](qa/phase-c10.3a-report.md), [rc.2 notes](../release/notes/v1.0.0-rc.2.md), [release readiness](qa/c10.2-release-readiness.md), [C.10.1](qa/phase-c10.1-report.md), [C.9I](qa/c9i-ecosystem-experience-report.md), [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
+**Last updated:** 22 December 2026. C.10.4 (developer handover) is in progress: Operations totals over the whole period (#57), then the handbook, the product guides and this index of documents. Before it: C.10.3C (#53 to #56), a newer test browser (#52), C.10.3B (#50, #51), version 1.0.0-rc.2 (#49, tagged), C.10.3A (#48), C.10.2 (#45 to #47), C.10.1 (#43, #44), Tropos Intelligence (#42) and earlier. Reports: [C.10.3C](qa/phase-c10.3c-report.md), [C.10.3B](qa/phase-c10.3b-report.md), [C.10.3A](qa/phase-c10.3a-report.md), [rc.2 notes](../release/notes/v1.0.0-rc.2.md), [release readiness](qa/c10.2-release-readiness.md), [C.10.1](qa/phase-c10.1-report.md), [C.9I](qa/c9i-ecosystem-experience-report.md), [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
-**Where the code is (five distinct things):**
+**Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
-2. **`main` after `rc.1`** — shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre and Field/Edge integrity (#35), Field and Edge staging package (#36), Field and Edge recovery (#37), Field phone readiness and native compiles of the Driver (#38), demonstration build fix (#39), Driver permissions (#40), Experience Centre with products first (#41), Tropos Intelligence (#42), product experience C.10.1 (#43, #44), start-up on Windows (#45), Edge loss acknowledgement (#46), release-readiness record (#47), Energy, Field and Edge C.10.3A (#48), version 1.0.0-rc.2 (#49), alarm dates and wording of reports (C.10.3B, #50), charts, attention list and phone sections in Energy (C.10.3B, #51), Operations without prototype values (C.10.3C, the pull request that contains this line). Each was merged with all eight checks passing on the merged commit's pull request. Ecosystem version `1.0.0-rc.2`; schema head `0083_edge_gateway_signals.sql` (74 migrations).
-3. **`main`'s own run after #35** (`38220b6`) — seven checks passed; the cross-browser check failed on one Firefox page load that passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)). No product defect was found. All eight checks passed on `main` after #36 (`da6286d`) after #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`), #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`, one native build repeated after its download server failed), #53 (`a56f67d`) and #54 (`4801afe`); after #45 (`71ebed2`) one Firefox page load failed and passed on its retry (B42).
-4. **Release candidate `v1.0.0-rc.2`** — immutable tag at `609fed3` on `main`, made by the owner on 22 December 2026 after every check passed on that commit ([release readiness §11](qa/c10.2-release-readiness.md#11-nomination-22-december-2026), OA-C102-02). For private staging only. No image is published and nothing is deployed.
-5. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
+2. **Release candidate `v1.0.0-rc.2`** — immutable tag at `609fed3` on `main`, made by the owner on 22 December 2026 after every check passed on that commit ([release readiness §11](qa/c10.2-release-readiness.md#11-nomination-22-december-2026), OA-C102-02). For private staging only. No image is published and nothing is deployed.
+3. **`main`** — the candidate plus Energy charts (#51), the newer test browser (#52), C.10.3C and C.10.4 ([CHANGELOG](../CHANGELOG.md), "Unreleased"). Schema head `0083_edge_gateway_signals.sql` (74 migrations). Every pull request was merged with all eight checks passing. [What each merge since `rc.1` contained, and how `main`'s own runs went](#merges-since-rc1).
+4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
 
@@ -279,3 +278,23 @@ Passing CI does not change any of these gates.
 - the phase reports.
 
 Use this page, the remaining-work register and the owner action register instead.
+
+## Merges since rc.1
+
+| Pull requests | Content |
+|---|---|
+| #27 to #29, #31 | Shared Field/Edge foundation, Field C.9F.1, Edge C.9E.1, their integration C.9EF |
+| #30, #34 (with #33), #32 | CI split, scanner readiness and PostgreSQL job limit; C.9H planning documents |
+| #35 to #37 | Experience Centre C.9I and Field/Edge integrity; staging package; recovery |
+| #38 to #41 | Phones: Field, native compiles, demonstration build, Driver permissions; Experience Centre with products first |
+| #42 to #44 | Tropos Intelligence C.10; product experience C.10.1 |
+| #45 to #48 | Start-up on Windows, Edge loss acknowledgement, release readiness (C.10.2); Energy, Field and Edge (C.10.3A) |
+| #49 | Version 1.0.0-rc.2 |
+| #50, #51; #52 | C.10.3B; newer test browser |
+| #53 to #56 | C.10.3C: Operations, Driver, four countries in Transition, report |
+| #57 | Operations totals over the whole period (B47) |
+
+**`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
+#46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
+after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`) and #56 (`bbcac2b`). After #35 (`38220b6`) and #45 (`71ebed2`)
+one Firefox page load failed and passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)); no product defect was found.

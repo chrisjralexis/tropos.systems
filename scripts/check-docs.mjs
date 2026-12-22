@@ -2,6 +2,7 @@
 //  - every relative link in the repository's Markdown points to a file or folder that exists;
 //  - every #anchor (same file, or another Markdown file) names a heading that exists (GitHub's slug rules);
 //  - every `npm run` command in the handbook and READMEs names a real script;
+//  - docs/README.md and docs/qa/README.md list every document beside them;
 //  - every Mermaid block passes a STRUCTURAL check (known diagram type, balanced brackets and quotes, subgraph/end
 //    pairs). This is not a render: no Mermaid renderer is installed. GitHub renders the diagrams.
 // External links (http, mailto) are not checked.
@@ -66,6 +67,16 @@ for (const f of cmdFiles) {
     const scripts = w ? ws.get(w) : rootScripts;
     if (!scripts) broken.push(`${relative(root, f)} → npm run ${script} -w ${w} (no such workspace)`);
     else if (!scripts[script]) broken.push(`${relative(root, f)} → npm run ${script}${w ? ` -w ${w}` : ''} (no such script)`);
+  }
+}
+// C.10.4: the two index pages name every document beside them, so that a new one is found and classified.
+for (const dir of ['docs', 'docs/qa']) {
+  const index = join(root, dir, 'README.md');
+  if (!existsSync(index)) continue;
+  const text = readFileSync(index, 'utf8');
+  for (const n of readdirSync(join(root, dir))) {
+    if (!n.endsWith('.md') || n === 'README.md') continue;
+    if (!text.includes(`](${n})`) && !text.includes(`](${n}#`)) broken.push(`${dir}/README.md does not list ${n}: add it under Current, Plans or Historical`);
   }
 }
 // Mermaid: structural check of every ```mermaid block.

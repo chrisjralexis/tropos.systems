@@ -2,11 +2,12 @@
 
 ## 4.1 · Prerequisites
 
-- Node.js **22** (`nvm use 22`) and npm 10 or later.
+- **Git**, Node.js **22** (`nvm use 22`) and npm 10 or later; about 4 GB of free disk.
 - Nothing else is needed for development: the API uses embedded **PGlite** and seeds synthetic data on start.
 - **Optional:**
   - PostgreSQL 16, to run the API and tests as CI does (§4.7);
   - Docker, for the container smoke test;
+  - a browser for the browser tests: `npx playwright install chromium`;
   - Expo Go or a simulator, for the Driver on a device ([docs/70](../70-driver-native-testing.md)).
 
 ```sh
@@ -17,6 +18,16 @@ npm ci                                          # exact versions from package-lo
 # No .env is needed. `npm run demo` ignores database, cloud, mail, IdP, AI and connector settings from your shell
 # (C.9.3 isolation); for `npm run dev` the defaults also work without one.
 ```
+
+### What has been tried on which system
+
+| System | Start (`preflight`, `npm ci`, `npm run demo`) | `npm run check` | Browser tests | Evidence |
+|---|---|---|---|---|
+| **Linux** (Ubuntu) | Verified | Verified | Verified | Every CI run; cold-start rehearsals in a fresh copy |
+| **Windows** (Windows Server in CI, PowerShell) | Verified, by CI when start-up files change | Not tried | Not tried | `.github/workflows/windows-start.yml`. A desktop edition of Windows has not been tested (B51) |
+| **macOS** | Written for it, **not independently tested**. The owner has used it; there is no recorded test | Not tried | Not tried | The iOS build runs on macOS in CI, but not the demo |
+
+If you work on Windows or macOS, you are the first test of the last two columns. Please report what differs. On Windows, WSL 2 with Ubuntu gives you the tested Linux way.
 
 ## 4.2 · Run the whole ecosystem (recommended)
 
@@ -68,7 +79,7 @@ Open http://localhost:3000/start.html. Stop with Ctrl+C.
 
 - If PowerShell says that `npm.ps1` cannot be loaded because running scripts is disabled, type `npm.cmd` instead of `npm` (`npm.cmd ci`, `npm.cmd run demo`). No security setting needs to change.
 - Windows PowerShell does not accept `&&` or `NAME=value command`. Run the commands on separate lines, and set a variable with `$env:NAME='value'`.
-- The start-up is rehearsed on Windows by `.github/workflows/windows-start.yml`. The other checks of the repository (`npm run check`, the browser tests) are run on Linux only.
+- What has been tested on Windows and what has not: [table above](#what-has-been-tried-on-which-system).
 
 ### If Tropos does not start
 
@@ -102,9 +113,13 @@ Start Core first, then the app you need, in separate terminals.
 | `npm run dev:operations` | Operations, Vite dev server | 5175 (dev) — `npm run start -w tropos-operations` serves the production build on 3000 |
 | `npm run dev:energy` | Energy, Vite dev server | 5174 |
 | `npm run dev:transition` | Transition, Vite dev server | 5176 |
+| `npm run dev:field` | Field Mobile, Vite dev server | 5177 |
 | `npm run dev:driver` | Driver for the web (`expo start --web`) | 8081 |
+| `npm run simulate -w @tropos/edge-agent` | Edge: the synthetic inverter | 15020 |
+| `npm run preview -w @tropos/website` | Corporate website | 4600 |
 
 - The Vite dev servers proxy `/api` to `TROPOS_API_PROXY` (default `http://localhost:4000`).
+- To enrol an Edge gateway by hand, see [the Edge guide](products/edge.md). `npm run demo` does it for you.
 - The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver` (in PowerShell: `$env:EXPO_PUBLIC_TROPOS_API_URL='http://localhost:4000'; npm run dev:driver`).
 - Driver on a phone or simulator: `npm run start -w tropos-driver`; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
 
@@ -126,7 +141,10 @@ In demo and development, sign in by choosing an account; there are no passwords.
 | `admin@example.invalid`, `admin2@example.invalid` | platform_admin (two, for four-eyes approvals) | Operations: platform |
 | `energy.manager@example.invalid` | energy_manager | Energy |
 | `facilities@example.invalid` | energy_owner (client) | Energy |
-| `technician@example.invalid` | om_technician | Energy |
+| `engineering.reviewer@example.invalid` | energy_manager; approves what another person prepared | Energy: reports, commissioning |
+| `technician@example.invalid` | om_technician (one site) | Energy |
+| `field.technician@example.invalid` | field_technician (REAP) | Field Mobile |
+| `field.supervisor@example.invalid`, `service.manager@example.invalid` | field_supervisor, service_manager (REAP) | Energy: Field work |
 | `transition.contributor@example.invalid` (utility), `transition.regulator-data@…`, `transition.stats-data@…`, `transition.ministry-data@…` | contributor per agency (Grenada, synthetic) | Transition |
 | `transition.reviewer@example.invalid` | reviewer (Grenada) | Transition |
 | `transition.publisher@example.invalid` | publisher (Grenada) | Transition |
@@ -258,9 +276,9 @@ This is for REAP staff who want to look at every product and try the journeys th
 
 **On your own computer** (needs Node 22 and the repository):
 
-1. `npm install` (once).
+1. `npm ci` (once, and after an update).
 2. `npm run demo`. Wait until it prints "ready" with the list of addresses.
-3. Open http://localhost:3000/start.html. Each card opens a product, signed in as a synthetic account. The **Platform administration** card links to Tropos Core's readiness, environment and system health.
+3. Open http://localhost:3000/start.html. Choose a product; it opens signed in as a synthetic account. The page also shows whether each product answers, its version and the source revision.
 4. Stop with Ctrl+C.
 
 `localhost` addresses work **only on the computer running the demo**. They cannot be opened from another computer or a phone, and they are not on the internet.
@@ -271,7 +289,7 @@ This is for REAP staff who want to look at every product and try the journeys th
 
 | Check | How |
 |---|---|
-| Every product opens | The five cards: Driver, Operations, Energy, Transition, Platform administration (with Core status) |
+| Every product opens | Each product on the page: Driver, Operations, Energy, Transition, Field, and platform administration |
 | Links go to the right place | Each card and guided journey opens its own screen and role |
 | Refresh and Back | Reload any Operations screen: it stays on the same screen. Back returns to the previous screen |
 | Phone width | Narrow the browser window to phone width: no sideways scrolling; the Driver is designed for it |
@@ -292,3 +310,5 @@ See [10 · Troubleshooting](10-troubleshooting.md). The most common are:
 - a busy port (§4.2);
 - a Driver web export that is out of date (`npm run demo -- --rebuild`);
 - PGlite data from an older branch (delete `PGLITE_DIR`).
+
+The tests and the demo use the same ports: stop one before you start the other.
