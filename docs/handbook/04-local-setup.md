@@ -21,13 +21,25 @@ npm ci                                          # exact versions from package-lo
 
 ### What has been tried on which system
 
-| System | Start (`preflight`, `npm ci`, `npm run demo`) | `npm run check` | Browser tests | Evidence |
-|---|---|---|---|---|
-| **Linux** (Ubuntu) | Verified | Verified | Verified | Every CI run; cold-start rehearsals in a fresh copy |
-| **Windows** (Windows Server in CI, PowerShell) | Verified, by CI when start-up files change | Not tried | Not tried | `.github/workflows/windows-start.yml`. A desktop edition of Windows has not been tested (B51) |
-| **macOS** | Written for it, **not independently tested**. The owner has used it; there is no recorded test | Not tried | Not tried | The iOS build runs on macOS in CI, but not the demo |
+**Verified** means: run on a computer of that kind by GitHub Actions, from a clean copy, with the commands of this handbook. **Not tested** means that the instructions were written with care and nobody has recorded trying them.
 
-If you work on Windows or macOS, you are the first test of the last two columns. Please report what differs. On Windows, WSL 2 with Ubuntu gives you the tested Linux way.
+| Task | Linux (Ubuntu) | Windows (Server, Windows PowerShell) | macOS (Apple silicon) |
+|---|---|---|---|
+| `preflight`, `npm ci` | Verified | Verified | Verified |
+| `npm run demo`: all products, every Experience Centre link, the Edge laboratory | Verified | Verified | Verified |
+| Stop it with Ctrl+C | Verified | **Not tested** | Verified |
+| Each application alone: `npm run dev:core`, `dev:energy`, `dev:transition`, `dev:operations`, `dev:driver` | Verified | Verified | Verified |
+| `npm run build`; the checks for secrets, versions, documents, generated references and types | Verified | Verified | Verified |
+| Tests of the scripts and of every workspace except Core | Verified | Verified | Verified |
+| Tests of Core | All, on PGlite and PostgreSQL 16 | Charging, isolation, Edge and API document (51 tests); the others **not tested** | As on Windows |
+| `npm run e2e:prepare` and the browser tests | All | Two files in Chromium; the others **not tested** | As on Windows |
+| PostgreSQL scripts, backup and restore, containers (§4.7, §4.8) | Verified | **Not tested.** They need `bash`: use WSL 2 | **Not tested** |
+| Compiling the Driver | Android | — | iOS (simulator, unsigned) |
+| A person on an ordinary desktop | Not recorded | **Not tested** | The owner has used it; not recorded |
+
+Evidence: Linux, every CI run. Windows and macOS, [run EVIDENCE_RUN](https://github.com/chrisjralexis/troposEVapp/actions/runs/EVIDENCE_RUN) of 22 December 2026 ([what it found](../qa/phase-c10.5-report.md#5-windows-and-macos)). To repeat it: Actions → "Developer tasks on Windows and macOS" → Run workflow. It is not a required check. The start on Windows is also checked whenever a start-up file changes.
+
+`npm run check` runs all the checks above in one go, with every Core test. On Windows and macOS its parts were run one by one. If you are the first to run all of it there, please report what differs. On Windows, WSL 2 with Ubuntu gives you the Linux way.
 
 ## 4.2 · Run the whole ecosystem (recommended)
 
