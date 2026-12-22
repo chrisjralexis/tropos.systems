@@ -20,7 +20,8 @@ acceptance test or a professional sign-off, and none of those is implied by anyt
 ## Conditions for every merge
 
 1. All **eight** jobs in [`release/required-checks.json`](../../release/required-checks.json) passed on the exact commit
-   being merged. This applies even while the live ruleset enforces only seven (S10, OA-C9I-04).
+   being merged. The live ruleset enforces the same eight since 22 December 2026 (OA-C9I-04); the check on the exact
+   commit is still made before each merge.
 2. The branch is up to date with `main`, and GitHub allows the merge through the normal pull-request route.
 3. No material integrity or security defect is known and open in the change.
 4. After the merge, the new `main` commit and its CI run are checked.
