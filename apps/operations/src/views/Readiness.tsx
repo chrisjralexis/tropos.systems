@@ -112,7 +112,7 @@ export function Readiness({ v }: { v: V }) {
           </table>
         </div>
       </div>
-      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(340px,1fr))", "gap": "14px" }}>
+      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,340px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
             <div style={{ "font": "600 17px Archivo,sans-serif", "color": "#F1F5F3" }}>

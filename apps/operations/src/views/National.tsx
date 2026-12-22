@@ -11,7 +11,7 @@ export function National({ v }: { v: V }) {
   return (
     <>
       <Kpis items={v.natKpis} label="National figures" />
-      <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(380px,1fr))", "gap": "14px" }}>
+      <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,380px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
             <div style={{ "font": "600 16px Archivo,sans-serif", "color": "#F1F5F3" }}>

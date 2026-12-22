@@ -56,7 +56,7 @@ export function Grid({ v }: { v: V }) {
           </>)}
         </div>
       </div>
-      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(320px,1fr))", "gap": "14px" }}>
+      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,320px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Feeder headroom

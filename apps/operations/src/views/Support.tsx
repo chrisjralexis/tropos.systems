@@ -90,7 +90,7 @@ export function Support({ v }: { v: V }) {
           Anything about money moves to Refunds & disputes, where the meter evidence is attached. Support answers questions; disputes make decisions.
         </div>
       </div>
-      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(280px,1fr))", "gap": "14px" }}>
+      <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,280px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Standard replies

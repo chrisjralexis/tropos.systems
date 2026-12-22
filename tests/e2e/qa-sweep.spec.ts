@@ -3,6 +3,7 @@
 //   - uncaught page errors and console errors;
 //   - failed API requests (HTTP status >= 400 or network failure);
 //   - horizontal overflow of the page (content wider than the viewport);
+//   - content cut off at the right edge by a clipping container, which the page width does not show (C.10.1);
 //   - whether a heading is visible (the screen rendered something);
 //   - text smaller than 11 px, the smallest type role of the design system (web applications; C.10.1);
 //   - axe-core WCAG 2.0/2.1/2.2 A and AA rules, at the widest width run (Chromium: at every width). Serious and critical
@@ -25,7 +26,7 @@ const FIELD = 'http://127.0.0.1:5177';
 // QA_SWEEP_WIDTHS=320,375,390,430,768,1024,1440,1920 (docs/qa/ux-audit.md).
 const WIDTHS = (process.env.QA_SWEEP_WIDTHS ?? '390,1440').split(',').map(Number);
 
-interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'no-heading' | 'small-text' | 'axe'; detail: string }
+interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'cut-off' | 'no-heading' | 'small-text' | 'axe'; detail: string }
 const axeMinor: { app: string; screen: string; rule: string; impact: string; nodes: number }[] = [];
 const findings: Finding[] = [];
 const visited: { app: string; screen: string; width: number }[] = [];
@@ -110,9 +111,19 @@ async function inspect(page: Page, app: string, screen: string, width: number) {
       const px = parseFloat(getComputedStyle(e).fontSize);
       if (px < 11) small.add(`${px}px "${e.textContent!.trim().slice(0, 30)}"`);
     }
-    return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5) };
+    // Cut off: past the right edge, with no ancestor the user can scroll sideways. The outermost element is named.
+    const cut: string[] = [];
+    for (const e of Array.from(document.querySelectorAll('body *'))) {
+      const r = e.getBoundingClientRect(); const pr = e.parentElement?.getBoundingClientRect();
+      if (r.right <= w + 1 || r.left >= w || !r.height || !pr || pr.right > w + 1 || e.closest('svg,[aria-hidden="true"]') || !(e.textContent || '').trim()) continue;
+      let scrolls = false;
+      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX)) { scrolls = true; break; }
+      if (!scrolls) cut.push(`${e.tagName.toLowerCase()} ends at ${Math.round(r.right)}px "${(e.textContent || '').trim().slice(0, 40)}"`);
+    }
+    return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5), cut: cut.slice(0, 5) };
   });
   if (o.sw > o.w + 1) findings.push({ app, screen, width, kind: 'overflow', detail: `content ${o.sw}px wide in a ${o.w}px viewport; widest: ${o.culprit}` });
+  else if (o.cut.length) findings.push({ app, screen, width, kind: 'cut-off', detail: `${o.cut.join(', ')} in a ${o.w}px viewport` });
   if (app !== 'driver' && o.small.length) findings.push({ app, screen, width, kind: 'small-text', detail: o.small.join(', ') });
   if (!(await page.locator('h1, h2, [role="heading"]').first().isVisible().catch(() => false))) findings.push({ app, screen, width, kind: 'no-heading', detail: 'no visible heading' });
   // Chromium also checks phone width: some defects exist only there (a table that scrolls only on a narrow screen).

@@ -78,6 +78,9 @@
 .tp-card__title { margin: 0; font-size: var(--tp-type-title-size); line-height: var(--tp-type-title-line); font-weight: 600; }
 .tp-card__sub { margin: 2px 0 0; color: var(--tp-color-text-muted); font-size: var(--tp-type-small-size); }
 .tp-metrics { display: grid; gap: var(--tp-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+/* Even rows: six figures as 3 + 3 and seven or eight as 4 + 3 or 4 + 4, instead of a full row and one stray card. */
+@media (min-width: 1024px) and (max-width: 1599px) { .tp-metrics:has(> .tp-metric:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .tp-metrics:has(> .tp-metric:nth-child(7):last-child), .tp-metrics:has(> .tp-metric:nth-child(8):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tp-metric { background: var(--tp-color-card); border: 1px solid var(--tp-color-line); border-radius: var(--tp-radius-lg); padding: var(--tp-space-4); min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 /* The source goes below a label it does not fit beside, never into the next card. */
 .tp-metric__label { display: flex; flex-wrap: wrap; justify-content: space-between; align-content: flex-start; gap: 4px 8px; align-items: flex-start; font: 500 11px/14px var(--tp-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tp-color-text-muted); }

@@ -9,7 +9,7 @@ import type { V } from '../types';
 export function Notice({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(330px,1fr))", "gap": "14px", "alignItems": "start" }}>
+      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,330px),1fr))", "gap": "14px", "alignItems": "start" }}>
         <div style={{ "background": "#0E2E30", "borderRadius": "14px", "padding": "24px" }}>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".14em", "color": "#A9C6C5" }}>
             SHOWN ONCE, ON ASSIGNMENT
