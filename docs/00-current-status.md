@@ -2,11 +2,11 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** C.9I (#35), the Field and Edge staging package (#36) Field and Edge recovery (#37), Field phone readiness (#38) and the demonstration build fix (#39) merged, 21 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
+**Last updated:** C.9I (#35), the Field and Edge staging package (#36) Field and Edge recovery (#37), Field phone readiness (#38), the demonstration build fix (#39) and Driver permissions (#40) merged, 22 December 2026 ([C.9I report](qa/c9i-ecosystem-experience-report.md)). Earlier: [C.9EF](qa/c9ef-field-edge-integration-report.md), [C.9E.1](qa/c9e1-edge-foundation-report.md), [C.9F.1](qa/c9f1-field-foundation-report.md), [C.9V](qa/c9v-release-governance-report.md), [C.9R](qa/c9r-release-acceptance.md).
 
 **Where the code is (four distinct things):**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
-2. **`main` after the tag** — `3c6af12`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre and Field/Edge integrity (#35), Field and Edge staging package (#36), Field and Edge recovery (#37), Field phone readiness and native compiles of the Driver (#38), demonstration build fix (#39). Each was merged with all eight checks passing on the merged commit's pull request. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0083_edge_gateway_signals.sql` (74 migrations).
+2. **`main` after the tag** — `af6a713`: shared Field/Edge foundation (#27), Tropos Field C.9F.1 (#28), Tropos Edge C.9E.1 (#29), CI split (#30), Field/Edge integration C.9EF (#31), C.9H planning documents (#32), CI scanner readiness and PostgreSQL job limit (#34, which includes #33), C.9I Experience Centre and Field/Edge integrity (#35), Field and Edge staging package (#36), Field and Edge recovery (#37), Field phone readiness and native compiles of the Driver (#38), demonstration build fix (#39), Driver permissions (#40). Each was merged with all eight checks passing on the merged commit's pull request. Ecosystem version unchanged at `1.0.0-rc.1`; schema head `0083_edge_gateway_signals.sql` (74 migrations).
 3. **`main`'s own run after #35** (`38220b6`) — seven checks passed; the cross-browser check failed on one Firefox page load that passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)). No product defect was found. All eight checks passed on `main` after #36 (`da6286d`).
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
@@ -33,7 +33,7 @@
 laboratory** (synthetic simulator, a gateway enrolled and approved by fingerprint, its read-only agent, and a local uplink
 that `npm run demo:edge -- offline|online` switches). The launcher reports versions, revision, port conflicts and health,
 prepares journey fixtures through the API (a customer-approved delegation and an assigned visit), and stops only what it
-started. The Experience Centre adds Field, Edge and Intelligence cards and five guided journeys (A asset management, B
+started. The Experience Centre adds Field, Edge and Intelligence cards and guided journeys, six since 22 December 2026 (F Intelligence, with the in-process test model; A asset management, B
 service visit with offline conflict, C Edge-assisted diagnostics, D e-mobility, E institutional transition). A combined
 Field–Edge Playwright journey with the real agent and simulator now exists. Field Mobile disables submission while a
 diagnostic session is open; Energy deep links open Field work as the service manager or field supervisor. Local results

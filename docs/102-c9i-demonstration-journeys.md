@@ -1,7 +1,7 @@
 # C.9I · Tropos demonstration journeys (Experience Centre)
 
-Five repeatable journeys through the **real** applications, on synthetic data. Run `npm run demo`, open
-`http://localhost:3000/start.html` and use the **C.9I guided journeys** section: every step there is a link that signs in
+Six repeatable journeys through the **real** applications, on synthetic data. Run `npm run demo`, open
+`http://localhost:3000/start.html` and use the **Guided journeys** section (open one journey at a time): every step there is a link that signs in
 as the right synthetic persona and opens the right screen. This page explains what each journey shows, what to expect,
 and what it does **not** prove.
 
@@ -43,6 +43,7 @@ database is in memory: stopping the demonstration discards everything; starting 
 | **C · Edge-assisted diagnostics** | Laboratory gateway (enrolled, approved by fingerprint, mapped to the simulator); separate facts for gateway connectivity, equipment communication and freshness; outage and buffered delivery; revocation; a diagnostic session in a visit with an intervention mark; supervisor review; controlled diagnostic summary | Readings during an outage arrive once afterwards (none doubled); submission refused while a session is open; summary approved by a second person | Savings, causal improvement or commissioning: the comparison is descriptive and unnormalised; the simulator describes no real product |
 | **D · Electric mobility** | Driver session and wallet; operator overview, tariffs and refunds; fleet schedule (advisory); driver analytics | Simulated session, payment and revenue, labelled SIMULATED | Any real charger, payment provider or tariff |
 | **E · Institutional energy transition** | Public statistics (real, with source and licence when a snapshot is loaded); submission, review, approval, publication by different people; regional comparison with disclosure controls | Published indicators with verification state | Official status of the fictional institutional records |
+| **F · Governed assistance (Intelligence)** | Energy Copilot: suggested question, answer with the indicator behind each statement, evidence table with missing values as “—”; budgets and usage in System health; AI switched off with a reason, after which the evidence remains and no answer is given | An explanation that cites Tropos's own figures and lists what has no data; one usage line without the question or answer | Quality of any real AI model (the model is a free in-process mock; no external service is called); engineering judgement |
 
 ## Automated coverage
 
@@ -53,4 +54,5 @@ database is in memory: stopping the demonstration discards everything; starting 
 | C | `tests/e2e/c9i-field-edge.spec.ts` (new in C.9I), `tests/e2e/edge.spec.ts`; real processes: `services/edge-agent/test/integration.test.ts` |
 | D | `tests/e2e/driver*.spec.ts`, `tests/e2e/operations*.spec.ts` |
 | E | `tests/e2e/transition.spec.ts` |
-| Experience Centre | `npm run demo:smoke` (every link, persona sign-ins, Field personas, Edge laboratory telemetry) |
+| F | `tests/e2e/c9-energy-copilot.spec.ts` (AI off: evidence without an answer); Core `c8-intelligence.test.ts` and `c9-ai-gateway.test.ts` (budgets, usage, switch). With the mock model: walked through by script on 22 December 2026, not in the browser suite |
+| Experience Centre | `tests/e2e/experience-centre.spec.ts` (order, journeys for every product, links into closed sections, status when a check fails); `npm run demo:smoke` (every link, persona sign-ins, Field personas, Edge laboratory telemetry) |
