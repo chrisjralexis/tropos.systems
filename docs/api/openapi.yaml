@@ -377,7 +377,7 @@ paths:
   /v1/reports/national:
     get: { summary: 'Cross-tenant AGGREGATES only (reports.aggregate); small-cell suppression; no personal identifiers', responses: { '200': { description: ok } } }
   /v1/reports/operator:
-    get: { summary: 'Revenue/utilisation for the caller''s operated or hosted sites (reports.tenant)', responses: { '200': { description: ok } } }
+    get: { summary: 'Revenue/utilisation for the caller''s operated or hosted sites (reports.tenant); refunds decided in the period and processed, per currency (null without payments.refund)', responses: { '200': { description: ok } } }
   /v1/audit-events:
     get: { summary: 'Tenant-scoped append-only audit log (audit.read)', parameters: [{ name: category, in: query, schema: { type: string } }], responses: { '200': { description: ok } } }
   /v1/tenants:

@@ -12,7 +12,7 @@ payments and real integrations stay off. Nothing was deployed, tagged or publish
 | C.10.1 part 2: selected product refinements | PR1_SHA | this pull request | — |
 
 C.10 and C.10.1 add no database migration, no dependency and no version change. Part 2 adds two read-only API routes for
-planning visits.
+planning visits, and the period's refunds to the operator report.
 
 ## 2. Baseline and prioritised findings
 
@@ -28,11 +28,13 @@ were compared with the design prototype's sample mode.
 | C101-05 | P1, integrity | Site owner: withheld figures shown as "0 kWh" and "null"; two currencies shown as EC$ 0 | Fixed |
 | C101-06 | P1, integrity | Fleet overview: a vehicle that is charging but will miss its departure was counted as charging, and the board said "0 action required" | Fixed |
 | C101-07 | P1, integrity | Energy portfolio: "Vs expected" showed the performance ratio for a site with a sunlight sensor | Fixed |
+| C101-20 | P1, integrity | Operations, revenue: "Refunds" and "Gross after refunds" of the month used the refunds of the latest 200 payments, of any month | Fixed, with a period total from Tropos Core |
+| C101-21 | P2 | Fleet costs: the list headed "this month" covers the last 30 days and only the ten highest vehicles | Fixed: it says both |
 | C101-08 | P1 | Energy on a phone: dates under the daily chart stood under the wrong bars | Fixed |
 | C101-09 | P1 | Operator overview: simulated figures without a label; "4 items" when there were more | Fixed |
 | C101-10 | P1 | About 1,700 pieces of text were 8.5 to 10.5 px high, mostly in Operations | Fixed: 11 px is the smallest |
 | C101-11 | P1 | Field work in Energy: a visit needed typed reference numbers, evidence could not be seen, and the page ran off a phone screen | Fixed |
-| C101-12 | P2 | National overview on a phone: two cards cut off at the edge (the sweep could not see it) | Fixed; the sweep now looks for it |
+| C101-12 | P2 | On a phone, two cards of the national overview and a column of the cost list were cut off at the edge (the sweep could not see it) | Fixed; the sweep now looks for it |
 | C101-13 | P2 | Fleet overview: attention list third, facts repeated, an alarm-red "0", a chart without an axis (B33) | Rebuilt |
 | C101-14 | P2 | Energy: two date formats; times cut from UTC gave evening alarms the next day's date | Fixed |
 | C101-15 | P2 | Experience Centre in a substitute font on computers without Archivo | Fixed |

@@ -48,6 +48,21 @@ test('support: no response time is shown as a commitment when none is set', asyn
   for (const sample of ['15 MINUTES', '2 HOURS', 'pages someone']) await expect(main).not.toContainText(sample);
 });
 
+test('revenue: refunds are those of the month on screen, from the same report as the revenue', async ({ page }) => {
+  const main = await open(page, 'operator', 'revenue');
+  // The console asks for the period from the first of the month; the refunds of older payments must not be in it.
+  const from = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Grenada' }).slice(0, 8) + '01';
+  const { refunds } = await as(page, 'operator@example.invalid', `/v1/reports/operator?from=${from}`);
+  const total = refunds.reduce((a: number, r: { amount: { amountMinor: number } }) => a + r.amount.amountMinor, 0) / 100;
+  await expect(main).toContainText(new RegExp(`Decided this month, also for earlier sessions; their VAT share is not recorded per refund\\s*−${Math.round(total).toLocaleString('en-GB')}(?!\\d)`));
+});
+
+test('fleet costs: the list says which period and how many vehicles it covers', async ({ page }) => {
+  const main = await open(page, 'fleet', 'costs');
+  await expect(main).toContainText(/Cost by vehicle · last 30 days/);
+  await expect(main).not.toContainText('this month');
+});
+
 test('fleet overview: what needs a person comes first, the board agrees with Core, and the cost chart is readable on a phone', async ({ page }) => {
   const main = await open(page, 'fleet', 'fleet-overview');
   const { data } = await as(page, 'fleet.manager@example.invalid', '/v1/fleet/readiness');

@@ -357,9 +357,10 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
         try { await h.client.replyCase(sel.id, { body: 'Could you share a photo of the vehicle display or the time you unplugged?', state: 'waiting' }); h.toast('Driver asked for more detail.'); h.reload(); } catch (e) { fail(e); }
       };
       const n = disputeCounts(cases);
-      const refundedMtd = d.payments == null ? { refunds: null, refundsCurrency: null, refundsMixed: false } : revenueSummary([], d.payments as PaymentRecord[]);
+      const monthRefunds = d.report?.refunds as { amount: { amountMinor: number; currency: string } }[] | null | undefined;
+      const refundedMtd = monthRefunds == null ? { refunds: null, refundsCurrency: null, refundsMixed: false } : revenueSummary([], monthRefunds.map((r) => ({ refunded: r.amount })));
       o.disputeKpis = out.disputeKpis.map((k: any) => k.label === 'OPEN CASES' ? { ...k, value: String(n.open), note: `${n.waiting} awaiting the driver` }
-        : k.label === 'REFUNDED MTD' ? { ...k, value: refundedMtd.refunds == null ? '—' : sym(refundedMtd.refundsCurrency ?? cur) + ' ' + money(refundedMtd.refunds, 2), note: refundedMtd.refundsMixed ? 'refunds in different currencies: not added together' : 'processed refunds' }
+        : k.label === 'REFUNDED MTD' ? { ...k, value: refundedMtd.refunds == null ? '—' : sym(refundedMtd.refundsCurrency ?? cur) + ' ' + money(refundedMtd.refunds, 2), note: refundedMtd.refundsMixed ? 'refunds in different currencies: not added together' : 'decided this month and processed' }
         : k.label === 'BREACHING SLA' ? { ...k, ...OVER_24H, value: String(n.breaching) }
         : { ...k, value: '—', note: 'not yet calculated from records' });
     } else {
@@ -452,8 +453,10 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // Typed finance view model (model/finance.ts, Phase 6.2): never across currencies; VAT-inclusive refunds are not
     // subtracted from the ex-VAT net (the previous "net after refunds" mixed the two).
     // An unavailable revenue report or payments list is not zero revenue: every line shows "—" (model/datasets.ts).
-    const revenueKnown = d.report != null && d.payments != null;
-    const R = revenueSummary((d.report?.sites ?? []) as SiteRevenue[], (d.payments ?? []) as PaymentRecord[]);
+    // C.10.1: refunds come from the same report and the same period as the revenue they are set against.
+    const refunded = d.report?.refunds as { amount: { amountMinor: number; currency: string } }[] | null | undefined;
+    const revenueKnown = d.report != null && refunded != null;
+    const R = revenueSummary((d.report?.sites ?? []) as SiteRevenue[], (refunded ?? []).map((r) => ({ refunded: r.amount })));
     const complete = R.complete && revenueKnown;
     const gross = R.gross ?? 0, net = R.net ?? 0, tax = R.tax ?? 0;
     const m = (v: number) => (complete ? money(v) : '—');
@@ -465,7 +468,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       L('Gross charging revenue', complete ? `${kwhS(kwh)} delivered · month to date` : 'Not totalled: sites report different currencies or a site has no single-currency amount', m(gross), true, '#174C4F'),
       L('VAT collected', 'Payable to the Inland Revenue Division', complete ? '−' + m(tax) : '—'),
       L('Net charging revenue (ex-VAT)', 'Calculated from priced sessions, before refunds', m(net), true, '#E3E52C'),
-      L('Refunds processed (VAT-inclusive)', !revenueKnown ? why(d.payments == null ? 'payments' : 'report', d.payments == null ? 'payments' : 'revenue report') : R.refundsMixed ? 'Refunds in different currencies: not added together' : 'Disputes decided this period; their VAT share is not recorded per refund', R.refunds == null ? '—' : '−' + money(R.refunds)),
+      L('Refunds processed (VAT-inclusive)', !revenueKnown ? why('report', 'revenue report') : R.refundsMixed ? 'Refunds in different currencies: not added together' : 'Decided this month, also for earlier sessions; their VAT share is not recorded per refund', R.refunds == null ? '—' : '−' + money(R.refunds)),
       L('Gross after refunds (VAT-inclusive)', 'Gross charging revenue less refunds, like for like', !revenueKnown || R.grossAfterRefunds == null ? '—' : money(R.grossAfterRefunds), true, '#174C4F'),
       L('Energy cost, card fees, host share', 'Not yet recorded in Tropos Core — add supplier and settlement data', '—'),
     ];
@@ -558,6 +561,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // A vehicle charged in more than one currency has no single cost (cost = null): shown as "—", never summed.
     const rows = (d.costs.data as any[]).filter((r) => r.sessions > 0).sort((a, b) => (b.cost?.amountMinor ?? 0) - (a.cost?.amountMinor ?? 0));
     const maxC = Math.max(1, ...rows.map((r) => r.cost?.amountMinor ?? 0));
+    // Core's default period: the last 30 days. The heading said "this month" (C.10.1).
+    o.costRowsTitle = `Cost by vehicle · last 30 days${rows.length > 10 ? ` · the 10 highest of ${rows.length}` : ''}`;
     o.costRows = rows.slice(0, 10).map((r) => ({ name: `${r.plate} · ${r.model}`, w: Math.round(((r.cost?.amountMinor ?? 0) / maxC) * 100) + '%', value: r.cost ? money(xcd(r.cost)) : '— (mixed currency)', perKm: r.costPerKm ? money(xcd(r.costPerKm), 2) : '—' }));
     const t = d.costsMtd.totals;
     const km = (d.costsMtd.data as any[]).reduce((a, r) => a + r.estKm, 0);
