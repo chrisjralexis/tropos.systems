@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { createServer } from '../server.mjs';
 
 // Fake Core: session exchange, refresh rotation, logout.
@@ -77,6 +78,27 @@ test('proxy: realistic energy CSV imports pass (8 MB limit, same as Core); other
   assert.equal(big.status, 413);
   assert.match((await big.json()).error.message, /8 MB/);
   assert.equal((await fetch(base + '/api/v1/other', { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'x'.repeat(70 * 1024) })).status, 413);
+});
+
+test('proxy: a sender of a too large body can finish and then reads why it was refused (B51)', async () => {
+  // A browser on an ordinary connection is still sending when the limit is passed. If the server closes then, the answer is
+  // lost on macOS and now and then on Linux. So: slowly, 9 MB to the import and 200 KB to any other path.
+  const send = (path, size, step) => new Promise((done) => {
+    let got = '', error = null, sent = 0;
+    const c = net.connect(new URL(base).port, '127.0.0.1');
+    c.write(`POST ${path} HTTP/1.1\r\nHost: x\r\nContent-Type: text/csv\r\nContent-Length: ${size}\r\n\r\n`);
+    c.on('data', (d) => { got += d; }); c.on('error', (e) => { error = e.code; }); c.on('close', () => done({ got, error, sent }));
+    const next = () => { if (c.destroyed || c.readableEnded || sent >= size) return; const n = Math.min(step, size - sent); sent += n; c.write(Buffer.alloc(n, 120), () => setTimeout(next, 2)); };
+    next();
+  });
+  for (const [path, size, step, says] of [['/api/v1/energy/sites/esite_x/import', 9 * 1024 * 1024, 128 * 1024, /8 MB/], ['/api/v1/other', 200 * 1024, 4 * 1024, /too large|larger/]]) {
+    const r = await send(path, size, step);
+    assert.match(r.got, /^HTTP\/1\.1 413 /, path); assert.match(r.got, says);
+    assert.deepEqual({ error: r.error, sent: r.sent }, { error: null, sent: size }, `${path}: the server closed while the body was still being sent`);
+  }
+  // A sender that does not stop is still cut off.
+  const endless = await send('/api/v1/other', 4 * 1024 * 1024, 64 * 1024);
+  assert.ok(endless.sent < 4 * 1024 * 1024, `cut off after ${endless.sent} bytes`);
 });
 
 test('proxy: the report digest header reaches the browser', async () => {

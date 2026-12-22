@@ -5,6 +5,8 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { npmCommand } from './platform.mjs';
 
 export function workspacePackages(root = '.') {
   const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -28,7 +30,9 @@ export function selectWorkspaces(packages, exclude) {
   return packages.filter((p) => p.hasTest && !exclude.includes(p.name));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compared as paths. As text it was never true on Windows, nor in a folder with a space in its name: no test ran, and
+// the command reported success (B51).
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const exclude = [];
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
@@ -39,7 +43,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(`testing ${selected.length} workspaces (excluded: ${exclude.join(', ') || 'none'})`);
   for (const w of selected) {
     console.log(`\n> npm test -w ${w.name}`);
-    const r = spawnSync('npm', ['test', '-w', w.name], { stdio: 'inherit' });
+    const r = spawnSync(...npmCommand(['test', '-w', w.name]), { stdio: 'inherit' });
     if (r.status !== 0) { console.error(`${w.name}: tests failed (exit ${r.status})`); process.exit(r.status || 1); }
   }
 }

@@ -10,8 +10,9 @@
 // Run: node scripts/check-docs.mjs   (part of npm run check)
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(process.env.DOCS_ROOT ?? new URL('..', import.meta.url).pathname); // DOCS_ROOT: tests only
+const root = resolve(process.env.DOCS_ROOT ?? fileURLToPath(new URL('..', import.meta.url))); // DOCS_ROOT: tests only
 // Replit's .local directory contains platform-provided skills, not Tropos docs.
 // Their links and example scripts are outside this repository's control.
 const SKIP = new Set(['node_modules', '.git', '.local', 'dist', 'dist-demo', 'dist-live', 'playwright-report', 'test-results', '.expo']);

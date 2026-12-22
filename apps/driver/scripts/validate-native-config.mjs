@@ -36,7 +36,7 @@ export function validate(app, eas, { release = false } = {}) {
   if (release && JSON.stringify(eas.submit ?? {}).includes('REPLACE_WITH')) e.push('eas submit still contains a REPLACE_WITH placeholder');
   return e;
 }
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const errs = validate(JSON.parse(readFileSync(path.join(dir, 'app.json'), 'utf8')), JSON.parse(readFileSync(path.join(dir, 'eas.json'), 'utf8')), { release });
   for (const m of errs) console.error(`✗ ${m}`);
   console.log(errs.length ? `${errs.length} problem(s)${release ? ' (release mode)' : ''}` : `native configuration OK${release ? ' (release mode)' : ''}`);

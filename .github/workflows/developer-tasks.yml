@@ -49,7 +49,7 @@ jobs:
       - { name: Documents and generated references, if: '${{ !cancelled() }}', run: npm run docs:check }
       - { name: Public data and the map library, if: '${{ !cancelled() }}', run: npx tsx scripts/check-public-data.ts }
       - { name: Types, if: '${{ !cancelled() }}', run: npm run typecheck }
-      - { name: Tests of every workspace but Core, if: '${{ !cancelled() }}', run: node scripts/test-workspaces.mjs --exclude @tropos/core-api }
+      - { name: Tests of every workspace but Core, if: '${{ !cancelled() }}', run: node scripts/test-workspaces.mjs --exclude @tropos/core-api, timeout-minutes: 15 }
       - name: Representative API tests (charging, isolation, Edge, API document)
         if: ${{ !cancelled() }}
         working-directory: services/core-api
@@ -57,6 +57,19 @@ jobs:
       - { name: Production builds of the web applications, if: '${{ !cancelled() }}', run: npm run build }
       - { name: Each application alone, if: '${{ !cancelled() }}', run: node scripts/dev-start-check.mjs }
       - { name: Everything together (npm run demo:smoke), if: '${{ !cancelled() }}', run: npm run demo:smoke }
+      # Ctrl+C reaches the whole group of a terminal. Windows has no such thing for a program started by another, so there
+      # it stays untested (docs/handbook/04).
+      - name: Ctrl+C stops everything that npm run demo started (macOS)
+        if: ${{ !cancelled() && matrix.name == 'macOS' }}
+        run: |
+          set -m
+          npm run demo > "$RUNNER_TEMP/demo.log" 2>&1 & demo=$!
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:5177/ && break; sleep 2; done
+          for port in 4000 3000 5174 5176 5177 8081; do curl -s -o /dev/null "http://localhost:$port/" || { echo "port $port does not answer"; tail -40 "$RUNNER_TEMP/demo.log"; exit 1; }; done
+          kill -INT -- "-$demo"
+          for i in $(seq 1 20); do left=$(lsof -nP -iTCP -sTCP:LISTEN | grep -E ':(4000|3000|5174|5176|5177|8081|15020) ' || true); [ -z "$left" ] && break; sleep 1; done
+          [ -z "$left" ] || { echo "still listening:"; echo "$left"; exit 1; }
+          echo "everything stopped after Ctrl+C"
       - { name: The working copy is unchanged, if: '${{ !cancelled() }}', run: git diff --exit-code }
       - { name: The browser for the browser tests, if: '${{ !cancelled() }}', run: npx playwright install chromium }
       - { name: Builds for the browser tests (npm run e2e:prepare), if: '${{ !cancelled() }}', run: npm run e2e:prepare }

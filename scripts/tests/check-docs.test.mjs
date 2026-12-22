@@ -5,8 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const CHECK = new URL('../check-docs.mjs', import.meta.url).pathname;
+const CHECK = fileURLToPath(new URL('../check-docs.mjs', import.meta.url));
 function tree(files) {
   const d = mkdtempSync(join(tmpdir(), 'docs-'));
   writeFileSync(join(d, 'package.json'), JSON.stringify({ scripts: { check: 'true' }, workspaces: [] }));

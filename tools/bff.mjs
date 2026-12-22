@@ -33,11 +33,21 @@ export const securityHeaders = { 'X-Content-Type-Options': 'nosniff', 'Referrer-
 /** HSTS only when the deployment terminates TLS in front of this server (HSTS=on). */
 export const hsts = () => (process.env.HSTS === 'on' ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {});
 
+/**
+ * The whole body, or null when it is larger than `limit`. Then the rest is received and thrown away first: a server that
+ * answers and closes while the browser is still sending can make the operating system drop the answer (seen on macOS, and now
+ * and then on Linux), and the person reads "could not be reached" instead of "larger than 8 MB" (B51). Nothing above the
+ * limit is kept in memory. A sender that goes on beyond four times the limit (at least 1 MB more) is cut off, and one that is
+ * too slow by the server's own request timeout, as with any upload.
+ */
 async function readBody(req, limit) {
-  const chunks = [];
-  let size = 0;
-  for await (const c of req) { size += c.length; if (size > limit) return null; chunks.push(c); }
-  return Buffer.concat(chunks);
+  let chunks = [], size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size <= limit) chunks.push(c); else chunks = [];
+    if (size > limit + Math.max(1024 * 1024, 3 * limit)) return null;
+  }
+  return size > limit ? null : Buffer.concat(chunks);
 }
 
 export async function proxyApi(req, res, pathname, apiBase) {
@@ -60,7 +70,7 @@ export async function proxyApi(req, res, pathname, apiBase) {
   }
   const body = await readBody(req, pathname === '/api/v1/documents/upload' ? MAX_UPLOAD : IMPORT_PATH.test(pathname) ? MAX_IMPORT : TRANSITION_PATH.test(pathname) ? MAX_TRANSITION : MAX_BODY);
   if (body === null) {
-    // Close the connection: the client may still be sending, so this socket cannot be reused for keep-alive.
+    // Close the connection: a client that was cut off may still be sending, so it cannot be used again.
     res.writeHead(413, { ...securityHeaders, 'Content-Type': 'application/json', Connection: 'close' });
     return res.end(JSON.stringify({ error: { code: 'payload_too_large', message: IMPORT_PATH.test(pathname) ? 'CSV file larger than 8 MB; split it by period' : TRANSITION_PATH.test(pathname) ? 'CSV file larger than 2 MB; split it by period or agency' : 'request body too large', correlationId: 'proxy' } }));
   }
