@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { Queue } from '../src/queue';
 
 const run = promisify(execFile);
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -97,6 +98,23 @@ describe('gateway lifecycle with real processes', () => {
     expect(d.json.gateway).toMatchObject({ connectivity: 'online', agentVersion: '0.1.0-alpha.1' });
     expect(d.json.mappings[0].communication).toMatchObject({ ok: true });
   });
+
+  it('readings lost in an outage are reported once, and forgotten on the receipt of the real Tropos Core (C.10.2)', async () => {
+    await net1.down();
+    for (let i = 0; i < 3; i++) { // room for four readings: the first four wait in a batch, the next two polls are lost
+      expect(await agent('run', '--once', '--data', data, '--queue-cap', '4')).toMatchObject({ upload: { stopped: 'offline' }, health: false, queueDepth: 4 });
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+    await net1.up();
+    const lost = async () => (await call('GET', `/v1/edge/gateways/${gatewayId}`)).json.dataLoss.map((l: any) => [l.observations, l.reason]);
+    expect(await lost()).toEqual([]);
+    for (let i = 0; i < 2; i++) { // the second report has nothing more to say
+      expect(await agent('run', '--once', '--data', data)).toMatchObject({ config: 'ok', health: true, queueDepth: 0 });
+      expect(await lost()).toEqual([[4, 'queue_full'], [4, 'queue_full']]);
+    }
+    const q = new Queue(path.join(data, 'queue.db'));
+    try { expect(q.unreportedLoss()).toEqual([]); } finally { q.close(); }
+  }, 60_000); // five real processes with pauses between readings
 
   it('after revocation the agent is refused and keeps its data; nothing is deleted without an acknowledgement', async () => {
     expect((await call('POST', `/v1/edge/gateways/${gatewayId}/revoke`, { reason: 'SYNTHETIC end of laboratory run' })).status).toBe(200);

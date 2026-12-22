@@ -89,7 +89,8 @@ connectivity loss.
    - The agent deletes a record only after a durable acknowledgement names its batch.
    - Duplicate and out-of-order batches are accepted without double counting.
    - Storage exhaustion produces an explicit, reported data-loss record (oldest-first eviction, counted). Observations
-     are never silently discarded.
+     are never silently discarded. The gateway keeps that record until Tropos Core's receipt names it (C.10.2; docs/98
+     §4.3). A successful status alone acknowledges nothing.
    - Missing data is never replaced with zero, and outages never produce fabricated intervals.
 
 9. **Source precedence is explicit per installation and parameter.** The order is:

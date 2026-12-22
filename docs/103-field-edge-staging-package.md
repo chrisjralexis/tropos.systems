@@ -106,6 +106,16 @@ signal describes communication, never the condition of equipment.
 4. Start with `--profile field`. Add `--profile edge` only once a laboratory gateway is approved (docs/100, OA-C9H-02).
 5. Gateways enrol with `--api https://<edge host>`.
 
+**Update Tropos Core before the gateways** (health receipt, C.10.2). The receipt is an addition to protocol 1:
+
+| Agent | Tropos Core | Result |
+|---|---|---|
+| With receipts | With receipts | Loss records are cleared once Tropos Core has named each of them |
+| With receipts | Older | Readings are delivered as usual. The agent reports `health: false` and keeps its loss records; Tropos Core counts each once. They clear after Tropos Core is updated. Nothing is lost |
+| Older | With receipts | As before the change: the older agent ignores the receipt. The defect remains on that gateway until its agent is updated |
+
+No agent has been released or installed at a site, so no gateway needs a planned update today.
+
 **Rollback:** stop the two services. Gateways keep buffering; Field keeps its queue on the device. Migration 0083 is
 additive and can stay.
 

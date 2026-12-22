@@ -136,7 +136,20 @@ observations. Example:
 - `queueDamage` (optional): the local queue file was damaged and replaced; how many readings were saved. How many were
   lost is unknown and is never estimated;
 - `refusedObservations` (optional): readings Tropos Core refused as a request, kept on the gateway;
-- last poll result per equipment.
+- last poll result per equipment;
+- `reportId` (optional, C.10.2): new for every report.
+
+**Receipt (C.10.2).** The gateway forgets a loss record, or a damaged queue, only when the answer accounts for it.
+- A report with a `reportId` is answered with `receipt: { gatewayId, reportId, dataLoss: [{ id, state }], queueDamage }`.
+  `state` is `recorded` or `already_recorded`. The server sends it only after commit.
+- The gateway accepts the answer only if it names this gateway and this report, lists every incident sent exactly once
+  and no other, names the damaged queue it sent, and `dataLossRecorded` equals the number `recorded`.
+- With any other answer (a bare `{ received: true }`, a web page, a cut-off body, the receipt of an earlier report)
+  everything stays and is sent again with the same ids. Incidents recorded while a report is under way wait for the next.
+- The receipted incidents are cleared together, in one local transaction.
+- An id used twice in a report is refused (400). An id used again for a different incident is refused (409). Neither
+  stores anything.
+- Compatibility: see [docs/103](103-field-edge-staging-package.md) §6. Protocol 1 is unchanged.
 
 ## 5. Field sync protocol 1 (draft contract)
 

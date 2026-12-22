@@ -59,7 +59,6 @@ export class Queue {
   }
   /** Damage that has not been reported yet. How many readings were lost with it is not known, and is never guessed. */
   damage(): QueueDamage | null { const v = this.meta('damage'); return v ? JSON.parse(v) as QueueDamage : null; }
-  damageReported() { this.db.prepare(`DELETE FROM meta WHERE k='damage'`).run(); }
   private open(file: string) {
     this.db = new DatabaseSync(file);
     const check = this.db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string } | undefined;
@@ -170,7 +169,16 @@ export class Queue {
   }
   refused(): number { return Number((this.db.prepare('SELECT count(*) AS n FROM obs WHERE refused=1').get() as { n: number }).n); }
   unreportedLoss(): Loss[] { return this.db.prepare('SELECT ref, from_at AS "from", to_at AS "to", n AS observations, reason FROM loss WHERE reported=0 ORDER BY id LIMIT 100').all() as Loss[]; }
-  lossReported(refs: string[]) { for (const r of refs) this.db.prepare('UPDATE loss SET reported=1 WHERE ref=?').run(r); }
+  /** Forget exactly the incidents Tropos Core has receipted: all of them or, when interrupted, none. */
+  incidentsReported(refs: string[], damageAt: string | null) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const done = this.db.prepare('UPDATE loss SET reported=1 WHERE ref=?');
+      for (const r of refs) done.run(r);
+      if (damageAt != null && this.damage()?.at === damageAt) this.db.prepare(`DELETE FROM meta WHERE k='damage'`).run();
+      this.db.exec('COMMIT');
+    } catch (e) { this.rollback(); throw e; }
+  }
   meta(k: string): string | null { return ((this.db.prepare('SELECT v FROM meta WHERE k=?').get(k) as { v: string } | undefined)?.v) ?? null; }
   setMeta(k: string, v: string) { this.db.prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, v); }
 }

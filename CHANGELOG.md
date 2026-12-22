@@ -18,6 +18,14 @@ never moved to another commit (a correction is a new version).
 - **Fixed (guides and prerequisite check):** they sent people to `release/1.0`, which stopped at 1.0.0-rc.1. They now name `main`. The check looks at every port the demo needs (Field and Edge were missing) and finds npm on Windows.
 - **Added:** `node scripts/driver-web-check.mjs`, a Windows rehearsal in CI (not a required check), PowerShell instructions and a table of what to do when Tropos does not start (handbook §4.2). Line endings are the same on every computer (`.gitattributes`).
 
+### A gateway forgets a loss only when Tropos Core has named it (C.10.2)
+
+- **Fixed (Edge, integrity):** the agent treated any answer containing `received: true` as an acknowledgement of its health report, and cleared its records of lost readings and of a damaged queue. An incomplete answer, or one for another gateway, could erase them before Tropos Core had them. Now every report has its own id, and Tropos Core's receipt names the gateway, the report and each incident. Anything else clears nothing: the records stay, also over a restart, and are sent again with the same ids.
+- **Fixed (Edge):** the receipted records are cleared together or not at all.
+- **Fixed (API):** a data-loss id used again for a different incident was silently taken as known. It is refused (409), and so is an id used twice in one report (400).
+- **Added (API):** `POST /v1/edge/health` returns `receipt` when the report has a `reportId`. Older agents get the answer they always had.
+- **Compatibility:** update Tropos Core before gateways (docs/103 §6). Protocol 1, versions and migrations are unchanged.
+
 ### Live screens show only what Tropos holds (C.10.1)
 
 - **Fixed (Operations, integrity):** some live pages still showed values from the original design. They looked real and were not:

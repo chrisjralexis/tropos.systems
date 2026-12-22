@@ -111,6 +111,7 @@ export function verifyAck(body: unknown, sent: { id: string; sequence: number; c
   return { ok: true, ack: a };
 }
 
+const REPORT_ID = /^[A-Za-z0-9_-]{16,64}$/;
 export const Health = z.object({
   protocol: z.number().int(),
   agent: z.object({ version: z.string().max(32) }),
@@ -128,8 +129,36 @@ export const Health = z.object({
   /** The gateway's local queue file was damaged and replaced. `recovered` readings were saved; how many were lost is unknown. */
   queueDamage: z.object({ at: z.iso.datetime({ offset: true }), recovered: z.number().int().nonnegative() }).optional(),
   polls: z.array(z.object({ equipment: z.string(), ok: z.boolean(), at: z.iso.datetime({ offset: true }), error: z.string().max(200).optional() })).max(500),
+  /** New for every report. Its return in the receipt shows that the answer belongs to this report (C.10.2). */
+  reportId: z.string().regex(REPORT_ID).optional(),
 });
 export type Health = z.infer<typeof Health>;
+
+/** Tropos Core's receipt for one health report: every incident in it, each stored now or known already (C.10.2). */
+const Kept = z.enum(['recorded', 'already_recorded']);
+export const HealthReceipt = z.object({
+  gatewayId: z.string(), reportId: z.string(),
+  dataLoss: z.array(z.object({ id: z.string(), state: Kept })).max(100),
+  queueDamage: z.object({ at: z.string(), state: Kept }).nullable(),
+});
+export type HealthReceipt = z.infer<typeof HealthReceipt>;
+export const HealthAck = z.object({ received: z.literal(true), dataLossRecorded: z.number().int().nonnegative(), receipt: HealthReceipt });
+
+/**
+ * The gateway forgets an incident (lost readings, a damaged queue) on the strength of this answer, so the answer must
+ * name this gateway, this report and exactly the incidents sent, each once. Anything else, such as an intermediary's
+ * 200, a truncated body, or the answer to another report, is not an acknowledgement: everything stays and is sent again.
+ */
+export function verifyHealthAck(body: unknown, sent: { gatewayId: string; reportId: string; lossIds: string[]; damageAt: string | null }): { ok: true; receipt: HealthReceipt } | { ok: false; reason: string } {
+  const p = HealthAck.safeParse(body);
+  if (!p.success) return { ok: false, reason: 'not a health receipt' };
+  const r = p.data.receipt, ids = new Set(r.dataLoss.map((l) => l.id));
+  if (r.gatewayId !== sent.gatewayId || r.reportId !== sent.reportId) return { ok: false, reason: 'receipt names another gateway or report' };
+  if (ids.size !== r.dataLoss.length || ids.size !== sent.lossIds.length || !sent.lossIds.every((id) => ids.has(id))) return { ok: false, reason: 'receipt does not account for every incident' };
+  if ((r.queueDamage?.at ?? null) !== sent.damageAt) return { ok: false, reason: 'receipt does not account for the damaged queue' };
+  if (r.dataLoss.filter((l) => l.state === 'recorded').length !== p.data.dataLossRecorded) return { ok: false, reason: 'receipt contradicts itself' };
+  return { ok: true, receipt: r };
+}
 
 export function versionAtLeast(v: string, min: string): boolean {
   const p = (s: string) => s.split(/[-+]/)[0]!.split('.').map((x) => Number(x) || 0);
