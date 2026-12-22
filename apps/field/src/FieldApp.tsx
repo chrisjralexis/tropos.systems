@@ -9,6 +9,7 @@ import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, No
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
 import { flipSign, NUMBER_HINT, readNumber } from './number';
+import { beforeSubmit } from './submit';
 import { createTransport } from './transport';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -108,7 +109,7 @@ export function FieldApp() {
   /** `quiet`: started by the app, not by the person. It reports what was sent or refused, not that it is still waiting. */
   const latestSync = useRef<(quiet?: boolean) => Promise<void>>(async () => { /* set below */ });
   const sending = useRef(false), again = useRef(false);
-  const syncNow = useCallback(async (quiet = false) => {
+  const syncNow = useCallback(async (quiet = false, opening = false) => {
     if (!store || storeState !== 'ok') return;
     // Asked while a sync is finishing: that one may already have looked at the queue for the last time, so look once more.
     if (sending.current) { again.current = true; return; }
@@ -122,7 +123,8 @@ export function FieldApp() {
       const changed = new Set((await store.attention()).filter((o) => !before.has(o.opId)).map((o) => o.visitId));
       for (const id of changed) { try { await store.refreshPackage(await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`)); } catch { /* no longer available to this person, or offline */ } }
       const attention = (await store.attention()).length;
-      if (!quiet || r.sent || r.signIn) setToast(r.signIn ? { msg: `Your sign-in has expired. ${r.remaining} change${r.remaining === 1 ? ' is' : 's are'} kept on this device; sign in again to send.`, tone: 'warn' }
+      const idle = !r.sent && !r.signIn && !r.offline && !attention; // nothing happened: said only to a person who asked
+      if (!quiet && !(opening && idle) || r.sent || r.signIn) setToast(r.signIn ? { msg: `Your sign-in has expired. ${r.remaining} change${r.remaining === 1 ? ' is' : 's are'} kept on this device; sign in again to send.`, tone: 'warn' }
         : r.offline ? { msg: `Offline: ${r.remaining} change${r.remaining === 1 ? '' : 's'} waiting to send.`, tone: 'warn' }
         : attention ? { msg: `Sent. ${attention} item${attention === 1 ? ' needs' : 's need'} your attention (see Sync).`, tone: 'warn' } : { msg: r.sent ? 'All changes sent.' : 'Nothing to send.', tone: 'ok' });
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
@@ -145,7 +147,7 @@ export function FieldApp() {
     document.addEventListener('visibilitychange', retry); addEventListener('pageshow', retry);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', retry); removeEventListener('pageshow', retry); };
   }, [store, me, storeState]);
-  useEffect(() => { if (online && store && me && storeState === 'ok') void syncNow(); }, [online, store, me, storeState]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (online && store && me && storeState === 'ok') void syncNow(false, true); }, [online, store, me, storeState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const signIn = async (email: string) => {
     if (auth.mode === 'oidc') { location.assign(await beginBffSignIn(kv, { redirectUri: `${location.origin}/`, returnHash: location.hash })); return; }
@@ -270,9 +272,13 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const [queued, setQueued] = useState<QueuedOp[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const { draft, remember } = useDraft(store, id);
+  const { draft, latest, remember } = useDraft(store, id);
+  const [fileChosen, setFileChosen] = useState(false);
+  const asked = useRef<HTMLDivElement>(null);
+  const [warnings, setWarnings] = useState<string[]>([]); // C.10.3A: shown instead of submitting, until answered
   // C.9I: an open Edge diagnostic session blocks submission (server rule); known only while online.
-  const [sessionOpen, setSessionOpen] = useState(false);
+  const [sessions, setSessions] = useState({ open: false, count: 0 });
+  const sessionOpen = sessions.open;
   const load = useCallback(async () => {
     const p = await store.getPackage(id);
     setPkg(p);
@@ -280,6 +286,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     if (online) { try { setErr(null); setDetail(await client.request<Detail>('GET', `/v1/field/visits/${id}`)); } catch (e) { setErr(e); } }
   }, [client, store, id, online]);
   useEffect(() => { void load(); }, [load, tick]);
+  useEffect(() => { if (warnings.length) { asked.current?.focus({ preventScroll: true }); asked.current?.scrollIntoView({ block: 'center' }); } }, [warnings]); // it opens below the fold on a phone
   // A finished visit takes no more records, so nothing typed for it is kept on the device.
   const finished = ['verified', 'closed', 'cancelled'].includes(detail?.visit.state ?? '');
   useEffect(() => { if (finished) void store.saveDraft(id, {}).catch(() => { /* removed next time */ }); }, [finished, store, id]);
@@ -310,6 +317,14 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     return true;
   };
 
+  const submit = () => { setWarnings([]); void (pkg ? queue('visit.transition', { action: 'submit' }, 'Visit submitted for review.') : online_action('submit')); };
+  const check = () => {
+    const sent = detail && detail.recordsVisible ? detail.observations.length + detail.measurements.length : null;
+    const waiting = queued.filter((o) => o.kind !== 'visit.transition').length + sessions.count + (pkg?.formResponse ? 1 : 0);
+    const w = beforeSubmit({ form: (pkg?.form as FormTemplate | null) ?? null, savedAnswers: pkg?.formResponse?.answers ?? null, draft: latest(), fileChosen, records: sent == null && !waiting ? null : (sent ?? 0) + waiting });
+    if (w.length) setWarnings(w); else submit();
+  };
+
   if (!visit) return err ? <ErrorState detail={failureText(err)} onRetry={() => void load()} /> : online ? <Skeleton height={160} /> : <EmptyState title="Not on this device">Download the visit while online to work on it offline.</EmptyState>;
   const state = shownState ?? visit.state;
   const working = state === 'in_progress';
@@ -331,18 +346,25 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
           {['accepted', 'changes_requested'].includes(state) ? <Button variant="primary" disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'start' }, 'Visit started.') : online_action('start'))}>Start visit</Button> : null}
           {working ? <Button disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'pause' }, 'Visit paused.') : online_action('pause'))}>Pause</Button> : null}
           {state === 'paused' ? <Button variant="primary" disabled={busy || (!online && !pkg)} onClick={() => (pkg ? queue('visit.transition', { action: 'resume' }, 'Visit resumed.') : online_action('resume'))}>Resume</Button> : null}
-          {working ? <Button variant="primary" disabled={busy || (!online && !pkg) || sessionOpen} onClick={() => (pkg ? queue('visit.transition', { action: 'submit' }, 'Visit submitted for review.') : online_action('submit'))}>Submit for review</Button> : null}
+          {working ? <Button variant="primary" disabled={busy || (!online && !pkg) || sessionOpen} onClick={check}>Submit for review</Button> : null}
           {online && !['planned', 'verified', 'closed', 'cancelled'].includes(state) ? <Button variant="ghost" disabled={busy} onClick={() => void download()}>{pkg ? 'Refresh offline copy' : 'Download for offline use'}</Button> : null}
         </div>
+        {working && warnings.length ? (
+          <div ref={asked} tabIndex={-1} style={{ outline: 'none' }}><Notice tone="warn" title="Before you submit" role="alert">
+            <ul style={{ margin: '4px 0 8px', paddingLeft: 18, overflowWrap: 'anywhere' }}>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+            <p>After you submit, nothing can be added unless your supervisor asks for changes.</p>
+            <div className="fd-row"><Button variant="primary" onClick={() => setWarnings([])}>Go back to the visit</Button><Button disabled={busy} onClick={submit}>Submit anyway</Button></div>
+          </Notice></div>
+        ) : null}
         {working && sessionOpen ? <Notice tone="info">End the Edge diagnostic session before submitting: the readings window must be closed before review.</Notice> : null}
         {pkg ? <p className="fd-muted">Offline copy until {fmtDate(pkg.expiresAt, { time: true })}.</p> : <p className="fd-muted">Not downloaded: you need a connection to work on this visit.</p>}
         <p className="fd-muted">Submitting sends your record for supervisor review. Verification checks the recorded activity; it is not commissioning acceptance or engineering approval.</p>
       </Card>
 
       {pkg ? <EquipmentCard pkg={pkg} client={client} online={online} /> : null}
-      <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} onOpenChange={setSessionOpen} />
+      <DiagnosticsCard visitId={id} client={client} online={online} working={working} tick={tick} bump={bump} setToast={setToast} onSessions={setSessions} />
       {working && draft && pkg?.visit.form ? <FormCard pkg={pkg} draft={draft} remember={remember} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
-      {working && draft ? <RecordCard pkg={pkg} draft={draft} remember={remember} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
+      {working && draft ? <RecordCard pkg={pkg} draft={draft} remember={remember} onFile={setFileChosen} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
           try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); }
           catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
@@ -361,7 +383,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
 }
 /** What is typed on a visit, kept on the device as it is typed (see offline.ts). Null until it has been read back. */
 type Remember = <K extends keyof VisitDraft>(part: K, value: VisitDraft[K]) => void;
-function useDraft(store: FieldStore, id: string): { draft: VisitDraft | null; remember: Remember } {
+function useDraft(store: FieldStore, id: string): { draft: VisitDraft | null; latest: () => VisitDraft; remember: Remember } {
   const [draft, setDraft] = useState<VisitDraft | null>(null);
   const current = useRef<VisitDraft>({}), pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const write = useCallback(() => {
@@ -382,7 +404,7 @@ function useDraft(store: FieldStore, id: string): { draft: VisitDraft | null; re
     pending.current = setTimeout(write, 300);
     if (value === undefined) write(); // the record was saved, or the text was emptied
   }, [write]);
-  return { draft, remember };
+  return { draft, latest: () => current.current, remember };
 }
 /** A number as text with a sign button (the decimal keypad of an iPhone has no minus key). */
 function NumberInput({ value, onChange, ...ids }: { value: string; onChange: (v: string) => void } & ReturnType<typeof a>) {
@@ -394,7 +416,7 @@ function NumberInput({ value, onChange, ...ids }: { value: string; onChange: (v:
 type GatewayOption = { id: string; name: string; lastSeenAt: string | null; devices: { id: string; label: string; lastObservedAt: string | null }[] };
 /** C.9EF: Edge diagnostic sessions. Online only: the telemetry is on Tropos Core, sent by the installation's gateway (read-only).
  *  Starting a session sends nothing to the gateway or the equipment; it only marks the window to look at. */
-function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToast, onOpenChange }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; working: boolean; tick: number; bump: () => void; setToast: (t: { msg: string; tone: 'ok' | 'warn' }) => void; onOpenChange: (open: boolean) => void }) {
+function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToast, onSessions }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; working: boolean; tick: number; bump: () => void; setToast: (t: { msg: string; tone: 'ok' | 'warn' }) => void; onSessions: (s: { open: boolean; count: number }) => void }) {
   const [d, setD] = useState<VisitDiagnostics | null>(null);
   const [gws, setGws] = useState<GatewayOption[] | null>(null);
   const [gw, setGw] = useState('');
@@ -406,7 +428,8 @@ function DiagnosticsCard({ visitId, client, online, working, tick, bump, setToas
   }, [client, visitId, online]);
   useEffect(() => { void load(); }, [load, tick]);
   const open = d?.sessions.find((x) => x.open) ?? null;
-  useEffect(() => { onOpenChange(!!open); }, [open, onOpenChange]);
+  const count = d?.sessions.length ?? 0;
+  useEffect(() => { onSessions({ open: !!open, count }); }, [open, count, onSessions]);
   useEffect(() => {
     if (!online || !d?.canRun || open) return;
     client.request<{ data: GatewayOption[] }>('GET', `/v1/field/visits/${visitId}/diagnostic-gateways`).then((r) => { setGws(r.data); setGw((g) => g || r.data[0]?.id || ''); }).catch(() => setGws([]));
@@ -563,12 +586,13 @@ function FormCard({ pkg, draft, remember, onSave }: { pkg: WorkPackage; draft: V
 
 const EMPTY_O = { kind: 'note', severity: '', text: '', deviceId: '' };
 const EMPTY_M = { parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' };
-function RecordCard({ pkg, draft, remember, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; draft: VisitDraft; remember: Remember; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
+function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; draft: VisitDraft; remember: Remember; onFile: (chosen: boolean) => void; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
   const equipment = ((pkg?.equipment as { id: string; kind: string; serial: string | null }[]) ?? []);
   const instruments = ((pkg?.instruments as { id: string; name: string; calibrationState: string }[]) ?? []);
   const [o, putO] = useState({ ...EMPTY_O, ...draft.observation });
   const [m, putM] = useState({ ...EMPTY_M, ...draft.measurement });
   const [file, setFile] = useState<File | null>(null);
+  useEffect(() => { onFile(!!file); return () => onFile(false); }, [file, onFile]);
   const [note, putNote] = useState(draft.evidenceNote ?? '');
   const setO = (n: typeof o) => { putO(n); remember('observation', n.text || n.deviceId ? n : undefined); };
   const setM = (n: typeof m) => { putM(n); remember('measurement', n.value || n.parameter ? n : undefined); };

@@ -8,6 +8,13 @@ import { onDay } from './dates';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
   | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance'> & { timezone?: string };
+/** Work on the site that somebody still has to act on (C.10.3A). `mine`: this person does the work; otherwise a customer. */
+export type Work = { overdue: number; open: number; awaiting: number; mine: boolean };
+export function workToDo(orders: { state: string; dueOn: string | null; customerAck?: unknown }[], today: string, mine: boolean): Work {
+  const open = orders.filter((w) => !['done', 'cancelled'].includes(w.state));
+  return { open: open.length, overdue: open.filter((w) => w.dueOn && w.dueOn.slice(0, 10) < today).length, awaiting: orders.filter((w) => w.state === 'done' && !w.customerAck).length, mine };
+}
+const jobs = (n: number, kind = '') => `${n} ${kind}job${n === 1 ? '' : 's'}`;
 export type Answer = { q: string; a: string; tone: Tone; detail: string; tab?: string };
 
 const DAYLIGHT = [6, 18]; // local hours, as in the data-based availability KPI
@@ -36,7 +43,7 @@ export function currentOperation(s: Site, now = Date.now()): Answer {
     : { q, a: 'Night — none expected', tone: 'neutral', detail: `${sim}latest interval is outside daylight hours (0 kWh is expected)`, tab: 'performance' };
 }
 
-export function siteAnswers(s: Site, now = Date.now()): Answer[] {
+export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0, open: 0, awaiting: 0, mine: true }): Answer[] {
   const planned = s.lifecycle === 'planned';
   const na = (q: string, tab?: string): Answer => ({ q, a: 'Not applicable', tone: 'neutral', detail: 'Planned facility, not in service', tab });
   const simulated = s.provenance?.generation === 'simulated';
@@ -64,22 +71,29 @@ export function siteAnswers(s: Site, now = Date.now()): Answer[] {
     tone: fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
     detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received in the period${s.latestIntervalAt ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
   });
-  const action = planned ? { a: 'Complete commissioning', tab: 'commissioning', tone: 'info' as Tone }
-    : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger' as Tone }
-    : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger' as Tone }
-    : fresh !== 'live' || s.generationKwh == null || s.dataCompleteness < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn' as Tone }
-    : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn' as Tone }
-    : { a: 'No action needed', tab: 'reports', tone: 'ok' as Tone };
-  out.push({ q: 'What should I do?', a: action.a, tone: action.tone, detail: 'The first of the above that applies', tab: action.tab });
+  // C.10.3A: work that waits for this person counts too. "No action needed" used to stand above an open repair, and above a
+  // finished job that only the customer can confirm.
+  const w = work, first = 'The first of the above that applies';
+  const action: { a: string; tab: string; tone: Tone; detail: string } = planned ? { a: 'Complete commissioning', tab: 'commissioning', tone: 'info', detail: first }
+    : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger', detail: first }
+    : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger', detail: first }
+    : fresh !== 'live' || s.generationKwh == null || s.dataCompleteness < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
+    : w.mine && w.overdue ? { a: 'See to overdue work', tab: 'maintenance', tone: 'danger', detail: `${jobs(w.overdue)} past the due date` }
+    : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn', detail: first }
+    : !w.mine && w.awaiting ? { a: 'Confirm finished work', tab: 'maintenance', tone: 'warn', detail: `${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for you to confirm or dispute` }
+    : w.mine && w.open ? { a: `See to ${jobs(w.open, 'open ')}`, tab: 'maintenance', tone: 'info', detail: 'Work is recorded here and not finished' }
+    : { a: 'No action needed', tab: w.open ? 'maintenance' : 'reports', tone: 'ok',
+      detail: w.open ? `Your service provider has ${jobs(w.open, 'open ')} here${w.overdue ? `, ${w.overdue} past the due date` : ''}` : `No alarms, data gaps, low output or open work${w.mine && w.awaiting ? `. ${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for the customer to confirm` : ''}` };
+  out.push({ q: 'What should I do?', a: action.a, tone: action.tone, detail: action.detail, tab: action.tab });
   out.push(planned ? na('What is the financial impact?') : s.estimatedSavings == null ? { q: 'What is the financial impact?', a: '—', tone: 'neutral', detail: 'Not shared with your role, or no tariff recorded' }
     : { q: 'What is the financial impact?', a: fmtMoney(s.estimatedSavings.amountMinor, s.estimatedSavings.currency), tone: 'info', detail: 'Estimated savings from recorded tariffs; not invoiced revenue', tab: 'reports' });
   return out;
 }
 
-export function SiteStatus({ site }: { site: Site }) {
-  const rows = siteAnswers(site);
+export function SiteStatus({ site, work, period }: { site: Site; work?: Work; period?: string }) {
+  const rows = siteAnswers(site, Date.now(), work);
   return (
-    <Card title="Site at a glance" subtitle="Answers from this period's data; open a row to act on it">
+    <Card title="Site at a glance" subtitle={`Answers from the data of ${period ?? 'this period'}; open a row to act on it`}>
       <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
         {rows.map((r) => (
           <div key={r.q} style={{ border: '1px solid var(--tp-color-border-subtle, #EFEDE8)', borderRadius: 10, padding: '10px 12px', minWidth: 0 }}>

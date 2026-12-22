@@ -246,6 +246,17 @@ New:
 | B51 | Windows: only the start-up is tested. `npm run check`, the browser tests, stopping with Ctrl+C and a desktop edition of Windows are not | Not tested | 1–2 |
 | B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42) | Waiting for a decision | 1–2 |
 
+## C.10.3A changes
+
+[Report](phase-c10.3a-report.md). Closed: the site page's 31-day total, reports that called a period with silent days complete,
+Edge facts shown as present while a gateway is out of contact, work lost when a visit is submitted.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B53 | Charts on Energy's site page leave out days without data. Reports now show them | Not built | 0.5–1 |
+| B54 | One attention list: the portfolio counts alarms, low output and gaps; Maintenance also counts overdue work | Not built | 1–2 |
+| B55 | Wording inside reports: raw codes, dates as 2026-11-01, notes in lower case. REAP agrees the wording first | Not built | 0.5–1 |
+
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
 first Energy pilot about 15–30 after Gates C and P.
