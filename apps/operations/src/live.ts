@@ -12,7 +12,7 @@
 // performance (host statement); organisations, system health, audit log; fleet
 // driver's vehicle; energy flow. Others remain design samples and say so.
 import { ageLabel, caseRef, caseSla, disputeCounts, evidenceText, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
-import { consolePeriods, lastLocalDays, localDayOf } from './model/periods';
+import { consolePeriods } from './model/periods';
 import { ROLE_CAPABILITY, rolesFor, tenantForRole } from './model/roles';
 import { CURRENCY_SYMBOL } from '@tropos/shared';
 // C.9.5: one money-label convention: the display symbol (EC$, US$), never a mix of symbol and ISO code on one screen.
