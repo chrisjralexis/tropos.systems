@@ -8,16 +8,16 @@ payments and real integrations stay off. Nothing was deployed, tagged or publish
 | Step | Base | Pull request | Merged as |
 |---|---|---|---|
 | C.10 Tropos Intelligence (finished first, as asked) | `7b08d56` | #42, eight checks on `d9cba90` | `99b815c`; `main` run: eight of eight |
-| C.10.1 part 1: typography and responsive corrections | `99b815c` | #43, eight checks on `97f2241` | PR1_SHA |
-| C.10.1 part 2: selected product refinements | PR1_SHA | this pull request | — |
+| C.10.1 part 1: typography and responsive corrections | `99b815c` | #43, eight checks on `97f2241` | `4af0572`; its content is identical to the tested commit |
+| C.10.1 part 2: selected product refinements | `4af0572` | this pull request | — |
 
 C.10 and C.10.1 add no database migration, no dependency and no version change. Part 2 adds two read-only API routes for
 planning visits, and the period's refunds to the operator report.
 
 ## 2. Baseline and prioritised findings
 
-Every screen of the web applications was opened at 320, 390, 430, 768, 1024, 1440 and 1920 px and looked at. Live screens
-were compared with the design prototype's sample mode.
+The automated sweep opened every screen at 320, 390, 430, 768, 1024, 1440 and 1920 px. About fifty screens were looked at
+as pictures, mostly at 390 and 1440 px. Every live Operations screen was compared with the design prototype's sample mode.
 
 | Id | Priority | Finding | State |
 |---|---|---|---|
@@ -85,14 +85,29 @@ B27 stays open at 15–25 engineer-days. B33 is closed for the fleet overview; t
 
 Checked on the changed screens: axe (WCAG 2.0, 2.1 and 2.2, A and AA) at every width with no serious or critical finding,
 keyboard-only journeys, focus, one heading per screen, names of controls (repeated buttons now name their item), a table
-behind each chart, scroll regions, and reduced motion.
+behind each chart, and scroll regions. No animation was added; reduced motion was not tested separately.
 
 **Still to do, by people:** a screen-reader review (A20), and real iPhones and Android phones (A21). Automated checks do
 not establish conformance.
 
 ## 6. Verification
 
-VERIFICATION
+| Check | Result |
+|---|---|
+| Secrets, versions, scripts, documentation, generated references, public data, types | Pass |
+| Core API (PGlite), in two parts | 1,175 passed, 37 skipped (they need PostgreSQL and run in CI) |
+| Unit tests: Operations 55, Energy, Field, Transition | Pass |
+| Browser suite, including Field offline and phone, Field–Edge with the real agent, keyboard journeys, Copilot and failure cases | 247 passed |
+| Every-screen sweep at 320, 390, 430, 768, 1024, 1440 and 1920 px | 735 screen visits, no findings |
+| Visual references (`VISUAL=1`) | One changed in part 1 (Experience Centre: typeface only; inspected). None changed in part 2 |
+| `npm run demo:smoke` | Pass |
+| New tests run against the old code | They fail there: chart dates, fonts, labels, text size, cut-off content, and the five pages with prototype values |
+| GitHub: #42 and #43, each on its exact commit, and `main` after #42 | Eight of eight required checks. `main` after #43 and this pull request: see GitHub |
+
+**What the checks found on the way.** The first version of the "cut off" check found nothing on the old code, where two cards
+were cut off. Corrected, it found three more places. A stricter outage test found the "−0". Two mistakes in the new work
+were found by looking at the pictures and corrected before merging: a last date under the wrong bar, and an empty list
+without a hint.
 
 ## 7. Remaining risks
 
