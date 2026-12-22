@@ -11,6 +11,10 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Reliability and staging preparation (C.10.5)
+
+- **Security (dependencies):** corrected the advisories published on 22 December 2026 for `domutils` (high), `css-what` (moderate) and `hono` (low). The first two come with `react-native-svg`, whose CSS part the Driver does not use; it now gets `css-select` 7.0.0 through `overrides`. Hono is 4.13.27; the affected AWS Lambda adapter is not used.
+
 ### Developer handover (C.10.4)
 
 - **Changed (documentation):** the developer handbook describes the present system: nine product guides, first-day path, local setup with what was tried on which operating system, workflow from branch to `main`, the eight checks, database identities. Every document is classified as current, generated, plan or historical.
