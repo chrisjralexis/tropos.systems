@@ -200,6 +200,8 @@ test('Phase 6.3: when Tropos Core cannot be reached, live mode shows no design s
 test('Phase 6.4: a partial outage shows "—" and names what is missing; failed requests never become zero or design samples', async ({ page }) => {
   await page.route(/\/api\/v1\/support\/cases/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
   await page.route(/\/api\/v1\/payments(\?|$)/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
+  // C.10.1: refunds come from the period's report (they came from the payments list), so its failure is what must show.
+  await page.route(/\/api\/v1\/reports\/operator/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
   await page.goto(`${OPS}/?role=operator&view=disputes`);
   const notice = page.getByTestId('data-notice');
   await expect(notice).toContainText('Partially available', { timeout: 20_000 });
@@ -212,8 +214,8 @@ test('Phase 6.4: a partial outage shows "—" and names what is missing; failed 
   await expect(page.getByText(/Support cases could not be loaded/)).toBeVisible();
   await expect(page.getByText('SP-2274')).toHaveCount(0);          // a design-sample support case
   await page.getByRole('button', { name: /^Revenue/ }).first().click();
-  const refunds = page.getByText('Refunds processed (VAT-inclusive)').locator('xpath=ancestor::div[2]');
-  await expect(refunds).toContainText('—');
+  const refunds = page.getByText('Refunds processed (VAT-inclusive)').locator('xpath=ancestor::div[2]/parent::div');
+  await expect(refunds).toContainText(/could not be loaded.*—$/i);   // the reason, and "—" as the figure, never 0
 });
 
 test('Phase 6.4: expired or revoked access shows no figures and offers to sign in again', async ({ page }) => {

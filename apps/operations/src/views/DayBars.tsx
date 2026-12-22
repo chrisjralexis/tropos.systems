@@ -35,7 +35,9 @@ export function DayBars({ s, what }: { s: DaySeries; what: string }) {
   const H = W < 500 ? 180 : 210, L = 48, B = 26, T = 10;
   const top = niceMax(Math.max(...s.values));
   const n = s.values.length;
-  const per = (W - L) / Math.max(1, n);
+  // Room at the right, so that the last date (about 40 px) stands centred under its own bar and is not cut off.
+  const R = Math.max(0, 21 - (W - L) / Math.max(1, n) / 2);
+  const per = (W - L - R) / Math.max(1, n);
   const y = (v: number) => T + (H - T - B) * (1 - (top ? v / top : 0));
   const ticks = top ? [0, top / 2, top] : [0];
   const labelEvery = Math.max(1, Math.ceil(48 / per)); // a date needs about 48 px
@@ -53,7 +55,7 @@ export function DayBars({ s, what }: { s: DaySeries; what: string }) {
         return (
           <g key={s.keys[i]}>
             {v > 0 ? <rect x={x} y={y(v)} width={w} height={y(0) - y(v)} rx="2" fill={i === n - 1 ? 'var(--tp-color-brand, #174C4F)' : '#9FBFBB'}><title>{`${dayName(s.keys[i]!)}: ${s.currency} ${fmtNumber(v, 2)}`}</title></rect> : null}
-            {(n - 1 - i) % labelEvery === 0 ? <text x={x + w / 2 + 20 > W ? W : x + w / 2} y={H - 8} textAnchor={x + w / 2 + 20 > W ? 'end' : 'middle'} fontSize="11" fill="var(--tp-color-text-muted, #5F6270)" fontFamily="JetBrains Mono, monospace">{dayLabel(s.keys[i]!)}</text> : null}
+            {(n - 1 - i) % labelEvery === 0 ? <text x={x + w / 2} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--tp-color-text-muted, #5F6270)" fontFamily="JetBrains Mono, monospace">{dayLabel(s.keys[i]!)}</text> : null}
           </g>
         );
       })}
@@ -61,3 +63,6 @@ export function DayBars({ s, what }: { s: DaySeries; what: string }) {
     </div>
   );
 }
+
+/** The line under the chart. A latest day without a bar is not "highlighted". */
+export const daysTotal = (s: DaySeries) => `Total ${s.currency} ${fmtNumber(s.values.reduce((a, x) => a + x, 0), 2)} · ${s.values.at(-1) ? 'latest day highlighted' : `nothing yet on ${dayLabel(s.keys.at(-1)!)}`}`;

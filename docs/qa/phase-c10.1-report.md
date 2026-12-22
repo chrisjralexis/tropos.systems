@@ -8,7 +8,7 @@ payments and real integrations stay off. Nothing was deployed, tagged or publish
 | Step | Base | Pull request | Merged as |
 |---|---|---|---|
 | C.10 Tropos Intelligence (finished first, as asked) | `7b08d56` | #42, eight checks on `d9cba90` | `99b815c`; `main` run: eight of eight |
-| C.10.1 part 1: typography and responsive corrections | `99b815c` | PR1_REF | PR1_SHA |
+| C.10.1 part 1: typography and responsive corrections | `99b815c` | #43, eight checks on `97f2241` | PR1_SHA |
 | C.10.1 part 2: selected product refinements | PR1_SHA | this pull request | — |
 
 C.10 and C.10.1 add no database migration, no dependency and no version change. Part 2 adds two read-only API routes for
@@ -28,7 +28,7 @@ were compared with the design prototype's sample mode.
 | C101-05 | P1, integrity | Site owner: withheld figures shown as "0 kWh" and "null"; two currencies shown as EC$ 0 | Fixed |
 | C101-06 | P1, integrity | Fleet overview: a vehicle that is charging but will miss its departure was counted as charging, and the board said "0 action required" | Fixed |
 | C101-07 | P1, integrity | Energy portfolio: "Vs expected" showed the performance ratio for a site with a sunlight sensor | Fixed |
-| C101-20 | P1, integrity | Operations, revenue: "Refunds" and "Gross after refunds" of the month used the refunds of the latest 200 payments, of any month | Fixed, with a period total from Tropos Core |
+| C101-20 | P1, integrity | Operations, revenue: "Refunds" and "Gross after refunds" of the month used the refunds of the latest 200 payments, of any month | Fixed, with a period total from Tropos Core. A failed source showed −0; it now shows "—" |
 | C101-21 | P2 | Fleet costs: the list headed "this month" covers the last 30 days and only the ten highest vehicles | Fixed: it says both |
 | C101-08 | P1 | Energy on a phone: dates under the daily chart stood under the wrong bars | Fixed |
 | C101-09 | P1 | Operator overview: simulated figures without a label; "4 items" when there were more | Fixed |
@@ -57,7 +57,16 @@ No P0 was found.
 * **Transition, Intelligence, Experience Centre:** checked for regressions. Text size in Transition analytics and fonts
   in the Experience Centre changed; the product-first order and six journeys did not.
 
-SCREENSHOTS
+Before and after (synthetic data):
+
+| Screen | Picture |
+|---|---|
+| Fleet overview | [picture](../screenshots/c101/operations-fleet-overview.png) |
+| National overview | [picture](../screenshots/c101/operations-national-overview.png) |
+| Site owner | [picture](../screenshots/c101/operations-site-owner.png) |
+| Operator overview on a phone | [picture](../screenshots/c101/operations-operator-overview-phone.png) |
+| Energy chart on a phone | [picture](../screenshots/c101/energy-chart-phone.png) |
+| Field work, opened directly | [picture](../screenshots/c101/energy-field-work.png) |
 
 ## 4. Design System adoption
 

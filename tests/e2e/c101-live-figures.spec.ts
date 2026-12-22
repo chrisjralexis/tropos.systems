@@ -78,6 +78,9 @@ test('fleet overview: what needs a person comes first, the board agrees with Cor
   const chart = main.getByRole('img', { name: /^Charging cost per day in EC\$/ });
   await expect(chart).toBeVisible();
   await expect.poll(() => chart.evaluate((e) => Math.min(...[...e.querySelectorAll('text')].map((t) => parseFloat(getComputedStyle(t).fontSize) * (e.getBoundingClientRect().width / (e as unknown as SVGSVGElement).viewBox.baseVal.width))))).toBeGreaterThan(10.5);
+  // Each date stands centred under the bar of that day (a last date set flush right stood under the day before).
+  expect(await chart.evaluate((e) => [...e.querySelectorAll('g')].filter((g) => g.querySelector('rect') && g.querySelectorAll('text').length).map((g) => { const b = g.querySelector('rect')!.getBoundingClientRect(), t = g.querySelector('text')!.getBoundingClientRect(); return Math.abs((b.left + b.right) / 2 - (t.left + t.right) / 2); }).filter((d) => d > 1))).toEqual([]);
+  expect(await chart.evaluate((e) => [...e.querySelectorAll('text')].filter((t) => t.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.5).length), 'no date is cut off').toBe(0);
   await main.getByRole('button', { name: 'Show table' }).click();
   await expect(main.getByRole('table', { name: /Charging cost per day/ }).getByRole('row')).toHaveCount(15);
 });

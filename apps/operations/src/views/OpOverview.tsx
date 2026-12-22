@@ -7,7 +7,7 @@
 import { Card, ChartFrame, DataTable, Notice, fmtNumber } from '@tropos/ui-web';
 import type { V } from '../types';
 import { Attention, type Alert } from './Attention';
-import { DayBars, dayLabel, dayName, type DaySeries } from './DayBars';
+import { DayBars, daysTotal, dayLabel, dayName, type DaySeries } from './DayBars';
 import { Kpis, type Kpi } from './Kpis';
 
 export function OpOverview({ v }: { v: V }) {
@@ -28,7 +28,7 @@ export function OpOverview({ v }: { v: V }) {
           table={<DataTable caption={`Revenue per day, ${rev.currency}`} rows={rev.keys.map((k, i) => ({ k, value: rev.values[i]! }))} rowKey={(r) => r.k}
             columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Revenue (${rev.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
           {total ? <DayBars s={rev} what="Revenue" /> : <Notice tone="info" title="No revenue in this period.">No completed, priced sessions in {rev.currency} ended in the last {rev.keys.length} days. This is zero recorded revenue, not missing data.</Notice>}
-          {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>Total {rev.currency} {fmtNumber(total, 2)} · latest day highlighted</p> : null}
+          {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>{daysTotal(rev)}</p> : null}
         </ChartFrame>
       ) : (
         <Card title="Revenue per day"><Notice tone="warn" title="Revenue could not be shown.">The session data for this period is not available, so no chart is drawn. This is not zero revenue.</Notice></Card>

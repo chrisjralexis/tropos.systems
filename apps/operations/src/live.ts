@@ -468,7 +468,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       L('Gross charging revenue', complete ? `${kwhS(kwh)} delivered · month to date` : 'Not totalled: sites report different currencies or a site has no single-currency amount', m(gross), true, '#174C4F'),
       L('VAT collected', 'Payable to the Inland Revenue Division', complete ? '−' + m(tax) : '—'),
       L('Net charging revenue (ex-VAT)', 'Calculated from priced sessions, before refunds', m(net), true, '#E3E52C'),
-      L('Refunds processed (VAT-inclusive)', !revenueKnown ? why('report', 'revenue report') : R.refundsMixed ? 'Refunds in different currencies: not added together' : 'Decided this month, also for earlier sessions; their VAT share is not recorded per refund', R.refunds == null ? '—' : '−' + money(R.refunds)),
+      L('Refunds processed (VAT-inclusive)', !revenueKnown ? why('report', 'revenue report') : R.refundsMixed ? 'Refunds in different currencies: not added together' : 'Decided this month, also for earlier sessions; their VAT share is not recorded per refund', !revenueKnown || R.refunds == null ? '—' : '−' + money(R.refunds)),
       L('Gross after refunds (VAT-inclusive)', 'Gross charging revenue less refunds, like for like', !revenueKnown || R.grossAfterRefunds == null ? '—' : money(R.grossAfterRefunds), true, '#174C4F'),
       L('Energy cost, card fees, host share', 'Not yet recorded in Tropos Core — add supplier and settlement data', '—'),
     ];

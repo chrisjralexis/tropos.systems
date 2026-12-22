@@ -8,7 +8,7 @@ import { Card, ChartFrame, DataTable, Notice, ProvenanceTag, fmtNumber } from '@
 import type { V } from '../types';
 import { Attention, type Alert } from './Attention';
 import { Kpis, SOURCE, type Kpi } from './Kpis';
-import { DayBars, dayLabel, dayName, type DaySeries } from './DayBars';
+import { DayBars, daysTotal, dayLabel, dayName, type DaySeries } from './DayBars';
 import type { Bucket } from '../model/fleet';
 
 const TONE: Record<Bucket, string> = { 'ACTION REQUIRED': 'danger', READY: 'ok', CHARGING: 'info', WAITING: 'neutral', 'NO CURRENT DATA': 'neutral' };
@@ -46,7 +46,7 @@ export function FleetOverview({ v }: { v: V }) {
           table={<DataTable caption={`Charging cost per day, ${cost.currency}`} rows={cost.keys.map((k, i) => ({ k, value: cost.values[i]! }))} rowKey={(r) => r.k}
             columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Cost (${cost.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
           {total ? <DayBars s={cost} what="Charging cost" /> : <Notice tone="info" title="No charging cost in this period.">No completed, priced sessions in {cost.currency} ended in the last {cost.keys.length} days. This is zero recorded cost, not missing data.</Notice>}
-          {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>Total {cost.currency} {fmtNumber(total, 2)} · latest day highlighted</p> : null}
+          {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>{daysTotal(cost)}</p> : null}
         </ChartFrame>
       ) : <Card title="Charging cost per day"><Notice tone="warn" title="Cost could not be shown.">The session data for this period is not available, so no chart is drawn. This is not zero cost.</Notice></Card>}
     </div>

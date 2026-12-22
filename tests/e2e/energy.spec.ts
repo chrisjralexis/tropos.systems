@@ -185,7 +185,7 @@ test('workflow 6: the customer confirms completed maintenance raised from an ala
   await expect(page.getByRole('button', { name: 'Close with findings' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Confirm work done' }).first().click();
   await expect(page.getByText('Thank you. The work is confirmed.')).toBeVisible();
-  await expect(page.getByText(/^Customer accepted \d{4}-\d{2}-\d{2}$/).first()).toBeVisible();
+  await expect(page.getByText(/^Customer accepted \d{1,2} [A-Z][a-z]{2} \d{4}$/).first()).toBeVisible();
 });
 
 test('asset manager checks and imports a CSV energy file; changing settings invalidates the check', async ({ page }) => {
