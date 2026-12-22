@@ -76,7 +76,7 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
       // In the chart, in their own place: one mark for the day with gaps, one band over 4 to 6 June (each day is 65.2 wide).
       expect(html.match(/◌<\/text>/g)).toHaveLength(1);
       expect([...html.matchAll(/<rect x="([\d.]+)" y="20" width="([\d.]+)"[^>]*class="none"/g)].map((m) => [m[1], m[2]])).toEqual([['223.6', '195.6']]);
-      expect(html).toContain('>2026-06-01</text>'); expect(html).toContain('>2026-06-10</text>');
+      expect(html).toContain('>1 Jun 2026</text>'); expect(html).toContain('>10 Jun 2026</text>');
     });
     it('leave the bars of the other days side by side, inside the chart', async () => {
       const html = reportHtml(await report(some.slice(2))); // the period begins with two silent days
@@ -97,7 +97,7 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
       const r = await report([day(1)], { kind: 'annual', monthly: [{ month: '2026-02', generationKwh: 900, completeness: 0.4 }, { month: '2026-04', generationKwh: 1000, completeness: 1 }] });
       r.site.period = { from: '2026-01-01T04:00:00.000Z', to: '2027-01-01T04:00:00.000Z' }; r.generatedAt = '2026-05-10T12:00:00Z';
       expect(reportMonths(r).map((m) => [m.month, m.generationKwh])).toEqual([['2026-01', null], ['2026-02', 900], ['2026-03', null], ['2026-04', 1000], ['2026-05', null]]); // June has not come
-      expect(reportHtml(r)).toContain('<tr><td>2026-03</td><td class="n">—</td><td class="n">0.0%</td></tr>');
+      expect(reportHtml(r)).toContain('<tr><td>Mar 2026</td><td class="n">—</td><td class="n">0.0%</td></tr>');
     });
     it('a day that has not come yet is not a day without data', async () => {
       const r = await report([day(1), day(2), day(3, false)], { generatedAt: '2026-06-03T16:00:00Z' });
@@ -108,6 +108,6 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
       const css = reportHtml(await report(some)).split('</style>')[0]!;
       expect(css).toMatch(/print-color-adjust:exact/); expect(css).not.toMatch(/section\{break-inside/); expect(css).toMatch(/tr,svg[^{]*\{break-inside:avoid-page\}/);
     });
-    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.2'));
+    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.3'));
   });
 });

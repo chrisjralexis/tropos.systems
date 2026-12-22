@@ -3,6 +3,7 @@
 // Every figure carries its provenance and method; the data basis (synthetic / mixed / received) is stated
 // on the cover, never assumed. Recommendations are advisory and say why, what data, assumptions and limits.
 import { formatMoney, KPI_METHODS, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
+import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, NO_IRRADIANCE, stamp, words } from './report-words';
 
 export type ReportKind = 'performance' | 'annual' | 'maintenance' | 'inspection';
 export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'measured';
@@ -17,9 +18,10 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-/** 2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
+/** 2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
+ *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.2';
+export const RENDERER_VERSION = 'tropos.energy.report/2.3';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -139,18 +141,17 @@ function kpiRows(r: ReportInput): [string, string, string, string][] {
     return r.kpis.map((k) => {
       const m = KPI_METHODS.find((x) => x.id === k.id)!;
       const money = k.id === 'estimated_savings' && !r.showMoney;
-      const note = k.id === 'performance_ratio' && k.value == null ? 'No plane-of-array irradiance measured on site — not estimated' : k.note ? `${m.formula}. ${k.note}` : m.formula;
       if (noExpectation && /expected|deviation/.test(k.id)) return [m.name, '—', 'Not assessed', 'Not assessed — no days with generation data in the period, so there is no basis for an expectation'];
-      return [m.name, money ? '—' : kpiValue(k, r), money ? 'Not shared with your role' : PROV[k.provenance]!, `${note}${m.standard ? ` (${m.standard})` : ''}`];
+      return [m.name, money ? '—' : kpiValue(k, r), money ? 'Not shared with your role' : PROV[k.provenance]!, methodText(k, r.kpis!)];
     });
   }
   return [
-    ['Generation', kwh(s.generationKwh), PROV[s.provenance.generation]!, 'Sum of 15-min interval energy; missing intervals are not counted as zero'],
+    ['Generation', kwh(s.generationKwh), PROV[s.provenance.generation]!, 'Sum of the complete 15-minute readings; missing readings are not counted as zero.'],
     noExpectation ? ['Expected generation', '—', 'Not assessed', 'Not assessed — no days with generation data in the period'] : ['Expected generation', kwh(s.expectedKwh), 'Estimated', 'kWp × reference yield × days with data'],
-    ['Performance ratio', pct(s.performanceRatio), s.performanceRatio == null ? 'Not available' : 'Calculated', s.performanceRatio == null ? 'No plane-of-array irradiance measured on site — not estimated' : 'IEC 61724-1 simplified'],
+    ['Performance ratio', pct(s.performanceRatio), s.performanceRatio == null ? 'Not available' : 'Calculated', s.performanceRatio == null ? NO_IRRADIANCE : 'IEC 61724-1 simplified'],
     ['Self-consumption', pct(s.selfConsumption), 'Calculated', '(generation − export) ÷ generation'],
-    ['Estimated savings', r.showMoney && s.estimatedSavings ? formatMoney(s.estimatedSavings) : '—', r.showMoney ? 'Estimated' : 'Not shared with your role', 'Self-used kWh × import tariff + export kWh × export credit'],
-    ['Data completeness', pct(s.dataCompleteness), 'Calculated', 'Received ÷ expected 15-min intervals'],
+    ['Estimated savings', r.showMoney && s.estimatedSavings ? formatMoney(s.estimatedSavings) : '—', r.showMoney ? 'Estimated' : 'Not shared with your role', 'Solar energy used on site × import tariff, plus exported energy × export credit.'],
+    ['Data completeness', pct(s.dataCompleteness), 'Calculated', 'Complete 15-minute readings, as a share of those expected (96 a day).'],
   ];
 }
 
@@ -175,8 +176,8 @@ export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections
     implications: 'Unavailable inverter capacity is lost generation; check warranty cover before replacing parts.', control: false });
   for (const i of r.inspections ?? []) for (const f of i.findings) {
     if ((f.status === 'open' || f.status === 'work_ordered') && f.recommendation && (f.severity === 'critical' || f.severity === 'major')) {
-      out.push({ priority: f.severity === 'critical' ? 'high' : 'medium', title: `${f.defectClass.replace(/_/g, ' ')} at ${f.equipmentRef ?? f.location ?? 'site'}`,
-        why: f.observation, data: `${i.title} (${i.performedOn})${f.deltaTC != null ? `, ΔT ${f.deltaTC} °C` : ''}.`, assumptions: 'Finding as recorded by the inspector.', limitations: i.validityNote ?? 'Single inspection; re-check after remediation.',
+      out.push({ priority: f.severity === 'critical' ? 'high' : 'medium', title: `${words(f.defectClass)} at ${f.equipmentRef ?? f.location ?? 'site'}`,
+        why: f.observation, data: `${i.title} (${sayDay(i.performedOn)})${f.deltaTC != null ? `, ΔT ${f.deltaTC} °C` : ''}.`, assumptions: 'Finding as recorded by the inspector.', limitations: i.validityNote ?? 'Single inspection; re-check after remediation.',
         implications: f.severity === 'critical' ? 'Safety or asset risk: resolve before routine work.' : 'Unresolved defects tend to grow and reduce yield.', control: false });
     }
   }
@@ -214,15 +215,15 @@ function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt'>): string {
   const rows: [string, string][] = c ? [
     ['Reference', `${c.reference} · revision ${c.revision}`],
     ['Status', STATE_TEXT[c.state] + (c.synthetic ? ' (synthetic demonstration record)' : '')],
-    ['Prepared', `${c.preparedBy} · ${c.preparedAt.slice(0, 16).replace('T', ' ')} UTC`],
-    ['Reviewed and approved', c.approvedBy ? `${c.approvedBy} · ${(c.approvedAt ?? '').slice(0, 16).replace('T', ' ')} UTC` : 'Not yet'],
-    ['Issued', c.issuedBy ? `${c.issuedBy} · ${(c.issuedAt ?? '').slice(0, 16).replace('T', ' ')} UTC` : 'Not issued'],
+    ['Prepared', `${c.preparedBy} · ${stamp(c.preparedAt)}`],
+    ['Reviewed and approved', c.approvedBy ? `${c.approvedBy} · ${stamp(c.approvedAt)}` : 'Not yet'],
+    ['Issued', c.issuedBy ? `${c.issuedBy} · ${stamp(c.issuedAt)}` : 'Not issued'],
     ['Content digest', `SHA-256 ${c.contentSha256} of the report's material content (an integrity check, not a digital signature)`],
     ['Approval boundary', 'Approval is recorded in Tropos by the named reviewer. Tropos adds no signature, stamp or professional certification; any professional sign-off required by contract or regulation happens outside Tropos. Issuing does not send the report anywhere.'],
-    ['Data', `Material content captured ${r.generatedAt.slice(0, 16).replace('T', ' ')} UTC; later changes to the data appear only in a new revision.`],
+    ['Data', `Material content captured ${stamp(r.generatedAt)}; later changes to the data appear only in a new revision.`],
   ] : [
     ['Status', '<strong>Preview — generated from current data; not a controlled report, not reviewed, approved or issued</strong>'],
-    ['Revision', `Generated ${r.generatedAt.slice(0, 16).replace('T', ' ')} UTC from the data held at that time; regenerating may change figures as data arrives`],
+    ['Revision', `Generated ${stamp(r.generatedAt)} from the data held at that time; regenerating may change figures as data arrives`],
     ['Review and approval', 'Controlled reports are prepared, reviewed by a second person, approved and issued in the Reports workspace. Tropos adds no signature, stamp or professional certification and does not send reports.'],
   ];
   return `<table><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${k === 'Status' && !c ? v : esc(v)}</td></tr>`).join('')}</tbody></table>`;
@@ -239,8 +240,10 @@ export function reportHtml(r: ReportInput): string {
   const showMaint = kind !== 'inspection';
   const showInsp = kind === 'inspection' || kind === 'maintenance' || kind === 'annual';
   const avoided = r.kpis?.find((x) => x.id === 'avoided_emissions')?.value ?? (s.avoidedKgCo2 || null);
-  const alarmsBy = ['critical', 'major', 'minor', 'info'].map((sev) => `${sev} ${r.alarms.filter((a) => a.severity === sev).length}`).join(' · ');
+  const alarmsBy = ['critical', 'major', 'minor', 'info'].map((sev) => `${words(sev)} ${r.alarms.filter((a) => a.severity === sev).length}`).join(' · ');
   const section = (title: string, html: string) => `<section><h2>${esc(title)}</h2>${html}</section>`;
+  // The equipment as a person knows it. A device that is no longer in the list keeps its reference, so that the claim can be found.
+  const equipment = (id: string) => { const d = s.devices.find((x) => x.id === id); return d ? `${words(d.kind)} · ${d.manufacturer} ${d.model}` : `Equipment not in the list above (${id})`; };
   const isPlanned = planned(r);
   // Faults can only be absent where something was watching: a planned facility has no monitoring; a period without
   // telemetry may have faults nobody detected.
@@ -254,8 +257,8 @@ ${REPORT_CSS}</style></head><body>
 <main>
 <p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
-<p class="sub">${esc(s.portfolio)} · ${esc(s.segment)} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(s.commissionedOn)}` : ''}<br>
-Reporting period ${esc(periodDays(s.period, tz).first)} to ${esc(periodDays(s.period, tz).last)} inclusive (${esc(tz)}) · generated ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))} UTC</p>
+<p class="sub">${esc(s.portfolio)} · ${esc(words(s.segment))} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(sayDay(s.commissionedOn))}` : ''}<br>
+Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(periodDays(s.period, tz).last))} inclusive (${esc(tz)}) · generated ${esc(stamp(r.generatedAt))}</p>
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
 <div class="tile"><span>Data completeness</span><b>${isPlanned ? '—' : pct(s.dataCompleteness)}</b></div>
@@ -266,36 +269,36 @@ ${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name
 ${showPerf ? section('Performance indicators', `<table><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
 ${kpiRows(r).map(([a, b, c, d]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('')}
 </tbody></table>`) : ''}
-${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${chart(reportMonths(r).map((m) => ({ label: m.month, a: m.generationKwh, b: null, complete: m.completeness >= 0.95 })), 'Monthly generation')}
+${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${chart(reportMonths(r).map((m) => ({ label: sayMonth(m.month), a: m.generationKwh, b: null, complete: m.completeness >= 0.95 })), 'Monthly generation')}
 <table><thead><tr><th>Month</th><th style="text-align:right">Generation</th><th style="text-align:right">Completeness</th></tr></thead><tbody>
-${reportMonths(r).map((m) => `<tr><td>${esc(m.month)}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
+${reportMonths(r).map((m) => `<tr><td>${esc(sayMonth(m.month))}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span><span><i style="background:#EFEDE8;border:1px solid #D8D5CF"></i>no data</span></div>
-${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: d.day, a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
+${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: sayDay(d.day), a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
 ${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>, calculated as generation × grid emission factor <code>${esc(s.emissionFactorId)}</code>.
 The factor is versioned and <strong>under verification</strong>; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.</p>`) : ''}
 ${section('Plant and equipment', `<table><thead><tr><th>Device</th><th>Make / model</th><th>Integration</th></tr></thead><tbody>
-${s.devices.map((d) => `<tr><td>${esc(d.kind.replace(/_/g, ' '))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(d.integrationStatus)}</td></tr>`).join('')}
+${s.devices.map((d) => `<tr><td>${esc(words(d.kind))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(integration(d.integrationStatus))}</td></tr>`).join('')}
 </tbody></table>`)}
 ${showMaint ? section(kind === 'maintenance' ? 'Reliability and maintenance' : 'Faults and maintenance', `<p class="sub">Alarms by severity: ${esc(alarmsBy)}</p>
 <table><thead><tr><th>Item</th><th>Detail</th><th>Status</th></tr></thead><tbody>
-${r.alarms.map((a) => `<tr><td>Alarm · ${esc(a.severity)}</td><td>${esc(a.message)}</td><td>${a.clearedAt ? 'cleared' : 'open'} (${esc(a.raisedAt.slice(0, 10))})</td></tr>`).join('')}
-${r.workOrders.map((w) => `<tr><td>Work order · ${esc(w.kind.replace(/_/g, ' '))}</td><td>${esc(w.title)}${w.findings ? `<br><em>Findings:</em> ${esc(w.findings)}` : ''}</td><td>${esc(w.state)}${w.dueOn ? ` · due ${esc(w.dueOn)}` : ''}</td></tr>`).join('')}
+${r.alarms.map((a) => `<tr><td>Alarm · ${esc(words(a.severity))}</td><td>${esc(a.message)}</td><td>${esc(alarmTimes(a, tz))}</td></tr>`).join('')}
+${r.workOrders.map((w) => `<tr><td>Work order · ${esc(words(w.kind))}</td><td>${esc(w.title)}${w.findings ? `<br><em>Findings:</em> ${esc(w.findings)}` : ''}</td><td>${esc(words(w.state))}${w.dueOn ? ` · due ${esc(sayDay(w.dueOn))}` : ''}</td></tr>`).join('')}
 ${!r.alarms.length && !r.workOrders.length ? `<tr><td colspan="3">${esc(noFaultsText)}</td></tr>` : ''}
 </tbody></table>`) : ''}
-${showInsp ? section('Inspections and findings', (r.inspections ?? []).length ? (r.inspections ?? []).map((i) => `<h3>${esc(i.title)} · ${esc(i.kind.replace(/_/g, ' '))} · ${esc(i.performedOn)} · ${esc(i.status)}</h3>
+${showInsp ? section('Inspections and findings', (r.inspections ?? []).length ? (r.inspections ?? []).map((i) => `<h3>${esc(i.title)} · ${esc(words(i.kind))} · ${esc(sayDay(i.performedOn))} · ${esc(words(i.status))}</h3>
 ${i.standard ? `<p class="sub">Standard: ${esc(i.standard)}${i.irradianceWm2 != null ? ` · irradiance ${i.irradianceWm2} W/m²` : ''}</p>` : ''}${i.validityNote ? `<div class="note">${esc(i.validityNote)}</div>` : ''}
 <table><thead><tr><th>Severity</th><th>Defect / location</th><th>Observation and recommendation</th><th>Status</th></tr></thead><tbody>
-${i.findings.map((f) => `<tr><td>${esc(f.severity)}</td><td>${esc(f.defectClass.replace(/_/g, ' '))}<br>${esc(f.equipmentRef ?? '')}${f.location ? ` · ${esc(f.location)}` : ''}</td><td>${esc(f.observation)}${f.deltaTC != null ? ` (ΔT ${f.deltaTC} °C)` : ''}${f.recommendation ? `<br><em>Recommended:</em> ${esc(f.recommendation)}` : ''}</td><td>${esc(f.status.replace(/_/g, ' '))}${f.evidence ? ' · closure evidence on file' : ''}</td></tr>`).join('') || '<tr><td colspan="4">No findings recorded.</td></tr>'}
+${i.findings.map((f) => `<tr><td>${esc(words(f.severity))}</td><td>${esc(words(f.defectClass))}<br>${esc(f.equipmentRef ?? '')}${f.location ? ` · ${esc(f.location)}` : ''}</td><td>${esc(f.observation)}${f.deltaTC != null ? ` (ΔT ${f.deltaTC} °C)` : ''}${f.recommendation ? `<br><em>Recommended:</em> ${esc(f.recommendation)}` : ''}</td><td>${esc(words(f.status))}${f.evidence ? ' · closure evidence on file' : ''}</td></tr>`).join('') || '<tr><td colspan="4">No findings recorded.</td></tr>'}
 </tbody></table>`).join('') : '<p>No inspections in this period.</p>') : ''}
 ${(r.warranty ?? []).length ? section('Warranty claims', `<table><thead><tr><th>Device</th><th>Fault</th><th>Manufacturer ref.</th><th>Status</th></tr></thead><tbody>
-${(r.warranty ?? []).map((w) => `<tr><td>${esc(w.deviceId)}</td><td>${esc(w.faultDescription)}</td><td>${esc(w.manufacturerRef)}</td><td>${esc(w.status)}</td></tr>`).join('')}</tbody></table>`) : ''}
+${(r.warranty ?? []).map((w) => `<tr><td>${esc(equipment(w.deviceId))}</td><td>${esc(w.faultDescription)}</td><td>${esc(w.manufacturerRef)}</td><td>${esc(words(w.status))}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec ${x.priority}"><strong>${esc(x.title)}</strong> <span class="sub">(${x.priority} priority)</span><dl>
 <dt>Why</dt><dd>${esc(x.why)}</dd><dt>Data</dt><dd>${esc(x.data)}</dd><dt>Assumptions</dt><dd>${esc(x.assumptions)}</dd><dt>Limitations</dt><dd>${esc(x.limitations)}</dd><dt>Implications</dt><dd>${esc(x.implications)}</dd></dl></div>`).join('')}
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p>`) : ''}
 ${section('Document control', controlRows(r))}
 ${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.</p>`) : ''}
 ${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${r.daily.length ? coverage(days) : 'No interval data was received in this period.'}
-Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means the inputs do not exist and nothing was substituted.
+Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
 ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
 </main>

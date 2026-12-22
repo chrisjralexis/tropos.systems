@@ -89,6 +89,6 @@ above 8.
    same data they name different sites.
 3. **B48:** site tabs on a phone.
 4. **B55: wording inside reports.** Raw codes ("no_telemetry"), dates as 2026-11-01, notes that begin in lower case. A change of
-   approved wording, so it needs REAP's agreement.
+   approved wording, so it needs REAP's agreement. *(Agreed and done in [C.10.3B](phase-c10.3b-report.md).)*
 5. **B49:** say on the Edge page why a health report was not accepted.
 6. **B42:** Firefox sometimes does not open its first page in CI. Try the current Playwright in a pull request of its own.

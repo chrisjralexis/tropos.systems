@@ -5,6 +5,7 @@
 // it states no limits: the readings are what the equipment reported through the gateway, with their quality.
 import { csvCell } from '@tropos/shared';
 import { REPORT_CSS, STATE_TEXT, type ReportControl } from './energy-report';
+import { stamp as t16, words } from './report-words';
 import type { SessionDto } from '../modules/field-diagnostics';
 
 export interface DiagnosticReportInput {
@@ -20,7 +21,6 @@ export interface DiagnosticReportInput {
 }
 
 const esc = (s: unknown) => String(s ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const t16 = (s: string | null) => (s ? `${s.slice(0, 16).replace('T', ' ')} UTC` : '—');
 const num = (x: number | null | undefined, unit = '') => (x == null ? '—' : `${x}${unit ? ` ${unit}` : ''}`);
 const signed = (x: number | null, unit: string) => (x == null ? '—' : `${x > 0 ? '+' : ''}${x} ${unit}`);
 
@@ -42,7 +42,7 @@ export function diagnosticReportHtml(r: DiagnosticReportInput): string {
       const cmp = !pp ? '—' : p.kind === 'cumulative' ? `${num(pp.before.energyKwh, 'kWh')} → ${num(pp.after.energyKwh, 'kWh')}`
         : p.kind === 'state' ? `${pp.before.states.join(', ') || '—'} → ${pp.after.states.join(', ') || '—'}`
         : `${num(pp.before.mean, p.unit)} → ${num(pp.after.mean, p.unit)}${pp.meanChange != null ? ` (${signed(pp.meanChange, p.unit)})` : ''}`;
-      return `<tr><td>${esc(label(p.deviceId))}</td><td>${esc(p.parameter.replace(/_/g, ' '))}</td><td>${esc(value)}</td><td>${w.good} good / ${w.readings}${w.commError ? ` · ${w.commError} comm. errors` : ''}${w.invalid ? ` · ${w.invalid} invalid` : ''}</td><td>${esc(cmp)}${pp?.note ? `<br><span class="sub">${esc(pp.note)}</span>` : ''}</td></tr>`;
+      return `<tr><td>${esc(label(p.deviceId))}</td><td>${esc(words(p.parameter))}</td><td>${esc(value)}</td><td>${w.good} good / ${w.readings}${w.commError ? ` · ${w.commError} comm. errors` : ''}${w.invalid ? ` · ${w.invalid} invalid` : ''}</td><td>${esc(cmp)}${pp?.note ? `<br><span class="sub">${esc(pp.note)}</span>` : ''}</td></tr>`;
     }).join('');
     return `<h3>Session ${esc(s.id)}</h3><table><tbody>
 <tr><th>Gateway</th><td>${esc(s.gateway.name ?? s.gateway.id)} · ${esc(s.gateway.id)} (read-only telemetry)</td></tr>
@@ -59,7 +59,7 @@ ${REPORT_CSS}</style></head><body>
 <p class="sub">${esc(r.site.portfolio)} · ${esc(r.site.parish)} · visit ${esc(v.id)}</p>
 <div class="note"><strong>What this document is.</strong> A record of telemetry the installation's Edge gateway reported (read-only) during the diagnostic sessions of one field visit, with a descriptive comparison before and after the intervention the technician marked. It is not a diagnosis, a test certificate, an acceptance result or proof of improvement, and it applies no limits.</div>
 ${section('Visit', `<table><tbody>
-<tr><th>Visit</th><td>${esc(v.title)} · ${esc(v.activity.replace(/_/g, ' '))} · ${esc(v.state)}</td></tr>
+<tr><th>Visit</th><td>${esc(v.title)} · ${esc(words(v.activity))} · ${esc(words(v.state))}</td></tr>
 <tr><th>Work order</th><td>${esc(v.workOrder.title)} · ${esc(v.workOrder.id)}</td></tr>
 <tr><th>Performed by</th><td>${esc(v.performedBy)}${v.provider ? ` · ${esc(v.provider)} (service provider)` : ''} · submitted ${t16(v.submittedAt)}</td></tr>
 <tr><th>Supervisor verification</th><td>${v.verifiedBy ? `${esc(v.verifiedBy)} · ${t16(v.verifiedAt)}` : 'Not verified'}${v.reviewNote ? `<br>${esc(v.reviewNote)}` : ''}<br><span class="sub">Verification of the recorded activity, not commissioning acceptance or professional approval.</span></td></tr></tbody></table>`)}

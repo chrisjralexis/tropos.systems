@@ -5,6 +5,7 @@
 // does not assert compliance with any IEC edition: the checklist is only structured on IEC 62446-1 categories.
 import { csvCell } from '@tropos/shared';
 import { REPORT_CSS, STATE_TEXT, type ReportControl } from './energy-report';
+import { dateBasis, day, stamp as t16, words } from './report-words';
 
 export type CommissioningBasis = 'record' | 'legacy_attested' | 'legacy_single_person' | 'planned';
 export interface CommissioningReportInput {
@@ -26,13 +27,12 @@ export interface CommissioningReportInput {
 }
 
 const esc = (s: unknown) => String(s ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const t16 = (s: string | null) => (s ? `${s.slice(0, 16).replace('T', ' ')} UTC` : '—');
 const RESULT: Record<string, string> = { pass: 'Pass', fail: 'Fail', not_applicable: 'Not applicable', not_tested: 'Not tested' };
 
 const BASIS_TEXT: Record<CommissioningBasis, string> = {
   record: 'Commissioned through a Tropos commissioning record: checklist prepared by one person and accepted by a different person.',
   legacy_attested: 'Historical facility: the in-service date rests on a retrospective attestation confirmed by a second person. A retrospective attestation is not the same as a completed commissioning inspection; no checklist was performed in Tropos.',
-  legacy_single_person: 'Historical facility: the in-service date rests on a single-person attestation recorded before two-person confirmation existed (migration 0060). It has no confirmer and its evidence is incomplete. It is not a commissioning inspection.',
+  legacy_single_person: 'Historical facility: the in-service date rests on a single-person attestation recorded before two-person confirmation existed. It has no confirmer and its evidence is incomplete. It is not a commissioning inspection.',
   planned: 'Planned facility: not commissioned. No operational acceptance is recorded.',
 };
 
@@ -53,26 +53,26 @@ ${REPORT_CSS}</style></head><body>
 <main>
 <p class="sub" style="margin:0">Commissioning acceptance summary${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${c ? ` · ${esc(STATE_TEXT[c.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
-<p class="sub">${esc(s.portfolio)} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.acKw != null ? ` · ${s.acKw} kW AC` : ''} · ${esc(s.lifecycle)}${s.commissionedOn ? ` · in service from ${esc(s.commissionedOn)} (${esc(s.commissioningBasis)})` : s.targetCommissioningOn ? ` · target ${esc(s.targetCommissioningOn)}` : ''}</p>
+<p class="sub">${esc(s.portfolio)} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.acKw != null ? ` · ${s.acKw} kW AC` : ''} · ${esc(words(s.lifecycle))}${s.commissionedOn ? ` · in service from ${esc(day(s.commissionedOn))} (${esc(dateBasis(s.commissioningBasis, r.basis === 'legacy_single_person'))})` : s.targetCommissioningOn ? ` · target ${esc(day(s.targetCommissioningOn))}` : ''}</p>
 <div class="note"><strong>What this document is.</strong> A summary of the commissioning information recorded in Tropos. It is not a regulatory certificate, a utility interconnection approval, a statutory inspection certificate or a professional certification issued by Tropos, and it does not state compliance with any edition of IEC 62446-1.</div>
 ${section('Basis', `<p>${esc(BASIS_TEXT[r.basis])}</p>`)}
-${section('Equipment schedule', s.devices.length ? `<table><thead><tr><th>Device</th><th>Make / model</th><th>Serial</th></tr></thead><tbody>${s.devices.map((d) => `<tr><td>${esc(d.kind.replace(/_/g, ' '))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(d.serial)}</td></tr>`).join('')}</tbody></table>` : '<p>No equipment recorded.</p>')}
+${section('Equipment schedule', s.devices.length ? `<table><thead><tr><th>Device</th><th>Make / model</th><th>Serial</th></tr></thead><tbody>${s.devices.map((d) => `<tr><td>${esc(words(d.kind))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(d.serial)}</td></tr>`).join('')}</tbody></table>` : '<p>No equipment recorded.</p>')}
 ${r.record ? section('Commissioning record', `<table><tbody>
-<tr><th>Record</th><td>${esc(r.record.id)} · ${esc(r.record.status)}</td></tr>
+<tr><th>Record</th><td>${esc(r.record.id)} · ${esc(words(r.record.status))}</td></tr>
 <tr><th>Checklist structure</th><td>${esc(r.record.standardReference)}</td></tr>
 <tr><th>Prepared</th><td>${esc(r.record.preparedBy)} · ${t16(r.record.preparedAt)}${r.record.submittedAt ? ` · submitted ${t16(r.record.submittedAt)}` : ''}</td></tr>
-<tr><th>Decision</th><td>${r.record.decidedBy ? `${esc(r.record.status)} by ${esc(r.record.decidedBy)} · ${t16(r.record.decidedAt)}` : 'Not decided'}${r.record.decisionNote ? `<br>${esc(r.record.decisionNote)}` : ''}</td></tr>
-<tr><th>Operational acceptance</th><td>${esc(r.record.operationalAcceptanceDate)}</td></tr></tbody></table>
+<tr><th>Decision</th><td>${r.record.decidedBy ? `${esc(words(r.record.status))} by ${esc(r.record.decidedBy)} · ${t16(r.record.decidedAt)}` : 'Not decided'}${r.record.decisionNote ? `<br>${esc(r.record.decisionNote)}` : ''}</td></tr>
+<tr><th>Operational acceptance</th><td>${esc(day(r.record.operationalAcceptanceDate))}</td></tr></tbody></table>
 <h3>Inspection and test results</h3>
 <table><thead><tr><th>Item</th><th>Result</th><th>Note</th><th>Evidence</th></tr></thead><tbody>${r.record.items.map((i) => `<tr><td>${esc(i.label)}</td><td>${esc(RESULT[i.result] ?? i.result)}</td><td>${esc(i.note)}</td><td>${i.evidence ? `${esc(i.evidence.filename ?? i.evidence.id)}<br><span class="sub">${esc(i.evidence.id)}${i.evidence.sha256 ? ` · SHA-256 ${esc(i.evidence.sha256.slice(0, 16))}…` : ''}</span>` : '—'}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${r.legacy ? section('Historical attestation', `<table><tbody>
-<tr><th>Attestation</th><td>${esc(r.legacy.id)} · ${esc(r.legacy.status)}${r.legacy.singlePersonPre0060 ? ' · single person (before two-person confirmation existed)' : ''}</td></tr>
-<tr><th>In service from</th><td>${esc(r.legacy.inServiceOn)}</td></tr>
+<tr><th>Attestation</th><td>${esc(r.legacy.id)} · ${esc(words(r.legacy.status))}${r.legacy.singlePersonPre0060 ? ' · single person (before two-person confirmation existed)' : ''}</td></tr>
+<tr><th>In service from</th><td>${esc(day(r.legacy.inServiceOn))}</td></tr>
 <tr><th>Statement</th><td>${esc(r.legacy.statement)}</td></tr>
 <tr><th>Attested</th><td>${esc(r.legacy.attestedBy)} · ${t16(r.legacy.attestedAt)}</td></tr>
 <tr><th>Confirmed</th><td>${r.legacy.confirmedBy ? `${esc(r.legacy.confirmedBy)} · ${t16(r.legacy.confirmedAt)}` : 'No confirmer recorded'}</td></tr>
 <tr><th>Evidence</th><td>${r.legacy.evidence ? esc(r.legacy.evidence.filename ?? r.legacy.evidence.id) : 'None on file'} (${esc(r.legacy.evidenceLevel)})</td></tr></tbody></table>`) : ''}
-${r.corrections.length ? section('Corrections', `<table><thead><tr><th>Correction</th><th>Reason</th><th>Requested</th><th>Decision</th></tr></thead><tbody>${r.corrections.map((x) => `<tr><td>${esc(x.id)}${x.previousDate ? `<br><span class="sub">cleared ${esc(x.previousDate)}</span>` : ''}</td><td>${esc(x.reason)}</td><td>${esc(x.requestedBy)} · ${t16(x.requestedAt)}</td><td>${esc(x.status)}${x.decidedBy ? ` by ${esc(x.decidedBy)} · ${t16(x.decidedAt)}` : ''}</td></tr>`).join('')}</tbody></table><p class="sub">A corrected date is cleared, never moved; earlier records and decisions are kept.</p>`) : ''}
+${r.corrections.length ? section('Corrections', `<table><thead><tr><th>Correction</th><th>Reason</th><th>Requested</th><th>Decision</th></tr></thead><tbody>${r.corrections.map((x) => `<tr><td>${esc(x.id)}${x.previousDate ? `<br><span class="sub">cleared ${esc(day(x.previousDate))}</span>` : ''}</td><td>${esc(x.reason)}</td><td>${esc(x.requestedBy)} · ${t16(x.requestedAt)}</td><td>${esc(words(x.status))}${x.decidedBy ? ` by ${esc(x.decidedBy)} · ${t16(x.decidedAt)}` : ''}</td></tr>`).join('')}</tbody></table><p class="sub">A corrected date is cleared, never moved; earlier records and decisions are kept.</p>`) : ''}
 ${section('Exceptions and limitations', exceptions.length ? `<ul>${exceptions.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p>None recorded.</p>')}
 ${r.history.length ? section('History', `<table><tbody>${r.history.map((h) => `<tr><td>${t16(h.at)}</td><td>${esc(h.what)}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${section('Document control', `<table><tbody>${c ? `
