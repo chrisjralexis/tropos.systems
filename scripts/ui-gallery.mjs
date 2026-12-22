@@ -114,22 +114,22 @@ const screens = [
   ['energy-reports-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/site/esite_harbour_cold/reports')],
   ['energy-reports-reviewer', 'energy', 'engineering.reviewer', as('energy', 'engineering.reviewer@example.invalid', '#/site/esite_harbour_cold/reports')],
   ['energy-reports-restricted', 'energy', 'technician', as('energy', 'technician@example.invalid', '#/site/esite_harbour_cold/reports')],
-  ['energy-commissioning-report', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/site/esite_sample_fictional/reports')],
   ['energy-report-controlled-samples', 'energy', 'public', `${host}:${port.energy}/reports/samples/controlled/index.html`],
-  // C.9R: an earlier issued revision as a customer and as a restricted viewer (RC-03/RC-04), and integration diagnostics.
-  ['energy-report-superseded-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/site/esite_harbour_cold/reports'), [{ button: '^TRP-PERF-' }]],
-  ['energy-report-superseded-restricted', 'energy', 'technician', as('energy', 'technician@example.invalid', '#/site/esite_harbour_cold/reports'), [{ button: '^TRP-PERF-' }]],
+  // C.10.3C: the demonstration starts without issued reports, so an issued commissioning summary and an earlier revision
+  // are captured from the published samples (they used to point at reports that no longer exist).
+  ['energy-commissioning-report', 'energy', 'public', `${host}:${port.energy}/reports/samples/controlled/09-commissioning-summary-issued.html`],
+  ['energy-report-superseded', 'energy', 'public', `${host}:${port.energy}/reports/samples/controlled/05-performance-superseded-rev1.html`],
   ['energy-site-data', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/site/esite_harbour_cold/data')],
 ];
 
 // Expected visible content per screen (identity check), and screens that need no sign-in.
 const EXPECT = {
   'energy-portfolio': 'Sites needing attention', 'energy-commissioning': '← Portfolio', 'energy-report-preview': /sample reports/i,
-  'energy-maintenance': 'Needs attention', 'energy-maintenance-customer': 'Maintenance and due-date performance', 'energy-report-controlled-samples': /controlled report samples/i, 'energy-report-superseded-customer': /Superseded on/, 'energy-report-superseded-restricted': /Superseded on/,
+  'energy-maintenance': 'Needs attention', 'energy-maintenance-customer': 'Maintenance and due-date performance', 'energy-report-controlled-samples': /controlled report samples/i, 'energy-report-superseded': /Harbour Foods/, 'energy-commissioning-report': /commissioning/i,
   'driver-station': 'REAP Charge · True Blue', 'driver-receipt': /receipt/i, 'experience-centre': /Experience Centre/i,
 };
-for (const [id] of screens) if (/^energy-site-|^energy-reports-|^energy-commissioning-report/.test(id)) EXPECT[id] = '← Portfolio';
-const PUBLIC = new Set(['experience-centre', 'design-system', 'energy-report-preview', 'energy-report-controlled-samples']);
+for (const [id] of screens) if (/^energy-site-|^energy-reports-/.test(id)) EXPECT[id] = '← Portfolio';
+const PUBLIC = new Set(['experience-centre', 'design-system', 'energy-report-preview', 'energy-report-controlled-samples', 'energy-commissioning-report', 'energy-report-superseded']);
 const allowInvalid = process.argv.includes('--allow-invalid');
 mkdirSync(path.join(outDir, 'invalid'), { recursive: true });
 const stripPersona = (u) => { const x = new URL(u); x.searchParams.delete('as'); return x.toString(); };

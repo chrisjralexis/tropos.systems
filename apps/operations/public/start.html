@@ -157,7 +157,7 @@
     <article class="card">
       <div class="head"><span class="kicker">MACHINE · CONNECTIVITY</span><span id="health-edge" class="pill wait" role="status">CHECKING</span></div>
       <h3>Tropos Edge</h3>
-      <p>Read-only data acquisition from site equipment through an approved gateway: identity by key fingerprint, store-and-forward, data loss always reported. No equipment commands. The equipment here is a synthetic simulator.</p>
+      <p>Read-only data acquisition from site equipment through an approved gateway: identity by key fingerprint, readings kept in limited local storage during an outage, counted losses reported. No equipment commands. The equipment here is a synthetic simulator.</p>
       <a class="btn" data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Open Edge &amp; connectivity</a>
       <ul class="roles">
         <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Energy manager <small>gateways, approval, mappings</small></a></li>
@@ -213,7 +213,7 @@
     <details class="flow" id="journey-c"><summary><b>C · Edge-assisted diagnostics</b><small>Edge, Field, Energy</small></summary><ol>
       <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/edge" href="#">Energy manager → Edge &amp; connectivity</a>: the laboratory gateway is already enrolled, approved and mapped to the simulator; gateway connectivity, equipment communication and telemetry freshness are shown as separate facts.</li>
       <li>Register another: <i>Create gateway</i> (the code is shown once), then in a terminal <code>npm run demo:edge -- enrol &lt;code&gt;</code>; compare the printed fingerprint and <i>Approve</i>; add a mapping to <code>127.0.0.1:15020</code>.</li>
-      <li>Outage: <code>npm run demo:edge -- offline</code>, wait a minute, then <code>npm run demo:edge -- online</code>. The agent buffered locally; everything arrives once, none doubled. Revocation: <i>Revoke</i> a gateway and its agent is refused (it keeps its data).</li>
+      <li>Outage: <code>npm run demo:edge -- offline</code>, wait a minute, then <code>npm run demo:edge -- online</code>. The agent kept the readings locally and sends them once, none doubled. A short outage fits in its storage; in a long one the oldest readings are lost, and the count is shown under <i>Reported data loss</i>. Revocation: <i>Revoke</i> a gateway and its agent is refused (it keeps its data).</li>
       <li>Diagnostics in a visit: the <a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a> opens a visit in progress at Harbour Foods (under a delegation that covers diagnostic sessions) → <i>Edge diagnostics</i> → choose the gateway → <i>Start</i>.</li>
       <li>Wait for a few readings, <i>Mark intervention now</i> with a note, wait for more, then <i>End session</i>. Submitting is refused while a session is open.</li>
       <li>The <a data-app="energy" data-as="field.supervisor@example.invalid" data-hash="#/field" href="#">supervisor</a> sees the before → after comparison in the review queue and verifies.</li>
@@ -420,8 +420,17 @@
     </ul>
   </details>
   <details class="group" id="history"><summary>What changed, by release <small>newest first</small></summary>
-  <details class="note" id="new-in-c9i" open><summary><b>Release candidate 1.0.0-rc.2</b>: Field Mobile, the Edge laboratory, guided journeys</summary>
-    <p><b>Status:</b> for private staging only, once REAP approves its tag. Field and Edge are alpha. Not published and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
+  <details class="note" id="new-in-c103c" open><summary><b>After 1.0.0-rc.2 (C.10.3C)</b>: Operations, Driver and four countries in Transition</summary>
+    <p><b>Status:</b> on the main branch, not part of a release candidate, not published and not deployed. Synthetic data only. The exact revision is shown <a href="#build-info">at the top</a>.</p>
+    <ol>
+      <li><b>Transition</b>: <a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/regional" href="#">compare Grenada, Barbados, Saint Lucia and Jamaica</a>. All figures are invented; no institution of these countries has adopted or endorsed Tropos, or supplied data. Try two countries, another year, the table.</li>
+      <li><b>Driver</b>: <a data-app="driver" data-as="driver.demo@example.invalid" href="#">demo driver</a> → Account → <i>Report a charger problem</i>. The operator's answer comes back to <i>Your reports</i> and as a notification.</li>
+      <li><b>Operations</b>: <a href="/?role=operator&amp;view=support">operator → Support</a>: answer that report. Live screens show only what Tropos Core supplied, and “—” where it has nothing.</li>
+      <li><b>Edge</b>: rehearse an outage with <code>npm run demo:edge -- offline</code> and <code>npm run demo:edge -- online</code>. The gateway's storage is limited, and the page says what a long outage can cost.</li>
+    </ol>
+  </details>
+  <details class="note" id="new-in-c9i"><summary><b>Release candidate 1.0.0-rc.2</b>: Field Mobile, the Edge laboratory, guided journeys</summary>
+    <p><b>Status:</b> tagged <code>v1.0.0-rc.2</code>, for private staging only. Field and Edge are alpha. Not published and not deployed anywhere. The exact revision is shown <a href="#build-info">at the top</a>. Synthetic data only.</p>
     <ol>
       <li><b>Field Mobile</b> runs with the demonstration (<a data-app="field" data-as="field.technician@example.invalid" data-field-as="field.technician@example.invalid" href="#">technician</a>, <a data-app="field" data-as="field.supervisor@example.invalid" data-field-as="field.supervisor@example.invalid" href="#">supervisor</a>).</li>
       <li><b>Edge laboratory</b>: the synthetic Modbus simulator, a demonstration gateway enrolled and approved by fingerprint, and its read-only agent start with <code>npm run demo</code>. Rehearse an outage with <code>npm run demo:edge -- offline</code> and <code>npm run demo:edge -- online</code>.</li>

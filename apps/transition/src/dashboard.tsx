@@ -1,7 +1,7 @@
 // Country dashboard (redrawn with the design system in C.10.3C) and monthly analytics.
 import { useEffect, useRef, useState } from 'react';
 import { comparisonMeasure, comparisonValues, measureText } from '@tropos/shared';
-import { Badge, Card, DataTable, EmptyState, Field, MetricCard, MetricGrid, Select } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, EmptyState, Field, MetricCard, MetricGrid, Select } from '@tropos/ui-web';
 import { Country, isoCodes } from './identity';
 import { MixChart, TrendChart } from './charts';
 import { fmt, SeriesChart } from './analytics';
@@ -129,6 +129,9 @@ function Projects({ client, code }: { client: Client; code: string }) {
   );
 }
 
+/** The published periods, with the one that is shown now even if it is a gap. */
+const choicesWith = (all: string[], shown?: string | null) => [...new Set([...all, ...(shown ? [shown] : [])])].sort();
+
 export const BASIS: Record<string, string> = { annual_dataset: 'Complete year (annual dataset)', derived_12_months: 'Complete year (twelve monthly datasets)', year_to_date: 'Year to date', annual_other: 'Annual data other than generation (no generation published: not a complete year)', months_incomplete: 'Twelve months published, but incomplete for some systems (not a complete year)', none: 'No data' };
 export function Analytics({ client, code }: { client: Client; code: string }) {
   const [g, setG] = useState<'monthly' | 'annual'>('monthly');
@@ -142,22 +145,26 @@ export function Analytics({ client, code }: { client: Client; code: string }) {
   const pts = (x?.points ?? []) as any[];
   const label = (p: any) => (p.basis === 'year_to_date' ? `${p.period} (to ${p.through?.slice(5)})` : p.period);
   const months = (x?.availableMonths ?? []) as string[];
+  const [periods, setPeriods] = useState<string[]>([]); // kept while the next range loads, so the choice stays usable
+  useEffect(() => { if (x) setPeriods((x.granularity === 'monthly' ? x.availableMonths : x.availableYears) ?? []); }, [x]);
   return (
     <>
       <section className="card">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <div><h2>Monthly and annual analytics</h2><div className="sub">Published data only. Gaps are months without data or with incomplete coverage — never zero, never interpolated. Capacity and storage are end-of-period levels.</div></div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <label>View<select value={g} onChange={(e) => { setG(e.target.value as 'monthly' | 'annual'); setFrom(''); setTo(''); }}><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label>
-            <label>From<input value={from} onChange={(e) => setFrom(e.target.value)} placeholder={g === 'monthly' ? 'YYYY-MM' : 'YYYY'} size={8} aria-invalid={!!from && !(g === 'monthly' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/).test(from)} /></label>
-            <label>To<input value={to} onChange={(e) => setTo(e.target.value)} placeholder={g === 'monthly' ? 'YYYY-MM' : 'YYYY'} size={8} aria-invalid={!!to && !(g === 'monthly' ? /^\d{4}-(0[1-9]|1[0-2])$/ : /^\d{4}$/).test(to)} /></label>
-            <label>Boundary<select value={sys} onChange={(e) => setSys(e.target.value)}><option value="">National (all systems)</option>{(x?.systems ?? []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <Field label="View">{(f) => <Select id={f.id} value={g} onChange={(e) => { setG(e.target.value as 'monthly' | 'annual'); setFrom(''); setTo(''); }}><option value="monthly">Monthly</option><option value="annual">Annual</option></Select>}</Field>
+            {/* Only published periods can be chosen. A start after the end, or the reverse, lets the other end follow. */}
+            <Field label="From">{(f) => <Select id={f.id} value={x?.from ?? ''} onChange={(e) => { setFrom(e.target.value); if (to && to < e.target.value) setTo(''); }} disabled={!periods.length}>{choicesWith(periods, x?.from).map((v) => <option key={v} value={v}>{v}</option>)}</Select>}</Field>
+            <Field label="To">{(f) => <Select id={f.id} value={x?.to ?? ''} onChange={(e) => { setTo(e.target.value); if (from && from > e.target.value) setFrom(''); }} disabled={!periods.length}>{choicesWith(periods, x?.to).map((v) => <option key={v} value={v}>{v}</option>)}</Select>}</Field>
+            <Field label="Boundary">{(f) => <Select id={f.id} value={sys} onChange={(e) => setSys(e.target.value)}><option value="">National (all systems)</option>{(x?.systems ?? []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}</Field>
           </div>
         </div>
-        {x ? <div className="sub" style={{ marginTop: 6 }}>{x.granularity === 'monthly' ? `${x.from} to ${x.to}` : `${x.from ?? '—'} to ${x.to ?? '—'}`} · {months.length} published month(s) available · {x.rules.join(' ')}</div> : null}
+        {x ? <div className="sub" style={{ marginTop: 6 }}>{x.from ? `${x.from} to ${x.to} · ` : ''}{months.length === 1 ? '1 month' : `${months.length} months`} published · {x.rules.join(' ')}</div> : null}
         {x ? <Basis b={x.dataBasis} /> : null}
       </section>
-      {d.error || !x ? <Pending s={d} what="analytics" /> : pts.length === 0 ? <p className="sub">No published data in this range.</p> : (
+      {d.error || !x ? <Pending s={d} what="analytics" /> : pts.length === 0 ? <Card><EmptyState title={g === 'monthly' && !months.length ? 'No monthly data is published' : 'No published data in this range'} action={g === 'monthly' && !months.length ? <Button onClick={() => setG('annual')}>Show annual figures</Button> : undefined}>
+        {g === 'monthly' && !months.length ? 'This country publishes annual datasets only.' : null}</EmptyState></Card> : (
         <>
           <SeriesChart id="an-share" title="Renewable share of generation" sub="% of net generation (re_generation_share@2.0). Battery discharge and imports excluded." unit="%" dp={1}
             points={pts.map((p) => ({ period: label(p), value: val(p, 're_generation_share'), note: why(p, 're_generation_share') }))} />

@@ -233,7 +233,7 @@ New:
 | B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
 | B46 | The design prototype's values in live Operations | **Closed** in C.10.3C ([report](phase-c10.3c-report.md)): live screens start without samples; a test renders every live screen | — |
 | B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions are read | Not built. The charts say when days are missing | 1–2 |
-| B48 | Site sections on a phone: **closed** in C.10.3B. Still open: the screenshot gallery (`scripts/ui-gallery.mjs`) lists three reports that no longer exist | Partial | 0.25 |
+| B48 | Site sections on a phone: **closed** in C.10.3B. The screenshot gallery no longer asks for three reports that do not exist: **closed** in C.10.3C | **Closed** | — |
 
 ## C.10.2 changes
 
@@ -260,11 +260,14 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 
 ## C.10.3C changes
 
-[Report](phase-c10.3c-report.md). Closed: B46.
+[Report](phase-c10.3c-report.md). Closed: B46, B48.
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
 | B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | Not built. The console uses the currency of the organisation's other records | 0.5 |
+| B58 | Transition: an emission factor for heavy fuel oil and other fuels, so that a country that burns them has power-sector CO₂ | Not built. An institution has to choose the factor; until then the figure is unavailable, with the reason | 0.5 after the decision |
+| B27 | Design System 2.0 on remaining screens | Partial. Every React file 28 % → 30 % (Transition 0 % → 34 %, Driver 7 % → 12 %) | 15–25 |
+| B42 | Firefox first page | Seven jobs with the newer Playwright, no hang. Count again at 50 | — |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
