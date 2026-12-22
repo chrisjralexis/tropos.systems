@@ -137,7 +137,7 @@ has adopted or endorsed Tropos, or supplied data; every page and the sign-in pag
 
 ### 3.1 The four dashboards
 
-One screen for every country, driven by the same data model. No screen knows a country by name.
+One screen for every country, driven by the same data model. Only the list of demonstration accounts and the country that opens first name one.
 
 | 2025, synthetic | Grenada | Barbados | Saint Lucia | Jamaica |
 |---|---|---|---|---|
@@ -255,7 +255,7 @@ losses cannot be counted: a restart while the disk is still full, and part of a 
 | Driver | 7 % | 12 % |
 | Together | 28 % | 30 % |
 
-**Speed.** No query became slower than people notice; nothing was made faster on purpose. The four-country comparison answers in 20 ms (the old
+**Speed.** No answer became noticeably slower, and nothing was made faster on purpose. The four-country comparison answers in 20 ms (the old
 one with two countries: 13 ms). Size of the program code to download, compressed, before and after:
 
 | | Operations | Energy | Transition | Field | Driver (web) |
@@ -293,7 +293,7 @@ production. **Nothing here can score above 8**, because no independent person an
 
 | Criterion | Before | After | Evidence | What still limits it |
 |---|---|---|---|---|
-| Functional correctness | 5 | 8 | 38 findings, each seen on the previous build, corrected and checked | Synthetic data only |
+| Functional correctness | 5 | 8 | 38 findings, seen on the previous build or with the data of the new countries, corrected and checked | Synthetic data only |
 | UI/UX | 6 | 7 | Reports with answers, filters that filter, a comparison that can be chosen | No test with drivers, operators or officials |
 | Visual quality | 6 | 7 | Transition on the design system; phone screens of Driver and Operations | 30 % of the React code uses the design system |
 | Data integrity | 4 | 8 | Invented values removed and hunted by tests on every live screen; unknown is never zero | Charts read the latest 500 sessions (B47) |
@@ -303,7 +303,7 @@ production. **Nothing here can score above 8**, because no independent person an
 | Accessibility | 7 | 7 | Every changed screen at seven widths; touch targets measured | No screen reader (A20) |
 | Security | 8 | 8 | Negative tests for every new way to ask; no right was widened | No independent penetration test (OA-21) |
 | Operational resilience | 5 | 7 | A finished payment is never shown as failed; "outcome unknown" is its own answer | No real phone, charger or gateway (A21) |
-| Maintainability | 6 | 7 | Samples apart from live state; one place for the rules of a comparison; no country in the code of a screen | Large files in Operations and Core |
+| Maintainability | 6 | 7 | Samples apart from live state; one place for the rules of a comparison; data screens that know no country by name | Large files in Operations and Core |
 | Commercial usability | 5 | 6 | Four applications can be shown without a figure that has to be explained away | No customer, no payment, no deployment |
 
 The figures in the status page are not raised by this: the milestone corrected and deepened what existed.
