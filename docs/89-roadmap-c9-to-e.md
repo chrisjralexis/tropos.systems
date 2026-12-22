@@ -31,7 +31,7 @@ proposed.
 |---|---|---|---|
 | Private staging and release approval | OS-patch provenance; HAProxy-aware rolling restart; attribution off; history proposal (OA-41) | Gate B, then Gate C | OA-03, OA-41, OA-25 → OA-01 → OA-07 → OA-24; accounts |
 | C.9A live Energy pilot | Commissioning and acceptance record; idempotent uploads | Staging, then pilot onboarding | Gate C, OA-15, OA-20 |
-| C.10 Intelligence and advanced energy analytics | Unit-aware claim check with an evaluation set | Weather-adjusted performance; semantic claim checks; settlement (B19) | OA-16, OA-17, OA-31 for any external model |
+| C.10 Intelligence and advanced energy analytics | The model chooses among statements Tropos wrote; blocking evaluation with simulated replies ([docs/105](105-intelligence-evaluation.md)) | Evaluation of a real model; weather-adjusted performance; settlement (B19) | OA-16, OA-17, OA-31 for any external model; OA-C10-01 |
 | C.11 Energy commercialisation | [Commercial readiness register](qa/c9.4-commercial-readiness-register.md) | Prices and terms | OA-18, OA-30 (outside the repository) |
 | D.1 Operations and charging | Saved advisory fleet plans (B21 done) | Real chargers (A3) and payments (A2) | Hardware bench, payment provider, OA-36 |
 | D.2 Driver and fleet | Honest charging analytics; manual home log | Device builds and tests (A8) | OA-35 |

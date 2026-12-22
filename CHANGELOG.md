@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Tropos Intelligence: the AI chooses, Tropos writes
+
+- **Changed (API, Energy):** an AI model no longer writes text that a user reads. Tropos writes every statement about a site's calculated indicators, and the model returns the ids of those that answer the question. Any other reply is refused. The answer keeps its shape; a finding can now also be a `check`. See [ADR-0011](docs/adr/0011-ai-chooses-tropos-writes.md).
+- **Added:** the Copilot names missing, partial, simulated and unconfirmed figures and recorded major alarms itself, with or without AI, and shows each indicator's own basis and the time of the latest reading. A question the indicators cannot answer is referred to a qualified person.
+- **Added (tests):** an acceptance evaluation on synthetic data: 143 written answers and 11 malformed choices, 15 scenarios, zero critical failures allowed. No real AI model has been evaluated. See [docs/105](docs/105-intelligence-evaluation.md).
+- **Fixed:** the period shown by the Copilot ended one day late. An estimate at a metered site was labelled as measured. Dates were removed from what is sent to the model together with telephone numbers, and planted text could end the evidence block of a prompt.
+- **Migrations, versions:** unchanged. External AI stays off.
+
 ### Experience Centre: products first
 
 - **Changed:** the Experience Centre opens with the applications, then six guided journeys (one open at a time), a guide to the data labels, shorter journeys by product, and the release history last and closed. On a phone the first application is within two screens instead of three; every earlier link is kept.

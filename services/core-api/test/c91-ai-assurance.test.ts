@@ -17,7 +17,7 @@ function external(over: Partial<AiProvider> = {}) {
   const m = createMockProvider();
   const p: AiProvider = {
     ...m, external: true,
-    async countTokens() { calls.count++; return 200; },
+    async countTokens(r) { calls.count++; return Math.ceil((r.system + r.prompt).length / 4); }, // the same count the mock reports as used
     async complete(r, s) { calls.complete++; return m.complete(r, s); },
     ...over,
   };

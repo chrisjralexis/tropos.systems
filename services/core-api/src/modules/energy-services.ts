@@ -17,6 +17,7 @@ import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal'
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import { deriveRecommendations } from '../services/energy-report';
+import { copilotCautions, copilotEvidence } from '../services/copilot-evidence';
 import { ApiError, notFound } from '../http/errors';
 
 type Row = Record<string, unknown>;
@@ -76,7 +77,9 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   });
   const sim = data.iv.filter((r) => r.quality === 'simulated').length;
   const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed' : 'measured';
-  return { days, planned, factor, kpis, dataBasis };
+  // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
+  const newest = data.iv.reduce((t, r) => (r.quality === 'missing' || r.quality === 'suspect' ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
+  return { days, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
 }
 
 export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
@@ -138,20 +141,15 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const to = localEndOfToday(deps.now(), tz), from = new Date(to.getTime() - 30 * 86_400_000);
     const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to));
     const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
-    // C.9.0 (COP-01): money is stored in minor units; evidence states it in the site's currency (major units), and is
-    // omitted when the currency is unknown, rather than a bare integer labelled "currency".
-    const siteCurrency = (s.currency as string | null) ?? null;
-    const evidence = perf.kpis.filter((k) => (money && siteCurrency) || k.id !== 'estimated_savings')
-      .map((k) => k.id === 'estimated_savings'
-        ? { ref: `kpi:${k.id}`, label: KPI_METHODS.find((m) => m.id === k.id)?.name ?? k.id, value: k.value == null ? null : Math.round(k.value) / 100, unit: siteCurrency, quality: perf.dataBasis }
-        : { ref: `kpi:${k.id}`, label: KPI_METHODS.find((m) => m.id === k.id)?.name ?? k.id, value: k.value, unit: k.unit || null, quality: perf.dataBasis });
+    const evidence = perf.planned ? [] : copilotEvidence(perf.kpis, { from, to, days: perf.days, timeZone: tz, money, currency: (s.currency as string | null) ?? null });
     const r = perf.planned || !evidence.length
       ? { status: 'unavailable' as const, reason: 'no_indicators', detail: 'this site has no calculated indicators for the period (planned facility or no data)' }
       : await deps.ai.ask({ feature: 'energy.copilot', tenantId: s.tenant_id as string, userId: p.userId, dataClass: perf.dataBasis === 'synthetic' ? 'synthetic' : 'customer',
         question: req.question, freeText: !isCopilotQuestion(req.question), evidence, idempotencyKey: req.idempotencyKey ? `copilot:${p.userId}:${req.idempotencyKey}` : undefined,
         stillAuthorised: () => copilotStillAuthorised(p.userId, s.tenant_id as string, s.id as string) });
     return c.json({
-      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString() }, dataBasis: perf.dataBasis, evidence,
+      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString() }, timezone: tz, dataBasis: perf.dataBasis, latestReading: perf.latestReading, evidence,
+      cautions: perf.planned ? [] : copilotCautions(evidence, perf.dataBasis),
       answer: r.status === 'ok' ? r.output : null,
       ai: r.status === 'ok' ? { status: 'ok', provider: r.usage.provider, model: r.usage.model, costUsd: r.usage.costUsd, cached: r.cached } : { status: r.status, reason: r.reason, detail: r.detail },
       notice: 'Advisory explanation of calculated indicators. It does not control equipment and is not an engineering assessment; hypotheses need checking on site.',
