@@ -37,8 +37,10 @@ The Edge correction of C.10.2 (a loss is forgotten only on a receipt) was kept a
 
 - Six browser journeys, one or more per improvement: **all six fail on the previous applications** and pass now.
 - 17 new unit tests: what a site asks for (2), periods and age of readings (3), before submitting (4), reports (8).
-- One mistake of this work was found by looking at the picture, not by a test: with an empty first day, the report's bars were
-  drawn over each other. It has a test now, which was seen to fail.
+- Two mistakes of this work itself, both corrected, each with a test that was seen to fail:
+  - with an empty first day, the report's bars were drawn over each other (found by looking at the picture);
+  - on a slow connection, a finding just sent was called "Nothing has been recorded" (found by CI, on the first run of the
+    pull request; not rerun, but reproduced by delaying the answer).
 - Complete local run: 1,185 Core API tests; every other workspace; 253 browser journeys; 735 screen visits at seven widths
   with no finding; the four visual references unchanged.
 - Pull request: the eight required checks on the exact commit.

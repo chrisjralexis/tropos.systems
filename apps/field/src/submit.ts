@@ -10,7 +10,8 @@ export interface VisitSoFar {
   draft: VisitDraft;
   /** A photo or file was chosen and not saved yet. */
   fileChosen: boolean;
-  /** Records of this visit: sent, waiting to send, and diagnostic sessions. Null when not known (no connection). */
+  /** At least this many records: sent, waiting to send, made on this screen, diagnostic sessions. Only 0 matters. Null when
+   *  not known (no connection). */
   records: number | null;
 }
 const short = (s: string) => (s.length > 60 ? `${s.slice(0, 60).trimEnd()}…` : s);

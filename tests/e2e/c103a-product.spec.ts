@@ -113,9 +113,13 @@ test.describe('field technician', () => {
     expect(await serious(page)).toEqual([]);
     expect(await state()).toBe('in_progress');
     await ask.getByRole('button', { name: 'Go back to the visit' }).click();
+    // A slow connection: the record has been sent, and the visit has not been read again yet. It must not be called empty.
+    await page.route((u) => u.pathname === `/api/v1/field/visits/${v.id}`, async (route) => { await new Promise((r) => setTimeout(r, 4000)); await route.continue().catch(() => { /* the page moved on */ }); });
     await page.getByRole('button', { name: 'Record observation' }).click(); // the text is still there
     await expect(page.getByLabel('What you observed')).toHaveValue('');
+    await expect(page.getByText('All changes sent.')).toBeVisible();
     await submit.click();
+    await expect(ask).toHaveCount(0);
     await expect.poll(state).toBe('submitted'); // nothing left to ask
     expect((await call(request, 'facilities', 'GET', `/v1/field/visits/${v.id}`)).observations.map((o: { text: string }) => o.text)).toEqual(['SYNTHETIC burnt connector on string 4']);
   });

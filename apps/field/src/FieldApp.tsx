@@ -275,6 +275,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const { draft, latest, remember } = useDraft(store, id);
   const [fileChosen, setFileChosen] = useState(false);
   const asked = useRef<HTMLDivElement>(null);
+  const recorded = useRef(0); // on this screen; a record just sent is in neither the queue nor the visit as last read
   const [warnings, setWarnings] = useState<string[]>([]); // C.10.3A: shown instead of submitting, until answered
   // C.9I: an open Edge diagnostic session blocks submission (server rule); known only while online.
   const [sessions, setSessions] = useState({ open: false, count: 0 });
@@ -311,7 +312,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); } finally { setBusy(false); }
   };
   const queue = async (kind: Parameters<FieldStore['enqueue']>[0], payload: Record<string, unknown>, message: string): Promise<boolean> => {
-    try { await store.enqueue(kind, id, payload); setToast({ msg: online ? message : `${message} Saved on this device; it will be sent when you reconnect.`, tone: 'ok' }); bump(); }
+    try { await store.enqueue(kind, id, payload); if (kind !== 'visit.transition') recorded.current += 1; setToast({ msg: online ? message : `${message} Saved on this device; it will be sent when you reconnect.`, tone: 'ok' }); bump(); }
     catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
     if (online) void sync(); // saved on the device already; sending reports its own result
     return true;
@@ -320,7 +321,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const submit = () => { setWarnings([]); void (pkg ? queue('visit.transition', { action: 'submit' }, 'Visit submitted for review.') : online_action('submit')); };
   const check = () => {
     const sent = detail && detail.recordsVisible ? detail.observations.length + detail.measurements.length : null;
-    const waiting = queued.filter((o) => o.kind !== 'visit.transition').length + sessions.count + (pkg?.formResponse ? 1 : 0);
+    const waiting = queued.filter((o) => o.kind !== 'visit.transition').length + sessions.count + (pkg?.formResponse ? 1 : 0) + recorded.current;
     const w = beforeSubmit({ form: (pkg?.form as FormTemplate | null) ?? null, savedAnswers: pkg?.formResponse?.answers ?? null, draft: latest(), fileChosen, records: sent == null && !waiting ? null : (sent ?? 0) + waiting });
     if (w.length) setWarnings(w); else submit();
   };
@@ -366,7 +367,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       {working && draft && pkg?.visit.form ? <FormCard pkg={pkg} draft={draft} remember={remember} onSave={(answers) => queue('form.save', { formKey: pkg.visit.form!.key, answers }, 'Form saved.')} /> : null}
       {working && draft ? <RecordCard pkg={pkg} draft={draft} remember={remember} onFile={setFileChosen} onObservation={(p) => queue('observation.create', p, 'Observation recorded.')} onMeasurement={(p) => queue('measurement.create', p, 'Measurement recorded.')}
         onEvidence={async (file, note) => {
-          try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); }
+          try { await store.enqueueEvidence(id, file, file.name || 'evidence', file.type || 'application/octet-stream', { kind: 'note', text: note || 'Evidence', recordedAt: new Date().toISOString() }); recorded.current += 1; setToast({ msg: 'Evidence saved; it is sent with the next sync and shows as not yet accepted until it passes scanning.', tone: 'ok' }); bump(); }
           catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
           if (online) void sync();
           return true;
