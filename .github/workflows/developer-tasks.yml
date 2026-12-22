@@ -1,0 +1,64 @@
+name: Developer tasks on Windows and macOS
+
+# B51: runs what the handbook asks of a developer (docs/handbook/04 and 12) on a hosted Windows and a hosted macOS
+# computer: install, check, start each application alone, start and stop everything, tests, one browser test. Every step
+# runs even when an earlier one failed, so one run shows everything that differs.
+#
+# By hand only (Actions → this workflow → Run workflow), for example before a release or after a change of the scripts.
+# It is not a required check and never runs for ordinary pull requests: CI on Linux decides about those.
+# Synthetic data only; nothing is deployed. Standard hosted computers.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['chore/c10.5-platforms'] # TRIAL ONLY, removed before merging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: developer-tasks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tasks:
+    name: Developer tasks (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, shell: powershell } # Windows PowerShell 5.1, as on an ordinary computer
+          - { name: macOS, os: macos-latest, shell: bash }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run: { shell: '${{ matrix.shell }}' }
+    env: { EXPO_NO_TELEMETRY: '1' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22, cache: npm }
+      - name: Prerequisites before the installation (npm run preflight)
+        run: node scripts/preflight.mjs
+      - run: npm ci
+      - name: Prerequisites after it
+        run: node scripts/preflight.mjs --after-install
+      - { name: Secrets, if: '${{ !cancelled() }}', run: npm run check:secrets }
+      - { name: Versions and release rules, if: '${{ !cancelled() }}', run: npm run check:versions }
+      - { name: Tests of the scripts, if: '${{ !cancelled() }}', run: npm run test:scripts }
+      - { name: Documents and generated references, if: '${{ !cancelled() }}', run: npm run docs:check }
+      - { name: Public data and the map library, if: '${{ !cancelled() }}', run: npx tsx scripts/check-public-data.ts }
+      - { name: Types, if: '${{ !cancelled() }}', run: npm run typecheck }
+      - { name: Tests of every workspace but Core, if: '${{ !cancelled() }}', run: node scripts/test-workspaces.mjs --exclude @tropos/core-api }
+      - name: Representative API tests (charging, isolation, Edge, API document)
+        if: ${{ !cancelled() }}
+        working-directory: services/core-api
+        run: npx vitest run test/charging.test.ts test/isolation-matrix.test.ts test/c9e1-edge.test.ts test/contract.test.ts
+      - { name: Production builds of the web applications, if: '${{ !cancelled() }}', run: npm run build }
+      - { name: Each application alone, if: '${{ !cancelled() }}', run: node scripts/dev-start-check.mjs }
+      - { name: Everything together (npm run demo:smoke), if: '${{ !cancelled() }}', run: npm run demo:smoke }
+      - { name: The working copy is unchanged, if: '${{ !cancelled() }}', run: git diff --exit-code }
+      - { name: The browser for the browser tests, if: '${{ !cancelled() }}', run: npx playwright install chromium }
+      - { name: Builds for the browser tests (npm run e2e:prepare), if: '${{ !cancelled() }}', run: npm run e2e:prepare }
+      - { name: One browser test file, if: '${{ !cancelled() }}', run: npx playwright test tests/e2e/edge.spec.ts --trace off --project chromium }
+      - { name: A browser test that starts the gateway itself, if: '${{ !cancelled() }}', run: npx playwright test tests/e2e/c9i-field-edge.spec.ts --trace off --project chromium }
