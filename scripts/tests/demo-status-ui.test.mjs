@@ -8,12 +8,13 @@ const ids = ['api', 'operations', 'energy', 'driver', 'transition'];
 const good = { version: '0.2.0', commit: 'abcdef123456', dirty: true, checkedAt: '2099-01-01T00:00:00Z', apps: ids.map((id) => ({ id, name: id, version: '1.0.0', available: true })) };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 function run(responses) {
-  const elements = Object.fromEntries(['api', 'build-info', ...ids.map((id) => `health-${id}`)].map((id) => [id, {}]));
+  const elements = Object.fromEntries(['api', 'build-info', 'checked', ...ids.map((id) => `health-${id}`)].map((id) => [id, {}]));
   let retry;
   vm.runInNewContext(source, {
-    location: { hostname: 'test.replit.dev', protocol: 'https:' },
+    location: { hostname: 'test.replit.dev', protocol: 'https:', hash: '' },
     document: { hidden: false, querySelectorAll: () => [], getElementById: (id) => elements[id] },
     AbortSignal,
+    addEventListener: () => {},
     setInterval: (fn) => { retry = fn; },
     fetch: async () => {
       const response = responses.shift();
@@ -38,22 +39,28 @@ test('a failed status check shows unknown, then retries rather than inventing he
   assert.equal(elements.api.textContent, 'STATUS UNAVAILABLE');
   for (const id of ['operations', 'energy', 'driver', 'transition']) assert.equal(elements[`health-${id}`].textContent, 'UNKNOWN');
   assert.match(elements['build-info'].textContent, /unavailable/);
+  assert.match(elements.checked.textContent, /could not be checked at .+, so their state is unknown\.$/); // no earlier answer is claimed
   await retry();
   await flush();
   assert.equal(elements.api.textContent, 'CORE API ONLINE');
+  assert.match(elements.checked.textContent, /answered at .+ say nothing about the data inside/);
+  await retry(); // the next check fails again: the state is unknown, and the last answer is dated
+  await flush();
+  assert.equal(elements['health-energy'].textContent, 'UNKNOWN');
+  assert.match(elements.checked.textContent, /unknown\. The last answer was at/);
 });
 
 test('C.9I: Field Mobile health and the Edge laboratory state are shown from the checked status, never assumed', async () => {
-  const elements = Object.fromEntries(['api', 'build-info', ...ids.map((id) => `health-${id}`), 'health-field', 'health-edge'].map((id) => [id, {}]));
+  const elements = Object.fromEntries(['api', 'build-info', 'checked', ...ids.map((id) => `health-${id}`), 'health-field', 'health-edge'].map((id) => [id, {}]));
   const responses = [
     { ...good, apps: [...good.apps, { id: 'field', name: 'Field Mobile', version: '0.1.0-alpha.1', available: true }], edge: { version: '0.1.0-alpha.1', simulator: true, uplink: 'offline' } },
     { ...good, edge: { version: '0.1.0-alpha.1', simulator: false, uplink: null } },
   ];
   let retry;
   vm.runInNewContext(source, {
-    location: { hostname: 'localhost', protocol: 'http:' },
+    location: { hostname: 'localhost', protocol: 'http:', hash: '' },
     document: { hidden: false, querySelectorAll: () => [], getElementById: (id) => elements[id] },
-    AbortSignal, setInterval: (fn) => { retry = fn; },
+    AbortSignal, addEventListener: () => {}, setInterval: (fn) => { retry = fn; },
     fetch: async () => ({ ok: true, json: async () => responses.shift() }),
   });
   await flush();

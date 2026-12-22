@@ -14,6 +14,10 @@
     el.className = `pill ${ok ? 'up' : 'down'}`;
     el.textContent = text;
   };
+  // When the answer below was obtained, and what it covers: a badge is only as good as its last check.
+  let lastChecked = null;
+  const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const checked = document.getElementById('checked');
   const refreshStatus = async () => {
     try {
       const r = await fetch('/demo/status', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
@@ -30,10 +34,13 @@
         mark(edge, !!lab?.simulator, lab?.simulator ? (lab.uplink === 'offline' ? 'LAB · UPLINK OFFLINE' : 'LAB RUNNING') : 'LAB NOT RUNNING');
         edge.title = lab ? `Edge agent ${lab.version} · simulator ${lab.simulator ? 'reachable' : 'not reachable'} · uplink ${lab.uplink ?? 'unknown'}` : '';
       }
+      lastChecked = new Date();
+      checked.textContent = `The badges say whether each application answered at ${clock(lastChecked)}. They are checked every 15 seconds and say nothing about the data inside.`;
       const api = status.apps.find((app) => app.id === 'api');
       mark(document.getElementById('api'), api?.available, api?.available ? 'CORE API ONLINE' : 'CORE API UNAVAILABLE');
       document.getElementById('build-info').textContent = `Ecosystem ${status.version} · Commit ${status.commit ?? 'unavailable'}${status.dirty ? ' (uncommitted changes)' : ''} · ${status.apps.map((app) => `${app.name} ${app.version}`).join(' · ')}`;
     } catch {
+      checked.textContent = `The applications could not be checked at ${clock(new Date())}, so their state is unknown.${lastChecked ? ` The last answer was at ${clock(lastChecked)}.` : ''}`;
       mark(document.getElementById('api'), false, 'STATUS UNAVAILABLE');
       for (const id of ['operations', 'energy', 'driver', 'transition', 'field', 'edge']) mark(document.getElementById(`health-${id}`), false, 'UNKNOWN');
       document.getElementById('build-info').textContent = 'Application status and build reference unavailable. Checks will retry automatically.';
@@ -41,3 +48,12 @@
   };
   refreshStatus();
   setInterval(() => { if (!document.hidden) refreshStatus(); }, 15000);
+  // A link to something inside a closed section opens it (also from another page or the address bar).
+  const reveal = () => {
+    const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (!target) return;
+    for (let e = target; e; e = e.parentElement) if (e.tagName === 'DETAILS') e.open = true;
+    target.scrollIntoView();
+  };
+  addEventListener('hashchange', reveal);
+  reveal();

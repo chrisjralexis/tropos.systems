@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Experience Centre: products first
+
+- **Changed:** the Experience Centre opens with the applications, then six guided journeys (one open at a time), a guide to the data labels, shorter journeys by product, and the release history last and closed. On a phone the first application is within two screens instead of three; every earlier link is kept.
+- **Added:** guided journey F for Tropos Intelligence, with the in-process test model: an answer with its evidence, missing data, budgets, usage, and switching AI off.
+- **Added:** a plain explanation of LIVE, STALE, NO DATA and UNKNOWN, and of where a figure comes from. The status badges say when they were checked; when a check fails the state is shown as unknown, with the time of the last answer.
+- **Fixed:** on a desktop screen, role links no longer extend beyond the Field and Platform cards.
+
 ### Driver permissions
 
 - **Fixed (Driver):** the compiled Android application asks for 10 permissions instead of 29. Fingerprint, install tracking and icon-badge permissions added by libraries and never used are blocked. The iOS application no longer claims to use Face ID. The native build checks both. See [docs/104](docs/104-mobile-readiness.md).

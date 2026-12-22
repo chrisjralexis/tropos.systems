@@ -15,7 +15,7 @@ test('visual: Experience Centre', async ({ page }) => {
   await page.route('**/demo/status', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), commit: '000000000000', dirty: false } }); });
   await page.goto('http://127.0.0.1:3000/start.html');
   await expect(page.locator('#build-info')).toContainText('000000000000');
-  await expect(page).toHaveScreenshot('experience-centre-390.png', { ...opts, mask: [page.locator('.pill')] });
+  await expect(page).toHaveScreenshot('experience-centre-390.png', { ...opts, mask: [page.locator('.pill'), page.locator('#checked')] });
 });
 
 test('visual: Transition sign-in', async ({ page }) => {
