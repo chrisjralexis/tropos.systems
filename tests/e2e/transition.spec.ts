@@ -16,10 +16,10 @@ test('country dashboard: published, labelled synthetic, with numerator and denom
   await as(page, 'transition.viewer@example.invalid', '#/dashboard/GD');
   // The page-wide banner specifically: once data loads, the data-basis note also mentions synthetic data (CI flake on f627591).
   await expect(page.locator('.banner[role=note]').filter({ hasText: 'Synthetic demonstration data' })).toBeVisible();
-  const share = page.locator('.tile').filter({ hasText: 'Renewable generation share' });
-  await expect(share).toContainText('8.4 %');
+  const share = page.locator('.tp-metric').filter({ hasText: 'Renewable generation share' });
+  await expect(share).toContainText('8.4%');
   await expect(share).toContainText('of 228,760');
-  await expect(page.locator('.tile').filter({ hasText: 'Renewable capacity share' })).not.toContainText('8.4 %');
+  await expect(page.locator('.tp-metric').filter({ hasText: 'Renewable capacity share' })).not.toContainText('8.4%');
   await expect(page.getByText(/Not an official statistic/).first()).toBeVisible();
   // Viewers do not get the review queue.
   await expect(page.getByRole('link', { name: 'Review queue' })).toHaveCount(0);
@@ -44,9 +44,11 @@ test('review queue for the regulator; regional view excludes a country that has 
   await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible();
   await expect(page.getByText('Electricity generation 2025, revised (synthetic, awaiting review)')).toBeVisible();
   await as(page, 'transition.regional@example.invalid', '#/regional');
-  await expect(page.getByRole('heading', { name: 'CARICOM regional comparison' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Synthetic Island B' })).toContainText('not opted in');
-  await expect(page.getByRole('row').filter({ hasText: 'Synthetic Island A' })).toContainText('%');
+  await expect(page.getByRole('heading', { name: 'Regional comparison' })).toBeVisible();
+  const countries = page.getByRole('group', { name: 'Countries to compare' });
+  await expect(countries.getByRole('button', { name: /Synthetic Island A/ })).toBeVisible();
+  await expect(countries.getByRole('button', { name: /Synthetic Island B/ })).toHaveCount(0);
+  await expect(page.getByText(/Not shown: Synthetic Island B .*has not opted in/)).toBeVisible();
 });
 
 // ── Phase 6.1 ──
@@ -67,25 +69,26 @@ test('a slow answer for an earlier period never replaces the period chosen since
   const held = new Promise<void>((r) => { release = r; });
   await page.route('**/dashboard?period=2023', async (route) => { const res = await route.fetch(); await held; await route.fulfill({ response: res }); });
   await as(page, 'transition.viewer@example.invalid', '#/dashboard/GD');
-  const share = page.locator('.tile').filter({ hasText: 'Renewable generation share' });
-  await expect(share).toContainText('8.4 %');
+  const share = page.locator('.tp-metric').filter({ hasText: 'Renewable generation share' });
+  await expect(share).toContainText('8.4%');
   await page.getByLabel('Period').selectOption('2023');      // held
-  await expect(page.getByRole('status')).toContainText('Loading');
+  await expect(page.getByRole('status')).toContainText('Loading Grenada, 2023');
   await page.getByLabel('Period').selectOption('2024');      // answered at once
-  await expect(page.getByRole('heading', { name: /National energy dashboard · 2024/ })).toBeVisible();
+  await expect(page.getByText('National energy dashboard · 2024')).toBeVisible();
   release();                                                   // the stale 2023 answer now arrives
   await page.waitForTimeout(300);
-  await expect(page.getByRole('heading', { name: /National energy dashboard · 2024/ })).toBeVisible();
+  await expect(page.getByText('National energy dashboard · 2024')).toBeVisible();
 });
 
 test('an incomplete national dataset gives unavailable indicators with the reason, never an understated share', async ({ page }) => {
   await as(page, 'transition.viewer@example.invalid', '#/dashboard/GD');
   await page.getByLabel('Period').selectOption('2023');
-  const share = page.locator('.tile').filter({ hasText: 'Renewable generation share' });
+  const share = page.locator('.tp-metric').filter({ hasText: 'Renewable generation share' });
   await expect(share).toContainText('—');
   await expect(share).toContainText('INCOMPLETE');
   await expect(share).toContainText(/GD-CARRIACOU: solar_distributed \(not declared\)/);
   await expect(share).toContainText(/GD-PM/);
+  await share.getByText('How this is calculated').click(); // C.10.3C: the method is one step away, not on every tile
   await share.getByRole('link', { name: 're_generation_share@2.0' }).click();
   await expect(page.getByRole('heading', { name: 'Indicator and methodology register' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 're_generation_share@1.0' })).toContainText('retired');
@@ -213,7 +216,7 @@ test('reports: monthly, quality, pipeline and evidence downloads; release histor
   expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
   await as(page, 'transition.regional@example.invalid', '#/regional');
   await expect(page.getByRole('note', { name: 'Comparability' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Grenada' }).first()).toContainText('GD-MAIN');
+  await expect(page.getByRole('row').filter({ hasText: 'Grenada' }).first()).toContainText('Grenada main grid');
 });
 
 // Phase 6.7 public data. Responses for /profile and /compare are SYNTHETIC (dataset version 2099, invented values) so the
@@ -312,12 +315,12 @@ test('C.4 MRV-02/03: an incomplete year shows "at least" subtotals with the miss
   await mix.getByRole('button', { name: 'Show table' }).click();
   await expect(mix.getByRole('row').filter({ hasText: 'Distributed (rooftop) solar' })).toContainText('≥ 4,300');
   await expect(mix.getByRole('row').filter({ hasText: 'Distributed (rooftop) solar' })).toContainText('GD-PM not reported');
-  await as(page, 'transition.regional@example.invalid', '#/regional');
-  await page.getByLabel('Period (YYYY or YYYY-MM)').fill('2023');
+  // The original case of MRV-03: Grenada and Island A, where neither has a usable value for 2023.
+  await as(page, 'transition.regional@example.invalid', '#/regional?c=GD,XA&p=2023');
   const note = page.getByRole('note', { name: 'Comparability' });
-  await expect(note).toContainText('Insufficient information');
-  await expect(note).toContainText('Renewable generation share: insufficient information');
-  await expect(note).not.toContainText('Comparable: every indicator');
+  await expect(note).toContainText('None of these indicators can be compared across both countries.');
+  await expect(note).toContainText('Synthetic Island A (fictional): No published data for 2023.');
+  await expect(page.getByRole('region', { name: 'Renewable share of generation', exact: true })).toContainText(/insufficient information/i);
 });
 
 test('C.5.2 onboarding: a platform administrator sees only Onboarding; Check validates without writing; Apply creates; errors are explained', async ({ page }) => {
@@ -442,14 +445,14 @@ test('reporting periods: calendar default, a publisher records the institution\'
 test('Journey H (C.9.6.3): executive dashboard → period → summary → analytics and methodology → back keeps jurisdiction and period', async ({ page }) => {
   await as(page, 'transition.viewer@example.invalid', '#/dashboard/GD');
   const headline = page.getByRole('group', { name: 'Headline indicators' });
-  await expect(headline.locator('.tile')).toHaveCount(3);
+  await expect(headline.locator('.tp-metric')).toHaveCount(4); // C.10.3C: installed capacity is a headline figure too
   await expect(page.getByText(/Renewables generated .* of electricity/)).toBeVisible();
   await expect(page.getByText(/Reporting coverage: \d+ of \d+ datasets published/)).toBeVisible();
   // Raw identifiers are secondary: present, but inside a collapsed section.
   await expect(page.getByText('Sources and identifiers used for', { exact: false })).toBeVisible();
   await expect(page.getByText(/Datasets used:/)).toBeHidden();
   const period = await page.getByLabel('Period').inputValue();
-  const card = page.locator('section.card').filter({ hasText: 'Reporting coverage' });
+  const card = page.locator('section.tp-card').filter({ hasText: 'Reporting coverage' });
   await card.getByRole('link', { name: 'Monthly analytics' }).click();
   await expect(page).toHaveURL(new RegExp(`#/analytics/GD\\?period=${period}`));
   await page.goBack();

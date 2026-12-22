@@ -59,7 +59,7 @@ describe('MRV-02: technology totals follow the same coverage rules as the nation
 
 describe('MRV-03: regional comparability is assessed per indicator, with usable data', () => {
   it('REPRODUCED: one jurisdiction with an unavailable generation share is not "comparable"', async () => {
-    const r = await h.req('GET', '/v1/transition/regional?period=2023', { as: T.regional });
+    const r = await h.req('GET', '/v1/transition/regional?period=2023&jurisdictions=GD,XA', { as: T.regional });
     expect(r.status).toBe(200);
     expect(r.json.compatibility.comparable).toBe(false);
     expect(r.json.compatibility.issues.length).toBeGreaterThan(0);

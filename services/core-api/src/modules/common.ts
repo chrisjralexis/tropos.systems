@@ -64,6 +64,13 @@ export async function body<S extends z.ZodType>(c: Context<Env>, schema: S): Pro
   return r.data;
 }
 
+/** One value from the address (path or query). A malformed value is the caller's mistake: 400, never an internal error. */
+export function arg<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
+  const r = schema.safeParse(value);
+  if (!r.success) throw new ApiError('bad_request', 'invalid value in the address', r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  return r.data;
+}
+
 export function queryParams<S extends z.ZodType>(c: Context<Env>, schema: S): z.infer<S> {
   const r = schema.safeParse(c.req.query());
   if (!r.success) throw new ApiError('bad_request', 'invalid query', r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));

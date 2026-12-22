@@ -1,6 +1,7 @@
 // C.9.6.1 (package E): shared helpers of the Transition app, moved unchanged out of TransitionApp.tsx.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { failureText, TroposApiError, type createTroposClient } from '@tropos/api-client';
+import { Badge, Button } from '@tropos/ui-web';
 import { COVERAGE_TEXT, createLatest, type CoverageLevel } from './state';
 
 export const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -25,28 +26,23 @@ export function useLoad<T>(fn: (() => Promise<T>) | null, deps: unknown[]) {
 
 /** Phase 6.6: one rendering of "loading" and "could not load" for every panel. A failure is an alert with Try again;
  *  it never reads as a loading message, and never as an empty result. */
-// C.4 MRV-03: the regional statement mirrors the per-indicator assessment from Core; it never says "comparable" on
-// its own authority. "Insufficient information" (too few usable values) is not the same as "incomparable".
-export const COMPARABILITY_TEXT: Record<string, string> = {
-  comparable: 'Comparable: every indicator has at least two countries with usable data on the same basis.',
-  comparable_with_caveats: 'Comparable with caveats (listed per indicator):',
-  incomparable: 'Not comparable for at least one indicator (reasons per indicator):',
-  insufficient_information: 'Insufficient information to compare for at least one indicator:',
-};
 export const ASSESSMENT_LABEL: Record<string, string> = { comparable: 'comparable', comparable_with_caveats: 'comparable with caveats', incomparable: 'not comparable', insufficient_information: 'insufficient information' };
-export const INDICATOR_LABEL: Record<string, string> = { re_generation_share: 'Renewable generation share', re_supply_share: 'Renewable supply share', re_capacity_share: 'Renewable capacity share', fossil_generation_share: 'Fossil generation share', ev_stock: 'EV stock' };
 
 export function Pending({ s, what }: { s: { error?: string; reload?: () => void }; what: string }) {
   return s.error
-    ? <p className="banner" role="alert">Could not load {what}. {s.error}{s.reload ? <> <button onClick={s.reload}>Try again</button></> : null}</p>
+    ? <p className="banner" role="alert">Could not load {what}. {s.error}{s.reload ? <> <Button size="sm" onClick={s.reload}>Try again</Button></> : null}</p>
     : <p className="sub" role="status">Loading {what}…</p>;
 }
 
 export type Client = ReturnType<typeof createTroposClient>;
-export const Status = ({ s }: { s: string | null }) => <span className={`pill ${s === 'simulated' || s === 'projected' ? 'warn' : s === 'verified' || s === 'measured' ? 'ok' : ''}`}>{(s ?? 'unavailable').toUpperCase()}</span>;
-export const Coverage = ({ c }: { c?: CoverageLevel }) => (c ? <span className={`pill ${c === 'complete' ? 'ok' : 'warn'}`} title={COVERAGE_TEXT[c]}>{c === 'complete' ? 'COMPLETE' : c === 'partial' ? 'PARTIAL' : 'INCOMPLETE'}</span> : null);
+export const Status = ({ s }: { s: string | null }) => <Badge tone={s === 'simulated' || s === 'projected' ? 'warn' : s === 'verified' || s === 'measured' ? 'ok' : 'neutral'}>{(s ?? 'unavailable').toUpperCase()}</Badge>;
+export const Coverage = ({ c }: { c?: CoverageLevel }) => (c ? <Badge tone={c === 'complete' ? 'ok' : 'warn'} title={COVERAGE_TEXT[c]}>{c === 'complete' ? 'COMPLETE' : c === 'partial' ? 'PARTIAL' : 'INCOMPLETE'}</Badge> : null);
 export const MethodLink = ({ m }: { m: string }) => <a className="mono" href={`#/methodology?m=${encodeURIComponent(m)}`} title="Open the definition in the methodology register">{m}</a>;
-export const Basis = ({ b }: { b?: { official: boolean; reasons: string[]; excludedSyntheticDatasets?: number; publication?: { publishedThroughTropos: boolean; approvedByInstitution: string | null; officialStatistics: boolean } } }) => (b ? (
-  <div className="sub" role="note">
-    {b.publication ? <div><b>Published through Tropos:</b> {b.publication.publishedThroughTropos ? 'yes' : 'no'} · <b>Approved by the institution:</b> {b.publication.approvedByInstitution ?? 'no'} · <b>Official national statistic:</b> {b.publication.officialStatistics ? 'yes' : 'no'}</div> : null}
-    {b.official ? 'Official release.' : <>Not an official statistic: {b.reasons.join(' ')}</>}{b.excludedSyntheticDatasets ? ` ${b.excludedSyntheticDatasets} synthetic dataset(s) excluded.` : ''}</div>) : null);
+/** What the figures are based on. The one thing nobody may miss stays visible; the full statement opens below it. */
+export const Basis = ({ b }: { b?: { official: boolean; synthetic?: boolean; reasons: string[]; excludedSyntheticDatasets?: number; publication?: { publishedThroughTropos: boolean; approvedByInstitution: string | null; officialStatistics: boolean } } }) => (b ? (
+  <div className="sub tt-basis" role="note">
+    <b>{b.official ? 'Official release.' : 'Not an official statistic.'}</b>{b.synthetic ? ' Synthetic demonstration data: not supplied by any government, utility or regulator.' : ''}{b.excludedSyntheticDatasets ? ` ${b.excludedSyntheticDatasets} synthetic dataset(s) excluded.` : ''}
+    {b.publication || b.reasons.length ? <details><summary>What this is based on</summary>
+      {b.publication ? <div><b>Published through Tropos:</b> {b.publication.publishedThroughTropos ? 'yes' : 'no'} · <b>Approved by the institution:</b> {b.publication.approvedByInstitution ?? 'no'} · <b>Official national statistic:</b> {b.publication.officialStatistics ? 'yes' : 'no'}</div> : null}
+      {b.official ? null : <ul className="tt-notes">{b.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}</details> : null}
+  </div>) : null);

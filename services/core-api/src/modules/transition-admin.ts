@@ -28,7 +28,7 @@ import { territoryByIso2 } from '@tropos/shared';
 import { deliveryOf, queueMessage } from '../services/messages';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
-import { audit, body, iso, newId, num, requireAuth, type Deps, type Env } from './common';
+import { arg, audit, body, iso, newId, num, requireAuth, type Deps, type Env } from './common';
 
 type Row = Record<string, unknown>;
 const CODE = z.string().regex(/^[A-Z]{2}$/);
@@ -88,7 +88,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/transition/admin/jurisdictions/:code', async (c) => {
     requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const r = await deps.db.sys(async (q) => {
       const j = await jurisdictionOf(q, code);
       if (!j) throw notFound('jurisdiction');
@@ -142,7 +142,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
     demonstration: z.boolean().optional(), dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/update', async (c) => {
     requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, JurUpd);
     const out = await write(req.dryRun, async (q) => {
       const cur = await jurisdictionOf(q, code);
@@ -159,7 +159,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
   const AgencyIn = z.object({ id: z.string().regex(/^tag_[a-z0-9_]{2,60}$/), name: z.string().trim().min(2).max(160), kind: z.enum(AGENCY_KINDS), dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/agencies', async (c) => {
     requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, AgencyIn);
     if (req.kind === 'regional') throw new ApiError('unprocessable', 'a regional institution belongs to no jurisdiction; use the regional agency route');
     const out = await write(req.dryRun, async (q) => {
@@ -182,7 +182,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
     boundaryNote: z.string().trim().min(10).max(500), dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/systems', async (c) => {
     requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, SystemIn);
     if (!req.id.startsWith(`${code}-`)) throw new ApiError('unprocessable', `a ${code} system id starts with "${code}-"`);
     const out = await write(req.dryRun, async (q) => {
@@ -272,7 +272,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
   const MemberIn = z.object({ email: z.string().email().max(200), agencyId: z.string().max(80), role: ROLE, dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/members', async (c) => {
     const p = requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, MemberIn);
     const out = await write(req.dryRun, async (q) => {
       const j = await jurisdictionOf(q, code);
@@ -306,7 +306,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
   const InviteIn = z.object({ email: z.email().max(254), agencyId: z.string().max(64), role: ROLE, dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/invitations', async (c) => {
     const p = requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, InviteIn);
     const email = req.email.trim().toLowerCase();
     if (email === p.email.toLowerCase()) throw new ApiError('forbidden', 'you cannot invite yourself');
@@ -350,7 +350,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/transition/admin/jurisdictions/:code/invitations', async (c) => {
     requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT i.id, i.email, i.role, i.agency_id, i.expires_at, i.accepted_at, i.revoked_at, i.superseded_at, i.superseded_by, i.created_at, a.name agency_name
       FROM transition_invitations i JOIN transition_agencies a ON a.id=i.agency_id WHERE i.jurisdiction=$1 ORDER BY i.created_at DESC LIMIT 200`, [code]))).rows;
     const now = deps.now().getTime();
@@ -447,7 +447,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
   const RevokeIn = z.object({ userId: z.string().max(80), role: ROLE, dryRun: z.boolean().default(false) });
   app.post('/v1/transition/admin/jurisdictions/:code/members/revoke', async (c) => {
     const p = requirePlatformAdmin(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     const req = await body(c, RevokeIn);
     if (req.userId === p.userId) throw new ApiError('forbidden', 'you cannot change your own Transition roles');
     const out = await write(req.dryRun, async (q) => {

@@ -133,6 +133,7 @@
       <p>Energy transition and climate intelligence: national dashboard, project register, NDC tracker, data submissions with review and approval, and regional comparison. Submitted datasets are synthetic; the Public data section shows real published statistics.</p>
       <a class="btn" data-app="transition" data-as="transition.viewer@example.invalid" href="#">Open Tropos Transition</a>
       <ul class="roles">
+        <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/regional" href="#">Compare four countries <small>Grenada, Barbados, Saint Lucia, Jamaica · viewer</small></a></li>
         <li><a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" href="#">Ministry energy director <small>Grenada · publisher</small></a></li>
         <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" href="#">Regulator analyst <small>Grenada · reviewer</small></a></li>
         <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" href="#">Utility data officer <small>Grenada · contributor</small></a></li>
@@ -228,8 +229,9 @@
       <li><a data-app="transition" data-as="transition.viewer@example.invalid" data-tr-as="transition.viewer@example.invalid" data-hash="#/public/GD" href="#">Public statistics</a>: real published World Bank figures, each with source, licence and year (when an approved snapshot is loaded).</li>
       <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" href="#">Utility data officer</a>: submit a dataset.</li>
       <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" href="#">Regulator analyst</a>: review; <a data-app="transition" data-as="transition.publisher@example.invalid" data-tr-as="transition.publisher@example.invalid" href="#">ministry director</a>: approve and publish; indicators show their verification state.</li>
-      <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" href="#">Regional analyst</a>: comparison across territories, with disclosure controls.</li>
-    </ol><p class="not">Institutional records are fictional demonstration data; only the Public data section shows official statistics.</p></details>
+      <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/dashboard/GD" href="#">Programme officer</a>: Grenada's dashboard, then Barbados, Saint Lucia or Jamaica with <i>Country</i> at the top.</li>
+      <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/regional" href="#">Compare the four countries</a>: Jamaica's CO₂ and Saint Lucia's vehicles are “—” with the reason, never zero.</li>
+    </ol><p class="not">Institutional records are fictional demonstration data. No government has adopted Tropos, endorsed it or supplied data; only the Public data section shows official statistics.</p></details>
     <details class="flow" id="journey-f"><summary><b>F · Governed assistance (Intelligence)</b><small>Intelligence, Energy, Operations</small></summary><ol>
       <li><a data-app="energy" data-as="energy.manager@example.invalid" data-hash="#/site/esite_harbour_cold/performance" href="#">Energy manager → Harbour Foods → Performance</a> → <i>Energy Copilot</i>: choose a suggested question. Every statement names the indicator it is based on.</li>
       <li>Read the evidence table under the answer: exactly what the Copilot was given. An indicator without data shows “—” and is listed as a limitation; it is never filled in.</li>
@@ -264,9 +266,17 @@
 
   <h2 class="part" id="more-journeys">More journeys</h2>
   <p class="lede">Shorter walkthroughs by product and by role.</p>
-  <details class="group"><summary>Energy transition <small>3 journeys</small></summary>
-  <p class="lede">Tropos Transition for governments, utilities, regulators and regional institutions. <strong>All data is synthetic</strong>: Grenada figures are invented, and Islands A and B are fictional. Nothing implies official or government-supplied data.</p>
+  <details class="group"><summary>Energy transition <small>4 journeys</small></summary>
+  <p class="lede">Tropos Transition for governments, utilities, regulators and regional institutions. <strong>All data is synthetic</strong>: the figures of Grenada, Barbados, Saint Lucia and Jamaica are invented, and Islands A and B are fictional. No institution of any of these countries has adopted or endorsed Tropos, or supplied data.</p>
   <section class="flows">
+    <div class="flow"><b>Compare two to four countries</b><ol>
+      <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/dashboard/BB" href="#">Barbados's dashboard</a>: renewable share, capacity, efficiency, CO₂ and progress towards its own declared targets; the end-of-2025 capacity is an example of verified data</li>
+      <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/regional?c=GD,BB,LC,JM&amp;p=2025" href="#">All four, 2025</a>: one fixed colour for each country, one fixed order, no ranking; the differences are in percentage points or in the indicator's unit</li>
+      <li>Under <i>Countries</i>, take one away, or change <i>Period</i>: each period says how many of the chosen countries published data for it. The address keeps the choice, so it can be sent to a colleague</li>
+      <li>Choose <i>Table</i>: every value with its input quality, whether it can be compared, and the method</li>
+      <li><a data-app="transition" data-as="transition.fourcountries@example.invalid" data-tr-as="transition.fourcountries@example.invalid" data-hash="#/regional?c=BB,JM&amp;p=2023" href="#">Barbados and Jamaica, 2023</a>: Jamaica published nothing for that year, so nothing is compared</li>
+      <li><a data-app="transition" data-as="transition.regional@example.invalid" data-tr-as="transition.regional@example.invalid" data-hash="#/regional" href="#">Regional analyst</a>: the same comparison, without access to any country's own dashboard</li></ol>
+      <p class="not">Targets and projects are not placed side by side: countries share generation, capacity and vehicle data only. There are no figures per person or per unit of GDP.</p></div>
     <div class="flow"><b>Government data submission to approved report</b><ol>
       <li><a data-app="transition" data-as="transition.contributor@example.invalid" data-tr-as="transition.contributor@example.invalid" data-hash="#/submissions/GD" href="#">Utility data officer</a> → Data submissions: submit a generation CSV; it is validated before anything is stored (try an empty value marked "reported")</li>
       <li><a data-app="transition" data-as="transition.reviewer@example.invalid" data-tr-as="transition.reviewer@example.invalid" data-hash="#/review/GD" href="#">Regulator analyst</a> → Review queue: mark it reviewed (or return it with a note)</li>

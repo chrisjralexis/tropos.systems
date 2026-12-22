@@ -17,7 +17,9 @@
     "@fontsource/archivo": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@tropos/api-client": "*",
+    "@tropos/design-tokens": "*",
     "@tropos/shared": "*",
+    "@tropos/ui-web": "*",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },

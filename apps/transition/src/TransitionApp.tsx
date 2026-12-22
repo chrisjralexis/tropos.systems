@@ -1,16 +1,19 @@
 // Tropos Transition — Energy Transition & Climate Intelligence (Phase 6 WS8 MVP).
 // Every figure comes from /v1/transition and is computed from PUBLISHED data with its numerator, denominator,
 // method and input status. Unavailable values show "—" with the reason. Synthetic data is labelled on every page.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, type KeyValueStore } from '@tropos/api-client';
 import { experienceCentreUrl } from '@tropos/shared';
 import { AcceptInvitation, Onboarding } from './onboarding';
 import { Contributions } from './contributions';
-import { authUnreachable, resolveAuth, type AuthState } from './state';
+import { Button, Select } from '@tropos/ui-web';
+import { authUnreachable, HOME_COUNTRY, resolveAuth, type AuthState } from './state';
 import { API, errText, n, useLoad } from './ui';
 import { Analytics, Dashboard } from './dashboard';
 import { Approvals, Methodology, Ndc, Quality, Register, ReportingPeriods, Reports, Review, Submissions } from './governance';
-import { PublicData, Regional } from './public';
+import { PublicData } from './public';
+import { Regional } from './regional';
+import { Country } from './identity';
 
 
 const kv: KeyValueStore = {
@@ -35,13 +38,19 @@ const store = {
 /** Development deep link only (not listed on the sign-in page): the synthetic platform administrator, for onboarding (C.5.2). */
 const ADMIN_ACCOUNTS = ['admin@example.invalid'];
 export const ACCOUNTS = [
-  { email: 'transition.publisher@example.invalid', label: 'Ministry energy director (synthetic)', note: 'Grenada · publisher' },
-  { email: 'transition.reviewer@example.invalid', label: 'Regulator analyst (synthetic)', note: 'Grenada · reviewer' },
-  { email: 'transition.contributor@example.invalid', label: 'Utility data officer (synthetic)', note: 'Grenada · contributor' },
-  { email: 'transition.viewer@example.invalid', label: 'Statistics officer (synthetic)', note: 'Grenada · viewer' },
-  { email: 'transition.islanda@example.invalid', label: 'Island A energy officer (fictional)', note: 'Synthetic Island A · all roles' },
-  { email: 'transition.regional@example.invalid', label: 'Regional analyst (synthetic)', note: 'CARICOM comparison only' },
+  { email: 'transition.fourcountries@example.invalid', label: 'Programme officer, four countries (synthetic)', note: 'Grenada, Barbados, Saint Lucia and Jamaica · viewer · dashboards and comparison', group: 'compare' },
+  { email: 'transition.regional@example.invalid', label: 'Regional analyst (synthetic)', note: 'Regional comparison only', group: 'compare' },
+  { email: 'transition.publisher@example.invalid', label: 'Ministry energy director (synthetic)', note: 'publisher', group: 'GD' },
+  { email: 'transition.reviewer@example.invalid', label: 'Regulator analyst (synthetic)', note: 'reviewer', group: 'GD' },
+  { email: 'transition.contributor@example.invalid', label: 'Utility data officer (synthetic)', note: 'contributor', group: 'GD' },
+  { email: 'transition.viewer@example.invalid', label: 'Statistics officer (synthetic)', note: 'viewer', group: 'GD' },
+  ...([['BB', 'Barbados', 'barbados'], ['LC', 'Saint Lucia', 'saintlucia'], ['JM', 'Jamaica', 'jamaica']] as const).flatMap(([group, name, slug]) => [
+    { email: `transition.${slug}@example.invalid`, label: `${name} energy director (synthetic)`, note: 'publisher', group },
+    { email: `transition.${slug}-reviewer@example.invalid`, label: `${name} regulator analyst (synthetic)`, note: 'reviewer', group },
+    { email: `transition.${slug}-data@example.invalid`, label: `${name} data officer (synthetic)`, note: 'contributor', group }]),
+  { email: 'transition.islanda@example.invalid', label: 'Island A energy officer (fictional)', note: 'all roles', group: 'XA' },
 ];
+const ACCOUNT_GROUPS: [string, string][] = [['GD', 'Grenada'], ['BB', 'Barbados'], ['LC', 'Saint Lucia'], ['JM', 'Jamaica'], ['XA', 'Synthetic Island A']];
 
 type Section = 'dashboard' | 'public' | 'analytics' | 'quality' | 'register' | 'ndc' | 'submissions' | 'review' | 'contributions' | 'methodology' | 'reports' | 'regional' | 'onboarding';
 const SECTIONS: [Section, string][] = [['dashboard', 'Country dashboard'], ['public', 'Public data'], ['analytics', 'Monthly analytics'], ['quality', 'Data quality'], ['register', 'Project register'], ['ndc', 'NDC tracker'], ['submissions', 'Data submissions'], ['review', 'Review queue'], ['contributions', 'Commercial contributions'],
@@ -62,6 +71,9 @@ export function TransitionApp() {
   const [route, setRoute] = useState(parse());
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'warn' } | null>(null);
   const [welcome, setWelcome] = useState<string | null>(null);
+  // On a phone the sections are one row that scrolls: keep the open section in view. The page itself never moves.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => { const nav = navRef.current, on = nav?.querySelector<HTMLElement>('[aria-current="page"]'); if (nav && on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2; });
   useEffect(() => { const f = () => setRoute(parse()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => {
     (async () => {
@@ -124,7 +136,7 @@ export function TransitionApp() {
   if (me.error) return <main className="tt-main"><div className="card"><h2>No Tropos Transition access</h2><p className="sub">{me.error}</p><button onClick={signOut}>Sign out</button></div></main>;
   if (!me.data) return <main className="tt-main"><p className="sub" role="status">Loading…</p></main>;
   const js = me.data.jurisdictions;
-  const code = route.code && js.some((j) => j.code === route.code) ? route.code : js[0]?.code ?? null;
+  const code = route.code && js.some((j) => j.code === route.code) ? route.code : (js.find((j) => j.code === HOME_COUNTRY) ?? js[0])?.code ?? null;
   const j = js.find((x) => x.code === code) ?? null;
   const roles = new Set(j?.roles ?? []);
   // C.5.2: onboarding only for platform administrators; the regional view for people with Transition access (a
@@ -143,25 +155,25 @@ export function TransitionApp() {
         <div className="row">
           {js.length ? (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Country
-              <select value={code ?? ''} onChange={(e) => go(section, e.target.value)}>{js.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</select>
+              <Select value={code ?? ''} onChange={(e) => go(section, e.target.value)}>{js.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}</Select>
             </label>
           ) : null}
-          <span className="sub">{j ? `${j.agency} · ${j.roles.join(', ')}` : me.data.regional ? 'Regional analyst' : me.data.platformAdmin ? 'Platform administrator · onboarding only' : ''}</span>
-          <button onClick={signOut}>Sign out</button>
+          <span className="sub tt-who">{j ? `${j.agency} · ${j.roles.join(', ')}` : me.data.regional ? 'Regional analyst' : me.data.platformAdmin ? 'Platform administrator · onboarding only' : ''}</span>
+          <Button onClick={signOut}>Sign out</Button>
         </div>
       </header>
-      <nav className="tt-nav" aria-label="Sections">
+      <nav className="tt-nav" aria-label="Sections" ref={navRef}>
         {visible.map(([k, label]) => <a key={k} href={`#/${k}${code ? `/${code}` : ''}`} aria-current={k === section ? 'page' : undefined}>{label}</a>)}
       </nav>
       <main className="tt-main">
         {/* Phase 6.7: the Public data section shows real published statistics, so the synthetic warning names what it
             covers (the submitted datasets) instead of contradicting the figures on that page. */}
         {me.data.synthetic ? (section === 'public'
-          ? <div className="banner" role="note"><b>Real public statistics on this page.</b> The rest of Tropos Transition uses synthetic demonstration datasets (Grenada submissions invented; Islands A and B fictional). Nothing on this page was submitted through Tropos.</div>
-          : <div className="banner" role="note"><b>Synthetic demonstration data.</b> The submitted datasets here were not supplied by a government, utility or regulator. Grenada figures are invented; Islands A and B are fictional. Real published statistics are under Public data.</div>) : null}
+          ? <div className="banner" role="note"><b>Real public statistics on this page.</b> The rest of Tropos Transition uses synthetic demonstration datasets (every submission is invented; Islands A and B are fictional). Nothing on this page was submitted through Tropos.</div>
+          : <div className="banner" role="note"><b>Synthetic demonstration data.</b> The submitted datasets here were not supplied by a government, utility or regulator. Figures of Grenada, Barbados, Saint Lucia and Jamaica are invented, and no institution there has adopted or endorsed Tropos. Islands A and B are fictional. Real published statistics are under Public data.</div>) : null}
         {welcome ? <div role="status" className="banner" style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)' }}>{welcome} <button type="button" onClick={() => setWelcome(null)}>Dismiss</button></div> : null}
         {toast ? <div role="status" className={`banner`} style={toast.tone === 'ok' ? { background: 'var(--ok-bg)', color: 'var(--ok-fg)' } : undefined}>{toast.msg}</div> : null}
-        {section === 'dashboard' && code ? <Dashboard client={client} code={code} /> : null}
+        {section === 'dashboard' && code ? <Dashboard client={client} code={code} name={j?.name ?? code} /> : null}
         {section === 'public' && code ? <PublicData client={client} code={code} bearer={bearer} /> : null}
         {section === 'analytics' && code ? <Analytics client={client} code={code} /> : null}
         {section === 'quality' && code ? <Quality client={client} code={code} /> : null}
@@ -191,9 +203,15 @@ function SignIn({ auth, onSignIn, onRetry }: { auth: AuthState; onSignIn: (email
           : auth.mode === 'oidc' ? <button className="primary" onClick={() => onSignIn('')}>Sign in</button> : (
           <>
             <h2 style={{ marginTop: 12 }}>Demonstration accounts (synthetic)</h2>
-            <div style={{ display: 'grid', gap: 8 }}>{ACCOUNTS.map((a) => (
-              <button key={a.email} onClick={() => onSignIn(a.email)} style={{ textAlign: 'left', padding: '10px 12px', minHeight: 52 }}><b>{a.label}</b><br /><span className="sub">{a.note}</span></button>
-            ))}</div>
+            <p className="sub">Every person and every figure is invented. No government, utility or regulator has adopted Tropos or supplied data.</p>
+            <div className="tt-accounts">
+              <div className="tt-accounts__main">{ACCOUNTS.filter((a) => a.group === 'compare').map((a) => (
+                <button key={a.email} className="tt-account" onClick={() => onSignIn(a.email)}><b>{a.label}</b><span className="sub">{a.note}</span></button>))}</div>
+              {ACCOUNT_GROUPS.map(([g, name]) => (
+                <div key={g} className="tt-accounts__row" role="group" aria-label={name}><Country code={g} name={name} />
+                  <div>{ACCOUNTS.filter((a) => a.group === g).map((a) => <Button key={a.email} size="sm" aria-label={`${a.note}: ${a.label}`} onClick={() => onSignIn(a.email)}>{a.note.charAt(0).toUpperCase() + a.note.slice(1)}</Button>)}</div></div>))}
+            </div>
+            <p className="tt-foot">A contributor submits data, a reviewer checks it, a publisher approves and publishes it. A viewer reads what is published.</p>
           </>
         )}
       </div>

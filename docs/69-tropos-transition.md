@@ -33,7 +33,7 @@ It reuses Tropos Core: identity and MFA, audit, RLS, deployment and design token
 | D · Energy MRV and emissions | Partial | Methodology register (versioned, draft status); power-sector CO₂ from diesel (default factor, status *verify*). No economy-wide inventory and no carbon-credit registry (out of scope) |
 | E · Data submissions | Yes (CSV) | Utility, regulator, ministry, statistics office and approved developers, per agency. Validated **before** storage, with line-level reasons. Missing values must be marked unavailable (never zero). A correction is a new version. API integrations: future |
 | F · Review and verification | Yes | Submitted → Validated (automatic) → Reviewed → Approved → Published → Superseded, or Returned with a note. Distinct roles; nobody decides on their own submission. Approved and published data is immutable (database trigger). Each release records its source, methodology version, approvals and period |
-| G · CARICOM regional intelligence | Yes (architecture and comparison) | Only **published** data of countries that **opted in** (a country-owned decision by its publisher), with harmonised methodology versions. Countries not shared are listed as excluded, with the reason |
+| G · CARICOM regional intelligence | Yes (architecture and comparison) | Only **published** data of countries that **opted in** (a country-owned decision by its publisher), with harmonised methodology versions. Countries not shared are listed as excluded, with the reason. Two to four countries side by side, with differences, comparability per indicator and completeness (C.10.3C). No ranking and no regional average |
 | H · Reports and exports | Yes (report card JSON and CSV) | Indicators, datasets and approval records (evidence package), methodology register, data basis, disclaimer. Formula-safe CSV |
 
 **Data standards:**
@@ -49,7 +49,7 @@ It reuses Tropos Core: identity and MFA, audit, RLS, deployment and design token
 - A missing system or value makes the national figure **unavailable**. It is never partial or zero-filled.
 
 **Synthetic data:**
-- The MVP uses synthetic data, labelled on every page: Grenada figures are invented, and Islands A and B (codes XA and XB) are fictional.
+- The MVP uses synthetic data, labelled on every page: the figures of Grenada, Barbados, Saint Lucia and Jamaica are invented, and Islands A and B (codes XA and XB) are fictional. Naming a country does not mean that it has adopted or endorsed Tropos, or supplied data.
 - With `REPORTS_INCLUDE_SYNTHETIC=off` (the default outside demo), synthetic datasets are excluded and **cannot be submitted or published**.
 - The capability `transition_mrv` is **off** in staging and every production profile. It must be enabled explicitly (`CAP_TRANSITION_MRV=live`) after its own approval.
 

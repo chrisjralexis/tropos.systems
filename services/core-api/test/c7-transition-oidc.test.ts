@@ -35,15 +35,15 @@ beforeAll(async () => {
   expect(s.status, JSON.stringify(s.json)).toBe(201);
   adminSession = s.json.accessToken;
   // A real (non-demonstration) test jurisdiction so separation of duties applies.
-  expect((await call('POST', '/v1/transition/admin/jurisdictions', { code: 'LC', name: 'Saint Lucia (C.7 test configuration)', demonstration: false }, adminSession)).status).toBe(201);
-  for (const [id, kind] of [['tag_lc_stats', 'statistics'], ['tag_lc_energy', 'ministry']])
-    expect((await call('POST', '/v1/transition/admin/jurisdictions/LC/agencies', { id, name: `LC ${kind} (test)`, kind }, adminSession)).status).toBe(201);
+  expect((await call('POST', '/v1/transition/admin/jurisdictions', { code: 'VC', name: 'Saint Vincent and the Grenadines (C.7 test configuration)', demonstration: false }, adminSession)).status).toBe(201);
+  for (const [id, kind] of [['tag_vc_stats', 'statistics'], ['tag_vc_energy', 'ministry']])
+    expect((await call('POST', '/v1/transition/admin/jurisdictions/VC/agencies', { id, name: `VC ${kind} (test)`, kind }, adminSession)).status).toBe(201);
 });
 afterAll(async () => { await h.close(); server.close(); });
 
 describe('C7-02 / C7-03: a brand-new person accepts with the identity provider and gets a session', () => {
   it('reproduced: before acceptance a new identity has no session; a Tropos session token is not an identity token (401, not 500)', async () => {
-    const r = await invite('LC', { email: 'lc.new.officer@example.invalid', agencyId: 'tag_lc_stats', role: 'contributor' });
+    const r = await invite('VC', { email: 'lc.new.officer@example.invalid', agencyId: 'tag_vc_stats', role: 'contributor' });
     expect(r.status).toBe(201);
     const idt = await idp('idp|lc-new', { email: 'lc.new.officer@example.invalid' });
     expect((await session(idt)).status).toBe(401); // "accept your invitation first"
@@ -62,14 +62,14 @@ describe('C7-02 / C7-03: a brand-new person accepts with the identity provider a
     const idt = await idp('idp|lc-new', { email: 'lc.new.officer@example.invalid' });
     const a = await accept(r.json.token, idt, 'SYNTHETIC Saint Lucia statistician');
     expect(a.status, JSON.stringify(a.json)).toBe(201);
-    expect(a.json).toMatchObject({ jurisdiction: 'LC', role: 'contributor' });
+    expect(a.json).toMatchObject({ jurisdiction: 'VC', role: 'contributor' });
     expect(a.json).not.toHaveProperty('token'); // no session is minted by acceptance (no fixation route)
     const s = await session(idt);
     expect(s.status).toBe(201);
     const me = await call('GET', '/v1/me', undefined, s.json.accessToken);
     expect(me.json.memberships).toEqual([]); // no commercial organisation
     const tr = await call('GET', '/v1/transition/me', undefined, s.json.accessToken);
-    expect(tr.json.jurisdictions).toEqual([expect.objectContaining({ code: 'LC', roles: ['contributor'] })]);
+    expect(tr.json.jurisdictions).toEqual([expect.objectContaining({ code: 'VC', roles: ['contributor'] })]);
     expect((await sys(`SELECT auth_subject FROM users WHERE email='lc.new.officer@example.invalid'`))[0].auth_subject).toBe('idp|lc-new');
     // Cross-jurisdiction isolation: nothing in GD.
     expect((await call('GET', '/v1/transition/jurisdictions/GD/submissions', undefined, s.json.accessToken)).status).toBe(404);
@@ -79,7 +79,7 @@ describe('C7-02 / C7-03: a brand-new person accepts with the identity provider a
 
   it('existing Tropos user (linked identity) gains the role; no new account; commercial memberships unchanged', async () => {
     const before = (await sys(`SELECT count(*)::int n FROM memberships WHERE user_id='usr_driver'`))[0].n;
-    const r = await invite('LC', { email: U.driver, agencyId: 'tag_lc_energy', role: 'viewer' });
+    const r = await invite('VC', { email: U.driver, agencyId: 'tag_vc_energy', role: 'viewer' });
     expect(r.status).toBe(201);
     const a = await accept(r.json.token, await idp('idp|usr_driver', { email: U.driver }));
     expect(a.status, JSON.stringify(a.json)).toBe(201);
@@ -89,8 +89,8 @@ describe('C7-02 / C7-03: a brand-new person accepts with the identity provider a
 });
 
 describe('C.7.2 identity and invitation security matrix', () => {
-  const fresh = async (email: string, role = 'viewer', agencyId = 'tag_lc_stats') => {
-    const r = await invite('LC', { email, agencyId, role });
+  const fresh = async (email: string, role = 'viewer', agencyId = 'tag_vc_stats') => {
+    const r = await invite('VC', { email, agencyId, role });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     return r.json.token as string;
   };
@@ -124,13 +124,13 @@ describe('C.7.2 identity and invitation security matrix', () => {
 
   it('C7-04 reproduced and fixed: an expired invitation no longer blocks a new one; history is kept', async () => {
     // lc.m3 expired above without being accepted or revoked. C.6: the pending unique index refused a new invitation.
-    const r = await invite('LC', { email: 'lc.m3@example.invalid', agencyId: 'tag_lc_stats', role: 'viewer' });
+    const r = await invite('VC', { email: 'lc.m3@example.invalid', agencyId: 'tag_vc_stats', role: 'viewer' });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
     const rows = await sys(`SELECT id, superseded_at, superseded_by FROM transition_invitations WHERE email='lc.m3@example.invalid' ORDER BY created_at`);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ superseded_by: rows[1].id });
     expect(rows[0].superseded_at).not.toBeNull();
-    const list = (await call('GET', '/v1/transition/admin/jurisdictions/LC/invitations', undefined, await admin())).json.data;
+    const list = (await call('GET', '/v1/transition/admin/jurisdictions/VC/invitations', undefined, await admin())).json.data;
     expect(list.filter((x: any) => x.email === 'lc.m3@example.invalid').map((x: any) => x.state).sort()).toEqual(['pending', 'superseded']);
     expect((await accept(r.json.token, await idp('idp|m3', { email: 'lc.m3@example.invalid' }))).status).toBe(201);
   });
@@ -152,7 +152,7 @@ describe('C.7.2 identity and invitation security matrix', () => {
 
   it('duplicate pending invitations are refused', async () => {
     await fresh('lc.m5@example.invalid');
-    expect((await invite('LC', { email: 'lc.m5@example.invalid', agencyId: 'tag_lc_stats', role: 'viewer' })).status).toBe(409);
+    expect((await invite('VC', { email: 'lc.m5@example.invalid', agencyId: 'tag_vc_stats', role: 'viewer' })).status).toBe(409);
   });
 
   it('separation of duties: a contributor cannot be invited as, or accept, a reviewer role in a real jurisdiction', async () => {
@@ -161,11 +161,11 @@ describe('C.7.2 identity and invitation security matrix', () => {
     const idt = await idp('idp|m6', { email: 'lc.m6@example.invalid' });
     expect((await accept(tc, idt)).status).toBe(201);
     expect((await accept(tr, idt)).status).toBe(409);
-    expect((await invite('LC', { email: 'lc.m6@example.invalid', agencyId: 'tag_lc_stats', role: 'publisher' })).status).toBe(409);
+    expect((await invite('VC', { email: 'lc.m6@example.invalid', agencyId: 'tag_vc_stats', role: 'publisher' })).status).toBe(409);
   });
 
   it('platform administrators cannot be invited or accept; deactivated accounts cannot accept', async () => {
-    expect((await invite('LC', { email: U.admin2, agencyId: 'tag_lc_stats', role: 'viewer' })).status).toBe(403);
+    expect((await invite('VC', { email: U.admin2, agencyId: 'tag_vc_stats', role: 'viewer' })).status).toBe(403);
     const t = await fresh('lc.m7@example.invalid');
     const idt = await idp('idp|m7', { email: 'lc.m7@example.invalid' });
     await sys(`INSERT INTO users (id,email,display_name,auth_subject,disabled_at) VALUES ('usr_lc_m7','lc.m7@example.invalid','SYNTHETIC disabled','idp|m7',now())`);
@@ -197,7 +197,7 @@ describe('C.7.2 identity and invitation security matrix', () => {
     expect(JSON.stringify(await sys(`SELECT detail FROM audit_events WHERE action LIKE 'transition.%invitation%'`))).not.toContain(t);
     h.deps.cfg.TROPOS_ENV = 'production' as never;
     try {
-      const r = await invite('LC', { email: 'lc.m9@example.invalid', agencyId: 'tag_lc_stats', role: 'viewer' });
+      const r = await invite('VC', { email: 'lc.m9@example.invalid', agencyId: 'tag_vc_stats', role: 'viewer' });
       expect(r.status).toBe(201);
       expect(r.json).not.toHaveProperty('token');
     } finally { h.deps.cfg.TROPOS_ENV = 'test' as never; }
@@ -206,14 +206,14 @@ describe('C.7.2 identity and invitation security matrix', () => {
 
 describe.skipIf(!PG)('C.7.2 races (PostgreSQL)', () => {
   it('concurrent acceptances of one link: exactly one succeeds', async () => {
-    const r = await invite('LC', { email: 'lc.race@example.invalid', agencyId: 'tag_lc_energy', role: 'viewer' });
+    const r = await invite('VC', { email: 'lc.race@example.invalid', agencyId: 'tag_vc_energy', role: 'viewer' });
     const idt = await idp('idp|race', { email: 'lc.race@example.invalid' });
     const out = await Promise.all([accept(r.json.token, idt), accept(r.json.token, idt), accept(r.json.token, idt)]);
     expect(out.map((x) => x.status).sort()).toEqual([201, 422, 422]);
     expect((await sys(`SELECT count(*)::int n FROM transition_members m JOIN users u ON u.id=m.user_id WHERE u.email='lc.race@example.invalid'`))[0].n).toBe(1);
   });
   it('renewal racing acceptance: never both an accepted old link and a usable new one', async () => {
-    const r = await invite('LC', { email: 'lc.race2@example.invalid', agencyId: 'tag_lc_energy', role: 'viewer' });
+    const r = await invite('VC', { email: 'lc.race2@example.invalid', agencyId: 'tag_vc_energy', role: 'viewer' });
     const idt = await idp('idp|race2', { email: 'lc.race2@example.invalid' });
     const [a, n] = await Promise.all([accept(r.json.token, idt), call('POST', `/v1/transition/admin/invitations/${r.json.id}/renew`, {}, await admin())]);
     expect([a.status, n.status].filter((s) => s === 201)).toHaveLength(1);

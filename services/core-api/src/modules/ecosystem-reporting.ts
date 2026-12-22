@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { CONTRIBUTION_INDICATORS, CONTRIBUTION_MAX_SHARE, CONTRIBUTION_METHOD_VERSION, CONTRIBUTION_MIN_ORGANISATIONS, CONTRIBUTION_MIN_RECORDS, CONTRIBUTION_RULES, contributionIndicator, localPeriod,
   type ContributionIndicator } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { arg, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
@@ -318,7 +318,7 @@ export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
   app.post('/v1/transition/jurisdictions/:code/contributions/preview', async (c) => {
     enabled();
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     if (!(await rolesIn(p, code)).has('contributor')) throw new ApiError('forbidden', 'the contributor role is required for this jurisdiction');
     const req = await body(c, Prep);
     const { result, internal } = await release(p, code, req, 'preview');
@@ -331,7 +331,7 @@ export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
   app.post('/v1/transition/jurisdictions/:code/contributions', async (c) => {
     enabled();
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     if (!(await rolesIn(p, code)).has('contributor')) throw new ApiError('forbidden', 'the contributor role is required for this jurisdiction');
     const req = await body(c, SubmitIn);
     const own = (await deps.db.tx({ tenantIds: [], userId: p.userId }, (q) => q.query<Row>(`SELECT 1 FROM transition_members WHERE user_id=$1 AND jurisdiction=$2 AND agency_id=$3 AND role='contributor'`, [p.userId, code, req.agencyId]))).rows[0];
@@ -354,7 +354,7 @@ export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
   app.get('/v1/transition/jurisdictions/:code/contributions', async (c) => {
     enabled();
     const p = requireAuth(c);
-    const code = CODE.parse(c.req.param('code'));
+    const code = arg(CODE, c.req.param('code'));
     staff(await rolesIn(p, code));
     const rows = (await deps.db.sys(async (q) => { await withdrawLapsed(q, c, { jurisdiction: code }); return q.query<Row>('SELECT * FROM ecosystem_contributions WHERE jurisdiction=$1 ORDER BY created_at DESC LIMIT 200', [code]); })).rows;
     return c.json({ data: rows.map(dto) });

@@ -1,0 +1,152 @@
+// C.10.3C: four synthetic countries, their dashboards and the comparison, through the production-style server.
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const BASE = 'http://127.0.0.1:5176';
+const FOUR = 'transition.fourcountries@example.invalid';
+const as = async (page: Page, email: string, hash = '') => {
+  await page.goto(`${BASE}/?as=${encodeURIComponent(email)}${hash}`);
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
+};
+const measure = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const countries = (page: Page) => page.getByRole('group', { name: 'Countries to compare' });
+const noViolations = async (page: Page) => {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
+};
+
+test('each of the four countries has its own dashboard; Grenada opens first', async ({ page }) => {
+  await as(page, FOUR);
+  await expect(page.getByRole('heading', { name: /^Grenada/ })).toContainText('GD · GRD');
+  for (const [name, codes, share] of [['Barbados', 'BB · BRB', '20.8'], ['Saint Lucia', 'LC · LCA', '5.5'], ['Jamaica', 'JM · JAM', '18.1']] as const) {
+    await page.getByLabel('Country').selectOption({ label: name });
+    await expect(page.getByRole('heading', { name: new RegExp(`^${name}`) })).toContainText(codes);
+    await expect(page.getByRole('group', { name: 'Headline indicators' })).toContainText(`${share}%`);
+    await expect(page.getByText('Not an official statistic.').first()).toBeVisible();
+    await expect(page.getByText(/no institution there has adopted or endorsed Tropos/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Progress towards declared targets' })).toContainText('Tropos never declares a target met');
+    await expect(page.getByRole('region', { name: 'Renewable energy projects' })).toContainText('In operation', { ignoreCase: true });
+  }
+});
+
+test('Jamaica: CO₂ without an emission factor is unavailable with the reason, on the tile and in the summary, and never complete', async ({ page }) => {
+  await as(page, FOUR, '#/dashboard/JM');
+  const tile = page.getByRole('group', { name: 'Headline indicators' }).locator('.tp-metric').filter({ hasText: 'Power-sector CO₂' });
+  await expect(tile).toContainText('Heavy fuel oil is burned for electricity');
+  await expect(tile.locator('.tp-metric__value')).toHaveText('—');
+  await expect(tile).not.toContainText('COMPLETE');
+  await expect(page.getByText(/power-sector CO₂ is not available\./)).toBeVisible();
+});
+
+test('the comparison: a value or a reason for each country, differences in percentage points, one fixed order', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  await expect(page.getByLabel('Period')).toHaveValue('2025');
+  await expect(page.getByLabel('Show differences from')).toHaveValue('GD');
+  const share = measure(page, 'Renewable share of generation');
+  await expect(share.getByRole('listitem')).toHaveText([/^Grenada/, /^Barbados/, /^Jamaica/, /^Saint Lucia/]);
+  await expect(share.getByRole('listitem').nth(1)).toContainText(/20\.8 %.*percentage points/);
+  await expect(measure(page, 'CO₂ per unit of electricity').getByRole('listitem').nth(2)).toContainText('— Heavy fuel oil is burned');
+  await expect(measure(page, 'Electric vehicles registered').getByRole('listitem').nth(3)).toContainText('— No vehicle data published for 2025.');
+  await expect(measure(page, 'Electricity supplied')).toContainText('It does not say who performs better');
+  await expect(page.getByRole('note', { name: 'Comparability' })).toContainText('4 of 6 indicators can be compared across all 4 countries.');
+  await expect(page.getByText(/per person or per unit of GDP/)).toBeVisible();
+  // Nothing that awaits review is on the page: 266,000 MWh and 26.8 % would be Barbados's unpublished revision.
+  await expect(measure(page, 'Renewable share of generation')).not.toContainText('27.5');
+  await noViolations(page);
+});
+
+test('choosing: two to four countries, another reference and period, all indicators; the address keeps the choice', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  const c = countries(page);
+  await expect(c.getByRole('button', { name: /Synthetic Island A/ })).toHaveAttribute('aria-disabled', 'true'); // four are chosen
+  await c.getByRole('button', { name: 'Grenada' }).click();
+  await c.getByRole('button', { name: 'Saint Lucia' }).click();
+  await expect(c.getByRole('button', { name: 'Jamaica' })).toHaveAttribute('aria-disabled', 'true'); // two remain
+  await c.getByRole('button', { name: 'Jamaica' }).press('Enter');
+  await expect(c.getByRole('button', { name: 'Jamaica' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveText([/^Barbados/, /^Jamaica/]);
+  await page.getByLabel('Show differences from').selectOption({ label: 'Jamaica' });
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem').first()).toContainText('+2.7 percentage points');
+  await page.getByText(/^Indicators: 6 of 10 shown/).click();
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(measure(page, 'Fuel used per MWh from diesel')).toContainText('litres/MWh');
+  await page.getByLabel('Period').selectOption('2024');
+  await expect(page.getByRole('heading', { name: '2024: Barbados and Jamaica' })).toBeVisible();
+  const url = page.url();
+  expect(url).toContain('c=BB,JM'); expect(url).toContain('p=2024'); expect(url).toContain('r=JM');
+  await page.goto('about:blank'); await page.goto(url);
+  await expect(page.getByRole('heading', { name: '2024: Barbados and Jamaica' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel('Show differences from')).toHaveValue('JM');
+});
+
+test('a year that one of two countries did not publish: nothing is compared, no difference and no bar is drawn', async ({ page }) => {
+  await as(page, FOUR, '#/regional?c=BB,JM&p=2023');
+  await expect(page.getByLabel('Period')).toContainText('2023 (year) · 1 of 2 countries');
+  await expect(page.getByRole('note', { name: 'Comparability' })).toContainText('None of these indicators can be compared across both countries.');
+  const share = measure(page, 'Renewable share of generation');
+  await expect(share).toContainText('13.9 %');
+  await expect(share.getByRole('listitem').nth(1)).toContainText('— No published data for 2023.');
+  await expect(share).not.toContainText('percentage points');
+  await expect(share.locator('.tt-bars__track')).toHaveCount(0);
+});
+
+test('the table view has the same figures with input quality and method; completeness links to the dashboards the account may open', async ({ page }) => {
+  await as(page, FOUR, '#/regional?c=GD,BB');
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Table' }).click();
+  const row = page.getByRole('region', { name: /^Indicators by country, 2025/ }).getByRole('row').filter({ hasText: 'Renewable installed capacity' });
+  await expect(row).toContainText('117.0'); await expect(row).toContainText('VERIFIED'); await expect(row).toContainText('re_capacity_share@1.0');
+  await noViolations(page);
+  await page.getByRole('link', { name: 'Open Barbados' }).click();
+  await expect(page).toHaveURL(/#\/dashboard\/BB\?period=2025/);
+  await expect(page.getByRole('heading', { name: /^Barbados/ })).toBeVisible();
+  await expect(page.locator('.tp-metric').filter({ hasText: 'Renewable capacity share' }).getByText('VERIFIED', { exact: true })).toHaveCount(1);
+  await page.getByRole('link', { name: 'Compare countries' }).click();
+  await expect(page.getByRole('heading', { name: 'Regional comparison' })).toBeVisible();
+});
+
+test('a regional analyst compares countries and is given no way into their dashboards; a national account reaches only its own', async ({ page }) => {
+  await as(page, 'transition.regional@example.invalid', '#/dashboard/BB');
+  await expect(page.getByRole('heading', { name: 'Regional comparison' })).toBeVisible(); // the dashboard is not theirs to open
+  const table = page.getByRole('region', { name: /^Published data by country/ });
+  await expect(table.getByRole('link')).toHaveCount(0);
+  await expect(table.getByText('Not available to this account')).toHaveCount(4);
+  await as(page, 'transition.barbados@example.invalid', '#/dashboard/GD');
+  await expect(page.getByRole('heading', { name: /^Barbados/ })).toBeVisible();
+  await expect(page.getByLabel('Country').locator('option')).toHaveText(['Barbados']);
+  await page.goto(`${BASE}/#/regional`);
+  await expect(table.getByRole('link')).toHaveText(['Open Barbados']);
+});
+
+test('a failed answer for a new choice says so and never leaves the earlier figures on screen', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  await expect(measure(page, 'Renewable share of generation')).toBeVisible();
+  await page.route('**/regional?period=2024**', (r) => r.abort());
+  await page.getByLabel('Period').selectOption('2024');
+  await expect(page.getByRole('alert')).toContainText('Could not load 2024 for Grenada, Barbados, Jamaica and Saint Lucia');
+  await expect(measure(page, 'Renewable share of generation')).toHaveCount(0);
+  await page.unroute('**/regional?period=2024**');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: /^2024:/ })).toBeVisible();
+});
+
+for (const width of [320, 390, 768]) test(`nothing is cut off and the page does not scroll sideways at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await as(page, FOUR, '#/regional');
+  await expect(measure(page, 'Renewable share of generation')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  // On a phone the sections are one row; the open one is in view.
+  const on = await page.locator('.tt-nav a[aria-current="page"]').boundingBox();
+  expect(on!.x).toBeGreaterThanOrEqual(0); expect(on!.x + on!.width).toBeLessThanOrEqual(width + 1);
+  await as(page, FOUR, '#/dashboard/JM');
+  await expect(page.getByRole('heading', { name: /^Jamaica/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+});
+
+test('the Experience Centre leads to the comparison of four countries', async ({ page }) => {
+  await page.goto('http://127.0.0.1:3000/start.html');
+  const link = page.getByRole('link', { name: /^Compare four countries/ });
+  await expect(link).toHaveAttribute('href', /5176.*fourcountries.*#\/regional/);
+  const to = (await link.getAttribute('href'))!;
+  await page.goto(to);
+  await expect(page.getByRole('note', { name: 'Comparability' })).toBeVisible({ timeout: 20_000 });
+});
