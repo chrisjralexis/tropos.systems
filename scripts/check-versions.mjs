@@ -27,8 +27,18 @@ export function channelOf(v) {
 }
 
 /**
+ * The oldest build, named by its newest migration, that can run on the newest schema: every later migration must declare
+ * in schema_compat that a build this old may run against it. The same rule as /readyz (docs/qa/c9.3-schema-compatibility-matrix.md).
+ */
+export function oldestCompatible(migrations, compat) {
+  let oldest = migrations.length - 1;
+  while (oldest > 0 && migrations.slice(oldest).every((n) => compat[n] && compat[n] <= migrations[oldest - 1])) oldest -= 1;
+  return migrations[oldest];
+}
+
+/**
  * Pure checks over already-read inputs (so tests can feed broken variants). Returns problem strings.
- * inputs: { manifest, root, lock, packages: {path: pkgJson}, migrations: [names], openapi: string, changelog: string, driverApp }
+ * inputs: { manifest, root, lock, packages: {path: pkgJson}, migrations: [names], schemaCompat: {name: oldest build}, openapi: string, changelog: string, driverApp }
  */
 export function checkVersions(i) {
   const p = [];
@@ -64,6 +74,8 @@ export function checkVersions(i) {
   if (m.database?.head !== head) p.push(`database.head ${m.database?.head} ≠ newest migration ${head} (review compatibility and update release/compatibility.json)`);
   if (m.database?.migrations !== i.migrations.length) p.push(`database.migrations ${m.database?.migrations} ≠ ${i.migrations.length} migration files`);
   if (m.database?.minimumCompatibleSchema && !i.migrations.includes(m.database.minimumCompatibleSchema)) p.push(`database.minimumCompatibleSchema ${m.database.minimumCompatibleSchema} is not a migration`);
+  const oldest = i.schemaCompat && oldestCompatible(i.migrations, i.schemaCompat);
+  if (oldest && m.database?.minimumCompatibleSchema !== oldest) p.push(`database.minimumCompatibleSchema ${m.database?.minimumCompatibleSchema} ≠ ${oldest}, the oldest build the migrations declare (schema_compat); /v1/meta reports it`);
   if (m.database?.minimumCompatibleSchema > head) p.push('database.minimumCompatibleSchema is newer than the head');
   // API contract: the OpenAPI file is fingerprinted, so any contract change forces a compatibility review here.
   const sum = createHash('sha256').update(i.openapi).digest('hex');
@@ -132,9 +144,12 @@ export function readInputs(root = process.cwd()) {
     }
   }
   const src = (f) => readFileSync(path.join(root, f), 'utf8');
+  const migrations = readdirSync(path.join(root, 'database/migrations')).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
+  const schemaCompat = {};
+  for (const f of migrations) for (const [, name, min] of src(`database/migrations/${f}`).matchAll(/\(\s*'(\d{4}_\w+\.sql)',\s*'(\d{4}_\w+\.sql)',\s*'(?:additive|breaking)'/g)) schemaCompat[name] = min;
   return {
     manifest: j('release/compatibility.json'), root: rootPkg, lock: j('package-lock.json'), packages,
-    migrations: readdirSync(path.join(root, 'database/migrations')).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort(),
+    migrations, schemaCompat,
     openapi: src('docs/api/openapi.yaml'), changelog: existsSync(path.join(root, 'CHANGELOG.md')) ? src('CHANGELOG.md') : '',
     driverApp: existsSync(path.join(root, 'apps/driver/app.json')) ? j('apps/driver/app.json') : null,
     rendererVersion: /RENDERER_VERSION = '([^']+)'/.exec(src('services/core-api/src/services/energy-report.ts'))?.[1],

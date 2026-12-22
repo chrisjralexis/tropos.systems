@@ -1,6 +1,6 @@
 # Tropos — Caribbean energy & mobility platform (REAP Ltd.)
 
-Monorepo for the Tropos ecosystem. **Release candidate `v1.0.0-rc.1`** is tagged at `2392b27` on `main`; `main` has since gained Tropos Field, Tropos Edge and their integration (PRs #27–#32). Nothing is deployed. The products share one backend, identity model and data standard:
+Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.2**, a release candidate for private staging that adds Tropos Field and Tropos Edge as alpha. It is released only when its annotated tag exists; `v1.0.0-rc.1` is the earlier tag. Nothing is deployed. The products share one backend, identity model and data standard:
 
 | Product | What it is |
 |---|---|
@@ -68,7 +68,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above (eight required jobs: `rel
 
 ## Ground rules
 
-1. `main` is protected: changes go through pull requests with the required checks. `v1.0.0-rc.1` is an immutable tag at `2392b27`; later work on `main` is not part of it. Local CI-equivalent procedure when GitHub Actions is unavailable: [docs/qa/c9i-local-qa-procedure.md](docs/qa/c9i-local-qa-procedure.md). Current state: [docs/00-current-status.md](docs/00-current-status.md).
+1. `main` is protected: changes go through pull requests with the required checks. Release tags are immutable (`v1.0.0-rc.1` is at `2392b27`); a correction is a new version. Local CI-equivalent procedure when GitHub Actions is unavailable: [docs/qa/c9i-local-qa-procedure.md](docs/qa/c9i-local-qa-procedure.md). Current state: [docs/00-current-status.md](docs/00-current-status.md).
 2. Never commit secrets, `.env`, real customer, driver or energy data, or the confidential business case.
 3. Never display a reading without its source and freshness; unknown is "—".
 4. No real charger, inverter, battery, vehicle or payment connection without a written, authorised integration-test plan ([docs/06](docs/06-integrations.md)).
