@@ -223,6 +223,18 @@ New:
 | B44 | C.9E.1 Edge foundations (ADR-0010, docs/98) | Planned; after approved consolidation | 20–35 |
 | B45 | C.9EF integration (merged, PR #31: docs/qa/c9ef-field-edge-integration-report.md) and C.9H packages (drafts: docs/99, docs/100, docs/101) | Done as drafts; the trial, laboratory and procurement themselves await owner decisions OA-C9H-01 to 03 | — |
 
+## C.10.1 changes
+
+[Report](phase-c10.1-report.md). Closed: B33 for the fleet overview; phone layout, text size and font defects.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B27 | Design System 2.0 on remaining screens | Partial. Priority screens 72 % (unchanged); every React file 25 % → 28 % | 15–25 |
+| B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
+| B46 | Remove the design prototype's values from live Operations: start live screens from empty values, and keep the samples for `?mode=demo` only | Not built. The known leaks are fixed and tested one by one | 3–5 |
+| B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions are read | Not built. The charts say when days are missing | 1–2 |
+| B48 | Energy site tabs take five rows on a phone; the screenshot gallery lists three reports that no longer exist | Not built | 0.5–1 |
+
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
 first Energy pilot about 15–30 after Gates C and P.
