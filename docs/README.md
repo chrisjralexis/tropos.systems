@@ -13,6 +13,7 @@ Documents in this folder fall into three groups. **Current** documents are kept 
 | Developer handbook (start here) | [handbook/README.md](handbook/README.md) |
 | **Current status, readiness gates and external dependencies** | [00-current-status.md](00-current-status.md) |
 | Feature readiness, with evidence (Phase 6, historical) | [63-feature-readiness.md](63-feature-readiness.md) |
+| Release readiness of the current `main` (a possible second candidate) | [qa/c10.2-release-readiness.md](qa/c10.2-release-readiness.md) |
 | Risk register | [64-risk-register.md](64-risk-register.md) |
 | Roadmap and estimates | [65-phase6-roadmap.md](65-phase6-roadmap.md) |
 | Release candidate, stacked pull requests, consolidation plan, dependency review | [66-release-candidate.md](66-release-candidate.md) |
