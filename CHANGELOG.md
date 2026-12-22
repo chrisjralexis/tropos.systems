@@ -11,6 +11,22 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Live screens show only what Tropos holds (C.10.1)
+
+- **Fixed (Operations, integrity):** some live pages still showed values from the original design. They looked real and were not:
+  - national overview: energy per month, a target bar one-fifth full, two "parishes below ratio", and year-to-date figures headed "MTD";
+  - site owner: another site's name, address and events, and a notice period that no agreement in Tropos contains;
+  - driver's privacy notice: battery readings kept "90 days" (Tropos Core keeps them 395 days), and "outside working hours: not collected", which nothing enforces;
+  - support: response times that nobody has set, and a statement that Tropos pages someone;
+  - vehicle readiness: notes about a 09:00 window and a deferral plan.
+  Each now shows the value Tropos Core applies, or says that there is none.
+- **Fixed (Operations):** a site with too few sessions to report showed "0 kWh" and "null" to its owner instead of "withheld", and a site billed in two currencies showed EC$ 0. With no disputes, the refund rate and median time showed 0 instead of "—".
+- **Changed (Operations, fleet overview):** the vehicles that need a person come first, then the state of the fleet, then cost. A vehicle that is charging but will still miss its departure is counted as needing action; the board used to say 0. A status with no vehicle is not coloured. The cost chart has dates, an axis and a table.
+- **Changed (Operations, operator overview):** "Needs attention" gives the full number of items; it was cut to four and called "4 items". Charts of the last 14 days say when the oldest days are incomplete, and their text keeps its size on a phone.
+- **Fixed (Energy, portfolio):** "Vs expected" compares generation with the expected yield for every site. For a site with a sunlight sensor it showed the performance ratio instead.
+- **Changed (Energy):** dates are written one way (2 Aug 2023), as the day at the facility. An alarm raised at 21:00 in Grenada used to carry the next day's date.
+- **Migrations, versions, API:** unchanged by this part.
+
 ### Field work by name (C.10.1)
 
 - **Changed (Energy):** a visit is planned by choosing a job, an activity and a person by name. Before, the work order reference and the person's user id had to be typed. "Plan a visit" on a work order opens planning with that job chosen. A visit can be given to somebody else, and each one says what happens next.

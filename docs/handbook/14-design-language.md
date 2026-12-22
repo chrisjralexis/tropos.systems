@@ -126,3 +126,8 @@ the tokens remain valid until then. Driver (React Native) shares tokens, not com
 * **Thousands take a comma** (`fmtNumber`, en-GB), also in Operations. A space is not used.
 * **Grid columns must be able to shrink:** `minmax(min(100%, 320px), 1fr)`, not `minmax(320px, 1fr)`. The second form cuts cards off on a phone.
 * **Fonts are served by each application** (`@fontsource`). The Experience Centre page takes Archivo and JetBrains Mono from the Operations build. No font is fetched from another site.
+* **An overview answers in this order:** what needs a person (`views/Attention.tsx`), the state of the whole, the figures, the trend. Each fact appears once.
+* **Colour only where there is something to say.** A status with a count of 0 is neutral.
+* **A live screen never keeps a prototype value.** Operations draws the prototype's values first and lays live values over them (`live.ts`), so every new field of a screen needs a live value or `null`. `tests/e2e/c101-live-figures.spec.ts` checks the screens where this went wrong.
+* **Bars per day use `views/DayBars.tsx`:** zero-based axis, real dates, drawn at the width available so that text keeps its size. Always inside `ChartFrame`, with a table.
+* **Dates in Energy use `onDay`** (`apps/energy/src/dates.ts`): the day at the facility, "2 Aug 2023".
