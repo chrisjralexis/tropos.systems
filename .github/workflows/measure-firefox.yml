@@ -12,7 +12,7 @@ jobs:
   measure:
     name: Playwright ${{ matrix.version }}, part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +21,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
-        with: { node-version: 22 }
-      - run: mkdir /tmp/m && cd /tmp/m && npm init -y >/dev/null && npm install --no-audit --no-fund --save-exact "playwright@${{ matrix.version }}" && npx playwright install --with-deps firefox
-      - run: cp measure/first-page.mjs /tmp/m/ && cd /tmp/m && node first-page.mjs
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund "@playwright/test@${{ matrix.version }}"
+      - run: npx playwright --version && npx playwright install --with-deps firefox
+      - run: npm run e2e:prepare
+        env: { CI: '1' }
+      # Stops itself after 25 minutes; the count below is the result.
+      - run: timeout -s INT 25m npx playwright test -c measure/playwright.config.ts --repeat-each 2000 > /tmp/run.log 2>&1 || true
+      - run: |
+          tail -c 600 /tmp/run.log
+          echo "RESULT {\"version\":\"${{ matrix.version }}\",\"opened\":$(grep -c '^.*OPENED' /tmp/run.log),\"hangs\":$(grep -c 'HANG {' /tmp/run.log)}"
+          grep 'HANG {' /tmp/run.log | head -20 || true
