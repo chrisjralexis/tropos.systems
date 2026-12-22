@@ -593,8 +593,8 @@ test('C.9.6.3 (C962-08): in the sandbox, figures that would be metered are label
   await page.goto(`${OPS}/?role=fleet&view=fleet-overview`);
   await signedIn(page);
   await expect(page.getByText('Fleet readiness').first()).toBeVisible();
-  await expect(page.getByText('MEASURED', { exact: true })).toHaveCount(0);
-  await expect(page.locator('main')).toContainText(/CHARGING NOW\s*SIMULATED/);
-  await expect(page.locator('main')).toContainText(/ENERGY · MONTH\s*SIMULATED/);
+  await expect(page.getByText(/^measured$/i)).toHaveCount(0); // any capitalisation: the shared card writes "Measured" and shows it in capitals
+  await expect(page.locator('main')).toContainText(/CHARGING NOW\s*SIMULATED/i);
+  await expect(page.locator('main')).toContainText(/ENERGY · MONTH\s*SIMULATED/i);
   await expect(page.locator('main')).not.toContainText('28 vehicles across two depots');
 });
