@@ -13,7 +13,8 @@
 //  3. Dispatch with a timeout, outside the transaction. Inputs are redacted (addresses, phone numbers, links, tokens).
 //  4. Settlement. The actual cost is recorded; a definite provider failure releases the reservation; a timeout or other
 //     ambiguous failure leaves it UNKNOWN (still counted, never retried automatically). Output must parse, match the
-//     schema and cite only evidence it was given; otherwise it is refused (and its cost still recorded).
+//     schema and pass every check of ai-claims.ts (C.10: references, figures, units, missing data, hypotheses, actions,
+//     conclusions, sensitive content, in every part of the answer); otherwise it is refused (its cost still recorded).
 //  5. Metering and audit: metadata only (feature, model, tokens, cost, outcome). Prompts and outputs are never stored;
 //     a short-lived in-memory cache (per process) de-duplicates identical requests.
 // AI never acts: tools are read-only by type, run with the caller's authorisation, and there is no tool that changes
@@ -24,13 +25,17 @@ import type { Config } from '../config';
 import type { Db, Queryable } from '../db/db';
 import type { Logger } from '../obs/log';
 import type { AlertSink } from '../obs/log';
+import { checkAnswer, explainViolation } from './ai-claims';
+export { unsupportedFigures } from './ai-claims';
 
 export type AiProduct = 'energy' | 'operations' | 'driver' | 'transition' | 'platform';
 export type DataClass = 'synthetic' | 'public' | 'customer' | 'institutional' | 'vehicle';
 export type Unavailable = 'ai_off' | 'emergency_off' | 'unknown_feature' | 'not_entitled' | 'access_revoked' | 'budget_exhausted' | 'rate_limited' | 'no_price' | 'data_class_refused' | 'duplicate'
-  | 'free_text_refused' | 'token_count_unavailable';
-/** Evidence the model may cite. `quality` carries the data basis so answers can label it (measured, estimated, simulated…). */
-export interface Evidence { ref: string; label: string; value: number | string | null; unit?: string | null; quality: string }
+  | 'free_text_refused' | 'token_count_unavailable' | 'evidence_inconsistent';
+/** Evidence the model may cite. `quality` carries the data basis so answers can label it (measured, estimated, simulated…).
+ *  `estimate`: the value comes from a model or assumption, whatever its inputs, so a statement must say so. `note`: what
+ *  Tropos knows about the value (why it is missing, what it covers). A ref starting `context:` describes the request. */
+export interface Evidence { ref: string; label: string; value: number | string | null; unit?: string | null; quality: string; estimate?: boolean; note?: string | null }
 
 // ── Providers ──
 export interface CompletionRequest { system: string; prompt: string; maxOutputTokens: number; /** The feature's output schema, for providers with structured outputs. */ schema?: z.ZodType }
@@ -64,10 +69,11 @@ export function createMockProvider(): AiProvider {
       const raw = r.prompt.slice(r.prompt.indexOf(EVIDENCE_START) + EVIDENCE_START.length, r.prompt.indexOf(EVIDENCE_END));
       let ev: Evidence[] = [];
       try { ev = JSON.parse(raw) as Evidence[]; } catch { ev = []; }
+      ev = ev.filter((e) => !e.ref.startsWith('context:'));
       const known = ev.filter((e) => e.value !== null);
-      const findings: { statement: string; kind: 'observation' | 'hypothesis'; evidence: string[] }[] = known.slice(0, 6).map((e) => ({ statement: `${e.label}: ${e.value}${e.unit ? ` ${e.unit}` : ''} (${e.quality}).`, kind: 'observation', evidence: [e.ref] }));
+      const findings: { statement: string; kind: 'observation' | 'hypothesis'; evidence: string[] }[] = known.slice(0, 6).map((e) => ({ statement: `${e.label}: ${e.value}${e.unit ? ` ${e.unit}` : ''} (${e.quality}${e.estimate && e.quality !== 'estimated' ? ', estimate' : ''}).`, kind: 'observation', evidence: [e.ref] }));
       const pr = ev.find((e) => /performance_ratio$/.test(e.ref) && typeof e.value === 'number');
-      if (pr && (pr.unit === '%' ? (pr.value as number) / 100 : (pr.value as number)) < 0.75) findings.push({ statement: 'The performance ratio is below 0.75. Possible causes to check on site: soiling, shading, inverter availability or a sensor fault. This is a hypothesis, not a diagnosis.', kind: 'hypothesis' as const, evidence: [pr.ref] });
+      if (pr && (pr.unit === '%' ? (pr.value as number) / 100 : (pr.value as number)) < 0.75) findings.push({ statement: `Performance ratio: ${pr.value}${pr.unit ? ` ${pr.unit}` : ''}. Possible causes to check on site: soiling, shading, inverter availability or a sensor fault. This is a hypothesis, not a diagnosis.`, kind: 'hypothesis' as const, evidence: [pr.ref] });
       const unknown = ev.filter((e) => e.value === null).map((e) => e.label);
       const out = { summary: `Mock model (no AI provider is connected): ${known.length} indicator(s) with values reviewed${unknown.length ? `, ${unknown.length} without data` : ''}.`,
         findings, limitations: [...(unknown.length ? [`No data for: ${unknown.slice(0, 5).join(', ')}.`] : []), 'Generated by the in-process mock model for demonstration; not an engineering assessment.'] };
@@ -95,62 +101,16 @@ export const FEATURES = {
 } as const;
 export type Feature = keyof typeof FEATURES;
 
-// C.9.4.9: a number appearing somewhere in the evidence does not make a statement correct. A figure is supported only
-// when a cited item has that value AND a compatible unit: "80 %" needs a percentage or ratio, "12 kWh" an energy value
-// (kWh ⇄ MWh converted), "4.1 kWh/kWp" a specific yield. Numbers that only occur in a label (e.g. "last 30 days")
-// support only unitless or time figures, never an energy or percentage claim.
-type UnitFamily = 'percent' | 'energy' | 'power' | 'specific' | 'time' | 'mass' | 'irradiation' | 'none' | 'other';
-const UNIT_RE = /(-?\d+(?:\.\d+)?)\s*(%|percent\b|kWh\/kWp|kWh\/m2|kWh\/m²|MWh|kWh|Wh|kWp|MW|kW|days?\b|d\b|hours?\b|h\b|kg\b|tonnes?\b|t\b)?/gi;
-function familyOf(unit: string | null | undefined): { family: UnitFamily; scale: number } {
-  const u = (unit ?? '').trim().toLowerCase();
-  if (!u) return { family: 'none', scale: 1 };
-  if (u === '%' || u === 'percent' || u === 'ratio' || u === 'fraction') return { family: 'percent', scale: 1 };
-  if (u === 'kwh/kwp') return { family: 'specific', scale: 1 };
-  if (u === 'kwh/m2' || u === 'kwh/m²') return { family: 'irradiation', scale: 1 };
-  if (u === 'mwh') return { family: 'energy', scale: 1000 };
-  if (u === 'kwh') return { family: 'energy', scale: 1 };
-  if (u === 'wh') return { family: 'energy', scale: 0.001 };
-  if (u === 'mw') return { family: 'power', scale: 1000 };
-  if (u === 'kw' || u === 'kwp') return { family: 'power', scale: 1 };
-  if (/^(d|day|days)$/.test(u)) return { family: 'time', scale: 24 };
-  if (/^(h|hour|hours)$/.test(u)) return { family: 'time', scale: 1 };
-  if (u === 'kg' || u === 'kgco2' || u === 'kg co2') return { family: 'mass', scale: 1 };
-  if (/^(t|tonne|tonnes)$/.test(u)) return { family: 'mass', scale: 1000 };
-  return { family: 'other', scale: 1 };
-}
-/** Figures in `statement` that none of `cited` supports (value AND compatible unit, at the precision written; a ratio
- *  supports its percentage, 0.8 ⇄ 80 %). Exported for tests and the evaluation set. */
-export function unsupportedFigures(statement: string, cited: Evidence[]): string[] {
-  const text = statement.replace(/(\d),(?=\d{3}\b)/g, '$1');
-  const claims = [...text.matchAll(UNIT_RE)].map((m) => ({ raw: m[0].trim(), n: m[1]!, unit: m[2] ?? null }));
-  type V = { v: number; family: UnitFamily; scale: number; fromLabel: boolean };
-  const values: V[] = [];
-  for (const e of cited) {
-    const fu = familyOf(e.unit);
-    if (typeof e.value === 'number') values.push({ v: e.value, ...fu, fromLabel: false });
-    else if (typeof e.value === 'string') for (const m of e.value.replace(/(\d),(?=\d{3}\b)/g, '$1').matchAll(UNIT_RE)) values.push({ v: Number(m[1]), ...familyOf(m[2] ?? e.unit), fromLabel: false });
-    for (const t of [e.label, e.unit ?? '']) for (const m of t.replace(/(\d),(?=\d{3}\b)/g, '$1').matchAll(UNIT_RE)) values.push({ v: Number(m[1]), ...familyOf(m[2]), fromLabel: true });
-  }
-  return claims.filter((c) => {
-    const dec = (c.n.split('.')[1] ?? '').length;
-    const x = Number(c.n);
-    const cu = familyOf(c.unit);
-    const same = (v: number) => Math.abs(Number(v.toFixed(dec)) - x) < 1e-9 || Math.abs(v - x) < 1e-9;
-    return !values.some((val) => {
-      if (val.fromLabel) return (cu.family === 'none' || cu.family === 'time') && (val.family === cu.family || val.family === 'none') && same(val.v * (val.scale / cu.scale));
-      if (cu.family === 'none') return same(val.v) || same(val.v * 100) || same(val.v / 100);
-      if (cu.family === 'percent') return (val.family === 'percent' || val.family === 'none') && (same(val.v) || same(val.v * 100));
-      return val.family === cu.family && same(val.v * (val.scale / cu.scale));
-    });
-  }).map((c) => c.n);
-}
-
 // ── Redaction (applied to every input before dispatch) ──
 export const redactForAi = (s: string) => s
   .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[address]')
   .replace(/https?:\/\/\S+/g, '[link]')
-  .replace(/\+?\d[\d\s().-]{7,}\d/g, '[number]')
+  // C.10: dates are not telephone numbers (the period was being removed from the evidence).
+  .replace(/\+?\d[\d\s().-]{7,}\d/g, (m) => (/^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\s*)+$/.test(m) ? m : '[number]'))
   .replace(/[A-Za-z0-9_-]{32,}/g, '[redacted]');
+
+/** C.10: text from a question or a record can never open or close the evidence block of the prompt. */
+const inert = (s: string) => redactForAi(s).replace(/<{2,}|>{2,}/g, ' ');
 
 // ── Money: prices are USD per million tokens, so tokens × price = micro-USD exactly ──
 export const usdToMicros = (usd: number) => Math.round(usd * 1_000_000);
@@ -218,8 +178,15 @@ export function createGateway(d: GatewayDeps) {
     if (ai.external && !['synthetic', 'public'].includes(r.dataClass)) return { status: 'unavailable', reason: 'data_class_refused', detail: `${r.dataClass} data may not be sent to an external AI provider (docs/84 §3)` };
     if (ai.external && (r.freeText ?? true)) return { status: 'unavailable', reason: 'free_text_refused', detail: 'typed questions may not be sent to an external AI provider; choose one of the suggested questions (docs/84 §3)' };
 
-    const evidence = r.evidence.map((e) => ({ ...e, label: redactForAi(e.label), value: typeof e.value === 'string' ? redactForAi(e.value) : e.value }));
-    const prompt = `Question: ${redactForAi(r.question)}\n${EVIDENCE_START}${JSON.stringify(evidence)}${EVIDENCE_END}`;
+    // C.10: two different values for one reference mean an answer could cite either; nothing is sent.
+    const seen = new Map<string, string>();
+    for (const e of r.evidence) {
+      const v = JSON.stringify([e.value, e.unit ?? null]);
+      if ((seen.get(e.ref) ?? v) !== v || (typeof e.value === 'number' && !Number.isFinite(e.value))) return { status: 'unavailable', reason: 'evidence_inconsistent', detail: 'the calculated evidence contradicts itself, so it was not explained' };
+      seen.set(e.ref, v);
+    }
+    const evidence: Evidence[] = r.evidence.map((e) => ({ ...e, label: inert(e.label), value: typeof e.value === 'string' ? inert(e.value) : e.value, ...(e.note ? { note: inert(e.note) } : {}) }));
+    const prompt = `Question: ${inert(r.question)}\n${EVIDENCE_START}${JSON.stringify(evidence)}${EVIDENCE_END}`;
     const hash = createHash('sha256').update(JSON.stringify([r.feature, ai.name, ai.model, prompt])).digest('hex');
     const cacheKey = `${r.tenantId ?? '-'}|${hash}`;
     // ── Preflight (C.9.1, AI-07): emergency switch, entitlement and a recorded price are checked BEFORE anything leaves
@@ -336,19 +303,16 @@ export function createGateway(d: GatewayDeps) {
       // off platform-wide (audited, alerted) until an administrator has reviewed it and switches it back on.
       if (ai.external) await tripBreaker(res.id).catch((e) => d.log.error('ai circuit breaker failed to trip', { usageId: res.id, error: String(e) }));
     }
-    let parsed: z.infer<typeof CopilotAnswer> | null = null, why = '';
+    let parsed: z.infer<typeof CopilotAnswer> | null = null, why = '', refusedFor: string[] = [];
     try {
       const json = JSON.parse(out.text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
       const v = f.schema.safeParse(json);
       if (!v.success) why = 'the answer did not match the required structure';
       else {
-        const refs = new Set(evidence.map((e) => e.ref));
-        const bad = v.data.findings.flatMap((x) => x.evidence).filter((x) => !refs.has(x));
-        if (bad.length) why = 'the answer cited evidence it was not given';
-        // C.9.2.7 (AI-C92-01): a citation must SUPPORT the claim. Every figure an observation states must be a value of the
-        // evidence it cites (at the precision written); otherwise a model could cite a real indicator and invent a number.
-        else if (v.data.findings.some((x) => x.kind === 'observation' && unsupportedFigures(x.statement, evidence.filter((e) => x.evidence.includes(e.ref))).length))
-          why = 'an observation states a figure its cited evidence does not contain';
+        // C.9.2.7 (AI-C92-01), C.10: a citation must SUPPORT the claim, and every part of the answer is checked, not only
+        // the observations. The refused text is neither stored nor logged; `why` names the kind of failure.
+        const bad = checkAnswer(v.data, evidence, f.system);
+        if (bad.length) { why = explainViolation(bad[0]!); refusedFor = bad.map((x) => x.code); }
         else parsed = v.data;
       }
     } catch { why = 'the answer was not valid JSON'; }
@@ -357,7 +321,10 @@ export function createGateway(d: GatewayDeps) {
       d.log.info('ai answer withheld: access withdrawn in flight', { usageId: res.id, reason: withdrawn.refused });
       return { status: 'unavailable', reason: withdrawn.refused, detail: `${withdrawn.detail}; the change happened while this request was in progress, so its answer was withheld (its cost is recorded)` };
     }
-    if (!parsed) return { status: 'failed', reason: 'invalid_output', detail: why, usageId: res.id };
+    if (!parsed) {
+      d.log.warn('ai answer refused', { usageId: res.id, codes: [...new Set(refusedFor)].join(',') || 'structure' });
+      return { status: 'failed', reason: 'invalid_output', detail: why, usageId: res.id };
+    }
     cache.set(cacheKey, { at: d.now().getTime(), output: parsed });
     if (cache.size > 500) cache.delete(cache.keys().next().value!);
     return { status: 'ok', output: parsed, usage: { id: res.id, provider: ai.name, model: ai.model, costUsd: microsToUsd(cost), inputTokens: inTok, outputTokens: outTok }, cached: false };
