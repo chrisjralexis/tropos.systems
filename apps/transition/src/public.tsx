@@ -1,7 +1,7 @@
 // C.9.6.1 (package E): public-data views, moved unchanged out of TransitionApp.tsx. The comparison of submitted data is in regional.tsx.
 import { useMemo, useState } from 'react';
 import { SeriesChart } from './analytics';
-import { API, n, useLoad, Pending, type Client } from './ui';
+import { API, useLoad, Pending, type Client } from './ui';
 
 // ── Public data (Phase 6.7) ─────────────────────────────────────────────────────────────────────────────────────
 // National reference statistics from licensed public sources (World Bank WDI first). Kept visually and in the data

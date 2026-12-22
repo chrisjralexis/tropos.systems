@@ -26,7 +26,7 @@ import { clearSiteCache, loadSiteCache, saveSiteCache, toCachedSites } from '../
 import type { MyCase, ReportCall } from './reports';
 import { OPEN_STATES, startProblem, stopProblem, type StartProblem } from './chargingFlow';
 
-export { historyItem, ISSUE_ROUTING, type LiveHistoryItem } from './liveMapping';
+export { historyItem, type LiveHistoryItem } from './liveMapping';
 import { historyItem, homeChargingRange, type HomeChargingPeriod, type LiveHistoryItem } from './liveMapping';
 import { createPagedLoader, createRequestGate, type PagedState } from './pagedLoader';
 

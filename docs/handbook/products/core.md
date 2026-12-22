@@ -84,7 +84,7 @@ Every route is in the [API reference](../reference/api.md), with its file.
 
 **Simulated:** chargers, payment provider, telematics, vendor feeds.
 
-**Not built:** see [11-technical-debt.md](../11-technical-debt.md).
+**Not built:** see the [register of open work](../../qa/remaining-developer-work.md).
 
 ## Configuration
 

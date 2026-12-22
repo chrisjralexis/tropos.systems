@@ -21,7 +21,7 @@ import type { Deps, Env } from './common';
 import { audit, body, iso, newId, queryParams, requireAuth, localStart, REPORT_ZONE } from './common';
 import { ApiError, notFound } from '../http/errors';
 import { hasPerm, loadPrincipal, siteAllowed, type Principal } from '../auth/principal';
-import { buildReportInput } from './assets';
+import { buildReportInput } from '../services/energy-report-input';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
 import { reportCsv, reportHtml, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';

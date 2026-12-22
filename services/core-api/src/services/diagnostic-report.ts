@@ -7,6 +7,7 @@ import { csvCell } from '@tropos/shared';
 import { REPORT_CSS, STATE_TEXT, type ReportControl } from './energy-report';
 import { stamp as t16, words } from './report-words';
 import type { SessionDto } from '../modules/field-diagnostics';
+import { escapeHtml as esc } from './html';
 
 export interface DiagnosticReportInput {
   kind: 'diagnostic';
@@ -20,7 +21,6 @@ export interface DiagnosticReportInput {
   basis: string;
 }
 
-const esc = (s: unknown) => String(s ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const num = (x: number | null | undefined, unit = '') => (x == null ? '—' : `${x}${unit ? ` ${unit}` : ''}`);
 const signed = (x: number | null, unit: string) => (x == null ? '—' : `${x > 0 ? '+' : ''}${x} ${unit}`);
 

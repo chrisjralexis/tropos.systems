@@ -681,7 +681,6 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
     return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'policy', rows }, rowCount: body.length };
   }
   const rows: Extract<ParsedRows, { kind: 'ndc' }>['rows'] = [];
-  const indicators = CURRENT_METHODS.map((m) => m.indicator);
   const codes = new Set<string>();
   const year = (l: number, label: string, v: number | null | 'bad') => { if (typeof v === 'number' && (!Number.isInteger(v) || v < 1990 || v > 2100)) issues.push({ line: l, message: `${label} must be a whole year between 1990 and 2100` }); };
   for (const r of body) {

@@ -18,7 +18,6 @@ export type ChargingPhase =
   | 'completed'
   | 'failed';
 
-export const ACTIVE_PHASES: readonly ChargingPhase[] = ['authorising', 'connecting', 'charging', 'suspended', 'stopping', 'finalising', 'interrupted'];
 /** Server states that still need watching. `interrupted` is included: it can still end with a reading. */
 export const OPEN_STATES = ['requested', 'authorising', 'handshake', 'charging', 'suspended', 'finishing', 'interrupted'] as const;
 

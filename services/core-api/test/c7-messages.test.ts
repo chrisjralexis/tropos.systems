@@ -60,7 +60,7 @@ describe('C.7.3 transactional messages', () => {
   it('HTML templates escape every value', () => {
     const r = render(h.deps.cfg, 'invitation.transition', { jurisdictionName: '<script>alert(1)</script>', role: 'viewer"><img>', agencyName: 'A&B', expiresAt: '2026-12-31T00:00:00Z' }, 'tok_abcdefghijklmnopqrstuvwxyz');
     expect(r.html).not.toContain('<script>');
-    expect(r.html).toContain('&#60;script&#62;');
+    expect(r.html).toContain('&lt;script&gt;');
     expect(r.html).not.toContain('"><img>');
   });
 

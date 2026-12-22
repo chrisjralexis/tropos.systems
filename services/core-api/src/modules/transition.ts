@@ -8,9 +8,8 @@
 import { DEFAULT_TIMEZONE, localDate, csvCell } from '@tropos/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, deriveAnnual, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
-  TRANSITION_FACTORS, TRANSITION_METHODS, validateSubmission, CSV_HEADERS, INSTALLED_STAGES, PIPELINE_STAGES, PROJECT_STAGES, type CoverageDecl, type DataStatus, type IndicatorValue, type Observation } from '@tropos/shared';
-import { createHash } from 'node:crypto';
+import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
+  TRANSITION_FACTORS, TRANSITION_METHODS, validateSubmission, CSV_HEADERS, INSTALLED_STAGES, PIPELINE_STAGES, PROJECT_STAGES, type IndicatorValue, type Observation } from '@tropos/shared';
 import { CALENDAR, FLOW_METRICS, fiscalYears, type Convention } from '../services/fiscal-years';
 import { approvalFor, insertObservation, methodApprovals, observations, OBS_KINDS, periodInputs, periodsOf, rangeInputs, reproduce, writeManifest, yearInputs } from '../services/transition-data';
 import type { Deps, Env } from './common';
@@ -704,8 +703,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       if (scope === 'ev') { add(s, 'ev_stock', 'ev_bev'); add(s, 'ev_stock', 'ev_phev'); }
     }
     if (scope === 'ev') { rows.push(['', period, 'ev_stock', 'ev_bev', '', '', 'national registry total (leave out if you report by island only)', ...Array(header.length - 7).fill('')]); }
-    const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    const csv = [header.join(','), ...rows.map((x) => x.map(esc).join(','))].join('\n') + '\n';
+    const csv = [header.join(','), ...rows.map((x) => x.map(csvCell).join(','))].join('\n') + '\n';
     return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="tropos-transition-${code}-${scope}-${period}-template.csv"` });
   });
 
@@ -1009,16 +1007,7 @@ function dbRule(e: unknown): never {
 
 /** CSV with spreadsheet formula injection neutralised (a leading = + - @ is quoted). Unknown values stay empty. */
 export function toCsv(lines: unknown[][]): string {
-  const esc = csvCell; // shared formula-safe encoder (Phase 6.6)
-  return lines.map((l) => l.map(esc).join(',')).join('\n');
-}
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
-/** Canonical JSON: keys sorted at every level, so the same manifest always hashes the same. */
-function canonical(v: unknown): string {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v ?? null);
-  if (v instanceof Date) return JSON.stringify(v.toISOString());
-  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  return `{${Object.keys(v as object).sort().filter((k) => (v as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(',')}}`;
+  return lines.map((l) => l.map(csvCell).join(',')).join('\n'); // formula-safe encoder shared by every export
 }
 const dsRef = (d: Row) => ({ id: d.id, kind: d.kind, period: d.period_label, version: num(d.version), register: d.methodology_version, synthetic: !!d.synthetic });
 

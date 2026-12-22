@@ -34,7 +34,7 @@
       "pattern": "platform health/jobs/onboarding behind platform-admin or users.manage checks; job failure list (C.5.4) for platform administrators only, without payloads and with redacted errors"
     },
     "src/modules/assets.ts": {
-      "count": 15,
+      "count": 14,
       "pattern": "load owner row → ownerTenant() → canRead/canWriteOwner() before use; audit writes; scan state updates; report and work-order acknowledgement load the site or work order then check siteAllowed() (Phase 5)"
     },
     "src/modules/auth.ts": {
@@ -208,6 +208,10 @@
     "src/services/edge-monitor.ts": {
       "count": 1,
       "pattern": "ST-05: worker job only (no request path); reads gateway facts of all organisations, writes edge_gateway_signals; alerts carry identifiers only"
+    },
+    "src/services/energy-report-input.ts": {
+      "count": 1,
+      "pattern": "report input without a caller context: scheduled and controlled reports, whose callers have checked access to the site; the preview passes the caller's context and is under row-level security (moved from assets.ts, C.10.4)"
     },
     "src/services/energy-connectors.ts": {
       "count": 5,

@@ -353,7 +353,6 @@ export class OpsApp extends Component<OpsProps, any> {
     const s = this.state;
     const cur = s.currency === 'USD' ? 'USD' : 'EC$';
     const orgs = this.orgs;
-    const segP = (k) => (s.role === k ? 'true' : 'false');
     const seg = (k) => ({
       b: s.role === k ? '#101116' : '#D8D5CF',
       g: s.role === k ? '#101116' : '#fff',

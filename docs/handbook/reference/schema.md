@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 146. **Migrations:** 74.
+**Tables:** 146. **Migrations:** 75.
 
 ## Contents
 
@@ -75,7 +75,7 @@ Created in `0027_transition` · RLS: system_access (ALL), transition_datasets_in
 
 ### transition_invitations
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Invitation of a person to a role in one jurisdiction. Single use; only a hash of the token is kept; a renewed invitation supersedes the earlier one, which stays as history.
 
 Created in `0048_transition_invitations` · RLS: off · Triggers: transition_invitation_final → transition_invitation_final()
 
@@ -365,7 +365,7 @@ Created in `0029_transition_mrv` · RLS: system_access (ALL), transition_release
 
 ### transition_reporting_conventions
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Versioned reporting convention of a jurisdiction (start month of the fiscal year and how it is labelled), recorded by a publisher. The latest version applies to derived views; submitted data is never relabelled.
 
 Created in `0057_transition_periods_lifecycle` · RLS: off
 
@@ -1014,7 +1014,7 @@ Created in `0025_driver_favourites` · RLS: driver_favourites_own (ALL), system_
 
 ### fleet_plan_items
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+One vehicle in a saved charging plan, with the facts the advice was based on at that time. Advice only: no charger is controlled.
 
 Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL), system_access (ALL)
 
@@ -1310,7 +1310,7 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · 
 
 ### energy_commissioning_checklist_items
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+The fixed list of commissioning checks and their order. The database refuses an acceptance while one of them is missing.
 
 Created in `0064_energy_report_lifecycle` · RLS: off
 
@@ -1627,7 +1627,7 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · 
 
 ### energy_source_precedence
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Which source supplies a value when several report it: an ordered list per parameter, for an organisation or one installation. Without a row the documented default applies.
 
 Created in `0069_field_edge_shared` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_source_precedence_distinct → energy_source_precedence_distinct()
 
@@ -1927,7 +1927,7 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 ### field_form_responses
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Answers to a form of a visit. Each saving raises the version; a saving based on an older version is a conflict, never an overwrite.
 
 Created in `0071_field_visits` · RLS: field_form_responses_access (ALL), system_access (ALL) · Triggers: field_form_responses_guard → field_form_responses_guard(), field_form_responses_site_tenant → field_site_tenant_guard()
 
@@ -1950,7 +1950,7 @@ Created in `0071_field_visits` · RLS: field_form_responses_access (ALL), system
 
 ### field_instruments
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Measuring instruments of an organisation. Shown as calibrated only with a stored calibration document and a due date that has not passed.
 
 Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL)
 
@@ -2007,7 +2007,7 @@ Created in `0071_field_visits` · RLS: field_measurements_access (ALL), system_a
 
 ### field_observations
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+What a person saw on site: text, kind, severity, optional equipment, photograph and place. Append-only; the record belongs to the customer.
 
 Created in `0071_field_visits` · RLS: field_observations_access (ALL), system_access (ALL) · Triggers: field_observations_append_only → field_append_only(), field_observations_site_tenant → field_site_tenant_guard()
 
@@ -2066,7 +2066,7 @@ Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (AL
 
 ### field_time_entries
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Working time a person recorded for a visit, approved or rejected by someone else in the same organisation. No rates, costs or pay. Not visible to the customer.
 
 Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_time_entries_guard → field_time_entries_guard()
 
@@ -2123,7 +2123,7 @@ Created in `0069_field_edge_shared` · RLS: service_delegations_parties (ALL), s
 
 ### service_visit_events
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Append-only history of a visit: who changed its state or its assignee, when, and with which note.
 
 Created in `0071_field_visits` · RLS: service_visit_events_access (ALL), system_access (ALL) · Triggers: service_visit_events_append_only → field_append_only(), service_visit_events_site_tenant → field_site_tenant_guard()
 
@@ -2189,7 +2189,7 @@ Created in `0071_field_visits` · RLS: service_visits_access (ALL), system_acces
 
 ### edge_batches
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Each telemetry batch Tropos Core has kept, with the acknowledgement it gave. A repeated batch gets the same answer; the same id with other content is refused.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_batches_append_only → edge_append_only()
 
@@ -2211,7 +2211,7 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 
 ### edge_data_loss
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Readings a gateway reports as lost (full queue, damaged file): period, number if known, reason. Counted once per incident.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_data_loss_append_only → edge_append_only()
 
@@ -2260,7 +2260,7 @@ Created in `0081_edge_diagnostic_sessions` · RLS: edge_diagnostic_sessions_acce
 
 ### edge_enrolments
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Single-use enrolment code of a gateway: a hash and an end time, never the code itself.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
 
@@ -2282,7 +2282,7 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 
 ### edge_equipment_mappings
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Which registered equipment a gateway reads, with which profile, at which private local address. Removed mappings stay as history.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_mappings_guard → edge_mappings_guard()
 
@@ -2309,7 +2309,7 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (A
 
 ### edge_gateway_keys
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Public keys a gateway has presented. A key counts only after a person has compared its fingerprint and approved it. The private key never leaves the gateway.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
 
@@ -2436,7 +2436,7 @@ Created in `0080_edge_gateways` · RLS: off · Triggers: edge_profiles_immutable
 
 ### edge_request_nonces
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Single-use numbers of signed gateway requests, so that a recorded request cannot be sent again. Old rows are deleted.
 
 Created in `0080_edge_gateways` · RLS: system_access (ALL)
 
@@ -2454,7 +2454,7 @@ Created in `0080_edge_gateways` · RLS: system_access (ALL)
 
 ### ai_budget_alerts
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Alerts already raised for a budget and month (50, 80 and 100 percent), so that each is raised once.
 
 Created in `0052_ai_gateway` · RLS: off
 
@@ -2471,7 +2471,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 ### ai_budgets
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Monthly hard limit of AI cost for the platform, a product, or a product of one organisation. An organisation without a budget is not entitled to use AI.
 
 Created in `0052_ai_gateway` · RLS: off
 
@@ -2492,7 +2492,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 ### ai_controls
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+One row: the platform-wide emergency switch for all AI requests, with the reason. A missing row counts as switched off.
 
 Created in `0052_ai_gateway` · RLS: off
 
@@ -2510,7 +2510,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 ### ai_prices
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Versioned price of a model, in USD per million tokens, with its source. Never edited: a new price is a new row. A model without a current price is not used.
 
 Created in `0052_ai_gateway` · RLS: off
 
@@ -2532,7 +2532,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 ### ai_usage
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+One row per AI request: who, which feature, reserved and actual cost, outcome. Questions, evidence and answers are never stored.
 
 Created in `0052_ai_gateway` · RLS: off
 
@@ -2568,7 +2568,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 ### ecosystem_consents
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+An organisation's agreement that its monthly totals for one indicator may contribute to one jurisdiction. It can expire or be revoked, and is checked again before each release.
 
 Created in `0046_cross_product_contributions` · RLS: off
 
@@ -2590,7 +2590,7 @@ Created in `0046_cross_product_contributions` · RLS: off
 
 ### ecosystem_contribution_events
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+History of each contribution: who moved it from which state to which, and why.
 
 Created in `0046_cross_product_contributions` · RLS: off
 
@@ -2609,7 +2609,7 @@ Created in `0046_cross_product_contributions` · RLS: off
 
 ### ecosystem_contributions
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Totals from Energy or Operations offered to a jurisdiction, with small groups suppressed. A workflow of different people; off unless CROSS_PRODUCT_REPORTING is on.
 
 Created in `0046_cross_product_contributions` · RLS: off · Triggers: ecosystem_contribution_guard → ecosystem_contribution_guard()
 
@@ -2637,7 +2637,7 @@ Created in `0046_cross_product_contributions` · RLS: off · Triggers: ecosystem
 
 ### ecosystem_release_ledger
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Every figure that was ever shown to an institution for a jurisdiction, indicator and year, also in a preview. New releases are compared with it, so that differences cannot reveal one organisation. Never returned to users.
 
 Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_ledger_immutable → ecosystem_ledger_immutable()
 
@@ -2659,7 +2659,7 @@ Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_led
 
 ### public_charging_site_confirmations
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Which import last contained a public charging site, so that a site which has disappeared from the source is not shown as current.
 
 Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmations_read (SELECT), system_access (ALL) · Triggers: public_charging_confirmations_guard → public_charging_confirmation_guard()
 
@@ -2713,7 +2713,7 @@ Created in `0041_public_charging_sites` · RLS: public_charging_sites_read (SELE
 
 ### public_data_sources
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Register of public data sources: publisher, licence, what may be done with the data, and when that was last reviewed. A source without cleared rights is not shown.
 
 Created in `0037_public_data` · RLS: off
 
@@ -2750,7 +2750,7 @@ Created in `0037_public_data` · RLS: off
 
 ### public_indicators
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Indicators of a public source with their own licence position and whether they may be shown, exported or given out by the API.
 
 Created in `0037_public_data` · RLS: off
 
@@ -2782,7 +2782,7 @@ Created in `0037_public_data` · RLS: off
 
 ### public_ingestion_runs
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Each import of public data: source, checksum of the file, and how many rows were new, unchanged, revised or refused.
 
 Created in `0037_public_data` · RLS: off
 
@@ -3344,7 +3344,7 @@ Created in `0007_closed_beta` · RLS: own_rows (ALL), system_access (ALL)
 
 ### outbound_messages
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+Messages to be sent (invitations, notices) and what became of them. Secrets are encrypted and erased after delivery. Nothing is sent while MAIL_PROVIDER is off.
 
 Created in `0050_outbound_messages` · RLS: off
 
@@ -3415,7 +3415,7 @@ Created in `0007_closed_beta` · RLS: off
 
 ### schema_compat
 
-_No description yet: add a COMMENT ON TABLE in a new migration._
+For each migration, the oldest application schema that still works with it. The readiness check refuses a database that is newer than the application can handle.
 
 Created in `0053_schema_compatibility` · RLS: off
 

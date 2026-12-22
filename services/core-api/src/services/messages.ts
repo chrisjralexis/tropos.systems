@@ -29,6 +29,7 @@ import type { Config } from '../config';
 import type { Db, Queryable } from '../db/db';
 import type { Logger } from '../obs/log';
 import { randomUUID } from 'node:crypto';
+import { escapeHtml } from './html';
 
 const newId = (prefix: string) => `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
 
@@ -141,7 +142,7 @@ export const redactAddress = (a: string) => {
 export const redactError = (s: string) => s.replace(/[^\s@]+@[^\s@]+/g, '[address]').replace(/https?:\/\/\S+/g, '[link]').replace(/[A-Za-z0-9_-]{24,}/g, '[redacted]').slice(0, 300);
 
 // ── Templates ──
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const esc = (s: unknown) => escapeHtml(s, '');
 const PRODUCT: Record<string, string> = { transition: 'Tropos Transition', operations: 'Tropos Operations', energy: 'Tropos Energy' };
 interface Rendered { subject: string; text: string; html: string }
 function frame(product: string, heading: string, paras: string[], action?: { label: string; url: string }, footer?: string): Rendered['html'] {

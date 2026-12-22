@@ -31,9 +31,6 @@ export const kwhS = (v: number | null | undefined) => (v == null ? '—' : `${Ma
 export const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
 /** "December 2026 to date" for a period starting on the 1st (the data's own period, never a fixed month). */
 export const monthToDate = (fromIso: string) => `${new Date(`${fromIso.slice(0, 10)}T12:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} to date`;
-/** Major units of a money value; 0 for an absent one. Use only where absence genuinely means nothing (e.g. no refund). */
-export const major = (m: { amountMinor: number } | null | undefined) => (m ? m.amountMinor / 100 : 0);
-
 export interface MoneyLike { amountMinor: number; currency: string }
 /**
  * Sum money values without ever mixing currencies or treating a missing amount as zero (Phase 6 WS6).
