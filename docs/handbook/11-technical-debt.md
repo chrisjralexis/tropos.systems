@@ -41,7 +41,7 @@ the history without making the product better.
 
 | Item | Why it matters | Way out | Size |
 |---|---|---|---|
-| The API document describes answers in detail for money, sessions and reports; elsewhere it has a summary and parameters only | A generated client has no types there; `live.ts` cannot be typed | Extend area by area with `openapi-schemas.test.ts`, then type the callers | M |
+| The API document describes the answers of 28 of 361 operations: money, sessions, support cases and all of Tropos Edge. Elsewhere it has a summary and parameters only | A generated client has no types there; `live.ts` cannot be typed | One area at a time, each in a pull request of its own, in [five steps](05-development.md#describing-the-answers-of-an-area). Next: `/v1/field` (21 operations, used by a separate client), then `/v1/energy` (51), then what `live.ts` reads | M, about S per area |
 | Expo 57 is one version behind | Security updates end some time after the next version | Follow Expo's upgrade guide in a branch; `npm run verify:native`, the native builds, then a real phone (none has been tested yet) | M |
 | Three moderate advisories in Expo's build tools (`minimatch`) | Build time only; not in any product. npm's automatic correction would install Expo 52 | Look again with each Expo update | — |
 | Provider settlement day, subscription days | One day wrong near midnight | The owner decides the day (D-13 in [13](13-launch-prerequisites.md#2--decisions-required-from-reap)); use `localDate` | S |

@@ -238,6 +238,236 @@ components:
         correction:
           oneOf: [{ type: 'null' }, { type: object, required: [from, to], properties: { from: { type: string, enum: [failed, declined] }, to: { type: string, enum: [captured] } } }]
           description: 'Phase 6.5: set when an exception case corrected a payment recorded failed or declined to captured (audited as payment.correction.late_capture)'
+    # Tropos Edge (/v1/edge). Checked against real answers, with no field left undescribed: openapi-schemas.test.ts.
+    EdgeTime: { type: string, format: date-time }
+    EdgeTimeOrNull: { type: [string, 'null'], format: date-time, description: 'null: it has not happened, or is not known' }
+    EdgeGateway:
+      type: object
+      description: A gateway as people see it. Connectivity is a fact about the gateway only, never about the equipment behind it.
+      required: [id, tenantId, energySiteId, siteName, name, status, configRevision, pollSeconds, agentVersion, hardware, lastSeenAt, connectivity, lastHealth, healthReport, approvedAt, revokedAt, revokeReason, createdAt]
+      properties:
+        id: { type: string }
+        tenantId: { type: string }
+        energySiteId: { type: string }
+        siteName: { type: [string, 'null'] }
+        name: { type: string }
+        status: { type: string, enum: [pending, awaiting_approval, active, revoked, decommissioned] }
+        configRevision: { type: integer }
+        pollSeconds: { type: integer, description: 'seconds between two readings (5 to 3600)' }
+        agentVersion: { type: [string, 'null'] }
+        hardware: { type: [string, 'null'], description: as the gateway names itself }
+        lastSeenAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        connectivity: { type: string, enum: [never_connected, online, offline] }
+        lastHealth: { oneOf: [{ $ref: '#/components/schemas/EdgeLastHealth' }, { type: 'null' }] }
+        healthReport:
+          type: object
+          description: The last report Core accepted and the last signed one it refused; the later of the two holds. A report that never arrived leaves nothing here.
+          required: [acceptedAt, refusedAt, refusedReason]
+          properties:
+            acceptedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+            refusedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+            refusedReason: { type: [string, 'null'], enum: [unsupported_protocol, invalid_report, conflicting_loss, null] }
+        approvedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        revokedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        revokeReason: { type: [string, 'null'] }
+        createdAt: { $ref: '#/components/schemas/EdgeTime' }
+    EdgeLastHealth:
+      type: object
+      description: The last accepted health report, as the gateway sent it. True at receivedAt, not necessarily now.
+      required: [protocol, agent, configRevision, queueDepth, oldestUnacknowledgedAt, diskFreeBytes, dataLoss, polls, receivedAt]
+      properties:
+        protocol: { type: integer }
+        agent: { type: object, required: [version], properties: { version: { type: string } } }
+        configRevision: { type: integer }
+        queueDepth: { type: integer, description: readings waiting on the gateway }
+        oldestUnacknowledgedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        diskFreeBytes: { type: [integer, 'null'] }
+        dataLoss: { type: array, items: { type: object, required: [from, to, observations, reason], properties: { id: { type: string }, from: { $ref: '#/components/schemas/EdgeTime' }, to: { $ref: '#/components/schemas/EdgeTime' }, observations: { type: integer }, reason: { $ref: '#/components/schemas/EdgeLossReason' } } } }
+        refusedObservations: { type: integer }
+        queueDamage: { type: object, required: [at, recovered], properties: { at: { $ref: '#/components/schemas/EdgeTime' }, recovered: { type: integer } } }
+        polls: { type: array, items: { type: object, required: [equipment, ok, at], properties: { equipment: { type: string }, ok: { type: boolean }, at: { $ref: '#/components/schemas/EdgeTime' }, error: { type: string } } } }
+        reportId: { type: string }
+        receivedAt: { $ref: '#/components/schemas/EdgeTime' }
+    EdgeLossReason: { type: string, enum: [queue_full, disk_full, corrupt] }
+    EdgeGatewayList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/EdgeGateway' } } } }
+    EdgeEnrolmentCode:
+      type: object
+      required: [enrolmentCode, expiresAt, shownOnce]
+      properties:
+        enrolmentCode: { type: string, description: 'single use; returned here once and stored only as a hash' }
+        expiresAt: { $ref: '#/components/schemas/EdgeTime' }
+        shownOnce: { type: boolean, enum: [true] }
+    EdgeGatewayCreated:
+      type: object
+      required: [gateway, enrolmentCode, expiresAt, shownOnce]
+      properties:
+        gateway: { $ref: '#/components/schemas/EdgeGateway' }
+        enrolmentCode: { type: string, description: 'single use; returned here once and stored only as a hash' }
+        expiresAt: { $ref: '#/components/schemas/EdgeTime' }
+        shownOnce: { type: boolean, enum: [true] }
+    EdgeGatewayDetail:
+      type: object
+      required: [gateway, keys, enrolmentCodes, mappings, dataLoss, queueDamage, signals, batches]
+      properties:
+        gateway: { $ref: '#/components/schemas/EdgeGateway' }
+        keys:
+          type: array
+          items:
+            type: object
+            required: [id, fingerprint, status, submittedAt, decidedBy, decidedAt]
+            properties:
+              id: { type: string }
+              fingerprint: { type: string, description: compared by a person with the one the gateway displays }
+              status: { type: string, enum: [pending, approved, rejected, revoked, superseded] }
+              submittedAt: { $ref: '#/components/schemas/EdgeTime' }
+              decidedBy: { type: [string, 'null'] }
+              decidedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        enrolmentCodes: { type: array, description: the state only; a code is never shown again, items: { type: object, required: [id, state, expiresAt, createdAt], properties: { id: { type: string }, state: { type: string, enum: [open, used, withdrawn, expired] }, expiresAt: { $ref: '#/components/schemas/EdgeTime' }, createdAt: { $ref: '#/components/schemas/EdgeTime' } } } }
+        mappings:
+          type: array
+          items:
+            type: object
+            description: 'Three separate facts: did the last reported poll reach the equipment, when did it last report anything, when last a good value.'
+            required: [id, deviceId, device, profile, host, port, unitId, createdAt, communication, lastObservedAt, lastGoodAt]
+            properties:
+              id: { type: string }
+              deviceId: { type: string }
+              device: { type: string }
+              profile: { type: string, description: 'key@version' }
+              host: { type: string, description: address on the local network of the gateway }
+              port: { type: integer }
+              unitId: { type: integer }
+              createdAt: { $ref: '#/components/schemas/EdgeTime' }
+              communication: { type: [object, 'null'], description: 'null: no report has said anything about it', required: [ok, at, error], properties: { ok: { type: boolean }, at: { $ref: '#/components/schemas/EdgeTime' }, error: { type: [string, 'null'] } } }
+              lastObservedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+              lastGoodAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        dataLoss: { type: array, description: readings the gateway counted as lost, items: { type: object, required: [from, to, observations, reason, reportedAt], properties: { from: { $ref: '#/components/schemas/EdgeTime' }, to: { $ref: '#/components/schemas/EdgeTime' }, observations: { type: integer }, reason: { $ref: '#/components/schemas/EdgeLossReason' }, reportedAt: { $ref: '#/components/schemas/EdgeTime' } } } }
+        queueDamage: { type: array, description: each damaged gateway queue once; how many readings were lost with it is unknown, items: { type: object, required: [at, recovered, reportedAt], properties: { at: { $ref: '#/components/schemas/EdgeTime' }, recovered: { type: integer }, reportedAt: { $ref: '#/components/schemas/EdgeTime' } } } }
+        signals:
+          type: array
+          description: Communication and data flow, never a diagnosis of the equipment.
+          items:
+            type: object
+            required: [signal, detail, openedAt, lastObservedAt, resolvedAt]
+            properties:
+              signal: { type: string, enum: [offline, telemetry_stale, equipment_unreachable, deliveries_rejected, queue_backlog, data_loss] }
+              detail: { type: object, additionalProperties: true, description: the facts behind the signal; they differ by signal }
+              openedAt: { $ref: '#/components/schemas/EdgeTime' }
+              lastObservedAt: { $ref: '#/components/schemas/EdgeTime' }
+              resolvedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' }
+        batches: { type: object, required: [count, lastReceivedAt], properties: { count: { type: integer }, lastReceivedAt: { $ref: '#/components/schemas/EdgeTimeOrNull' } } }
+    EdgeProfileParameter:
+      type: object
+      required: [name, unit, kind, functionCode, register, type, scale]
+      properties:
+        name: { type: string }
+        unit: { type: string, description: 'a value in another unit is rejected, never converted' }
+        kind: { type: string, enum: [instantaneous, cumulative, state] }
+        functionCode: { type: integer, enum: [3, 4], description: reading only }
+        register: { type: integer }
+        type: { type: string, enum: [uint16, int16, uint32, int32, float32] }
+        scale: { type: number }
+        wordOrder: { type: string, enum: [big, little] }
+        invalidRaw: { type: array, items: { type: number }, description: 'raw values that mean "not available"' }
+    EdgeProfileFacts:
+      type: object
+      required: [key, version, manufacturer, model, firmware, verification, sourceDocument, minPollSeconds, parameters]
+      properties:
+        key: { type: string }
+        version: { type: integer }
+        manufacturer: { type: string }
+        model: { type: string }
+        firmware: { type: [string, 'null'] }
+        verification: { type: string, enum: [synthetic, documentation_reviewed, bench_tested, field_validated, approved_commercial] }
+        sourceDocument: { type: string }
+        minPollSeconds: { type: integer }
+        parameters: { type: array, items: { $ref: '#/components/schemas/EdgeProfileParameter' } }
+    EdgeProfileList:
+      type: object
+      required: [data, note]
+      properties:
+        data: { type: array, items: { allOf: [{ $ref: '#/components/schemas/EdgeProfileFacts' }, { type: object, required: [ref], properties: { ref: { type: string, description: 'key@version' } } }] } }
+        note: { type: string }
+    EdgeObservations:
+      type: object
+      required: [energySiteId, from, to, data, counters, basis]
+      properties:
+        energySiteId: { type: string }
+        from: { type: string, description: as asked for; the last 24 hours when not given }
+        to: { type: string }
+        data:
+          type: array
+          items:
+            type: object
+            required: [deviceId, parameter, value, unit, quality, observedAt, receivedAt, stale, gatewayId, source]
+            properties:
+              deviceId: { type: string }
+              parameter: { type: string }
+              value: { type: [number, 'null'], description: 'null: the equipment gave no usable value; never zero in its place' }
+              unit: { type: string }
+              quality: { type: string, enum: [good, invalid, uncertain, comm_error] }
+              observedAt: { $ref: '#/components/schemas/EdgeTime' }
+              receivedAt: { $ref: '#/components/schemas/EdgeTime' }
+              stale: { type: boolean, description: more than six hours old when it arrived }
+              gatewayId: { type: string }
+              source: { type: string, enum: [edge] }
+        counters:
+          type: array
+          description: Energy between consecutive readings of a cumulative counter, per device.
+          items:
+            type: object
+            required: [deviceId, intervals, observedKwh, resets, gaps]
+            properties:
+              deviceId: { type: string }
+              intervals: { type: array, items: { type: object, required: [from, to, kwh, flag], properties: { from: { $ref: '#/components/schemas/EdgeTime' }, to: { $ref: '#/components/schemas/EdgeTime' }, kwh: { type: [number, 'null'], description: null unless the flag is ok }, flag: { type: string, enum: [ok, reset, gap, invalid] } } } }
+              observedKwh: { type: number, description: the sum of the intervals that could be counted }
+              resets: { type: integer }
+              gaps: { type: integer }
+        basis: { type: string }
+    EdgeEnrolled:
+      type: object
+      required: [gatewayId, fingerprint, status, next]
+      properties: { gatewayId: { type: string }, fingerprint: { type: string }, status: { type: string, enum: [awaiting_approval] }, next: { type: string } }
+    EdgeGatewayConfig:
+      type: object
+      description: What an approved gateway reads and how often. It holds no command.
+      required: [protocol, gatewayId, configRevision, pollSeconds, mappings, profiles]
+      properties:
+        protocol: { type: integer, enum: [1] }
+        gatewayId: { type: string }
+        configRevision: { type: integer }
+        pollSeconds: { type: integer }
+        mappings: { type: array, items: { type: object, required: [equipment, profile, host, port, unitId], properties: { equipment: { type: string }, profile: { type: string }, host: { type: string }, port: { type: integer }, unitId: { type: integer } } } }
+        profiles: { type: object, description: by profile reference (key@version), additionalProperties: { $ref: '#/components/schemas/EdgeProfileFacts' } }
+    EdgeTelemetryAck:
+      type: object
+      description: Accounts for every observation of the batch once (accepted, duplicate or rejected). The gateway deletes its copy on the strength of it.
+      required: [batchId, sequence, accepted, duplicates, rejected, stale, configRevision]
+      properties:
+        batchId: { type: string }
+        sequence: { type: integer }
+        accepted: { type: integer }
+        duplicates: { type: integer }
+        rejected: { type: array, items: { type: object, required: [index, reason], properties: { index: { type: integer }, reason: { type: string } } } }
+        stale: { type: integer, description: accepted, but more than six hours old when they arrived }
+        replayed: { type: boolean, description: the batch was already recorded; this is the stored answer }
+        configRevision: { type: integer }
+    EdgeHealthAnswer:
+      type: object
+      required: [received, configRevision, dataLossRecorded]
+      properties:
+        received: { type: boolean, enum: [true] }
+        configRevision: { type: integer }
+        dataLossRecorded: { type: integer, description: loss records stored by this report (not those known before) }
+        receipt:
+          type: object
+          description: Only for a report with a reportId. The gateway forgets an incident only when it is named here.
+          required: [gatewayId, reportId, dataLoss, queueDamage]
+          properties:
+            gatewayId: { type: string }
+            reportId: { type: string }
+            dataLoss: { type: array, items: { type: object, required: [id, state], properties: { id: { type: string }, state: { type: string, enum: [recorded, already_recorded] } } } }
+            queueDamage: { type: [object, 'null'], required: [at, state], properties: { at: { type: string }, state: { type: string, enum: [recorded, already_recorded] } } }
 paths:
   /healthz:
     get: { summary: 'Liveness', security: [], responses: { '200': { description: ok } } }
@@ -667,32 +897,32 @@ paths:
     get: { summary: 'The visit''s diagnostic sessions with the gateway''s telemetry for each window only, summarised per device and parameter (source edge, quality counts, data loss) and a descriptive before/after comparison. Not a diagnosis or acceptance result. A provider whose delegation ended receives recordsVisible false', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: not visible } } }
   # ── C.9E.1 Tropos Edge (0080) ───────────────────────────────────────────
   /v1/edge/gateways:
-    get: { summary: 'Edge gateways of the installations the caller can read (energy.read), with gateway connectivity as its own fact, and healthReport { acceptedAt, refusedAt, refusedReason }: the last health report Core accepted and the last signed one it refused (unsupported_protocol, invalid_report, conflicting_loss; the later of the two holds)', parameters: [{ name: energySiteId, in: query, required: false, schema: { type: string } }], responses: { '200': { description: ok }, '403': { description: energy.read required } } }
-    post: { summary: 'Create a pending gateway for one installation (energy.write) and return a single-use enrolment code, shown once and stored only as a hash (24 h)', responses: { '201': { description: created with code }, '403': { description: energy.write required }, '404': { description: installation not visible } } }
+    get: { summary: 'Edge gateways of the installations the caller can read (energy.read), with gateway connectivity as its own fact, and healthReport { acceptedAt, refusedAt, refusedReason }: the last health report Core accepted and the last signed one it refused (unsupported_protocol, invalid_report, conflicting_loss; the later of the two holds)', parameters: [{ name: energySiteId, in: query, required: false, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeGatewayList' } } } }, '403': { description: energy.read required } } }
+    post: { summary: 'Create a pending gateway for one installation (energy.write) and return a single-use enrolment code, shown once and stored only as a hash (24 h)', responses: { '201': { description: created with code, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeGatewayCreated' } } } }, '403': { description: energy.write required }, '404': { description: installation not visible } } }
   /v1/edge/gateways/{id}:
-    get: { summary: 'Gateway detail: keys (fingerprints), enrolment codes (state only), mapped equipment with equipment communication, telemetry freshness, reported data loss (counted), queueDamage (each damaged gateway queue once; how many readings were lost is unknown), and healthReport as in the list', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: not visible } } }
+    get: { summary: 'Gateway detail: keys (fingerprints), enrolment codes (state only), mapped equipment with equipment communication, telemetry freshness, reported data loss (counted), queueDamage (each damaged gateway queue once; how many readings were lost is unknown), and healthReport as in the list', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeGatewayDetail' } } } }, '404': { description: not visible } } }
   /v1/edge/gateways/{id}/enrolment-code:
-    post: { summary: 'Issue a new single-use code (withdraws open codes). For an active gateway this starts a key rotation that needs re-approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: issued }, '403': { description: energy.write required }, '409': { description: revoked or decommissioned } } }
+    post: { summary: 'Issue a new single-use code (withdraws open codes). For an active gateway this starts a key rotation that needs re-approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: issued, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeEnrolmentCode' } } } }, '403': { description: energy.write required }, '409': { description: revoked or decommissioned } } }
   /v1/edge/gateways/{id}/approve:
-    post: { summary: 'Approve the waiting key after comparing the fingerprint the gateway displays (energy.write); supersedes any previous key', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: active }, '409': { description: no key waiting }, '422': { description: fingerprint does not match } } }
+    post: { summary: 'Approve the waiting key after comparing the fingerprint the gateway displays (energy.write); supersedes any previous key', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: active, content: { application/json: { schema: { type: object, required: [id, status], properties: { id: { type: string }, status: { type: string, enum: [active] } } } } } }, '409': { description: no key waiting }, '422': { description: fingerprint does not match } } }
   /v1/edge/gateways/{id}/revoke:
-    post: { summary: 'Revoke (or decommission) a gateway with a reason; its keys stop working at once; final', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: revoked }, '400': { description: reason missing }, '409': { description: already revoked } } }
+    post: { summary: 'Revoke (or decommission) a gateway with a reason; its keys stop working at once; final', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: revoked, content: { application/json: { schema: { type: object, required: [id, status], properties: { id: { type: string }, status: { type: string, enum: [revoked, decommissioned] } } } } } }, '400': { description: reason missing }, '409': { description: already revoked } } }
   /v1/edge/gateways/{id}/mappings:
-    post: { summary: 'Map registered equipment of the gateway''s installation to a profile, on a private local address (energy.write); bumps the configuration revision', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: mapped }, '404': { description: equipment not at this installation }, '409': { description: already mapped }, '422': { description: unknown profile or non-local address } } }
+    post: { summary: 'Map registered equipment of the gateway''s installation to a profile, on a private local address (energy.write); bumps the configuration revision', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: mapped, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string } } } } } }, '404': { description: equipment not at this installation }, '409': { description: already mapped }, '422': { description: unknown profile or non-local address } } }
   /v1/edge/gateways/{id}/mappings/{mappingId}/remove:
-    post: { summary: 'Remove a mapping (kept for history)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: mappingId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: removed }, '404': { description: not found } } }
+    post: { summary: 'Remove a mapping (kept for history)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: mappingId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: removed, content: { application/json: { schema: { type: object, required: [removed], properties: { removed: { type: boolean, enum: [true] } } } } } }, '404': { description: not found } } }
   /v1/edge/profiles:
-    get: { summary: 'Versioned equipment profiles (read function codes only) with verification status. Only synthetic.inverter@1 exists in C.9E.1', responses: { '200': { description: ok } } }
+    get: { summary: 'Versioned equipment profiles (read function codes only) with verification status. Only synthetic.inverter@1 exists in C.9E.1', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeProfileList' } } } } } }
   /v1/edge/observations:
-    get: { summary: 'Edge observations of an installation (source edge) and counter energy derived between real readings; resets and gaps reported, never counted or filled', parameters: [{ name: energySiteId, in: query, required: true, schema: { type: string } }, { name: deviceId, in: query, required: false, schema: { type: string } }, { name: parameter, in: query, required: false, schema: { type: string } }, { name: from, in: query, required: false, schema: { type: string } }, { name: to, in: query, required: false, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: installation not visible } } }
+    get: { summary: 'Edge observations of an installation (source edge) and counter energy derived between real readings; resets and gaps reported, never counted or filled', parameters: [{ name: energySiteId, in: query, required: true, schema: { type: string } }, { name: deviceId, in: query, required: false, schema: { type: string } }, { name: parameter, in: query, required: false, schema: { type: string } }, { name: from, in: query, required: false, schema: { type: string } }, { name: to, in: query, required: false, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeObservations' } } } }, '404': { description: installation not visible } } }
   /v1/edge/enrol:
-    post: { summary: 'Gateway enrolment with a single-use code and an Ed25519 public key (SPKI DER, base64); returns the fingerprint to compare. Nothing is accepted until an administrator approves', security: [], responses: { '201': { description: awaiting approval }, '400': { description: not an Ed25519 key }, '404': { description: code not valid } } }
+    post: { summary: 'Gateway enrolment with a single-use code and an Ed25519 public key (SPKI DER, base64); returns the fingerprint to compare. Nothing is accepted until an administrator approves', security: [], responses: { '201': { description: awaiting approval, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeEnrolled' } } } }, '400': { description: not an Ed25519 key }, '404': { description: code not valid } } }
   /v1/edge/config:
-    get: { summary: 'Configuration for an approved gateway (mappings and the profiles they use). Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol)', security: [], responses: { '200': { description: ok }, '401': { description: signature not accepted } } }
+    get: { summary: 'Configuration for an approved gateway (mappings and the profiles they use). Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol)', security: [], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeGatewayConfig' } } } }, '401': { description: signature not accepted } } }
   /v1/edge/telemetry:
-    post: { summary: 'Telemetry protocol 1 (docs/98 §4): at most 2,000 observations and 256 KB; idempotent by batch id; scope from the gateway; units never converted; acknowledgement after commit. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol)', security: [], responses: { '200': { description: acknowledgement }, '400': { description: invalid batch }, '401': { description: signature not accepted }, '409': { description: protocol or agent version not supported (data stays on the gateway) } } }
+    post: { summary: 'Telemetry protocol 1 (docs/98 §4): at most 2,000 observations and 256 KB; idempotent by batch id; scope from the gateway; units never converted; acknowledgement after commit. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol)', security: [], responses: { '200': { description: acknowledgement, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeTelemetryAck' } } } }, '400': { description: invalid batch }, '401': { description: signature not accepted }, '409': { description: protocol or agent version not supported (data stays on the gateway) } } }
   /v1/edge/health:
-    post: { summary: 'Gateway health: queue depth, oldest unacknowledged observation, disk, per-equipment poll results and counted data loss. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol). A report with a reportId is answered with a receipt that names the gateway, the report and every incident (recorded or already_recorded); the gateway forgets only what the receipt names', security: [], responses: { '200': { description: 'recorded: { received, configRevision, dataLossRecorded, receipt? }' }, '400': { description: 'invalid report, or a data-loss id used twice' }, '401': { description: signature not accepted }, '409': { description: 'protocol not supported, or a data-loss id already used for another incident; nothing of the report is stored. The time and the reason of a refused signed report are kept and shown to people of the installation' } } }
+    post: { summary: 'Gateway health: queue depth, oldest unacknowledged observation, disk, per-equipment poll results and counted data loss. Signed gateway request: headers x-tropos-gateway, x-tropos-timestamp, x-tropos-nonce (single use) and x-tropos-signature (Ed25519 over method, path, timestamp, nonce and body SHA-256; packages/edge-protocol). A report with a reportId is answered with a receipt that names the gateway, the report and every incident (recorded or already_recorded); the gateway forgets only what the receipt names', security: [], responses: { '200': { description: recorded, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeHealthAnswer' } } } }, '400': { description: 'invalid report, or a data-loss id used twice' }, '401': { description: signature not accepted }, '409': { description: 'protocol not supported, or a data-loss id already used for another incident; nothing of the report is stored. The time and the reason of a refused signed report are kept and shown to people of the installation' } } }
   /v1/work-orders/{id}/customer-acknowledgement:
     post: { summary: 'Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '409': { description: not completed or already acknowledged } } }
   /v1/integrations/adapters:

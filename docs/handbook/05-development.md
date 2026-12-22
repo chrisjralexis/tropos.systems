@@ -68,6 +68,16 @@
 
 **Diagrams:** validate Mermaid by pasting into any Mermaid renderer, or with `mermaid.parse()` in a browser.
 
+### Describing the answers of an area
+
+Few operations in the API document say what they answer ([11](11-technical-debt.md#113--behaviour-contracts-and-tools)). Tropos Edge is the example to follow:
+
+1. Choose one path prefix, such as `/v1/field`. Read what the module really sends; do not describe what it ought to send.
+2. Describe it in `components/schemas` with every field in `required`. A value that can be missing is `[string, 'null']`, with what null means. State units and closed lists.
+3. Refer to it from each operation's success answer.
+4. Copy the last test of `services/core-api/test/openapi-schemas.test.ts`. It calls every operation once empty and once full, checks each answer against its description, refuses any field that is not described, and fails when an operation of the area is missing.
+5. Run `npm run docs:generate` and update `openapiSha256`. If an answer looks wrong, correct it in a change of its own.
+
 ## 4 · Where the rules are tested
 
 | Rule | Tests |
@@ -80,7 +90,7 @@
 | Field: delegation, visits, offline sync | `c9fe-shared-foundation.test.ts`, `c9f1-field-visits.test.ts`, `c101-field-dispatch.test.ts`; `apps/field/tests` |
 | Edge: identity, delivery, loss | `c9e1-edge.test.ts`, `edge-monitor.test.ts`; `services/edge-agent/test`, `packages/edge-protocol/test` |
 | Intelligence: budgets, refusals, what a user may see | `c8-intelligence.test.ts`, `c9*-ai-*.test.ts`, `c10-intelligence-eval.test.ts` |
-| Contract | `contract.test.ts` (OpenAPI valid and matching the routes), `privileged-paths.test.ts` |
+| Contract | `contract.test.ts` (OpenAPI valid and matching the routes), `openapi-schemas.test.ts` (real answers against their description), `privileged-paths.test.ts` |
 | Configuration guards | `config.test.ts`; `scripts/profile-smoke.mjs` |
 | UI view models | `apps/{operations,energy,transition,field}/tests`, `apps/driver` (Vitest) |
 | No sample of the design on a live screen | `apps/operations/tests/no-samples-live.test.ts`; `tests/e2e/c103c-driver.spec.ts` |
