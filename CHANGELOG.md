@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### What Energy, Field and Edge say is true (C.10.3A)
+
+- **Fixed (Energy reports, integrity):** days without any data were left out of the count and the chart, so a month with data on 14 of 30 days could read "All days in the period were complete". Every day and month of the period is now counted and drawn; the CSV lists them with empty cells. The completeness figure and the calculations were right and are unchanged. Issued documents stay as they are; a report approved in the old wording must be reviewed again before it is issued (report renderer 2.2).
+- **Fixed (Energy reports, printing):** page 1 was mostly empty, REAP's header faded and the chart lost its key.
+- **Fixed (Energy, site page):** "30 days" added up 31, so a site showed another generation and other savings than in the portfolio. Both now use the same days and name them. "48 h" is yesterday and today; it could reach back three days.
+- **Fixed (Energy, site overview):** "What should I do?" said "No action needed" above open repairs and above finished work that only the customer can confirm.
+- **Fixed (Edge and connectivity):** with a gateway out of contact, the open panel still said "Online" and its equipment "Answered last poll", and an old reading was called instantaneous. The panel now follows the list, facts are shown as last known with their age, and equipment read from the simulator says so.
+- **Fixed (Field):** submitting a visit left behind, without a word, what was typed and not recorded. It is now named first, and so is an incomplete form, which was refused only later. A complete visit is submitted with one tap as before. The app no longer says "Nothing to send." each time it opens.
+- **Migrations, API, versions of the applications:** unchanged.
+
 ### Starting Tropos on Windows (C.10.2)
 
 - **Fixed (demo, Windows):** `npm run demo`, `demo:smoke`, `demo:edge` and `dev` could not start on Windows: they started npm and tsx in a way only macOS and Linux allow, the Driver's web server exited at once, and stopping left programs running.

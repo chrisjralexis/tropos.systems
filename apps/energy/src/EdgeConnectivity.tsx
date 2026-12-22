@@ -2,8 +2,12 @@
 // "status": gateway connectivity, equipment communication, telemetry freshness, and observed energy. A missing value is
 // "—", never zero. Approving a gateway means comparing the fingerprint it displays; the enrolment code is shown once.
 // Read-only acquisition: nothing on this page can send a command to a gateway or to equipment.
+//
+// C.10.3A: a fact is shown with the moment it was true. While a gateway is out of contact, what it said about its
+// equipment is the last thing heard, not the present state; a value that is too old is not called instantaneous; and
+// equipment read from the simulator says so beside its name.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, fmtAge, fmtDate, type Tone } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, ProvenanceTag, Select, Skeleton, fmtAge, fmtDate, type Tone } from '@tropos/ui-web';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type Site = { id: string; tenantId: string; name: string };
@@ -27,6 +31,9 @@ type Obs = { data: { deviceId: string; parameter: string; value: number | null; 
 const STATUS_TONE: Record<string, Tone> = { pending: 'neutral', awaiting_approval: 'warn', active: 'ok', revoked: 'danger', decommissioned: 'neutral' };
 const CONN: Record<Gateway['connectivity'], { label: string; tone: Tone }> = { online: { label: 'Online', tone: 'ok' }, offline: { label: 'Offline', tone: 'danger' }, never_connected: { label: 'Never connected', tone: 'neutral' } };
 const words = (s: string) => s.replace(/_/g, ' ');
+/** Too old to call present: 15 minutes, or three polls and two minutes if longer. The rule of the monitoring signal
+ *  `telemetry_stale` (docs/103 §5). The API's `stale` is another fact: the reading was already old when it arrived. */
+export const outOfDate = (at: string, pollSeconds: number, now = Date.now()) => now - Date.parse(at) > Math.max(15 * 60_000, (3 * pollSeconds + 120) * 1000);
 
 async function api<T>(f: Fetcher, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const r = await f(path, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
@@ -39,8 +46,9 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
   const [rows, setRows] = useState<Gateway[] | null>(null);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [tick, setTick] = useState(0); // the open gateway is read again whenever the list is
   const [created, setCreated] = useState<{ code: string; expiresAt: string; gateway: string } | null>(null);
-  const load = useCallback(async () => { try { setErr(''); setRows((await api<{ data: Gateway[] }>(fetcher, 'GET', '/v1/edge/gateways')).data); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } }, [fetcher]);
+  const load = useCallback(async () => { try { setErr(''); setRows((await api<{ data: Gateway[] }>(fetcher, 'GET', '/v1/edge/gateways')).data); setTick((n) => n + 1); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } }, [fetcher]);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 15_000); return () => clearInterval(t); }, [load]); // gateways enrol and report on their own
   const writable = sites.filter((s) => canWrite(s.tenantId));
   const [f, setF] = useState({ siteId: '', name: '' });
@@ -62,6 +70,20 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
           <Button size="sm" onClick={() => { setCreated(null); void load(); }}>I have recorded it</Button>
         </Notice>
       ) : null}
+      <Card title="Gateways" actions={<Button size="sm" onClick={() => void load()}>Refresh</Button>}>
+        {err ? <ErrorState detail={err} onRetry={() => void load()} /> : rows == null ? <Skeleton height={80} /> : (
+          <DataTable rows={rows} rowKey={(g) => g.id} caption="Edge gateways of the installations you can see" empty="No gateways yet."
+            columns={[
+              { id: 'name', header: 'Gateway', cell: (g) => <><strong>{g.name}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{g.siteName ?? '—'}</span></> },
+              { id: 'status', header: 'Status', cell: (g) => <Badge tone={STATUS_TONE[g.status] ?? 'neutral'}>{words(g.status)}</Badge> },
+              { id: 'conn', header: 'Gateway connectivity', cell: (g) => <><Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>{g.lastSeenAt ? <span style={{ color: 'var(--tp-color-text-muted)' }}> · {fmtAge(g.lastSeenAt)}</span> : null}</> },
+              { id: 'queue', header: 'Queued on gateway', numeric: true, cell: (g) => (g.lastHealth?.queueDepth == null ? '—' : <>{g.lastHealth.queueDepth}{g.connectivity === 'offline' ? <Then> at the last contact</Then> : null}</>) },
+              { id: 'agent', header: 'Agent', cell: (g) => g.agentVersion ?? '—' },
+              { id: 'open', header: '', cell: (g) => <Button size="sm" onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Close' : 'Details'}</Button> },
+            ]} />
+        )}
+      </Card>
+      {open ? <GatewayDetail key={open} id={open} tick={tick} fetcher={fetcher} canWrite={canWrite} toast={toast} onChanged={() => void load()} /> : null}
       {writable.length ? (
         <Card title="Add a gateway" subtitle="One gateway belongs to one installation. Its organisation and installation can never change.">
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
@@ -71,25 +93,13 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
           <Button variant="primary" disabled={!f.siteId || !f.name.trim()} onClick={() => void create()}>Create gateway and enrolment code</Button>
         </Card>
       ) : null}
-      <Card title="Gateways" actions={<Button size="sm" onClick={() => void load()}>Refresh</Button>}>
-        {err ? <ErrorState detail={err} onRetry={() => void load()} /> : rows == null ? <Skeleton height={80} /> : (
-          <DataTable rows={rows} rowKey={(g) => g.id} caption="Edge gateways of the installations you can see" empty="No gateways yet."
-            columns={[
-              { id: 'name', header: 'Gateway', cell: (g) => <><strong>{g.name}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{g.siteName ?? '—'}</span></> },
-              { id: 'status', header: 'Status', cell: (g) => <Badge tone={STATUS_TONE[g.status] ?? 'neutral'}>{words(g.status)}</Badge> },
-              { id: 'conn', header: 'Gateway connectivity', cell: (g) => <><Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>{g.lastSeenAt ? <span style={{ color: 'var(--tp-color-text-muted)' }}> · {fmtAge(g.lastSeenAt)}</span> : null}</> },
-              { id: 'queue', header: 'Queued on gateway', numeric: true, cell: (g) => (g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)) },
-              { id: 'agent', header: 'Agent', cell: (g) => g.agentVersion ?? '—' },
-              { id: 'open', header: '', cell: (g) => <Button size="sm" onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Close' : 'Details'}</Button> },
-            ]} />
-        )}
-      </Card>
-      {open ? <GatewayDetail key={open} id={open} fetcher={fetcher} canWrite={canWrite} toast={toast} onChanged={() => void load()} /> : null}
     </div>
   );
 }
 
-function GatewayDetail({ id, fetcher, canWrite, toast, onChanged }: { id: string; fetcher: Fetcher; canWrite: (tenantId: string) => boolean; toast: (m: string, tone?: string) => void; onChanged: () => void }) {
+const Then = ({ children }: { children: ReactNode }) => <span style={{ color: 'var(--tp-color-text-muted)', fontSize: 12.5 }}>{children}</span>;
+
+function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: string; tick: number; fetcher: Fetcher; canWrite: (tenantId: string) => boolean; toast: (m: string, tone?: string) => void; onChanged: () => void }) {
   const [d, setD] = useState<Detail | null>(null);
   const [obs, setObs] = useState<Obs | null>(null);
   const [err, setErr] = useState('');
@@ -104,17 +114,23 @@ function GatewayDetail({ id, fetcher, canWrite, toast, onChanged }: { id: string
       const det = await api<Detail>(fetcher, 'GET', `/v1/edge/gateways/${id}`);
       setD(det);
       setObs(await api<Obs>(fetcher, 'GET', `/v1/edge/observations?energySiteId=${encodeURIComponent(det.gateway.energySiteId)}`));
-      setDevices((await api<{ data: { id: string; kind: string; serial: string | null }[] }>(fetcher, 'GET', `/v1/energy/devices?energySiteId=${encodeURIComponent(det.gateway.energySiteId)}`)).data);
-      setProfiles((await api<{ data: typeof profiles }>(fetcher, 'GET', '/v1/edge/profiles')).data);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
   }, [fetcher, id]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, tick]);
+  // The choices of the mapping form change rarely: read once, not with every refresh.
+  const siteId = d?.gateway.energySiteId;
+  useEffect(() => {
+    if (!siteId) return;
+    void Promise.all([api<{ data: typeof devices }>(fetcher, 'GET', `/v1/energy/devices?energySiteId=${encodeURIComponent(siteId)}`), api<{ data: typeof profiles }>(fetcher, 'GET', '/v1/edge/profiles')])
+      .then(([x, y]) => { setDevices(x.data); setProfiles(y.data); }).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [fetcher, siteId]);
   if (err) return <ErrorState detail={err} onRetry={() => void load()} />;
   if (!d) return <Skeleton height={120} />;
   const g = d.gateway;
   const write = canWrite(g.tenantId) && !['revoked', 'decommissioned'].includes(g.status);
   const pending = d.keys.find((k) => k.status === 'pending');
   const act = async (path: string, body: unknown, msg: string) => { try { await api(fetcher, 'POST', `/v1/edge/gateways/${id}/${path}`, body); toast(msg); await load(); onChanged(); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); } };
+  const offline = g.connectivity === 'offline' && g.status === 'active';
   const latest = (dev: string, p: string) => obs?.data.filter((o) => o.deviceId === dev && o.parameter === p).at(-1);
   return (
     <Card title={`${g.name} · ${g.siteName ?? '—'}`} subtitle={`Configuration revision ${g.configRevision} · poll every ${g.pollSeconds} s · ${d.batches.count} batch${d.batches.count === 1 ? '' : 'es'} received`}>
@@ -128,14 +144,20 @@ function GatewayDetail({ id, fetcher, canWrite, toast, onChanged }: { id: string
         </Notice>
       ) : null}
       {g.status === 'revoked' || g.status === 'decommissioned' ? <Notice tone="danger" title={`Gateway ${g.status}`}>{g.revokeReason ?? '—'}</Notice> : null}
-      {d.signals.filter((x) => !x.resolvedAt).map((x) => (
-        <Notice key={x.signal} tone={x.signal === 'offline' || x.signal === 'data_loss' ? 'danger' : 'warn'} title={`${SIGNAL[x.signal]?.title ?? words(x.signal)} · since ${fmtDate(x.openedAt, { time: true })}`}>
+      {/* Contact is judged now, on this page; the monitoring signal of the same name follows within minutes. */}
+      {offline ? (
+        <Notice tone="danger" title={`No contact with the gateway since ${fmtDate(g.lastSeenAt, { time: true })}`}>
+          Everything below is what it last reported. {SIGNAL.offline!.look}
+        </Notice>
+      ) : null}
+      {d.signals.filter((x) => !x.resolvedAt && x.signal !== 'offline').map((x) => (
+        <Notice key={x.signal} tone={x.signal === 'data_loss' ? 'danger' : 'warn'} title={`${SIGNAL[x.signal]?.title ?? words(x.signal)} · since ${fmtDate(x.openedAt, { time: true })}`}>
           {x.detail.observations != null ? `${x.detail.observations} readings. ` : ''}{x.detail.reasons?.length ? `Reason: ${x.detail.reasons.join('; ')}. ` : ''}{SIGNAL[x.signal]?.look ?? ''}
         </Notice>
       ))}
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', margin: '8px 0' }}>
         <Fact label="Gateway connectivity" value={<Badge tone={CONN[g.connectivity].tone} dot>{CONN[g.connectivity].label}</Badge>} note={g.lastSeenAt ? `last contact ${fmtAge(g.lastSeenAt)}` : 'no contact yet'} />
-        <Fact label="Queued on the gateway" value={g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)} note={g.lastHealth?.oldestUnacknowledgedAt ? `oldest ${fmtAge(g.lastHealth.oldestUnacknowledgedAt)}` : '—'} />
+        <Fact label="Queued on the gateway" value={g.lastHealth?.queueDepth == null ? '—' : String(g.lastHealth.queueDepth)} note={`${g.lastHealth?.oldestUnacknowledgedAt ? `oldest ${fmtAge(g.lastHealth.oldestUnacknowledgedAt)}` : g.lastHealth ? 'nothing waiting' : '—'}${offline ? ' · at the last contact' : ''}`} />
         <Fact label="Reported data loss" value={String(d.dataLoss.reduce((n, l) => n + l.observations, 0))} note={d.dataLoss.length ? `${d.dataLoss.length} period${d.dataLoss.length === 1 ? '' : 's'}; never filled in` : 'none reported'} />
         <Fact label="Key" value={d.keys.find((k) => k.status === 'approved')?.fingerprint.slice(0, 19) ?? '—'} note={d.keys.find((k) => k.status === 'approved') ? 'approved' : 'no approved key'} />
       </div>
@@ -143,10 +165,13 @@ function GatewayDetail({ id, fetcher, canWrite, toast, onChanged }: { id: string
       {!d.mappings.length ? <EmptyState title="No equipment mapped">Map registered equipment of this installation to a verified profile.</EmptyState> : (
         <DataTable rows={d.mappings} rowKey={(x) => x.id} caption="Mapped equipment: communication, freshness and observed values are separate facts"
           columns={[
-            { id: 'dev', header: 'Equipment', cell: (x) => <>{x.device}<br /><span style={{ color: 'var(--tp-color-text-muted)', fontFamily: 'var(--tp-font-mono)', fontSize: 12 }}>{x.profile} · {x.host}:{x.port} · unit {x.unitId}</span></> },
-            { id: 'comm', header: 'Equipment communication', cell: (x) => (x.communication ? <Badge tone={x.communication.ok ? 'ok' : 'danger'}>{x.communication.ok ? 'Answered last poll' : `No answer: ${x.communication.error ?? '—'}`}</Badge> : '—') },
-            { id: 'fresh', header: 'Telemetry freshness', cell: (x) => (x.lastGoodAt ? `last good value ${fmtAge(x.lastGoodAt)}` : '—') },
-            { id: 'p', header: 'AC power (instantaneous)', numeric: true, cell: (x) => { const o = latest(x.deviceId, 'ac_active_power'); return o?.value == null ? '—' : `${o.value} ${o.unit}${o.stale ? ' (stale)' : ''}`; } },
+            { id: 'dev', header: 'Equipment', cell: (x) => <>{x.device}{x.profile.startsWith('synthetic.') ? <> <ProvenanceTag source="simulated" /><br /><Then>A simulator, not real equipment</Then></> : null}<br /><span style={{ color: 'var(--tp-color-text-muted)', fontFamily: 'var(--tp-font-mono)', fontSize: 12 }}>{x.profile} · {x.host}:{x.port} · unit {x.unitId}</span></> },
+            { id: 'comm', header: 'Equipment communication', cell: (x) => (!x.communication ? <><Badge tone="neutral">Not reported</Badge></>
+              : offline ? <><Badge tone="neutral">Not known now</Badge><br /><Then>{x.communication.ok ? 'Answered' : 'Did not answer'} at the last contact</Then></>
+              : <Badge tone={x.communication.ok ? 'ok' : 'danger'}>{x.communication.ok ? 'Answered last poll' : `No answer: ${x.communication.error ?? '—'}`}</Badge>) },
+            { id: 'fresh', header: 'Telemetry freshness', cell: (x) => { const old = !!x.lastGoodAt && outOfDate(x.lastGoodAt, g.pollSeconds);
+              return !x.lastGoodAt ? <Badge tone="neutral">No reading received</Badge> : <><Badge tone={old ? 'warn' : offline ? 'neutral' : 'ok'}>{old ? 'Out of date' : offline ? 'Last known' : 'Current'}</Badge><br /><Then>last good value {fmtAge(x.lastGoodAt)}</Then></>; } },
+            { id: 'p', header: 'AC power, latest reading', numeric: true, cell: (x) => { const o = latest(x.deviceId, 'ac_active_power'); return o?.value == null ? '—' : <>{o.value} {o.unit}{offline || outOfDate(o.observedAt, g.pollSeconds) ? <><br /><Then>{fmtAge(o.observedAt)}, not the present output</Then></> : null}</>; } },
             { id: 'e', header: 'Observed energy, last 24 h', numeric: true, cell: (x) => { const c = obs?.counters.find((k) => k.deviceId === x.deviceId); return !c || !c.intervals.length ? '—' : `${c.observedKwh} kWh${c.resets ? ` · ${c.resets} counter reset${c.resets === 1 ? '' : 's'} not counted` : ''}${c.gaps ? ` · ${c.gaps} gap${c.gaps === 1 ? '' : 's'}` : ''}`; } },
             ...(write ? [{ id: 'rm', header: '', cell: (x: Detail['mappings'][number]) => <Button size="sm" onClick={() => void act(`mappings/${x.id}/remove`, {}, 'Mapping removed.')}>Remove</Button> }] : []),
           ]} />

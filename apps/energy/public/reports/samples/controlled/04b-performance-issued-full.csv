@@ -1,8 +1,8 @@
 # Tropos Energy performance report (data basis: synthetic)
-reference,TRP-PERF-202611-3E3C00
+reference,TRP-PERF-202611-050BDA
 revision,1
 status,issued
-content_sha256,fda32f07e05b2d9a3b0748126aa6047fef058a44e719a3be798f433d0e3e6792
+content_sha256,67f9ba1a1865b5dabf0fe39c9b1088ce2b201f731c599eab8bea490be85d4f03
 site_id,esite_harbour_cold
 site,Harbour Foods — cold store PV
 lifecycle,operating
@@ -12,46 +12,57 @@ period_first_day,2026-11-01
 period_last_day,2026-11-30
 timezone,America/Grenada
 dc_kwp,250
-generation_kwh,21129.842
+generation_kwh,15752.563
 generation_provenance,simulated
-consumption_kwh,74276.288
-grid_import_kwh,53265.885
+consumption_kwh,54858.670
+grid_import_kwh,39225.545
 grid_export_kwh,119.440
 grid_export_provenance,simulated
 performance_ratio,
-self_consumption,0.9943
-self_sufficiency,0.2829
-data_completeness,0.6333
+self_consumption,0.9924
+self_sufficiency,0.2850
+data_completeness,0.4660
 emission_factor_id,gd-grid-cm-2014
 methodology,tropos.energy.v1
 
 kpi,value,unit,provenance,note
-generation,21129.8,kWh,simulated,covers 63 % of the period; missing intervals are not counted as zero
-specific_yield,84.52,kWh/kWp,simulated,covers 63 % of the period; missing intervals are not counted as zero
+generation,15752.6,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
+specific_yield,63.01,kWh/kWp,simulated,covers 47 % of the period; missing intervals are not counted as zero
 performance_ratio,,%,unavailable,needs measured irradiation for every interval — not shown without it
-expected_generation,21375,kWh,estimated,
-performance_deviation,-1.15,%,simulated,
-generation_losses,245.2,kWh,simulated,
-plant_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 63 %)
-inverter_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 63 %)
-grid_import,53265.9,kWh,simulated,covers 63 % of the period; missing intervals are not counted as zero
-grid_export,119.4,kWh,simulated,covers 63 % of the period; missing intervals are not counted as zero
-self_consumption,99.43,%,simulated,
-peak_demand,210.5,kW,simulated,covers 63 % of the period; missing intervals are not counted as zero
+expected_generation,15726.6,kWh,estimated,
+performance_deviation,0.17,%,simulated,
+generation_losses,0,kWh,simulated,
+plant_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 47 %)
+inverter_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 47 %)
+grid_import,39225.5,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
+grid_export,119.4,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
+self_consumption,99.24,%,simulated,
+peak_demand,210.5,kW,simulated,covers 47 % of the period; missing intervals are not counted as zero
 battery_round_trip,,%,unavailable,no battery data
 battery_cycles,,cycles,unavailable,
-estimated_savings,2105818,currency,simulated,minor currency units; site tariffs are placeholders until confirmed
-avoided_emissions,13396,kg CO₂,simulated,
-data_completeness,63.33,%,calculated,
+estimated_savings,1568090,currency,simulated,minor currency units; site tariffs are placeholders until confirmed
+avoided_emissions,9987,kg CO₂,simulated,
+data_completeness,46.6,%,calculated,
 fault_history,0,count,simulated,"critical 0, major 0, minor 0, info 0"
 
 day_local,generation_kwh,consumption_kwh,complete
-2026-11-12,1245.820,4050.337,yes
-2026-11-13,1213.373,4038.948,yes
-2026-11-14,843.974,3603.553,yes
-2026-11-15,1075.309,3592.697,yes
-2026-11-16,998.803,4057.501,yes
-2026-11-17,1075.056,4048.845,yes
+2026-11-01,,,no
+2026-11-02,,,no
+2026-11-03,,,no
+2026-11-04,,,no
+2026-11-05,,,no
+2026-11-06,,,no
+2026-11-07,,,no
+2026-11-08,,,no
+2026-11-09,,,no
+2026-11-10,,,no
+2026-11-11,,,no
+2026-11-12,,,no
+2026-11-13,,,no
+2026-11-14,,,no
+2026-11-15,,,no
+2026-11-16,,,no
+2026-11-17,1075.056,3974.264,no
 2026-11-18,1287.171,4041.792,yes
 2026-11-19,955.167,4094.303,yes
 2026-11-20,1074.826,4039.279,yes

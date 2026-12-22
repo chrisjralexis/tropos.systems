@@ -17,7 +17,9 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-export const RENDERER_VERSION = 'tropos.energy.report/2.1';
+/** 2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
+ *  with silent days complete. */
+export const RENDERER_VERSION = 'tropos.energy.report/2.2';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -65,13 +67,24 @@ function chart(daily: { label: string; a: number | null; b: number | null; compl
   const W = 680, H = 180, P = 28;
   const max = Math.max(1, ...daily.flatMap((d) => [d.a ?? 0, d.b ?? 0]));
   const per = (W - P) / daily.length;
-  const bw = Math.max(2, daily[0]!.b == null ? per - 2 : per / 2 - 1);
+  const bw = Math.max(2, daily.every((d) => d.b == null) ? per - 2 : per / 2 - 1); // not from the first day: it may have no data
   const bars = daily.map((d, i) => {
     const x = P + i * per;
-    const g = ((d.a ?? 0) / max) * (H - 20), c = ((d.b ?? 0) / max) * (H - 20); // no bar for a missing day; the ◌ marker flags it
-    return `<rect x="${x}" y="${H - g}" width="${bw}" height="${g}" fill="#00918A"/>${d.b == null ? '' : `<rect x="${x + bw + 1}" y="${H - c}" width="${bw}" height="${c}" fill="#B5650A"/>`}${d.complete ? '' : `<text x="${x + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="#7A4E06">◌</text>`}`;
+    const g = ((d.a ?? 0) / max) * (H - 20), c = ((d.b ?? 0) / max) * (H - 20); // no bar without a value; ◌ marks a day with gaps, a shaded band the days without any data
+    return `<rect x="${x}" y="${H - g}" width="${bw}" height="${g}" fill="#00918A"/>${d.b == null ? '' : `<rect x="${x + bw + 1}" y="${H - c}" width="${bw}" height="${c}" fill="#B5650A"/>`}${d.complete || (d.a == null && d.b == null) ? '' : `<text x="${x + bw / 2}" y="${H + 12}" font-size="9" text-anchor="middle" fill="#7A4E06">◌</text>`}`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H + 16}" width="100%" role="img" aria-label="${esc(aria)}"><line x1="${P}" x2="${W}" y1="${H}" y2="${H}" stroke="#D8D5CF"/>${bars}<text x="0" y="12" font-size="9" fill="#5F6270">${Math.round(max).toLocaleString('en-GB')} kWh</text></svg>`;
+  let bands = '';
+  for (let i = 0; i < daily.length; i++) {
+    let n = 0; while (daily[i + n] && daily[i + n]!.a == null && daily[i + n]!.b == null) n++;
+    if (!n) continue;
+    const x = P + i * per, w = n * per;
+    bands += `<rect x="${x.toFixed(1)}" y="20" width="${w.toFixed(1)}" height="${H - 20}" fill="#EFEDE8" class="none"/>${w > 44 ? `<text x="${(x + w / 2).toFixed(1)}" y="${H / 2 + 12}" font-size="9" text-anchor="middle" fill="#54576A">no data</text>` : ''}`;
+    i += n - 1;
+  }
+  // About five dates below the bars: without them a gap cannot be placed.
+  const step = Math.max(1, Math.ceil(daily.length / 5)), shown = daily.map((_, i) => i).filter((i) => i % step === 0 && i <= daily.length - 1 - step / 2).concat(daily.length - 1);
+  const dates = shown.map((i) => `<text x="${(P + (i + 0.5) * per).toFixed(1)}" y="${H + 26}" font-size="9" text-anchor="${i === daily.length - 1 && i ? 'end' : i ? 'middle' : 'start'}" fill="#5F6270">${esc(daily[i]!.label)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H + 30}" width="100%" role="img" aria-label="${esc(aria)}"><line x1="${P}" x2="${W}" y1="${H}" y2="${H}" stroke="#D8D5CF"/>${bands}${bars}<text x="0" y="12" font-size="9" fill="#5F6270">${Math.round(max).toLocaleString('en-GB')} kWh</text>${dates}</svg>`;
 }
 
 function kpiValue(k: KpiValue, r: ReportInput): string {
@@ -87,6 +100,31 @@ function kpiValue(k: KpiValue, r: ReportInput): string {
 // generation, expectation or fault monitoring to report; a period without data has no basis for an expectation.
 const NOT_APPLICABLE = 'Not applicable — planned facility, not in service';
 const planned = (r: ReportInput) => r.site.lifecycle === 'planned';
+type Day = ReportInput['daily'][number];
+/** Every local day of the period up to the day the report was made. `daily` holds only days with at least one record; a
+ *  day with none is a day without data, not a day that does not exist. */
+export function reportDays(r: Pick<ReportInput, 'daily' | 'generatedAt' | 'timezone'> & { site: { period: { from: string; to: string } } }): Day[] {
+  const tz = r.timezone ?? DEFAULT_TIMEZONE, p = periodDays(r.site.period, tz), today = localDate(new Date(r.generatedAt), tz);
+  const last = p.last < today ? p.last : today, have = new Map(r.daily.map((d) => [d.day, d])), out: Day[] = [];
+  for (let t = Date.parse(p.first); t <= Date.parse(last); t += 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    out.push(have.get(day) ?? { day, generationKwh: null, consumptionKwh: null, complete: false });
+  }
+  return out;
+}
+/** The same for the months of an annual review: a month with no record is a month without data. */
+export function reportMonths(r: Parameters<typeof reportDays>[0] & Pick<ReportInput, 'monthly'>): { month: string; generationKwh: number | null; completeness: number }[] {
+  const have = new Map((r.monthly ?? []).map((m) => [m.month.slice(0, 7), m]));
+  return [...new Set(reportDays(r).map((d) => d.day.slice(0, 7)))].map((month) => ({ month, generationKwh: have.get(month)?.generationKwh ?? null, completeness: have.get(month)?.completeness ?? 0 }));
+}
+const silent = (d: Day) => d.generationKwh == null && d.consumptionKwh == null;
+/** What was received, in one sentence a customer can check against the completeness figure. */
+function coverage(days: Day[]): string {
+  const n = days.length, complete = days.filter((d) => d.complete).length, none = days.filter(silent).length, part = n - complete - none;
+  if (complete === n) return `All ${n} days in the period were complete.`;
+  const rest = [part ? `${part} had gaps or ${part === 1 ? 'was' : 'were'} partial` : '', none ? `${none} had no data` : ''].filter(Boolean).join(' and ');
+  return `${complete} of ${n} days were complete; ${rest}. Totals include only data received; gaps are not filled.`;
+}
 const daysWithData = (r: ReportInput) => r.daily.filter((d) => d.generationKwh != null).length;
 
 function kpiRows(r: ReportInput): [string, string, string, string][] {
@@ -148,13 +186,15 @@ export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections
   return out;
 }
 
-export const REPORT_CSS = `@page{size:A4;margin:16mm}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
+/** Printing (C.10.3A): colours that carry meaning are printed (the chart's key, REAP's header), and a long table may
+ *  continue on the next page, between rows, instead of leaving the rest of a page empty. */
+export const REPORT_CSS = `@page{size:A4;margin:16mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
 header{background:#0E2E30;color:#F6F5F2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
 .brand{font-weight:700;letter-spacing:.06em}.brand i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E3E52C;margin-right:8px}
 .chip{font:500 10px 'JetBrains Mono',monospace;background:#2E2410;color:#D8C79C;border:1px solid #55400F;padding:3px 7px;border-radius:5px}
 .chip.ok{background:#0F3A2E;color:#BFE8D4;border-color:#1F6B52}
 main{padding:18px 22px}h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.06em;color:#174C4F}
-h3{font-size:12px;margin:10px 0 4px}section{break-inside:avoid-page}
+h3{font-size:12px;margin:10px 0 4px}h2,h3,.legend{break-after:avoid-page}tr,svg,.rec,.note,.tiles{break-inside:avoid-page}thead{display:table-header-group}
 .sub{color:#54576A;margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #EFEDE8;vertical-align:top}
 th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6E7A}td.n{text-align:right;font-variant-numeric:tabular-nums}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.tile{border:1px solid #EFEDE8;border-radius:8px;padding:8px 10px}
@@ -193,7 +233,7 @@ export function reportHtml(r: ReportInput): string {
   const basis = r.dataBasis ?? 'synthetic';
   const s = r.site;
   const tz = r.timezone ?? DEFAULT_TIMEZONE;
-  const incomplete = r.daily.filter((d) => !d.complete).length;
+  const days = reportDays(r);
   const recs = r.recommendations ?? deriveRecommendations(r);
   const showPerf = kind === 'performance' || kind === 'annual';
   const showMaint = kind !== 'inspection';
@@ -226,11 +266,11 @@ ${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name
 ${showPerf ? section('Performance indicators', `<table><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
 ${kpiRows(r).map(([a, b, c, d]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('')}
 </tbody></table>`) : ''}
-${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${chart(r.monthly.map((m) => ({ label: m.month, a: m.generationKwh, b: null, complete: m.completeness >= 0.95 })), 'Monthly generation')}
+${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${chart(reportMonths(r).map((m) => ({ label: m.month, a: m.generationKwh, b: null, complete: m.completeness >= 0.95 })), 'Monthly generation')}
 <table><thead><tr><th>Month</th><th style="text-align:right">Generation</th><th style="text-align:right">Completeness</th></tr></thead><tbody>
-${r.monthly.map((m) => `<tr><td>${esc(m.month)}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
-${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span></div>
-${chart(r.daily.map((d) => ({ label: d.day, a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
+${reportMonths(r).map((m) => `<tr><td>${esc(m.month)}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
+${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span><span><i style="background:#EFEDE8;border:1px solid #D8D5CF"></i>no data</span></div>
+${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: d.day, a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
 ${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>, calculated as generation × grid emission factor <code>${esc(s.emissionFactorId)}</code>.
 The factor is versioned and <strong>under verification</strong>; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.</p>`) : ''}
 ${section('Plant and equipment', `<table><thead><tr><th>Device</th><th>Make / model</th><th>Integration</th></tr></thead><tbody>
@@ -254,7 +294,7 @@ ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec $
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p>`) : ''}
 ${section('Document control', controlRows(r))}
 ${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.</p>`) : ''}
-${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${incomplete ? `${incomplete} of ${r.daily.length} days were incomplete (gaps in 15-minute data or a partial period). Totals include only data received; gaps are not filled.` : r.daily.length ? 'All days in the period were complete.' : 'No interval data was received in this period.'}
+${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${r.daily.length ? coverage(days) : 'No interval data was received in this period.'}
 Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means the inputs do not exist and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
 ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
@@ -280,6 +320,6 @@ export function reportCsv(r: ReportInput): string {
     lines.push([], ['kpi', 'value', 'unit', 'provenance', 'note']);
     for (const k of r.kpis) if (k.id !== 'estimated_savings' || r.showMoney) lines.push([k.id, k.value ?? '', k.unit, k.provenance, k.note ?? '']);
   }
-  lines.push([], ['day_local', 'generation_kwh', 'consumption_kwh', 'complete'], ...r.daily.map((d) => [d.day, f3(d.generationKwh), f3(d.consumptionKwh), d.complete ? 'yes' : 'no']));
+  lines.push([], ['day_local', 'generation_kwh', 'consumption_kwh', 'complete'], ...(s.lifecycle === 'planned' || !r.daily.length ? r.daily : reportDays(r)).map((d) => [d.day, f3(d.generationKwh), f3(d.consumptionKwh), d.complete ? 'yes' : 'no']));
   return '﻿' + lines.map((l) => l.map(q).join(',')).join('\r\n') + '\r\n';
 }

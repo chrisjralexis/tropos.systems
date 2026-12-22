@@ -218,7 +218,7 @@ New:
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B42 | CI-C9R-01 Firefox first-navigation timeout: cause not reproduced (2 of 51 completed runs); diagnostics and a bounded proxy upstream added. Re-assess with the pending-request evidence at the next occurrence | **Accepted by the owner for the internal release candidate** (17 Dec); cross-browser stays required; re-open only on new evidence of a release-integrity problem ([C.9V §3](c9v-release-governance-report.md)). **Third occurrence, 21 Dec 2026** (run 50904868035 on `38220b6`): the first page load of a fresh Firefox tab in Operations waited about ten minutes and passed on the retry. The proxy ends Core calls after 45 s (135 s for uploads), so a stuck Core call does not explain it; the browser or its driver is the likelier cause, not proven. The diagnosis now covers every application in the sweep. **Fourth occurrence, 22 Dec 2026** (run 50968737984 on `71ebed2`): again the first page load of a fresh Firefox tab in Operations. The diagnosis answered: the tab was still at `about:blank` and **no request was pending**, so Firefox had not asked the server for anything. That points to the browser or its driver, not to Tropos. It passed on the retry, and the same content had passed the job on pull request #45 | 0.5–2 |
+| B42 | CI-C9R-01 Firefox first-navigation timeout: cause not reproduced (first counted as 2 of 51 completed runs; recounted below); diagnostics and a bounded proxy upstream added. Re-assess with the pending-request evidence at the next occurrence | **Accepted by the owner for the internal release candidate** (17 Dec); cross-browser stays required; re-open only on new evidence of a release-integrity problem ([C.9V §3](c9v-release-governance-report.md)). **Third occurrence, 21 Dec 2026** (run 50904868035 on `38220b6`): the first page load of a fresh Firefox tab in Operations waited about ten minutes and passed on the retry. The proxy ends Core calls after 45 s (135 s for uploads), so a stuck Core call does not explain it; the browser or its driver is the likelier cause, not proven. The diagnosis now covers every application in the sweep. **Fourth occurrence, 22 Dec 2026** (run 50968737984 on `71ebed2`): again the first page load of a fresh Firefox tab in Operations. The diagnosis answered: the tab was still at `about:blank` and **no request was pending**, so Firefox had not asked the server for anything. That points to the browser or its driver, not to Tropos. It passed on the retry, and the same content had passed the job on pull request #45. **Recount, 22 Dec 2026**, from every cross-browser log since 6 December: **10 hangs in about 1,720 Firefox tests, in 9 of 200 jobs**, all with the same Firefox build (155.0, Playwright 1.63.0). It is more frequent than recorded before. Four of the ten came within 80 minutes on 22 December: one on `main` (`71ebed2`) and three on pull request #48 (runs 50977600678 and 50980419507). At the earlier rate, three on one pull request are not a coincidence (about 1 in 2,000). The change is not the cause of the last one: it was the first page of the job, in Operations, before any changed page was opened. Why they come together is not known; the test machine or the browser is likelier than Tropos. **Next step, in a pull request of its own:** try the current Playwright (1.66) and its Firefox, and count again. If it stays, ask the owner to look at the acceptance again | 0.5–2 |
 | B43 | C.9F.1 Field foundations (ADR-0009, docs/98) | Planned; after approved consolidation | 25–40 |
 | B44 | C.9E.1 Edge foundations (ADR-0010, docs/98) | Planned; after approved consolidation | 20–35 |
 | B45 | C.9EF integration (merged, PR #31: docs/qa/c9ef-field-edge-integration-report.md) and C.9H packages (drafts: docs/99, docs/100, docs/101) | Done as drafts; the trial, laboratory and procurement themselves await owner decisions OA-C9H-01 to 03 | — |
@@ -245,6 +245,17 @@ New:
 | B50 | Edge agent: a queue damaged a second time before the first damage was reported reports only the second | Not built. Both mean "an unknown number was lost" | 0.5 |
 | B51 | Windows: only the start-up is tested. `npm run check`, the browser tests, stopping with Ctrl+C and a desktop edition of Windows are not | Not tested | 1–2 |
 | B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42) | Waiting for a decision | 1–2 |
+
+## C.10.3A changes
+
+[Report](phase-c10.3a-report.md). Closed: the site page's 31-day total, reports that called a period with silent days complete,
+Edge facts shown as present while a gateway is out of contact, work lost when a visit is submitted.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B53 | Charts on Energy's site page leave out days without data. Reports now show them | Not built | 0.5–1 |
+| B54 | One attention list: the portfolio counts alarms, low output and gaps; Maintenance also counts overdue work | Not built | 1–2 |
+| B55 | Wording inside reports: raw codes, dates as 2026-11-01, notes in lower case. REAP agrees the wording first | Not built | 0.5–1 |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);

@@ -131,3 +131,7 @@ the tokens remain valid until then. Driver (React Native) shares tokens, not com
 * **A live screen never keeps a prototype value.** Operations draws the prototype's values first and lays live values over them (`live.ts`), so every new field of a screen needs a live value or `null`. `tests/e2e/c101-live-figures.spec.ts` checks the screens where this went wrong.
 * **Bars per day use `views/DayBars.tsx`:** zero-based axis, real dates, drawn at the width available so that text keeps its size. Always inside `ChartFrame`, with a table.
 * **Dates in Energy use `onDay`** (`apps/energy/src/dates.ts`): the day at the facility, "2 Aug 2023".
+* **A fact is shown with the moment it was true (C.10.3A).** When the source is out of contact, its last statement is "last known", with its age, and never green. The age is judged on the page (`outOfDate` in `EdgeConnectivity.tsx`), not taken from a mark set when the value arrived.
+* **A gap is drawn, not left out.** A chart or count over a period starts from the days of the period, not from the days that have data. In reports: a band marked "no data".
+* **"No action needed" is a claim.** It appears only when nothing waits for the person who reads it (`siteAnswers` in `SiteStatus.tsx`).
+* **A figure over a period names its days,** and one period is counted in one place: Tropos Core.

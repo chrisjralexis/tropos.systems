@@ -15,16 +15,16 @@ import { EdgeWorkspace } from './EdgeConnectivity';
 import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
-import { SiteStatus } from './SiteStatus';
+import { SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioWorkspace } from './PortfolioWorkspace';
 import { CommissioningCard } from './Commissioning';
 import { SetupSummary } from './SetupSummary';
-import { formatMoney, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
+import { formatMoney, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { ReportingConsentCard } from './Reporting';
 import { Template } from './Template';
-import { onDay, chartPeriod } from './dates';
+import { onDay, chartPeriod, periodStart, periodWords } from './dates';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
 const kv: KeyValueStore = {
@@ -178,8 +178,7 @@ export function EnergyApp() {
   const portfolio = useLoad(token ? () => client.energySites() : null, [token]);
   const siteId = route.name === 'site' ? route.id : null;
   const tab: SiteTab = route.name === 'site' ? route.tab : 'overview';
-  const periodFrom = (b: string) => new Date(Date.now() - (b === 'hour' ? 2 : b === 'day' ? 30 : b === 'month' ? 365 : 3 * 365) * 86_400_000).toISOString().slice(0, 10);
-  const site = useLoad<EnergySiteDetail>(token && siteId ? () => client.energySite(siteId, { bucket: bucket as 'day', from: periodFrom(bucket) }) : null, [token, siteId, bucket]);
+  const site = useLoad<EnergySiteDetail>(token && siteId ? () => client.energySite(siteId, { bucket: bucket as 'day', from: periodStart(bucket) }) : null, [token, siteId, bucket]);
 
   const rec = useLoad<Recommendations | null>(token && siteId ? () => client.recommendations(siteId).catch(() => null) : null, [token, siteId]);
   const devices = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/energy/devices?energySiteId=${siteId}`) : null, [token, siteId]);
@@ -421,7 +420,7 @@ export function EnergyApp() {
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} />}
     </>) : null,
-    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
+    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: d ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${d.id}/${id}`, current: id === tab, count: id === 'maintenance' ? (d.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
@@ -490,7 +489,7 @@ export function EnergyApp() {
         : null}
     </>),
     // C.9.6.3: the answers an asset manager needs first lead the overview, above the period tiles and chart.
-    siteGlance: d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} /></div> : null,
+    siteGlance: d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}

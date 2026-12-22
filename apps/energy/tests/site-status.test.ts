@@ -3,7 +3,7 @@
 // are hidden when the role may not see them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siteAnswers } from '../src/SiteStatus';
+import { siteAnswers, workToDo } from '../src/SiteStatus';
 
 const NOW = Date.parse('2026-11-20T15:00:00Z'); // 11:00 in Grenada (UTC-4): daylight
 const recent = new Date(NOW - 30 * 60_000).toISOString();
@@ -79,4 +79,26 @@ test('a planned facility (REAP Conference) is not applicable throughout and poin
 
 test('savings hidden from the role read "—", not zero', () => {
   assert.equal(by(siteAnswers({ ...base, estimatedSavings: null }, NOW))['What is the financial impact?']!.a, '—');
+});
+
+// ── C.10.3A: work that waits for somebody is part of "What should I do?" ──
+const order = (state: string, dueOn: string | null = null, customerAck: unknown = null) => ({ state, dueOn, customerAck });
+const act = (orders: ReturnType<typeof order>[], mine: boolean, over = {}) => by(siteAnswers({ ...base, ...over }, NOW, workToDo(orders, '2026-11-20', mine)))['What should I do?']!;
+
+test('the service provider is told of open and overdue work; "No action needed" never stands above it', () => {
+  assert.deepEqual([act([order('open')], true).a, act([order('open')], true).tab], ['See to 1 open job', 'maintenance']);
+  const late = act([order('open', '2026-11-19'), order('scheduled', '2026-11-20')], true); // due today is not late
+  assert.equal(late.a, 'See to overdue work'); assert.equal(late.detail, '1 job past the due date'); assert.equal(late.tone, 'danger');
+  assert.equal(act([order('done', '2026-11-01'), order('cancelled', '2026-11-01')], true).a, 'No action needed');
+  assert.match(act([order('done')], true).detail, /1 finished job waits for the customer to confirm/);
+  // A fault still comes first.
+  assert.equal(act([order('open', '2026-11-01')], true, { openAlarms: 2 }).a, 'Resolve open alarms');
+});
+
+test('a customer is asked only for what a customer can do', () => {
+  const confirm = act([order('done'), order('done', null, { status: 'accepted' })], false);
+  assert.equal(confirm.a, 'Confirm finished work'); assert.equal(confirm.detail, '1 finished job waits for you to confirm or dispute');
+  const open = act([order('open', '2026-11-01'), order('open')], false);
+  assert.equal(open.a, 'No action needed'); assert.equal(open.detail, 'Your service provider has 2 open jobs here, 1 past the due date');
+  assert.equal(act([], false).detail, 'No alarms, data gaps, low output or open work');
 });
