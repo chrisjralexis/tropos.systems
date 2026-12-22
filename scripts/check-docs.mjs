@@ -10,12 +10,14 @@
 // Run: node scripts/check-docs.mjs   (part of npm run check)
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(process.env.DOCS_ROOT ?? new URL('..', import.meta.url).pathname); // DOCS_ROOT: tests only
+const root = resolve(process.env.DOCS_ROOT ?? fileURLToPath(new URL('..', import.meta.url))); // DOCS_ROOT: tests only
 // Replit's .local directory contains platform-provided skills, not Tropos docs.
 // Their links and example scripts are outside this repository's control.
 const SKIP = new Set(['node_modules', '.git', '.local', 'dist', 'dist-demo', 'dist-live', 'playwright-report', 'test-results', '.expo']);
 const files = [];
+const rel = (f) => relative(root, f).replace(/\\/g, '/'); // written the same way on Windows
 (function walk(d) {
   for (const n of readdirSync(d)) {
     if (SKIP.has(n)) continue;
@@ -48,8 +50,8 @@ for (const f of files) {
     const [rawPath, anchor] = href.split('#');
     const path = decodeURIComponent(rawPath);
     const target = path ? resolve(dirname(f), path) : f;
-    if (path && !existsSync(target)) { broken.push(`${relative(root, f)} → ${href}`); continue; }
-    if (anchor && target.endsWith('.md') && !slugsOf(target).has(decodeURIComponent(anchor).toLowerCase())) broken.push(`${relative(root, f)} → ${href} (no such heading)`);
+    if (path && !existsSync(target)) { broken.push(`${rel(f)} → ${href}`); continue; }
+    if (anchor && target.endsWith('.md') && !slugsOf(target).has(decodeURIComponent(anchor).toLowerCase())) broken.push(`${rel(f)} → ${href} (no such heading)`);
   }
 }
 // Every `npm run <script>` quoted in the handbook and the root README must exist: in the root package.json, or in
@@ -60,14 +62,14 @@ const ws = new Map();
 for (const dir of ['apps', 'packages', 'services']) for (const n of readdirSync(join(root, dir))) {
   try { const j = pkg(`${dir}/${n}/package.json`); ws.set(j.name, j.scripts ?? {}); } catch { /* not a workspace */ }
 }
-const cmdFiles = files.filter((f) => /docs\/handbook\/|(^|\/)README\.md$/.test(relative(root, f).replace(/\\/g, '/')) && !relative(root, f).startsWith('apps/operations/docs'));
+const cmdFiles = files.filter((f) => /docs\/handbook\/|(^|\/)README\.md$/.test(rel(f)) && !rel(f).startsWith('apps/operations/docs'));
 for (const f of cmdFiles) {
   // `npm run <script> [-w <workspace>]` or `npm run -w <workspace> <script>`
   for (const m of readFileSync(f, 'utf8').matchAll(/npm run (?:-w\s+([@\w/.-]+)\s+([\w:.-]+)|([\w:.-]+)(?:\s+-w\s+([@\w/.-]+))?)/g)) {
     const script = m[2] ?? m[3], w = m[1] ?? m[4];
     const scripts = w ? ws.get(w) : rootScripts;
-    if (!scripts) broken.push(`${relative(root, f)} → npm run ${script} -w ${w} (no such workspace)`);
-    else if (!scripts[script]) broken.push(`${relative(root, f)} → npm run ${script}${w ? ` -w ${w}` : ''} (no such script)`);
+    if (!scripts) broken.push(`${rel(f)} → npm run ${script} -w ${w} (no such workspace)`);
+    else if (!scripts[script]) broken.push(`${rel(f)} → npm run ${script}${w ? ` -w ${w}` : ''} (no such script)`);
   }
 }
 // C.10.4: the two index pages name every document beside them, so that a new one is found and classified.
@@ -83,10 +85,9 @@ for (const dir of ['docs', 'docs/qa']) {
 // C.10.4: scripts, tools and deployment files that a CURRENT document names must exist. Records of past phases may name files
 // that have gone since.
 for (const f of files) {
-  const rel = relative(root, f).replace(/\\/g, '/');
-  if (/^docs\/(phase|qa\/|0[1-9]-|1[0-8]-|2[5-9]-|30-|4[01]-|5[14]-|6[2356]-|79-|92-)|^CHANGELOG|^release\/notes|^apps\/operations\/docs/.test(rel)) continue;
+  if (/^docs\/(phase|qa\/|0[1-9]-|1[0-8]-|2[5-9]-|30-|4[01]-|5[14]-|6[2356]-|79-|92-)|^CHANGELOG|^release\/notes|^apps\/operations\/docs/.test(rel(f))) continue;
   for (const m of readFileSync(f, 'utf8').matchAll(/`(?:node |npx tsx |bash )?((?:scripts|tools|deploy|release|database\/migrations)\/[\w./-]+\.(?:mjs|cjs|ts|mts|sh|sql|yml|json|example|env))(?=[`\s:])/g))
-    if (!existsSync(join(root, m[1])) && !/NNNN/.test(m[1])) broken.push(`${rel} names ${m[1]}, which does not exist`);
+    if (!existsSync(join(root, m[1])) && !/NNNN/.test(m[1])) broken.push(`${rel(f)} names ${m[1]}, which does not exist`);
 }
 // Mermaid: structural check of every ```mermaid block.
 const MERMAID_TYPES = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|C4Context|C4Container|quadrantChart|sankey-beta|block-beta|architecture-beta)\b/;
@@ -95,7 +96,7 @@ for (const f of files) {
   for (const m of readFileSync(f, 'utf8').matchAll(/```mermaid\n([\s\S]*?)```/g)) {
     mermaidBlocks++;
     const lines = m[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('%%'));
-    const where = `${relative(root, f)} (mermaid block ${mermaidBlocks})`;
+    const where = `${rel(f)} (mermaid block ${mermaidBlocks})`;
     if (!MERMAID_TYPES.test(lines[0] ?? '')) { broken.push(`${where}: unknown diagram type "${lines[0] ?? ''}"`); continue; }
     // Quoted labels and ER cardinality markers (||--o{, }o..|| …) are not brackets.
     const text = lines.join('\n').replace(/"[^"\n]*"/g, '""').replace(/[|}o]{1,2}(--|\.\.)[|{o]{1,2}/g, '--');

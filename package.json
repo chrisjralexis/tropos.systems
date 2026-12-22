@@ -27,7 +27,7 @@
     "dev:operations": "npm run dev -w tropos-operations",
     "dev:driver": "npm run web -w tropos-driver",
     "check": "npm run check:secrets && npm run check:versions && npm run test:scripts && node apps/driver/scripts/vendor-leaflet.mjs --check && tsx scripts/gen-reference.ts --check && tsx scripts/gen-schema-docs.ts --check && tsx scripts/gen-api-docs.ts --check && tsx scripts/gen-client-map.ts --check && node scripts/check-docs.mjs && tsx scripts/check-public-data.ts && npm run typecheck && npm test",
-    "e2e:prepare": "npm run build -w tropos-operations && npm run build -w @tropos/energy && npm run build -w @tropos/transition && npm run build -w @tropos/field && npm run export:web -w tropos-driver -- --clear --output-dir dist-demo && EXPO_PUBLIC_TROPOS_API_URL=http://127.0.0.1:4000 npm run export:web -w tropos-driver -- --clear --output-dir dist-live",
+    "e2e:prepare": "node scripts/e2e-prepare.mjs",
     "dev": "node scripts/dev-all.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify:native": "node scripts/verify-native-config.mjs",

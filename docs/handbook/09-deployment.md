@@ -76,6 +76,6 @@ Eight jobs are required on every pull request and on `main`. The list is `releas
 | Browser end-to-end | Playwright (Chromium) through every application, accessibility checks, invitation through a mock identity provider, the demo's smoke test |
 | Cross-browser smoke | Firefox, WebKit and phone emulation |
 
-Two workflows run only when relevant files change: `native-build.yml` (Driver for Android and iOS, unsigned) and `windows-start.yml` (preflight and demo on Windows).
+Two workflows run only when relevant files change: `native-build.yml` (Driver for Android and iOS, unsigned) and `windows-start.yml` (preflight and demo on Windows). `developer-tasks.yml` is started by hand (Actions → Run workflow), for example before a release: the developer tasks on Windows and macOS ([what it covers](04-local-setup.md#what-has-been-tried-on-which-system)).
 
 `deploy/deploy-workflow.example.yml` is a manual deployment workflow. It is enabled only once REAP chooses a provider, and environments need approval.

@@ -17,7 +17,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { npmCommand, whoHoldsPort } from './platform.mjs';
+import { npmCommand, startedDirectly, whoHoldsPort } from './platform.mjs';
 
 export const DEMO_PORTS = [
   { port: 3000, name: 'Operations and Experience Centre' }, { port: 4000, name: 'Core API' }, { port: 5174, name: 'Energy' },
@@ -176,7 +176,7 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
   return out;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain = startedDirectly(import.meta.url);
 if (isMain) {
   const argv = process.argv.slice(2);
   const expect = argv.includes('--expect') ? argv[argv.indexOf('--expect') + 1] : undefined;

@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 // SemVer 2.0.0 (https://semver.org), the official regular expression without build metadata (Tropos never uses it).
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?$/;
@@ -157,7 +157,7 @@ export function readInputs(root = process.cwd()) {
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const arg = (k) => { const n = process.argv.indexOf(k); return n > 0 ? process.argv[n + 1] : undefined; };
   const inputs = readInputs();
   const problems = checkVersions(inputs);

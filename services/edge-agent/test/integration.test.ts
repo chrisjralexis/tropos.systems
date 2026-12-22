@@ -14,7 +14,7 @@ const T0 = Date.UTC(2026, 10, 20, 12, 0, 0);
 const sample = { equipment: 'edev_harbour_inv1', parameter: 'device_status', value: 1, unit: 'code', profile: 'synthetic.inverter@1', quality: 'good' as const };
 const run = promisify(execFile);
 const ROOT = path.resolve(__dirname, '..', '..', '..');
-const TSX = path.join(ROOT, 'node_modules', '.bin', 'tsx');
+const TSX = ['--import', 'tsx']; // one Node process, so that it starts and stops the same way on every system
 const AGENT = path.resolve(__dirname, '..', 'src', 'cli.ts');
 const procs: ChildProcess[] = [];
 const freePort = () => new Promise<number>((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); }); });
@@ -43,15 +43,15 @@ const call = async (method: string, p: string, body?: unknown) => {
   return { status: r.status, json: await r.json().catch(() => null) as any };
 };
 const agent = async (...args: string[]) => {
-  const { stdout } = await run(TSX, [AGENT, ...args], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 60_000 });
+  const { stdout } = await run(process.execPath, [...TSX, AGENT, ...args], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 60_000 });
   return JSON.parse(stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1)!);
 };
 
 beforeAll(async () => {
   [apiPort, simPort, proxyPort] = [await freePort(), await freePort(), await freePort()];
   api = `http://127.0.0.1:${apiPort}`;
-  procs.push(spawn(TSX, ['src/server.ts'], { cwd: path.join(ROOT, 'services/core-api'), env: { ...process.env, PORT: String(apiPort), TROPOS_ENV: 'test', RATE_LIMIT_PER_MIN: '5000', AUTH_RATE_LIMIT_PER_MIN: '1000', RATE_LIMIT_PER_USER_PER_MIN: '100000' }, stdio: 'ignore' }));
-  procs.push(spawn(TSX, [AGENT, 'simulate', '--port', String(simPort)], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, stdio: 'ignore' }));
+  procs.push(spawn(process.execPath, [...TSX, 'src/server.ts'], { cwd: path.join(ROOT, 'services/core-api'), env: { ...process.env, PORT: String(apiPort), TROPOS_ENV: 'test', RATE_LIMIT_PER_MIN: '5000', AUTH_RATE_LIMIT_PER_MIN: '1000', RATE_LIMIT_PER_USER_PER_MIN: '100000' }, stdio: 'ignore' }));
+  procs.push(spawn(process.execPath, [...TSX, AGENT, 'simulate', '--port', String(simPort)], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, stdio: 'ignore' }));
   await waitFor(`${api}/readyz`);
   net1 = proxy(proxyPort, apiPort);
   await net1.up();

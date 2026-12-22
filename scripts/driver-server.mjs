@@ -3,8 +3,8 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { proxyApi, securityHeaders } from '../tools/bff.mjs';
+import { startedDirectly } from './platform.mjs';
 
 const dir = path.resolve(process.argv[2] ?? 'apps/driver/dist-demo-live');
 const port = Number(process.argv[3] ?? process.env.DRIVER_PORT ?? 8081);
@@ -39,6 +39,6 @@ export function createDriverServer(root = dir) {
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   createDriverServer().listen(port, '0.0.0.0', () => console.log(`Tropos Driver (web) on port ${port}, API proxy /api`));
 }

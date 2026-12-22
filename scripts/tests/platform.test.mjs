@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,10 +42,33 @@ test('stopping a program stops what it started; on Windows only that program\'s 
 });
 
 test('the start-up scripts use these helpers only', () => {
-  for (const f of ['scripts/demo.mjs', 'scripts/demo-edge.mjs', 'scripts/dev-all.mjs', 'scripts/preflight.mjs', 'scripts/driver-web-check.mjs', 'scripts/driver-server.mjs']) {
+  for (const f of ['scripts/demo.mjs', 'scripts/demo-edge.mjs', 'scripts/dev-all.mjs', 'scripts/preflight.mjs', 'scripts/driver-web-check.mjs', 'scripts/driver-server.mjs', 'scripts/dev-start-check.mjs', 'scripts/e2e-prepare.mjs', 'scripts/test-workspaces.mjs']) {
     const s = read(f);
     assert.doesNotMatch(s, /(spawn|spawnSync|execFileSync|sh)\(\s*'(npm|npx)/, f);
     assert.doesNotMatch(s, /\.bin\/|process\.kill\(-|import\.meta\.url\)\.pathname/, f);
+  }
+});
+
+test('a script does its work wherever the repository is: on a Windows drive, or in a folder with a space in its name (B51)', () => {
+  // Compared or used as text, a file URL is not a path there. test-workspaces.mjs then ran no test and reported success.
+  const all = execFileSync('git', ['ls-files', '*.mjs', '*.ts'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => /^(scripts|tools|tests|apps|services|packages)\//.test(f) && f !== 'scripts/tests/platform.test.mjs');
+  assert.ok(all.length > 300);
+  for (const f of all) assert.doesNotMatch(read(f), /=== `file:\/\/|`file:\/\/\$\{process|import\.meta\.url\)\.pathname/, `${f}: use fileURLToPath or pathToFileURL`);
+  for (const f of all.filter((x) => /^(apps\/driver\/)?scripts\/[^/]+\.mjs$/.test(x) && x !== 'scripts/platform.mjs')) assert.doesNotMatch(read(f), /(===|&&) .*process\.argv\[1\]|process\.argv\[1\]\)? ===/, `${f}: use startedDirectly`);
+
+  const dir = path.join(mkdtempSync(path.join(os.tmpdir(), 'tropos-')), 'My projects');
+  mkdirSync(path.join(dir, 'apps/one'), { recursive: true });
+  for (const f of ['test-workspaces.mjs', 'platform.mjs']) copyFileSync(path.join(root, 'scripts', f), path.join(dir, f));
+  writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', workspaces: ['apps/*'] }));
+  const run = (script) => { writeFileSync(path.join(dir, 'apps/one/package.json'), JSON.stringify({ name: 'one', version: '1.0.0', scripts: { test: script } })); return spawnSync(process.execPath, [path.join(dir, 'test-workspaces.mjs')], { cwd: dir, encoding: 'utf8' }); };
+  const failing = run('node -e "process.exit(3)"');
+  assert.notEqual(failing.status, 0, failing.stdout); assert.match(failing.stderr, /one: tests failed/);
+  assert.equal(run('node -e "0"').status, 0);
+  // The same behind a symbolic link (the temporary folder of macOS is one). Windows lets only administrators make them.
+  if (process.platform !== 'win32') {
+    const link = `${dir} link`; symlinkSync(dir, link);
+    writeFileSync(path.join(dir, 'apps/one/package.json'), JSON.stringify({ name: 'one', version: '1.0.0', scripts: { test: 'node -e "process.exit(3)"' } }));
+    assert.notEqual(spawnSync(process.execPath, [path.join(link, 'test-workspaces.mjs')], { cwd: link }).status, 0);
   }
 });
 

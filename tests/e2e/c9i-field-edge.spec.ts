@@ -18,7 +18,7 @@ const FIELD = 'http://127.0.0.1:5177';
 const ENERGY = 'http://127.0.0.1:5174';
 const API = 'http://127.0.0.1:4000';
 const ROOT = process.cwd();
-const TSX = path.join(ROOT, 'node_modules', '.bin', 'tsx');
+const TSX = ['--import', 'tsx']; // one Node process, so that it starts and stops the same way on every system
 const CLI = path.join(ROOT, 'services', 'edge-agent', 'src', 'cli.ts');
 const SIM_PORT = 15120;
 const SHOTS = path.join(ROOT, 'generated-artifacts', 'c9i');
@@ -29,7 +29,7 @@ const pause = () => new Promise((r) => setTimeout(r, 1100)); // distinct observa
 let sim: ChildProcess | null = null;
 let data = '';
 const agent = async (...args: string[]) => {
-  const { stdout } = await run(TSX, [CLI, ...args], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 60_000 });
+  const { stdout } = await run(process.execPath, [...TSX, CLI, ...args], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, timeout: 60_000 });
   return JSON.parse(stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1)!);
 };
 async function tokenFor(request: APIRequestContext, email: string) {
@@ -46,7 +46,7 @@ async function call(request: APIRequestContext, token: string, method: 'GET' | '
 }
 
 test.beforeAll(async () => {
-  sim = spawn(TSX, [CLI, 'simulate', '--port', String(SIM_PORT)], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, stdio: 'ignore' });
+  sim = spawn(process.execPath, [...TSX, CLI, 'simulate', '--port', String(SIM_PORT)], { cwd: ROOT, env: { ...process.env, NODE_NO_WARNINGS: '1' }, stdio: 'ignore' });
   data = mkdtempSync(path.join(tmpdir(), 'tropos-e2e-edge-'));
   await new Promise((r) => setTimeout(r, 1500));
 });

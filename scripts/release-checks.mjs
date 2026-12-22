@@ -14,9 +14,8 @@
 // remove one; the C.9R floor (seven jobs, malware scanner rehearsal included) must be present in that union.
 // REQUIRED_CHECKS (newline-separated names) is still accepted for the C.9.2 tests and a manual run.
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { FLOOR, requiredUnion } from './check-release-governance.mjs';
+import { startedDirectly } from './platform.mjs';
 
 export const EXPECTED_WORKFLOW_PATH = '.github/workflows/ci.yml';
 export const requiredFrom = (s) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
@@ -62,7 +61,7 @@ export function floorMissing(inventories) {
   return FLOOR.filter((f) => !jobs.has(f)).map((f) => `required job ${f} is missing from every inventory (refusing to publish)`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const [mode, repo, sha, wf, rn, jb] = process.argv.slice(2);
   const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
   if (!['select', 'verify'].includes(mode) || !repo || !/^[0-9a-f]{40}$/.test(sha ?? '') || !wf || !rn) {

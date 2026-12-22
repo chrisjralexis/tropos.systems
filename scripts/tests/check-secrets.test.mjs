@@ -5,8 +5,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SCANNER = new URL('../check-secrets.mjs', import.meta.url).pathname;
+const SCANNER = fileURLToPath(new URL('../check-secrets.mjs', import.meta.url));
 function repo(files) {
   const d = mkdtempSync(join(tmpdir(), 'scan-'));
   execFileSync('git', ['init', '-q'], { cwd: d });

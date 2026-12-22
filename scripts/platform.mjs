@@ -1,7 +1,9 @@
 // C.10.2: how the launchers start and stop programs on Windows, macOS and Linux. On Windows npm is a script that only
 // the command interpreter can start, `node_modules/.bin` holds no programs, and there are no process groups.
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 /** [program, arguments] that run npm. The arguments are fixed words from our scripts, never something typed in. */
 export const npmCommand = (args, platform = process.platform) =>
@@ -22,3 +24,10 @@ export function stopTree(pid, signal = 'SIGTERM', platform = process.platform, r
 /** The command that shows which program holds a port. */
 export const whoHoldsPort = (port, platform = process.platform) =>
   (platform === 'win32' ? `Get-Process -Id (Get-NetTCPConnection -LocalPort ${port} -State Listen).OwningProcess` : `lsof -i :${port}`);
+
+/** Is this file (its import.meta.url) the program that was started, and not one that another file imports? Compared as real
+ *  paths: a comparison of text is false on Windows, in a folder with a space in its name and behind a symbolic link, and a
+ *  check that then does nothing reports success (B51). */
+export const startedDirectly = (url) => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; }
+};

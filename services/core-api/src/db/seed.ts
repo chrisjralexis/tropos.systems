@@ -1,6 +1,7 @@
 // Synthetic development seed. Idempotent: wipes and reloads fixture tenants.
 // Single source: @tropos/shared/fixtures (the same data the Driver app ships).
 import { CHARGING_SITES, ENERGY_SITES, FLEET_ASSIGNMENTS, NETWORK_TENANT, SITE_AGREEMENTS, TENANTS, TRANSITION_AGENCIES, TRANSITION_GUEST, TRANSITION_DATASETS, TRANSITION_MONTHLY_DATASETS, TRANSITION_JURISDICTIONS, TRANSITION_OPT_IN, TRANSITION_SYSTEMS, TRANSITION_USERS, USERS, VEHICLES } from '@tropos/shared/fixtures';
+import { pathToFileURL } from 'node:url';
 import { insertObservation, writeManifest } from '../services/transition-data';
 import { priceSession, tariffFromDecimal, validateSubmission, METHOD_REGISTER_VERSION } from '@tropos/shared';
 import type { Db, Queryable } from './db';
@@ -284,7 +285,7 @@ async function seedPublicData(q: Queryable, includeLocal: boolean) {
   await syncRegister(q);
   await syncPowerIndicators(q);
   // Test runs stay deterministic (same as CI): the machine-local folder is read only when the caller asks for it.
-  const local = !includeLocal ? null : process.env.PUBLIC_DATA_DIR ? new URL(`file://${process.env.PUBLIC_DATA_DIR.replace(/\/?$/, '/')}`)
+  const local = !includeLocal ? null : process.env.PUBLIC_DATA_DIR ? pathToFileURL(`${process.env.PUBLIC_DATA_DIR}/`)
     : new URL('../../../../data/public-local/worldbank/', import.meta.url);
   const dirs = [new URL('../../../../data/public/worldbank/', import.meta.url), ...(local ? [local] : [])];
   for (const dir of dirs) {

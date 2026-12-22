@@ -166,6 +166,8 @@ jobs:
             read -r high crit fix < <(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const v=(r.Results||[]).flatMap(x=>x.Vulnerabilities||[]);console.log(v.filter(x=>x.Severity==="HIGH").length,v.filter(x=>x.Severity==="CRITICAL").length,v.filter(x=>x.FixedVersion).length)' "$RUNNER_TEMP/tp.json")
             echo "TP-SCAN ref=$ref scope=$scope digest=$digest high=$high critical=$crit fixable=$fix"
             echo "| \`$ref\` | $scope | \`${digest:0:19}…\` | $high | $crit | $fix |" >> "$GITHUB_STEP_SUMMARY"
+            # Which findings, and whether a correction exists (C.10.5): without them the counts cannot be judged.
+            [[ "$ref" == postgres:* ]] || node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const x of (r.Results||[]).flatMap(x=>x.Vulnerabilities||[]))console.log("TP-VULN",process.argv[2],x.Severity,x.VulnerabilityID,x.PkgName,x.InstalledVersion,"->",x.FixedVersion||"no correction yet")' "$RUNNER_TEMP/tp.json" "$ref" | sort -u
           done
       - name: Resolved deployment configuration (staging with Dokploy routing; the CI rehearsal itself)
         # C.9.0.9B: validate what Docker would actually run after merging the files. Placeholder values only (no secrets).

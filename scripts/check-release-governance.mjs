@@ -9,9 +9,8 @@
 //   node scripts/check-release-governance.mjs [--base origin/main]
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { startedDirectly } from './platform.mjs';
 
 export const INVENTORY = 'release/required-checks.json';
 /** C.9R baseline: removing any of these needs a reviewed change to this file, not just to the inventory. */
@@ -61,7 +60,7 @@ export function requiredUnion(...inventories) {
   return [...byName.keys()];
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const arg = (k) => { const n = process.argv.indexOf(k); return n > 0 ? process.argv[n + 1] : undefined; };
   const read = (f) => readFileSync(f, 'utf8');
   const base = arg('--base');

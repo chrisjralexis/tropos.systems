@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRIVATE = ['api', 'api-b', 'api-lb', 'worker', 'migrate', 'clamav'];
@@ -224,7 +225,7 @@ export function checkEnv(env) {
   return out;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const r = process.argv.indexOf('--resolved');
   // `yaml` is loaded only for YAML input, so --resolved (JSON) runs without installed dependencies (CI container job).
   const { parse } = r > 0 ? { parse: null } : await import('yaml');

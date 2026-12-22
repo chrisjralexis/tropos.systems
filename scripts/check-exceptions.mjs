@@ -9,8 +9,7 @@
 //       expired_at: 2027-03-01
 //   node scripts/check-exceptions.mjs [file] [--today YYYY-MM-DD]
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 export const MAX_DAYS = 90;
 
@@ -48,7 +47,7 @@ export function validate(text, today = new Date().toISOString().slice(0, 10)) {
   return { entries: entries.length, problems };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (startedDirectly(import.meta.url)) {
   const args = process.argv.slice(2);
   const i = args.indexOf('--today'); const today = i >= 0 ? args[i + 1] : undefined;
   const file = args.find((a, k) => !a.startsWith('--') && args[k - 1] !== '--today') ?? new URL('../deploy/trivyignore.yaml', import.meta.url);

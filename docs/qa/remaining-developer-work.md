@@ -243,8 +243,8 @@ New:
 |---|---|---|---|
 | B49 | A refused health report: the agent says why (C.10.3B), and Energy shows Core's reason | **Closed** in C.10.5 | — |
 | B50 | Edge agent: a queue damaged again before the first damage was acknowledged | **Closed** in C.10.5: each damage is its own incident | — |
-| B51 | Windows: only the start-up is tested. `npm run check`, the browser tests, stopping with Ctrl+C and a desktop edition of Windows are not | Not tested | 1–2 |
-| B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42) | Waiting for a decision | 1–2 |
+| B51 | Windows and macOS: the developer tasks were tried and corrected in C.10.5 ([table](../handbook/04-local-setup.md#what-has-been-tried-on-which-system)). Left: Ctrl+C on Windows, the rest of the Core and browser tests there, and a person at an ordinary desktop | Mostly closed | 0.5, with that computer |
+| B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42). A trial in C.10.5 removed every high finding with one line for each image ([report](phase-c10.5-report.md#7-security-and-container-images)); a registry, the rehearsals and regular rebuilding are the work | Waiting for a decision | 1–2 |
 
 ## C.10.3A changes
 
@@ -279,7 +279,8 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 
 ## C.10.5 changes
 
-Closed: B49, B50.
+[Report](phase-c10.5-report.md). Closed: B49, B50. Mostly closed: B51. Not from the register: the scale of the bars in Transition, refusals of large files that got lost, checks that did nothing and reported success, the
+advisories of 22 December.
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
