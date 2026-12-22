@@ -9,10 +9,11 @@ const isConflict = (e: unknown) => (e as any)?.status === 409 || (e as any)?.bod
 
 function useRun(toast: ConsoleProps['toast'], after: () => void) {
   const [busy, setBusy] = useState(false);
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
+  /** Resolves to true when the change was made, so a form keeps its text when it was not. */
+  const run = async (fn: () => Promise<unknown>, ok: string): Promise<boolean> => {
     setBusy(true);
-    try { await fn(); toast(ok); }
-    catch (e) { toast(isConflict(e) ? `Someone else changed this meanwhile — the latest version is shown. ${errText(e)}` : errText(e), 'warn'); }
+    try { await fn(); toast(ok); return true; }
+    catch (e) { toast(isConflict(e) ? `Someone else changed this meanwhile — the latest version is shown. ${errText(e)}` : errText(e), 'warn'); return false; }
     finally { setBusy(false); after(); }
   };
   return { busy, run };
@@ -21,8 +22,16 @@ function useRun(toast: ConsoleProps['toast'], after: () => void) {
 // ── Support case: assignment, history and resolution ─────────────────────────────────────────────────────────────
 export interface CasePanelProps extends Pick<ConsoleProps, 'client' | 'toast'> {
   caseId: string; caseRef: string; state: string; assigneeUserId: string | null; reload: () => void;
+  reporter?: string; channel?: string; receipt?: string | null;
 }
-export function SupportCasePanel({ client, toast, caseId, caseRef, state, assigneeUserId, reload }: CasePanelProps) {
+/** Beginnings of a reply, for a person to check and complete. Only statements that hold for every case. */
+const replyStarts = (receipt?: string | null) => [
+  ...(receipt ? [{ label: 'Receipt', text: `Your receipt is ${receipt}. You can open it in Tropos Driver under History.` }] : []),
+  { label: 'Idle fee', text: 'An idle fee applies while a vehicle stays connected after charging has finished and the grace period shown with the station\u2019s price has passed.' },
+  { label: 'More information', text: 'Please tell us the number on the charger, the time, and what its display showed.' },
+];
+export function SupportCasePanel({ client, toast, caseId, caseRef, state, assigneeUserId, reload, reporter, channel, receipt }: CasePanelProps) {
+  const [reply, setReply] = useState('');
   const [staff, , staffErr] = useLoad<{ data: { userId: string; displayName: string }[] }>(client, `/v1/support/cases/${caseId}/assignees`);
   const [events, reloadEvents, evErr] = useLoad<{ data: { kind: string; body: string; byOperator: boolean; createdAt: string }[] }>(client, `/v1/support/cases/${caseId}/events`);
   const [who, setWho] = useState('');
@@ -50,12 +59,26 @@ export function SupportCasePanel({ client, toast, caseId, caseRef, state, assign
             onClick={() => void run(() => client.request('POST', `/v1/support/cases/${caseId}/assign`, { userId: null, expectedAssigneeUserId: assigneeUserId }), `${caseRef} unassigned.`)}>Unassign</button> : null}
         </div>
       )}
+      {resolved ? null : (
+        <div style={{ marginTop: '14px' }}>
+          <label style={lbl}>Reply to {reporter ?? 'the driver'}
+            <textarea style={{ ...input, height: 'auto', minHeight: 72, padding: '8px 10px', resize: 'vertical' }} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={2000} placeholder="What the driver should know or do" />
+          </label>
+          <div style={{ ...sub, marginTop: 6 }}>The driver gets this text as a notification in Tropos Driver.{channel && channel !== 'In-app' ? ` The case came by ${channel}: Tropos sends nothing there, so answer the driver on ${channel} as well.` : ''}</div>
+          <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" style={dark} disabled={busy || reply.trim().length < 2}
+              onClick={() => void run(() => client.request('POST', `/v1/support/cases/${caseId}/reply`, { body: reply.trim(), state: 'waiting', expectedState: state }), `Reply recorded on ${caseRef}. The case is now waiting on the driver.`).then((ok) => { if (ok) setReply(''); })}>Send reply</button>
+            <span style={sub}>Start from:</span>
+            {replyStarts(receipt).map((x) => <button key={x.label} type="button" style={btn} onClick={() => setReply(x.text)}>{x.label}</button>)}
+          </div>
+        </div>
+      )}
       <div style={{ marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={{ ...lbl, flex: '1 1 260px' }}>{resolved ? 'Reopen with a note to the driver' : 'Resolution note to the driver'}
           <input style={input} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder={resolved ? 'What happens next' : 'What was done'} />
         </label>
         <button type="button" style={resolved ? btn : dark} disabled={busy || note.trim().length < 2}
-          onClick={() => void run(() => client.request('POST', `/v1/support/cases/${caseId}/reply`, { body: note.trim(), state: resolved ? 'open' : 'resolved', expectedState: state }), resolved ? `${caseRef} reopened.` : `${caseRef} resolved.`).then(() => setNote(''))}>
+          onClick={() => void run(() => client.request('POST', `/v1/support/cases/${caseId}/reply`, { body: note.trim(), state: resolved ? 'open' : 'resolved', expectedState: state }), resolved ? `${caseRef} reopened.` : `${caseRef} resolved.`).then((ok) => { if (ok) setNote(''); })}>
           {resolved ? 'Reopen' : 'Resolve'}
         </button>
       </div>
@@ -145,7 +168,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
   );
 }
 
-function WorkOrderStep({ wo, client, busy, run }: { wo: WO | undefined; client: ConsoleProps['client']; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<void> }): ReactNode {
+function WorkOrderStep({ wo, client, busy, run }: { wo: WO | undefined; client: ConsoleProps['client']; busy: boolean; run: (fn: () => Promise<unknown>, ok: string) => Promise<unknown> }): ReactNode {
   const [people] = useLoad<{ data: { userId: string; displayName?: string; name?: string }[] }>(client, wo ? `/v1/work-orders/${wo.id}/assignees` : null);
   const [who, setWho] = useState('');
   const [findings, setFindings] = useState('');

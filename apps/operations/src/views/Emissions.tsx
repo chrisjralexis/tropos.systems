@@ -97,7 +97,7 @@ export function Emissions({ v }: { v: V }) {
           </span>
         </div>
         <div style={{ "marginTop": "8px", "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#7A4E06", "maxWidth": "860px", "textWrap": "pretty" }}>
-          {v.emissionMethod ?? 'Emissions avoided uses the Grenlec published grid emission factor for the period and a displaced-fleet baseline of 8.1 litres per 100 km. Energy is metered at the charge point, not estimated. Vehicle-kilometres are derived from delivered energy at 6.1 km per kWh unless the operator supplies odometer data. Changing a factor restates the series and is recorded in the audit log — no figure is published without its workings attached.'}
+          {v.emissionMethod ?? 'The method is not available.'}
         </div>
       </div>
       <div style={{ "marginTop": "22px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>

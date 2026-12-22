@@ -27,3 +27,6 @@ export function lastLocalDays(days: number, now: Date = new Date(), timeZone: st
   const base = Date.UTC(Number(end.slice(0, 4)), Number(end.slice(5, 7)) - 1, Number(end.slice(8, 10)));
   return Array.from({ length: days }, (_, i) => new Date(base - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
 }
+
+/** The last day inside a period whose `to` is exclusive (Core's reports end at the start of `to`). */
+export const lastDayOf = (to: string): string => new Date(Date.parse(`${to.slice(0, 10)}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);

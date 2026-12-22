@@ -39,7 +39,14 @@
 
 **Rules.**
 - Optional datasets (support cases, disputes, payments, revenue report, tariffs, schedule, depots, matrix, invitations, emissions, grid, plans, privacy, recommendations, audit) are tracked with `track()` and are `null` when they fail, never `[]`.
-- Guarded view mappings that find no data clear the design samples with `blank()`.
+- **Samples are removed before live data is laid over the screen** (C.10.3C, B46). `src/model/samples.ts` lists every value of
+  the prototype as either a sample or a state of the screen. A live screen starts from `withoutSamples()`. What Tropos Core
+  does not supply is empty or "—". `tests/no-samples-live.test.ts` renders every live screen of every role for an empty, a failed
+  and a sparse answer and fails when a sample appears, or when a new value is in neither list.
+- **Amounts** are shown in the currency they were recorded in (`src/model/money.ts`). Nothing is converted.
+- **Commands:** the charger dialog offers what it can send (hard reset). An unanswered command is "outcome unknown".
+- **Support:** a reply is written in the case panel. The driver receives it as a notification in Tropos Driver. Tropos sends
+  nothing to WhatsApp or by telephone, and the panel says so.
 - **Site selection.**
   - Tariffs list the sites of the organisation in scope; there is no fixed operator or site.
   - The Energy view loads the organisation's own energy sites, with a site selector when there are several; there is no fixed demonstration site.

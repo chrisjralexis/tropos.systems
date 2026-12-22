@@ -41,9 +41,9 @@ export function Departments({ v }: { v: V }) {
                   <span>
                     {d.vehicles}{" vehicles"}
                   </span>
-                  <span>
+                  {d.perKm === '—' ? null : <span>
                     {d.perKm}{" / km"}
-                  </span>
+                  </span>}
                 </div>
               </div>
             </Fragment>

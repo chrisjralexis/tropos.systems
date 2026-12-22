@@ -81,6 +81,15 @@ export const LIVE_DESCRIPTIONS: Record<string, string> = {
   support: 'Problems reported by drivers, each one linked to the charging session it is about.',
   disputes: 'Every contested session with its meter readings. A refund is a decision with a recorded reason.',
   'op-overview': 'Faults, active sessions and revenue for every site you operate.',
+  chargers: 'What each charge point last reported, how long ago, and a reset that you confirm.',
+  sessions: 'The latest charging sessions with their energy, price and payment state.',
+  tariffs: 'The price in force at each site: energy, connection fee and idle fee. A new price is a new version; earlier sessions keep theirs.',
+  revenue: 'Charging revenue of the month: gross, VAT, net and refunds. Energy cost, card fees and the site-host share are not recorded in Tropos yet.',
+  depot: 'The vehicles at each depot, their battery and the charging load now.',
+  departments: 'Charging energy and spend of each department’s vehicles this quarter, against its budget.',
+  portfolio: 'Every charging site your organisation operates: status, energy and utilisation this month.',
+  costs: 'Charging energy and cost by vehicle, with an estimated cost per kilometre.',
+  health: 'Whether the platform services answer, as Tropos staff see them.',
   'host-site': 'Your hosted sites: energy delivered, utilisation and the revenue share due to you. Nothing about individual drivers; small counts are withheld.',
 };
 

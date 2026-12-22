@@ -1,7 +1,7 @@
 // Pure presentation helpers extracted from live.ts (Phase 6 WS6) so they can be unit-tested without a browser.
 // Phase 6.6 (P-2): times are shown in the DISPLAY ZONE: the selected organisation's time zone (tenants.timezone, from
 // /v1/me), America/Grenada until an organisation is loaded. live.ts sets it after each load (setDisplayZone).
-import { DEFAULT_TIMEZONE } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, localDate, localMidnightUtc } from '@tropos/shared';
 let displayZone: string = DEFAULT_TIMEZONE;
 export const getDisplayZone = () => displayZone;
 export function setDisplayZone(tz: string | null | undefined) {
@@ -21,6 +21,11 @@ export const dur = (a: string | null, b: string | null, now = Date.now()) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
 };
+/** The instant at which the organisation's clock shows `time` (HH:MM), `days` calendar days from today. */
+export function zonedDayTime(days: number, time: string, now = Date.now(), zone = displayZone): number {
+  const [y, m, d] = localDate(new Date(now), zone).split('-').map(Number), [h, min] = time.split(':').map(Number);
+  return localMidnightUtc(y!, m!, d! + days, zone).getTime() + (h! * 60 + min!) * 60_000;
+}
 /** Unknown or withheld energy is "—", never 0 kWh (ADR-0008). */
 export const kwhS = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v).toLocaleString('en-GB')} kWh`);
 export const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);

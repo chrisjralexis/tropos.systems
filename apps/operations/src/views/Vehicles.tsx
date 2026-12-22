@@ -39,7 +39,7 @@ export function Vehicles({ v }: { v: V }) {
                   STATUS
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  RANGE
+                  RANGE (EST.)
                 </th>
                 <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   DEPOT
@@ -70,10 +70,10 @@ export function Vehicles({ v }: { v: V }) {
                     <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "whiteSpace": "nowrap" }}>
                       <div style={{ "display": "flex", "alignItems": "center", "gap": "9px" }}>
                         <div style={{ "width": "54px", "height": "6px", "background": "#EFEDE8", "borderRadius": "3px", "overflow": "hidden" }}>
-                          <div style={{ "width": `${v.socPct}`, "height": "6px", "background": `${v.socColor}` }}></div>
+                          <div style={{ "width": v.soc < 0 ? "0%" : `${v.socPct}`, "height": "6px", "background": `${v.socColor}` }}></div>
                         </div>
                         <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>
-                          {v.soc}{"%"}
+                          {v.socPct}
                         </span>
                       </div>
                     </td>
@@ -86,7 +86,7 @@ export function Vehicles({ v }: { v: V }) {
                       </span>
                     </td>
                     <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "textAlign": "right", "font": "500 12.5px 'JetBrains Mono',monospace", "whiteSpace": "nowrap" }}>
-                      {v.range}{" km"}
+                      {v.range === '—' ? '—' : `${v.range} km`}
                     </td>
                     <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "font": "400 13px Archivo,sans-serif", "color": "#54576A", "whiteSpace": "nowrap" }}>
                       {v.depot}

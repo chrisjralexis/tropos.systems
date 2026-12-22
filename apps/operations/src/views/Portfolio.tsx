@@ -17,7 +17,7 @@ export function Portfolio({ v }: { v: V }) {
             Sites by parish
           </div>
           <div style={{ "marginLeft": "auto", "font": "500 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
-            {v.portCount ?? "14 SITES · 41 CHARGERS"}
+            {v.portCount ?? ""}
           </div>
         </div>
         <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>
@@ -31,7 +31,7 @@ export function Portfolio({ v }: { v: V }) {
                   PARISH
                 </th>
                 <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  DEPARTMENT
+                  {v.isPrototype ? 'DEPARTMENT' : 'ACCESS'}
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   CHARGERS

@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { beginBffSignIn, createTroposClient, type KeyValueStore } from '@tropos/api-client';
 
-const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
+const API = (import.meta.env?.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
 export const INVITE_KEY = 'tropos.ops.invite';
 const store: KeyValueStore = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },

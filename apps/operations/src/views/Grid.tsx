@@ -18,7 +18,7 @@ export function Grid({ v }: { v: V }) {
               Charging load against system demand
             </div>
             <div style={{ "marginTop": "4px", "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-              {v.gridSub ?? 'Yesterday · national system load in grey, public charging load in teal'}
+              {v.gridSub ?? 'Average public charging load by hour'}
             </div>
           </div>
           <div style={{ "display": "flex", "gap": "14px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
@@ -47,13 +47,7 @@ export function Grid({ v }: { v: V }) {
           ))}
         </div>
         <div style={{ "marginTop": "18px", "padding": "14px 16px", "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "11px", "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-          {v.gridNarrative ? <>{v.gridNarrative}</> : (<>
-          {"System peak falls at 19:00. Public charging currently contributes "}
-          <strong style={{ "color": "#14151A" }}>
-            1.9 MW of the 31.4 MW peak
-          </strong>
-          {" — six per cent. At the 2030 EV target and unmanaged charging, the same profile would add roughly 9 MW to the evening peak. Managed charging moves most of it past 22:00, which is the case for the smart-charging module rather than new generation."}
-          </>)}
+          {v.gridNarrative ?? 'The charging profile for this period is not available.'}
         </div>
       </div>
       <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,320px),1fr))", "gap": "14px" }}>

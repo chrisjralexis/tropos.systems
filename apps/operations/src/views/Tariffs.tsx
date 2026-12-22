@@ -15,7 +15,7 @@ export function Tariffs({ v }: { v: V }) {
             Tariff builder
           </div>
           <div style={{ "marginTop": "4px", "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-            {v.tariffLive ? v.tariffSiteName : 'Public DC — Grand Anse'}
+            {v.tariffSiteName}
           </div>
           <div style={{ "marginTop": "16px", "display": "flex", "flexDirection": "column", "gap": "11px" }}>
             {(v.tariffRows ?? []).map((t: any, t$i: number) => (

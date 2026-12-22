@@ -90,25 +90,25 @@ export function Template({ v }: { v: V }) {
           <span style={{ "font": "500 12.5px Archivo,sans-serif" }}>
             {v.bannerText}
           </span>
+          <span style={{ "marginLeft": "auto", "display": "flex", "gap": "8px", "flexWrap": "wrap" }}>
+{v.isDemo ? (<>
+            <a href="/start.html" style={{ "alignSelf": "center", "font": "600 12px Archivo,sans-serif", "color": "#174C4F", "minHeight": "24px", "display": "inline-flex", "alignItems": "center" }}>Back to the Experience Centre</a>
+            {v.tests?.length ? <><button onClick={v.openTests} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "#174C4F", "color": "#F1F5F3", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>
+              {"Test script · "}{v.testsDoneCount}{"/"}{v.testsTotal}
+            </button>
+            <button onClick={v.resetDemo} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "transparent", "color": "#174C4F", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>
+              Reset demo
+            </button></> : null}
+          </>) : (
+            <button onClick={v.signOut} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "transparent", "color": "#174C4F", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>Sign out</button>
+            )}
+          </span>
           {v.isDemo ? (
           <span className="ops-persona" role="group" aria-label="Demo persona (sandbox only)" style={{ "display": "flex", "alignItems": "center", "gap": "6px", "flexWrap": "wrap", "flexBasis": "100%" }}>
             <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em" }}>VIEW AS</span>
             {roleButtons}
           </span>
           ) : null}
-          <span style={{ "marginLeft": "auto", "display": "flex", "gap": "8px", "flexWrap": "wrap" }}>
-{v.isDemo ? (<>
-            <a href="/start.html" style={{ "alignSelf": "center", "font": "600 12px Archivo,sans-serif", "color": "#174C4F", "minHeight": "24px", "display": "inline-flex", "alignItems": "center" }}>Back to the Experience Centre</a>
-            <button onClick={v.openTests} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "#174C4F", "color": "#F1F5F3", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>
-              {"Test script · "}{v.testsDoneCount}{"/"}{v.testsTotal}
-            </button>
-            <button onClick={v.resetDemo} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "transparent", "color": "#174C4F", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>
-              Reset demo
-            </button>
-          </>) : (
-            <button onClick={v.signOut} style={{ "height": "28px", "padding": "0 11px", "border": "1px solid #174C4F", "background": "transparent", "color": "#174C4F", "borderRadius": "7px", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>Sign out</button>
-            )}
-          </span>
         </div>
         <div className="ops-chrome" style={{ "display": "flex", "alignItems": "center", "gap": "18px", "padding": "14px 22px", "background": "#174C4F", "flexWrap": "wrap" }}>
           <span style={{ "width": "38px", "height": "38px", "flex": "none", "background": "#F1F5F3", "borderRadius": "9px", "display": "flex", "alignItems": "center", "justifyContent": "center" }}>
@@ -122,20 +122,22 @@ export function Template({ v }: { v: V }) {
               Operations Platform
             </span>
           </div>
-          <div style={{ "width": "1px", "height": "26px", "background": "#2A6467" }}></div>
-          <button onClick={v.cycleOrg} style={{ "display": "flex", "alignItems": "center", "gap": "9px", "height": "36px", "padding": "0 13px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "9px", "cursor": "pointer" }}>
+          <div className="ops-head__line" style={{ "width": "1px", "height": "26px", "background": "#2A6467" }}></div>
+          <div className="ops-head__org">
+          <button className="ops-org" onClick={v.cycleOrg} disabled={!!v.oneOrg} aria-label={v.oneOrg ? `Organisation: ${v.org}` : `Organisation: ${v.org}. Switch to the next one`} style={{ "display": "flex", "alignItems": "center", "gap": "9px", "height": "36px", "padding": "0 13px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "9px", "cursor": "pointer" }}>
             <span style={{ "width": "8px", "height": "8px", "borderRadius": "2px", "background": "#E3E52C" }}></span>
             <span style={{ "font": "600 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
               {v.org}
             </span>
-            <span style={{ "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
+            {v.oneOrg ? null : <span style={{ "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
               ▾
-            </span>
+            </span>}
           </button>
+          </div>
           <div style={{ "marginLeft": "auto", "display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap" }}>
-            <button onClick={v.toggleCurrency} style={{ "height": "34px", "padding": "0 12px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "8px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3", "cursor": "pointer" }}>
+            {v.toggleCurrency ? <button onClick={v.toggleCurrency} style={{ "height": "34px", "padding": "0 12px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "8px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3", "cursor": "pointer" }}>
               {v.currency}
-            </button>
+            </button> : <span title="Amounts are shown in the currency they were recorded in" style={{ "height": "34px", "padding": "0 12px", "border": "1px solid #2A6467", "borderRadius": "8px", "display": "inline-flex", "alignItems": "center", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>{v.currency}</span>}
             <button onClick={v.toggleAlerts} aria-label={v.bellLabel} aria-expanded={v.alertsExpanded} style={{ "height": "34px", "padding": "0 12px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "8px", "display": "flex", "alignItems": "center", "gap": "7px", "cursor": "pointer" }}>
               <span style={{ "width": "7px", "height": "7px", "borderRadius": "4px", "background": `${v.bellDot}` }}></span>
               <span style={{ "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
@@ -292,7 +294,7 @@ export function Template({ v }: { v: V }) {
                     {v.modalCharger}
                   </div>
                   <div style={{ "marginTop": "5px", "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                    {v.modalSite}{" · OCPP 1.6J · firmware 4.2.11"}
+                    {v.modalSite}{v.modalAbout ?? ""}
                   </div>
                 </div>
                 <div style={{ "padding": "20px 22px" }}>
@@ -370,14 +372,16 @@ export function Template({ v }: { v: V }) {
                         {v.modalFresh}
                       </div>
                     </div>
+                    {v.modalMeter ? (
                     <div>
                       <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                         METER
                       </div>
                       <div style={{ "marginTop": "7px", "font": "600 14px 'JetBrains Mono',monospace" }}>
-                        18 442 kWh
+                        {v.modalMeter}
                       </div>
                     </div>
+                    ) : null}
                     <div>
                       <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                         UTILISATION 30D
@@ -391,16 +395,17 @@ export function Template({ v }: { v: V }) {
                     REMOTE CONTROLS
                   </div>
                   <div style={{ "marginTop": "10px", "display": "flex", "gap": "9px", "flexWrap": "wrap" }}>
-                    <button onClick={v.askStart} disabled={Boolean(v.cmdBusy)} style={{ "height": "42px", "padding": "0 16px", "border": "1px solid #D8D5CF", "background": "#fff", "borderRadius": "10px", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
+                    {v.askStart ? <button onClick={v.askStart} disabled={Boolean(v.cmdBusy)} style={{ "height": "42px", "padding": "0 16px", "border": "1px solid #D8D5CF", "background": "#fff", "borderRadius": "10px", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
                       Remote start
-                    </button>
-                    <button onClick={v.askStop} disabled={Boolean(v.cmdBusy)} style={{ "height": "42px", "padding": "0 16px", "border": "1px solid #D8D5CF", "background": "#fff", "borderRadius": "10px", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
+                    </button> : null}
+                    {v.askStop ? <button onClick={v.askStop} disabled={Boolean(v.cmdBusy)} style={{ "height": "42px", "padding": "0 16px", "border": "1px solid #D8D5CF", "background": "#fff", "borderRadius": "10px", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
                       Remote stop
-                    </button>
+                    </button> : null}
                     <button onClick={v.askReset} disabled={Boolean(v.cmdBusy)} style={{ "height": "42px", "padding": "0 16px", "border": "1px solid #EDC8C2", "background": "#FDF1EF", "color": "#8E2B20", "borderRadius": "10px", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
                       Hard reset
                     </button>
                   </div>
+                  {v.askStart ? null : <div style={{ "marginTop": "10px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270" }}>A charging session is started and stopped in Tropos Driver, not here.</div>}
                 </div>
                 <div style={{ "padding": "16px 22px", "background": "#FBFAF8", "borderTop": "1px solid #EFEDE8", "display": "flex", "justifyContent": "flex-end" }}>
                   <button onClick={v.closeModal} style={{ "height": "40px", "padding": "0 18px", "border": "0", "borderRadius": "9px", "background": "#101116", "color": "#fff", "font": "600 13px Archivo,sans-serif", "cursor": "pointer" }}>
@@ -454,7 +459,7 @@ export function Template({ v }: { v: V }) {
                   {v.userEmail}{v.isDemo ? ' · test account' : ''}
                 </div>
               </div>
-              {v.isDemo ? (<>
+              {v.isDemo && v.tests?.length ? (<>
               <button role="menuitem" onClick={v.openTests} style={{ "display": "block", "width": "100%", "padding": "12px 15px", "border": "0", "borderBottom": "1px solid #F3F1EC", "background": "#fff", "textAlign": "left", "font": "500 13.5px Archivo,sans-serif", "color": "#14151A", "cursor": "pointer" }}>
                 Test script & known issues
               </button>

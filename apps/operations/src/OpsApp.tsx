@@ -14,6 +14,7 @@ import { SignIn } from './SignIn';
 import { CoreUnavailable } from './CoreUnavailable';
 import { LatestOnly, afterLoadFailure, liveScreen } from './model/live-state';
 import { actionsAllowed, authFailureKind } from './model/datasets';
+import { withoutSamples } from './model/samples';
 
 /** Role names as on the role bar (used by the Tropos Core unavailable screen). */
 const ROLE_LABELS: Record<Role, string> = { fleet: 'Fleet manager', operator: 'Charge operator', orgrole: 'Organisation / government', admin: 'Tropos admin', driver: 'Fleet driver', ministry: 'Ministry / national', host: 'Site owner', energy: 'Energy orchestration' };
@@ -116,6 +117,12 @@ export class OpsApp extends Component<OpsProps, any> {
       else if (this.state.panel) this.setState({ panel: null });
     };
     try { window.addEventListener('keydown', this._onKey); } catch (e) {}
+  }
+  /** On a phone the menu is a row that scrolls: bring the chosen screen into view (it could be off the edge). */
+  override componentDidUpdate(_p: OpsProps, prev: any) {
+    if (prev.view === this.state.view && !!prev.live?.[this.state.role] === !!this.state.live[this.state.role]) return;
+    const b = document.querySelector<HTMLElement>('.ops-side [aria-current="page"]'), row = b?.parentElement;
+    if (b && row && row.scrollWidth > row.clientWidth) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
   }
   override componentWillUnmount() {
     try { window.removeEventListener('keydown', this._onKey); window.removeEventListener('popstate', this._onPop); } catch (e) {}
@@ -257,7 +264,8 @@ export class OpsApp extends Component<OpsProps, any> {
   }
 
   money(xcd, dp?) {
-    const v = this.state.currency === 'USD' ? xcd / 2.7 : xcd;
+    // Only the prototype converts. A recorded amount is shown as recorded (model/money.ts).
+    const v = this.state.currency === 'USD' && !this.liveMode() ? xcd / 2.7 : xcd;
     const d = dp === undefined ? 0 : dp;
     return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
@@ -991,6 +999,19 @@ export class OpsApp extends Component<OpsProps, any> {
         { label: 'Grid → EV', w: '12%', value: '92 kWh', c: '#2B54D8' },
       ],
 
+      // The prototype's own words and figures, which the views used to hold as fallbacks (C.10.3C, model/samples.ts).
+      schedTitle: 'Overnight plan', costRowsTitle: 'Cost by vehicle · this month', vehCountLabel: null,
+      depotTitle: 'Grand Anse depot · bay layout', depotLoad: '184', depotCap: 'kW of 250 kW', depotLoadW: '74%', depotHeadroom: 'Headroom 66 kW · load cap enforced by the scheduler',
+      depotEnergyLabel: 'ENERGY TODAY', depotEnergy: '612 kWh', depotCostLabel: 'COST TODAY', depotAvailLabel: 'AVAILABLE', depotAvail: '2 / 6', depotFaultsLabel: 'FAULTS', depotFaults: '1',
+      drvClock: '06:12', drvState: 'READY TO DEPART', drvName: 'Van 04', drvMeta: 'G 7712 · e-Transit', drvSoc: '94', drvRange: '312 km', drvDeparts: '06:30', drvBay: 'GA-B4', drvNextLabel: "Tonight's bay", drvNext: 'GA-B2',
+      energySiteName: 'Grand Anse site', energyLive: 'LIVE · 13:42', healthChecked: 'CHECKED 14:12 AST', periodLabel: 'September', failedPayments: '4', portCount: '14 SITES · 41 CHARGERS',
+      natPeriodShort: 'MTD', natPeriodNote: 'September · groups under 5 sessions are suppressed', modalAbout: ' · OCPP 1.6J · firmware 4.2.11', modalMeter: '18 442 kWh', tariffSiteName: 'Public DC — Grand Anse',
+      auditPolicy: "Entries are append-only and retained for 12 months. A customer administrator sees their own organisation's entries; Tropos staff actions inside a tenant appear in that tenant's log, not only in ours.",
+      disputePolicy: "A refund over 150.00 EC$ or a second refund to the same driver in 30 days needs a second approver. Tariff GD-PUB-01 governs what is billable: energy at the meter, idle time after 15 minutes, nothing for vehicle-side losses.",
+      emissionMethod: 'Emissions avoided uses the Grenlec published grid emission factor for the period and a displaced-fleet baseline of 8.1 litres per 100 km. Energy is metered at the charge point, not estimated. Vehicle-kilometres are derived from delivered energy at 6.1 km per kWh unless the operator supplies odometer data. Changing a factor restates the series and is recorded in the audit log — no figure is published without its workings attached.',
+      gridSub: 'Yesterday · national system load in grey, public charging load in teal',
+      gridNarrative: 'System peak falls at 19:00. Public charging currently contributes 1.9 MW of the 31.4 MW peak — six per cent. At the 2030 EV target and unmanaged charging, the same profile would add roughly 9 MW to the evening peak. Managed charging moves most of it past 22:00, which is the case for the smart-charging module rather than new generation.',
+
       modalOpen: !!s.modal,
       modalCharger: s.modal ? s.modal.id : '',
       modalSite: s.modal ? s.modal.site : '',
@@ -1425,13 +1446,14 @@ export class OpsApp extends Component<OpsProps, any> {
   /** Design values, with connected screens replaced by Tropos Core data when signed in. */
   renderVals(): ReturnType<OpsApp['designVals']> & LiveExtras {
     const s = this.state;
-    const base: any = this.designVals();
+    // B46 (C.10.3C): a live screen starts from the prototype's layout with every sample value removed.
+    const base: any = this.liveMode() ? withoutSamples(this.designVals(), () => this.toast('This is not available from Tropos Core for your organisation; nothing was changed.', 'warn')) : this.designVals();
     const role = s.role as Role;
     const status = s.liveStatus[role];
     const defaults: LiveExtras = {
       bannerTitle: 'TEST BUILD · 29 NOV 2026', bannerText: 'Sample data only. No real drivers, payments or chargers are connected.',
-      isDemo: this.isDemo(), roleVisible: (r: string) => !s.allowedRoles || s.allowedRoles.includes(r), roleCount: s.allowedRoles ? s.allowedRoles.length : Object.keys(ROLE_LABELS).length, signOut: () => void signOut().then(() => location.assign('/')),
-      dataNotice: '', dataNoticeBg: 'transparent', sampleNotice: '', tariffLive: false, tariffSiteName: '', tariffDraft: '', setTariffDraft: () => {}, publishTariff: () => {},
+      isPrototype: !this.liveMode(), isDemo: this.isDemo(), roleVisible: (r: string) => !s.allowedRoles || s.allowedRoles.includes(r), roleCount: s.allowedRoles ? s.allowedRoles.length : Object.keys(ROLE_LABELS).length, signOut: () => void signOut().then(() => location.assign('/')),
+      dataNotice: '', dataNoticeBg: 'transparent', sampleNotice: '', tariffLive: false, tariffDraft: '', setTariffDraft: () => {}, publishTariff: () => {},
     };
     if (!this.liveMode()) return { ...base, ...defaults, dataNotice: 'Demo mode · design sample data only (add ?mode=live to connect to Tropos Core).', dataNoticeBg: '#F3F1EC' };
     const live: Live | undefined = s.live[role];
@@ -1446,6 +1468,7 @@ export class OpsApp extends Component<OpsProps, any> {
       // 20-second background poll is quiet; the server stays authoritative (claims, idempotency) in every case.
       reload: (o?: { energySiteId?: string }) => this.loadRole(role, false, o), client, apiError: (e) => this.apiError(e),
     });
+    out.toggleCurrency = null; // amounts are shown in the currency they were recorded in
     out.dataNoticeBg = '#E6F4F0';
     // Stale or refreshing data is labelled with its age; actions that need current data are paused (model/datasets.ts).
     const dataState = status === 'stale' ? 'stale' : status === 'refreshing' ? 'refreshing' : 'current';
@@ -1460,8 +1483,8 @@ export class OpsApp extends Component<OpsProps, any> {
     if (!actionsAllowed(dataState)) {
       const paused = () => this.toast(dataState === 'refreshing' ? 'Tropos Core is updating this screen. Wait for the update before acting; nothing was changed.' : 'The data on screen is not current. Retry the connection to Tropos Core before acting; nothing was changed.', 'warn');
       for (const k of ['commitRefund', 'confirmSend', 'publishTariff', 'askDriver']) if (typeof out[k] === 'function') out[k] = paused;
-      out.replies = (out.replies ?? []).map((x: any) => ({ ...x, send: paused }));
     }
+    out.oneOrg = live.tenants.length < 2; // nothing to switch to: the name is a label, not a button
     // Organisation switcher: real memberships; changes the tenant the API scopes to.
     if (live.tenants.length > 0) {
       out.cycleOrg = () => {

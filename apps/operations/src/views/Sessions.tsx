@@ -79,6 +79,7 @@ export function Sessions({ v }: { v: V }) {
             </tbody>
           </table>
         </div>
+        {v.sessionsNote ? <div style={{ "padding": "12px 16px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270" }}>{v.sessionsNote}</div> : null}
       </div>
     </>
   );

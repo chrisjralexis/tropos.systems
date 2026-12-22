@@ -137,10 +137,10 @@ export function National({ v }: { v: V }) {
                   COVERAGE
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  SESSIONS {v.natPeriodShort ?? 'MTD'}
+                  SESSIONS {v.natPeriodShort ?? ''}
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  ENERGY {v.natPeriodShort ?? 'MTD'}
+                  ENERGY {v.natPeriodShort ?? ''}
                 </th>
               </tr>
             </thead>
@@ -195,7 +195,7 @@ export function National({ v }: { v: V }) {
             Activity by network
           </div>
           <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-            {v.natPeriodNote ?? "September · groups under 5 sessions are suppressed"}
+            {v.natPeriodNote ?? "Groups with fewer than five sessions are withheld"}
           </div>
         </div>
         <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>

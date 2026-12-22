@@ -16,7 +16,7 @@ export function Health({ v }: { v: V }) {
               Platform services
             </div>
             <div style={{ "font": "400 12px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
-              {v.healthChecked ?? "CHECKED 14:12 AST"}
+              {v.healthChecked ?? ""}
             </div>
           </div>
           <div style={{ "marginTop": "16px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(230px,1fr))", "gap": "10px" }}>

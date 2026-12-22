@@ -18,8 +18,8 @@ test('SLA: decision first, then waiting, then age over 24 h', () => {
   assert.equal(caseSla(c({ decision: 'refund', ageHours: 99 })), 'REFUNDED');
   assert.equal(caseSla(c({ decision: 'decline' })), 'DECLINED');
   assert.equal(caseSla(c({ state: 'waiting', ageHours: 99 })), 'AWAITING DRIVER');
-  assert.equal(caseSla(c({ ageHours: 25 })), 'BREACH');
-  assert.equal(caseSla(c({ ageHours: 24 })), 'ON TRACK');
+  assert.equal(caseSla(c({ ageHours: 25 })), 'OPEN OVER 24 H');
+  assert.equal(caseSla(c({ ageHours: 24 })), 'OPEN');
 });
 
 test('dispute counts consider only undecided cases', () => {

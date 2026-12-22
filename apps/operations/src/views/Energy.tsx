@@ -13,7 +13,7 @@ export function Energy({ v }: { v: V }) {
         <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "flexWrap": "wrap", "gap": "12px" }}>
           <div>
             <div style={{ "font": "600 18px Archivo,sans-serif", "color": "#F1F5F3" }}>
-              {v.energySiteName ?? "Grand Anse site"} · energy flow
+              {v.energySiteName ?? "Your site"} · energy flow
             </div>
             {v.energySites && v.energySites.length > 1 ? (
               <label style={{ "display": "inline-flex", "alignItems": "center", "gap": "8px", "marginTop": "8px", "font": "500 12px Archivo,sans-serif", "color": "#A9C6C5" }}>
@@ -28,7 +28,7 @@ export function Energy({ v }: { v: V }) {
             </div>
           </div>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#A9C6C5" }}>
-            {v.energyLive ?? "LIVE · 13:42"}
+            {v.energyLive ?? "NO DATA"}
           </div>
         </div>
         <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(160px,1fr))", "gap": "11px" }}>
@@ -55,19 +55,19 @@ export function Energy({ v }: { v: V }) {
         </div>
         <div style={{ "marginTop": "16px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
-            DISPATCH TODAY
+            {v.energyFlowTitle ?? 'DISPATCH TODAY'}
           </div>
           <div style={{ "marginTop": "16px", "display": "flex", "flexDirection": "column", "gap": "12px" }}>
             {(v.energyFlow ?? []).map((f: any, f$i: number) => (
               <Fragment key={f$i}>
-                <div style={{ "display": "flex", "alignItems": "center", "gap": "14px" }}>
-                  <div style={{ "width": "130px", "flex": "none", "font": "500 12.5px Archivo,sans-serif", "color": "#F1F5F3" }}>
+                <div className="ops-flow">
+                  <div style={{ "minWidth": "0", "font": "500 12.5px Archivo,sans-serif", "color": "#F1F5F3" }}>
                     {f.label}
                   </div>
-                  <div style={{ "flex": "1", "height": "20px", "background": "#0A2E31", "borderRadius": "4px", "overflow": "hidden", "display": "flex" }}>
+                  <div className="ops-flow__bar" style={{ "height": "20px", "background": "#0A2E31", "borderRadius": "4px", "overflow": "hidden", "display": "flex" }}>
                     <div style={{ "width": `${f.w}`, "height": "20px", "background": `${f.c}` }}></div>
                   </div>
-                  <div style={{ "width": "88px", "flex": "none", "textAlign": "right", "font": "600 12.5px 'JetBrains Mono',monospace", "color": "#F1F5F3", "whiteSpace": "nowrap" }}>
+                  <div style={{ "textAlign": "right", "font": "600 12.5px 'JetBrains Mono',monospace", "color": "#F1F5F3", "whiteSpace": "nowrap" }}>
                     {f.value}
                   </div>
                 </div>
@@ -75,7 +75,7 @@ export function Energy({ v }: { v: V }) {
             ))}
           </div>
         </div>
-        <div style={{ "marginTop": "16px", "display": "flex", "gap": "8px", "flexWrap": "wrap" }}>
+        {v.isPrototype ? <div style={{ "marginTop": "16px", "display": "flex", "gap": "8px", "flexWrap": "wrap" }}>
           <div style={{ "padding": "9px 13px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "9px", "font": "500 12px Archivo,sans-serif", "color": "#A9C6C5" }}>
             Solar PV
           </div>
@@ -88,7 +88,7 @@ export function Energy({ v }: { v: V }) {
           <div style={{ "padding": "9px 13px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "9px", "font": "500 12px Archivo,sans-serif", "color": "#A9C6C5" }}>
             Virtual power plant
           </div>
-        </div>
+        </div> : null}
       </div>
     </>
   );

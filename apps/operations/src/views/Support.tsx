@@ -91,7 +91,7 @@ export function Support({ v }: { v: V }) {
         </div>
       </div>
       <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,280px),1fr))", "gap": "14px" }}>
-        <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
+        {v.replies?.length ? <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Standard replies
           </div>
@@ -111,7 +111,7 @@ export function Support({ v }: { v: V }) {
               </Fragment>
             ))}
           </div>
-        </div>
+        </div> : null}
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Service commitments

@@ -11,16 +11,16 @@ export function Readiness({ v }: { v: V }) {
   return (
     <>
       <Kpis items={v.readyKpis} label="Vehicle readiness" />
-      <div style={{ "marginTop": "14px", "padding": "14px 16px", "background": "#FDF6E7", "border": "1px solid #E8D9B0", "borderRadius": "11px", "display": "flex", "alignItems": "flex-start", "gap": "11px" }}>
+      {v.staleBanner ? <div style={{ "marginTop": "14px", "padding": "14px 16px", "background": "#FDF6E7", "border": "1px solid #E8D9B0", "borderRadius": "11px", "display": "flex", "alignItems": "flex-start", "gap": "11px" }}>
         <span style={{ "width": "8px", "height": "8px", "borderRadius": "4px", "background": "#B4700A", "marginTop": "5px", "flex": "none" }}></span>
         <div style={{ "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#7A4E06", "maxWidth": "880px", "textWrap": "pretty" }}>
           {v.staleBanner}
         </div>
-      </div>
+      </div> : null}
       <div style={{ "marginTop": "14px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
         <div style={{ "padding": "16px 18px", "borderBottom": "1px solid #EFEDE8", "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-            This morning's departures
+            {v.readyTitle ?? "This morning's departures"}
           </div>
           <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270", "maxWidth": "620px", "textWrap": "pretty" }}>
             {v.readyScope}
@@ -37,7 +37,7 @@ export function Readiness({ v }: { v: V }) {
                   SOC
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  RANGE
+                  RANGE (EST.)
                 </th>
                 <th style={{ "textAlign": "left", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                   STATUS
@@ -110,10 +110,11 @@ export function Readiness({ v }: { v: V }) {
               ))}
             </tbody>
           </table>
+          {v.fleetVehicles?.length ? null : <div style={{ "padding": "18px", "font": "400 13px/1.6 Archivo,sans-serif", "color": "#5F6270" }}>No vehicle is registered for your organisation yet. Add the first one under Vehicles.</div>}
         </div>
       </div>
       <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,340px),1fr))", "gap": "14px" }}>
-        <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "20px" }}>
+        {v.fv ? <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
             <div style={{ "font": "600 17px Archivo,sans-serif", "color": "#F1F5F3" }}>
               {v.fv.id}{" · "}{v.fv.model}
@@ -199,7 +200,7 @@ export function Readiness({ v }: { v: V }) {
               </div>
             </>
           ) : null}
-        </div>
+        </div> : null}
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             What this view is allowed to show

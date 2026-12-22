@@ -30,6 +30,7 @@ export function failureText(e: unknown): string {
     case e.status === 404: return `Not found, or not shared with your account${ref}.`;
     case e.status === 409: return `This changed while you were working. Try again to load the latest${ref}.`;
     case e.status === 429: return `Too many requests. ${wait}`;
+    case (e.code as string) === 'capability_disabled': return 'This function is not enabled in this deployment.'; // a decision, not a fault: waiting does not help
     case e.status >= 500: return `Tropos Core is temporarily unavailable. ${wait}${ref}`;
     default: return `${e.message}${ref}`;
   }
