@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness, U } from './helpers';
 import { createAnthropicProvider } from '../src/services/ai-anthropic';
-import { AiProviderError, CopilotAnswer } from '../src/services/intelligence';
+import { AiProviderError, CopilotChoice } from '../src/services/intelligence';
 import { loadConfig } from '../src/config';
 
 const KEY = 'z'.repeat(40);
@@ -19,11 +19,11 @@ function mockFetch(reply: (call: Call) => Response | Promise<Response>) {
   return { f, calls };
 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'request-id': 'req_test' } });
-const ANSWER = { summary: 'Synthetic summary.', findings: [{ statement: 'Generation was 10 kWh.', kind: 'observation', evidence: ['kpi:generation'] }], limitations: [] };
+const ANSWER = { answered: true, statements: ['value:generation'] };
 const message = (over: Record<string, unknown> = {}) => ({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5',
   content: [{ type: 'text', text: JSON.stringify(ANSWER) }], stop_reason: 'end_turn', stop_sequence: null,
   usage: { input_tokens: 120, output_tokens: 45, cache_creation_input_tokens: 10, cache_read_input_tokens: 5 }, ...over });
-const req = { system: 'sys', prompt: 'Question: q\n<<EVIDENCE>>[]<</EVIDENCE>>', maxOutputTokens: 500, schema: CopilotAnswer };
+const req = { system: 'sys', prompt: 'Question: q\n<<EVIDENCE>>[]<</EVIDENCE>>', maxOutputTokens: 500, schema: CopilotChoice };
 const provider = (f: typeof fetch) => createAnthropicProvider({ apiKey: KEY, model: 'claude-opus-5-5', timeoutMs: 5000, fetch: f, baseURL: 'https://api.anthropic.example.invalid' });
 
 describe('C.9.0.10A Anthropic adapter (mock HTTP)', () => {

@@ -148,7 +148,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
         question: req.question, freeText: !isCopilotQuestion(req.question), evidence, idempotencyKey: req.idempotencyKey ? `copilot:${p.userId}:${req.idempotencyKey}` : undefined,
         stillAuthorised: () => copilotStillAuthorised(p.userId, s.tenant_id as string, s.id as string) });
     return c.json({
-      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString() }, dataBasis: perf.dataBasis, latestReading: perf.latestReading, evidence,
+      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString() }, timezone: tz, dataBasis: perf.dataBasis, latestReading: perf.latestReading, evidence,
       cautions: perf.planned ? [] : copilotCautions(evidence, perf.dataBasis),
       answer: r.status === 'ok' ? r.output : null,
       ai: r.status === 'ok' ? { status: 'ok', provider: r.usage.provider, model: r.usage.model, costUsd: r.usage.costUsd, cached: r.cached } : { status: r.status, reason: r.reason, detail: r.detail },

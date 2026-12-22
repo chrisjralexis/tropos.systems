@@ -32,15 +32,15 @@ export function copilotEvidence(kpis: KpiValue[], o: { from: Date; to: Date; day
 
 export function copilotCautions(evidence: Evidence[], basis: Basis): Caution[] {
   const items = evidence.filter((e) => e.ref.startsWith('kpi:')), out: Caution[] = [];
-  const list = (xs: Evidence[]) => xs.map((e) => (e.note ? `${e.label} (${e.note})` : e.label)).join('; ');
+  const list = (xs: Evidence[]) => xs.map((e) => (e.note ? `${e.label}: ${e.note}` : e.label)).join('; ');
   if (basis === 'synthetic') out.push({ kind: 'simulated', text: 'These figures come from simulated readings, not from equipment.', evidence: [] });
   if (basis === 'mixed') out.push({ kind: 'simulated', text: 'Some of the readings are simulated. Treat the figures as indicative only.', evidence: [] });
   const empty = items.filter((e) => e.value === null);
-  if (empty.length) out.push({ kind: 'no_data', text: `No value, so nothing can be concluded about: ${list(empty)}.`, evidence: empty.map((e) => e.ref) });
+  if (empty.length) out.push({ kind: 'no_data', text: `These have no value, so nothing can be concluded about them. ${list(empty)}.`, evidence: empty.map((e) => e.ref) });
   const partial = items.filter((e) => e.value !== null && /^(?:covers|includes hourly)/.test(e.note ?? ''));
-  if (partial.length) out.push({ kind: 'partial', text: `Not the whole period: ${list(partial)}.`, evidence: partial.map((e) => e.ref) });
+  if (partial.length) out.push({ kind: 'partial', text: `These do not cover the whole period. ${list(partial)}.`, evidence: partial.map((e) => e.ref) });
   const assumed = items.filter((e) => e.value !== null && /placeholders/.test(e.note ?? ''));
-  if (assumed.length) out.push({ kind: 'assumption', text: `Based on values nobody has confirmed: ${list(assumed)}.`, evidence: assumed.map((e) => e.ref) });
+  if (assumed.length) out.push({ kind: 'assumption', text: `These rest on values that nobody has confirmed. ${list(assumed)}.`, evidence: assumed.map((e) => e.ref) });
   // Alarms recorded as critical or major are the plant's own severity, not a judgement made here.
   const faults = items.find((e) => e.ref === ref('fault_history')), counts = /critical (\d+), major (\d+)/.exec(faults?.note ?? '');
   const [critical, major] = [Number(counts?.[1] ?? 0), Number(counts?.[2] ?? 0)];
