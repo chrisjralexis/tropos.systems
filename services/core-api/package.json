@@ -27,7 +27,7 @@
     "@tropos/edge-protocol": "*",
     "@tropos/shared": "*",
     "aws4fetch": "1.0.20",
-    "hono": "^4.13.23",
+    "hono": "^4.13.27",
     "jose": "^6.2.18",
     "nodemailer": "10.6.1",
     "pg": "^8.23.1",
