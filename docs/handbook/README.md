@@ -19,7 +19,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 | Looking for work | [15 · What to work on next](15-developer-pathway.md) |
 | Writing an integration | [8 · External integrations §8.3](08-integrations.md#83--building-and-testing-an-integration) |
 | Preparing a deployment | [9 · Deployment and operations](09-deployment.md) |
-| The owner of the platform | [16 · Technical ownership](16-technical-ownership.md) |
+| The owner of the platform | [16 · Technical ownership](16-technical-ownership.md), [handover report](../qa/phase-c10.4-report.md) |
 | Looking for a screen's code or an endpoint | [Products](#products), [client → API map](reference/client-api-map.md), [API reference](reference/api.md) |
 
 ## Contents

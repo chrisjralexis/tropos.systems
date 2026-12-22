@@ -1,10 +1,10 @@
 // Phase 6.4 §7: dispute and support view models (extracted from live.ts; behaviour unchanged).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageLabel, caseRef, caseSla, disputeCounts, refundDecision, refundAmountMinor, supportChannel, supportCasesOf, supportState, type SupportCase } from '../src/model/cases';
+import { ageLabel, caseAmount, caseRef, caseSla, disputeCounts, refundDecision, refundAmountMinor, supportChannel, supportCasesOf, supportState, type SupportCase } from '../src/model/cases';
 
 const c = (o: Partial<SupportCase>): SupportCase => ({ id: 'sup_ab12', state: 'open', category: 'billing', channel: 'in_app', reporter: 'Driver', description: 'x', ageHours: 2,
-  siteName: null, receiptNumber: null, paidMinor: 5000, requestedAmountMinor: 2000, decision: null, evidence: null, ...o });
+  siteName: null, receiptNumber: null, currency: 'XCD', paidMinor: 5000, requestedAmountMinor: 2000, decision: null, evidence: null, ...o });
 
 test('case references and ages', () => {
   assert.equal(caseRef('sup_ab12', 'CS'), 'CS-AB12');
@@ -12,6 +12,13 @@ test('case references and ages', () => {
   assert.equal(ageLabel(5.4), '5h');
   assert.equal(ageLabel(23.6), '24h');
   assert.equal(ageLabel(50), '2d');
+});
+
+test('an amount is in the currency of its own payment, and "—" when nothing was paid (B57)', () => {
+  assert.equal(caseAmount(c({}), 5000), 'EC$ 50.00');
+  assert.equal(caseAmount(c({ currency: 'USD' }), 1850), 'US$ 18.50');
+  assert.equal(caseAmount(c({}), null), '—');
+  assert.equal(caseAmount(c({ currency: null, paidMinor: null }), 500), '—');
 });
 
 test('SLA: decision first, then waiting, then age over 24 h', () => {

@@ -411,7 +411,7 @@ export class OpsApp extends Component<OpsProps, any> {
         : c.sla === 'DECLINED' ? { bg: '#F2F0EB', fg: '#54576A' }
         : c.sla === 'REFUNDED' ? { bg: '#E7F0EE', fg: '#0E3336' } : { bg: '#E6F4F0', fg: '#0A6E55' };
       return Object.assign({}, c, {
-        amountLabel: this.money(c.amount, 2),
+        amountLabel: `${cur} ${this.money(c.amount, 2)}`,
         pick: () => this.setState({ caseIx: i, refundKind: null, declineReason: '' }),
         pressed: active ? 'true' : 'false',
         bg: active ? '#F1F3FE' : '#fff',
@@ -419,7 +419,7 @@ export class OpsApp extends Component<OpsProps, any> {
         slaBg: sc.bg, slaFg: sc.fg,
       });
     });
-    const selCase = Object.assign({}, rawCases[selIx], { amountLabel: this.money(rawCases[selIx].amount, 2), partialLabel: this.money(rawCases[selIx].partial, 2) });
+    const selCase = Object.assign({}, rawCases[selIx], { amountLabel: `${cur} ${this.money(rawCases[selIx].amount, 2)}`, partialLabel: `${cur} ${this.money(rawCases[selIx].partial, 2)}` });
     const awaiting = rawCases.filter((c) => c.sla === 'AWAITING DRIVER').length;
     const breaching = rawCases.filter((c) => c.sla === 'BREACH');
     const refundedMtd = 412.6 + (s.refundedExtra || 0);
@@ -703,7 +703,7 @@ export class OpsApp extends Component<OpsProps, any> {
       commitRefund: () => this.setState({ refundKind: null, refunded: true }),
       refundOpen: !!s.refundKind,
       refundLabel: s.refundKind === 'decline' ? 'Decline this claim' : (s.refundKind === 'partial' ? 'Refund the disputed energy only' : 'Refund in full'),
-      refundAmount: s.refundKind === 'decline' ? this.money(0, 2) : (s.refundKind === 'partial' ? this.money(selCase.partial, 2) : this.money(selCase.amount, 2)),
+      refundAmount: `${cur} ${this.money(s.refundKind === 'decline' ? 0 : s.refundKind === 'partial' ? selCase.partial : selCase.amount, 2)}`, // with its currency, as live
       refundWarning: s.refundKind === 'decline'
         ? 'The driver is told why, in the words you enter, and can escalate once. Declines are reviewed monthly.'
         : 'The refund is raised against the original authorisation and appears on the driver\u2019s statement within three working days. Your user id is written to the audit log.',
@@ -1146,7 +1146,7 @@ export class OpsApp extends Component<OpsProps, any> {
       'op-overview': ['operator-overview', ['Measure', 'Value', 'Note'], out.opKpis.map((k) => [k.label, k.value, k.note])],
       chargers: ['chargers', ['Charger', 'Site', 'Hardware', 'Power', 'OCPP status', 'Heartbeat', 'Last seen', 'Utilisation', 'Connectors'], out.chargers.map((c) => [c.id, c.site, c.hw, c.power, c.status, c.hbState, c.lastSeen, c.util, c.connectors])],
       sessions: ['sessions', ['Session', 'Driver', 'Charger', 'Start', 'Duration', 'kWh', 'Cost ' + cur, 'Payment'], out.opSessions.map((r) => [r.id, r.driver, r.charger, r.start, r.dur, r.kwh, r.cost, r.payment])],
-      disputes: ['disputes', ['Case', 'Driver', 'Site', 'Session', 'Reason', 'Amount ' + cur, 'State', 'Open for'], x.caseList.map((c) => [c.id, c.driver, c.site, c.tx, c.reason, c.amountLabel, c.sla, c.age])],
+      disputes: ['disputes', ['Case', 'Driver', 'Site', 'Session', 'Reason', 'Amount', 'State', 'Open for'], x.caseList.map((c) => [c.id, c.driver, c.site, c.tx, c.reason, c.amountLabel, c.sla, c.age])],
       support: ['support-inbox', ['Case', 'Channel', 'From', 'Subject', 'Session', 'Owner', 'Waiting', 'State'], supRows.map((r) => [r.id, r.channel, r.who, r.subject, r.session, r.owner, r.age, r.state])],
       tariffs: ['tariffs', ['Component', 'Note', 'Value'], out.tariffRows.map((t) => [t.label, t.note, t.value])],
       revenue: ['settlement-waterfall', ['Line', 'Note', 'Value ' + cur], out.waterfall.map((w) => [w.label, w.note, w.value])],

@@ -18,8 +18,8 @@ node scripts/preflight.mjs      # says what is missing: Node 22, Git, disk space
 npm ci                          # exact versions from the lockfile; never `npm install` for a first set-up
 ```
 
-- [ ] **Start everything:** `npm run demo`. The first start builds the applications. It is ready when it prints the addresses. Stop it with Ctrl+C.
-- [ ] **Open the Experience Centre:** http://localhost:3000/start.html. It links to every product, already signed in.
+- [ ] **Start everything:** `npm run demo`. The first start builds the applications and takes a little longer. It is ready when it prints the addresses. Stop it with Ctrl+C.
+- [ ] **Open the Experience Centre:** http://localhost:3000/start.html. Its links open every product signed in as the right account. Only the Driver asks you: choose **Sign in**, then **Continue**.
 - [ ] **Understand who you are.** There are no passwords. Every account is invented and ends in `example.invalid` ([list](04-local-setup.md#44--synthetic-demonstration-accounts)). Every start creates the same data again.
 - [ ] **Walk four journeys,** one from each side:
 
@@ -41,10 +41,22 @@ npm ci                          # exact versions from the lockfile; never `npm i
 ```sh
 npm test -w @tropos/shared                                       # seconds
 cd services/core-api && npx vitest run test/charging.test.ts     # one API file
-cd ../.. && npm run check                                        # everything except the browser
+cd ../.. && npm run check                                        # everything except the browser: 22 minutes
 npx playwright install chromium                                  # once
 npm run e2e:prepare && npx playwright test tests/e2e/energy.spec.ts --trace off
 ```
+
+**How long it takes.** Measured in a fresh copy on Linux with 4 cores; a laptop or a slow connection needs more ([all measurements](../qa/phase-c10.4-report.md#5-cold-start)):
+
+| Step | Time |
+|---|---|
+| `npm ci` with nothing cached | 20 seconds |
+| First `npm run demo` until it is ready; later starts | 30 seconds; 11 seconds |
+| `npm run check` | 22 minutes, nearly all of it the API suite |
+| `npm run e2e:prepare`; the Energy browser test | 1 minute; 1½ minutes |
+| All browser tests, one after the other | about 11 minutes |
+
+The API suite prints little while it runs. [Faster, in four parts](05-development.md#5--testing-strategy).
 
 `npm run check` must pass on a fresh copy. If it does not, that is your first finding: report it.
 

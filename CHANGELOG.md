@@ -17,7 +17,9 @@ never moved to another commit (a correction is a new version).
 - **Fixed (API, speed):** the newest sessions of an organisation are found through an index. **Migration:** `0090_session_order_and_table_comments.sql` (additive: one index and a description for every table). Versions unchanged.
 - **Fixed (Transition):** the submission template uses the same spreadsheet-safe encoder as every other download.
 - **Added (documentation):** how to build and test each kind of integration, a prioritised way through the open work, and a checklist for accounts and access. **Added (tests):** contract tests that every payment, charging and equipment adapter has to pass.
+- **Fixed (support cases, B57):** a case answers with the currency of the disputed payment (`currency` in `GET /v1/support/cases` and `/mine`; `null` without a payment). Operations and the Driver show it, instead of assuming the organisation's other currency.
 - **Fixed (Core start-up):** `.env.example`, used as it was written, stopped Tropos Core at start, because an empty `SESSION_SECRET=` counted as a value. A name without a value now counts as not set; an empty `TROPOS_ENV` is still refused. The file names every setting, and a test keeps it so.
+- **Changed (tests):** the browser tests no longer change pictures in `docs/screenshots`.
 - **Changed (internal):** one HTML escaper, one distance formula, no circular import between maintenance and reports, no unused names. No visible difference.
 
 ### Operations charts and totals cover the whole period (B47)

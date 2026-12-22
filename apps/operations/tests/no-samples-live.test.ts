@@ -74,3 +74,12 @@ test('the prototype keeps its samples in demo mode', () => {
   const app: any = new OpsApp({ mode: 'demo' }); app.state = { ...app.state, role: 'fleet', view: 'readiness' };
   assert.match(pageText(app), /EV-003/);
 });
+
+test('a dispute paid in another currency shows that currency everywhere, also in the question before a refund (B57)', () => {
+  const live = liveFixture('operator', 'sparse');
+  live.data.disputes = [{ id: 'sup_usd', state: 'open', category: 'billing', channel: 'in_app', reporter: 'Reporter X', description: 'Complaint X', ageHours: 1, siteName: null, receiptNumber: null, sessionId: null, currency: 'USD', paidMinor: 5000, requestedAmountMinor: 1850, decision: null, evidence: null }];
+  const text = pageText(appFor('operator', 'disputes', live, { refundKind: 'partial' }));
+  assert.ok(text.includes('US$ 18.50?'), text);
+  const detail = text.slice(text.indexOf('US$ 18.50'));
+  assert.doesNotMatch(detail, /EC\$/);
+});
