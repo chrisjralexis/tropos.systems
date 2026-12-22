@@ -56,6 +56,7 @@ jobs:
         run: npx vitest run test/charging.test.ts test/isolation-matrix.test.ts test/c9e1-edge.test.ts test/contract.test.ts
       - { name: Production builds of the web applications, if: '${{ !cancelled() }}', run: npm run build }
       - { name: Each application alone, if: '${{ !cancelled() }}', run: node scripts/dev-start-check.mjs }
+      - { name: The Driver for the web alone, if: '${{ !cancelled() }}', run: node scripts/driver-web-check.mjs }
       - { name: Everything together (npm run demo:smoke), if: '${{ !cancelled() }}', run: npm run demo:smoke }
       # Ctrl+C reaches the whole group of a terminal. Windows has no such thing for a program started by another, so there
       # it stays untested (docs/handbook/04).

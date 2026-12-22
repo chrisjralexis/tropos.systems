@@ -28,7 +28,7 @@ npm ci                                          # exact versions from package-lo
 | `preflight`, `npm ci` | Verified | Verified | Verified |
 | `npm run demo`: all products, every Experience Centre link, the Edge laboratory | Verified | Verified | Verified |
 | Stop it with Ctrl+C | Verified | **Not tested** | Verified |
-| Each application alone: `npm run dev:core`, `dev:energy`, `dev:transition`, `dev:operations`, `dev:driver` | Verified | Verified | Verified |
+| Each application alone ([§4.3](#43--run-one-application-at-a-time)) | Verified | Verified | Verified |
 | `npm run build`; the checks for secrets, versions, documents, generated references and types | Verified | Verified | Verified |
 | Tests of the scripts and of every workspace except Core | Verified | Verified | Verified |
 | Tests of Core | All, on PGlite and PostgreSQL 16 | Charging, isolation, Edge and API document (51 tests); the others **not tested** | As on Windows |

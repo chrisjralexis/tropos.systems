@@ -42,7 +42,7 @@ test('stopping a program stops what it started; on Windows only that program\'s 
 });
 
 test('the start-up scripts use these helpers only', () => {
-  for (const f of ['scripts/demo.mjs', 'scripts/demo-edge.mjs', 'scripts/dev-all.mjs', 'scripts/preflight.mjs', 'scripts/driver-web-check.mjs', 'scripts/driver-server.mjs']) {
+  for (const f of ['scripts/demo.mjs', 'scripts/demo-edge.mjs', 'scripts/dev-all.mjs', 'scripts/preflight.mjs', 'scripts/driver-web-check.mjs', 'scripts/driver-server.mjs', 'scripts/dev-start-check.mjs', 'scripts/e2e-prepare.mjs', 'scripts/test-workspaces.mjs']) {
     const s = read(f);
     assert.doesNotMatch(s, /(spawn|spawnSync|execFileSync|sh)\(\s*'(npm|npx)/, f);
     assert.doesNotMatch(s, /\.bin\/|process\.kill\(-|import\.meta\.url\)\.pathname/, f);
