@@ -5,6 +5,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Card, DataTable, EmptyState, ErrorState, MetricCard, MetricGrid, Notice, Select, Skeleton, type Tone } from '@tropos/ui-web';
 
+import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { AttentionCard } from './AttentionCard';
+import { attentionList, type SiteWork } from './attention';
+
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type Due = 'overdue' | 'due_soon' | 'on_track' | 'no_due_date' | 'completed_on_time' | 'completed_late' | 'completed_no_due_date' | 'completed_date_unknown' | 'cancelled';
 type WO = { id: string; organisation: string; siteId: string; siteName: string; synthetic: boolean; kind: string; title: string; state: string; device: string | null;
@@ -13,7 +17,7 @@ type WO = { id: string; organisation: string; siteId: string; siteName: string; 
 type Data = { label: string; basis: string;
   summary: { open: number; scheduled: number; inProgress: number; overdue: number; dueSoon: number; noDueDate: number; corrective: number; preventive: number; completed: number;
     completedOnTimePct: number | null; completedWithDueDate: number; completedDateUnknown: number; medianDaysOutstanding: number | null; medianDaysToResolve: number | null; openFindings: number };
-  attention: { siteId: string; siteName: string; organisation: string; planned: boolean; synthetic: boolean; overdue: number; dueSoon: number; active: number; openAlarms: { critical: number; major: number; minor: number }; openFindings: number; reasons: string[] }[];
+  attention: SiteWork[];
   recurring: { siteId: string; siteName: string; deviceId: string; device: string; deviceModel: string; count: number; firstCreatedOn: string; lastCreatedOn: string }[]; recurringWindowDays: number;
   modelFamilies?: { deviceModel: string; units: number; workOrders: number; sites: number }[];
   windows?: { outstanding: string; recurrence: { from: string; to: string; basis: string }; completion: { from: string; to: string | null; basis: string } };
@@ -44,7 +48,8 @@ const writeFilters = (f: Filters) => {
   history.replaceState(null, '', `#/maintenance${qs.size ? `?${qs}` : ''}`);
 };
 
-export function MaintenanceWorkspace({ fetcher }: { fetcher: Fetcher }) {
+/** `sites`: the portfolio as already loaded, for low output and data gaps in the attention list. */
+export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher: Fetcher; sites: EnergySiteSummaryDto[]; sitesFailed: boolean }) {
   const [f, setF] = useState<Filters>(readFilters);
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
@@ -79,19 +84,7 @@ export function MaintenanceWorkspace({ fetcher }: { fetcher: Fetcher }) {
         <MetricCard label="Median days to resolve" value={n(s.medianDaysToResolve)} note="completed work, raised to completed" />
       </MetricGrid>
 
-      <Card title="Needs attention" subtitle="Facilities with overdue work, open critical or major alarms or findings, or work due within 7 days — most urgent first.">
-        {d.attention.length ? (
-          <DataTable rows={d.attention} rowKey={(a) => a.siteId} caption="Facilities needing attention"
-            columns={[
-              { id: 'site', header: 'Facility', cell: (a) => <a href={`#/site/${a.siteId}/maintenance`}>{a.siteName}</a> },
-              { id: 'org', header: 'Organisation', cell: (a) => a.organisation },
-              { id: 'why', header: 'Why', cell: (a) => a.reasons.join(' · ') },
-              { id: 'overdue', header: 'Overdue', cell: (a) => (a.overdue ? <Badge tone="danger">{a.overdue}</Badge> : '0'), numeric: true },
-              { id: 'alarms', header: 'Open alarms (crit/maj)', cell: (a) => `${a.openAlarms.critical}/${a.openAlarms.major}`, numeric: true },
-              { id: 'findings', header: 'Open findings', cell: (a) => a.openFindings, numeric: true },
-            ]} />
-        ) : <EmptyState title="Nothing needs attention">No overdue work, open critical or major alarms or findings, or work due within 7 days.</EmptyState>}
-      </Card>
+      <AttentionCard rows={attentionList(sites, d.attention, new Set(d.filters.sites.map((x) => x.id)))} missing={sitesFailed ? 'performance' : null} period="last 30 days" />
 
       <Card title="Work" subtitle={`${d.total} matching · sorted by ${f.sort === 'due' ? 'due date' : f.sort}`}>
         <div className="tp-form-grid" role="group" aria-label="Filter work" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', marginBottom: 12 }}>

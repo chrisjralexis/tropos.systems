@@ -111,7 +111,7 @@ signal describes communication, never the condition of equipment.
 | Agent | Tropos Core | Result |
 |---|---|---|
 | With receipts | With receipts | Loss records are cleared once Tropos Core has named each of them |
-| With receipts | Older | Readings are delivered as usual. The agent reports `health: false` and keeps its loss records; Tropos Core counts each once. They clear after Tropos Core is updated. Nothing is lost |
+| With receipts | Older | Readings are delivered as usual. The agent reports `health: false` with the reason (`healthReason`) and keeps its loss records; Tropos Core counts each once. They clear after Tropos Core is updated. Nothing is lost |
 | Older | With receipts | As before the change: the older agent ignores the receipt. The defect remains on that gateway until its agent is updated |
 
 No agent has been released or installed at a site, so no gateway needs a planned update today.

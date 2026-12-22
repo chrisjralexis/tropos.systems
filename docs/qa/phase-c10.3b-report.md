@@ -45,3 +45,34 @@ running system and hold no stored code and no date like 2026-11-01. Printed leng
 [Before and after](../screenshots/c103b/report-words.png).
 
 **Left as it is:** the value "0 count" in the Faults row, which was not in the approved list.
+
+## 2. Energy and Edge
+
+After 1.0.0-rc.2. The assessment and the limits are those of [C.10.3A](phase-c10.3a-report.md); nothing new was assessed.
+
+| Id | Who, where | What was wrong | Now | Accepted when |
+|---|---|---|---|---|
+| C103B-02 | Anybody, a facility's page | **The page went blank** when a facility had consumption and no generation, or the reverse, for a whole hour, day, month or year of the chart. A facility with only a meter could not be opened. The shared type said that both values are always there, so the compiler could not warn | The missing value is "—". The type says that it can be missing | The page opens, and the value received is shown |
+| B53 | Asset manager, a facility's chart | A day without data was left out, and the other bars moved together | Every hour, day, month or year of the period keeps its place, shaded "No data"; the table and the spoken label say it too. A day that has not come yet is not missing | 30 places for 30 days, whatever arrived |
+| B54 | Asset manager, portfolio and Maintenance | Two lists with one name. The portfolio did not know overdue work; Maintenance did not know low output or data gaps | One rule and one list on both pages, most urgent first. When work orders cannot be loaded, or are not shown to a role, the list says so | Same facilities, same reasons, same order |
+| B48 | Anybody, a facility on a phone | The ten sections took five rows | One menu, 44 px high, with all ten. Wider screens keep the links | The first answer is on the first screen |
+| B49 | Technician at a gateway | The agent printed `health: false` and nothing else | It adds the reason, for example "It may be an older version: update Tropos Core before gateways" | Each refusal has its own sentence; nothing is forgotten |
+| B56 | Developer, the API document | 18 descriptions ended at a comma | Complete. A test finds the next one | Nothing but descriptions differs |
+
+Pictures: [chart](../screenshots/c103b/chart-days-without-data.png) · [portfolio](../screenshots/c103b/portfolio-attention.png) ·
+[phone](../screenshots/c103b/phone-site-sections.png).
+
+**API:** one field is added to the maintenance overview (`attention[].severeFindings`), so that the list need not read a sentence.
+No route, database, dependency or version change.
+
+**Mistakes of this work, found and corrected before it was offered:** the first list was a table that pushed the reason off a
+phone's screen (seen in a picture; a test now measures it), and the portfolio asked for a page size that the API refuses (the
+new notice said "could not be loaded", and a journey failed).
+
+**Evidence.** Five browser journeys (the two about the chart failed on the previous page, one of them with a blank page), six unit
+tests for the list and the chart, eight for the gateway's reasons. Complete local run: 1,195 Core API tests, every other
+workspace, 258 browser journeys, 735 screen visits at seven widths without a finding. Three existing journeys were adapted: they
+now name the table they count, and use the menu at phone width. Developer-verified only.
+
+**Not done:** the Edge page in Energy cannot show why a health report was refused. Tropos Core does not keep that, and keeping it
+needs a database change. The reason is at the gateway only.

@@ -17,7 +17,7 @@ test('C961-07 filters survive portfolio → facility → back', async ({ page })
   expect(before).toContain('q=a');
 
   // Into a facility through a plain link in the portfolio table.
-  const link = page.getByRole('table').getByRole('link').first();
+  const link = page.getByRole('table', { name: /^Energy sites/ }).getByRole('link').first();
   const name = (await link.textContent())!.trim();
   await link.click();
   await expect(page).toHaveURL(/#\/site\//);

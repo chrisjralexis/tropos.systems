@@ -167,7 +167,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
       if (ws.some((w) => w.dueStatus === 'due_soon')) reasons.push(`${ws.filter((w) => w.dueStatus === 'due_soon').length} due within ${DUE_SOON_DAYS} days`);
       return { siteId: s.id as string, siteName: s.name as string, organisation: s.tenant_name as string, portfolio: s.portfolio as string, planned: !s.commissioned_on, synthetic: s.record_kind === 'synthetic',
         overdue: ws.filter((w) => w.dueStatus === 'overdue').length, dueSoon: ws.filter((w) => w.dueStatus === 'due_soon').length, active: ws.length,
-        openAlarms: { critical: n('critical'), major: n('major'), minor: n('minor') }, openFindings: fs.length, reasons,
+        openAlarms: { critical: n('critical'), major: n('major'), minor: n('minor') }, openFindings: fs.length, severeFindings: fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length, reasons,
         score: ws.filter((w) => w.dueStatus === 'overdue').length * 10 + (n('critical') * 8) + (n('major') * 4) + fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length * 3 + ws.filter((w) => w.dueStatus === 'due_soon').length };
     }).filter((a) => a.reasons.length).sort((a, b) => b.score - a.score || a.siteName.localeCompare(b.siteName));
 

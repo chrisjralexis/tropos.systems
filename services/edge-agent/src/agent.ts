@@ -26,6 +26,15 @@ export async function enrol(dataDir: string, api: string, code: string): Promise
 
 export type UploadStop = 'empty' | 'limit' | 'offline' | 'unsupported' | 'not_approved' | 'server_error' | 'refused' | 'invalid_ack';
 type PollResult = { equipment: string; ok: boolean; at: string; error?: string };
+/** Why Tropos Core refused a request, in one line. Its message is shown as plain text and cut short. */
+function refusal(e: HttpStatusError): string {
+  const said = (e.body as { error?: { message?: unknown } } | null)?.error?.message;
+  const message = typeof said === 'string' ? said.replace(/[^\x20-\x7e]+/g, ' ').slice(0, 160) : '';
+  if (e.status === 401 || e.status === 403) return `Tropos Core did not accept this gateway (HTTP ${e.status}): check its approval and its clock`;
+  if (e.status === 429 || e.status >= 500) return `Tropos Core is busy or failing (HTTP ${e.status})`;
+  return `Tropos Core refused the report (HTTP ${e.status})${message ? `: ${message}` : ''}`;
+}
+
 export class Agent {
   readonly id: Identity;
   readonly queue: Queue;
@@ -117,6 +126,11 @@ export class Agent {
     return done('limit');
   }
 
+  /** B49: why the last health report was not accepted, for the person at the gateway. null = accepted. Nothing is lost by it:
+   *  every incident stays and is sent again. */
+  healthReason: string | null = null;
+  private notAccepted(why: string): false { this.healthReason = why; return false; }
+
   async health(): Promise<boolean> {
     const loss = this.queue.unreportedLoss(), damage = this.queue.damage();
     let disk: number | null = null;
@@ -128,17 +142,23 @@ export class Agent {
         ...(damage ? { queueDamage: { at: damage.at, recovered: damage.recovered } } : {}),
         dataLoss: loss.map(({ ref, from, to, observations, reason }) => ({ id: ref, from, to, observations, reason })), polls: this.polls.slice(0, 500) });
       const v = verifyHealthAck(r, { gatewayId: this.id.gatewayId!, reportId, lossIds: loss.map((l) => l.ref), damageAt: damage?.at ?? null });
-      if (!v.ok) return false; // every incident stays, and the next report sends it again with the same id
+      // Every incident stays, and the next report sends it again with the same id.
+      if (!v.ok) return this.notAccepted(v.reason === 'not a health receipt' ? 'Tropos Core answered without a receipt. It may be an older version: update Tropos Core before gateways' : `Tropos Core's receipt was not usable: ${v.reason}`);
       this.queue.incidentsReported(v.receipt.dataLoss.map((l) => l.id), v.receipt.queueDamage?.at ?? null);
+      this.healthReason = null;
       return true;
-    } catch (e) { if (e instanceof NetworkError || e instanceof HttpStatusError) return false; throw e; }
+    } catch (e) {
+      if (e instanceof NetworkError) return this.notAccepted('Tropos Core could not be reached');
+      if (e instanceof HttpStatusError) return this.notAccepted(refusal(e));
+      throw e;
+    }
   }
 
   async cycle() {
     const cfg = await this.pullConfig();
     const read = await this.poll();
     const up = cfg === 'not_approved' ? { sent: 0, acked: [], stopped: 'not_approved' as const } : await this.upload();
-    const healthy = cfg === 'not_approved' ? false : await this.health();
-    return { config: cfg, read, upload: up, health: healthy, queueDepth: this.queue.depth() };
+    const healthy = cfg === 'not_approved' ? this.notAccepted('This gateway is not approved') : await this.health();
+    return { config: cfg, read, upload: up, health: healthy, ...(healthy ? {} : { healthReason: this.healthReason }), queueDepth: this.queue.depth() };
   }
 }

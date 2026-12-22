@@ -233,7 +233,7 @@ New:
 | B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
 | B46 | Remove the design prototype's values from live Operations: start live screens from empty values, and keep the samples for `?mode=demo` only | Not built. The known leaks are fixed and tested one by one | 3–5 |
 | B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions are read | Not built. The charts say when days are missing | 1–2 |
-| B48 | Energy site tabs take five rows on a phone; the screenshot gallery lists three reports that no longer exist | Not built | 0.5–1 |
+| B48 | Site sections on a phone: **closed** in C.10.3B. Still open: the screenshot gallery (`scripts/ui-gallery.mjs`) lists three reports that no longer exist | Partial | 0.25 |
 
 ## C.10.2 changes
 
@@ -241,7 +241,7 @@ New:
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B49 | Edge agent: say why a health report was not accepted (for example a Tropos Core without receipts). Today it reports `health: false` only | Not built | 0.5 |
+| B49 | Edge agent says why a health report was not accepted: **closed** in C.10.3B. Showing the reason in Energy needs Tropos Core to keep it (a database change) | Partial | 1 |
 | B50 | Edge agent: a queue damaged a second time before the first damage was reported reports only the second | Not built. Both mean "an unknown number was lost" | 0.5 |
 | B51 | Windows: only the start-up is tested. `npm run check`, the browser tests, stopping with Ctrl+C and a desktop edition of Windows are not | Not tested | 1–2 |
 | B52 | HAProxy and ClamAV with updated packages, if upstream does not publish them before staging (OA-42) | Waiting for a decision | 1–2 |
@@ -253,10 +253,10 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B53 | Charts on Energy's site page leave out days without data. Reports now show them | Not built | 0.5–1 |
-| B54 | One attention list: the portfolio counts alarms, low output and gaps; Maintenance also counts overdue work | Not built | 1–2 |
+| B53 | Days without data in the charts of a facility's page | **Closed** in C.10.3B ([report](phase-c10.3b-report.md)) | — |
+| B54 | One attention list for the portfolio and Maintenance | **Closed** in C.10.3B ([report](phase-c10.3b-report.md)) | — |
 | B55 | Wording inside reports | **Closed** in C.10.3B: approved by the owner on 22 December 2026 ([report](phase-c10.3b-report.md)) | — |
-| B56 | API document: 22 response descriptions are cut off at a comma because of missing quotes in `docs/api/openapi.yaml`. Behaviour is not affected. Add the quotes and a test | Not built | 0.25 |
+| B56 | API document: descriptions cut off at a comma | **Closed** in C.10.3B ([report](phase-c10.3b-report.md)) | — |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
