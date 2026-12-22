@@ -1,7 +1,7 @@
 // Phase C.9.0.9A: independent findings on the C.8 AI gateway (AI-01..AI-06). Mock providers only; nothing leaves the process.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness, U } from './helpers';
-import { createMockProvider, reserveTokensOf, AiProviderError, type AiProvider } from '../src/services/intelligence';
+import { createMockProvider, reserveTokensOf, AiProviderError } from '../src/services/intelligence';
 
 let h: Awaited<ReturnType<typeof harness>>;
 const sys = <T = any>(sql: string, args: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);

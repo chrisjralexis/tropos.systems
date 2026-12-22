@@ -63,7 +63,7 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 - **Location and naming.** `database/migrations/NNNN_name.sql`, forward-only, applied in order by `services/core-api/src/db/migrate.ts`.
 - **Checksums.** Each migration's checksum is stored in `schema_migrations`. Start-up refuses a migration that was edited after it was applied.
 - **Numbers.** Each area has a reserved range, so there are gaps. Take the next number of your range and record it in [docs/98 §1](../98-field-edge-contracts-and-plan.md#1-migration-allocation-register).
-- **What a migration must contain:** its own `schema_compat` row ([policy](../qa/c9.3-schema-compatibility-matrix.md)); for a new table with row-level security, a policy for `tropos_app` **and** a `system_access` policy for `tropos_system`; comments. Then update the schema head in `release/compatibility.json`. Tests and `npm run check:versions` fail otherwise.
+- **What a migration must contain:** its own `schema_compat` row ([policy](../qa/c9.3-schema-compatibility-matrix.md)); for a new table with row-level security, a policy for `tropos_app` **and** a `system_access` policy for `tropos_system`; a `COMMENT ON TABLE` (the generator refuses a table without one). Then update the schema head and count in `release/compatibility.json`. Tests and `npm run check:versions` fail otherwise.
 - **Dependencies.** Each table's creating migration is listed in the data dictionary. Later migrations add columns, constraints, RLS and triggers. **Never edit an applied or pushed migration**; add a new one.
 - **Before migrating a database that holds data:**
   1. take a backup (`scripts/db-backup.sh`);

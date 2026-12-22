@@ -1,6 +1,5 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 
@@ -69,12 +68,6 @@ export function figureSize(values: string[], base: number, width: number): numbe
   if (width >= 360) return base;
   const n = Math.max(...values.map((v) => v.length));
   return n <= 5 ? base : Math.min(base, n <= 6 ? 15 : n <= 7 ? 13 : 11);
-}
-
-/** Bottom padding that clears the tab bar on screens that show it. */
-export function useTabBarPadding() {
-  const insets = useSafeAreaInsets();
-  return insets.bottom + 100;
 }
 
 export const styles = StyleSheet.create({

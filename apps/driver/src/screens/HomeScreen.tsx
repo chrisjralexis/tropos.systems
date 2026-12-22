@@ -20,8 +20,6 @@ export default function HomeScreen() {
     goNotifications,
     charging,
     soc,
-    socPct,
-    range,
     kwh,
     currencyLabel,
     formatMoney,

@@ -6,6 +6,7 @@
 import { csvCell } from '@tropos/shared';
 import { REPORT_CSS, STATE_TEXT, type ReportControl } from './energy-report';
 import { dateBasis, day, stamp as t16, words } from './report-words';
+import { escapeHtml as esc } from './html';
 
 export type CommissioningBasis = 'record' | 'legacy_attested' | 'legacy_single_person' | 'planned';
 export interface CommissioningReportInput {
@@ -26,7 +27,6 @@ export interface CommissioningReportInput {
   history: { at: string; what: string }[];
 }
 
-const esc = (s: unknown) => String(s ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const RESULT: Record<string, string> = { pass: 'Pass', fail: 'Fail', not_applicable: 'Not applicable', not_tested: 'Not tested' };
 
 const BASIS_TEXT: Record<CommissioningBasis, string> = {

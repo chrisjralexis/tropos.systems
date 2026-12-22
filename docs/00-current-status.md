@@ -7,7 +7,7 @@
 **Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
 2. **Release candidate `v1.0.0-rc.2`** — immutable tag at `609fed3` on `main`, made by the owner on 22 December 2026 after every check passed on that commit ([release readiness §11](qa/c10.2-release-readiness.md#11-nomination-22-december-2026), OA-C102-02). For private staging only. No image is published and nothing is deployed.
-3. **`main`** — the candidate plus Energy charts (#51), the newer test browser (#52), C.10.3C and C.10.4 ([CHANGELOG](../CHANGELOG.md), "Unreleased"). Schema head `0083_edge_gateway_signals.sql` (74 migrations). Every pull request was merged with all eight checks passing. [What each merge since `rc.1` contained, and how `main`'s own runs went](#merges-since-rc1).
+3. **`main`** — the candidate plus Energy charts (#51), the newer test browser (#52), C.10.3C and C.10.4 ([CHANGELOG](../CHANGELOG.md), "Unreleased"). Schema head `0090_session_order_and_table_comments.sql` (75 migrations; `rc.2` has 74 and can run on it). Every pull request was merged with all eight checks passing. [What each merge since `rc.1` contained, and how `main`'s own runs went](#merges-since-rc1).
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.

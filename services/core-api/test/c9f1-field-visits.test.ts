@@ -1,6 +1,7 @@
 // C.9F.1 Tropos Field (migration 0071): visits, lifecycle, work packages, offline sync (applied / duplicate / conflict /
 // rejected / quarantined), evidence, review, time and instruments. All people, organisations and equipment are synthetic.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { VISIT_ACTIONS } from '@tropos/shared';
 import { harness, U } from './helpers';
 import { createApp } from '../src/http/app';
 
@@ -357,6 +358,16 @@ describe('own staff, time and instruments', () => {
 });
 
 describe('database guards', () => {
+  it('the database and the shared table of visit actions allow exactly the same moves (C.10.4)', async () => {
+    const def = String((await sys(`SELECT prosrc FROM pg_proc WHERE proname='service_visits_guard'`))[0].prosrc);
+    const inDatabase = new Set<string>();
+    for (const m of def.matchAll(/OLD\.state = '(\w+)' AND NEW\.state (?:IN \(([^)]*)\)|= '(\w+)')/g))
+      for (const to of m[2] ? [...m[2].matchAll(/'(\w+)'/g)].map((x) => x[1]!) : [m[3]!]) if (to !== m[1]) inDatabase.add(`${m[1]} → ${to}`);
+    const inCode = new Set(Object.values(VISIT_ACTIONS).flatMap((a) => a.from.filter((f) => f !== a.to).map((f) => `${f} → ${a.to}`)));
+    expect(inDatabase.size).toBeGreaterThan(10); // the pattern above still reads the function
+    expect([...inDatabase].sort()).toEqual([...inCode].sort());
+  });
+
   it('visits are never deleted, follow the transition graph and keep their identity', async () => {
     const v = (await sys(`SELECT id, version FROM service_visits WHERE work_order_id='wo_c9f1_b'`))[0];
     await expect(sys('DELETE FROM service_visits WHERE id=$1', [v.id])).rejects.toThrow();

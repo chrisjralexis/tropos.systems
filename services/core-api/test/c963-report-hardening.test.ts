@@ -4,7 +4,6 @@
 // C963-07 acknowledgement names the stored document opened · C963-08 withdrawn and superseded revisions stay visible
 // with their status · C963-10 site-local periods · B9 database refusals for the application role · C1 evidence bytes.
 // Synthetic organisations and people only.
-import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { permissionsFor } from '@tropos/shared';
 import { ackReport, approveReport, disposeEvidenceAsCustodian, harness, U } from './helpers';
@@ -23,7 +22,6 @@ beforeAll(async () => {
 afterAll(async () => { await h.close(); });
 
 const SITE = 'esite_harbour_cold';
-const sha = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 const sys = <T = any>(text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows as T[]);
 // C.9V VG-04: owner-level steps (simulated upgrades, tampering) use the schema owner's connection, not the runtime login.
 const osys = async <T = any>(sql: string, args: unknown[] = []) => (await h.owner()).sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);

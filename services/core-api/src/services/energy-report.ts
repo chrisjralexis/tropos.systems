@@ -4,6 +4,7 @@
 // on the cover, never assumed. Recommendations are advisory and say why, what data, assumptions and limits.
 import { formatMoney, KPI_METHODS, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
 import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, NO_IRRADIANCE, stamp, words } from './report-words';
+import { escapeHtml as esc } from './html';
 
 export type ReportKind = 'performance' | 'annual' | 'maintenance' | 'inspection';
 export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'measured';
@@ -58,7 +59,6 @@ const TITLES: Record<ReportKind, string> = { performance: 'Performance report', 
 const BASIS_CHIP: Record<DataBasis, string> = { none: 'NO TELEMETRY IN PERIOD', synthetic: 'SYNTHETIC DATA · SANDBOX REPORT', mixed: 'PARTLY SYNTHETIC DATA', measured: 'RECEIVED TELEMETRY' };
 const PROV: Record<string, string> = { measured: 'Measured', simulated: 'Simulated', reported: 'Reported', calculated: 'Calculated', estimated: 'Estimated', unavailable: 'Not available' };
 
-const esc = (s: unknown) => String(s ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** Empty cell for missing data (never 0). */
 const f3 = (v: number | null) => (v == null ? '' : v.toFixed(3));
 const kwh = (v: number | null) => (v == null ? '—' : v >= 10_000 ? `${(v / 1000).toFixed(1)} MWh` : `${Math.round(v).toLocaleString('en-GB')} kWh`);

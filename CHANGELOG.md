@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Developer handover (C.10.4)
+
+- **Changed (documentation):** the developer handbook describes the present system: nine product guides, first-day path, local setup with what was tried on which operating system, workflow from branch to `main`, the eight checks, database identities. Every document is classified as current, generated, plan or historical.
+- **Fixed (API, speed):** the newest sessions of an organisation are found through an index. **Migration:** `0090_session_order_and_table_comments.sql` (additive: one index and a description for every table). Versions unchanged.
+- **Fixed (Transition):** the submission template uses the same spreadsheet-safe encoder as every other download.
+- **Changed (internal):** one HTML escaper, one distance formula, no circular import between maintenance and reports, no unused names. No visible difference.
+
 ### Operations charts and totals cover the whole period (B47)
 
 - **Fixed (Operations):** revenue and cost per day, today's energy and revenue, and active sessions were added up from the latest 500 sessions, so a busy network's older days were too low. Tropos Core now adds up every completed session of the period. When the totals cannot be loaded, the page says so instead of showing 0.

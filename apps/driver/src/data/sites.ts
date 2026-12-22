@@ -6,6 +6,7 @@
 //
 // PROTOTYPE DATA — see packages/shared/src/fixtures/charging-sites.ts.
 
+import { haversineKm, ROAD_FACTOR } from '@tropos/shared';
 import { CHARGING_SITES, NETWORKS } from '@tropos/shared/fixtures';
 import type { Connector, ConnectorState, Network, NetworkId, Site, SiteAccess, SiteState, SiteStatus } from '@tropos/shared/fixtures';
 
@@ -33,21 +34,6 @@ export const DRIVER = { lat: 12.0208, lng: -61.758, label: "Grand Anse, St. Geor
 export function distanceText(km: number, live: boolean): string {
   return live ? `${km.toFixed(1)} km from Grand Anse` : `${km.toFixed(1)} km away`;
 }
-
-
-export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 6371;
-  const rad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * rad;
-  const dLng = (b.lng - a.lng) * rad;
-  const la1 = a.lat * rad;
-  const la2 = b.lat * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-/** Road-distance placeholder applied to crow-flies until a real route is fetched. */
-export const ROAD_FACTOR = 1.42;
 
 function derive(s: Site): DerivedSite {
   const live = s.status === 'live';

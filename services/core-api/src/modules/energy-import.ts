@@ -23,7 +23,6 @@ import { zoneOffsetMinutes, DEFAULT_TIMEZONE } from '@tropos/shared';
 type Row = Record<string, unknown>;
 const METRICS = ['generation', 'consumption', 'grid_import', 'grid_export', 'battery_charge', 'battery_discharge'] as const;
 type Metric = (typeof METRICS)[number];
-const COLUMN: Record<Metric, string> = { generation: 'generation_kwh', consumption: 'consumption_kwh', grid_import: 'grid_import_kwh', grid_export: 'grid_export_kwh', battery_charge: 'battery_charge_kwh', battery_discharge: 'battery_discharge_kwh' };
 export const MAX_IMPORT_ROWS = 100_000;
 
 export interface ParsedInterval { start: number; values: Partial<Record<Metric, number | null>>; poa: number | null; source: 'reported' | 'calculated'; quality: 'good' | 'missing' }

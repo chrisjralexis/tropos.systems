@@ -55,6 +55,8 @@ async function main() {
     '**Units** are in column-name suffixes: `_minor` = integer minor currency units (cents) with a separate `currency`; `_kwh`, `_kw`, `_kwp`, `_mw`, `_mwh`, `_mwp`; `_pct` = percent 0–100; `_bps` = basis points; `_s` = seconds; `_m2` = per square metre. Timestamps are `timestamptz`, stored in UTC.', '',
     '**Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller\'s tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table\'s policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).', '',
     `**Tables:** ${r.tables.length}. **Migrations:** ${readdirSync(migDir).filter((x) => x.endsWith('.sql')).length}.`, ''];
+  const silent = r.tables.filter((t) => !t.comment).map((t) => t.relname as string);
+  if (silent.length) { console.error(`These tables have no description. Add COMMENT ON TABLE to the migration that creates them: ${silent.join(', ')}`); process.exit(1); }
   const byDomain = new Map<string, Row[]>();
   for (const t of r.tables) { const d = DOMAINS.find(([, re]) => re.test(t.relname))![0]; byDomain.set(d, [...(byDomain.get(d) ?? []), t]); }
   out.push('## Contents', '');
@@ -65,7 +67,7 @@ async function main() {
     out.push(`## ${d}`, '');
     for (const t of ts) {
       const n = t.relname as string;
-      out.push(`### ${n}`, '', esc(t.comment ?? '_No description yet: add a COMMENT ON TABLE in a new migration._'), '');
+      out.push(`### ${n}`, '', esc(t.comment), '');
       const pols = r.pols.filter((p) => p.tablename === n);
       const trg = r.trg.filter((x) => x.relname === n);
       out.push(`Created in \`${createdIn.get(n) ?? '?'}\` · RLS: ${t.rls ? (pols.length ? pols.map((p) => `${p.policyname} (${p.cmd})`).join(', ') : 'enabled, no policy (no access for the app role)') : 'off'}${trg.length ? ` · Triggers: ${trg.map((x) => `${x.tgname} → ${x.proname}()`).join(', ')}` : ''}`, '');

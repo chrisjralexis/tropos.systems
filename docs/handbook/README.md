@@ -31,7 +31,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 8. [External integrations: status, prerequisites and the path to verification](08-integrations.md)
 9. [Deployment, backup and operations](09-deployment.md)
 10. [Troubleshooting](10-troubleshooting.md)
-11. [Technical debt and outstanding development](11-technical-debt.md)
+11. [Technical debt: findings of the last review, what was corrected, what remains](11-technical-debt.md)
 12. [Onboarding: first-day checklist and first-week plan](12-onboarding.md)
 13. [Commercial launch prerequisites](13-launch-prerequisites.md)
 14. [Design language](14-design-language.md)

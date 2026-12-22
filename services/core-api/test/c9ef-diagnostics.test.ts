@@ -53,7 +53,6 @@ const start = (visit: string, as: string, body: Record<string, unknown>) => req(
 const diag = (visit: string, as: string) => req('GET', `/v1/field/visits/${visit}/diagnostics`, as);
 
 let G: Gw, GOther: Gw;
-let delegation = '';
 async function workOrder(id: string, site = 'esite_harbour_cold') {
   await sys(`INSERT INTO work_orders (id, tenant_id, energy_site_id, kind, title, state, created_by) VALUES ($1,'ten_harbour',$2,'corrective','SYNTHETIC C.9EF work order','open','usr_energymgr')`, [id, site]);
 }
@@ -82,7 +81,7 @@ beforeAll(async () => {
     await sys(`INSERT INTO users (id,email,display_name,mfa_enrolled) VALUES ($1,$2,'SYNTHETIC C.9EF user',false)`, [id, email]);
     await sys('INSERT INTO memberships (user_id,tenant_id,role) VALUES ($1,$2,$3)', [id, tenant, role]);
   }
-  delegation = await delegate('ten_reap', SVC, ['corrective_maintenance', 'diagnostic_session']);
+  await delegate('ten_reap', SVC, ['corrective_maintenance', 'diagnostic_session']);
   await delegate('ten_green', GSVC, ['corrective_maintenance']);
   const s = await h.req('POST', '/v1/energy/sites', { as: U.energyMgr, body: { id: 'esite_c9ef_other', tenantId: 'ten_harbour', portfolio: 'C9EF', name: 'SYNTHETIC C.9EF second installation', segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 20 } });
   expect(s.status, JSON.stringify(s.json)).toBe(201);

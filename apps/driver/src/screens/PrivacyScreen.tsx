@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, fonts, radii } from '../theme';
+import { colors, fonts } from '../theme';
 import { useApp } from '../state/AppState';
 import { Card, ScreenHeader, SectionLabel, Toggle } from '../components/ui';
 import { YourDataPanel } from '../components/live';

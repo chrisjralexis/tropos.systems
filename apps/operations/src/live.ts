@@ -13,10 +13,10 @@
 // driver's vehicle; energy flow. Others remain design samples and say so.
 import { ageLabel, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
 import { consolePeriods, lastDayOf } from './model/periods';
-import { ROLE_CAPABILITY, rolesFor, tenantForRole } from './model/roles';
+import { tenantForRole } from './model/roles';
 import { amount, mainCurrency, symbolOf as sym } from './model/money';
 import { energyFlow, energyTiles, lastDay, type HourBucket } from './model/energy-flow';
-export { ROLE_OF, ROLE_CAPABILITY, rolesFor } from './model/roles';
+export { rolesFor } from './model/roles';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type KeyValueStore, type OidcSettings } from '@tropos/api-client';
 
 export type Role = 'fleet' | 'operator' | 'orgrole' | 'ministry' | 'host' | 'admin' | 'driver' | 'energy';
@@ -30,12 +30,12 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
   'portfolio', 'departments', 'access', 'national', 'host-site', 'admin', 'health', 'audit', 'driver', 'energy',
   'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers']);
 
-import { ago, dayHm, dur, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
+import { ago, dayHm, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
 import { hostView, type HostSite } from './model/host';
 import { noticeRetention, noticeStates } from './model/notice';
 import { amountByDay, sessionRow, todayTotals, type DailySessions, type OperatorSession } from './model/sessions';
-import { parseTariffMinor, revenueSummary, type PaymentRecord, type SiteRevenue } from './model/finance';
+import { parseTariffMinor, revenueSummary, type SiteRevenue } from './model/finance';
 import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
 import { chargerStatus, commandPhaseAfterError, commandSteps, commandText, fleetCounts, maxPowerKw, statusFamily, type OperatorCharger } from './model/chargers';
 const API = (import.meta.env?.VITE_TROPOS_API_URL as string | undefined) ?? '/api';

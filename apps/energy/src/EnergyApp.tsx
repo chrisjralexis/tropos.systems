@@ -526,5 +526,3 @@ export function EnergyApp() {
   };
   return <Template v={v} />;
 }
-
-export type EnergyVals = Parameters<typeof Template>[0]['v'];

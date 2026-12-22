@@ -12,6 +12,7 @@ import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { redact } from '../obs/log';
 import { ctxFor, hasPerm } from '../auth/principal';
+import { escapeHtml as esc } from '../services/html';
 
 type Row = Record<string, unknown>;
 export type NotificationKind = 'session' | 'receipts' | 'support' | 'fleet' | 'system';
@@ -163,7 +164,6 @@ export function registerDriverServices(app: Hono<Env>, deps: Deps) {
     if (s.payment_status && (s.payment_status === 'under_review' || !s.receipt_number)) throw new ApiError('conflict', s.payment_status === 'under_review' ? 'no receipt while the payment is under review; it is issued once the provider confirms the payment' : 'no receipt: the payment has not been confirmed');
     const kwh = (num(s.meter_stop_wh) - num(s.meter_start_wh)) / 1000;
     const m = (v: unknown) => formatMoney(money(num(v), s.currency as CurrencyCode)); // the session's own currency
-    const esc = (x: unknown) => String(x ?? '—').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${esc(s.receipt_number)}</title><style>body{font-family:Archivo,system-ui,sans-serif;color:#14151A;max-width:520px;margin:32px auto;padding:0 16px}h1{font-size:20px}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #EFEDE8}td:last-child{text-align:right;font-family:monospace}.n{color:#7A4E06;background:#FDF6E7;padding:10px;border-radius:8px;font-size:12px}</style></head><body>
 <h1>Tropos charging receipt</h1><p>${esc(s.operator)}<br>Receipt ${esc(s.receipt_number)}</p>
 <table><tr><td>Site</td><td>${esc(s.site_name)}</td></tr><tr><td>Session</td><td>${esc(s.id)}</td></tr><tr><td>Started</td><td>${esc(iso(s.started_at))}</td></tr><tr><td>Ended</td><td>${esc(iso(s.ended_at))}</td></tr>

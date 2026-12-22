@@ -10,7 +10,7 @@
 // Navigation is a simple stack (navigation.ts) with the Android back button wired to it.
 // Size: ~1,100 lines. Extraction candidates are listed in docs/handbook/11-technical-debt.md.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ALL_SITES, DerivedSite, NetworkId, ROAD_FACTOR, siteById } from '../data/sites';
+import { DerivedSite, NetworkId } from '../data/sites';
 import { avoidedTransportKg, emissionFactor, freshness, fromMinor, money as sharedMoney, splitInclusiveTax, toMinor } from '@tropos/shared';
 import { siteById as currentSite } from '../data/sites';
 import { BackHandler, Platform } from 'react-native';
@@ -23,7 +23,7 @@ import { amount, canStop, currencyLabel as curLabel, estimateMinor, isTerminal, 
 import { useStationFilters } from './useStationFilters';
 import { useDemoCharging } from './useDemoCharging';
 import {
-  ISSUE_REASONS, SCOPE_DEFS, ENERGY_BY_MONTH, ENERGY_BAR_SCALE, ENERGY_BAR_MAX_PX, SPLIT_ROWS, SERVICES, RETENTION, DEVICES, VEHICLE_LINK_LABEL, RAW_SESSIONS, SESSIONS, TOPUP_AMOUNTS,
+  ISSUE_REASONS, SCOPE_DEFS, ENERGY_BY_MONTH, ENERGY_BAR_SCALE, ENERGY_BAR_MAX_PX, SPLIT_ROWS, SERVICES, RETENTION, DEVICES, VEHICLE_LINK_LABEL, SESSIONS, TOPUP_AMOUNTS,
 } from '../data/demo';
 
 export type Screen =

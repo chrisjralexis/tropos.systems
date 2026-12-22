@@ -3,9 +3,6 @@
 // second, independent check on Tropos's own wording: a mistake in a sentence template is refused, not shown.
 import type { Evidence } from './intelligence';
 
-/** Evidence that describes the request (the period) and may support any statement without being cited. */
-const isContext = (e: Evidence) => e.ref.startsWith('context:');
-
 // ── Units and currencies ──
 type Family = 'percent' | 'energy' | 'power' | 'specific' | 'time' | 'mass' | 'irradiation' | 'none' | 'count' | `money:${string}` | `other:${string}`;
 const UNITS: [RegExp, Family, number][] = [

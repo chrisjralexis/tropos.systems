@@ -116,7 +116,6 @@ function DemoSession() {
     stopSession,
     resumeSession,
     goIssue,
-    soc,
     ringOffset,
     sessionSoc,
     sessionChargerLine,

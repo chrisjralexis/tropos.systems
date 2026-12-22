@@ -18,7 +18,7 @@
 //    a photo is enough for that on a phone with little memory). It is never sent. Saving the record removes it in the same
 //    write that queues the record, so a saved record can never come back as a draft and be recorded twice.
 //  • Browser storage is protected by the device lock and browser profile only. It is not validated secure storage.
-import { FIELD_OFFLINE_SCHEMA, FIELD_SYNC_MAX_BYTES, FIELD_SYNC_PROTOCOL, FIELD_SYNC_RESULTS, WORK_PACKAGE_OFFLINE_HOURS, type FieldSyncKind, type FieldSyncResult } from '@tropos/shared';
+import { FIELD_OFFLINE_SCHEMA, FIELD_SYNC_MAX_BYTES, FIELD_SYNC_RESULTS, WORK_PACKAGE_OFFLINE_HOURS, type FieldSyncKind, type FieldSyncResult } from '@tropos/shared';
 
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
@@ -303,5 +303,3 @@ export async function rememberedPerson(kv: KV, now = new Date()): Promise<Offlin
   return p;
 }
 export const forgetPerson = (kv: KV) => kv.del(PERSON);
-
-export const SYNC_PROTOCOL = FIELD_SYNC_PROTOCOL;
