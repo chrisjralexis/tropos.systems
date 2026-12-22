@@ -1,0 +1,26 @@
+# B42: a one-off measurement on a side branch. It is not a check, needs no secret and is never merged.
+name: Measure Firefox first page
+on:
+  push:
+    branches: [measure/firefox-first-page]
+permissions:
+  contents: read
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: Playwright ${{ matrix.version }}, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.63.0', '1.66.1']
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
+        with: { node-version: 22 }
+      - run: mkdir /tmp/m && cd /tmp/m && npm init -y >/dev/null && npm install --no-audit --no-fund --save-exact "playwright@${{ matrix.version }}" && npx playwright install --with-deps firefox
+      - run: cp measure/first-page.mjs /tmp/m/ && cd /tmp/m && node first-page.mjs
