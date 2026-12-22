@@ -9,7 +9,7 @@ import type { V } from '../types';
 export function Depot({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(300px,1fr))", "gap": "14px" }}>
+      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,300px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             {v.depotTitle ?? 'Grand Anse depot · bay layout'}
@@ -27,7 +27,7 @@ export function Depot({ v }: { v: V }) {
                   <div style={{ "marginTop": "9px", "font": "600 12.5px Archivo,sans-serif", "color": `${b.fg}` }}>
                     {b.vehicle}
                   </div>
-                  <div style={{ "marginTop": "auto", "font": "500 10px 'JetBrains Mono',monospace", "color": `${b.fg}` }}>
+                  <div style={{ "marginTop": "auto", "font": "500 11px 'JetBrains Mono',monospace", "color": `${b.fg}` }}>
                     {b.detail}
                   </div>
                 </div>
@@ -37,7 +37,7 @@ export function Depot({ v }: { v: V }) {
         </div>
         <div style={{ "display": "flex", "flexDirection": "column", "gap": "14px" }}>
           <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "18px" }}>
-            <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+            <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
               SITE LOAD NOW
             </div>
             <div style={{ "marginTop": "12px", "display": "flex", "alignItems": "baseline", "gap": "8px" }}>
@@ -57,7 +57,7 @@ export function Depot({ v }: { v: V }) {
           </div>
           <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px", "display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "14px" }}>
             <div>
-              <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                 {v.depotEnergyLabel ?? 'ENERGY TODAY'}
               </div>
               <div style={{ "marginTop": "9px", "font": "600 24px/1 'JetBrains Mono',monospace" }}>
@@ -65,7 +65,7 @@ export function Depot({ v }: { v: V }) {
               </div>
             </div>
             <div>
-              <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                 {v.depotCostLabel ?? 'COST TODAY'}
               </div>
               <div style={{ "marginTop": "9px", "font": "600 24px/1 'JetBrains Mono',monospace" }}>
@@ -73,7 +73,7 @@ export function Depot({ v }: { v: V }) {
               </div>
             </div>
             <div>
-              <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                 {v.depotAvailLabel ?? 'AVAILABLE'}
               </div>
               <div style={{ "marginTop": "9px", "font": "600 24px/1 'JetBrains Mono',monospace" }}>
@@ -81,7 +81,7 @@ export function Depot({ v }: { v: V }) {
               </div>
             </div>
             <div>
-              <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
                 {v.depotFaultsLabel ?? 'FAULTS'}
               </div>
               <div style={{ "marginTop": "9px", "font": "600 24px/1 'JetBrains Mono',monospace", "color": "#C13B2E" }}>

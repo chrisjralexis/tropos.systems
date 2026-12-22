@@ -555,14 +555,14 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.costRows = rows.slice(0, 10).map((r) => ({ name: `${r.plate} · ${r.model}`, w: Math.round(((r.cost?.amountMinor ?? 0) / maxC) * 100) + '%', value: r.cost ? money(xcd(r.cost)) : '— (mixed currency)', perKm: r.costPerKm ? money(xcd(r.costPerKm), 2) : '—' }));
     const t = d.costsMtd.totals;
     const km = (d.costsMtd.data as any[]).reduce((a, r) => a + r.estKm, 0);
-    o.costKpis = out.costKpis.map((k: any) => ({ ...k, ...({ 'ENERGY MTD': { value: Math.round(t.energyKwh).toLocaleString('en-GB').replace(/,/g, ' '), note: 'kWh' }, 'COST MTD': { value: money(xcd(t.cost)), note: cur }, 'COST / VEHICLE': { value: money(xcd(t.cost) / Math.max(1, ready.length)), note: cur + ' · average' }, 'COST / KM': { value: km ? money(xcd(t.cost) / km, 2) : '—', note: cur + ' · estimated km' } } as any)[k.label] }));
+    o.costKpis = out.costKpis.map((k: any) => ({ ...k, ...({ 'ENERGY MTD': { value: Math.round(t.energyKwh).toLocaleString('en-GB'), note: 'kWh' }, 'COST MTD': { value: money(xcd(t.cost)), note: cur }, 'COST / VEHICLE': { value: money(xcd(t.cost) / Math.max(1, ready.length)), note: cur + ' · average' }, 'COST / KM': { value: km ? money(xcd(t.cost) / km, 2) : '—', note: cur + ' · estimated km' } } as any)[k.label] }));
   }
 
   // ── Organisation ──
   if (live.role === 'orgrole') {
     const deps = d.departments as any[];
     const maxS = Math.max(1, ...deps.map((x) => Math.max(x.spend.amountMinor, x.budget.amountMinor)));
-    o.departments = deps.map((x) => ({ name: x.name, spend: money(xcd(x.spend)), budget: money(xcd(x.budget)), w: Math.round((x.spend.amountMinor / maxS) * 100) + '%', budgetMark: Math.round((x.budget.amountMinor / maxS) * 100) + '%', c: x.overBudget ? '#C13B2E' : '#174C4F', kwh: Math.round(x.energyKwh).toLocaleString('en-GB').replace(/,/g, ' '), vehicles: String(x.vehicles), perKm: '—' }));
+    o.departments = deps.map((x) => ({ name: x.name, spend: money(xcd(x.spend)), budget: money(xcd(x.budget)), w: Math.round((x.spend.amountMinor / maxS) * 100) + '%', budgetMark: Math.round((x.budget.amountMinor / maxS) * 100) + '%', c: x.overBudget ? '#C13B2E' : '#174C4F', kwh: Math.round(x.energyKwh).toLocaleString('en-GB'), vehicles: String(x.vehicles), perKm: '—' }));
     const users = d.users as any[];
     o.orgUsers = users.map((u) => ({ name: u.display_name, email: '—', role: String(u.role).replace(/_/g, ' '), scope: u.site_ids ? `${u.site_ids.length} sites` : 'Whole organisation', spend: u.role === 'org_admin' ? 'TO BUDGET' : u.role === 'fleet_driver' ? 'FLEET ACCOUNT' : '—', last: u.mfa_enrolled ? 'MFA enrolled' : 'MFA not enrolled', pBg: u.role === 'org_admin' ? '#E7F0EE' : '#EEF1FE', pFg: u.role === 'org_admin' ? '#0E3336' : '#2B54D8' }));
     const sites = d.sites as any[];
@@ -574,7 +574,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const conns = sites.flatMap((x) => x.chargers.flatMap((c: any) => c.connectors));
     o.portKpis = out.portKpis.map((k: any) => ({ ...k, ...({ SITES: { value: String(sites.length), note: `${new Set(sites.map((x) => x.parish)).size} parishes` }, CHARGERS: { value: String(sites.reduce((a, x) => a + x.chargers.length, 0)), note: 'registered' }, 'AVAILABLE NOW': { value: String(conns.filter((c: any) => c.status === 'available').length), note: `of ${conns.length} connectors` }, 'NEEDS ATTENTION': { value: String(conns.filter((c: any) => c.status === 'faulted' || c.status === 'offline').length), note: 'connectors' },
       // From the operator report (priced, completed sessions this month). Gross revenue is not "spend" for an operator, so SPEND stays unavailable here.
-      'ENERGY MTD': d.report ? { value: Math.round(((d.report.sites ?? []) as any[]).reduce((a, r) => a + (r.energyKwh ?? 0), 0)).toLocaleString('en-GB').replace(/,/g, ' '), note: 'kWh · completed sessions' } : undefined,
+      'ENERGY MTD': d.report ? { value: Math.round(((d.report.sites ?? []) as any[]).reduce((a, r) => a + (r.energyKwh ?? 0), 0)).toLocaleString('en-GB'), note: 'kWh · completed sessions' } : undefined,
       'CO₂ AVOIDED': { value: '—', note: 'shown in the Decarbonisation report (aggregate)' },
       'UPTIME 30D': { value: '—', note: 'needs charger status history; not yet recorded' },
       'SPEND MTD': { value: '—', note: 'see Departments & budget for fleet spend' } } as any)[k.label] ?? { value: '—', note: 'not yet calculated from records' } }));

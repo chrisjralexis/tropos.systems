@@ -5,6 +5,9 @@ input,button,select{font-family:inherit}
 button{transition:transform .12s ease}
 button:active:not([disabled]){transform:scale(.97)}
 button:focus-visible,a:focus-visible{outline:2px solid #2A6467;outline-offset:2px;border-radius:4px}
+/* A page title receives focus from the app after navigation, so that a screen reader starts there. It is not a control,
+   so the browser's box around it says nothing to anyone else. */
+h1:focus{outline:none}
 @keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 .en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
 @media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}

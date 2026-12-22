@@ -403,7 +403,7 @@ export function EnergyApp() {
     // C.9.6.3 (B34): the portfolio has two views, assets and maintenance (#/maintenance), both limited by the API.
     portfolioTitle: route.name === 'maintenance' ? 'Maintenance' : route.name === 'field' ? 'Field work' : route.name === 'edge' ? 'Edge & connectivity' : 'Portfolio',
     portfolioWorkspace: token && !siteId ? (<>
-      <nav aria-label="Portfolio views" className="tp-root" style={{ display: 'flex', gap: 6, margin: '8px 0 4px' }}>
+      <nav aria-label="Portfolio views" className="tp-root" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 4px' }}>
         <a href="#/" className="tp-chip" aria-current={route.name === 'portfolio' ? 'page' : undefined}>Assets</a>
         {(me?.permissions ?? []).includes('workorders.read') ? <a href="#/maintenance" className="tp-chip" aria-current={route.name === 'maintenance' ? 'page' : undefined}>Maintenance</a> : null}
         {/* C.9F.1: Field Manager — dispatch, review, sync exceptions and service delegations. */}

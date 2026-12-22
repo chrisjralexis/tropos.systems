@@ -5,35 +5,15 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { Kpis } from './Kpis';
 
 export function Disputes({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(168px,1fr))", "gap": "10px" }}>
-        {(v.disputeKpis ?? []).map((k: any, k$i: number) => (
-          <Fragment key={k$i}>
-            <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-              <div style={{ "display": "flex", "alignItems": "flex-start", "justifyContent": "space-between", "gap": "8px" }}>
-                <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
-                  {k.label}
-                </span>
-                <span title={k.srcTitle} style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${k.pBg}`, "color": `${k.pFg}`, "font": "600 8.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
-                  {k.src}
-                </span>
-              </div>
-              <div style={{ "marginTop": "11px", "font": "600 26px/1 'JetBrains Mono',monospace", "color": `${k.color}` }}>
-                {k.value}
-              </div>
-              <div style={{ "marginTop": "7px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
-                {k.note}
-              </div>
-            </div>
-          </Fragment>
-        ))}
-      </div>
+      <Kpis items={v.disputeKpis} label="Refunds and disputes" />
       <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,330px),1fr))", "gap": "14px", "alignItems": "start" }}>
         <div style={{ "display": "flex", "flexDirection": "column", "gap": "8px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
             OPEN QUEUE · OLDEST FIRST
           </div>
           {(v.cases ?? []).map((c: any, c$i: number) => (
@@ -43,7 +23,7 @@ export function Disputes({ v }: { v: V }) {
                   <span style={{ "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#54576A" }}>
                     {c.id}
                   </span>
-                  <span style={{ "padding": "3px 7px", "borderRadius": "6px", "background": `${c.slaBg}`, "color": `${c.slaFg}`, "font": "600 9px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
+                  <span style={{ "padding": "3px 7px", "borderRadius": "6px", "background": `${c.slaBg}`, "color": `${c.slaFg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
                     {c.sla}
                   </span>
                 </div>
@@ -86,7 +66,7 @@ export function Disputes({ v }: { v: V }) {
           </div>
           <div style={{ "padding": "18px 20px", "display": "flex", "flexDirection": "column", "gap": "14px" }}>
             <div style={{ "padding": "15px 16px", "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "11px" }}>
-              <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
                 WHAT THE DRIVER SAYS
               </div>
               <div style={{ "marginTop": "9px", "font": "400 13.5px/1.6 Archivo,sans-serif", "color": "#14151A", "textWrap": "pretty" }}>
@@ -94,7 +74,7 @@ export function Disputes({ v }: { v: V }) {
               </div>
             </div>
             <div style={{ "padding": "15px 16px", "background": "#0E2E30", "borderRadius": "11px" }}>
-              <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+              <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
                 WHAT THE METER SAYS
               </div>
               <div style={{ "marginTop": "10px", "font": "500 12.5px/1.7 'JetBrains Mono',monospace", "color": "#F1F5F3", "textWrap": "pretty" }}>
@@ -105,7 +85,7 @@ export function Disputes({ v }: { v: V }) {
                   <div style={{ "font": "600 16px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                     {v.sel.kwh}
                   </div>
-                  <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+                  <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                     kWh metered
                   </div>
                 </div>
@@ -113,7 +93,7 @@ export function Disputes({ v }: { v: V }) {
                   <div style={{ "font": "600 16px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                     {v.sel.amountLabel}
                   </div>
-                  <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+                  <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                     settled
                   </div>
                 </div>
@@ -121,7 +101,7 @@ export function Disputes({ v }: { v: V }) {
                   <div style={{ "font": "600 16px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
                     {v.sel.partialLabel}
                   </div>
-                  <div style={{ "marginTop": "5px", "font": "400 10.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
+                  <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                     disputed portion
                   </div>
                 </div>
@@ -139,7 +119,7 @@ export function Disputes({ v }: { v: V }) {
                   {v.isDecline ? (
                     <>
                       <label style={{ "marginTop": "12px", "display": "flex", "flexDirection": "column", "gap": "6px" }}>
-                        <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#8E2B20" }}>
+                        <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#8E2B20" }}>
                           REASON THE DRIVER WILL SEE · REQUIRED
                         </span>
                         <textarea value={v.declineReason} onChange={v.setDeclineReason} rows={3} placeholder="e.g. The meter shows 25.3 kWh delivered; losses inside the vehicle are not billable under tariff GD-PUB-01." style={{ "width": "100%", "resize": "vertical", "border": "1px solid #EDC8C2", "borderRadius": "9px", "padding": "10px 12px", "font": "400 13px/1.5 Archivo,sans-serif", "color": "#14151A", "background": "#fff" }}></textarea>

@@ -9,9 +9,9 @@ import type { V } from '../types';
 export function Notice({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(330px,1fr))", "gap": "14px", "alignItems": "start" }}>
+      <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,330px),1fr))", "gap": "14px", "alignItems": "start" }}>
         <div style={{ "background": "#0E2E30", "borderRadius": "14px", "padding": "24px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".14em", "color": "#A9C6C5" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".14em", "color": "#A9C6C5" }}>
             SHOWN ONCE, ON ASSIGNMENT
           </div>
           <div style={{ "marginTop": "14px", "font": "600 24px/1.15 Archivo,sans-serif", "letterSpacing": "-.02em", "color": "#F1F5F3" }}>
@@ -39,7 +39,7 @@ export function Notice({ v }: { v: V }) {
               <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
                 Vehicle location
               </span>
-              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
+              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
                 DISABLED
               </span>
             </div>
@@ -47,7 +47,7 @@ export function Notice({ v }: { v: V }) {
               <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
                 Driving-behaviour analytics
               </span>
-              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
+              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
                 DISABLED
               </span>
             </div>
@@ -55,7 +55,7 @@ export function Notice({ v }: { v: V }) {
               <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
                 Outside working hours
               </span>
-              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
+              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
                 NOT COLLECTED
               </span>
             </div>
@@ -71,7 +71,7 @@ export function Notice({ v }: { v: V }) {
           {v.fullNotice ? (
             <>
               <div style={{ "marginTop": "16px", "padding": "16px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px", "display": "flex", "flexDirection": "column", "gap": "11px", "font": "400 13px/1.6 Archivo,sans-serif", "color": "#F1F5F3", "animation": "tpop .2s ease both" }}>
-                <div style={{ "font": "500 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
+                <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
                   FULL NOTICE
                 </div>
                 <div style={{ "textWrap": "pretty" }}>
@@ -119,7 +119,7 @@ export function Notice({ v }: { v: V }) {
               Where an organisation permits private use, the driver gets an off-duty mode. Charging that happens in off-duty mode is recorded for billing but is not attributed to a work trip, and readiness reporting pauses. The mode is visible to both sides — the driver sees that it is on, the fleet sees that the vehicle is off duty, and neither can turn it on for the other.
             </div>
             <div style={{ "marginTop": "14px", "display": "flex", "alignItems": "center", "gap": "9px" }}>
-              <span style={{ "padding": "4px 8px", "borderRadius": "6px", "background": "#F2EFE3", "font": "600 9px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#7A5510" }}>
+              <span style={{ "padding": "4px 8px", "borderRadius": "6px", "background": "#F2EFE3", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#7A5510" }}>
                 FLEET V2
               </span>
               <span style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>

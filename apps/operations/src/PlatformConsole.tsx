@@ -16,10 +16,10 @@ export const input = { height: '34px', padding: '0 10px', border: '1px solid var
 export const btn = { height: '32px', padding: '0 12px', border: '1px solid var(--tp-color-line-strong)', background: 'var(--tp-color-card)', borderRadius: '8px', font: '600 12.5px Archivo,sans-serif', cursor: 'pointer' } as const;
 export const dark = { ...btn, background: 'var(--tp-color-brand)', border: '1px solid var(--tp-color-brand)', color: 'var(--tp-color-text-on-dark)' } as const;
 export const lbl = { display: 'grid', gap: '4px', font: '500 12px Archivo,sans-serif', color: 'var(--tp-color-text-secondary)' } as const;
-const th = { textAlign: 'left' as const, padding: '7px 8px', font: "500 10px 'JetBrains Mono',monospace", letterSpacing: '.06em', textTransform: 'uppercase' as const, color: 'var(--tp-color-text-secondary)', borderBottom: '1px solid var(--tp-color-line)' };
+const th = { textAlign: 'left' as const, padding: '7px 8px', font: "500 11px 'JetBrains Mono',monospace", letterSpacing: '.06em', textTransform: 'uppercase' as const, color: 'var(--tp-color-text-secondary)', borderBottom: '1px solid var(--tp-color-line)' };
 const td = { padding: '8px', borderBottom: '1px solid var(--tp-color-line)', font: '400 12.5px/1.45 Archivo,sans-serif', verticalAlign: 'top' as const };
 export const mono = { font: "400 11.5px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-secondary)' } as const;
-const pill = (bg: string, fg: string) => ({ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: bg, color: fg, font: "600 10px 'JetBrains Mono',monospace", letterSpacing: '.05em', whiteSpace: 'nowrap' as const });
+const pill = (bg: string, fg: string) => ({ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: bg, color: fg, font: "600 11px 'JetBrains Mono',monospace", letterSpacing: '.05em', whiteSpace: 'nowrap' as const });
 const TONE: Record<string, [string, string]> = {
   pending: ['var(--tp-color-warning-bg)', 'var(--tp-color-warning-text)'], approved: ['var(--tp-color-success-bg)', 'var(--tp-color-success-text)'], rejected: ['var(--tp-color-danger-bg)', 'var(--tp-color-danger-text)'], expired: ['#F3F1EC', 'var(--tp-color-text-secondary)'], cancelled: ['#F3F1EC', 'var(--tp-color-text-secondary)'],
   active: ['var(--tp-color-success-bg)', 'var(--tp-color-success-text)'], planned: ['var(--tp-color-info-bg)', 'var(--tp-color-info-text)'], ended: ['#F3F1EC', 'var(--tp-color-text-secondary)'],

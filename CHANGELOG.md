@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Readable text and steady layouts (C.10.1)
+
+- **Changed (Operations):** the smallest text is 11 px, as in the design system; about 175 labels were 8.5 to 10.5 px. The headline figures of nine screens use the shared metric cards: each figure shows its source beside it, and figures in a row stand level. The charge operator's overview shows that its live figures are simulated; before, it did not say so.
+- **Changed (all web apps):** thousands are written with a comma everywhere (12,346 kWh). On a phone, headline figures stand two abreast. The current section is visibly marked in the Energy portfolio's navigation.
+- **Fixed (Energy):** on a phone, the dates under the daily chart stood under the wrong bars. Each date now belongs to its bar and moves with it.
+- **Fixed (Operations):** on a phone, two cards of the national overview and the last column of the cost list ran past the edge of the screen and were cut off.
+- **Fixed (Experience Centre, Field):** the first page showed a substitute font on computers without Archivo. The licensed files already used by the applications are now served with it. Field also has the medium weight of JetBrains Mono.
+- **Added (tests):** the every-screen sweep now covers Field and four more Energy sections, and reports text under 11 px and content cut off at the screen edge.
+- **Migrations, versions, API:** unchanged.
+
 ### Tropos Intelligence: the AI chooses, Tropos writes
 
 - **Changed (API, Energy):** an AI model no longer writes text that a user reads. Tropos writes every statement about a site's calculated indicators, and the model returns the ids of those that answer the question. Any other reply is refused. The answer keeps its shape; a finding can now also be a `check`. See [ADR-0011](docs/adr/0011-ai-chooses-tropos-writes.md).

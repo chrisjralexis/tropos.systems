@@ -38,7 +38,7 @@ export function Revenue({ v }: { v: V }) {
       </div>
       <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(168px,1fr))", "gap": "10px", "maxWidth": "620px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
             SETTLEMENTS DUE
           </div>
           <div style={{ "marginTop": "11px", "font": "600 22px/1 'JetBrains Mono',monospace" }}>
@@ -46,7 +46,7 @@ export function Revenue({ v }: { v: V }) {
           </div>
         </div>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
             FAILED PAYMENTS
           </div>
           <div style={{ "marginTop": "11px", "font": "600 22px/1 'JetBrains Mono',monospace", "color": "#C13B2E" }}>
@@ -54,7 +54,7 @@ export function Revenue({ v }: { v: V }) {
           </div>
         </div>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "15px" }}>
-          <div style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
+          <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
             REFUNDS
           </div>
           <div style={{ "marginTop": "11px", "font": "600 22px/1 'JetBrains Mono',monospace" }}>

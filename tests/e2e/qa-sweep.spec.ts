@@ -3,7 +3,9 @@
 //   - uncaught page errors and console errors;
 //   - failed API requests (HTTP status >= 400 or network failure);
 //   - horizontal overflow of the page (content wider than the viewport);
+//   - content cut off at the right edge by a clipping container, which the page width does not show (C.10.1);
 //   - whether a heading is visible (the screen rendered something);
+//   - text smaller than 11 px, the smallest type role of the design system (web applications; C.10.1);
 //   - axe-core WCAG 2.0/2.1/2.2 A and AA rules, at the widest width run (Chromium: at every width). Serious and critical
 //     violations are findings; moderate and minor ones are kept in the report. Automated checks are not WCAG
 //     conformance on their own (docs/qa/ux-audit.md lists the manual checks).
@@ -19,11 +21,12 @@ const OPS = 'http://127.0.0.1:3000';
 const ENERGY = 'http://127.0.0.1:5174';
 const TRANSITION = 'http://127.0.0.1:5176';
 const DRIVER = 'http://127.0.0.1:8081/';
+const FIELD = 'http://127.0.0.1:5177';
 // Default: phone and desktop. The full responsive set (320 375 390 430 768 1024 1440 1920) is run with
 // QA_SWEEP_WIDTHS=320,375,390,430,768,1024,1440,1920 (docs/qa/ux-audit.md).
 const WIDTHS = (process.env.QA_SWEEP_WIDTHS ?? '390,1440').split(',').map(Number);
 
-interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'no-heading' | 'axe'; detail: string }
+interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'cut-off' | 'no-heading' | 'small-text' | 'axe'; detail: string }
 const axeMinor: { app: string; screen: string; rule: string; impact: string; nodes: number }[] = [];
 const findings: Finding[] = [];
 const visited: { app: string; screen: string; width: number }[] = [];
@@ -102,9 +105,27 @@ async function inspect(page: Page, app: string, screen: string, width: number) {
         }
       }
     }
-    return { sw: document.documentElement.scrollWidth, w, culprit };
+    const small = new Set<string>();
+    for (const e of Array.from(document.querySelectorAll('body *'))) {
+      if (!Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent!.trim()) || e.closest('svg,[aria-hidden="true"]') || !e.getBoundingClientRect().width) continue;
+      const px = parseFloat(getComputedStyle(e).fontSize);
+      if (px < 11) small.add(`${px}px "${e.textContent!.trim().slice(0, 30)}"`);
+    }
+    // Cut off: past the right edge, and not inside a region of its own that scrolls sideways (a table). When the whole
+    // screen's container (the one with the heading) is what scrolls or clips, the content is cut off for the reader.
+    const cut: string[] = [];
+    for (const e of Array.from(document.querySelectorAll('body *'))) {
+      const r = e.getBoundingClientRect(); const pr = e.parentElement?.getBoundingClientRect();
+      if (r.right <= w + 1 || r.left >= w || !r.height || !pr || pr.right > w + 1 || e.closest('svg,[aria-hidden="true"]') || !(e.textContent || '').trim()) continue;
+      let scrolls = false;
+      for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && !a.matches('main') && !a.querySelector('h1')) { scrolls = true; break; }
+      if (!scrolls) cut.push(`${e.tagName.toLowerCase()} ends at ${Math.round(r.right)}px "${(e.textContent || '').trim().slice(0, 40)}"`);
+    }
+    return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5), cut: cut.slice(0, 5) };
   });
   if (o.sw > o.w + 1) findings.push({ app, screen, width, kind: 'overflow', detail: `content ${o.sw}px wide in a ${o.w}px viewport; widest: ${o.culprit}` });
+  else if (o.cut.length) findings.push({ app, screen, width, kind: 'cut-off', detail: `${o.cut.join(', ')} in a ${o.w}px viewport` });
+  if (app !== 'driver' && o.small.length) findings.push({ app, screen, width, kind: 'small-text', detail: o.small.join(', ') });
   if (!(await page.locator('h1, h2, [role="heading"]').first().isVisible().catch(() => false))) findings.push({ app, screen, width, kind: 'no-heading', detail: 'no visible heading' });
   // Chromium also checks phone width: some defects exist only there (a table that scrolls only on a narrow screen).
   if (width === Math.max(...WIDTHS) || test.info().project.name === 'chromium') {
@@ -144,14 +165,38 @@ for (const width of WIDTHS) {
     await open(page, `${ENERGY}/?as=energy.manager%40example.invalid`, 'Energy');
     await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible({ timeout: 20_000 });
     cur = 'portfolio'; await inspect(page, 'energy', cur, width);
+    // C.10.1: the portfolio's other views were never visited (a phone overflow there went unnoticed).
+    for (const view of ['maintenance', 'edge']) {
+      cur = view;
+      await page.evaluate((h) => { location.hash = h; }, `#/${view}`);
+      await page.waitForTimeout(500);
+      await inspect(page, 'energy', cur, width);
+    }
     for (const site of ['esite_coral_resort', 'esite_harbour_cold', 'esite_reap_200kwac']) {
-      for (const tab of ['overview', 'performance', 'equipment', 'maintenance', 'inspections', 'documents', 'reports', 'data']) {
+      for (const tab of ['overview', 'performance', 'resource', 'equipment', 'commissioning', 'maintenance', 'inspections', 'documents', 'reports', 'data']) {
         cur = `${site}/${tab}`;
         await page.evaluate((h) => { location.hash = h; }, `#/site/${site}/${tab}`);
         await page.waitForTimeout(300);
         await inspect(page, 'energy', cur, width);
       }
     }
+  });
+
+  // C.10.1: Tropos Field has its own journeys (field*.spec.ts); here only what every width must satisfy.
+  test(`QA sweep: Field, sign-in, visits and sync at ${width}px`, async ({ page }) => {
+    let cur = 'sign-in';
+    watch(page, 'field', () => cur, width);
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, FIELD, 'Field');
+    await expect(page.getByRole('heading', { name: 'Sign in to Tropos Field' })).toBeVisible({ timeout: 20_000 });
+    await inspect(page, 'field', cur, width);
+    cur = 'visits';
+    await open(page, `${FIELD}/?as=field.technician%40example.invalid`, 'Field (visits)');
+    await expect(page.getByRole('heading', { name: 'My visits' })).toBeVisible({ timeout: 20_000 });
+    await inspect(page, 'field', cur, width);
+    cur = 'sync';
+    await page.evaluate(() => { location.hash = '#/sync'; });
+    await inspect(page, 'field', cur, width);
   });
 
   test(`QA sweep: Transition, every section at ${width}px`, async ({ page }) => {

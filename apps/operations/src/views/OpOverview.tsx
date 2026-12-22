@@ -4,14 +4,13 @@
 // network is doing (KPIs with their source), and how revenue is trending. The revenue chart has a labelled, zero-based
 // value axis and the real dates of the period; when there is no series it says so instead of showing invented labels
 // (the C.9.6 view fell back to "30 Aug"–"12 Sep"). One currency per chart; other currencies are counted, never added.
-import { Badge, Button, Card, ChartFrame, DataTable, EmptyState, MetricCard, MetricGrid, Notice, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
+import { Badge, Button, Card, ChartFrame, DataTable, EmptyState, Notice, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { V } from '../types';
+import { Kpis, type Kpi } from './Kpis';
 
-type Kpi = { label: string; value: string; note?: string; src?: string };
 type Alert = { title: string; body: string; dot: string; tag: string };
 export type RevSeries = { keys: string[]; values: number[]; otherCurrency: number; currency: string; sample?: boolean };
 
-const SRC: Record<string, Provenance> = { MEASURED: 'measured', REPORTED: 'reported', CALCULATED: 'calculated', ESTIMATED: 'estimated', 'NO DATA': 'none' };
 const TAG: Record<string, { tone: Tone; view: string; action: string }> = {
   FAULT: { tone: 'danger', view: 'chargers', action: 'Open chargers' }, OFFLINE: { tone: 'danger', view: 'chargers', action: 'Open chargers' },
   DISPUTE: { tone: 'warn', view: 'disputes', action: 'Open disputes' }, UNKNOWN: { tone: 'warn', view: 'disputes', action: 'Retry in disputes' },
@@ -87,9 +86,7 @@ export function OpOverview({ v }: { v: V }) {
         ) : <EmptyState title="Nothing needs attention">No faulted or silent chargers and no open disputes in the data Tropos holds.</EmptyState>}
       </Card>
 
-      <MetricGrid label="Network today">
-        {kpis.map((k) => <MetricCard key={k.label} label={title(k.label)} value={k.value === '—' ? null : k.value} source={k.src ? SRC[k.src] : undefined} note={k.note} />)}
-      </MetricGrid>
+      <Kpis items={kpis} label="Network today" />
 
       {rev && rev.keys.length ? (
         <ChartFrame title="Revenue per day" unit={`${rev.currency}, gross incl. VAT`} period={period} source={rev.sample ? 'simulated' : 'calculated'}

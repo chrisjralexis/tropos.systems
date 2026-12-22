@@ -37,7 +37,7 @@ export function AcceptOrgInvitation({ token }: { token: string }) {
   const box = { margin: '0 0 14px', padding: '10px 12px', borderRadius: '9px', font: '500 13px/1.45 Archivo,sans-serif' } as const;
   return (
     <div style={{ minHeight: '100vh', background: '#EDEBE6', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '7px 22px', background: '#E3E52C', color: '#174C4F', font: "600 10px 'JetBrains Mono',monospace", letterSpacing: '.14em' }}>TROPOS</div>
+      <div style={{ padding: '7px 22px', background: '#E3E52C', color: '#174C4F', font: "600 11px 'JetBrains Mono',monospace", letterSpacing: '.14em' }}>TROPOS</div>
       <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 16px' }}>
         <section aria-labelledby="inv-h" style={{ width: '100%', maxWidth: '440px', background: '#fff', border: '1px solid #D8D5CF', borderRadius: '14px', padding: '24px' }}>
           <div style={{ font: "600 12px/1 'JetBrains Mono',monospace", letterSpacing: '.3em', color: '#174C4F' }}>TROPOS</div>

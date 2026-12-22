@@ -51,8 +51,9 @@
 - `tests/e2e/qa-sweep.spec.ts` visits every screen at phone and desktop width, or at all eight widths with `QA_SWEEP_WIDTHS`. It fails on any of:
   - an error;
   - a failed request;
-  - page overflow;
+  - page overflow, or content cut off at the edge of the screen;
   - a missing heading;
+  - text under 11 px in a web application;
   - a serious or critical axe violation (WCAG 2.0, 2.1 and 2.2, A and AA).
 - The CI job "cross-browser" runs the same sweep on Firefox, WebKit and mobile emulation.
 - **Automated checks do not establish WCAG conformance.** The manual checks still to do are in [docs/qa/ux-audit.md](../qa/ux-audit.md).
@@ -116,3 +117,12 @@ the tokens remain valid until then. Driver (React Native) shares tokens, not com
 * A table row is never clickable when it contains links or buttons (axe `nested-interactive`): link the primary cell.
 * `.tp-stack` uses a shrinkable track; long button labels may wrap, keeping at least 44 px height on touch layouts.
 * Adoption is measured by `node scripts/ds-adoption.mjs <baseRef>` ([C.9.6 assessment](../qa/c9.6-design-system-adoption.md)).
+
+### 5.y · C.10.1 additions
+
+* **Smallest text: 11 px** (the `eyebrow` role). The QA sweep fails below it in the web applications. Labels inside a chart's drawing are not counted.
+* **Headline figures use `MetricGrid` and `MetricCard`.** Label, figure and note share their lines across a row, so figures stand level. A source label that does not fit beside its label goes below it. Rows are kept even: six as 3 + 3, seven or eight as 4 + 3 or 4 + 4. On a phone they stand two abreast.
+* **Every headline figure in Operations names its source**, through `apps/operations/src/views/Kpis.tsx`.
+* **Thousands take a comma** (`fmtNumber`, en-GB), also in Operations. A space is not used.
+* **Grid columns must be able to shrink:** `minmax(min(100%, 320px), 1fr)`, not `minmax(320px, 1fr)`. The second form cuts cards off on a phone.
+* **Fonts are served by each application** (`@fontsource`). The Experience Centre page takes Archivo and JetBrains Mono from the Operations build. No font is fetched from another site.

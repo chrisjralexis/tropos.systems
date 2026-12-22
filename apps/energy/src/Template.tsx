@@ -94,7 +94,7 @@ export function Template({ v }: { v: V }) {
                             {a.note}
                           </span>
                         </span>
-                        <span style={{ "flex": "none", "padding": "3px 8px", "borderRadius": "999px", "background": "#F3F1EC", "color": "#54576A", "font": "500 10.5px 'JetBrains Mono',monospace" }}>
+                        <span style={{ "flex": "none", "padding": "3px 8px", "borderRadius": "999px", "background": "#F3F1EC", "color": "#54576A", "font": "500 11px 'JetBrains Mono',monospace" }}>
                           {a.scope}
                         </span>
                       </button>
@@ -188,20 +188,24 @@ export function Template({ v }: { v: V }) {
                 </div>
                 {v.showChart ? (
                   <>
-                    <div role="group" aria-label={v.chartLabel} style={{ "marginTop": "30px", "position": "relative", "height": "230px", "paddingLeft": "44px" }}>
+                    <div role="group" aria-label={v.chartLabel} style={{ "marginTop": "30px", "position": "relative", "height": "276px", "paddingLeft": "44px" }}>
+                      <div aria-hidden="true" style={{ "position": "absolute", "left": "0", "right": "0", "top": "0", "height": "230px" }}>
                       {(v.ticks ?? []).map((tk: any, tk$i: number) => (
                         <Fragment key={tk$i}>
                           <div aria-hidden="true" style={{ "position": "absolute", "left": "44px", "right": "0", "bottom": `${tk.pos}`, "borderTop": "1px solid #EFEDE8" }}></div>
-                          <div aria-hidden="true" style={{ "position": "absolute", "left": "0", "width": "38px", "textAlign": "right", "bottom": `${tk.pos}`, "transform": "translateY(50%)", "font": "400 10px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
+                          <div aria-hidden="true" style={{ "position": "absolute", "left": "0", "width": "38px", "textAlign": "right", "bottom": `${tk.pos}`, "transform": "translateY(50%)", "font": "400 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
                             {tk.label}
                           </div>
                         </Fragment>
                       ))}
-                      <div aria-hidden="true" style={{ "position": "absolute", "left": "0", "top": "-26px", "width": "38px", "textAlign": "right", "font": "400 10px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
+                      <div aria-hidden="true" style={{ "position": "absolute", "left": "0", "top": "-26px", "width": "38px", "textAlign": "right", "font": "400 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
                         kWh
+                      </div>
                       </div>
                       {/* C.5.1 (A11Y-768-01): each day is at least 24 px wide (WCAG 2.5.8); when the month does not fit,
                           the strip scrolls sideways instead of shrinking targets (they were 7-22 px at 320-768 px).
+                          C.10.1: the dates and the "incomplete" marks are part of their day. They used to be separate rows that
+                          did not scroll, so on a phone every date stood under the wrong bars.
                           One Tab stop for the whole strip; Arrow/Home/End move between days (roving focus). */}
                       <div className="en-days" role="group" aria-label="Days of the month (use the arrow keys)" onKeyDown={dayKeys} ref={endOfStrip} style={{ "position": "absolute", "left": "44px", "right": "0", "top": "0", "bottom": "0", "display": "flex", "alignItems": "stretch", "overflowX": "auto", "overflowY": "hidden" }}>
                         {(v.days ?? []).map((d: any, d$i: number) => (
@@ -210,32 +214,16 @@ export function Template({ v }: { v: V }) {
                               tabIndex={(v.days.some((x: any) => x.pressed === 'true') ? d.pressed === 'true' : d$i === 0) ? 0 : -1}
                               style={{ "flex": "1 0 24px", "minWidth": "24px", "height": "100%", "padding": "0", "border": "0", "background": "transparent", "cursor": "pointer", "position": "relative" }}>
                               <span className="en-hover" style={{ "position": "absolute", "inset": "0", "background": `${d.bg}`, "borderRadius": "3px" }}></span>
-                              <span style={{ "position": "absolute", "left": "0", "right": "0", "bottom": "0", "top": "0", "display": "flex", "alignItems": "flex-end", "justifyContent": "center", "gap": "1px" }}>
+                              <span style={{ "position": "absolute", "left": "0", "right": "0", "top": "0", "height": "230px", "display": "flex", "alignItems": "flex-end", "justifyContent": "center", "gap": "1px" }}>
                                 <span style={{ "width": "36%", "maxWidth": "12px", "height": `${d.genH}`, "background": "#00918A", "borderRadius": "3px 3px 0 0" }}></span>
                                 <span style={{ "width": "36%", "maxWidth": "12px", "height": `${d.conH}`, "background": "#B5650A", "borderRadius": "3px 3px 0 0" }}></span>
                               </span>
+                              <span aria-hidden="true" className="en-tick" style={{ "position": "absolute", "left": "0", "right": "0", "top": "234px", "display": "flex", "justifyContent": d$i === 0 ? "flex-start" : d$i === v.days.length - 1 ? "flex-end" : "center", "font": "400 11px/14px 'JetBrains Mono',monospace", "color": "#5F6270", "whiteSpace": "nowrap" }}>{d.tick}</span>
+                              <span aria-hidden="true" style={{ "position": "absolute", "left": "0", "right": "0", "top": "247px", "textAlign": "center", "font": "400 11px/12px Archivo,sans-serif", "color": "#85631C" }}>{d.mark}</span>
                             </button>
                           </Fragment>
                         ))}
                       </div>
-                    </div>
-                    <div aria-hidden="true" style={{ "marginTop": "6px", "paddingLeft": "44px", "display": "flex" }}>
-                      {(v.days ?? []).map((d: any, d$i: number) => (
-                        <Fragment key={d$i}>
-                          <span style={{ "flex": "1", "minWidth": "0", "textAlign": "center", "font": "400 10px 'JetBrains Mono',monospace", "color": "#5F6270", "whiteSpace": "nowrap", "overflow": "visible" }}>
-                            {d.tick}
-                          </span>
-                        </Fragment>
-                      ))}
-                    </div>
-                    <div aria-hidden="true" style={{ "paddingLeft": "44px", "display": "flex" }}>
-                      {(v.days ?? []).map((d: any, d$i: number) => (
-                        <Fragment key={d$i}>
-                          <span style={{ "flex": "1", "minWidth": "0", "textAlign": "center", "font": "400 11px Archivo,sans-serif", "color": "#85631C" }}>
-                            {d.mark}
-                          </span>
-                        </Fragment>
-                      ))}
                     </div>
                     <div role="status" style={{ "marginTop": "10px", "padding": "10px 12px", "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "10px", "display": "flex", "gap": "6px 16px", "flexWrap": "wrap", "font": "400 12.5px Archivo,sans-serif", "color": "#54576A" }}>
                       <strong style={{ "font": "600 12.5px 'JetBrains Mono',monospace", "color": "#14151A" }}>

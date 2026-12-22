@@ -30,13 +30,13 @@ export function SeriesChart({ id, title, sub, unit, points, legend, dp = 0 }: { 
           style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 170, width: 'max-content', minWidth: '100%', borderBottom: '1px solid var(--line)', paddingBottom: 2 }}>
           {points.map((p) => (
             <div key={p.period} style={{ display: 'grid', justifyItems: 'center', gap: 3, minWidth: W, alignSelf: 'flex-end' }}>
-              <span className="mono" style={{ fontSize: 10 }}>{fmt(p.value, dp)}</span>
+              <span className="mono" style={{ fontSize: 11 }}>{fmt(p.value, dp)}</span>
               {p.value == null ? <div className="gap-mark" title={`${p.period}: ${p.note ?? 'no data'}`} style={{ width: W - 10, height: 18 }} /> : (
                 <div title={`${p.period}: ${fmt(p.value, dp)} ${unit}${p.note ? ` — ${p.note}` : ''}`} style={{ width: W - 10, height: `${Math.max(2, (p.value / max) * 130)}px`, display: 'flex', flexDirection: 'column-reverse', borderRadius: '3px 3px 0 0', overflow: 'hidden' }}>
                   {(p.segments ?? [{ value: p.value, color: 'var(--accent)', label: '' }]).map((s, i) => <div key={i} style={{ flex: `${s.value} 0 0`, background: s.color }} />)}
                 </div>
               )}
-              <span style={{ fontSize: 10, color: 'var(--muted)' }}>{p.period.length === 7 ? p.period.slice(2) : p.period}</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{p.period.length === 7 ? p.period.slice(2) : p.period}</span>
             </div>
           ))}
         </div>

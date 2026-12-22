@@ -5,6 +5,7 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { Kpis } from './Kpis';
 
 export function HostSite({ v }: { v: V }) {
   return (
@@ -20,32 +21,11 @@ export function HostSite({ v }: { v: V }) {
                 Camerhogne Park, Grand Anse, St. George · hosted for REAP Charge
               </div>
             </div>
-            <span style={{ "padding": "6px 10px", "borderRadius": "7px", "background": "#E6F4F0", "font": "600 9.5px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#0A6E55", "flex": "none" }}>
+            <span style={{ "padding": "6px 10px", "borderRadius": "7px", "background": "#E6F4F0", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#0A6E55", "flex": "none" }}>
               HOST AGREEMENT ACTIVE
             </span>
           </div>
-          <div style={{ "marginTop": "18px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(150px,1fr))", "gap": "10px" }}>
-            {(v.hostKpis ?? []).map((k: any, k$i: number) => (
-              <Fragment key={k$i}>
-                <div style={{ "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "11px", "padding": "14px" }}>
-                  <div style={{ "display": "flex", "alignItems": "flex-start", "justifyContent": "space-between", "gap": "8px" }}>
-                    <span style={{ "font": "500 10px 'JetBrains Mono',monospace", "letterSpacing": ".11em", "color": "#5F6270" }}>
-                      {k.label}
-                    </span>
-                    <span title={k.srcTitle} style={{ "flex": "none", "padding": "2px 6px", "borderRadius": "999px", "background": `${k.pBg}`, "color": `${k.pFg}`, "font": "600 8.5px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
-                      {k.src}
-                    </span>
-                  </div>
-                  <div style={{ "marginTop": "10px", "font": "600 21px/1 'JetBrains Mono',monospace" }}>
-                    {k.value}
-                  </div>
-                  <div style={{ "marginTop": "7px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
-                    {k.note}
-                  </div>
-                </div>
-              </Fragment>
-            ))}
-          </div>
+          <div style={{ marginTop: "18px" }}><Kpis items={v.hostKpis} label="Your site this period" /></div>
         </div>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
           <div style={{ "padding": "16px 18px", "borderBottom": "1px solid #EFEDE8", "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
@@ -60,19 +40,19 @@ export function HostSite({ v }: { v: V }) {
             <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "640px" }}>
               <thead>
                 <tr>
-                  <th style={{ "textAlign": "left", "padding": "11px 18px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                  <th style={{ "textAlign": "left", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                     SITE
                   </th>
-                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                     UTILISATION
                   </th>
-                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                     NET
                   </th>
-                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                  <th style={{ "textAlign": "right", "padding": "11px 14px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                     VAT
                   </th>
-                  <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 10px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                  <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                     GROSS
                   </th>
                 </tr>
