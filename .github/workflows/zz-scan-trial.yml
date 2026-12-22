@@ -1,0 +1,22 @@
+name: Image scan (trial, removed before merging)
+on:
+  push:
+    branches: ['trial/c10.5-image-scan']
+permissions: { contents: read }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with: { persist-credentials: false }
+      - run: |
+          T=aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+          scan() {
+            docker pull -q "$1" > /dev/null || { echo "IMG $1 | pull failed"; return; }
+            echo "IMG $1 | $(docker image inspect --format '{{index .RepoDigests 0}} created {{.Created}}' "$1")"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy:/root/.cache "$T" image --quiet --severity HIGH,CRITICAL --format json "$1" > r.json || true
+            node -e 'const r=JSON.parse(require("fs").readFileSync("r.json","utf8"));const v=(r.Results||[]).flatMap(x=>(x.Vulnerabilities||[]).map(y=>({...y,t:x.Target})));console.log("  os",JSON.stringify(r.Metadata?.OS),"high",v.filter(x=>x.Severity==="HIGH").length,"critical",v.filter(x=>x.Severity==="CRITICAL").length);for(const x of v)console.log("  ",x.Severity,x.VulnerabilityID,x.PkgName,x.InstalledVersion,"->",x.FixedVersion||"no fix",x.PublishedDate?.slice(0,10),"|",(x.Title||"").slice(0,110),"|",x.t.slice(0,60))'
+          }
+          for i in $(node scripts/third-party-images.mjs | grep -v rehearsal | cut -f1) haproxy:3.2-alpine haproxy:3.2 haproxy:3.3-alpine haproxy:3.4-alpine haproxy:lts-alpine clamav/clamav:stable clamav/clamav:latest clamav/clamav:1.5 clamav/clamav:1.4 clamav/clamav:stable_base clamav/clamav-debian:stable traefik:v3.8 traefik:latest traefik:v3.9; do scan "$i"; done
+          docker build -q -f deploy/Dockerfile --build-arg GIT_SHA=trial -t tropos:trial . && scan_local() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy:/root/.cache "$T" image --quiet --severity HIGH,CRITICAL --format json tropos:trial > r.json; node -e 'const r=JSON.parse(require("fs").readFileSync("r.json","utf8"));for(const x of (r.Results||[]).flatMap(x=>x.Vulnerabilities||[]))console.log("OWN",x.Severity,x.VulnerabilityID,x.PkgName,x.InstalledVersion,"->",x.FixedVersion||"no fix",x.Status,x.PublishedDate,x.Title)'; }; scan_local
