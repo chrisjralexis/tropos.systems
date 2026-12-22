@@ -10,7 +10,7 @@ export function Driver({ v }: { v: V }) {
   return (
     <>
       <div style={{ "display": "flex", "gap": "22px", "flexWrap": "wrap", "alignItems": "flex-start" }}>
-        <div style={{ "width": "330px", "flex": "none", "background": "#0C0D11", "borderRadius": "26px", "padding": "22px", "border": "8px solid #1B1D24" }}>
+        <div style={{ "width": "min(330px, 100%)", "flex": "none", "background": "#0C0D11", "borderRadius": "26px", "padding": "22px", "border": "8px solid #1B1D24" }}>
           <div style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between" }}>
             <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".16em", "color": "#A9C6C5" }}>
               TROPOS FLEET

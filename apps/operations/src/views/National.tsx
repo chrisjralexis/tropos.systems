@@ -77,10 +77,10 @@ export function National({ v }: { v: V }) {
           <div style={{ "marginTop": "4px", "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
             All operators reporting to Tropos · MWh delivered nationally
           </div>
-          <div style={{ "marginTop": "20px", "display": "flex", "alignItems": "flex-end", "gap": "8px", "height": "150px" }}>
+          <div style={{ "marginTop": "20px", "display": "flex", "alignItems": "flex-end", "gap": "max(2px, min(8px, 2.5vw - 6px))", "height": "150px" }}>
             {(v.natMonths ?? []).map((m: any, m$i: number) => (
               <Fragment key={m$i}>
-                <div style={{ "flex": "1", "display": "flex", "flexDirection": "column", "alignItems": "center", "gap": "8px", "height": "100%", "justifyContent": "flex-end" }}>
+                <div style={{ "flex": "1", "minWidth": "0", "display": "flex", "flexDirection": "column", "alignItems": "center", "gap": "8px", "height": "100%", "justifyContent": "flex-end" }}>
                   <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
                     {m.value}
                   </div>
