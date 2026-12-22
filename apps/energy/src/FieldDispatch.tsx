@@ -74,7 +74,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
                   </optgroup>
                 ))}
               </Select>)}</Field>
-            <Field label="What will be done">{(i) => <Select id={i.id} value={f.activity} disabled={!job} onChange={(e) => setF({ ...f, activity: e.target.value, formKey: '' })}>{(job?.activities ?? []).map((a) => <option key={a} value={a}>{Words(a)}</option>)}</Select>}</Field>
+            <Field label="What will be done">{(i) => <Select id={i.id} value={f.activity} disabled={!job} onChange={(e) => setF({ ...f, activity: e.target.value, formKey: '' })}>{job ? null : <option value="">Choose a job first</option>}{(job?.activities ?? []).map((a) => <option key={a} value={a}>{Words(a)}</option>)}</Select>}</Field>
             <Field label="Who goes" hint={job && people && !people.length ? 'Nobody in the organisation doing this work has a field role yet. An administrator can add one.' : undefined}>{(i) => (
               <Select id={i.id} value={f.assigneeUserId} disabled={!job || people == null} onChange={(e) => setF({ ...f, assigneeUserId: e.target.value })}>
                 <option value="">Decide later</option>
