@@ -10,6 +10,7 @@ import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTropos
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
+import { SiteVisits } from './FieldDispatch';
 import { EdgeWorkspace } from './EdgeConnectivity';
 import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
@@ -97,7 +98,7 @@ type SiteTab = (typeof SITE_TABS)[number][0];
 type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field' } | { name: 'edge' } | { name: 'site'; id: string; tab: SiteTab };
 const parseRoute = (): Route => {
   if (/^#\/maintenance(\?|$)/.test(location.hash)) return { name: 'maintenance' };
-  if (/^#\/field$/.test(location.hash)) return { name: 'field' };
+  if (/^#\/field(\?|$)/.test(location.hash)) return { name: 'field' };
   if (/^#\/edge$/.test(location.hash)) return { name: 'edge' };
   const m = location.hash.match(/^#\/site\/([a-z0-9_]+)(?:\/([a-z]+))?$/);
   if (!m) return { name: 'portfolio' };
@@ -353,6 +354,8 @@ export function EnergyApp() {
         const note = window.prompt('What is wrong with this work? REAP will follow up.')?.trim();
         if (note) void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'disputed', note }), 'Dispute sent to REAP.');
       },
+      // C.11: send a technician to this job (Field work); the API decides whether this person may.
+      planHref: next && (writeWo || (me?.permissions ?? []).includes('field.dispatch')) ? `#/field?job=${w.id}` : '',
       canAdvance: writeWo && !!next, nextLabel: next === 'done' ? 'Close with findings' : next === 'in_progress' ? 'Start work' : 'Schedule',
       advance: () => {
         if (next === 'done') { setDraft({ findingsFor: w.id, findings: '' }); setUi((u) => ({ ...u, form: 'findings' })); return; }
@@ -412,7 +415,7 @@ export function EnergyApp() {
         {(me?.permissions ?? []).includes('energy.read') ? <a href="#/edge" className="tp-chip" aria-current={route.name === 'edge' ? 'page' : undefined}>Edge &amp; connectivity</a> : null}
       </nav>
       {route.name === 'maintenance' ? <MaintenanceWorkspace fetcher={fetcher} />
-        : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} toast={toast} />
+        : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" onOpen={openSite} />}
@@ -504,6 +507,7 @@ export function EnergyApp() {
         {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} backHref={`#/site/${d.id}/overview`} /> : null}
         {tab === 'documents' ? <DocumentsCard client={client} siteId={d.id} canWrite={writeEnergy || writeWo} act={act} download={downloadDoc} upload={(file, kind) => uploadFile('energy_site', d.id, file, kind)} /> : null}
         {tab === 'maintenance' ? <MaintenanceCard client={client} siteId={d.id} canWrite={writeWo} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} workOrders={workOrders.map((w) => ({ id: w.id, title: w.title, state: w.state }))} /> : null}
+        {tab === 'maintenance' && (me?.permissions ?? []).includes('workorders.read') ? <SiteVisits siteId={d.id} fetcher={fetcher} /> : null}
         {tab === 'maintenance' ? <AlarmActions client={client} siteId={d.id} canWrite={writeWo} act={act} alarms={(d.alarms ?? []).map((a) => ({ id: a.id, message: a.message, severity: a.severity, open: !a.clearedAt, deviceId: a.deviceId }))} /> : null}
         {tab === 'inspections' ? <InspectionsCard client={client} siteId={d.id} canRecord={writeWo} canDecide={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} upload={(findingId, file) => uploadFile('finding', findingId, file, 'closure_evidence')} /> : null}
         {tab === 'documents' ? (devList.length ? <WarrantyCard client={client} siteId={d.id} canWrite={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} /> : null) : null}
