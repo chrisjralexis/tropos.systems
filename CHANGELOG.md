@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Starting Tropos on Windows (C.10.2)
+
+- **Fixed (demo, Windows):** `npm run demo`, `demo:smoke`, `demo:edge` and `dev` could not start on Windows: they started npm and tsx in a way only macOS and Linux allow, the Driver's web server exited at once, and stopping left programs running.
+- **Fixed (Driver start-up):** Expo started in the repository root stopped with `Unable to resolve "../../App" from "node_modules/expo/AppEntry.js"`. The Driver moved to `apps/driver` in November. Expo now says so and names the right command.
+- **Fixed (guides and prerequisite check):** they sent people to `release/1.0`, which stopped at 1.0.0-rc.1. They now name `main`. The check looks at every port the demo needs (Field and Edge were missing) and finds npm on Windows.
+- **Added:** `node scripts/driver-web-check.mjs`, a Windows rehearsal in CI (not a required check), PowerShell instructions and a table of what to do when Tropos does not start (handbook §4.2). Line endings are the same on every computer (`.gitattributes`).
+
 ### Live screens show only what Tropos holds (C.10.1)
 
 - **Fixed (Operations, integrity):** some live pages still showed values from the original design. They looked real and were not:

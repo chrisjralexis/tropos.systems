@@ -41,12 +41,13 @@ Monorepo for the Tropos ecosystem. **Release candidate `v1.0.0-rc.1`** is tagged
 
 ```sh
 nvm use 22            # Node 22+
-npm install
+npm ci
 npm run demo          # everything incl. Field Mobile and the Edge laboratory; open http://localhost:3000/start.html; Ctrl+C stops it
 npm run demo:edge -- offline|online   # rehearse an Edge connectivity outage while the demo runs
 npm run dev           # Core API :4000 · Energy :5174 · Transition :5176 · Operations :3000 (no Driver)
 ```
 
+- **Windows, or something does not start:** [handbook §4.2](docs/handbook/04-local-setup.md#windows-powershell). Never run `npx expo start` in the repository root; the Driver is `npm run dev:driver`.
 - **No database needed for development.** The API runs on embedded **PGlite** (PostgreSQL compiled to WASM) and seeds synthetic data on start. Set `DATABASE_URL` to use PostgreSQL.
 - **Sign-in in the sandbox** uses synthetic accounts such as `operator@example.invalid`, `energy.manager@example.invalid` and `transition.viewer@example.invalid`. Full list: [handbook §4.4](docs/handbook/04-local-setup.md#44--synthetic-demonstration-accounts).
 - **More detail** (running each app separately, configuration, PostgreSQL, Replit and port conflicts): [docs/handbook/04-local-setup.md](docs/handbook/04-local-setup.md).

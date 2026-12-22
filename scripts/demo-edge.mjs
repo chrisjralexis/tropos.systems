@@ -15,9 +15,9 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { tsxCommand } from './platform.mjs';
 
 export const EDGE_PORTS = { simulator: 15020, uplink: 4010, control: 4011 };
-const TSX = path.resolve('node_modules/.bin/tsx');
 const CLI = path.resolve('services/edge-agent/src/cli.ts');
 const API = 'http://127.0.0.1:4000';
 
@@ -47,7 +47,7 @@ async function call(token, method, p, body) {
   return json;
 }
 const runCli = (args, env) => new Promise((ok, fail) => {
-  const p = spawn(TSX, [CLI, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(...tsxCommand([CLI, ...args]), { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '', err = '';
   p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
   p.on('exit', (code) => (code === 0 ? ok(JSON.parse(out.trim().split('\n').filter((l) => l.startsWith('{')).at(-1))) : fail(new Error(err.slice(-500) || `exit ${code}`))));
@@ -66,7 +66,7 @@ export async function startEdgeLab({ env, spawnManaged, log = console.log }) {
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ uplink: uplink.online ? 'online' : 'offline' }));
   });
   await new Promise((ok, fail) => { control.once('error', fail); control.listen(EDGE_PORTS.control, '127.0.0.1', ok); });
-  spawnManaged('edge-sim', TSX, [CLI, 'simulate', '--port', String(EDGE_PORTS.simulator)], env);
+  spawnManaged('edge-sim', ...tsxCommand([CLI, 'simulate', '--port', String(EDGE_PORTS.simulator)]), env);
 
   // Provision the demonstration gateway exactly as a person and a gateway would, through the public endpoints.
   const { token } = await call(null, 'POST', '/v1/auth/dev-login', { email: 'energy.manager@example.invalid' });
@@ -74,7 +74,7 @@ export async function startEdgeLab({ env, spawnManaged, log = console.log }) {
   const e = await runCli(['enrol', '--api', `http://127.0.0.1:${EDGE_PORTS.uplink}`, '--code', g.enrolmentCode, '--data', data], env);
   await call(token, 'POST', `/v1/edge/gateways/${g.gateway.id}/approve`, { fingerprint: e.fingerprint });
   await call(token, 'POST', `/v1/edge/gateways/${g.gateway.id}/mappings`, { deviceId: 'edev_harbour_inv1', profile: 'synthetic.inverter@1', host: '127.0.0.1', port: EDGE_PORTS.simulator, unitId: 1 });
-  spawnManaged('edge-agent', TSX, [CLI, 'run', '--data', data], env);
+  spawnManaged('edge-agent', ...tsxCommand([CLI, 'run', '--data', data]), env);
   log(`• Edge laboratory: gateway ${g.gateway.id} enrolled (fingerprint ${e.fingerprint}), approved, mapped to the simulator; agent running`);
   return {
     gatewayId: g.gateway.id,
@@ -94,10 +94,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/d
     const e = await runCli(['enrol', '--api', `http://127.0.0.1:${EDGE_PORTS.uplink}`, '--code', code, '--data', dir], process.env).catch((err) => { console.error(`Enrolment refused: ${err.message}`); process.exit(1); });
     console.log(`Gateway ${e.gatewayId} enrolled. Fingerprint to compare and approve in Energy → Edge & connectivity:\n\n    ${e.fingerprint}\n`);
     console.log('Running its agent here (it waits for approval and a mapping; Ctrl+C stops it and removes its local data).');
-    const p = spawn(TSX, [CLI, 'run', '--data', dir], { stdio: 'inherit' });
+    const p = spawn(...tsxCommand([CLI, 'run', '--data', dir]), { stdio: 'inherit' });
     const end = () => { p.kill('SIGTERM'); };
     process.on('SIGINT', end); process.on('SIGTERM', end);
-    p.on('exit', () => { rmSync(dir, { recursive: true, force: true }); process.exit(0); });
+    p.on('exit', () => { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); process.exit(0); });
   } else {
   if (!['online', 'offline', 'status'].includes(action)) { console.error('usage: npm run demo:edge -- online|offline|status | enrol <code>'); process.exit(2); }
   try {

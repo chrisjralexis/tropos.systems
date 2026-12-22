@@ -15,6 +15,7 @@ import path from 'node:path';
 import { demoEnv, ignoredSettings } from './demo-env.mjs';
 import { EDGE_PORTS, startEdgeLab } from './demo-edge.mjs';
 import { seedJourneys } from './demo-journeys.mjs';
+import { npmCommand, ownGroup, stopTree, whoHoldsPort } from './platform.mjs';
 
 const args = new Set(process.argv.slice(2));
 const SMOKE = args.has('--smoke');
@@ -52,7 +53,7 @@ if (busy.length) {
   console.error('\nThese ports are already in use, so the demo cannot start:');
   for (const a of busy) console.error(`  :${a.port}  (needed for ${a.name})`);
   console.error('\nStop the other process (for example an earlier `npm run demo` or `npm run dev`), then run this again.');
-  console.error('Find it with: lsof -i :<port>   (the demo does not stop processes it did not start)');
+  console.error(`Find it with: ${whoHoldsPort('<port>')}   (the demo does not stop processes it did not start)`);
   console.error('`node scripts/preflight.mjs` shows which program holds each port.\n');
   process.exit(3);
 }
@@ -61,7 +62,8 @@ if (busy.length) {
 // inherits it is a different application (Field Mobile without its offline start, development React everywhere).
 const run = (label, cmdArgs, extraEnv = {}) => {
   process.stdout.write(`• ${label}… `);
-  const r = spawnSync('npm', cmdArgs, { stdio: ['ignore', 'pipe', 'pipe'], env: demoEnv(process.env, { NODE_ENV: 'production', ...extraEnv }) });
+  const r = spawnSync(...npmCommand(cmdArgs), { stdio: ['ignore', 'pipe', 'pipe'], env: demoEnv(process.env, { NODE_ENV: 'production', ...extraEnv }) });
+  if (r.error) { console.log('failed'); console.error(`npm could not be started: ${r.error.message}`); process.exit(1); }
   if (r.status !== 0) { console.log('failed'); console.error(String(r.stdout).slice(-2000), String(r.stderr).slice(-2000)); process.exit(1); }
   console.log('done');
 };
@@ -103,8 +105,8 @@ let edgeLab = null;
 const stop = (code) => {
   if (stopping) return; stopping = true;
   void edgeLab?.cleanup();
-  for (const [, p] of kids) { try { process.kill(-p.pid, 'SIGTERM'); } catch { /* already gone */ } }
-  setTimeout(() => { for (const [, p] of kids) { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } } process.exit(code); }, 4000).unref();
+  for (const [, p] of kids) stopTree(p.pid);
+  setTimeout(() => { for (const [, p] of kids) stopTree(p.pid, 'SIGKILL'); process.exit(code); }, 4000).unref();
   Promise.all([...kids.values()].map((p) => new Promise((r) => (p.exitCode != null || p.signalCode ? r() : p.once('exit', r))))).then(() => process.exit(code));
 };
 process.on('SIGINT', () => { console.log('\nStopping the Tropos demo…'); stop(0); });
@@ -112,7 +114,7 @@ process.on('SIGTERM', () => stop(0));
 process.on('SIGHUP', () => stop(0)); // the terminal window was closed (e.g. the macOS launcher): stop our servers only
 for (const a of APPS) {
   const [cmd, a2, e2] = cmds[a.key];
-  const p = spawn(cmd, a2, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, ...e2 }, detached: true });
+  const p = spawn(...(cmd === 'npm' ? npmCommand(a2) : [process.execPath, a2]), { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, ...e2 }, ...ownGroup() });
   const tag = (d) => { if (!SMOKE || /error|fail/i.test(String(d))) process.stdout.write(String(d).split('\n').filter(Boolean).map((l) => `[${a.key}] ${l}`).join('\n') + '\n'); };
   p.stdout.on('data', tag); p.stderr.on('data', tag);
   p.on('exit', (code, sig) => { if (!stopping) { console.error(`\n${a.name} stopped unexpectedly (${sig ?? `exit ${code}`}). Shutting the demo down.`); stop(1); } });
@@ -139,7 +141,7 @@ if (status.every(([, ok]) => ok)) {
 }
 if (EDGE && status.every(([, ok]) => ok)) {
   const spawnManaged = (key, cmd, a2, e2) => {
-    const p = spawn(cmd, a2, { stdio: ['ignore', 'pipe', 'pipe'], env: e2, detached: true });
+    const p = spawn(cmd, a2, { stdio: ['ignore', 'pipe', 'pipe'], env: e2, ...ownGroup() });
     const tag = (d) => { if (!SMOKE || /error|fail/i.test(String(d))) process.stdout.write(String(d).split('\n').filter(Boolean).map((l) => `[${key}] ${l}`).join('\n') + '\n'); };
     p.stdout.on('data', tag); p.stderr.on('data', tag);
     p.on('exit', (code, sig) => { if (!stopping) console.error(`\n${key} stopped (${sig ?? `exit ${code}`}); the applications keep running.`); });

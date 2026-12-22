@@ -1,0 +1,4 @@
+# The same bytes on every computer. Git for Windows otherwise rewrites line endings, and then checksums and generated
+# files no longer match. Files whose own format needs other line endings are left exactly as they are.
+* text=auto eol=lf
+*.csv -text

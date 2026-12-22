@@ -10,8 +10,9 @@
   - Expo Go or a simulator, for the Driver on a device ([docs/70](../70-driver-native-testing.md)).
 
 ```sh
-git clone <repository> && cd <repository>
-git checkout release/1.0                        # the release candidate (draft PR #26); main is not yet updated
+git clone <repository>                          # main is the current build
+cd <repository>
+node scripts/preflight.mjs                      # looks only; says what is missing
 npm ci                                          # exact versions from package-lock.json
 # No .env is needed. `npm run demo` ignores database, cloud, mail, IdP, AI and connector settings from your shell
 # (C.9.3 isolation); for `npm run dev` the defaults also work without one.
@@ -32,7 +33,7 @@ The command:
 
 **Stop it with Ctrl+C.** It stops only the processes it started.
 
-**If a port is busy**, the demo lists it and exits without killing anything (`lsof -i :<port>` shows the owner).
+**If a port is busy**, the demo lists it and exits without killing anything and prints the command that shows which program holds it.
 
 | App | URL | Notes |
 |---|---|---|
@@ -51,6 +52,46 @@ Smoke-test the demo without leaving it running: `npm run demo:smoke`. It checks 
 
 **`npm run dev`** (`scripts/dev-all.mjs`) is the lighter alternative: Core API, Energy, Transition and Operations, without the Driver.
 
+### Windows (PowerShell)
+
+Install [Node.js 22 LTS](https://nodejs.org) and [Git](https://git-scm.com/downloads), open a **new** PowerShell window, then run one line at a time:
+
+```powershell
+git clone https://github.com/chrisjralexis/troposEVapp.git
+cd troposEVapp
+node scripts/preflight.mjs
+npm ci
+npm run demo
+```
+
+Open http://localhost:3000/start.html. Stop with Ctrl+C.
+
+- If PowerShell says that `npm.ps1` cannot be loaded because running scripts is disabled, type `npm.cmd` instead of `npm` (`npm.cmd ci`, `npm.cmd run demo`). No security setting needs to change.
+- Windows PowerShell does not accept `&&` or `NAME=value command`. Run the commands on separate lines, and set a variable with `$env:NAME='value'`.
+- The start-up is rehearsed on Windows by `.github/workflows/windows-start.yml`. The other checks of the repository (`npm run check`, the browser tests) are run on Linux only.
+
+### If Tropos does not start
+
+| What you see | Why | What to do |
+|---|---|---|
+| `Unable to resolve "../../App" from "node_modules/expo/AppEntry.js"` | Expo was started in the repository root (`npx expo start`). Until November 2026 the Driver was there; it is now in `apps/driver` | Stop it with Ctrl+C. Run `npm run demo`, or `npm run dev:driver` for the Driver alone. Close the old browser tab |
+| "Expo was started in the repository root" | The same, with a current copy | The same |
+| `npm run demo` stops at "Building Operations… failed" on Windows, with `null null` | A copy from before this was corrected (C.10.2) | Update, as below |
+| Screens or products are missing (Field, Edge) | An old copy, for example the branch `release/1.0` | Update, as below |
+| The Driver page shows an earlier version, or an error that names a file which exists | Expo's cache | `npm run web -w tropos-driver -- --clear`; for the demo `npm run demo -- --rebuild` |
+| A port is in use | Usually an earlier demo | Ctrl+C in its window. The demo prints the command that names the program; it never stops one it did not start |
+
+**Update an old copy** (your own changes are kept; Git refuses if they are in the way):
+
+```sh
+git checkout main
+git pull --ff-only
+npm ci
+node scripts/preflight.mjs
+```
+
+`node scripts/driver-web-check.mjs` starts the Driver, checks that it is built from `apps/driver`, and stops it. If something still fails, send the output of that command and of `node scripts/preflight.mjs`; neither prints a password or a key.
+
 ## 4.3 · Run one application at a time
 
 Start Core first, then the app you need, in separate terminals.
@@ -64,7 +105,7 @@ Start Core first, then the app you need, in separate terminals.
 | `npm run dev:driver` | Driver for the web (`expo start --web`) | 8081 |
 
 - The Vite dev servers proxy `/api` to `TROPOS_API_PROXY` (default `http://localhost:4000`).
-- The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver`.
+- The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver` (in PowerShell: `$env:EXPO_PUBLIC_TROPOS_API_URL='http://localhost:4000'; npm run dev:driver`).
 - Driver on a phone or simulator: `npm run start -w tropos-driver`; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
 
 ## 4.4 · Synthetic demonstration accounts
