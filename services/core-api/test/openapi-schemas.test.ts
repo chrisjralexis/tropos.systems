@@ -2,12 +2,18 @@
 // provider callbacks, refunds and reconciliation cases are checked against REAL responses from the API, so the
 // contract cannot drift silently. A small validator (type, nullable types, enum, required, properties, items, $ref,
 // allOf, oneOf) avoids a new dependency.
+//
+// C.10.5 added every operation of Tropos Edge, and for those also the reverse: an answer holds nothing that the document
+// does not describe. To cover another area, describe its answers in components/schemas, then add a test like the last one.
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { harness, U } from './helpers';
 import { simulatorHeartbeat } from '../src/modules/sites';
 import { signWebhook } from '../src/integrations/payments/sandbox';
+import { canonicalRequest, keyFingerprint, SIGNATURE_HEADERS as H } from '@tropos/edge-protocol';
+import { runEdgeMonitor } from '../src/services/edge-monitor';
 
 type S = Record<string, any>;
 const spec = parse(readFileSync(new URL('../../../docs/api/openapi.yaml', import.meta.url), 'utf8')) as S;
@@ -32,6 +38,16 @@ function check(v: unknown, s: S, at = '$'): string[] {
   }
   if (Array.isArray(v) && s.items) v.forEach((x, i) => out.push(...check(x, s.items, `${at}[${i}]`)));
   return out;
+}
+/** Every field of an answer that its schema does not describe, so that a field cannot be added without the document. */
+function undescribed(v: unknown, s: S, at = '$'): string[] {
+  if (s.$ref) return undescribed(v, resolve(s.$ref), at);
+  if (s.oneOf) return undescribed(v, s.oneOf.find((x: S) => !check(v, x, at).length) ?? {}, at);
+  if (Array.isArray(v)) return v.flatMap((x, i) => undescribed(x, s.items ?? {}, `${at}[${i}]`));
+  if (!v || typeof v !== 'object') return [];
+  const flat = (x: S): S[] => (x.$ref ? flat(resolve(x.$ref)) : x.allOf ? x.allOf.flatMap(flat) : [x]);
+  const known: S = Object.assign({}, ...flat(s).map((x) => x.properties ?? {})), other = flat(s).map((x) => x.additionalProperties).find(Boolean);
+  return Object.entries(v).flatMap(([k, x]) => (known[k] ? undescribed(x, known[k], `${at}.${k}`) : other === true ? [] : other ? undescribed(x, other, `${at}.${k}`) : [`${at}.${k}: not in the document`]));
 }
 const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const responseSchema = (path: string, method: string, status: string) => spec.paths[path][method].responses[status].content['application/json'].schema as S;
@@ -118,9 +134,78 @@ describe('OpenAPI schemas match real responses', () => {
     expect(hook.json.outcome).toBe('applied');
   });
 
+  it('Tropos Edge: every answer of every operation is as described, and nothing in it is undescribed (C.10.5)', async () => {
+    const seen = new Set<string>();
+    const as = (path: string, method: string, r: { status: number; json: any }) => {
+      const documented = responseSchema(path, method, String(r.status));
+      expect(check(r.json, documented), `${method} ${path}`).toEqual([]);
+      expect(undescribed(r.json, documented), `${method} ${path}`).toEqual([]);
+      seen.add(`${method} ${path}`);
+      return r.json;
+    };
+    const G = '/v1/edge/gateways', by = { as: U.energyMgr };
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const der = publicKey.export({ type: 'spki', format: 'der' });
+    const made = as(G, 'post', await h.req('POST', G, { ...by, body: { tenantId: 'ten_harbour', energySiteId: 'esite_harbour_cold', name: 'SYNTHETIC lab gateway', pollSeconds: 30 } }));
+    const id = made.gateway.id as string;
+    const signed = (method: 'GET' | 'POST', path: string, body?: unknown) => {
+      const ts = h.deps.now().toISOString(), nonce = randomBytes(12).toString('hex');
+      const signature = sign(null, Buffer.from(canonicalRequest(method, path, ts, nonce, body === undefined ? '' : JSON.stringify(body))), privateKey).toString('base64');
+      return h.req(method, path, { headers: { 'content-type': 'application/json', [H.gateway]: id, [H.timestamp]: ts, [H.nonce]: nonce, [H.signature]: signature }, body });
+    };
+    const ago = (minutes: number) => new Date(h.deps.now().getTime() - minutes * 60_000).toISOString();
+    const report = (more: Record<string, unknown> = {}) => ({ protocol: 1, agent: { version: '0.1.0' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [], polls: [], ...more });
+
+    // Before anything has happened: everything unknown is null, and is described as such.
+    expect(as(`${G}/{id}`, 'get', await h.req('GET', `${G}/${id}`, by)).gateway).toMatchObject({ lastSeenAt: null, lastHealth: null, agentVersion: null, healthReport: { acceptedAt: null, refusedAt: null, refusedReason: null } });
+    const code = as(`${G}/{id}/enrolment-code`, 'post', await h.req('POST', `${G}/${id}/enrolment-code`, by)).enrolmentCode;
+    as('/v1/edge/enrol', 'post', await h.req('POST', '/v1/edge/enrol', { body: { code, publicKey: der.toString('base64'), agentVersion: '0.1.0', hardware: 'SYNTHETIC lab' } }));
+    as(`${G}/{id}/approve`, 'post', await h.req('POST', `${G}/${id}/approve`, { ...by, body: { fingerprint: keyFingerprint(der) } }));
+    const map = (deviceId: string, unitId: number) => h.req('POST', `${G}/${id}/mappings`, { ...by, body: { deviceId, profile: 'synthetic.inverter@1', host: '127.0.0.1', port: 15020, unitId } });
+    as(`${G}/{id}/mappings`, 'post', await map('edev_harbour_inv1', 1));
+    as('/v1/edge/profiles', 'get', await h.req('GET', '/v1/edge/profiles', by));
+    expect(Object.keys(as('/v1/edge/config', 'get', await signed('GET', '/v1/edge/config')).profiles)).toEqual(['synthetic.inverter@1']);
+
+    // Readings: good, without a value, rejected, old, and a counter that went backwards.
+    const reading = (parameter: string, value: number | null, unit: string, minutes: number, more = {}) => ({ equipment: 'edev_harbour_inv1', parameter, value, unit, observedAt: ago(minutes), collectedAt: ago(minutes), profile: 'synthetic.inverter@1', quality: 'good', ...more });
+    const batch = { protocol: 1, agent: { version: '0.1.0' }, configRevision: 1, batch: { id: 'batch_openapi_1', sequence: 1, createdAt: ago(0) }, observations: [
+      reading('ac_active_power', 12.5, 'kW', 1), reading('ac_active_power', null, 'kW', 2, { quality: 'invalid' }), reading('ac_active_power', 1, 'W', 3), reading('ac_active_power', 3, 'kW', 7 * 60),
+      reading('ac_energy_total_kwh', 100, 'kWh', 30), reading('ac_energy_total_kwh', 104, 'kWh', 20), reading('ac_energy_total_kwh', 2, 'kWh', 10)] };
+    expect(as('/v1/edge/telemetry', 'post', await signed('POST', '/v1/edge/telemetry', batch))).toMatchObject({ accepted: 6, stale: 1, rejected: [{ index: 2 }] });
+    expect(as('/v1/edge/telemetry', 'post', await signed('POST', '/v1/edge/telemetry', batch)).replayed).toBe(true);
+    const read = as('/v1/edge/observations', 'get', await h.req('GET', '/v1/edge/observations?energySiteId=esite_harbour_cold', by));
+    expect(read.data.some((o: any) => o.value === null)).toBe(true);
+    expect(read.counters[0]).toMatchObject({ observedKwh: 4, resets: 1 });
+
+    // Health: a full report, one without an id, and a refused one.
+    const health = (more: Record<string, unknown>) => signed('POST', '/v1/edge/health', report(more));
+    expect(as('/v1/edge/health', 'post', await health({})).receipt).toBeUndefined();
+    const incidents = { reportId: randomBytes(12).toString('hex'), queueDepth: 5, oldestUnacknowledgedAt: ago(200), diskFreeBytes: 1_000_000, refusedObservations: 2,
+      dataLoss: [{ id: 'loss_openapi_1', from: ago(90), to: ago(80), observations: 7, reason: 'queue_full' }], queueDamage: { at: ago(60), recovered: 3 },
+      polls: [{ equipment: 'edev_harbour_inv1', ok: false, at: ago(1), error: 'timeout' }] };
+    const receipt = as('/v1/edge/health', 'post', await health(incidents)).receipt;
+    expect(receipt).toMatchObject({ gatewayId: id, dataLoss: [{ state: 'recorded' }], queueDamage: { state: 'recorded' } });
+    expect((await health({ reportId: randomBytes(12).toString('hex'), dataLoss: [{ ...incidents.dataLoss[0], observations: 8 }] })).status).toBe(409);
+    await runEdgeMonitor(h.deps);
+    const full = as(`${G}/{id}`, 'get', await h.req('GET', `${G}/${id}`, by));
+    expect(full.gateway).toMatchObject({ connectivity: 'online', lastHealth: { queueDepth: 5 }, healthReport: { refusedReason: 'conflicting_loss' } });
+    for (const list of ['keys', 'enrolmentCodes', 'mappings', 'dataLoss', 'queueDamage', 'signals']) expect(full[list].length, list).toBeGreaterThan(0); // an empty list would prove nothing
+    expect(full.mappings[0].communication).toMatchObject({ ok: false, error: 'timeout' });
+
+    as(`${G}/{id}/mappings/{mappingId}/remove`, 'post', await h.req('POST', `${G}/${id}/mappings/${full.mappings[0].id}/remove`, by));
+    as(`${G}/{id}/revoke`, 'post', await h.req('POST', `${G}/${id}/revoke`, { ...by, body: { reason: 'end of the synthetic trial' } }));
+    expect(as(G, 'get', await h.req('GET', G, by)).data.find((x: any) => x.id === id)).toMatchObject({ status: 'revoked', revokeReason: 'end of the synthetic trial' });
+
+    // Nobody can leave an operation of this area out of the document or out of this test.
+    const area = Object.entries(spec.paths as S).filter(([p]) => p.startsWith('/v1/edge')).flatMap(([p, item]) => Object.keys(item as S).map((m) => `${m} ${p}`));
+    expect([...seen].sort()).toEqual(area.sort());
+  });
+
   it('the validator itself rejects wrong shapes (so a passing check means something)', () => {
     expect(check({ balance: { amountMinor: '5', currency: 'XCD' }, ledger: [], simulated: true }, schema('Wallet'))).not.toEqual([]);
     expect(check({ id: 'x', status: 'paid', receiptNumber: null }, schema('PaymentStatus'))).not.toEqual([]);
     expect(check({ received: true }, schema('WebhookReceipt'))).toEqual(['$.outcome: required']);
+    expect(undescribed({ batchId: 'b', rejected: [{ index: 0, reason: 'x', hint: 1 }], extra: 1 }, schema('EdgeTelemetryAck'))).toEqual(['$.rejected[0].hint: not in the document', '$.extra: not in the document']);
+    expect(undescribed({ data: [{ ref: 'a@1', key: 'a', colour: 'x' }], note: '' }, schema('EdgeProfileList'))).toEqual(['$.data[0].colour: not in the document']);
   });
 });

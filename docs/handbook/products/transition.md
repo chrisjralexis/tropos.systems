@@ -90,6 +90,10 @@ be sent to a colleague, who sees it with their own access.
 - **What is not shown:** no ranking, no regional average, nothing per person or per unit of GDP. Tropos holds no population or economic data.
 - **When it is comparable:** `assessComparability` judges every indicator over exactly the chosen countries: same method, unit, register and
   way the period was built. Differences appear only then. Shares differ in percentage points.
+- **How long a bar is** (`bars.ts`, C.10.5): a share is drawn on 0 to 100 %. Every other indicator runs from 0 to the highest value shown,
+  and the card names that value. Zero has no bar; a missing value has no track and says why. The figure always stands beside the bar.
+- **"Verified":** the institution that published a figure recorded a verification of its inputs. Tropos has not checked it. On invented data
+  the label reads "example: verified inputs".
 - **A country looks the same everywhere:** its name, its code and one colour (`--tt-country-XX` in `styles.css`). The colours were
   checked together for colour blindness and contrast. A country without a line gets the neutral colour. No screen knows a country by name;
   only the country a deployment opens with is set (`HOME_COUNTRY`).

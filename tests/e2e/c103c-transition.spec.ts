@@ -79,6 +79,33 @@ test('choosing: two to four countries, another reference and period, all indicat
   await expect(page.getByLabel('Show differences from')).toHaveValue('JM');
 });
 
+test('bars tell the truth: a share fills its part of 0 to 100 %, other scales are named, zero has no bar, "verified" is an example (C.10.5)', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  await page.getByText(/^Indicators: /).click(); await page.getByRole('button', { name: 'Show all' }).click();
+  /** Length of each country's bar as a part of its track; null when there is no bar. */
+  const parts = (name: string) => measure(page, name).getByRole('listitem').evaluateAll((li) => li.map((x) => { const t = x.querySelector('.tt-bars__track'), b = t?.firstElementChild; return !t ? 'no track' : b ? Math.round((b.getBoundingClientRect().width / t.getBoundingClientRect().width) * 1000) / 10 : 0; }));
+  const near = (a: (number | string)[], b: (number | string)[]) => { expect(a).toHaveLength(b.length); a.forEach((x, i) => (typeof b[i] === 'number' ? expect(Math.abs((x as number) - (b[i] as number)), `${x} is not ${b[i]}`).toBeLessThan(0.6) : expect(x).toBe(b[i]))); };
+  for (const [size, chosen] of [[1280, 4], [820, 4], [390, 4], [390, 3], [1280, 2]] as const) {
+    await page.setViewportSize({ width: size, height: 900 });
+    if (chosen === 3) await countries(page).getByRole('button', { name: 'Saint Lucia' }).click();
+    if (chosen === 2) await countries(page).getByRole('button', { name: 'Jamaica' }).click();
+    const of = <T,>(x: T[]) => (chosen === 4 ? x : x.slice(0, chosen)); // the order is fixed: Grenada, Barbados, Jamaica, Saint Lucia
+    await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveCount(chosen);
+    near(await parts('Renewable share of generation'), of([8.4, 20.8, 18.1, 5.5]));
+    near(await parts('Renewable share of installed capacity'), of([21.6, 33.1, 26.8, 19.3]));
+    await expect(measure(page, 'Renewable share of generation')).toContainText('Bars run from 0 to 100 %.');
+    await expect(measure(page, 'Electricity supplied')).toContainText(chosen === 2 ? 'Bars run from 0 to 963,000 MWh, the highest value shown.' : 'Bars run from 0 to 3,797,000 MWh, the highest value shown.');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    if (chosen !== 4) continue;
+    near(await parts('Battery storage'), [12.5, 75, 100, 0]); // Saint Lucia declared none: 0.0 MW and no bar
+    near((await parts('Electric vehicles registered')).slice(2), [50.5, 'no track']); // Saint Lucia published nothing: a reason, no track
+    const capacity = measure(page, 'Renewable share of installed capacity').getByRole('listitem').nth(1);
+    await expect(capacity).toContainText('example: verified inputs');
+    await expect(page.getByText('Tropos has not checked that verification')).toBeVisible();
+  }
+  await noViolations(page);
+});
+
 test('a year that one of two countries did not publish: nothing is compared, no difference and no bar is drawn', async ({ page }) => {
   await as(page, FOUR, '#/regional?c=BB,JM&p=2023');
   await expect(page.getByLabel('Period')).toContainText('2023 (year) · 1 of 2 countries');
@@ -94,7 +121,8 @@ test('the table view has the same figures with input quality and method; complet
   await as(page, FOUR, '#/regional?c=GD,BB');
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Table' }).click();
   const row = page.getByRole('region', { name: /^Indicators by country, 2025/ }).getByRole('row').filter({ hasText: 'Renewable installed capacity' });
-  await expect(row).toContainText('117.0'); await expect(row).toContainText('VERIFIED'); await expect(row).toContainText('re_capacity_share@1.0');
+  await expect(row).toContainText('117.0'); await expect(row).toContainText('example: verified inputs'); // invented data, so not a plain "verified"
+  await expect(row).toContainText('re_capacity_share@1.0');
   await noViolations(page);
   await page.getByRole('link', { name: 'Open Barbados' }).click();
   await expect(page).toHaveURL(/#\/dashboard\/BB\?period=2025/);
@@ -127,6 +155,18 @@ test('a failed answer for a new choice says so and never leaves the earlier figu
   await page.unroute('**/regional?period=2024**');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: /^2024:/ })).toBeVisible();
+});
+
+test('the earlier figures go at the same moment as the earlier choice, not a moment later (C.10.5)', async ({ page }) => {
+  await as(page, FOUR, '#/regional');
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveCount(4);
+  // Read in the page itself, before the browser can draw again: from outside, the moment is too short to be seen every time.
+  const shown = await countries(page).getByRole('button', { name: 'Saint Lucia' }).evaluate(async (b) => {
+    (b as HTMLButtonElement).click(); for (let i = 0; i < 20; i++) await Promise.resolve();
+    return { figures: document.querySelectorAll('.tt-compare li').length, says: document.querySelector('[role=status]')?.textContent ?? '' };
+  });
+  expect(shown).toEqual({ figures: 0, says: expect.stringMatching(/^Loading .* for Grenada, Barbados and Jamaica/) });
+  await expect(measure(page, 'Renewable share of generation').getByRole('listitem')).toHaveCount(3);
 });
 
 for (const width of [320, 390, 768]) test(`nothing is cut off and the page does not scroll sideways at ${width}px`, async ({ page }) => {

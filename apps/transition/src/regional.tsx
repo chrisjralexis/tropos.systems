@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { measureDifference, measureText, type IndicatorComparability, type MeasureDef, type MeasureValue } from '@tropos/shared';
 import { Badge, Button, Card, ChipSet, DataTable, EmptyState, Field, fmtDate, Notice, Segmented, Select } from '@tropos/ui-web';
+import { barScale, barWidth } from './bars';
 import { Country, countryColor } from './identity';
 import { COMPARE_MAX, COMPARE_MIN, comparisonHash, comparisonPeriods, completeChoice, countryOrder, DEFAULT_MEASURES, plainReason, readComparison, type ComparisonChoice } from './state';
 import { ASSESSMENT_LABEL, Basis, Pending, Status, useLoad, type Client } from './ui';
@@ -71,6 +72,7 @@ function Comparison({ client, all, choice, change }: { client: Client; all: Regi
             <ul className="tt-notes">
               <li>{d.data.note}</li><li>{d.data.compatibility.boundaryNote}</li>
               <li>National climate targets are not placed side by side: each has its own baseline, scope and target year, and countries share generation, capacity and vehicle data here, not targets or projects. Progress is on each country’s own dashboard.</li>
+              <li>“Verified inputs” means that the institution which published a figure recorded an independent verification of its inputs. Tropos has not checked that verification, and it does not make a figure an official statistic. For invented data it is only an example.</li>
               <li>No figure is given per person or per unit of GDP: Tropos holds no population or economic data for these countries.</li>
             </ul>
             <Basis b={d.data.dataBasis} />
@@ -109,12 +111,18 @@ function Summary({ d, rows, measures }: { d: RegionalRes; rows: Row[]; measures:
   );
 }
 
+/** What "verified" can mean here: the institution that published the figure recorded a verification of its inputs. For
+ *  invented data it is an example of one, and is not green. */
+const Verified = ({ synthetic }: { synthetic: boolean }) => (synthetic
+  ? <Badge tone="warn" title="Invented data: an example of a verification, not a real one">example: verified inputs</Badge>
+  : <Badge tone="ok" title="The publishing institution recorded an independent verification of the inputs. Tropos has not checked it.">inputs verified</Badge>);
+
 function MeasureCard({ m, rows, period, reference, a }: { m: MeasureDef; rows: Row[]; period: string; reference: string; a?: IndicatorComparability }) {
-  const max = Math.max(...rows.map((r) => val(r, m.key) ?? 0));
+  const scale = barScale(m, rows.map((r) => val(r, m.key)));
   const ref = rows.find((r) => r.jurisdiction === reference);
   const base = ref ? val(ref, m.key) : null;
   const differ = comparable(a) && base != null;
-  // A bar means something only beside another bar.
+  // A bar and a difference mean something only beside another value.
   const several = rows.filter((r) => val(r, m.key) != null).length > 1;
   return (
     <Card title={m.name} subtitle={m.definition} actions={<Badge tone={TONE[a?.assessment ?? 'insufficient_information']} title={[...(a?.reasons ?? []), ...(a?.caveats ?? [])].map((t) => inWords(t, rows)).join(' ')}>{ASSESSMENT_LABEL[a?.assessment ?? 'insufficient_information']}</Badge>}>
@@ -127,13 +135,13 @@ function MeasureCard({ m, rows, period, reference, a }: { m: MeasureDef; rows: R
               {v == null ? <span className="tt-bars__none"><b>—</b> {why(m, r, period)}</span> : (
                 <>
                   <span className="tt-bars__value"><b>{measureText(m, v)}</b> {m.unit}</span>
-                  {several ? <span className="tt-bars__track" aria-hidden><span style={{ width: `${max > 0 ? (v / max) * 100 : 0}%`, background: countryColor(r.jurisdiction) }} /></span> : null}
-                  <span className="tt-bars__diff">{!differ || !several ? '' : r === ref ? 'reference' : diff?.text}{x?.verified ? <Badge tone="ok">verified</Badge> : null}</span>
+                  {scale ? <span className="tt-bars__track" aria-hidden>{v > 0 ? <span style={{ width: `${barWidth(v, scale)}%`, background: countryColor(r.jurisdiction) }} /> : null}</span> : null}
+                  <span className="tt-bars__diff">{!differ || !several ? '' : r === ref ? 'reference' : diff?.text}{x?.verified ? <Verified synthetic={!!r.synthetic} /> : null}</span>
                 </>)}
             </li>);
         })}
       </ul>
-      {m.kind === 'amount' && several ? <p className="tt-foot">An amount follows the size of the country’s electricity system or fleet. It does not say who performs better.</p> : null}
+      {several ? <p className="tt-foot">{[scale?.text ?? 'Every value is 0.', m.kind === 'amount' ? 'An amount follows the size of the country’s electricity system or fleet. It does not say who performs better.' : null].filter(Boolean).join(' ')}</p> : null}
       {a?.assessment === 'incomparable' ? <p className="tt-foot">{a.reasons.join(' ')} Differences are not shown.</p> : a?.caveats.some((c) => /provenance/.test(c)) ? <p className="tt-foot">{inWords(PROVENANCE, rows)}</p> : null}
     </Card>
   );
@@ -145,7 +153,7 @@ function MeasureTable({ measures, rows, period, reference, comparability }: { me
     { id: 'm', header: 'Indicator', cell: (m) => <><b>{m.name}</b><div className="sub">{m.unit}</div></> },
     ...rows.map((r) => ({ id: r.jurisdiction, header: r.name, cell: (m: MeasureDef) => {
       const v = val(r, m.key), x = r.measures?.[m.key]; const diff = r !== ref && ref && comparable(comparability[m.key]) ? measureDifference(m, v, val(ref, m.key)) : null;
-      return v == null ? <><b>—</b><div className="sub">{why(m, r, period)}</div></> : <><b className="tt-num">{measureText(m, v)}</b>{diff ? <div className="sub">{diff.text}</div> : null}<div className="tt-tags"><Status s={x!.inputStatus} /></div></>;
+      return v == null ? <><b>—</b><div className="sub">{why(m, r, period)}</div></> : <><b className="tt-num">{measureText(m, v)}</b>{diff ? <div className="sub">{diff.text}</div> : null}<div className="tt-tags">{x!.inputStatus === 'verified' ? <Verified synthetic={!!r.synthetic} /> : <Status s={x!.inputStatus} />}</div></>;
     } })),
     { id: 'c', header: 'Comparable', cell: (m) => { const a = comparability[m.key]; return <>{ASSESSMENT_LABEL[a?.assessment ?? 'insufficient_information']}{a && [...a.reasons, ...a.caveats].length ? <div className="sub">{[...a.reasons, ...a.caveats].map((t) => inWords(t, rows)).join(' ')}</div> : null}</>; } },
     { id: 'd', header: 'Method', cell: (m) => { const x = rows.map((r) => r.measures?.[m.key]?.method).find(Boolean); return x ? <span className="mono">{x}</span> : '—'; } },
