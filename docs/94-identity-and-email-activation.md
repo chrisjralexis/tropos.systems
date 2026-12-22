@@ -34,7 +34,7 @@ directly in the hosting provider's secret store (Dokploy environment secrets or 
 3. Create the **Driver** client, public, with PKCE and the app's redirect scheme. Prefer verified app links or universal links over a custom scheme before a public release (C.9.0 finding).
 4. Require MFA for every user, or at least for the groups that receive privileged roles. Confirm that the `amr` claim appears in ID tokens.
 5. Turn on e-mail verification. Confirm that `email_verified` appears in tokens.
-6. Set `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE` and `OIDC_CLIENT_ID` in the environment, then run `scripts/verify-env.mjs`. It checks discovery, the signing keys and the remaining staging checks.
+6. Set `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE` and `OIDC_CLIENT_ID` in the environment, then run `cli.mjs verify` ([docs/67](67-deployment-runbook.md)). It checks discovery, the signing keys and the remaining staging checks.
 
 ## 4. First administrator onboarding
 

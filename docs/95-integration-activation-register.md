@@ -62,10 +62,10 @@ No state in this register enables it.
 
 | Provider | Level today | Owner prerequisite | Switch | Verification test (A3) | Kill switch |
 |---|---|---|---|---|---|
-| OIDC identity provider | Synthetic contract tested (mock IdP in CI) | OA-13; see [94](94-identity-and-email-activation.md) | `AUTH_MODE=oidc` plus `OIDC_*` | `scripts/verify-env.mjs` (discovery, keys), then the first-administrator bootstrap | Disable the client at the IdP |
+| OIDC identity provider | Synthetic contract tested (mock IdP in CI) | OA-13; see [94](94-identity-and-email-activation.md) | `AUTH_MODE=oidc` plus `OIDC_*` | `cli.mjs verify` ([docs/67](67-deployment-runbook.md)) (discovery, keys), then the first-administrator bootstrap | Disable the client at the IdP |
 | Transactional e-mail (SMTP) | Synthetic contract tested | OA-19: provider, sending domain, SPF, DKIM and DMARC | `MAIL_PROVIDER=smtp` plus `SMTP_*` | One approved test invitation to a REAP mailbox | `MAIL_PROVIDER=off` (outbox keeps queuing) |
-| Object storage (S3) | Required in staging and production | OA-12: private bucket with versioning | `OBJECT_STORAGE=s3` plus bucket and credentials | `verify-env.mjs`: write, read back, delete | — (required) |
-| Malware scanning (ClamAV) | Rehearsed locally (C.9.1) | None (open-source daemon on the VM) | `UPLOAD_SCANNER=clamav` (pinned) | `verify-env.mjs` EICAR check; `rehearsal-checks.mjs` | — (required) |
+| Object storage (S3) | Required in staging and production | OA-12: private bucket with versioning | `OBJECT_STORAGE=s3` plus bucket and credentials | `cli.mjs verify`: write, read back, delete | — (required) |
+| Malware scanning (ClamAV) | Rehearsed locally (C.9.1) | None (open-source daemon on the VM) | `UPLOAD_SCANNER=clamav` (pinned) | `cli.mjs verify` EICAR check; `rehearsal-checks.mjs` | — (required) |
 | Anthropic (AI) | Synthetic contract tested (mock HTTP) | OA-16, OA-17, OA-31: budget, governance lead, data classes | `AI_PROVIDER=anthropic` + `AI_EXTERNAL_APPROVED=yes` + key | A small, budget-capped run on synthetic data in staging | `ai_controls.emergency_off` (console) or `AI_PROVIDER=off` |
 
 ### Public data (no customer data leaves Tropos)

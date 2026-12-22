@@ -160,7 +160,16 @@ In demo and development, sign in by choosing an account; there are no passwords.
 
 ## 4.5 · Configuration
 
-Every setting is in `.env.example`, with comments. The full generated list with types and defaults is in [docs/57 §4](../57-reference.md).
+You need no settings for development. If you want to change one:
+
+| How | Command |
+|---|---|
+| One value, once | bash: `LOG_LEVEL=debug npm run dev:api` · PowerShell: `$env:LOG_LEVEL='debug'; npm run dev:api` |
+| Many values | Copy `.env.example` to `.env`, change it, then `npx tsx --env-file=.env services/core-api/src/server.ts` |
+
+**Nothing reads a file called `.env` by itself.** `npm run demo` also ignores database, cloud, mail, identity, AI and connector
+settings of your shell on purpose. `.env.example` names every setting with a comment; the generated list with types and limits is
+in [docs/57 §4](../57-reference.md). A name without a value (`NAME=`) counts as not set.
 
 | Setting | Development default | Notes |
 |---|---|---|

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, profileOf } from '../src/config';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { parseEnv } from 'node:util';
+import { loadConfig, profileOf, SETTINGS } from '../src/config';
+
+const readAll = (p: string): string => (statSync(p).isDirectory() ? readdirSync(p).filter((n) => n !== 'node_modules' && !n.startsWith('.')).map((n) => readAll(path.join(p, n))).join('\n') : readFileSync(p, 'utf8'));
 
 const strong = 'x'.repeat(40);
 const oidc = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks' };
@@ -74,5 +79,38 @@ describe('C.9.1 (DEP-04): genuine staging cannot run with security controls swit
     const rehearsal = { ...staging, TROPOS_REHEARSAL: 'local', DATABASE_URL: 'postgres://u@db:5432/tropos', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report' };
     expect(loadConfig(rehearsal as never).OBJECT_STORAGE).toBe('local');
     expect(() => loadConfig({ ...rehearsal, UPLOAD_SCANNER: 'none' } as never)).toThrow(/UPLOAD_SCANNER=clamav/);
+  });
+});
+
+describe('.env.example (C.10.4)', () => {
+  const file = path.resolve(__dirname, '../../../.env.example');
+  const text = readFileSync(file, 'utf8');
+  const names = new Set([...text.matchAll(/^(?:# )?([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]!));
+
+  it('used as it stands, it starts the development profile with the built-in development values', () => {
+    const c = loadConfig(parseEnv(text) as never), plain = loadConfig({} as never);
+    expect(profileOf(c)).toBe('demo');
+    expect(c.CAPS).toEqual(plain.CAPS);
+    for (const k of ['SESSION_SECRET', 'DEV_AUTH_SECRET', 'PAYMENT_WEBHOOK_SECRET', 'AI_PROVIDER', 'MAIL_PROVIDER', 'ENERGY_CONNECTORS', 'UPLOAD_SCANNER'] as const) expect(c[k], k).toBe(plain[k]);
+  });
+  it('names every setting of Tropos Core, and nothing that no part of Tropos reads', () => {
+    expect(SETTINGS.filter((k) => !names.has(k)), 'add the setting to .env.example').toEqual([]);
+    const root = path.resolve(__dirname, '../../..');
+    const elsewhere = ['tools', 'scripts', 'deploy', 'apps/energy/server.mjs', 'apps/energy/vite.config.ts', 'apps/driver/src', 'services/core-api/src'].map((p) => readAll(path.join(root, p))).join('\n');
+    expect([...names].filter((n) => !SETTINGS.includes(n) && !n.startsWith('CAP_') && !elsewhere.includes(n)), 'unknown setting').toEqual([]);
+  });
+  it('holds no secret', () => {
+    for (const m of text.matchAll(/^(?:# )?([A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|KEY)[A-Z0-9_]*)=([^\n#]*)/gm)) if (!/^ACCESS_TOKEN_TTL|^REFRESH_TOKEN_TTL/.test(m[1]!)) expect(m[2]!.trim(), m[1]).toBe('');
+  });
+});
+
+describe('a setting without a value counts as not set (C.10.4)', () => {
+  it('blank secrets are judged like the built-in development ones: refused outside development', () => {
+    const staging = { TROPOS_ENV: 'staging', ...oidc, DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'b', SESSION_SECRET: '' };
+    expect(() => loadConfig(staging as never)).toThrow(/SESSION_SECRET/);
+    expect(() => loadConfig({ ...staging, DATABASE_URL: '' } as never)).toThrow(/DATABASE_URL/);
+  });
+  it('a blank environment name is refused, not taken as development', () => {
+    expect(() => loadConfig({ TROPOS_ENV: '' } as never)).toThrow();
   });
 });

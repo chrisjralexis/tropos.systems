@@ -44,6 +44,14 @@ test('a document that its index page does not name fails; other folders are free
   assert.match(r.stderr, /docs\/qa\/README\.md does not list report\.md/);
 });
 
+test('a current document may not name a script that does not exist; a record of a past phase may', () => {
+  const r = run(tree({ 'docs/handbook/a.md': '# A\nRun `node scripts/gone.mjs --x` and `deploy/also-gone.yml`.\n', 'docs/phase5-report.md': '`scripts/old.mjs`\n', 'docs/README.md': '[p](phase5-report.md)\n' }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /docs\/handbook\/a\.md names scripts\/gone\.mjs/);
+  assert.match(r.stderr, /names deploy\/also-gone\.yml/);
+  assert.doesNotMatch(r.stderr, /old\.mjs/);
+});
+
 test('Replit platform skills are excluded, while repository documentation is still checked', () => {
   const ignored = {
     '.local/skills/example/README.md': '[Platform-only reference](not-installed.md)\nRun `npm run platform-example`.',

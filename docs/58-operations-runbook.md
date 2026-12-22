@@ -89,7 +89,7 @@ Alerts go to `ALERT_WEBHOOK_URL`, de-duplicated for 15 minutes.
   2. `/readyz` returns 503, so the load balancer stops sending traffic.
   3. In-flight requests finish within `SHUTDOWN_GRACE_MS`, and the process exits.
 - Migrations:
-  - Run once per release with `MIGRATE_ON_START=on` on one instance, or as a release job, under an advisory lock.
+  - Run once per release as the migration job, with the **owner** login (`MIGRATION_DATABASE_URL`), before the API starts. The API and the worker use a login that cannot change the schema, so `MIGRATE_ON_START` is for development only.
   - Take a backup first and record its id with the release (docs/42).
 
 ## 7 · Phase 6.4 additions

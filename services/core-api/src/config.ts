@@ -192,7 +192,13 @@ export const profileOf = (c: Pick<Config, 'TROPOS_ENV'>): Profile => (c.TROPOS_E
 
 const weak = (s: string) => s.length < 32 || s.startsWith('dev-only');
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+/** Every setting Tropos Core reads through this schema (used to keep .env.example and docs/57 complete). */
+export const SETTINGS = Object.keys(Env.shape);
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  // `NAME=` without a value means "not set": the default applies, and the checks below judge the default. .env.example is
+  // written that way. TROPOS_ENV is the exception: a blank one is refused, because its default is the open demo profile.
+  const env = Object.fromEntries(Object.entries(source).filter(([k, v]) => v !== '' || k === 'TROPOS_ENV')) as NodeJS.ProcessEnv;
   const raw = Env.parse(env);
   const r = resolveCapabilities(env, raw);
   const c: Config = { ...raw, SIMULATION: r.simulation, DEPLOYMENT_PROFILE: r.profile, CAPS: r.caps, ENTITLEMENT_MODE: raw.ENTITLEMENT_MODE ?? (profileOf(raw) === 'demo' ? 'report' : 'enforce'), // C.9.1: staging enforces too

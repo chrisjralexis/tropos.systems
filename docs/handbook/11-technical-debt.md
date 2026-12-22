@@ -2,7 +2,7 @@
 
 What makes the code harder to change than it should be, with evidence and a suggested way out. Missing **features** and open
 **decisions** are not here: they are in the [register](../qa/remaining-developer-work.md) and the
-[owner action register](../qa/owner-action-register.md).
+[owner action register](../qa/owner-action-register.md). In which order to work: [15 · What to work on next](15-developer-pathway.md).
 
 **Size** is a judgement, not a measurement: S = up to about a day, M = several days, L = weeks.
 

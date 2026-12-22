@@ -3,6 +3,7 @@
 //  - every #anchor (same file, or another Markdown file) names a heading that exists (GitHub's slug rules);
 //  - every `npm run` command in the handbook and READMEs names a real script;
 //  - docs/README.md and docs/qa/README.md list every document beside them;
+//  - every script, tool or deployment file that a current document names exists;
 //  - every Mermaid block passes a STRUCTURAL check (known diagram type, balanced brackets and quotes, subgraph/end
 //    pairs). This is not a render: no Mermaid renderer is installed. GitHub renders the diagrams.
 // External links (http, mailto) are not checked.
@@ -78,6 +79,14 @@ for (const dir of ['docs', 'docs/qa']) {
     if (!n.endsWith('.md') || n === 'README.md') continue;
     if (!text.includes(`](${n})`) && !text.includes(`](${n}#`)) broken.push(`${dir}/README.md does not list ${n}: add it under Current, Plans or Historical`);
   }
+}
+// C.10.4: scripts, tools and deployment files that a CURRENT document names must exist. Records of past phases may name files
+// that have gone since.
+for (const f of files) {
+  const rel = relative(root, f).replace(/\\/g, '/');
+  if (/^docs\/(phase|qa\/|0[1-9]-|1[0-8]-|2[5-9]-|30-|4[01]-|5[14]-|6[2356]-|79-|92-)|^CHANGELOG|^release\/notes|^apps\/operations\/docs/.test(rel)) continue;
+  for (const m of readFileSync(f, 'utf8').matchAll(/`(?:node |npx tsx |bash )?((?:scripts|tools|deploy|release|database\/migrations)\/[\w./-]+\.(?:mjs|cjs|ts|mts|sh|sql|yml|json|example|env))(?=[`\s:])/g))
+    if (!existsSync(join(root, m[1])) && !/NNNN/.test(m[1])) broken.push(`${rel} names ${m[1]}, which does not exist`);
 }
 // Mermaid: structural check of every ```mermaid block.
 const MERMAID_TYPES = /^(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|C4Context|C4Container|quadrantChart|sankey-beta|block-beta|architecture-beta)\b/;

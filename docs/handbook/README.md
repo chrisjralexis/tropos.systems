@@ -16,7 +16,10 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 | New to the project (day 1) | [12 · Onboarding: first day and first week](12-onboarding.md) → [1 · Overview](01-overview.md) → [4 · Local setup](04-local-setup.md) |
 | Changing code | [5 · Development workflow, conventions and testing](05-development.md), then the product guide |
 | Touching security, money or data access | [6 · Security model](06-security.md) and [7 · Database](07-database.md) before you start |
+| Looking for work | [15 · What to work on next](15-developer-pathway.md) |
+| Writing an integration | [8 · External integrations §8.3](08-integrations.md#83--building-and-testing-an-integration) |
 | Preparing a deployment | [9 · Deployment and operations](09-deployment.md) |
+| The owner of the platform | [16 · Technical ownership](16-technical-ownership.md) |
 | Looking for a screen's code or an endpoint | [Products](#products), [client → API map](reference/client-api-map.md), [API reference](reference/api.md) |
 
 ## Contents
@@ -35,6 +38,8 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 12. [Onboarding: first-day checklist and first-week plan](12-onboarding.md)
 13. [Commercial launch prerequisites](13-launch-prerequisites.md)
 14. [Design language](14-design-language.md)
+15. [What to work on next: a prioritised way through the open work](15-developer-pathway.md)
+16. [Technical ownership: accounts, access, people who come and go](16-technical-ownership.md)
 
 ### Products
 

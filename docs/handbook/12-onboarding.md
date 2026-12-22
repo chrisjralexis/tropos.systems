@@ -71,7 +71,7 @@ The three most common causes: a busy port, an old copy, Expo started in the wron
 
 ## 12.3 · Your first change
 
-Choose something small from [11 · Technical debt](11-technical-debt.md) or the [register](../qa/remaining-developer-work.md), or correct a text that confused you today. Then:
+Choose something from [Priority 1 of the pathway](15-developer-pathway.md#priority-1--can-start-today-small-useful), or correct a text that confused you today. Then:
 
 1. `git switch -c fix/<topic> origin/main`
 2. Write the test that fails without your change.
