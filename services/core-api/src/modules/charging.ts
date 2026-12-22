@@ -188,6 +188,8 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const where: string[] = [];
     const args: unknown[] = [];
     if (scope === 'mine') { args.push(p.userId); where.push(`s.user_id = $${args.length}`); }
+    // The organisation's sessions: as operator, payer or site owner. Row security also lets people see their own private ones (B47).
+    else where.push('(tropos_visible(s.tenant_id) OR tropos_visible(s.driver_tenant_id) OR tropos_visible(st.host_tenant_id))');
     if (state === 'active') { args.push(ACTIVE_STATES); where.push(`s.state = ANY($${args.length})`); }
     if (state === 'completed' || state === 'failed') { args.push(state); where.push(`s.state = $${args.length}`); }
     if (siteId) { args.push(siteId); where.push(`s.site_id = $${args.length}`); }

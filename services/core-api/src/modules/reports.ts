@@ -1,10 +1,11 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { avoidedTransportKg, CURRENCY_MINOR_DIGITS, fromMinor, MIN_AGGREGATE_GROUP, money, type CurrencyCode, type Money, csvCell } from '@tropos/shared';
+import { avoidedTransportKg, CURRENCY_MINOR_DIGITS, fromMinor, lastLocalDays, MIN_AGGREGATE_GROUP, money, type CurrencyCode, type Money, csvCell } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, num, queryParams, requireAuth, localStart, localMonthStart } from './common';
+import { audit, num, queryParams, requireAuth, localEndOfToday, localStart, localMonthStart, REPORT_ZONE } from './common';
 import { ctxFor, hasPerm } from '../auth/principal';
 import { ApiError } from '../http/errors';
+import { ACTIVE_STATES } from '../services/charging';
 import { dataBasis, reportBasis, sourceOf, suppressGroups, territoryFactor, territoryScope } from '../services/aggregate';
 
 type Row = Record<string, unknown>;
@@ -130,6 +131,43 @@ export function registerReports(app: Hono<Env>, deps: Deps) {
         utilisation: num(x.connectors) ? Math.round((num(x.hours) / (num(x.connectors) * hours)) * 1000) / 1000 : null })),
       refunds: refunds && refunds.map((x) => ({ count: num(x.n), amount: money(num(x.minor), x.cur as CurrencyCode) })),
       methodology: 'Revenue from priced, completed sessions (tropos.pricing.v1); utilisation = charging hours / (connectors × period hours); refunds = decided in the period and processed, VAT-inclusive, per currency.',
+    });
+  });
+}
+
+/**
+ * Completed charging per local day, over the whole period, added up by the database (B47). The console used to read the
+ * latest 500 sessions and add those up, so a busy network's older days were too low.
+ *  - `side=network`: sessions at the organisation's operated or hosted sites, as in /v1/reports/operator;
+ *    `side=payer`: sessions the organisation pays for (a fleet). Never the caller's own private sessions.
+ *  - Days are the organisation's local days; a day without sessions is listed with 0.
+ *  - Amounts per currency, never added across currencies. A session without a price is counted in `unpriced`.
+ */
+export function registerDailySessions(app: Hono<Env>, deps: Deps) {
+  const Daily = z.object({ days: z.coerce.number().int().min(1).max(92).default(14), side: z.enum(['network', 'payer']).default('network') });
+  app.get('/v1/reports/sessions-daily', async (c) => {
+    const p = requireAuth(c);
+    if (!hasPerm(p, 'sessions.read')) throw new ApiError('forbidden', 'sessions.read required');
+    const { days, side } = queryParams(c, Daily);
+    const zones = [...new Set(p.memberships.map((m) => m.timezone ?? REPORT_ZONE))];
+    const timeZone = zones.length === 1 ? zones[0]! : REPORT_ZONE; // several organisations at once: the reporting zone
+    const keys = lastLocalDays(days, deps.now(), timeZone);
+    const from = localStart(keys[0]!, timeZone).toISOString(), to = localEndOfToday(deps.now(), timeZone).toISOString();
+    const own = side === 'payer' ? 'tropos_visible(cs.driver_tenant_id)' : '(tropos_visible(cs.tenant_id) OR tropos_visible(s.host_tenant_id))';
+    const r = await deps.db.tx(ctxFor(p, 'sessions.read'), async (q) => ({
+      rows: (await q.query<Row>(`SELECT to_char(cs.ended_at AT TIME ZONE $3, 'YYYY-MM-DD') AS day, CASE WHEN cs.gross_minor IS NULL THEN NULL ELSE cs.currency END AS cur, count(*) n,
+          sum(cs.meter_stop_wh - cs.meter_start_wh) wh, sum(cs.gross_minor) gross
+        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND ${own} GROUP BY 1,2 ORDER BY 1,2`, [from, to, timeZone])).rows,
+      now: (await q.query<Row>(`SELECT count(*) FILTER (WHERE cs.state = ANY($1)) active, count(DISTINCT cs.site_id) FILTER (WHERE cs.state = ANY($1)) sites, count(*) FILTER (WHERE cs.state='interrupted') interrupted
+        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE (cs.state = ANY($1) OR cs.state='interrupted') AND ${own}`, [ACTIVE_STATES])).rows[0]!,
+    }));
+    return c.json({
+      period: { from: keys[0]!, to: keys.at(-1)!, timeZone }, side,
+      days: keys.map((day) => { const x = r.rows.filter((y) => y.day === day); return {
+        day, sessions: x.reduce((a, y) => a + num(y.n), 0), energyKwh: Math.round(x.reduce((a, y) => a + num(y.wh), 0) / 100) / 10,
+        amounts: x.filter((y) => y.cur).map((y) => ({ sessions: num(y.n), gross: money(num(y.gross), y.cur as CurrencyCode) })), unpriced: x.filter((y) => !y.cur).reduce((a, y) => a + num(y.n), 0) }; }),
+      now: { active: num(r.now.active), activeSites: num(r.now.sites), interrupted: num(r.now.interrupted) },
+      methodology: 'Completed sessions by the local day they ended; gross including VAT, per currency; energy from the meter readings of each session.',
     });
   });
 }

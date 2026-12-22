@@ -8,7 +8,7 @@ import { Card, ChartFrame, DataTable, Notice, ProvenanceTag, fmtNumber } from '@
 import type { V } from '../types';
 import { Attention, type Alert } from './Attention';
 import { Kpis, SOURCE, type Kpi } from './Kpis';
-import { DayBars, daysTotal, dayLabel, dayName, type DaySeries } from './DayBars';
+import { DayBars, daysTotal, dayLabel, dayName, leftOut, type DaySeries } from './DayBars';
 import type { Bucket } from '../model/fleet';
 
 const TONE: Record<Bucket, string> = { 'ACTION REQUIRED': 'danger', READY: 'ok', CHARGING: 'info', WAITING: 'neutral', 'NO CURRENT DATA': 'neutral' };
@@ -42,7 +42,7 @@ export function FleetOverview({ v }: { v: V }) {
 
       {cost?.keys.length ? (
         <ChartFrame title="Charging cost per day" unit={`${cost.currency}, incl. VAT`} period={period} source={cost.sample ? 'simulated' : 'calculated'}
-          missing={[cost.otherCurrency ? `${cost.otherCurrency} session(s) billed in another currency are not included` : '', cost.partial ?? '', cost.sample ? 'Design sample, not your data' : ''].filter(Boolean).join(' · ') || undefined}
+          missing={leftOut(cost)}
           table={<DataTable caption={`Charging cost per day, ${cost.currency}`} rows={cost.keys.map((k, i) => ({ k, value: cost.values[i]! }))} rowKey={(r) => r.k}
             columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Cost (${cost.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
           {total ? <DayBars s={cost} what="Charging cost" /> : <Notice tone="info" title="No charging cost in this period.">No completed, priced sessions in {cost.currency} ended in the last {cost.keys.length} days. This is zero recorded cost, not missing data.</Notice>}

@@ -378,6 +378,8 @@ paths:
     get: { summary: 'Cross-tenant AGGREGATES only (reports.aggregate); small-cell suppression; no personal identifiers', responses: { '200': { description: ok } } }
   /v1/reports/operator:
     get: { summary: 'Revenue/utilisation for the caller''s operated or hosted sites (reports.tenant); refunds decided in the period and processed, per currency (null without payments.refund)', responses: { '200': { description: ok } } }
+  /v1/reports/sessions-daily:
+    get: { summary: 'Completed charging per local day of the organisation, added up over the whole period (sessions.read): sessions, energy, gross per currency (never added across currencies) and sessions without a price; every day is listed; now = active and interrupted sessions of any age. side=network: operated or hosted sites; side=payer: what the organisation pays for. A person''s own private sessions are never included', parameters: [{ name: days, in: query, schema: { type: integer, minimum: 1, maximum: 92, default: 14 } }, { name: side, in: query, schema: { type: string, enum: [network, payer], default: network } }], responses: { '200': { description: ok }, '400': { description: invalid period or side }, '403': { description: sessions.read required } } }
   /v1/audit-events:
     get: { summary: 'Tenant-scoped append-only audit log (audit.read)', parameters: [{ name: category, in: query, schema: { type: string } }], responses: { '200': { description: ok } } }
   /v1/tenants:

@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { bucketOf, fleetAttention, fleetSummary, statusBoard, type FleetVehicle } from '../src/model/fleet';
 import { hostView, type HostSite } from '../src/model/host';
 import { noticeRetention, noticeStates } from '../src/model/notice';
-import { cappedNote, SESSION_LIMIT, type OperatorSession } from '../src/model/sessions';
 
 const v = (plate: string, readiness: string, charging = false): FleetVehicle => ({ plate, readiness, reason: `because ${plate}`, charging: charging ? { charger: 'C1' } : null });
 
@@ -24,13 +23,6 @@ test('the attention list is complete, and only departures still ahead are "next"
   assert.equal(fleetSummary([car('X', '2026-12-22T09:00:00Z'), car('Y', '2026-12-22T11:30:00Z'), car('Y', '2026-12-22T11:30:00Z')], hm, now), '3 vehicles across 2 depots · next departure 11:30');
   assert.equal(fleetSummary([car('X', '2026-12-22T09:00:00Z')], hm, now), '1 vehicle across 1 depot · no departure ahead');
   assert.equal(fleetSummary([car('X', '2026-12-22T11:00:00Z'), car('X', '2026-12-22T12:00:00Z')], hm, now), '2 vehicles across 1 depot · next departures 11:00–12:00');
-});
-
-test('a chart built from the latest sessions says when older days are missing', () => {
-  const many = (oldest: string) => Array.from({ length: SESSION_LIMIT }, (_, i) => ({ id: `s${i}`, requestedAt: i ? '2026-12-20T15:00:00Z' : oldest }) as OperatorSession);
-  assert.match(cappedNote(many('2026-12-14T15:00:00Z'), '2026-12-08')!, /back to 2026-12-14: that day and earlier days are incomplete/);
-  assert.equal(cappedNote(many('2026-12-01T15:00:00Z'), '2026-12-08'), undefined, 'the limit is outside the period');
-  assert.equal(cappedNote(many('2026-12-14T15:00:00Z').slice(1), '2026-12-08'), undefined, 'all sessions were read');
 });
 
 const f = { money: (n: number, dp = 0) => n.toFixed(dp), symbol: (c: string) => ({ XCD: 'EC$', BBD: 'Bds$' })[c] ?? c, fallbackSymbol: 'EC$' };

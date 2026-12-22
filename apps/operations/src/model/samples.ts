@@ -20,7 +20,7 @@ export const SAMPLES: Record<string, 'text' | 'list' | 'tiles' | 'none' | 'recor
   bays: 'list', depotTitle: 'none', depotLoad: 'text', depotCap: 'none', depotLoadW: 'none', depotHeadroom: 'none', depotEnergyLabel: 'none', depotEnergy: 'text', depotCostLabel: 'none', depotCost: 'text',
   depotAvailLabel: 'none', depotAvail: 'text', depotFaultsLabel: 'none', depotFaults: 'text',
   // charging operator
-  opKpis: 'tiles', opAlerts: 'list', revBars: 'list', revSeries: 'none', chargers: 'list', opSessions: 'list', cases: 'list', sel: 'record', disputeKpis: 'tiles', disputePolicy: 'none', refundAmount: 'text', refundWarning: 'none', refundDoneText: 'none',
+  opKpis: 'tiles', opAlerts: 'list', revSeries: 'none', chargers: 'list', opSessions: 'list', cases: 'list', sel: 'record', disputeKpis: 'tiles', disputePolicy: 'none', refundAmount: 'text', refundWarning: 'none', refundDoneText: 'none',
   supportRows: 'list', supportHeading: 'none', supportCommitments: 'none', replyTarget: 'text', tariffSiteName: 'none', tariffRows: 'list', tariffAssign: 'list', tariffExample: 'none',
   waterfall: 'list', settlementsDue: 'text', failedPayments: 'text', refunds: 'text', periodLabel: 'none', modalAbout: 'none', modalMeter: 'none',
   // organisation, site owner, administrator

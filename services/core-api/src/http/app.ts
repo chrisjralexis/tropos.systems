@@ -27,7 +27,7 @@ import { registerSites } from '../modules/sites';
 import { registerCharging } from '../modules/charging';
 import { registerVehicles } from '../modules/vehicles';
 import { registerEnergy } from '../modules/energy';
-import { registerHostReports, registerReports } from '../modules/reports';
+import { registerDailySessions, registerHostReports, registerReports } from '../modules/reports';
 import { registerSupport } from '../modules/support';
 import { registerNetwork } from '../modules/network';
 import { registerFleetOnboarding } from '../modules/fleet-onboarding';
@@ -200,6 +200,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerTransition(app, deps);
   registerTransitionAdmin(app, deps);
   registerEcosystemReporting(app, deps);
+  registerDailySessions(app, deps);
   registerHostReports(app, deps);
   registerVehicles(app, deps);
   registerEnergy(app, deps);

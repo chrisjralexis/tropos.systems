@@ -11,6 +11,12 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Operations charts and totals cover the whole period (B47)
+
+- **Fixed (Operations):** revenue and cost per day, today's energy and revenue, and active sessions were added up from the latest 500 sessions, so a busy network's older days were too low. Tropos Core now adds up every completed session of the period. When the totals cannot be loaded, the page says so instead of showing 0.
+- **Fixed (Operations):** the organisation's session list contained the signed-in person's own private sessions at other networks.
+- **Added (API):** `GET /v1/reports/sessions-daily`. No migration or version change.
+
 ### Operations shows only what Tropos Core supplied (C.10.3C)
 
 - **Fixed (Operations, integrity):** live screens no longer start from the design prototype's sample values. An organisation without vehicles saw an invented one; every charger showed an invented firmware version and meter reading; a vehicle without a reading showed "-1%".

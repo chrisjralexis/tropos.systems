@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localDate, localPeriod, zoneOffsetMinutes } from '../src/domain/periods';
+import { lastLocalDays, localDate, localPeriod, zoneOffsetMinutes } from '../src/domain/periods';
 
 describe('local reporting periods', () => {
   it('Grenada (UTC−4, no DST): a local day starts at 04:00 UTC', () => {
@@ -32,5 +32,13 @@ describe('local reporting periods', () => {
       expect(zoneOffsetMinutes('Europe/London', at)).toBe(60);
     }
     expect(localPeriod('2026-12', 'Mars/Olympus')).toBeNull(); // an invalid zone still fails after valid ones are cached
+  });
+});
+
+describe('lastLocalDays (B47)', () => {
+  it('steps by the local calendar, across months, years and a change to summer time', () => {
+    expect(lastLocalDays(3, new Date('2027-01-01T03:30:00Z'), 'America/Grenada')).toEqual(['2026-12-29', '2026-12-30', '2026-12-31']);
+    expect(lastLocalDays(2, new Date('2028-03-01T12:00:00Z'), 'America/Grenada')).toEqual(['2028-02-29', '2028-03-01']);
+    expect(lastLocalDays(3, new Date('2026-03-09T03:30:00Z'), 'America/New_York')).toEqual(['2026-03-06', '2026-03-07', '2026-03-08']);
   });
 });

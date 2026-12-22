@@ -232,7 +232,7 @@ New:
 | B27 | Design System 2.0 on remaining screens | Partial. Priority screens 72 % (unchanged); every React file 25 % → 28 % | 15–25 |
 | B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
 | B46 | The design prototype's values in live Operations | **Closed** in C.10.3C ([report](phase-c10.3c-report.md)): live screens start without samples; a test renders every live screen | — |
-| B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions are read | Not built. The charts say when days are missing | 1–2 |
+| B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions were read | **Closed** after C.10.3C: `GET /v1/reports/sessions-daily` adds up every session of the period | — |
 | B48 | Site sections on a phone: **closed** in C.10.3B. The screenshot gallery no longer asks for three reports that do not exist: **closed** in C.10.3C | **Closed** | — |
 
 ## C.10.2 changes
