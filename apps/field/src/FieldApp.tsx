@@ -37,7 +37,7 @@ const dash = (v: unknown) => (v == null || v === '' ? '—' : String(v));
 const STATE_TONE: Record<string, Tone> = { planned: 'neutral', assigned: 'info', accepted: 'info', in_progress: 'brand', paused: 'warn', submitted: 'pending', changes_requested: 'warn', verified: 'ok', closed: 'neutral', cancelled: 'neutral' };
 const words = (s: string) => s.replace(/_/g, ' ');
 type Visit = WorkPackage['visit'] & { title: string; siteName: string | null; activity: string; providerTenantId: string | null; delegationInForce: boolean | null; scheduledStart: string | null;
-  can: { work: boolean }; reviewNote: string | null; workOrder: { title: string | null }; verificationMeaning: string };
+  can: { work: boolean }; reviewNote: string | null; workOrder: { title: string | null }; organisation?: string | null; instructions?: string | null; verificationMeaning: string };
 type Auth = { mode: 'dev' | 'oidc' | null; error: string; checking: boolean };
 type Route = { name: 'visits' } | { name: 'visit'; id: string } | { name: 'sync' };
 const parse = (): Route => { const m = /^#\/visit\/([A-Za-z0-9_-]+)/.exec(location.hash); return m ? { name: 'visit', id: m[1]! } : location.hash === '#/sync' ? { name: 'sync' } : { name: 'visits' }; };
@@ -251,7 +251,7 @@ function VisitsScreen({ client, store, online, tick }: { client: ReturnType<type
           <li key={v.id}>
             <a className="fd-visit" href={`#/visit/${v.id}`}>
               <span className="fd-visit__top"><strong>{v.title}</strong><Badge tone={STATE_TONE[v.state] ?? 'neutral'}>{words(v.state)}</Badge></span>
-              <span className="fd-muted">{dash(v.siteName)} · {words(v.activity ?? '')}</span>
+              <span className="fd-muted">{dash(v.siteName)}{v.organisation ? ` · ${v.organisation}` : ''} · {words(v.activity ?? '')}</span>
               <span className="fd-muted">Scheduled {v.scheduledStart ? fmtDate(v.scheduledStart, { time: true }) : '—'}{copy(v.id) ? ` · offline copy until ${fmtDate(copy(v.id)!.expiresAt, { time: true })}` : ''}</span>
             </a>
           </li>
@@ -321,6 +321,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       {visit.providerTenantId ? <Notice tone={visit.delegationInForce === false ? 'danger' : 'info'} title={visit.delegationInForce === false ? 'The customer\'s delegation is not in force' : 'Working under the customer\'s service delegation'}>
         {visit.delegationInForce === false ? 'You cannot record or change anything on this visit. Anything queued will go to your supervisor, not into the customer\'s records.' : 'You have access to this installation only, for this activity, while the delegation is in force. Records belong to the customer.'}
       </Notice> : null}
+      {visit.instructions ? <Card title="Instructions from your dispatcher"><p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{visit.instructions}</p></Card> : null}
       {visit.reviewNote && state === 'changes_requested' ? <Notice tone="warn" title="Changes requested">{visit.reviewNote}</Notice> : null}
       {detail && !detail.recordsVisible ? <Notice tone="warn">Records of this visit are no longer visible to your organisation.</Notice> : null}
 

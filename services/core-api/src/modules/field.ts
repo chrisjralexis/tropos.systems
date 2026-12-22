@@ -16,7 +16,7 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import {
   DELEGATION_ACTIVITIES, FIELD_SYNC_KINDS, FIELD_SYNC_PROTOCOL, FORM_TEMPLATES, LOCATION_SOURCES, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS,
-  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_PACKAGE_OFFLINE_HOURS, calibrationState, formTemplate, validateFormAnswers,
+  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_ORDER_ACTIVITIES, WORK_PACKAGE_OFFLINE_HOURS, calibrationState, formTemplate, validateFormAnswers,
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
@@ -39,7 +39,8 @@ function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
 }
 
 const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
-    e.name AS site_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
+    e.name AS site_name, ot.name AS owner_name, pt.name AS provider_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
+    JOIN tenants ot ON ot.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
     LEFT JOIN service_delegations d ON d.id=v.delegation_id`;
 
 export function registerField(app: Hono<Env>, deps: Deps) {
@@ -79,19 +80,29 @@ export function registerField(app: Hono<Env>, deps: Deps) {
   /** The organisation on whose behalf the actor works on this visit (owns time entries and sync records). */
   const actorTenant = (v: Row) => s(v.provider_tenant_id ?? v.tenant_id);
 
-  /** May `userId` be assigned? field.work in the performing organisation (and, for own staff, at this installation). */
-  async function eligibleWorker(userId: string, v: Row): Promise<boolean> {
+  /** Who may be assigned: field.work in the performing organisation (and, for own staff, at this installation). */
+  async function eligibleWorkers(v: Row): Promise<{ userId: string; name: string; role: Role }[]> {
     const tenant = s(v.provider_tenant_id ?? v.tenant_id);
-    const ms = (await deps.db.sys((q) => q.query<{ role: Role; site_ids: string[] | null }>(`SELECT m.role, m.site_ids FROM memberships m JOIN tenants t ON t.id=m.tenant_id JOIN users u ON u.id=m.user_id
-      WHERE m.user_id=$1 AND m.tenant_id=$2 AND t.status='active' AND u.disabled_at IS NULL AND u.erased_at IS NULL`, [userId, tenant]))).rows;
-    return ms.some((m) => (ROLE_PERMISSIONS[m.role] ?? []).includes('field.work') && (v.provider_tenant_id != null || m.site_ids == null || m.site_ids.includes(s(v.energy_site_id))));
+    const ms = (await deps.db.sys((q) => q.query<{ id: string; name: string; role: Role; site_ids: string[] | null }>(`SELECT u.id, u.display_name AS name, m.role, m.site_ids FROM memberships m JOIN tenants t ON t.id=m.tenant_id JOIN users u ON u.id=m.user_id
+      WHERE m.tenant_id=$1 AND t.status='active' AND u.disabled_at IS NULL AND u.erased_at IS NULL ORDER BY u.display_name, u.id`, [tenant]))).rows;
+    const ok = ms.filter((m) => (ROLE_PERMISSIONS[m.role] ?? []).includes('field.work') && (v.provider_tenant_id != null || m.site_ids == null || m.site_ids.includes(s(v.energy_site_id))));
+    return [...new Map(ok.map((m) => [m.id, { userId: m.id, name: m.name, role: m.role }])).values()];
+  }
+  const eligibleWorker = async (userId: string, v: Row) => (await eligibleWorkers(v)).some((w) => w.userId === userId);
+  /** C.10.1: names of the caller's own colleagues only. Of another organisation's people the caller learns the organisation. */
+  async function people(p: Principal, ids: unknown[]): Promise<Record<string, string>> {
+    const mine = tenantsWithAny(p, CONTEXT_PERMS), wanted = [...new Set(ids.filter((x): x is string => typeof x === 'string'))];
+    if (!mine.length || !wanted.length) return {};
+    const rows = (await deps.db.sys((q) => q.query<{ id: string; name: string }>(`SELECT DISTINCT u.id, u.display_name AS name FROM users u JOIN memberships m ON m.user_id=u.id
+      WHERE u.id = ANY($1::text[]) AND m.tenant_id = ANY($2::text[]) AND u.erased_at IS NULL`, [wanted, mine]))).rows;
+    return Object.fromEntries(rows.map((r) => [r.id, r.name]));
   }
 
   function visitDto(v: Row, p: Principal) {
     return {
-      id: v.id, tenantId: v.tenant_id, energySiteId: v.energy_site_id, siteName: v.site_name ?? null, workOrderId: v.work_order_id,
+      id: v.id, tenantId: v.tenant_id, organisation: v.owner_name ?? null, energySiteId: v.energy_site_id, siteName: v.site_name ?? null, workOrderId: v.work_order_id,
       workOrder: { title: v.wo_title ?? null, kind: v.wo_kind ?? null, state: v.wo_state ?? null },
-      providerTenantId: v.provider_tenant_id ?? null, delegationId: v.delegation_id ?? null,
+      providerTenantId: v.provider_tenant_id ?? null, provider: v.provider_name ?? null, delegationId: v.delegation_id ?? null,
       delegationInForce: v.provider_tenant_id == null ? null : live(v),
       activity: v.activity, title: v.title, instructions: v.instructions ?? null,
       form: v.form_key ? { key: v.form_key, version: v.form_version } : null,
@@ -211,19 +222,72 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return c.json({ id, state, version: 1 }, 201);
   });
 
+  // ── Dispatch choices (C.10.1): jobs and people by name, so that nobody has to know an identifier ──
+  /** The work order and who would perform it, if `p` may send a visit there; the same 404 for every other case. */
+  async function dispatchTarget(p: Principal, workOrderId: string, provider: string | null): Promise<Row> {
+    const wo = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, energy_site_id FROM work_orders WHERE id=$1', [workOrderId]))).rows[0];
+    if (!wo?.energy_site_id) throw notFound('work order');
+    if (provider == null) {
+      if (!siteAllowed(p, 'field.dispatch', s(wo.tenant_id), s(wo.energy_site_id)) && !siteAllowed(p, 'workorders.write', s(wo.tenant_id), s(wo.energy_site_id))) throw notFound('work order');
+    } else if (!(await delegationsOf(p)).some((d) => d.provider === provider && d.customer === wo.tenant_id && d.sites.includes(s(wo.energy_site_id)))) throw notFound('work order');
+    return { tenant_id: wo.tenant_id, energy_site_id: wo.energy_site_id, provider_tenant_id: provider };
+  }
+  /** Delegations in force for organisations in which `p` dispatches. */
+  async function delegationsOf(p: Principal) {
+    const providers = tenantsWithAny(p, ['field.dispatch']);
+    if (!providers.length) return [];
+    return (await deps.db.sys((q) => q.query<{ provider: string; provider_name: string; customer: string; sites: string[]; activities: string[] }>(`SELECT d.provider_tenant_id AS provider, t.name AS provider_name, d.customer_tenant_id AS customer,
+        d.energy_site_ids AS sites, d.activities FROM service_delegations d JOIN tenants t ON t.id=d.provider_tenant_id
+      WHERE d.status='active' AND d.provider_tenant_id = ANY($1::text[]) AND d.effective_from <= $2 AND d.expires_at > $2`, [providers, deps.now()]))).rows;
+  }
+  app.get('/v1/field/dispatch/work-orders', async (c) => {
+    const p = requireAuth(c);
+    const own = tenantsWithAny(p, ['field.dispatch', 'workorders.write']);
+    if (!own.length) throw new ApiError('forbidden', 'field.dispatch or workorders.write required');
+    const delegations = await delegationsOf(p);
+    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT w.id, w.tenant_id, w.energy_site_id, w.kind, w.title, w.state, w.due_on, e.name AS site_name, t.name AS tenant_name,
+        (SELECT count(*)::int FROM service_visits v WHERE v.work_order_id=w.id AND v.state NOT IN ('verified','closed','cancelled')) AS open_visits
+      FROM work_orders w JOIN energy_sites e ON e.id=w.energy_site_id JOIN tenants t ON t.id=w.tenant_id
+      WHERE w.state NOT IN ('done','cancelled') AND (w.tenant_id = ANY($1::text[]) OR w.energy_site_id = ANY($2::text[]))
+      ORDER BY w.due_on NULLS LAST, w.created_at DESC, w.id LIMIT 500`, [own, [...new Set(delegations.flatMap((d) => d.sites))]]))).rows;
+    return c.json({ truncated: rows.length === 500, data: rows.flatMap((w) => {
+      const suited = WORK_ORDER_ACTIVITIES[s(w.kind)] ?? DELEGATION_ACTIVITIES;
+      const job = { workOrderId: w.id, title: w.title, kind: w.kind, state: w.state, dueOn: w.due_on ? String(iso(w.due_on)).slice(0, 10) : null, energySiteId: w.energy_site_id, siteName: w.site_name, organisation: w.tenant_name, openVisits: w.open_visits };
+      const out: unknown[] = [];
+      if (siteAllowed(p, 'field.dispatch', s(w.tenant_id), s(w.energy_site_id)) || siteAllowed(p, 'workorders.write', s(w.tenant_id), s(w.energy_site_id)))
+        out.push({ ...job, provider: null, activities: [...new Set([...suited, ...DELEGATION_ACTIVITIES])] });
+      // As a provider: only jobs that an activity of a delegation in force is meant for.
+      for (const tenantId of new Set(delegations.map((d) => d.provider))) {
+        const ds = delegations.filter((d) => d.provider === tenantId && d.customer === w.tenant_id && d.sites.includes(s(w.energy_site_id)));
+        const activities = suited.filter((a) => ds.some((d) => d.activities.includes(a)));
+        if (activities.length) out.push({ ...job, provider: { tenantId, name: ds[0]!.provider_name }, activities });
+      }
+      return out;
+    }) });
+  });
+  app.get('/v1/field/dispatch/people', async (c) => {
+    const p = requireAuth(c);
+    const visitId = c.req.query('visitId');
+    let target: Row;
+    if (visitId) { target = await visibleVisit(p, visitId); if (!canDispatch(p, target)) throw notFound('visit'); }
+    else target = await dispatchTarget(p, c.req.query('workOrderId') ?? '', c.req.query('providerTenantId') || null);
+    return c.json({ data: await eligibleWorkers(target) });
+  });
+
   app.get('/v1/field/visits', async (c) => {
     const p = requireAuth(c);
     const scope = c.req.query('scope') === 'team' ? 'team' : 'mine';
-    const state = c.req.query('state');
+    const state = c.req.query('state'), siteId = c.req.query('energySiteId');
     const ctx = await requestCtx(p);
     if (!ctx.tenantIds.length) throw new ApiError('forbidden', 'a field or work-order permission is required');
     // RLS decides which visits the caller's organisations and delegated installations admit; the work order and
     // installation names are then read for exactly those visits (a provider cannot read the customer's tables directly).
-    const ids = (await deps.db.tx(ctx, (q) => q.query<{ id: string }>(`SELECT v.id FROM service_visits v WHERE ($1::text IS NULL OR v.state=$1) AND ($2 = 'team' OR v.assignee_user_id=$3)
-      ORDER BY coalesce(v.scheduled_start, v.created_at) DESC, v.id LIMIT 500`, [state ?? null, scope, p.userId]))).rows.map((r) => r.id);
+    const ids = (await deps.db.tx(ctx, (q) => q.query<{ id: string }>(`SELECT v.id FROM service_visits v WHERE ($1::text IS NULL OR v.state=$1) AND ($2 = 'team' OR v.assignee_user_id=$3) AND ($4::text IS NULL OR v.energy_site_id=$4)
+      ORDER BY coalesce(v.scheduled_start, v.created_at) DESC, v.id LIMIT 500`, [state ?? null, scope, p.userId, siteId ?? null]))).rows.map((r) => r.id);
     const rows = ids.length ? (await deps.db.sys((q) => q.query<Row>(`${VISIT_SQL} WHERE v.id = ANY($1::text[]) ORDER BY coalesce(v.scheduled_start, v.created_at) DESC, v.id`, [ids]))).rows : [];
     // RLS bounds the rows to the caller's organisations and delegated installations; the role rules narrow further.
-    return c.json({ data: rows.filter((v) => canSee(p, v)).map((v) => visitDto(v, p)) });
+    const seen = rows.filter((v) => canSee(p, v));
+    return c.json({ data: seen.map((v) => visitDto(v, p)), people: await people(p, seen.map((v) => v.assignee_user_id)) });
   });
 
   async function visibleVisit(p: Principal, id: string): Promise<Row> {
@@ -243,11 +307,16 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       forms: (await q.query<Row>('SELECT * FROM field_form_responses WHERE visit_id=$1', [v.id])).rows,
     }));
     const superseded = new Set(detail.measurements.map((m) => m.supersedes_id).filter(Boolean));
+    const used = [...new Set([...detail.measurements, ...detail.observations].map((r) => r.device_id).filter(Boolean))];
+    const devices = used.length ? (await deps.db.sys((q) => q.query<Row>('SELECT id, kind, manufacturer, model FROM energy_devices WHERE id = ANY($1::text[]) AND energy_site_id=$2', [used, v.energy_site_id]))).rows : [];
     // A provider whose delegation has ended keeps its visit record but no longer sees the customer's observations.
     const recordsVisible = v.provider_tenant_id == null || tenantsWithAny(p, CONTEXT_PERMS).includes(s(v.tenant_id)) || live(v);
     return c.json({
       visit: visitDto(v, p),
       recordsVisible,
+      people: await people(p, [v.assignee_user_id, v.created_by, v.verified_by, ...detail.events.flatMap((e) => [e.actor_user_id, e.assignee_user_id])]),
+      // What a reviewer needs to recognise the equipment a record is about.
+      equipment: Object.fromEntries(devices.map((d) => [d.id, [d.manufacturer, d.model].filter(Boolean).join(' ') || s(d.kind)])),
       events: detail.events.map((e) => ({ id: e.id, action: e.action, from: e.from_state ?? null, to: e.to_state, assigneeUserId: e.assignee_user_id ?? null, actorUserId: e.actor_user_id, actorTenantId: e.actor_tenant_id, note: e.note ?? null, offline: !!e.client_op_id, at: iso(e.at) })),
       observations: detail.observations.map((o) => ({ id: o.id, kind: o.kind, severity: o.severity ?? null, text: o.text, deviceId: o.device_id ?? null, documentId: o.document_id ?? null,
         location: o.lat == null ? null : { lat: Number(o.lat), lng: Number(o.lng), source: o.location_source }, authorUserId: o.author_user_id, authorTenantId: o.author_tenant_id,
@@ -479,7 +548,9 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     if (!tenants.length) throw new ApiError('forbidden', 'field.review required');
     const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM field_sync_operations WHERE tenant_id = ANY($1::text[])
       AND result IN ('conflict','quarantined') AND ($2 = 'all' OR resolution IS NULL) ORDER BY received_at DESC LIMIT 500`, [tenants, c.req.query('include') === 'resolved' ? 'all' : 'open']))).rows;
-    return c.json({ data: rows.map((r) => ({ opId: r.op_id, tenantId: r.tenant_id, userId: r.user_id, visitId: r.visit_id, kind: r.kind, result: r.result, reason: r.reason, payload: r.payload,
+    const visits = new Map((await deps.db.sys((q) => q.query<Row>('SELECT v.id, v.title, e.name AS site_name FROM service_visits v JOIN energy_sites e ON e.id=v.energy_site_id WHERE v.id = ANY($1::text[])', [rows.map((r) => r.visit_id).filter(Boolean)]))).rows.map((v) => [v.id, v]));
+    const visitOf = (id: unknown) => { const v = visits.get(id); return v ? { title: v.title, siteName: v.site_name } : null; };
+    return c.json({ people: await people(p, rows.flatMap((r) => [r.user_id, r.resolved_by])), data: rows.map((r) => ({ opId: r.op_id, tenantId: r.tenant_id, userId: r.user_id, visitId: r.visit_id, visit: visitOf(r.visit_id), kind: r.kind, result: r.result, reason: r.reason, payload: r.payload,
       clientCreatedAt: iso(r.client_created_at), receivedAt: iso(r.received_at), resolution: r.resolution ?? null, resolvedBy: r.resolved_by ?? null, resolvedAt: iso(r.resolved_at), resolutionNote: r.resolution_note ?? null })) });
   });
 

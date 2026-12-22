@@ -4,7 +4,7 @@
 import { MetricCard, MetricGrid, type Provenance } from '@tropos/ui-web';
 
 export type Kpi = { label: string; value: string; note?: string; src?: string };
-const SOURCE: Record<string, Provenance> = { MEASURED: 'measured', REPORTED: 'reported', CALCULATED: 'calculated', ESTIMATED: 'estimated', SIMULATED: 'simulated', SAMPLE: 'simulated', 'NO DATA': 'none' };
+export const SOURCE: Record<string, Provenance> = { MEASURED: 'measured', REPORTED: 'reported', CALCULATED: 'calculated', ESTIMATED: 'estimated', SIMULATED: 'simulated', SAMPLE: 'simulated', 'NO DATA': 'none' };
 
 export function Kpis({ items, label }: { items: Kpi[] | undefined; label: string }) {
   return (

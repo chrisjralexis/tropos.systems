@@ -13,7 +13,7 @@ export function Costs({ v }: { v: V }) {
       <Kpis items={v.costKpis} label="Fleet costs" />
       <div style={{ "marginTop": "16px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
         <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-          {"Cost by vehicle · this month ("}{v.currency}{")"}
+          {v.costRowsTitle ?? "Cost by vehicle · this month"}{" ("}{v.currency}{")"}
         </div>
         <div style={{ "marginTop": "16px", "display": "flex", "flexDirection": "column", "gap": "10px" }}>
           {(v.costRows ?? []).map((r: any, r$i: number) => (

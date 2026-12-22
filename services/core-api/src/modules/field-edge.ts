@@ -24,10 +24,14 @@ type Row = Record<string, unknown>;
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
 const FIELD_PERMS: readonly Permission[] = ['field.work', 'field.dispatch', 'field.review'];
 
-function delegationDto(r: Row, now: Date) {
+/** `known`: names read for this list. The customer always sees which installations are asked for; the provider learns their
+ *  names only once the customer has approved, so that a proposal cannot be used to look up installations. */
+function delegationDto(r: Row, now: Date, known?: { orgs: Map<string, string>; sites: Map<string, string>; mine: string[] }) {
   const d = { status: r.status as DelegationStatus, effectiveFrom: iso(r.effective_from)!, expiresAt: iso(r.expires_at)! };
   return {
     id: r.id, providerTenantId: r.provider_tenant_id, customerTenantId: r.customer_tenant_id,
+    provider: known?.orgs.get(r.provider_tenant_id as string) ?? null, customer: known?.orgs.get(r.customer_tenant_id as string) ?? null,
+    installations: known && (known.mine.includes(r.customer_tenant_id as string) || ['active', 'revoked'].includes(d.status)) ? (r.energy_site_ids as string[]).map((id) => ({ id, name: known.sites.get(id) ?? null })) : null,
     energySiteIds: r.energy_site_ids, activities: r.activities, reference: r.reference ?? null,
     effectiveFrom: d.effectiveFrom, expiresAt: d.expiresAt, status: d.status, state: delegationState(d, now),
     requestedBy: r.requested_by, requestedAt: iso(r.requested_at), decidedBy: r.decided_by ?? null, decidedAt: iso(r.decided_at),
@@ -100,7 +104,10 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM service_delegations
       WHERE provider_tenant_id = ANY($1::text[]) OR customer_tenant_id = ANY($1::text[]) ORDER BY requested_at DESC, id LIMIT 500`, [tenants]))).rows;
     const now = deps.now();
-    return c.json({ data: rows.map((r) => delegationDto(r, now)) });
+    const named = async (sql: string, ids: string[]) => new Map((await deps.db.sys((q) => q.query<{ id: string; name: string }>(sql, [[...new Set(ids)]]))).rows.map((x) => [x.id, x.name]));
+    const known = { mine: tenants, orgs: await named('SELECT id, name FROM tenants WHERE id = ANY($1::text[])', rows.flatMap((r) => [r.provider_tenant_id as string, r.customer_tenant_id as string])),
+      sites: await named('SELECT id, name FROM energy_sites WHERE id = ANY($1::text[])', rows.flatMap((r) => r.energy_site_ids as string[])) };
+    return c.json({ data: rows.map((r) => delegationDto(r, now, known)) });
   });
 
   /** Load a delegation the caller may act on (as provider or customer); 404 otherwise. */

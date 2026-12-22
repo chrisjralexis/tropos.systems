@@ -32,7 +32,7 @@ export function navFor(role: Role | string): NavItem[] {
 
 /** [title, description, phase] per screen, as written for the design prototype (demo mode). */
 export const SCREEN_TITLES: Record<string, [string, string, Phase]> = {
-  'fleet-overview': ['Fleet overview', 'Three questions, answered above the fold: what needs charging, what is charging, what it will cost.', 'MVP'],
+  'fleet-overview': ['Fleet overview', 'Which vehicles need attention before they leave, the state of the whole fleet, and what charging costs.', 'MVP'],
   'vehicles': ['Vehicles', '28 vehicles across Grand Anse and True Blue depots. Sort by state of charge, departure time or priority.', 'MVP'],
   'schedule': ['Charging schedule', 'Advisory plan from the latest vehicle readings: which vehicles can reach their required charge before departure with the chargers available. Tropos does not start, stop or limit charging.', 'MVP'],
   'readiness': ['Vehicle readiness', 'What the vehicles say about themselves, next to what the chargers are doing. Every reading carries its source and its age.', 'POST-MVP'],
@@ -75,6 +75,11 @@ export const LIVE_DESCRIPTIONS: Record<string, string> = {
   vehicles: 'Every vehicle in your fleet with its state of charge, status and departure. Telemetry age is shown; stale or missing data is marked.',
   national: 'Tropos-connected chargers in your territory: where charging exists and how it is used. Not a census of all chargers and not national statistics; small groups are withheld.',
   grid: 'Charging demand on the Tropos network by hour of day. Tropos has no utility data, so system peak and feeder headroom are not shown.',
+  emissions: 'Energy delivered to vehicles and the emissions avoided, each figure with its method and assumptions.',
+  energy: 'Solar, battery, building load and grid at one of your energy sites. View only.',
+  driver: 'The vehicle assigned to you: its battery, the charge it needs and when it leaves.',
+  support: 'Problems reported by drivers, each one linked to the charging session it is about.',
+  disputes: 'Every contested session with its meter readings. A refund is a decision with a recorded reason.',
   'op-overview': 'Faults, active sessions and revenue for every site you operate.',
   'host-site': 'Your hosted sites: energy delivered, utilisation and the revenue share due to you. Nothing about individual drivers; small counts are withheld.',
 };

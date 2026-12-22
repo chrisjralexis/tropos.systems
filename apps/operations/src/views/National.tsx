@@ -5,17 +5,28 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { Card } from '@tropos/ui-web';
 import { Kpis } from './Kpis';
 
 export function National({ v }: { v: V }) {
   return (
     <>
       <Kpis items={v.natKpis} label="National figures" />
-      <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,380px),1fr))", "gap": "14px" }}>
+      {!v.natTarget && !v.natMonths ? (
+        <div className="tp-root" style={{ marginTop: 22 }}>
+          <Card title="Not available yet" subtitle="Tropos shows no figure where it has no source">
+            <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13.5, lineHeight: '20px' }}>
+              <li><b>Progress towards the EV adoption target.</b> Needs new-vehicle registrations and the confirmed target from the ministry.</li>
+              <li><b>Charging energy by month.</b> Tropos reports the year to date; a monthly split is not produced yet.</li>
+            </ul>
+          </Card>
+        </div>
+      ) : null}
+      {v.natTarget && v.natMonths ? <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,380px),1fr))", "gap": "14px" }}>
         <div style={{ "background": "#174C4F", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
             <div style={{ "font": "600 16px Archivo,sans-serif", "color": "#F1F5F3" }}>
-              {v.natTargetTitle ?? "National target · 20% EV share of new registrations by 2030"}
+              {v.natTarget.title}
             </div>
             <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#A9C6C5" }}>
               NDC TRANSPORT
@@ -23,7 +34,7 @@ export function National({ v }: { v: V }) {
           </div>
           <div style={{ "marginTop": "20px", "display": "flex", "alignItems": "flex-end", "gap": "10px" }}>
             <div style={{ "font": "600 42px/1 'JetBrains Mono',monospace", "color": "#E3E52C" }}>
-              {v.natShare ?? "4.1"}
+              {v.natTarget.share}
               <span style={{ "fontSize": "19px", "color": "#A9C6C5" }}>
                 %
               </span>
@@ -33,20 +44,20 @@ export function National({ v }: { v: V }) {
             </div>
           </div>
           <div style={{ "marginTop": "16px", "height": "8px", "background": "#0F3B3E", "borderRadius": "4px", "overflow": "hidden" }}>
-            <div style={{ "width": "20.5%", "height": "8px", "background": "#E3E52C" }}></div>
+            <div style={{ "width": v.natTarget.fill, "height": "8px", "background": "#E3E52C" }}></div>
           </div>
           <div style={{ "marginTop": "9px", "display": "flex", "justifyContent": "space-between", "font": "400 11.5px Archivo,sans-serif", "color": "#A9C6C5" }}>
             <span>
-              {v.natShareLabel ?? "2026 · 4.1%"}
+              {v.natTarget.shareLabel}
             </span>
             <span>
-              {v.natTargetLabel ?? "2030 target · 20%"}
+              {v.natTarget.goalLabel}
             </span>
           </div>
           <div style={{ "marginTop": "18px", "paddingTop": "16px", "borderTop": "1px solid #2A6467", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(120px,1fr))", "gap": "14px" }}>
             <div>
               <div style={{ "font": "600 18px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
-                {v.natEvs ?? "386"}
+                {v.natTarget.evs}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 EVs registered
@@ -54,7 +65,7 @@ export function National({ v }: { v: V }) {
             </div>
             <div>
               <div style={{ "font": "600 18px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
-                {v.natEvsDelta ?? "+64"}
+                {v.natTarget.added}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 This quarter
@@ -62,7 +73,7 @@ export function National({ v }: { v: V }) {
             </div>
             <div>
               <div style={{ "font": "600 18px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
-                {v.natRatio ?? "1 : 6.7"}
+                {v.natTarget.ratio}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
                 Public connector per EV
@@ -93,14 +104,14 @@ export function National({ v }: { v: V }) {
             ))}
           </div>
         </div>
-      </div>
+      </div> : null}
       <div style={{ "marginTop": "22px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
         <div style={{ "padding": "16px 18px", "borderBottom": "1px solid #EFEDE8", "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Coverage by parish
           </div>
           <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-            Six parishes and dependency · sites operated by four licensed operators
+            {v.natCoverageNote}
           </div>
         </div>
         <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>
@@ -126,10 +137,10 @@ export function National({ v }: { v: V }) {
                   COVERAGE
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  SESSIONS MTD
+                  SESSIONS {v.natPeriodShort ?? 'MTD'}
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 18px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  ENERGY MTD
+                  ENERGY {v.natPeriodShort ?? 'MTD'}
                 </th>
               </tr>
             </thead>

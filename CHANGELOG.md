@@ -11,6 +11,35 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Live screens show only what Tropos holds (C.10.1)
+
+- **Fixed (Operations, integrity):** some live pages still showed values from the original design. They looked real and were not:
+  - national overview: energy per month, a target bar one-fifth full, two "parishes below ratio", and year-to-date figures headed "MTD";
+  - site owner: another site's name, address and events, and a notice period that no agreement in Tropos contains;
+  - driver's privacy notice: battery readings kept "90 days" (Tropos Core keeps them 395 days), and "outside working hours: not collected", which nothing enforces;
+  - support: response times that nobody has set, and a statement that Tropos pages someone;
+  - vehicle readiness: notes about a 09:00 window and a deferral plan.
+  Each now shows the value Tropos Core applies, or says that there is none.
+- **Fixed (Operations):** a site with too few sessions to report showed "0 kWh" and "null" to its owner instead of "withheld", and a site billed in two currencies showed EC$ 0. With no disputes, the refund rate and median time showed 0 instead of "—".
+- **Fixed (Operations, revenue):** "Refunds" and "Gross after refunds" of the month subtracted the refunds of the latest 200 payments, of any month. They now use the refunds decided in the month. When the source could not be loaded, the refund line showed −0 beside "not zero"; it now shows "—". The cost list by vehicle was headed "this month" and covers the last 30 days; it now says so.
+- **Added (API):** `GET /v1/reports/operator` returns the refunds decided in its period and processed, per currency (`null` for somebody who does not decide refunds).
+- **Changed (Operations, fleet overview):** the vehicles that need a person come first, then the state of the fleet, then cost. A vehicle that is charging but will still miss its departure is counted as needing action; the board used to say 0. A status with no vehicle is not coloured. The cost chart has dates, an axis and a table.
+- **Changed (Operations, operator overview):** "Needs attention" gives the full number of items; it was cut to four and called "4 items". Charts of the last 14 days say when the oldest days are incomplete, and their text keeps its size on a phone.
+- **Fixed (Energy, portfolio):** "Vs expected" compares generation with the expected yield for every site. For a site with a sunlight sensor it showed the performance ratio instead.
+- **Changed (Energy):** dates are written one way (2 Aug 2023), as the day at the facility. An alarm raised at 21:00 in Grenada used to carry the next day's date.
+- **Migrations, versions:** unchanged.
+
+### Field work by name (C.10.1)
+
+- **Changed (Energy):** a visit is planned by choosing a job, an activity and a person by name. Before, the work order reference and the person's user id had to be typed. "Plan a visit" on a work order opens planning with that job chosen. A visit can be given to somebody else, and each one says what happens next.
+- **Added (Energy, review):** the supervisor sees who did the work, what was asked, the equipment, the photos and files, and the time spent, and can confirm the time. Before, a photo was only mentioned ("evidence attached").
+- **Changed (Energy):** offline work that could not be saved is explained in words with what was sent, instead of a code listing.
+- **Added (Energy):** a provider can ask a customer for approval, and the customer sees which installation it is approving, by name. Visits are listed at the facility, for the office and the customer.
+- **Added (Field):** the technician sees the dispatcher's instructions; they were stored and never shown.
+- **Fixed (Energy):** opened directly or reloaded, Field work was blank until a tab was pressed.
+- **Added (API):** `GET /v1/field/dispatch/work-orders` and `/v1/field/dispatch/people`. A provider sees only a customer's open jobs at installations, and of kinds, covered by a delegation in force. Names of people are given to their own colleagues only; the customer learns the provider, not the employee.
+- **Migrations, versions:** unchanged.
+
 ### Readable text and steady layouts (C.10.1)
 
 - **Changed (Operations):** the smallest text is 11 px, as in the design system; about 175 labels were 8.5 to 10.5 px. The headline figures of nine screens use the shared metric cards: each figure shows its source beside it, and figures in a row stand level. The charge operator's overview shows that its live figures are simulated; before, it did not say so.

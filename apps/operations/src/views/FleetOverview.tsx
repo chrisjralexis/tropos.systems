@@ -1,98 +1,54 @@
-// View: FleetOverview
-// Ported from the original Tropos design prototype (design/claude-design-2026-11-30/Tropos Operations.dc.html)
-// with tools/dc-to-react, then maintained by hand. Visual structure and inline styles are
-// deliberately kept 1:1 with the design; see docs/13-operations-parity.md.
-/* eslint-disable */
-import { Fragment } from 'react';
+// View: FleetOverview — the fleet manager's first screen (C.10.1, B33: rebuilt on Design System 2.0, as OpOverview).
+//
+// In order: which vehicles need a person before they leave, what state the whole fleet is in, and what charging costs.
+// Each fact appears once: the status board used to be repeated by four of the eight figures above it. A status with no
+// vehicle is not coloured, so red always means that something is wrong. The cost chart has real dates, a zero-based axis
+// and a table; when sessions are missing from it, it says so.
+import { Card, ChartFrame, DataTable, Notice, ProvenanceTag, fmtNumber } from '@tropos/ui-web';
 import type { V } from '../types';
-import { Kpis } from './Kpis';
+import { Attention, type Alert } from './Attention';
+import { Kpis, SOURCE, type Kpi } from './Kpis';
+import { DayBars, daysTotal, dayLabel, dayName, type DaySeries } from './DayBars';
+import type { Bucket } from '../model/fleet';
+
+const TONE: Record<Bucket, string> = { 'ACTION REQUIRED': 'danger', READY: 'ok', CHARGING: 'info', WAITING: 'neutral', 'NO CURRENT DATA': 'neutral' };
+const ON_BOARD = ['VEHICLES', 'CHARGING NOW', 'READY TO DEPART', 'ACTION REQUIRED'];
 
 export function FleetOverview({ v }: { v: V }) {
+  const kpis = (v.fleetKpis ?? []) as Kpi[];
+  const board = (v.fleetBoard ?? []) as { label: Bucket; count: number; note: string }[];
+  const cost = (v.fleetCost ?? null) as DaySeries | null;
+  const total = cost ? cost.values.reduce((a, x) => a + x, 0) : 0;
+  const readings = SOURCE[kpis.find((k) => k.label === 'CHARGING NOW')?.src ?? ''];
+  const period = cost?.keys.length ? `${dayLabel(cost.keys[0]!)} – ${dayLabel(cost.keys.at(-1)!, true)}` : 'Last 14 days';
   return (
-    <>
-      <Kpis items={v.fleetKpis} label="Fleet today" />
-      <div style={{ "marginTop": "22px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
-        <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-          Fleet readiness
-        </div>
-        <div style={{ "marginTop": "4px", "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-          {v.fleetSub ?? "—"}
-        </div>
-        <div style={{ "marginTop": "16px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(150px,1fr))", "gap": "10px" }}>
-          {(v.statusBoard ?? []).map((b: any, b$i: number) => (
-            <Fragment key={b$i}>
-              <div style={{ "border": `1px solid ${b.border}`, "background": `${b.bg}`, "borderRadius": "11px", "padding": "14px" }}>
-                <div style={{ "display": "flex", "alignItems": "center", "gap": "7px" }}>
-                  <span style={{ "width": "8px", "height": "8px", "borderRadius": "4px", "background": `${b.dot}` }}></span>
-                  <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": `${b.fg}` }}>
-                    {b.label}
-                  </span>
-                </div>
-                <div style={{ "marginTop": "11px", "font": "600 28px/1 'JetBrains Mono',monospace", "color": `${b.fg}` }}>
-                  {b.count}
-                </div>
-                <div style={{ "marginTop": "7px", "font": "400 11.5px Archivo,sans-serif", "color": `${b.fg}` }}>
-                  {b.note}
-                </div>
-              </div>
-            </Fragment>
+    <div className="tp-root tp-stack">
+      <Attention v={v} items={(v.alerts ?? []) as Alert[]} empty="No vehicle is set to miss its departure, and every connected vehicle has reported recently." />
+
+      <Card title="Fleet readiness" subtitle={v.fleetSub ?? undefined}>
+        <ul className="ops-board" aria-label="Vehicles by status">
+          {board.map((b) => (
+            <li key={b.label} className={`ops-board__item ops-board__item--${b.count ? TONE[b.label] : 'none'}`}>
+              <span className="ops-board__label">{b.label}</span>
+              <span className="ops-board__count">{b.count}</span>
+              <span className="ops-board__note">{b.note}</span>
+            </li>
           ))}
-        </div>
-      </div>
-      <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,320px),1fr))", "gap": "14px" }}>
-        <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
-          <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-            Needs attention
-          </div>
-          <div style={{ "marginTop": "14px", "display": "flex", "flexDirection": "column", "gap": "9px" }}>
-            {(v.alerts ?? []).map((a: any, a$i: number) => (
-              <Fragment key={a$i}>
-                <div style={{ "display": "flex", "alignItems": "flex-start", "gap": "11px", "padding": "12px", "border": "1px solid #EFEDE8", "borderRadius": "10px" }}>
-                  <span style={{ "marginTop": "4px", "width": "8px", "height": "8px", "borderRadius": "4px", "background": `${a.dot}`, "flex": "none" }}></span>
-                  <div style={{ "minWidth": "0" }}>
-                    <div style={{ "font": "600 13.5px Archivo,sans-serif" }}>
-                      {a.title}
-                    </div>
-                    <div style={{ "marginTop": "3px", "font": "400 12px/1.45 Archivo,sans-serif", "color": "#5F6270" }}>
-                      {a.body}
-                    </div>
-                  </div>
-                  <span style={{ "marginLeft": "auto", "font": "600 11px 'JetBrains Mono',monospace", "color": `${a.dot === "#B4700A" ? "#8A5A08" : a.dot}`, "whiteSpace": "nowrap", "flex": "none" }}>
-                    {a.tag}
-                  </span>
-                </div>
-              </Fragment>
-            ))}
-          </div>
-        </div>
-        <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
-          <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between" }}>
-            <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-              Charging cost, last 14 days
-            </div>
-            <div style={{ "font": "600 12px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
-              {v.currency}
-            </div>
-          </div>
-          <div style={{ "marginTop": "18px", "display": "flex", "alignItems": "flex-end", "gap": "6px", "height": "130px" }}>
-            {(v.bars ?? []).map((b: any, b$i: number) => (
-              <Fragment key={b$i}>
-                <div style={{ "flex": "1", "display": "flex", "flexDirection": "column", "justifyContent": "flex-end", "height": "100%" }}>
-                  <div style={{ "height": `${b.h}`, "background": `${b.c}`, "borderRadius": "3px 3px 0 0" }}></div>
-                </div>
-              </Fragment>
-            ))}
-          </div>
-          <div style={{ "marginTop": "10px", "display": "flex", "justifyContent": "space-between", "font": "400 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
-            <span>
-              {v.chartFrom ?? ""}
-            </span>
-            <span>
-              {v.chartTo ?? ""}
-            </span>
-          </div>
-        </div>
-      </div>
-    </>
+        </ul>
+        <div className="tp-chart__meta"><span>Source: <ProvenanceTag source="calculated" />{readings ? <> from vehicle readings <ProvenanceTag source={readings} /></> : null}</span></div>
+      </Card>
+
+      <Kpis items={kpis.filter((k) => !ON_BOARD.includes(k.label))} label="Energy and cost" />
+
+      {cost?.keys.length ? (
+        <ChartFrame title="Charging cost per day" unit={`${cost.currency}, incl. VAT`} period={period} source={cost.sample ? 'simulated' : 'calculated'}
+          missing={[cost.otherCurrency ? `${cost.otherCurrency} session(s) billed in another currency are not included` : '', cost.partial ?? '', cost.sample ? 'Design sample, not your data' : ''].filter(Boolean).join(' · ') || undefined}
+          table={<DataTable caption={`Charging cost per day, ${cost.currency}`} rows={cost.keys.map((k, i) => ({ k, value: cost.values[i]! }))} rowKey={(r) => r.k}
+            columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Cost (${cost.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
+          {total ? <DayBars s={cost} what="Charging cost" /> : <Notice tone="info" title="No charging cost in this period.">No completed, priced sessions in {cost.currency} ended in the last {cost.keys.length} days. This is zero recorded cost, not missing data.</Notice>}
+          {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>{daysTotal(cost)}</p> : null}
+        </ChartFrame>
+      ) : <Card title="Charging cost per day"><Notice tone="warn" title="Cost could not be shown.">The session data for this period is not available, so no chart is drawn. This is not zero cost.</Notice></Card>}
+    </div>
   );
 }

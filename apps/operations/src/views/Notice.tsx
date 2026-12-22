@@ -12,7 +12,7 @@ export function Notice({ v }: { v: V }) {
       <div style={{ "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,330px),1fr))", "gap": "14px", "alignItems": "start" }}>
         <div style={{ "background": "#0E2E30", "borderRadius": "14px", "padding": "24px" }}>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".14em", "color": "#A9C6C5" }}>
-            SHOWN ONCE, ON ASSIGNMENT
+            {v.noticeTag}
           </div>
           <div style={{ "marginTop": "14px", "font": "600 24px/1.15 Archivo,sans-serif", "letterSpacing": "-.02em", "color": "#F1F5F3" }}>
             Your fleet vehicle is
@@ -20,7 +20,7 @@ export function Notice({ v }: { v: V }) {
             connected to Tropos
           </div>
           <div style={{ "marginTop": "12px", "font": "400 13.5px/1.6 Archivo,sans-serif", "color": "#A9C6C5", "textWrap": "pretty" }}>
-            {"Van 07 belongs to "}{v.org}{". While it is assigned to you, the organisation receives the following from the vehicle and the chargers it uses."}
+            {v.noticeVehicle}{" belongs to "}{v.org}{". While it is assigned to you, the organisation receives the following from the vehicle and the chargers it uses."}
           </div>
           <div style={{ "marginTop": "20px", "display": "flex", "flexDirection": "column", "gap": "9px" }}>
             {(v.noticeGets ?? []).map((n: any, n$i: number) => (
@@ -35,30 +35,14 @@ export function Notice({ v }: { v: V }) {
             ))}
           </div>
           <div style={{ "marginTop": "20px", "display": "flex", "flexDirection": "column", "gap": "9px" }}>
-            <div style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "12px", "padding": "13px 15px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px" }}>
+            {(v.noticeStates ?? []).map((n: { label: string; state: string }) => <div key={n.label} style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "12px", "padding": "13px 15px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px" }}>
               <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
-                Vehicle location
+                {n.label}
               </span>
               <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
-                DISABLED
+                {n.state}
               </span>
-            </div>
-            <div style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "12px", "padding": "13px 15px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px" }}>
-              <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
-                Driving-behaviour analytics
-              </span>
-              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
-                DISABLED
-              </span>
-            </div>
-            <div style={{ "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "12px", "padding": "13px 15px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "11px" }}>
-              <span style={{ "font": "500 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
-                Outside working hours
-              </span>
-              <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": "#14403F", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": "#A9C6C5" }}>
-                NOT COLLECTED
-              </span>
-            </div>
+            </div>)}
           </div>
           <div style={{ "marginTop": "20px", "display": "flex", "gap": "9px", "flexWrap": "wrap" }}>
             <button onClick={v.ackNotice} style={{ "height": "44px", "padding": "0 16px", "border": "0", "background": `${v.ackBg}`, "borderRadius": "10px", "font": "600 14px Archivo,sans-serif", "color": `${v.ackFg}`, "cursor": "pointer" }}>
@@ -88,9 +72,9 @@ export function Notice({ v }: { v: V }) {
                 </div>
                 <div style={{ "textWrap": "pretty" }}>
                   <strong>
-                    What is never collected.
+                    What is not collected.
                   </strong>
-                  {" Location, driving behaviour and anything outside working hours. If the fleet ever wants one of these, you are shown a new notice before it starts."}
+                  {" "}{v.noticeNever}
                 </div>
                 <div style={{ "textWrap": "pretty" }}>
                   <strong>
@@ -116,54 +100,34 @@ export function Notice({ v }: { v: V }) {
               If the vehicle can also be used privately
             </div>
             <div style={{ "marginTop": "9px", "font": "400 13px/1.65 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-              Where an organisation permits private use, the driver gets an off-duty mode. Charging that happens in off-duty mode is recorded for billing but is not attributed to a work trip, and readiness reporting pauses. The mode is visible to both sides — the driver sees that it is on, the fleet sees that the vehicle is off duty, and neither can turn it on for the other.
+              {v.offDuty ? 'Where an organisation permits private use, the driver gets an off-duty mode. Charging that happens in off-duty mode is recorded for billing but is not attributed to a work trip, and readiness reporting pauses. The mode is visible to both sides — the driver sees that it is on, the fleet sees that the vehicle is off duty, and neither can turn it on for the other.'
+                : "An off-duty mode is planned and not available yet. Until it is, readings and charging during private use are recorded like any other, and the fleet can see them."}
             </div>
-            <div style={{ "marginTop": "14px", "display": "flex", "alignItems": "center", "gap": "9px" }}>
+            {v.offDuty ? <div style={{ "marginTop": "14px", "display": "flex", "alignItems": "center", "gap": "9px" }}>
               <span style={{ "padding": "4px 8px", "borderRadius": "6px", "background": "#F2EFE3", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#7A5510" }}>
                 FLEET V2
               </span>
               <span style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
                 Off-duty mode is not in the MVP
               </span>
-            </div>
+            </div> : null}
           </div>
           <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "18px" }}>
             <div style={{ "font": "600 15px Archivo,sans-serif" }}>
               How long it is kept
             </div>
             <div style={{ "marginTop": "12px", "display": "flex", "flexDirection": "column", "gap": "10px" }}>
-              <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-                <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                  Readiness and battery readings
-                </span>
-                <span style={{ "font": "600 12px 'JetBrains Mono',monospace" }}>
-                  90 DAYS
-                </span>
-              </div>
-              <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-                <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                  Charging and cost records
-                </span>
-                <span style={{ "font": "600 12px 'JetBrains Mono',monospace" }}>
-                  7 YEARS
-                </span>
-              </div>
-              <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-                <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                  Driver assignment history
-                </span>
-                <span style={{ "font": "600 12px 'JetBrains Mono',monospace" }}>
-                  24 MONTHS
-                </span>
-              </div>
-              <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-                <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                  Location
-                </span>
-                <span style={{ "font": "600 12px 'JetBrains Mono',monospace", "color": "#0A6E55" }}>
-                  NOT HELD
-                </span>
-              </div>
+              {(v.noticeRetention ?? []).map((r: { label: string; period: string }) => (
+                <div key={r.label} style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
+                  <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
+                    {r.label}
+                  </span>
+                  <span style={{ "font": "600 12px 'JetBrains Mono',monospace", "textAlign": "right" }}>
+                    {r.period}
+                  </span>
+                </div>
+              ))}
+              {(v.noticeRetention ?? []).length ? null : <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>The periods could not be loaded from Tropos Core. Try again before relying on this page.</span>}
             </div>
           </div>
         </div>

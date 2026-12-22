@@ -69,8 +69,8 @@ device.
 - **Browser storage is not validated secure storage.** Offline data (including queued evidence files) is protected by the
   device lock and browser profile; it is keyed per person, offline copies expire, and sign-out removes synced data. A
   disconnected device cannot be wiped remotely. The native (Expo) decision is C.9F.2, after employee testing.
-- **Dispatch usability.** Energy's dispatch form takes the work order reference and the assignee's user id as typed
-  values; pickers depend on a people directory for providers, which is not built.
+- **Dispatch usability (resolved in C.10.1).** Energy's dispatch form took the work order reference and the assignee's user id as typed
+  values. Jobs and people are now chosen by name.
 - **Supervisor sign-in to Energy in development** is not on Energy's account list (its sign-in screen has a visual
   baseline); supervisors use the API or a real identity-provider sign-in.
 - **Form templates are drafts** and say so. REAP engineering must approve them before field use; no acceptance limits

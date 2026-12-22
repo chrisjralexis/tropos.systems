@@ -24,7 +24,7 @@ export function Energy({ v }: { v: V }) {
               </label>
             ) : null}
             <div style={{ "marginTop": "5px", "font": "400 13px Archivo,sans-serif", "color": "#A9C6C5" }}>
-              Concept. Same shell, same tables, same status vocabulary — one additional module.
+              Early view of one site’s energy flow. Tropos Energy has the full record.
             </div>
           </div>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".13em", "color": "#A9C6C5" }}>

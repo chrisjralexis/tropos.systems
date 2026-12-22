@@ -15,7 +15,7 @@ export function Support({ v }: { v: V }) {
             {v.supportHeading}
           </div>
           <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-            In-app, WhatsApp and the published support line all land in one queue
+            Cases drivers report in the app, and those your staff record from calls and messages
           </div>
         </div>
         <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>
@@ -116,43 +116,21 @@ export function Support({ v }: { v: V }) {
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Service commitments
           </div>
-          <div style={{ "marginTop": "14px", "display": "flex", "flexDirection": "column", "gap": "11px" }}>
-            <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-              <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                First response, in-app
-              </span>
-              <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>
-                2 HOURS
-              </span>
+          {v.supportCommitments ? <>
+            <div style={{ "marginTop": "14px", "display": "flex", "flexDirection": "column", "gap": "11px" }}>
+              {v.supportCommitments.map(([label, time]: [string, string]) => (
+                <div key={label} style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
+                  <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>{label}</span>
+                  <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>{time}</span>
+                </div>
+              ))}
             </div>
-            <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-              <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                First response, stranded driver
-              </span>
-              <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>
-                15 MINUTES
-              </span>
+            <div style={{ "marginTop": "14px", "paddingTop": "13px", "borderTop": "1px solid #EFEDE8", "font": "400 12.5px/1.55 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
+              A stranded driver at a faulted charger is the only contact that pages someone. Everything else waits for working hours.
             </div>
-            <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-              <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                Refund decision
-              </span>
-              <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>
-                24 HOURS
-              </span>
-            </div>
-            <div style={{ "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
-              <span style={{ "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                Money back on the card
-              </span>
-              <span style={{ "font": "600 12.5px 'JetBrains Mono',monospace" }}>
-                3 WORKING DAYS
-              </span>
-            </div>
-          </div>
-          <div style={{ "marginTop": "14px", "paddingTop": "13px", "borderTop": "1px solid #EFEDE8", "font": "400 12.5px/1.55 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-            A stranded driver at a faulted charger is the only contact that pages someone. Everything else waits for working hours.
-          </div>
+          </> : <div style={{ "marginTop": "9px", "font": "400 13px/1.6 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
+            No response times are set for your organisation. Each case shows how long it has been open. Tropos does not page or call anyone: a driver who is stranded must be able to reach a person by telephone.
+          </div>}
         </div>
       </div>
     </>

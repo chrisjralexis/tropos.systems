@@ -62,6 +62,15 @@ export function revenueByDay(sessions: OperatorSession[], currency: string, days
   return { keys, values, otherCurrency };
 }
 
+/** The console reads the latest sessions, at most this many. */
+export const SESSION_LIMIT = 500;
+/** Says from which day a daily chart is complete when the limit was reached inside its period (C.10.1); otherwise undefined. */
+export function cappedNote(sessions: OperatorSession[], firstDay: string): string | undefined {
+  if (sessions.length < SESSION_LIMIT) return undefined;
+  const oldest = sessions.map((x) => dayOf(x.requestedAt ?? x.startedAt)).filter((k): k is string => !!k).sort()[0];
+  return oldest && oldest >= firstDay ? `Only the latest ${SESSION_LIMIT} sessions were read, back to ${oldest}: that day and earlier days are incomplete` : undefined;
+}
+
 export function sessionCounts(sessions: OperatorSession[]) {
   const active = sessions.filter(isActive);
   return { active: active.length, activeSites: new Set(active.map((x) => x.siteId)).size, completed: sessions.filter((x) => x.state === 'completed').length,

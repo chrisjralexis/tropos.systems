@@ -19,11 +19,19 @@ export function attentionOf(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAla
   if (s.lifecycle === 'planned') return null;
   const reasons: string[] = []; let level: Attention['level'] = 'watch';
   if (s.openAlarms > 0) { reasons.push(`${s.openAlarms} open alarm${s.openAlarms === 1 ? '' : 's'}`); level = 'investigate'; }
-  if (s.underperformance?.severity === 'investigate') { reasons.push(`generation ${Math.round(s.underperformance.ratio * 100)} % of expected (${s.underperformance.basis})`); level = 'investigate'; }
-  else if (s.underperformance?.severity === 'watch') reasons.push(`generation ${Math.round(s.underperformance.ratio * 100)} % of expected (${s.underperformance.basis})`);
+  // With measured sunlight the finding is a performance ratio, not a share of the expected generation (C.10.1).
+  const u = s.underperformance;
+  const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
+  if (u?.severity === 'investigate') { reasons.push(why); level = 'investigate'; } else if (u?.severity === 'watch') reasons.push(why);
   if (s.generationKwh == null) reasons.push('no generation data in the period');
   else if (s.dataCompleteness < 0.9) reasons.push(`data completeness ${Math.round(s.dataCompleteness * 100)} %`);
   return reasons.length ? { level, reasons } : null;
+}
+
+/** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
+ *  sensor, so the same heading meant two different things (C.10.1). null = nothing to compare. */
+export function vsExpected(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'generationKwh' | 'expectedKwh'>): number | null {
+  return s.lifecycle === 'planned' || s.generationKwh == null || !(s.expectedKwh > 0) ? null : s.generationKwh / s.expectedKwh;
 }
 
 const SRC: Record<string, Provenance> = { measured: 'measured', reported: 'reported', calculated: 'calculated', estimated: 'estimated', simulated: 'simulated', unavailable: 'none' };
@@ -115,13 +123,13 @@ export function PortfolioWorkspace({ sites, pf, periodLabel, onOpen }: { sites: 
               { id: 'kwp', header: 'kWp DC', numeric: true, sort: (r) => r.s.dcKwp, cell: (r) => fmtNumber(r.s.dcKwp, 1) },
               { id: 'gen', header: 'Generation', numeric: true, sort: (r) => r.s.generationKwh, cell: (r) => r.s.lifecycle === 'planned' ? '—' : <span>{kwh(r.s.generationKwh)} <ProvenanceTag source={SRC[r.s.provenance?.generation ?? 'unavailable'] ?? 'none'} /></span> },
               { id: 'yield', header: 'Specific yield (kWh/kWp)', numeric: true, sort: (r) => r.s.specificYield, cell: (r) => r.s.lifecycle === 'planned' || r.s.specificYield == null ? '—' : fmtNumber(r.s.specificYield, 1) },
-              { id: 'vs', header: 'Vs expected', numeric: true, sort: (r) => r.s.underperformance?.ratio ?? null, cell: (r) => r.s.underperformance ? `${Math.round(r.s.underperformance.ratio * 100)} %` : '—' },
+              { id: 'vs', header: 'Vs expected', numeric: true, sort: (r) => vsExpected(r.s), cell: (r) => pct(vsExpected(r.s)) },
               { id: 'pr', header: 'PR', numeric: true, sort: (r) => r.s.performanceRatio, cell: (r) => pct(r.s.performanceRatio) },
               { id: 'data', header: 'Data', numeric: true, sort: (r) => (r.s.lifecycle === 'planned' ? null : r.s.dataCompleteness), cell: (r) => (r.s.lifecycle === 'planned' ? '—' : pct(r.s.dataCompleteness)) },
               { id: 'alarms', header: 'Alarms', numeric: true, sort: (r) => r.s.openAlarms, cell: (r) => r.s.openAlarms ? <Badge tone="danger">{r.s.openAlarms}</Badge> : '0' },
               { id: 'attention', header: 'Attention', sort: (r) => (r.a ? (r.a.level === 'investigate' ? 2 : 1) : 0), cell: (r) => r.a ? <Badge tone={(r.a.level === 'investigate' ? 'danger' : 'warn') as Tone} title={r.a.reasons.join('; ')}>{r.a.level === 'investigate' ? 'Investigate' : 'Watch'}</Badge> : r.s.lifecycle === 'planned' ? '—' : <Badge tone="ok">On track</Badge> },
             ]} />
-          <Notice tone="info">Performance ratio is shown only where plane-of-array irradiance is measured; otherwise “—” and the expected-yield model (an estimate) is used for “vs expected”. Planned facilities carry no generation, yield or savings.</Notice>
+          <Notice tone="info">“Vs expected” compares generation with the expected-yield model, which is an estimate. The performance ratio (PR) also allows for the sunlight received, and is shown only where a sensor measures it. Planned facilities carry no generation, yield or savings.</Notice>
         </div>
       </Card>
     </div>

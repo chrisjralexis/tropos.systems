@@ -166,7 +166,7 @@ for (const width of WIDTHS) {
     await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible({ timeout: 20_000 });
     cur = 'portfolio'; await inspect(page, 'energy', cur, width);
     // C.10.1: the portfolio's other views were never visited (a phone overflow there went unnoticed).
-    for (const view of ['maintenance', 'edge']) {
+    for (const view of ['maintenance', 'field', 'edge']) {
       cur = view;
       await page.evaluate((h) => { location.hash = h; }, `#/${view}`);
       await page.waitForTimeout(500);
