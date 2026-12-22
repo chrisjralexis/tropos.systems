@@ -77,7 +77,7 @@ test('no serious accessibility violations on the main Driver screens at 320 × 5
   await page.getByText('Map', { exact: true }).last().click();
   // Audit the settled screen. The station pop-up fades in (Leaflet opacity transition); auditing mid-fade measured
   // partial-opacity text as low contrast (a CI run failed intermittently). Wait until it is fully opaque.
-  await expect(page.getByText(/\d+ CHARGERS · \d+ PUBLIC/)).toBeVisible();
+  await expect(page.getByText(/^\d+ CHARGERS · AVAILABILITY AS OF/)).toBeVisible();
   // Markers and clusters fade in the same way (Leaflet.markercluster): every overlay must be fully opaque first.
   const overlays = page.frameLocator('iframe').locator('.leaflet-popup, .leaflet-marker-icon');
   // The map can re-cluster shortly after loading (new icons fade in again), so require the same fully opaque
@@ -113,7 +113,7 @@ test('favourites are saved to the account and survive a reload (and appear in th
   await page.getByText(/^Continue/).click();
   await page.getByText('Map', { exact: true }).last().click();
   await page.getByRole('switch', { name: '★ Favourites' }).click();
-  await expect(page.getByText(/^1 CHARGERS/)).toBeVisible();
+  await expect(page.getByText(/^1 CHARGER · /)).toBeVisible();
 });
 
 test.describe('notifications', () => {

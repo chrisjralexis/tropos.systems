@@ -43,6 +43,7 @@ import RewardsScreen from './src/screens/RewardsScreen';
 import GarageScreen from './src/screens/GarageScreen';
 import HomeChargeScreen from './src/screens/HomeChargeScreen';
 import IssueScreen from './src/screens/IssueScreen';
+import ReportsScreen from './src/screens/ReportsScreen';
 import ConnectScreen from './src/screens/ConnectScreen';
 import ConsentScreen from './src/screens/ConsentScreen';
 import MyEvScreen from './src/screens/MyEvScreen';
@@ -74,6 +75,7 @@ const NAV_SCREENS = new Set([
   'privacy',
   'sessions',
   'directions',
+  'reports',
 ]);
 const DARK_SCREENS = new Set(['welcome', 'scan', 'session']);
 
@@ -99,6 +101,7 @@ function Root() {
     garage: GarageScreen,
     homecharge: HomeChargeScreen,
     issue: IssueScreen,
+    reports: ReportsScreen,
     connect: ConnectScreen,
     consent: ConsentScreen,
     ev: MyEvScreen,

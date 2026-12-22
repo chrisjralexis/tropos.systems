@@ -57,16 +57,19 @@ export function RecoveredBanner({ onDismiss }: { onDismiss: () => void }) {
 
 export interface LiveNotification { id: string; kind: string; title: string; body: string; createdAt: string; readAt: string | null }
 
-export function LiveNotifications({ items, onMarkAll, prefs, onPref, onOpen }: { items: (LiveNotification & { refType?: string | null; refId?: string | null })[]; onMarkAll: () => void; prefs: Record<string, boolean> | null; onPref: (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => void; onOpen?: (n: { refType: string | null; refId: string | null }) => void }) {
+export function LiveNotifications({ items, loaded, onMarkAll, prefs, onPref, onOpen }: { /** null = still loading, false = the last load failed. */ loaded: boolean | null; items: (LiveNotification & { refType?: string | null; refId?: string | null })[]; onMarkAll: () => void; prefs: Record<string, boolean> | null; onPref: (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => void; onOpen?: (n: { refType: string | null; refId: string | null }) => void }) {
   return (
     <View style={{ gap: 12 }}>
       <View style={s.rowBetween}>
         <Text style={s.label}>{items.filter((n) => !n.readAt).length} UNREAD</Text>
-        <Pressable onPress={onMarkAll} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Mark all read</Text></Pressable>
+        {items.some((n) => !n.readAt) ? <Pressable onPress={onMarkAll} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={s.link}>Mark all read</Text></Pressable> : null}
       </View>
-      {items.length === 0 ? <Card style={{ padding: 16 }}><Text style={s.muted}>No notifications yet. You'll see charging, receipt, support and fleet updates here.</Text></Card> : null}
+      {loaded == null ? <Text style={s.muted} accessibilityLiveRegion="polite">Loading your notifications…</Text> : null}
+      {loaded === false ? <Card style={{ padding: 16 }}><Text style={s.muted}>{items.length ? 'Your notifications could not be updated. The last ones loaded are shown.' : 'Your notifications could not be loaded. Try again when you have a connection.'}</Text></Card> : null}
+      {loaded && items.length === 0 ? <Card style={{ padding: 16 }}><Text style={s.muted}>No notifications yet. You'll see charging, receipt, support and fleet updates here.</Text></Card> : null}
       {items.map((n) => {
-        const opens = !!onOpen && n.refType === 'session' && !!n.refId;
+        const isReport = n.refType === 'support_case';
+        const opens = !!onOpen && (isReport || n.refType === 'session') && !!n.refId;
         const card = (
         <Card key={n.id} style={n.readAt ? { padding: 16 } : { padding: 16, borderColor: colors.teal }}>
           <View style={s.rowBetween}>
@@ -74,13 +77,13 @@ export function LiveNotifications({ items, onMarkAll, prefs, onPref, onOpen }: {
             <Text style={s.tag}>{n.kind.toUpperCase()}</Text>
           </View>
           <Text style={s.body}>{n.body}</Text>
-          <Text style={s.mutedSmall}>{new Date(n.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{opens ? ' · Open receipt ›' : ''}</Text>
+          <Text style={s.mutedSmall}>{new Date(n.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{opens ? (isReport ? ' · Open your reports ›' : ' · Open receipt ›') : ''}</Text>
         </Card>
         );
         // C.3 (WCAG 2.5.3, label in name): the visible card text names the button; a separate label that left out the
         // kind and time failed axe `label-content-name-mismatch`.
         return opens ? (
-          <Pressable key={n.id} onPress={() => onOpen!({ refType: n.refType ?? null, refId: n.refId ?? null })} accessibilityRole="button" accessibilityHint="Opens the receipt">{card}</Pressable>
+          <Pressable key={n.id} onPress={() => onOpen!({ refType: n.refType ?? null, refId: n.refId ?? null })} accessibilityRole="button" accessibilityHint={isReport ? 'Opens your reports' : 'Opens the receipt'}>{card}</Pressable>
         ) : card;
       })}
       {prefs ? (
@@ -150,7 +153,7 @@ const s = StyleSheet.create({
   body: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 13.5, lineHeight: 19, color: '#14151A' },
   muted: { fontFamily: fonts.archivo.regular, fontSize: 13, lineHeight: 18, color: colors.textMuted },
   mutedSmall: { marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 12, color: colors.textMuted },
-  tag: { fontFamily: fonts.mono.regular, fontSize: 10.5, color: colors.teal, backgroundColor: colors.tealTint, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  tag: { fontFamily: fonts.mono.regular, fontSize: 11, color: colors.teal, backgroundColor: colors.tealTint, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   btn: { height: 46, borderRadius: 12, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   btnText: { fontFamily: fonts.archivo.semibold, fontSize: 15, color: '#fff' },
   btnOutline: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#D8D5CF', alignItems: 'center', justifyContent: 'center' },

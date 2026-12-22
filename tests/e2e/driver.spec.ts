@@ -64,7 +64,9 @@ test('live build: a billing complaint on the receipt opens a refund case routed 
   await expect(page.getByText(/Sandbox receipt/)).toBeVisible();
   await page.getByText('Report issue').click();
   await page.getByText('The amount looks wrong').click();
-  await page.getByText('Send to REAP operations').click();
+  // The report names the session just charged, and asks for exactly what was paid.
+  await expect(page.getByText(/You are asking for EC\$ \d+\.\d\d back/)).toBeVisible();
+  await page.getByRole('button', { name: 'Send refund request' }).click();
   await expect(page.getByText(/CASE CS-[A-Z0-9_]+ OPENED/)).toBeVisible();
   // The operator sees it in the disputes queue with the session's meter evidence.
   const { token } = await (await request.post('http://127.0.0.1:4000/v1/auth/dev-login', { data: { email: 'operator@example.invalid' } })).json();
@@ -80,7 +82,7 @@ test('live build: wallet top-up goes through the sandbox payment provider', asyn
   await page.getByText('Account', { exact: true }).click();
   await page.getByText('Wallet & payment').click();
   await page.getByText(/^Top up/).first().click();
-  await page.getByText(/^Add 100\.00/).click();
+  await page.getByText(/^Add EC\$ 100\.00/).click();
   await expect(page.getByText(/Top-up successful/)).toBeVisible();
   expect(await balance()).toBe(before + 10_000);
 });
@@ -156,20 +158,17 @@ test('live build: deferred features are labelled as not available in the beta', 
   await expect(page.getByText('NOT AVAILABLE IN THE BETA')).toBeVisible();
 });
 
-test('live build: analytics sample figures are tagged SAMPLE, never MEASURED or ESTIMATED (C.3 DRV-02)', async ({ page }) => {
+test('live build: analytics shows the driver\'s own records and no sample figure at all (C.3 DRV-02, C.10.3C)', async ({ page }) => {
   await signIn(page, 'http://127.0.0.1:8081/');
   await page.getByText('Account', { exact: true }).click();
   await page.getByText('Garage', { exact: true }).click();
   await page.getByText('Open my EV', { exact: true }).click();
   await page.getByText('Driving and charging analytics', { exact: true }).click();
-  // C.9.6.1: the design samples are a collapsed "future" section; the screen opens on the person's own records.
-  await expect(page.getByText('Coming later: driving analytics', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not in the beta: driving analytics', { exact: true })).toBeVisible();
   await expect(page.getByText('SAMPLE', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show design preview (sample figures)' }).click();
-  await expect(page.getByText('NOT AVAILABLE IN THE BETA', { exact: true })).toBeVisible();
-  await expect(page.getByText('SAMPLE', { exact: true }).first()).toBeVisible();
-  // C.9.3 / C.9.4.6: the only provenance tag allowed outside SAMPLE is on the server-computed charging summary panel,
-  // and it follows the server's provenance: the seeded sandbox sessions are SIMULATED, so nothing reads MEASURED.
+  await expect(page.getByText(/design preview/i)).toHaveCount(0);
+  await expect(page.getByText(/COST \/ KM|RENEWABLE SHARE|FUEL NOT BOUGHT/)).toHaveCount(0);
+  // C.9.3 / C.9.4.6: the only provenance tag is on the server-computed charging summary panel, and it follows the server's provenance: the seeded sandbox sessions are SIMULATED, so nothing reads MEASURED.
   const panel = page.locator('[aria-label^="Your charging, last 12 calendar months"]');
   await expect(panel).toHaveCount(1);
   await expect(panel.getByText('SIMULATED', { exact: true })).toHaveCount(1);

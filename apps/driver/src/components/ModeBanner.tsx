@@ -31,7 +31,7 @@ export function ModeBanner() {
 
 const styles = StyleSheet.create({
   chip: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(46,36,16,0.82)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, zIndex: 50 },
-  chipText: { color: '#D8C79C', fontFamily: fonts.mono.medium, fontSize: 9, letterSpacing: 0.8 },
+  chipText: { color: '#D8C79C', fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 0.8 },
   toast: { position: 'absolute', left: 12, right: 12, backgroundColor: colors.dangerTint, borderColor: colors.dangerBorder, borderWidth: 1, borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, zIndex: 60 },
   toastText: { flex: 1, color: colors.dangerInk, fontFamily: fonts.archivo.medium, fontSize: 13 },
   dismiss: { minHeight: 32, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.cardBg },

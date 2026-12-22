@@ -1,10 +1,12 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { distanceText } from '../data/sites';
 import { currencyLabel as curLabel } from '../state/chargingFlow';
+import { siteStatus } from '../state/siteStatus';
+import { figureSize } from '../components/ui';
 
 export default function HomeScreen() {
   const {
@@ -13,7 +15,7 @@ export default function HomeScreen() {
     goMap,
     goVehicle,
     openStation,
-    nearestSite,
+    homeSite: nearestSite,
     goWallet,
     goNotifications,
     charging,
@@ -48,6 +50,8 @@ export default function HomeScreen() {
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const walletCur = live ? curLabel(liveDriver.walletCurrency) : 'EC$';
   const insets = useSafeAreaInsets();
+  const near = siteStatus(nearestSite);
+  const figure = figureSize([monthKwhTotal, monthSpend, monthSessions], 19, useWindowDimensions().width);
 
   return (
     <ScrollView
@@ -69,7 +73,7 @@ export default function HomeScreen() {
               </View>
             )}
           </Pressable>
-          <Pressable style={styles.avatar} onPress={goAccount}>
+          <Pressable style={styles.avatar} onPress={goAccount} accessibilityRole="button" accessibilityLabel={`${profile.initials}: your account`}>
             <Text style={styles.avatarText}>{profile.initials}</Text>
           </Pressable>
         </View>
@@ -107,6 +111,8 @@ export default function HomeScreen() {
           <View>
             <Text style={styles.vehicleName}>{homeVehicle.name}</Text>
             <Text style={styles.vehicleMeta}>{homeVehicle.meta}</Text>
+            {/* A battery level always says where it comes from. */}
+            {homeVehicle.source ? <Text style={styles.vehicleSource}>{homeVehicle.source}</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={styles.socBig}>
@@ -129,25 +135,22 @@ export default function HomeScreen() {
         </Pressable>
       ) : null}
 
-      <Pressable style={styles.findBtn} onPress={goMap}>
+      <Pressable style={styles.findBtn} onPress={goMap} accessibilityRole="button">
         <Text style={styles.findBtnText}>Find a charger</Text>
         <Text style={styles.findBtnMap}>MAP ›</Text>
       </Pressable>
 
-      <Pressable style={styles.walletStrip} onPress={goWallet}>
+      <Pressable style={styles.walletStrip} onPress={goWallet} accessibilityRole="button">
         <View style={styles.walletLeft}>
           <View style={styles.walletChip}>
             <Text style={styles.walletChipText}>{walletCur}</Text>
           </View>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.walletTitle}>Wallet balance</Text>
             <Text style={styles.walletSub}>{live ? 'Sandbox wallet · top up manually' : `Auto top-up at ${autoThreshold}`}</Text>
           </View>
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.walletBalance}>{balance}</Text>
-          <Text style={styles.walletCurrency}>{walletCur}</Text>
-        </View>
+        <Text style={styles.walletBalance}>{balance === '—' ? '—' : `${walletCur} ${balance}`}</Text>
       </Pressable>
 
       {faultActive && (
@@ -173,19 +176,15 @@ export default function HomeScreen() {
 
       <View>
         <Text style={styles.sectionLabel}>{live ? 'CLOSEST TO GRAND ANSE' : 'NEAREST AVAILABLE'}</Text>
-        <Pressable style={styles.nearestCard} onPress={() => openStation(nearestSite.id)}>
+        <Pressable style={styles.nearestCard} onPress={() => openStation(nearestSite.id)} accessibilityRole="button" accessibilityHint="Opens the station">
           <View style={styles.nearestTopRow}>
-            <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.nearestName}>{nearestSite.name}</Text>
-              <Text style={styles.nearestSub}>
-                {nearestSite.address} · {distanceText(nearestSite.crow, live)}
-              </Text>
-            </View>
-            <View style={styles.freeBadge}>
-              <View style={styles.freeDot} />
-              <Text style={styles.freeText}>{nearestSite.avail} FREE</Text>
+            <Text style={[styles.nearestName, { flex: 1 }]}>{nearestSite.name}</Text>
+            <View style={[styles.freeBadge, { backgroundColor: near.bg }]}>
+              <View style={[styles.freeDot, { backgroundColor: near.dot }]} />
+              <Text style={[styles.freeText, { color: near.color }]}>{near.text}</Text>
             </View>
           </View>
+          <Text style={styles.nearestSub}>{nearestSite.address} · {distanceText(nearestSite.crow, live)}</Text>
           <View style={styles.nearestStatsRow}>
             <View>
               <Text style={styles.statValue}>{nearestSite.maxKw} kW</Text>
@@ -195,7 +194,7 @@ export default function HomeScreen() {
               <Text style={styles.statValue}>
                 {nearestSite.price == null ? '—' : formatMoney(nearestSite.price)}
               </Text>
-              <Text style={styles.statLabel}>{live ? curLabel(nearestSite.currency ?? null) : currencyLabel} / kWh</Text>
+              <Text style={styles.statLabel}>{nearestSite.price == null ? 'Price not published' : `${live ? curLabel(nearestSite.currency ?? null) : currencyLabel} / kWh`}</Text>
             </View>
             <View>
               <Text style={styles.statValue}>{nearestSite.hours.split(' ')[0]}</Text>
@@ -209,15 +208,15 @@ export default function HomeScreen() {
         <Text style={styles.sectionLabel}>{monthLabel}</Text>
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
-            <Text style={styles.statCardValue}>{monthKwhTotal}</Text>
+            <Text style={[styles.statCardValue, { fontSize: figure }]}>{monthKwhTotal}</Text>
             <Text style={styles.statCardLabel}>kWh</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statCardValue}>{monthSpend}</Text>
+            <Text style={[styles.statCardValue, { fontSize: figure }]}>{monthSpend}</Text>
             <Text style={styles.statCardLabel}>{live ? monthCurrency : walletCur} spend</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statCardValue}>{monthSessions}</Text>
+            <Text style={[styles.statCardValue, { fontSize: figure }]}>{monthSessions}</Text>
             <Text style={styles.statCardLabel}>Sessions</Text>
           </View>
         </View>
@@ -230,6 +229,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  vehicleSource: { marginTop: 5, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 0.6, color: colors.textOnDarkMuted },
   monthNote: { marginTop: 8, fontFamily: fonts.archivo.regular, fontSize: 12.5, lineHeight: 18, color: colors.textMuted },
   addVehicleBtn: { marginTop: 12, padding: 16, borderRadius: radii.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.teal, backgroundColor: colors.cardBg },
   addVehicleText: { fontFamily: fonts.archivo.semibold, fontSize: 15.5, color: colors.teal },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fonts.mono.semibold, fontSize: 10, color: '#fff' },
+  badgeText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: '#fff' },
   avatar: {
     width: 44,
     height: 44,
@@ -307,13 +307,13 @@ const styles = StyleSheet.create({
   },
   chargingLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   pulseDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
-  chargingLabel: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.3, color: colors.lime },
+  chargingLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.3, color: colors.lime },
   chargingStat: { marginTop: 7, fontFamily: fonts.archivo.semibold, fontSize: 17, color: '#fff' },
   chevron: { fontSize: 20, color: '#fff' },
   vehicleCard: { backgroundColor: colors.tealDeep, borderRadius: 16, padding: 18 },
   vehicleTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   vehicleName: { fontFamily: fonts.archivo.semibold, fontSize: 16, color: colors.textOnDark },
-  vehicleMeta: { marginTop: 4, fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1, color: colors.textOnDarkMuted },
+  vehicleMeta: { marginTop: 4, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1, color: colors.textOnDarkMuted },
   socBig: { fontFamily: fonts.mono.semibold, fontSize: 30, color: colors.textOnDark },
   socUnit: { fontSize: 15, color: colors.textOnDarkMuted },
   rangeText: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 11, color: colors.textOnDarkMuted },
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.lg,
   },
-  walletLeft: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  walletLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
   walletChip: {
     width: 34,
     height: 34,
@@ -354,8 +354,7 @@ const styles = StyleSheet.create({
   walletChipText: { fontFamily: fonts.mono.semibold, fontSize: 11, color: colors.teal },
   walletTitle: { fontFamily: fonts.archivo.semibold, fontSize: 15, color: colors.textPrimary },
   walletSub: { marginTop: 2, fontFamily: fonts.archivo.regular, fontSize: 12, color: colors.textFaint },
-  walletBalance: { fontFamily: fonts.mono.semibold, fontSize: 17, color: colors.textPrimary },
-  walletCurrency: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 11, color: colors.textFaint },
+  walletBalance: { flexShrink: 0, fontFamily: fonts.mono.semibold, fontSize: 17, color: colors.textPrimary },
   faultBanner: {
     paddingVertical: 14,
     paddingHorizontal: 15,
@@ -366,7 +365,7 @@ const styles = StyleSheet.create({
   },
   faultLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   faultDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.danger },
-  faultLabel: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.3, color: colors.dangerInk },
+  faultLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.3, color: colors.dangerInk },
   faultBody: { marginTop: 7, fontFamily: fonts.archivo.regular, fontSize: 13, lineHeight: 19, color: colors.dangerBody },
   faultActions: { marginTop: 11, flexDirection: 'row', gap: 8 },
   faultPrimaryBtn: {
@@ -388,14 +387,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   faultSecondaryText: { fontFamily: fonts.archivo.semibold, fontSize: 13, color: colors.dangerInk },
-  sectionLabel: { fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1.35, color: colors.textFaint, marginBottom: 9 },
+  sectionLabel: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.35, color: colors.textFaint, marginBottom: 9 },
   nearestCard: { backgroundColor: colors.cardBg, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: 15 },
   nearestTopRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   nearestName: { fontFamily: fonts.archivo.semibold, fontSize: 16, color: colors.textPrimary },
   nearestSub: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 13.5, color: colors.textMuted },
   freeBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 9, backgroundColor: colors.successBg, borderRadius: 7 },
   freeDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
-  freeText: { fontFamily: fonts.mono.semibold, fontSize: 10, letterSpacing: 0.6, color: colors.successText },
+  freeText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.3, color: colors.successText },
   nearestStatsRow: { marginTop: 13, paddingTop: 13, borderTopWidth: 1, borderTopColor: colors.divider, flexDirection: 'row', gap: 20 },
   statValue: { fontFamily: fonts.mono.semibold, fontSize: 15, color: colors.textPrimary },
   statLabel: { marginTop: 2, fontFamily: fonts.archivo.regular, fontSize: 11, color: colors.textFaint },

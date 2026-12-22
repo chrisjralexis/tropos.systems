@@ -2,15 +2,21 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme';
-import { useApp } from '../state/AppState';
-import { currencyLabel as curLabel } from '../state/chargingFlow';
-
-const FILTERS = ['Last 30 days', 'All vehicles', 'All sites'];
+import { useApp, type HistorySession } from '../state/AppState';
+import { ChipGroup, InlineNotice } from '../components/ds';
+import { earlierMayMatch, filterHistory, HISTORY_PERIODS, type HistoryPeriod } from '../state/reports';
+import { currencyLabel as curLabel, paymentWord } from '../state/chargingFlow';
 
 export default function HistoryScreen() {
-  const { sessions, openReceipt, walletCurrencyLabel: currencyLabel, monthSpend, formatMoney, monthKwhTotal, live, liveDriver, monthCurrency, monthOther, monthFleetNote, monthUnpaidNote, monthUnavailable } = useApp();
+  const { sessions, openReceipt, walletCurrencyLabel: currencyLabel, monthSpend, formatMoney, monthKwhTotal, live, liveDriver, vehicles, monthCurrency, monthOther, monthFleetNote, monthUnpaidNote, monthUnavailable } = useApp();
   const insets = useSafeAreaInsets();
-  const [activeFilter, setActiveFilter] = useState(FILTERS[0]);
+  const [period, setPeriod] = useState<HistoryPeriod>('all');
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const now = new Date();
+  const items = sessions as (HistorySession & { at?: string | null; vehicleId?: string | null; state?: string })[];
+  const shown = live ? filterHistory(items, { period, vehicleId }, now) : items;
+  const more = live && liveDriver.historyMore && earlierMayMatch(items, period, now);
+  const cars = live ? vehicles.filter((v) => v.id) : [];
 
   return (
     <ScrollView
@@ -20,29 +26,22 @@ export default function HistoryScreen() {
     >
       <Text style={styles.title} accessibilityRole="header">History</Text>
 
-      <View style={styles.filterRow}>
-        {FILTERS.map((f) => {
-          const active = f === activeFilter;
-          return (
-            <Pressable
-              key={f}
-              style={[styles.filterChip, active && styles.filterChipActive]}
-              onPress={() => setActiveFilter(f)}
-            >
-              <Text style={[styles.filterText, active && styles.filterTextActive]}>{f}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {/* C.10.3C: the three filter chips here changed colour and nothing else. These filter the list. */}
+      {live ? (
+        <View style={styles.filters}>
+          <ChipGroup label="Period" options={HISTORY_PERIODS} value={period} onChange={setPeriod} />
+          {cars.length > 1 ? <ChipGroup label="Vehicle" options={[{ id: '', label: 'All vehicles' }, ...cars.map((v) => ({ id: v.id!, label: v.name }))]} value={vehicleId ?? ''} onChange={(v) => setVehicleId(v || null)} /> : null}
+        </View>
+      ) : null}
 
       <View style={styles.statsGrid}>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>{monthKwhTotal}</Text>
-          <Text style={styles.statLabel}>kWh this month</Text>
+          <Text style={styles.statLabel}>kWh this month, all vehicles</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>{monthSpend}</Text>
-          <Text style={styles.statLabel}>{live ? monthCurrency : currencyLabel} spend</Text>
+          <Text style={styles.statLabel}>{live ? monthCurrency : currencyLabel} spent this month</Text>
         </View>
       </View>
         {(monthOther || monthFleetNote || monthUnpaidNote || monthUnavailable) ? (
@@ -50,7 +49,7 @@ export default function HistoryScreen() {
         ) : null}
 
       <View style={styles.list}>
-        {sessions.map((s) => (
+        {shown.map((s) => (
           <Pressable key={s.id} style={styles.sessionRow} onPress={() => openReceipt(s)} accessibilityRole="button"
             accessibilityHint="Opens the receipt">
             <View style={{ flex: 1 }}>
@@ -58,13 +57,16 @@ export default function HistoryScreen() {
               <Text style={styles.sessionDate}>{s.date}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.sessionCost}>{s.currency ? `${curLabel(s.currency)} ${formatMoney(s.costXcd)}` : formatMoney(s.costXcd)}</Text>
-              <Text style={styles.sessionKwh}>{s.kwh} kWh{s.paymentStatus && s.paymentStatus !== 'captured' ? ` · ${s.paymentStatus.replace('_', ' ').toUpperCase()}` : ''}</Text>
+              <Text style={styles.sessionCost}>{live && s.grossMinor == null ? 'Not priced' : s.currency ? `${curLabel(s.currency)} ${formatMoney(s.costXcd)}` : `${currencyLabel} ${formatMoney(s.costXcd)}`}</Text>
+              <Text style={styles.sessionKwh}>{s.kwh} kWh{s.state === 'failed' ? ' · DID NOT START' : s.paymentStatus && s.paymentStatus !== 'captured' ? ` · ${paymentWord(s.paymentStatus)}` : ''}</Text>
             </View>
           </Pressable>
         ))}
-        {live && sessions.length === 0 ? <Text style={styles.monthNote}>No charging sessions yet. Completed sessions and their receipts appear here.</Text> : null}
-        {live && liveDriver.historyMore ? (
+        {live && liveDriver.historyOk == null ? <Text style={styles.monthNote} accessibilityLiveRegion="polite">Loading your sessions…</Text> : null}
+        {live && liveDriver.historyOk === false ? <InlineNotice tone="warn">{sessions.length ? 'Your sessions could not be updated. The last ones loaded are shown.' : 'Your sessions could not be loaded. Try again when you have a connection.'}</InlineNotice> : null}
+        {live && liveDriver.historyOk && sessions.length === 0 ? <Text style={styles.monthNote}>No charging sessions yet. Completed sessions and their receipts appear here.</Text> : null}
+        {live && sessions.length > 0 && shown.length === 0 ? <Text style={styles.monthNote}>{more ? 'None of the sessions loaded so far match these filters.' : 'No sessions match these filters.'}</Text> : null}
+        {more ? (
           <Pressable style={styles.moreBtn} onPress={() => void liveDriver.loadMoreHistory()} accessibilityRole="button">
             <Text style={styles.moreBtnText}>Show earlier sessions</Text>
           </Pressable>
@@ -80,11 +82,7 @@ const styles = StyleSheet.create({
   moreBtnText: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.textPrimary },
   container: { flex: 1, backgroundColor: colors.screenBg },
   title: { fontFamily: fonts.archivo.semibold, fontSize: 28, letterSpacing: -0.5, color: colors.textPrimary },
-  filterRow: { marginTop: 14, flexDirection: 'row', gap: 7, flexWrap: 'wrap' },
-  filterChip: { paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.cardBg, borderWidth: 1, borderColor: colors.border, borderRadius: 20 },
-  filterChipActive: { backgroundColor: colors.tealDeep, borderColor: colors.tealDeep },
-  filterText: { fontFamily: fonts.archivo.semibold, fontSize: 12.5, color: colors.textPrimary },
-  filterTextActive: { color: '#fff' },
+  filters: { marginTop: 14, gap: 8 },
   statsGrid: { marginTop: 16, flexDirection: 'row', gap: 8 },
   statCard: { flex: 1, backgroundColor: colors.tealDeep, borderRadius: 12, padding: 14 },
   statValue: { fontFamily: fonts.mono.semibold, fontSize: 21, color: colors.textOnDark },

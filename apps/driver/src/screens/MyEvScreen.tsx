@@ -1,13 +1,14 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
-import { Card } from '../components/ui';
+import { Card, figureSize } from '../components/ui';
 
 export default function MyEvScreen() {
   const {
     goGarage,
+    goBack,
     goAnalytics,
     goPermissions,
     goHistory,
@@ -34,9 +35,12 @@ export default function MyEvScreen() {
     vehicles,
     activeVehicleIndex,
     goConnect,
+    liveEv,
   } = useApp();
   const veh = vehicles[activeVehicleIndex] ?? vehicles[0] ?? null;
   const insets = useSafeAreaInsets();
+  const tiles = liveEv ? [liveEv.monthSessions, liveEv.monthKwh, liveEv.monthSpend] : [evOdo, '142', monthSpend];
+  const figure = figureSize(tiles, 17, useWindowDimensions().width);
 
   const freshDot = dataStale ? colors.amber : dataLost ? colors.danger : colors.success;
   const freshText = dataStale ? colors.amber : dataLost ? '#E58A7D' : '#7FD3B4';
@@ -50,12 +54,12 @@ export default function MyEvScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <Pressable style={styles.backBtn} onPress={goGarage} hitSlop={6}>
+        <Pressable style={styles.backBtn} onPress={() => { if (!goBack()) goGarage(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel="Back">
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <View>
-          <Text style={styles.title}>{live ? veh?.name ?? 'No vehicle' : 'Kona Electric'}</Text>
-          <Text style={styles.subtitle}>{live ? (veh ? `${veh.plate} · ${veh.battery.toUpperCase()} · ${veh.connector}` : 'Add one in Garage') : 'G 4182 · 64 KWH · CCS2'}</Text>
+          <Text style={styles.title} accessibilityRole="header">{live ? veh?.name ?? 'No vehicle' : 'Kona Electric'}</Text>
+          <Text style={styles.subtitle}>{live ? (veh ? `${veh.plate} · ${veh.battery} · ${veh.connector}` : 'Add one in Garage') : 'G 4182 · 64 KWH · CCS2'}</Text>
         </View>
       </View>
 
@@ -104,11 +108,11 @@ export default function MyEvScreen() {
           <View>
             <Text style={styles.heroSoc}>
               {evSoc}
-              <Text style={styles.heroSocUnit}>%</Text>
+              {evSoc === '—' ? null : <Text style={styles.heroSocUnit}>%</Text>}
             </Text>
-            <Text style={styles.heroRange}>{evRange} km estimated range</Text>
+            <Text style={styles.heroRange}>{evRange === '—' ? 'Range not reported' : `${evRange} km estimated range`}</Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
             <Text style={styles.heroStatus}>{evStatus}</Text>
             <Text style={styles.heroPlug}>{evPlug}</Text>
           </View>
@@ -119,47 +123,50 @@ export default function MyEvScreen() {
         </View>
 
         <View style={styles.heroFooter}>
-          <Text style={styles.heroFooterText}>Charge limit {evLimit}%</Text>
+          {live ? null : <Text style={styles.heroFooterText}>Charge limit {evLimit}%</Text>}
           <Text style={styles.heroFooterText}>Updated {evUpdated}</Text>
         </View>
       </View>
 
       <View style={styles.tileRow}>
+        {/* C.10.3C: these tiles and the last session below were the design's samples for every signed-in driver. */}
         <View style={styles.tile}>
-          <Text style={styles.tileValue}>{evOdo}</Text>
-          <Text style={styles.tileLabel}>km odometer</Text>
+          <Text style={[styles.tileValue, { fontSize: figure }]}>{tiles[0]}</Text>
+          <Text style={styles.tileLabel}>{liveEv ? 'charges' : 'km odometer'}</Text>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileValue}>142</Text>
+          <Text style={[styles.tileValue, { fontSize: figure }]}>{tiles[1]}</Text>
           <Text style={styles.tileLabel}>kWh this month</Text>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileValue}>{monthSpend}</Text>
-          <Text style={styles.tileLabel}>{currencyLabel} this month</Text>
+          <Text style={[styles.tileValue, { fontSize: figure }]}>{tiles[2]}</Text>
+          <Text style={styles.tileLabel}>{liveEv ? liveEv.monthSpendLabel : `${currencyLabel} this month`}</Text>
         </View>
       </View>
 
-      <Pressable style={styles.analyticsRow} onPress={goAnalytics}>
+      <Pressable style={styles.analyticsRow} onPress={goAnalytics} accessibilityRole="button">
         <View style={{ flex: 1 }}>
           <Text style={styles.rowTitle}>Driving and charging analytics</Text>
-          <Text style={styles.rowSub}>Efficiency, cost per km, where you charge</Text>
+          <Text style={styles.rowSub}>{live ? 'Your sessions, energy and spending by month' : 'Efficiency, cost per km, where you charge'}</Text>
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>
 
       <Card>
-        <Pressable style={[styles.listRow, styles.listRowBorder]} onPress={goPermissions}>
+        <Pressable style={[styles.listRow, styles.listRowBorder]} onPress={goPermissions} accessibilityRole="button">
           <Text style={styles.listLabel}>Vehicle permissions</Text>
-          <Text style={styles.listValue}>{scopeSummary} ›</Text>
+          <Text style={styles.listValue}>{liveEv ? (liveEv.consentId ? `${liveEv.scopes.filter((x) => x.on).length} shared` : 'Nothing shared') : scopeSummary} ›</Text>
         </Pressable>
-        <Pressable style={[styles.listRow, styles.listRowBorder]} onPress={goHistory}>
+        <Pressable style={[styles.listRow, !live && styles.listRowBorder]} onPress={goHistory} accessibilityRole="button">
           <Text style={styles.listLabel}>Last charging session</Text>
-          <Text style={styles.listValue}>9 Sep · 38.4 kWh ›</Text>
+          <Text style={styles.listValue}>{liveEv ? liveEv.lastSession ?? 'None yet' : '9 Sep · 38.4 kWh'} ›</Text>
         </Pressable>
+        {live ? null : (
         <View style={styles.listRow}>
           <Text style={styles.listLabel}>Charge limit</Text>
           <Text style={styles.listValueMono}>{evLimit}%</Text>
         </View>
+        )}
       </Card>
     </ScrollView>
   );
@@ -181,7 +188,7 @@ const styles = StyleSheet.create({
   },
   backChevron: { fontSize: 20, lineHeight: 22, color: colors.textPrimary },
   title: { fontFamily: fonts.archivo.semibold, fontSize: 22, letterSpacing: -0.44, color: colors.textPrimary },
-  subtitle: { marginTop: 4, fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1, color: colors.textFaint },
+  subtitle: { marginTop: 4, fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1, color: colors.textFaint },
   staleBanner: {
     paddingVertical: 14,
     paddingHorizontal: 15,
@@ -200,7 +207,7 @@ const styles = StyleSheet.create({
   },
   bannerLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bannerDot: { width: 8, height: 8, borderRadius: 5 },
-  bannerLabel: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.3 },
+  bannerLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.3 },
   bannerBody: { marginTop: 7, fontFamily: fonts.archivo.regular, fontSize: 13, lineHeight: 19.5 },
   bannerBtn: {
     marginTop: 11,
@@ -216,14 +223,14 @@ const styles = StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   freshRow: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   freshDot: { width: 7, height: 7, borderRadius: 4 },
-  freshLabel: { fontFamily: fonts.mono.semibold, fontSize: 10, letterSpacing: 1.1 },
-  viaLabel: { fontFamily: fonts.mono.regular, fontSize: 10.5, color: colors.textOnDarkMuted },
+  freshLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.1 },
+  viaLabel: { fontFamily: fonts.mono.regular, fontSize: 11, color: colors.textOnDarkMuted },
   heroReadings: { marginTop: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   heroSoc: { fontFamily: fonts.mono.semibold, fontSize: 48, lineHeight: 50, color: colors.textOnDark },
   heroSocUnit: { fontSize: 20, color: colors.textOnDarkMuted },
   heroRange: { marginTop: 8, fontFamily: fonts.archivo.regular, fontSize: 12.5, color: colors.textOnDarkMuted },
-  heroStatus: { fontFamily: fonts.mono.semibold, fontSize: 15, color: colors.textOnDark },
-  heroPlug: { marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 11, color: colors.textOnDarkMuted },
+  heroStatus: { textAlign: 'right', fontFamily: fonts.mono.semibold, fontSize: 15, color: colors.textOnDark },
+  heroPlug: { textAlign: 'right', marginTop: 6, fontFamily: fonts.archivo.regular, fontSize: 11, color: colors.textOnDarkMuted },
   heroTrack: { marginTop: 14, height: 6, borderRadius: 3, backgroundColor: colors.tealBorderDarker, overflow: 'hidden' },
   heroBar: { height: 6, borderRadius: 3 },
   heroFooter: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

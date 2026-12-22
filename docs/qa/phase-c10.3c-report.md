@@ -75,3 +75,56 @@ failed and a sparse answer with every sample marked, and fails when a mark appea
   which is right unless one operator charges in two.
 - **B47** Charts read the latest 500 sessions. They say so when days are missing.
 - The prototype itself (`?mode=demo`) is unchanged and labelled.
+
+## 2. Driver: the driver's own records
+
+The design demo and the live build share screens. Several live screens still showed the demo's values, or controls that did
+nothing. All were reproduced on the previous build before they were changed.
+
+### 2.1 What was wrong
+
+| ID | Before (signed-in driver, live build) | Now |
+|---|---|---|
+| C103C-16 | "Report a problem" was about a session that never happened: "12 Sep 2026, 14:06 · TX-90412 · 27.3 kWh · 50.51 EC$" | About a session of the driver's own, a station, or neither. The driver chooses |
+| C103C-17 | **A top-up that went through was shown as failed when the balance could not be reloaded. The next tap paid again** (EC$ 100 asked, EC$ 200 credited). The same pattern applied to reports, vehicles, consents and preferences | A finished action is shown as finished. The reload is repeated in the background |
+| C103C-18 | Home charging: "Charge now instead", inside a design preview, started a real session at the last selected station | The preview is not in the live build |
+| C103C-19 | My EV: "142 kWh" this month and a last session of "9 Sep · 38.4 kWh" for every driver | This vehicle's month and last session |
+| C103C-20 | Vehicle permissions: "Connected on 04 Aug 2026", switches that saved nothing, a "Disconnect" button that disconnected nothing | The consent as it is recorded. Stopping asks first, then withdraws the consent and erases the readings |
+| C103C-21 | The operator's decision "appears here", but no screen showed it | "Your reports": state, decision, reason and messages |
+| C103C-22 | Stations: invented telephone numbers (+1 473 000 …), a placeholder for a photo, "Notify me" without a function, "after 15m" as the grace period of every tariff | Removed, or from the published tariff. "Report a problem with this station" |
+| C103C-23 | Arrival charge in Directions came from the demo car's battery | From the level and range this car reported, or "—" |
+| C103C-24 | Data that failed to load read as "No charging sessions yet", "No notifications yet" or a balance of 0.00 | "Could not be loaded", or "—" |
+| C103C-25 | History: three filter chips changed colour and nothing else | Period and vehicle filter the list |
+| C103C-26 | Home: "0 FREE" in green for a station that was offline; the closest station changed with the filters of the map | One wording for availability on every screen; the closest public station in service |
+| C103C-27 | Refer & earn: 75.00 credit, a code and friends' names under a "sample" banner | "Tropos has no referral credit or loyalty points yet" |
+| C103C-28 | Privacy: rows with an arrow that opened nothing ("Delete my account", "Phone location") | Only controls that work; erasure and download stay at the top |
+
+### 2.2 Easier to read and to use on a phone
+
+- **Text:** nothing below 11 px (63 styles were 8 to 10.5 px). The web applications have had this floor since C.10.1.
+- **Touch:** every control is at least 44 px. Filter chips were about 32 px, switches 30 px, "Directions" 36 px.
+- **Tab bar:** the text behind it no longer shows through, and "Charge" no longer touches the edge of the screen.
+- **Map on a phone:** the button that leads back to the list was hidden behind the station card. It now sits above it.
+- **Chart of the year:** bars without a label stood lower than their neighbours, so November looked taller than it was.
+- **Money** is written one way: "EC$ 1.85/kWh". On a 320 px phone an amount no longer breaks over two lines ("482.4 / 4").
+- **Wallet:** top-ups, charges and refunds are listed, from data the application already received.
+
+![Report a problem, before and after](../screenshots/c103c/driver-report-before-after.png)
+![Station list and history, before and after](../screenshots/c103c/driver-list-history-before-after.png)
+![Home, My EV, permissions and reports, after](../screenshots/c103c/driver-own-records-after.png)
+
+### 2.3 What was checked
+
+- 104 unit tests (25 new) and 56 browser journeys of Driver (13 new). The first new journey opens every screen and fails on any of the demo's
+  values.
+- The every-screen sweep now also measures touch targets and small text in Driver, and opens six more screens: 0 findings.
+- The web build and both native builds compile in CI. The start-up instructions for Windows were compared with the code and the
+  Windows check: they are correct.
+- `docs.expo.dev` is blocked from this environment. As agreed for #40, the installed Expo 57 packages were the reference. The change is
+  layout, text and state only: no Expo or native function is new.
+
+### 2.4 Left open
+
+- **A21** Real phones. Nothing here was tried on one.
+- Station photos and an operator's support telephone number do not exist in Tropos Core. They need real content, not code.
+- Directions, battery level and payments stay simulated or unavailable, and say so.

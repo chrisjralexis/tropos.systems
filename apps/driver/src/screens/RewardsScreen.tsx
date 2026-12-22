@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
-import { LiveDeferred } from '../components/live';
+import { DeferredBanner } from '../components/live';
 import { Card, ScreenHeader, SectionLabel } from '../components/ui';
 
 const REFERRALS = [
@@ -13,6 +13,23 @@ const REFERRALS = [
 ];
 
 export default function RewardsScreen() {
+  const { live } = useApp();
+  return live ? <LiveRewards /> : <DemoRewards />;
+}
+
+/** Live: no credit, code or friends exist, so none are shown (the sample figures looked like the driver's own). */
+function LiveRewards() {
+  const { goAccount } = useApp();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 100 }]}>
+      <ScreenHeader title="Refer &amp; earn" onBack={goAccount} />
+      <DeferredBanner what="Rewards" body="Tropos has no referral credit or loyalty points yet. You have not earned or lost anything, and there is no code to share." />
+    </ScrollView>
+  );
+}
+
+function DemoRewards() {
   const { goAccount, referralCredit, referBonus, currencyLabel, copyCode, copyLabel } = useApp();
   const insets = useSafeAreaInsets();
 
@@ -22,7 +39,6 @@ export default function RewardsScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 100 }]}
       showsVerticalScrollIndicator={false}
     >
-      <LiveDeferred what="Rewards and points" />
       <ScreenHeader title="Refer &amp; earn" onBack={goAccount} />
 
       <View style={styles.loyaltyCard}>
@@ -75,7 +91,7 @@ export default function RewardsScreen() {
           </Pressable>
         </View>
         <Text style={styles.codeNote}>
-          Your friend gets {referBonus} {currencyLabel} off their first charge. You get {referBonus} {currencyLabel}{' '}
+          Your friend gets {currencyLabel} {referBonus} off their first charge. You get {currencyLabel} {referBonus}{' '}
           once they charge 10 kWh.
         </Text>
       </View>
@@ -118,7 +134,7 @@ const styles = StyleSheet.create({
   },
   loyaltyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   tierPill: { paddingVertical: 4, paddingHorizontal: 8, backgroundColor: colors.tealTint, borderRadius: 6 },
-  tierPillText: { fontFamily: fonts.mono.semibold, fontSize: 9.5, letterSpacing: 0.8, color: colors.teal },
+  tierPillText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.8, color: colors.teal },
   loyaltyAmountRow: { marginTop: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   loyaltyAmount: { fontFamily: fonts.mono.semibold, fontSize: 34, lineHeight: 36, color: colors.textPrimary },
   loyaltyUnit: { fontFamily: fonts.archivo.medium, fontSize: 13, color: colors.textFaint, paddingBottom: 4 },

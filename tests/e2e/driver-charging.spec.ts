@@ -97,7 +97,7 @@ test('a scanned charger at a different station shows that station and its own ta
   await page.getByText('Find charger', { exact: true }).click();
   await expect(page.getByText(`${other.name} · ${ch.ocppId} · connector ${k.connectorNo}`)).toBeVisible();
   await expect(page.getByText(new RegExp(`This charger is at ${other.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))).toBeVisible();
-  await expect(page.getByText(`${(other.tariff.energyPriceMinorPerKwh / 100).toFixed(2)} EC$/kWh`)).toBeVisible();
+  await expect(page.getByText(`EC$ ${(other.tariff.energyPriceMinorPerKwh / 100).toFixed(2)}/kWh`)).toBeVisible();
 });
 
 test('an incompatible connector cannot be started, and says why', async ({ page }) => {
@@ -178,7 +178,7 @@ test('prices are shown in the station currency, never converted', async ({ page 
   });
   await signIn(page);
   await page.getByText('Charge', { exact: true }).last().click();
-  await expect(page.getByText(/Bds\$\/kWh/)).toBeVisible();
+  await expect(page.getByText(/Bds\$ \d+\.\d\d\/kWh/)).toBeVisible();
   await expect(page.getByText(/US\$|USD/)).toHaveCount(0);
 });
 

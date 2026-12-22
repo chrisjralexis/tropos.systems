@@ -23,10 +23,11 @@ import { ALL_SITES, replaceSites, siteById, type Site } from '../data/sites';
 const findSite = (id: string) => ALL_SITES.find((s) => s.id === id) ?? null;
 import { CHARGING_SITES } from '@tropos/shared/fixtures';
 import { clearSiteCache, loadSiteCache, saveSiteCache, toCachedSites } from '../data/siteCache';
+import type { MyCase, ReportCall } from './reports';
 import { OPEN_STATES, startProblem, stopProblem, type StartProblem } from './chargingFlow';
 
 export { historyItem, ISSUE_ROUTING, type LiveHistoryItem } from './liveMapping';
-import { historyItem, homeChargingRange, ISSUE_ROUTING, type HomeChargingPeriod, type LiveHistoryItem } from './liveMapping';
+import { historyItem, homeChargingRange, type HomeChargingPeriod, type LiveHistoryItem } from './liveMapping';
 import { createPagedLoader, createRequestGate, type PagedState } from './pagedLoader';
 
 type Notification = { id: string; kind: string; title: string; body: string; createdAt: string; readAt: string | null; refType: string | null; refId: string | null };
@@ -89,7 +90,11 @@ export function useLiveDriver() {
   useEffect(() => () => { hcLoader.current?.reset(hcLoader.current.state.period); summaryGate.current.invalidate(); }, []);
   const [vehicles, setVehicles] = useState<VehicleDto[]>([]);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
-  const [cases, setCases] = useState<any[]>([]);
+  const [cases, setCases] = useState<MyCase[]>([]);
+  // C.10.3C: an empty list that failed to load is not an empty list. null = not loaded yet.
+  const [casesOk, setCasesOk] = useState<boolean | null>(null);
+  const [historyOk, setHistoryOk] = useState<boolean | null>(null);
+  const [notificationsOk, setNotificationsOk] = useState<boolean | null>(null);
   const [session, setSession] = useState<LiveSession | null>(null);
   /** Why a start was refused for payment reasons (opens the payment sheet), or null. */
   const [declined, setDeclined] = useState<Extract<StartProblem, { kind: 'insufficient_balance' | 'currency_mismatch' }> | null>(null);
@@ -103,7 +108,7 @@ export function useLiveDriver() {
   /** Session polling health: 'retrying' while Tropos cannot be reached (the last known state stays on screen). */
   const [link, setLink] = useState<'ok' | 'retrying'>('ok');
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
-  const [busy, setBusy] = useState<{ start: boolean; stop: boolean; topup: boolean }>({ start: false, stop: false, topup: false });
+  const [busy, setBusy] = useState<{ start: boolean; stop: boolean; topup: boolean; report: boolean }>({ start: false, stop: false, topup: false, report: false });
   const [stopError, setStopError] = useState<string | null>(null);
 
   const vehiclesRef = useRef<VehicleDto[]>([]);
@@ -111,14 +116,14 @@ export function useLiveDriver() {
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollId = useRef<string | null>(null);
   const failures = useRef(0);
-  const inflight = useRef({ start: false, stop: false, topup: false });
+  const inflight = useRef({ start: false, stop: false, topup: false, report: false });
   const pendingStart = useRef<{ sig: string; key: string } | null>(null);
   const pendingTopup = useRef<{ amount: number; key: string } | null>(null);
   // Incremented on sign-out / account change: any response from the previous account is dropped.
   const epoch = useRef(0);
 
   const showSession = useCallback((s: LiveSession | null) => { sessionRef.current = s; setSession(s); }, []);
-  const setBusyFlag = (k: 'start' | 'stop' | 'topup', v: boolean) => { inflight.current[k] = v; setBusy((b) => ({ ...b, [k]: v })); };
+  const setBusyFlag = (k: 'start' | 'stop' | 'topup' | 'report', v: boolean) => { inflight.current[k] = v; setBusy((b) => ({ ...b, [k]: v })); };
 
   const stopPolling = useCallback(() => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -130,7 +135,7 @@ export function useLiveDriver() {
   // its own; a refresh with a failed required part throws (callers report it) and is retried in the background.
   const refresh = useCallback(async () => {
     const e0 = epoch.current;
-    const [w, h, c, v, sp] = await Promise.allSettled([api.wallet(), api.sessionsPage({ limit: 50 }), api.myCases().catch(() => ({ data: [] })), api.vehicles('mine'),
+    const [w, h, c, v, sp] = await Promise.allSettled([api.wallet(), api.sessionsPage({ limit: 50 }), api.myCases(), api.vehicles('mine'),
       api.spending().then((x) => ({ ok: true as const, x })).catch(() => ({ ok: false as const, x: null }))]);
     if (e0 !== epoch.current) return;
     // Not required for the app to work: loaded alongside, and a failure only shows "—" on the analytics screen.
@@ -142,15 +147,18 @@ export function useLiveDriver() {
       setHistory(h.value.data.filter((s) => s.state === 'completed' || s.state === 'failed').map((s) => historyItem(s, vehiclesRef.current, (id) => findSite(id)?.timeZone)));
       setHistoryNext(h.value.nextBefore);
     }
+    setHistoryOk(h.status === 'fulfilled');
     if (sp.status === 'fulfilled') { setSpending(sp.value.x); setSpendingError(!sp.value.ok); }
-    if (c.status === 'fulfilled') setCases(c.value.data);
-    const [n, pv, m, fav] = await Promise.all([api.request('GET', '/v1/notifications').catch(() => ({ data: [] })), api.request('GET', '/v1/me/privacy').catch(() => null), api.me().catch(() => null),
+    if (c.status === 'fulfilled') setCases(c.value.data as MyCase[]);
+    setCasesOk(c.status === 'fulfilled');
+    const [n, pv, m, fav] = await Promise.all([api.request('GET', '/v1/notifications').catch(() => null), api.request('GET', '/v1/me/privacy').catch(() => null), api.me().catch(() => null),
       api.request<{ siteIds: string[] }>('GET', '/v1/me/favourites').catch(() => null)]);
     if (e0 !== epoch.current) return;
     if (fav) setFavourites(fav.siteIds);
     if (m) setMe({ displayName: m.user.displayName, email: m.user.email });
-    setNotifications(n.data);
-    setPrivacy(pv);
+    if (n) setNotifications(n.data);
+    setNotificationsOk(!!n);
+    if (pv) setPrivacy(pv);
     const failed = [w, h, v].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined;
     if (failed) throw failed.reason;
   }, []);
@@ -167,6 +175,12 @@ export function useLiveDriver() {
       if (e0 === epoch.current) setError(`Some account data could not be loaded. ${describeError(e)}`);
     }
   }, [refresh]);
+
+  /**
+   * C.10.3C: reload after something was saved. A reload that fails never turns a finished action into "it failed": the
+   * driver would then top up, report or register a second time. It is retried in the background and says so if it stays.
+   */
+  const reload = useCallback(async () => { try { await refresh(); } catch { void refreshWithRetry(); } }, [refresh, refreshWithRetry]);
 
   /** Watch a session until it ends. Errors never end the watch: they back off and show "reconnecting". */
   const pollSession = useCallback((id: string, immediate = false) => {
@@ -353,26 +367,24 @@ export function useLiveDriver() {
     const key = pendingTopup.current?.amount === amountMinor ? pendingTopup.current.key : idempotencyKey('top');
     pendingTopup.current = { amount: amountMinor, key };
     setBusyFlag('topup', true);
-    try { await api.topup(amountMinor, key); pendingTopup.current = null; await refresh(); return true; }
+    try { await api.topup(amountMinor, key); pendingTopup.current = null; await reload(); return true; }
     catch (e) { setError(describeError(e)); return false; }
     finally { setBusyFlag('topup', false); }
-  }, [refresh]);
+  }, [reload]);
 
-  /** Report an issue about a session. Billing reasons request a refund of the paid amount. */
-  const reportIssue = useCallback(async (reasonIx: number, reasonLabel: string, note: string, target: { sessionId: string; siteId: string; costMinor: number } | null): Promise<string | null> => {
-    const route = ISSUE_ROUTING[reasonIx] ?? 'other';
-    const description = note.trim().length >= 5 ? `${reasonLabel}. ${note.trim()}` : reasonLabel;
+  /** Send a report or a refund request (state/reports.ts decides which). One at a time: a second tap sends nothing. */
+  const reportIssue = useCallback(async (call: ReportCall): Promise<string | null> => {
+    if (inflight.current.report) return null;
+    setBusyFlag('report', true);
     try {
-      let id: string;
-      if (route === 'refund' && target && target.costMinor > 0) {
-        id = (await api.refundRequest(target.sessionId, { amountMinor: target.costMinor, reason: description })).id;
-      } else {
-        id = (await api.reportIssue({ category: route === 'refund' ? 'billing' : route, ...(target ? { sessionId: target.sessionId, siteId: target.siteId } : {}), description })).id;
-      }
-      await refresh();
+      const id = call.kind === 'refund'
+        ? (await api.refundRequest(call.sessionId, { amountMinor: call.amountMinor, reason: call.reason })).id
+        : (await api.reportIssue({ category: call.category, ...(call.sessionId ? { sessionId: call.sessionId } : {}), ...(call.siteId ? { siteId: call.siteId } : {}), description: call.description })).id;
+      await reload();
       return id;
     } catch (e) { setError(describeError(e)); return null; }
-  }, [refresh]);
+    finally { setBusyFlag('report', false); }
+  }, [reload]);
 
   /** Next page of charging history (appended; never replaces what is on screen). */
   const loadMoreHistory = useCallback(async () => {
@@ -391,11 +403,11 @@ export function useLiveDriver() {
     epoch.current += 1;
     stopPolling();
     pendingStart.current = null; pendingTopup.current = null;
-    inflight.current = { start: false, stop: false, topup: false };
-    setBusy({ start: false, stop: false, topup: false });
+    inflight.current = { start: false, stop: false, topup: false, report: false };
+    setBusy({ start: false, stop: false, topup: false, report: false });
     showSession(null); setRecovered(false); setDeclined(null); setStopError(null); setError(null); setLink('ok'); setLastSyncAt(null);
     setBalanceMinor(null); setWalletCurrency(null); setLedger([]); setHistory([]); setHistoryNext(null); setSpending(null); setSpendingError(false); setFavourites([]); setVehicles([]); setVehiclesLoaded(false); vehiclesRef.current = [];
-    setCases([]); setNotifications([]); setPrivacy(null); setMe(null); setReady(false);
+    setCases([]); setCasesOk(null); setHistoryOk(null); setNotificationsOk(null); setNotifications([]); setPrivacy(null); setMe(null); setReady(false);
     // C.9.4.6: one driver's figures must never remain visible to the next person who signs in on this device.
     summaryGate.current.invalidate(); setChargingSummary(null); setChargingSummaryError(false); hcLoader.current?.reset();
   }, [showSession, stopPolling]);
@@ -422,7 +434,7 @@ export function useLiveDriver() {
       try { const r = await api.request<{ siteIds: string[] }>('POST', '/v1/me/favourites', { siteId, favourite: on }); setFavourites(r.siteIds); }
       catch (e) { setFavourites((f) => (on ? f.filter((x) => x !== siteId) : [...f, siteId])); setError(describeError(e)); }
     },
-    balanceMinor, walletCurrency, ledger, history, historyMore: !!historyNext, loadMoreHistory, spending, spendingError, chargingSummary, chargingSummaryError, homeCharging: hc.page, homeChargingError: hc.error, vehicles, vehiclesLoaded, cases,
+    balanceMinor, walletCurrency, ledger, history, historyMore: !!historyNext, loadMoreHistory, spending, spendingError, chargingSummary, chargingSummaryError, homeCharging: hc.page, homeChargingError: hc.error, vehicles, vehiclesLoaded, cases, casesOk, historyOk, notificationsOk,
     session, declined, closeDeclined: () => setDeclined(null),
     start, startScanned, stop, topup, reportIssue, refresh, busy, stopError, dismissStopError: () => setStopError(null),
     link, lastSyncAt, retryNow: () => { const s = sessionRef.current; if (s && isOpen(s.state)) pollSession(s.id, true); else void recover().catch(() => setLink('retrying')); },
@@ -447,18 +459,25 @@ export function useLiveDriver() {
       await loadSites().catch(() => { /* public list reloads when online */ });
     },
     notifications, unread: notifications.filter((n) => !n.readAt).length,
-    markAllRead: async () => { try { await api.request('POST', '/v1/notifications/read', {}); await refresh(); } catch (e) { setError(describeError(e)); } },
+    markAllRead: async () => { try { await api.request('POST', '/v1/notifications/read', {}); await reload(); } catch (e) { setError(describeError(e)); } },
     privacy, me,
-    setNotify: async (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => { try { await api.request('POST', '/v1/me/privacy', { notify: { [k]: on } }); await refresh(); } catch (e) { setError(describeError(e)); } },
-    acknowledgeNotice: async () => { try { await api.request('POST', '/v1/me/privacy', { acknowledgeNotice: privacy?.currentNoticeVersion }); await refresh(); } catch (e) { setError(describeError(e)); } },
+    setNotify: async (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => { try { await api.request('POST', '/v1/me/privacy', { notify: { [k]: on } }); await reload(); } catch (e) { setError(describeError(e)); } },
+    acknowledgeNotice: async () => { try { await api.request('POST', '/v1/me/privacy', { acknowledgeNotice: privacy?.currentNoticeVersion }); await reload(); } catch (e) { setError(describeError(e)); } },
     exportData: async () => { try { const b = await api.request('POST', '/v1/me/export', {}); await deliverFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(b, null, 2), 'application/json'); return true; } catch (e) { setError(describeError(e)); return false; } },
-    requestErasure: async () => { try { await api.request('POST', '/v1/me/erasure', { confirm: 'ERASE MY ACCOUNT' }); await refresh(); return true; } catch (e) { setError(describeError(e)); return false; } },
+    requestErasure: async () => { try { await api.request('POST', '/v1/me/erasure', { confirm: 'ERASE MY ACCOUNT' }); await reload(); return true; } catch (e) { setError(describeError(e)); return false; } },
     downloadReceipt: async (sessionId: string, name: string) => { try { const html = await api.request<string>('GET', `/v1/sessions/${sessionId}/receipt`); await deliverFile(`${name}.html`, html, 'text/html'); return true; } catch (e) { setError(describeError(e)); return false; } },
+    /** Product news is off unless the driver turns it on (privacy preferences in Tropos Core). */
+    setProductUpdates: async (on: boolean) => { try { await api.request('POST', '/v1/me/privacy', { productUpdates: on }); await reload(); } catch (e) { setError(describeError(e)); } },
+    /** The messages of one of the driver's own reports (Core returns them only to the reporter and the operator). */
+    caseMessages: async (id: string): Promise<{ kind: string; body: string | null; byOperator: boolean; createdAt: string }[] | null> => {
+      try { return (await api.request<{ data: { kind: string; body: string | null; byOperator: boolean; createdAt: string }[] }>('GET', `/v1/support/cases/${encodeURIComponent(id)}/events`)).data; }
+      catch { return null; }
+    },
     /** Grant read-only telematics for one vehicle. Remote commands are never requested (no scope exists). */
     grantTelematics: async (vehicleIx: number, scopes: ('soc' | 'range' | 'charge_state' | 'location' | 'odometer' | 'trips')[]) => {
       const veh = vehiclesRef.current[vehicleIx] ?? vehiclesRef.current[0];
       if (!veh) { setError('Add a vehicle before connecting its data.'); return false; }
-      try { await api.grantConsent({ vehicleId: veh.id, provider: veh.telematics.provider ?? 'sim.oem', scopes }); await refresh(); return true; } catch (e) { setError(describeError(e)); return false; }
+      try { await api.grantConsent({ vehicleId: veh.id, provider: veh.telematics.provider ?? 'sim.oem', scopes }); await reload(); return true; } catch (e) { setError(describeError(e)); return false; }
     },
     /** C.9.4.6: add a manual home-charging entry. Returns null, or a message for the form. */
     addHomeCharging: async (e: HomeChargingInput): Promise<string | null> => {
@@ -484,19 +503,19 @@ export function useLiveDriver() {
     setChargingSummaryMonths: (m: number) => { summaryMonthsRef.current = m; setSummaryMonthsState(m); setChargingSummary(null); setChargingSummaryError(false); void loadSummary(m); },
     /** Register one of the driver's own vehicles. Returns its id, or an error message for the form. */
     addVehicle: async (req: VehicleCreateRequest): Promise<{ id: string } | { error: string }> => {
-      try { const v = await api.createVehicle(req); await refresh(); return { id: v.id }; }
+      try { const v = await api.createVehicle(req); await reload(); return { id: v.id }; }
       catch (e) { return { error: e instanceof TroposApiError && e.code === 'conflict' ? 'A vehicle with this registration is already in Tropos. Check the plate, or remove the old entry first.' : describeError(e) }; }
     },
     /** Remove one of the driver's own vehicles (archived; receipts keep it). */
     archiveVehicle: async (id: string): Promise<string | null> => {
-      try { await api.archiveVehicle(id); await refresh(); return null; }
+      try { await api.archiveVehicle(id); await reload(); return null; }
       catch (e) {
         const reason = e instanceof TroposApiError ? (e.details as { reason?: string } | undefined)?.reason : undefined;
         return reason === 'consent_active' ? 'This vehicle is sharing data with Tropos. Disconnect it in Privacy & data first.'
           : reason === 'active_session' ? 'This vehicle has a charging session in progress.' : describeError(e);
       }
     },
-    revokeConsent: async (consentId: string) => { try { await api.revokeConsent(consentId); await refresh(); return true; } catch (e) { setError(describeError(e)); return false; } },
+    revokeConsent: async (consentId: string) => { try { await api.revokeConsent(consentId); await reload(); return true; } catch (e) { setError(describeError(e)); return false; } },
     resolveCode: async (code: string): Promise<ResolvedCharger | null> => { try { return await api.resolveCharger(code); } catch (e) { setError(describeError(e)); return null; } },
   };
 }

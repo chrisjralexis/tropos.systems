@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   deviceRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   deviceNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   deviceName: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, color: colors.textPrimary },
-  deviceTag: { fontFamily: fonts.mono.semibold, fontSize: 9.5, letterSpacing: 1 },
+  deviceTag: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1 },
   deviceMeta: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 12.5, color: colors.textFaint },
   deviceAction: { fontFamily: fonts.archivo.semibold, fontSize: 12.5 },
   notice: {
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   },
   noticeLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   noticeDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.amberDot },
-  noticeLabel: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.3, color: colors.amberInk },
+  noticeLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.3, color: colors.amberInk },
   noticeBody: { marginTop: 7, fontFamily: fonts.archivo.regular, fontSize: 12.5, lineHeight: 18.5, color: colors.amberInk2 },
   signOutBtn: {
     height: 50,

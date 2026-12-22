@@ -26,9 +26,9 @@ async function endOpenSessions(request: APIRequestContext) {
 test('without a configured basemap the station list is the default, with prices, ports and honest distances', async ({ page }) => {
   await signIn(page);
   await page.getByText('Map', { exact: true }).last().click();
-  await expect(page.getByText(/\d+ CHARGERS · \d+ PUBLIC · \d+ FLEET ONLY · AVAILABILITY AS OF \d\d:\d\d/)).toBeVisible();
+  await expect(page.getByText(/^\d+ CHARGERS( · \d+ FLEET ONLY)? · AVAILABILITY AS OF \d\d:\d\d$/)).toBeVisible();
   await expect(page.getByText(/\d+\.\d km from Grand Anse/).first()).toBeVisible();
-  await expect(page.getByText(/\d+\.\d\d EC\$\/kWh/).first()).toBeVisible();
+  await expect(page.getByText(/EC\$ \d+\.\d\d\/kWh/).first()).toBeVisible();
   await expect(page.getByText(/km away/)).toHaveCount(0);
 });
 

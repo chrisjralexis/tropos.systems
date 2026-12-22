@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  step: { fontFamily: fonts.mono.medium, fontSize: 10.5, letterSpacing: 1.5, color: colors.textFaint },
+  step: { fontFamily: fonts.mono.medium, fontSize: 11, letterSpacing: 1.5, color: colors.textFaint },
   skip: { fontFamily: fonts.archivo.semibold, fontSize: 14, color: colors.textMuted },
   progressTrack: { marginTop: 8, height: 3, borderRadius: 2, backgroundColor: colors.border },
   progressFill: { width: '66%', height: 3, borderRadius: 2, backgroundColor: colors.teal },

@@ -5,6 +5,9 @@ import { colors, fonts } from '../theme';
 import { Screen, useApp } from '../state/AppState';
 import { BoltIcon, HomeIcon, MapPinIcon, PersonIcon, QrIcon, ReceiptIcon } from './icons';
 
+/** Without the phone's own bottom inset. The five labels share one line; the Charge label used to touch the edge. */
+export const NAV_HEIGHT = 70;
+
 const ON = colors.textPrimary;
 const OFF = colors.navOff;
 
@@ -23,6 +26,8 @@ const ACCOUNT_SCREENS: Screen[] = [
   'sessions',
   'connect',
   'consent',
+  'reports',
+  'notifications',
 ];
 
 export default function BottomNav() {
@@ -42,7 +47,7 @@ export default function BottomNav() {
   );
 
   return (
-    <View style={[styles.bar, { height: 68 + insets.bottom, paddingBottom: insets.bottom }]}>
+    <View style={[styles.bar, { height: NAV_HEIGHT + insets.bottom, paddingBottom: insets.bottom }]}>
       {tab('Home', homeColor === ON, goHome, HomeIcon)}
       {tab('Map', mapColor === ON, goMap, MapPinIcon)}
       <Pressable style={styles.item} onPress={sessionOpen ? goSession : goScan} accessibilityRole="button" accessibilityLabel={sessionOpen ? 'Open your charging session' : 'Charge: scan a charger'}>
@@ -63,24 +68,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(246,245,242,0.96)',
+    backgroundColor: colors.screenBg, // opaque: at 96 % the text underneath showed through the labels
     borderTopWidth: 1,
     borderTopColor: colors.border,
     flexDirection: 'row',
-    paddingTop: 11,
+    paddingTop: 8,
     paddingHorizontal: 6,
   },
   item: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 4,
-    minHeight: 48,
+    height: 54,
   },
   qrButton: {
-    width: 44,
-    height: 44,
-    marginTop: -6,
-    borderRadius: 14,
+    width: 46,
+    height: 36,
+    borderRadius: 12,
     backgroundColor: colors.teal,
     alignItems: 'center',
     justifyContent: 'center',

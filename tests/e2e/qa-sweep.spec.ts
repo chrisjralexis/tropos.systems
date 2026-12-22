@@ -26,7 +26,7 @@ const FIELD = 'http://127.0.0.1:5177';
 // QA_SWEEP_WIDTHS=320,375,390,430,768,1024,1440,1920 (docs/qa/ux-audit.md).
 const WIDTHS = (process.env.QA_SWEEP_WIDTHS ?? '390,1440').split(',').map(Number);
 
-interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'cut-off' | 'no-heading' | 'small-text' | 'axe'; detail: string }
+interface Finding { app: string; screen: string; width: number; kind: 'page-error' | 'console-error' | 'http' | 'overflow' | 'cut-off' | 'no-heading' | 'small-text' | 'target' | 'axe'; detail: string }
 const axeMinor: { app: string; screen: string; rule: string; impact: string; nodes: number }[] = [];
 const findings: Finding[] = [];
 const visited: { app: string; screen: string; width: number }[] = [];
@@ -82,7 +82,7 @@ function watch(page: Page, app: string, screen: () => string, width: number) {
 async function inspect(page: Page, app: string, screen: string, width: number) {
   visited.push({ app, screen, width });
   await page.waitForTimeout(400);
-  const o = await page.evaluate(() => {
+  const o = await page.evaluate((app) => {
     const w = window.innerWidth;
     // Name the outermost element that sticks out while its parent still fits, so the cause can be fixed without
     // reproducing the engine locally (Phase 6.6: needed for a WebKit-only overflow).
@@ -121,11 +121,20 @@ async function inspect(page: Page, app: string, screen: string, width: number) {
       for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && !a.matches('main') && !a.querySelector('h1')) { scrolls = true; break; }
       if (!scrolls) cut.push(`${e.tagName.toLowerCase()} ends at ${Math.round(r.right)}px "${(e.textContent || '').trim().slice(0, 40)}"`);
     }
-    return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5), cut: cut.slice(0, 5) };
-  });
+    // Touch targets (C.10.3C): every control of the phone app is at least 44 px high and wide. Map pins and third-party
+    // map controls are drawn by the map library and have the list as their equal.
+    const targets: string[] = [];
+    if (app === 'driver') for (const e of Array.from(document.querySelectorAll('[tabindex="0"],button,a[href],input,textarea,[role="button"],[role="switch"],[role="radio"],[role="link"]'))) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || e.closest('.leaflet-container')) continue;
+      if (r.height < 43.5 || r.width < 43.5) targets.push(`${Math.round(r.width)} × ${Math.round(r.height)} px "${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 30)}"`);
+    }
+    return { sw: document.documentElement.scrollWidth, w, culprit, small: [...small].slice(0, 5), cut: cut.slice(0, 5), targets: targets.slice(0, 5) };
+  }, app);
   if (o.sw > o.w + 1) findings.push({ app, screen, width, kind: 'overflow', detail: `content ${o.sw}px wide in a ${o.w}px viewport; widest: ${o.culprit}` });
   else if (o.cut.length) findings.push({ app, screen, width, kind: 'cut-off', detail: `${o.cut.join(', ')} in a ${o.w}px viewport` });
-  if (app !== 'driver' && o.small.length) findings.push({ app, screen, width, kind: 'small-text', detail: o.small.join(', ') });
+  if (o.targets.length) findings.push({ app, screen, width, kind: 'target', detail: o.targets.join(', ') });
+  if (o.small.length) findings.push({ app, screen, width, kind: 'small-text', detail: o.small.join(', ') });
   if (!(await page.locator('h1, h2, [role="heading"]').first().isVisible().catch(() => false))) findings.push({ app, screen, width, kind: 'no-heading', detail: 'no visible heading' });
   // Chromium also checks phone width: some defects exist only there (a table that scrolls only on a narrow screen).
   if (width === Math.max(...WIDTHS) || test.info().project.name === 'chromium') {
@@ -235,7 +244,12 @@ for (const width of WIDTHS) {
       ['garage', 'Garage'], ['account-2', 'Account'], ['wallet', 'Wallet & payment'], ['account-3', 'Account'], ['privacy', 'Privacy & data'],
       // Phase C.3: the remaining Account entries (deferred features included: they must still render cleanly).
       ['account-4', 'Account'], ['home-charging', 'Home charging'], ['account-5', 'Account'], ['rewards', 'Refer & earn'],
-      ['account-6', 'Account'], ['notifications', 'Notifications'], ['account-7', 'Account'], ['report-problem', 'Report a charger problem'],
+      ['account-6', 'Account'], ['notifications', 'Notifications'],
+      // C.10.3C: the screens behind them, which no sweep had opened.
+      ['account-7', 'Account'], ['reports', 'Your reports'], ['account-8', 'Account'], ['garage-2', 'Garage'], ['my-ev', 'Open my EV'], ['permissions', 'Vehicle permissions'],
+      ['account-9', 'Account'], ['garage-3', 'Garage'], ['my-ev-2', 'Open my EV'], ['analytics', 'Driving and charging analytics'], ['map-2', 'Map'], ['station', 'REAP Charge · True Blue'],
+      // Last: the report form has no tab bar.
+      ['account-10', 'Account'], ['report-problem', 'Report a charger problem'],
     ] as const) {
       cur = name;
       const t = page.getByText(open, { exact: true }).last();

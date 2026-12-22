@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
-import { currencyLabel as curLabel, receiptAvailable } from '../state/chargingFlow';
+import { currencyLabel as curLabel, paymentWord, receiptAvailable } from '../state/chargingFlow';
 
 export default function ReceiptSheet() {
   const { receipt, closeReceipt, goIssue, priceKwh, currencyLabel, formatMoney, live, liveDriver } = useApp();
@@ -16,7 +16,7 @@ export default function ReceiptSheet() {
           <View style={styles.grabber} />
           {receipt && (
             <>
-              {live ? <Text style={styles.meta}>Sandbox receipt: chargers and payments are simulated. Not a tax invoice.</Text> : null}
+              {live ? <Text style={[styles.meta, { marginBottom: 12 }]}>Sandbox receipt: chargers and payments are simulated. Not a tax invoice.</Text> : null}
               <View style={styles.header}>
                 <View style={styles.markChip}>
                   <Image source={require('../../assets/reap/reap-mark.png')} style={styles.mark} resizeMode="contain" />
@@ -32,7 +32,7 @@ export default function ReceiptSheet() {
               <View style={styles.card}>
                 <Row label="Energy" value={`${receipt.kwh} kWh`} border />
                 <Row label="Vehicle" value={receipt.vehicle} mono={false} border />
-                {live ? <Row label="Payment" value={(receipt.paymentStatus ?? 'not taken').replace('_', ' ').toUpperCase()} border /> : <Row label="Tariff" value={`${priceKwh} / kWh`} border />}
+                {live ? <Row label="Payment" value={paymentWord(receipt.paymentStatus)} border /> : <Row label="Tariff" value={`${priceKwh} / kWh`} border />}
                 <View style={[styles.row, styles.totalRow]}>
                   <Text style={styles.totalLabel}>Total · {live ? curLabel(receipt.currency ?? null) : currencyLabel}</Text>
                   <Text style={styles.totalValue}>{formatMoney(receipt.costXcd)}</Text>
@@ -54,7 +54,7 @@ export default function ReceiptSheet() {
                     <Text style={styles.secondaryBtnText}>Email receipt</Text>
                   </View>
                 )}
-                <Pressable style={styles.secondaryBtn} onPress={goIssue}>
+                <Pressable style={styles.secondaryBtn} onPress={goIssue} accessibilityRole="button">
                   <Text style={styles.secondaryBtnText}>Report issue</Text>
                 </Pressable>
               </View>

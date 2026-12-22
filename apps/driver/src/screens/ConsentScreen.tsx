@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   tag: { paddingVertical: 3, paddingHorizontal: 7, borderRadius: 5 },
   tagRequired: { backgroundColor: colors.tealTint },
   tagOptional: { backgroundColor: colors.tagNeutralBg },
-  tagText: { fontFamily: fonts.mono.semibold, fontSize: 9, letterSpacing: 0.9 },
+  tagText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.9 },
   tagTextRequired: { color: colors.teal },
   tagTextOptional: { color: colors.textSecondary },
   notice: { paddingVertical: 14, paddingHorizontal: 16, backgroundColor: '#F1F0EB', borderRadius: 13 },

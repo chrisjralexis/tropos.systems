@@ -17,7 +17,8 @@ import { BackHandler, Platform } from 'react-native';
 import { backTarget, nextStack } from './navigation';
 import { IS_LIVE } from '../data/live';
 import { useLiveDriver, type LiveDriver, type LiveHistoryItem } from './useLiveDriver';
-import { initialsOf, lastChargedLine, liveRetention, liveServices, monthView, vehicleView } from './liveMapping';
+import { initialsOf, lastChargedLine, liveEvView, liveRetention, liveServices, monthView, vehicleView, type LiveEvView } from './liveMapping';
+import { ledgerView, reportCall, reportTarget, siteTarget, type LedgerView, type ReportTarget } from './reports';
 import { amount, canStop, currencyLabel as curLabel, estimateMinor, isTerminal, paymentLine, PHASE_LABEL, phaseOf, settlementOf, SETTLEMENT_HEADLINE, taxLabel, type ChargingPhase } from './chargingFlow';
 import { useStationFilters } from './useStationFilters';
 import { useDemoCharging } from './useDemoCharging';
@@ -44,6 +45,7 @@ export type Screen =
   | 'garage'
   | 'homecharge'
   | 'issue'
+  | 'reports'
   | 'connect'
   | 'consent'
   | 'ev'
@@ -220,7 +222,8 @@ export interface LiveCompleteView {
 export interface TopupOption {
   amount: number;
   label: string;
-  kwh: number;
+  /** null: the selected station's price is not known in the wallet's currency. */
+  kwh: number | null;
   selected: boolean;
 }
 
@@ -298,7 +301,8 @@ interface AppContextValue {
   /** Signed-in person (live: from Core; demo: the design persona). */
   profile: { name: string; firstName: string; initials: string; email: string };
   /** Home vehicle card. soc null = not reported (shown as "—", never a guess). */
-  homeVehicle: { name: string; meta: string; soc: number | null; rangeLabel: string; lastCharged: string };
+  homeVehicle: { name: string; meta: string; soc: number | null; rangeLabel: string; lastCharged: string;
+    /** Live: where the battery level comes from ("SIMULATED DATA", "DATA STALE · …"); null when none is shown. */ source?: string | null };
 
   // scenario flags
   isOffline: boolean;
@@ -307,7 +311,10 @@ interface AppContextValue {
 
   // wallet
   balance: string;
-  balanceKwh: number;
+  /** Energy the balance would buy at the selected station's price; null when that price or currency is not known. */
+  balanceKwh: number | null;
+  /** Live: wallet movements, newest first. */
+  walletActivity: LedgerView[];
   autoTopUp: boolean;
   autoAmount: string;
   autoThreshold: string;
@@ -350,6 +357,10 @@ interface AppContextValue {
   evLimit: string;
   evUpdated: string;
   evOdo: string;
+  /** Live: the active vehicle's own month, last session and consent; null in the design demo. */
+  liveEv: LiveEvView | null;
+  /** Battery level and range behind the arrival estimate (live: reported and current, or null). */
+  arrivalFrom: { soc: number | null; rangeKm: number | null };
   scopes: Scope[];
   scopeSummary: string;
 
@@ -369,8 +380,11 @@ interface AppContextValue {
   issueSent: boolean;
   /** Live: Core support-case id once the report is filed. */
   issueRef: string | null;
-  /** Live: which receipt/session the report is about. */
-  issueAbout: string | null;
+  /** Live: the session or station the report is about; null = neither. */
+  issueTarget: ReportTarget | null;
+  setIssueTarget: (t: ReportTarget | null) => void;
+  /** Live: the driver's last sessions, to choose what the report is about. */
+  issueChoices: ReportTarget[];
 
   // charger network / map
   sites: DerivedSite[];
@@ -387,7 +401,10 @@ interface AppContextValue {
   routeId: string;
   route: RouteResult | null;
   favs: Record<string, boolean>;
+  /** First of the filtered list (the map's card). */
   nearestSite: DerivedSite;
+  /** Closest station overall: Home must not change with the map's filters. */
+  homeSite: DerivedSite;
 
   // nav
   /** Previous screen (false when there is none, e.g. at Home). */
@@ -410,6 +427,9 @@ interface AppContextValue {
   goGarage: () => void;
   goHomeCharge: () => void;
   goIssue: () => void;
+  /** Live: report a problem with one station. */
+  goIssueSite: (site: { id: string; name: string; address: string }) => void;
+  goReports: () => void;
   goConnect: () => void;
   goConsent: () => void;
   goEv: () => void;
@@ -469,8 +489,6 @@ interface AppContextValue {
   refreshVehicle: () => void;
   pickIssueReason: (index: number) => void;
   sendIssue: (note?: string) => void;
-  /** Live: the driver's support cases and refund requests (with operator decisions). */
-  supportCases: any[];
   refreshLive: () => void;
   selectSite: (id: string) => void;
   openStation: (id: string) => void;
@@ -535,7 +553,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // Issue reporting: which session the report is about, and the case id once sent.
   const [issueIx, setIssueIx] = useState(0);
   const [issueSent, setIssueSent] = useState(false);
-  const [issueTarget, setIssueTarget] = useState<{ sessionId: string; siteId: string; costMinor: number } | null>(null);
+  const [issueTarget, setIssueTarget] = useState<ReportTarget | null>(null);
   const [issueRef, setIssueRef] = useState<string | null>(null);
 
   useEffect(() => () => { if (copyTimerRef.current) clearTimeout(copyTimerRef.current); }, []);
@@ -700,7 +718,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         elapsed: ls.startedAt ? `${mm}:${ss}` : '—',
         siteName: ls.siteName ?? lsSite?.name ?? ls.siteId,
         window: `${ls.siteName ?? lsSite?.name ?? ls.siteId} · ${ls.chargerOcppId ?? 'charger'} · connector ${ls.connectorNo}\n${at(ls.startedAt ?? ls.endedAt, { day: 'numeric', month: 'short', year: 'numeric' })}, ${at(ls.startedAt, { hour: '2-digit', minute: '2-digit' })} — ${at(ls.endedAt, { hour: '2-digit', minute: '2-digit' })}`,
-        tariffLine: ls.tariff ? `${amount(ls.tariff.energyPriceMinorPerKwh)} ${sessCur} / kWh` : '—',
+        tariffLine: ls.tariff ? `${sessCur} ${amount(ls.tariff.energyPriceMinorPerKwh)} / kWh` : '—',
         idle: fee(p?.idle), sessionFee: fee(p?.sessionFee),
         net: p ? amount(p.net.amountMinor) : '0.00', tax: p ? amount(p.tax.amountMinor) : '0.00',
         taxLabel: taxLabel(ls.tariff?.taxRate, ls.territory), total: p ? amount(p.gross.amountMinor) : '0.00', currency: sessCur,
@@ -768,7 +786,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             name: v.model, plate: v.plate, battery: `${v.batteryKwh} kWh`, connector: v.inlet,
             soc: v.soc.value == null || link === 'lost' ? null : Math.round(v.soc.value),
             monthKwh: live.spending ? mine.kwh.toFixed(0) : '—', monthCostXcd: (personal[0]?.minor ?? 0) / 100, sessions: live.spending ? String(mine.sessions) : '—',
-            monthSpendLabel: live.spending ? (personal.length ? personal.map((x) => `${x.currency} ${(x.minor / 100).toFixed(2)}`).join(' · ') : mine.spend.length ? 'Fleet-billed' : '0.00') : '—',
+            monthSpendLabel: live.spending ? (personal.length ? personal.map((x) => `${x.currency} ${(x.minor / 100).toFixed(2)}`).join(' · ') : mine.spend.length ? 'Fleet-billed' : live.walletCurrency ? `${curLabel(live.walletCurrency)} 0.00` : '0.00') : '—',
             active: activeVehicle === i, link,
             linkLabel: link === 'manual' ? `${VEHICLE_LINK_LABEL.manual}${v.ownership === 'fleet' ? ' · FLEET' : ''}` : `${fresh}${simulated ? '' : ' · ' + (v.telematics.provider ?? 'vehicle').toUpperCase()}${v.ownership === 'fleet' ? ' · FLEET' : ''}`,
             assignment: v.assignment ? `Fleet vehicle · ${v.assignment.departureAt ? 'departs ' + hhmm(v.assignment.departureAt) : 'no departure set'}${v.assignment.requiredSocPct != null ? ' · needs ' + v.assignment.requiredSocPct + '%' : ''}` : undefined,
@@ -858,10 +876,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         ? (() => {
             const v = live.vehicles[activeVehicle] ?? live.vehicles[0];
             const shown = vehicles[activeVehicle] ?? vehicles[0];
-            if (!v) return { name: 'No vehicle yet', meta: 'Add one in Garage', soc: null, rangeLabel: '—', lastCharged: lastChargedLine(live.history, new Date()) };
+            // "No sessions yet" is only true once the history has loaded.
+            const lastCharged = live.historyOk == null ? 'Loading your last session…' : !live.historyOk && !live.history.length ? 'Your last session could not be loaded' : lastChargedLine(live.history, new Date());
+            if (!v) return { name: 'No vehicle yet', meta: 'Add one in Garage', soc: null, rangeLabel: '—', lastCharged, source: null };
             return { name: v.model, meta: `${v.plate} · ${v.batteryKwh} kWh`, soc: shown?.soc ?? null,
               rangeLabel: shown?.soc == null || v.range.value == null ? 'BATTERY LEVEL NOT REPORTED' : `${Math.round(v.range.value)} km range`,
-              lastCharged: lastChargedLine(live.history, new Date()) };
+              lastCharged, source: shown?.soc == null ? null : shown.linkLabel };
           })()
         : { name: 'Kona Electric', meta: 'G 4182 · 64 kWh', soc: roundedSoc, rangeLabel: `${Math.round(roundedSoc * 3.9)} km range`, lastCharged: 'Last charged 2 days ago · REAP Charge Grand Anse' },
 
@@ -869,15 +889,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       faultActive: scenario === 'fault',
       declinedOpen: declined || (IS_LIVE && !!live.declined),
 
-      balance: money(balanceXcd, currency),
-      balanceKwh: IS_LIVE && (priceSite?.price == null || priceSite.currency !== live.walletCurrency) ? 0 : Math.round(balanceXcd / tariffXcd),
+      balance: IS_LIVE && live.balanceMinor == null ? '—' : money(balanceXcd, currency),
+      balanceKwh: IS_LIVE && (live.balanceMinor == null || !priceSite?.price || priceSite.currency !== live.walletCurrency) ? null : Math.round(balanceXcd / tariffXcd),
+      walletActivity: IS_LIVE ? live.ledger.map((l, i) => ledgerView(l, i, (id) => stations.sites.find((x) => x.id === id)?.name ?? null)) : [],
       autoTopUp,
       autoAmount: money(200, currency),
       autoThreshold: money(50, currency),
       topupOptions: TOPUP_AMOUNTS.map((amount) => ({
         amount,
         label: money(amount, currency),
-        kwh: Math.round(amount / tariffXcd),
+        kwh: IS_LIVE && (!priceSite?.price || priceSite.currency !== live.walletCurrency) ? null : Math.round(amount / tariffXcd),
         selected: topupPick === amount,
       })),
       // Live sandbox: the simulated provider charges no card fee, so none is shown.
@@ -907,18 +928,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       freshLabel: IS_LIVE
         ? (!liveVeh ? 'NO VEHICLE' : !liveVeh.telematics.linked ? 'NO DATA LINK' : lost ? 'NO RECENT DATA' : `${stale ? 'DATA STALE' : 'UPDATED'} · ${at(liveVeh.soc.observedAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).toUpperCase()}`)
         : stale ? 'DATA STALE · 3 H 40 M OLD' : lost ? 'CONNECTION LOST · 11 SEP' : 'LIVE',
-      sourceLabel: IS_LIVE ? (!liveVeh?.telematics.linked ? 'NO PROVIDER' : (liveVeh.telematics.provider ?? '').startsWith('sim.') ? 'SIMULATED DATA FEED' : (liveVeh.telematics.provider ?? '—').toUpperCase()) : 'Hyundai Bluelink',
+      sourceLabel: IS_LIVE ? (!liveVeh?.telematics.linked ? 'NO PROVIDER' : (liveVeh.telematics.provider ?? '').startsWith('sim.') ? 'SIMULATED DATA' : (liveVeh.telematics.provider ?? '—').toUpperCase()) : 'Hyundai Bluelink',
       // When the connection is lost the readings are withheld, never shown as a
       // last-known number. This is a hard requirement of the design.
       evSoc: IS_LIVE ? (lost || liveVeh?.soc.value == null ? '—' : String(Math.round(liveVeh.soc.value))) : lost ? '—' : String(roundedSoc),
       evSocPct: IS_LIVE ? (lost || liveVeh?.soc.value == null ? '0%' : `${Math.round(liveVeh.soc.value)}%`) : lost ? '0%' : `${roundedSoc}%`,
       evRange: IS_LIVE ? (lost || liveVeh?.range.value == null ? '—' : String(Math.round(liveVeh.range.value))) : lost ? '—' : String(Math.round(roundedSoc * 3.9)),
       // Live: a Tropos session for this vehicle is the only charging status Tropos knows; the car's own plug state is not read.
-      evStatus: IS_LIVE ? (ls && !isTerminal(phaseOf(ls)) && ls.vehicleId === liveVeh?.id ? 'Charging at a Tropos charger' : 'Not reported') : lost ? 'Unknown' : charging ? 'Charging' : 'Not charging',
+      evStatus: IS_LIVE ? (ls && !isTerminal(phaseOf(ls)) && ls.vehicleId === liveVeh?.id ? 'Charging at a Tropos charger' : 'Charging status') : lost ? 'Unknown' : charging ? 'Charging' : 'Not charging',
       evPlug: IS_LIVE ? 'Not reported by the vehicle' : lost ? 'No data from the car' : charging ? 'Plugged in · 57.2 kW' : 'Unplugged',
       evLimit: IS_LIVE ? '—' : '80',
       evUpdated: IS_LIVE ? (liveVeh?.soc.observedAt ? at(liveVeh.soc.observedAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—') : stale ? '3 h 40 m ago' : lost ? '11 Sep, 08:14' : '2 minutes ago',
       evOdo: IS_LIVE ? '—' : '18 412',
+      liveEv: IS_LIVE ? liveEvView(liveVeh, { history: live.history, spending: live.spending, privacy: live.privacy }) : null,
+      arrivalFrom: IS_LIVE
+        ? (lost || stale || !liveVeh ? { soc: null, rangeKm: null } : { soc: liveVeh.soc.value, rangeKm: liveVeh.range.value })
+        : { soc: roundedSoc, rangeKm: roundedSoc * 3.9 },
       scopes,
       scopeSummary: `${scopes.filter((s) => s.on).length} of ${scopes.length}`,
 
@@ -965,15 +990,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       splitRows: SPLIT_ROWS,
 
       // Live: from the person's actual consents and the retention the platform applies (never design copy).
-      services: IS_LIVE ? liveServices(live.privacy, live.vehicles) : SERVICES,
-      retention: IS_LIVE && live.privacy?.retention ? liveRetention(live.privacy) : RETENTION,
+      services: IS_LIVE ? (live.privacy ? liveServices(live.privacy, live.vehicles) : []) : SERVICES,
+      retention: IS_LIVE ? liveRetention(live.privacy) : RETENTION,
       devices: DEVICES,
 
       issueReasons: ISSUE_REASONS.map((label, i) => ({ label, selected: issueIx === i })),
       issueReasonLabel: ISSUE_REASONS[issueIx],
       issueSent,
       issueRef,
-      issueAbout: issueTarget ? `About ${receipt?.receiptNumber ?? issueTarget.sessionId}` : null,
+      issueTarget, setIssueTarget,
+      issueChoices: IS_LIVE ? live.history.slice(0, 5).map(reportTarget) : [],
 
       sites: stations.sites,
       filteredSites: stations.filteredSites,
@@ -981,6 +1007,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...stations.state,
       ...(IS_LIVE ? { favs: Object.fromEntries(live.favourites.map((id) => [id, true])) } : {}),
       nearestSite: stations.nearestSite,
+      homeSite: stations.homeSite,
 
       goBack,
       goWelcome: () => go('welcome'),
@@ -1004,16 +1031,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       goGarage: () => go('garage'),
       goHomeCharge: () => go('homecharge'),
       goIssue: () => {
-        // From a receipt, the report is about that session; from Complete, about the live session just ended.
-        const target = receipt?.sessionId
-          ? { sessionId: receipt.sessionId, siteId: receipt.siteId ?? '', costMinor: receipt.grossMinor ?? Math.round(receipt.costXcd * 100) }
-          : liveSession ? { sessionId: liveSession.id, siteId: liveSession.siteId, costMinor: liveSession.price?.gross.amountMinor ?? 0 } : null;
+        // From a receipt, the report is about that session; from Complete or Charging, about the session on screen.
+        const known = receipt?.sessionId ? live.history.find((h) => h.sessionId === receipt.sessionId) : null;
+        const target = known ? reportTarget(known)
+          : receipt?.sessionId ? reportTarget({ sessionId: receipt.sessionId, siteId: receipt.siteId ?? '', site: receipt.site, date: receipt.date, kwh: receipt.kwh, grossMinor: receipt.grossMinor ?? null, currency: receipt.currency ?? null, receiptNumber: receipt.receiptNumber ?? null, paymentStatus: receipt.paymentStatus ?? null })
+          : liveSession ? reportTarget({ sessionId: liveSession.id, siteId: liveSession.siteId, site: liveSession.siteName ?? lsSite?.name ?? 'Charging station', date: at(liveSession.startedAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+            kwh: liveSession.energyKwh.value == null ? '—' : liveSession.energyKwh.value.toFixed(1), grossMinor: liveSession.price?.gross.amountMinor ?? null, currency: liveSession.price?.gross.currency ?? liveSession.tariff?.currency ?? null,
+            receiptNumber: liveSession.receiptNumber ?? null, paymentStatus: liveSession.paymentStatus ?? null }) : null;
         setIssueTarget(target);
         setReceipt(null);
         setIssueSent(false);
         setIssueRef(null);
         go('issue');
       },
+      goIssueSite: (site) => { setIssueTarget(siteTarget(site)); setIssueIx(4); setIssueSent(false); setIssueRef(null); go('issue'); },
+      goReports: () => go('reports'),
       goConnect: () => go('connect'),
       goConsent: () => go('consent'),
       goEv: () => go('ev'),
@@ -1089,9 +1121,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       pickIssueReason: setIssueIx,
       sendIssue: (note = '') => {
         if (!IS_LIVE) { setIssueSent(true); return; }
-        void live.reportIssue(issueIx, ISSUE_REASONS[issueIx]!, note, issueTarget).then((id) => { if (id) { setIssueRef(id); setIssueSent(true); } });
+        void live.reportIssue(reportCall(issueIx, ISSUE_REASONS[issueIx]!, note, issueTarget)).then((id) => { if (id) { setIssueRef(id); setIssueSent(true); } });
       },
-      supportCases: live.cases,
       refreshLive: () => { void live.refresh(); void live.refreshSites(); },
       selectSite: stations.actions.selectSite,
       openStation: (id: string) => {
@@ -1109,6 +1140,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setRoute: stations.actions.setRoute,
       toggleFav: IS_LIVE ? (id: string) => { void live.toggleFavourite(id); } : stations.actions.toggleFav,
       openNotification: (n: { refType: string | null; refId: string | null }) => {
+        if (n.refType === 'support_case') { go('reports'); return; }
         if (n.refType !== 'session' || !n.refId) return;
         if (live.session?.id === n.refId && !isTerminal(phaseOf(live.session))) { go('session'); return; }
         const h = live.history.find((x) => x.sessionId === n.refId);

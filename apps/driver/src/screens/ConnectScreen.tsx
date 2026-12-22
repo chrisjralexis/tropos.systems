@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   pillBrand: { backgroundColor: colors.tealTint },
   pillAmber: { backgroundColor: colors.labelChipBg },
   pillNeutral: { backgroundColor: colors.tagNeutralBg },
-  pillText: { fontFamily: fonts.mono.semibold, fontSize: 9, letterSpacing: 0.9 },
+  pillText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 0.9 },
   pillTextBrand: { color: colors.teal },
   pillTextAmber: { color: colors.amberInk },
   pillTextNeutral: { color: colors.textSecondary },

@@ -4,17 +4,139 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { ScreenHeader, SectionLabel } from '../components/ui';
+import { Button } from '../components/ds';
+import { caseRef, reportCall, reportNotice } from '../state/reports';
+import { moneyText } from '../state/chargingFlow';
 
 export default function IssueScreen() {
+  const { live } = useApp();
+  return live ? <LiveIssue /> : <DemoIssue />;
+}
+
+function ReasonList() {
+  const { issueReasons, pickIssueReason } = useApp();
+  return (
+    <View style={styles.reasonList} accessibilityRole="radiogroup" accessibilityLabel="What went wrong">
+      {issueReasons.map((r, i) => (
+        <Pressable
+          key={r.label}
+          style={[styles.reasonRow, r.selected && styles.reasonRowSelected]}
+          onPress={() => pickIssueReason(i)}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: r.selected }}
+          aria-checked={r.selected}
+        >
+          <View style={[styles.radio, r.selected && styles.radioSelected]}>
+            {r.selected && <View style={styles.radioFill} />}
+          </View>
+          <Text style={styles.reasonLabel}>{r.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Live: the report is about a session of the driver's own, a station, or neither. Nothing on this screen is a sample. */
+function LiveIssue() {
+  const { goAccount, goReports, issueReasonLabel, issueReasons, issueSent, issueRef, issueTarget, setIssueTarget, issueChoices, sendIssue, liveDriver } = useApp();
+  const insets = useSafeAreaInsets();
+  const [note, setNote] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const busy = liveDriver.busy.report;
+  const call = reportCall(Math.max(0, issueReasons.findIndex((r) => r.selected)), issueReasonLabel, note, issueTarget);
+  // Without a session or station the operator can only find the charger from the note.
+  const needsNote = !issueTarget && note.trim().length < 5;
+  const choices = [...(issueTarget && !issueChoices.some((c) => c.sessionId === issueTarget.sessionId && c.siteId === issueTarget.siteId) ? [issueTarget] : []), ...issueChoices];
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 22, paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScreenHeader title="Report a problem" onBack={goAccount} />
+      {issueSent && issueRef ? (
+        <View style={styles.sentWrap}>
+          <View style={styles.casePanel} accessibilityLiveRegion="polite">
+            <View style={styles.caseLabelRow}>
+              <View style={styles.caseDot} />
+              <Text style={styles.caseLabel}>{`CASE ${caseRef(issueRef)} OPENED`}</Text>
+            </View>
+            <Text style={styles.caseBody}>Your report is with the operator. Their answer, and any decision about money, appears under Your reports.</Text>
+          </View>
+          <View style={styles.summaryCard}>
+            <View style={[styles.summaryRow, styles.summaryRowBorder]}>
+              <Text style={styles.summaryLabel}>About</Text>
+              <Text style={styles.summaryReason}>{issueTarget ? `${issueTarget.title}${issueTarget.sessionId ? `\n${issueTarget.detail}` : ''}` : 'No session or station'}</Text>
+            </View>
+            <View style={[styles.summaryRow, call.kind === 'refund' && styles.summaryRowBorder]}>
+              <Text style={styles.summaryLabel}>Reason</Text>
+              <Text style={styles.summaryReason}>{issueReasonLabel}</Text>
+            </View>
+            {call.kind === 'refund' ? (
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Asked back</Text>
+                <Text style={styles.summaryValueMono}>{moneyText(call.amountMinor, issueTarget?.currency)}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Button label="See your reports" onPress={goReports} />
+        </View>
+      ) : (
+        <View style={styles.formWrap}>
+          <View>
+            <SectionLabel style={styles.sectionSpacing}>WHAT IT IS ABOUT</SectionLabel>
+            {!choosing ? (
+              <View style={styles.contextCard}>
+                <Text style={styles.contextSite}>{issueTarget ? issueTarget.title : 'No session or station chosen'}</Text>
+                <Text style={styles.contextMeta}>{issueTarget ? issueTarget.detail : 'Choose one so the operator can check its readings, or name the charger in the note.'}</Text>
+                <Pressable style={styles.changeBtn} onPress={() => setChoosing(true)} accessibilityRole="button">
+                  <Text style={styles.changeText}>{issueTarget ? 'Change' : 'Choose a charging session'}</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.reasonList} accessibilityRole="radiogroup" accessibilityLabel="What the report is about">
+                {[...choices, null].map((c) => {
+                  const on = c ? c.sessionId === issueTarget?.sessionId && c.siteId === issueTarget?.siteId : !issueTarget;
+                  return (
+                    <Pressable key={c ? `${c.sessionId}-${c.siteId}` : 'none'} style={[styles.reasonRow, on && styles.reasonRowSelected]} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on}
+                      onPress={() => { setIssueTarget(c); setChoosing(false); }}>
+                      <View style={[styles.radio, on && styles.radioSelected]}>{on && <View style={styles.radioFill} />}</View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.reasonLabelBlock}>{c ? c.title : 'Not about one of these'}</Text>
+                        {c ? <Text style={styles.contextMeta}>{c.detail}</Text> : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                {!issueChoices.length ? <Text style={styles.contextMeta}>{liveDriver.historyOk ? 'You have no charging sessions yet.' : 'Your charging sessions could not be loaded.'}</Text> : null}
+              </View>
+            )}
+          </View>
+
+          <View>
+            <SectionLabel style={styles.sectionSpacing}>WHAT WENT WRONG</SectionLabel>
+            <ReasonList />
+          </View>
+
+          <View>
+            <SectionLabel style={styles.sectionSpacing}>{issueTarget ? 'ANYTHING TO ADD' : 'WHICH CHARGER, AND WHAT HAPPENED'}</SectionLabel>
+            <TextInput style={styles.noteBox} value={note} onChangeText={setNote} multiline maxLength={900} accessibilityLabel={issueTarget ? 'Anything to add, optional' : 'Which charger, and what happened'}
+              placeholder={issueTarget ? 'Optional. What the charger showed, what the car showed.' : 'The station or the code on the charger, and what you saw.'} placeholderTextColor={colors.textFaint} textAlignVertical="top" />
+          </View>
+
+          <View style={styles.notice}><Text style={styles.noticeText}>{reportNotice(call, issueTarget)}</Text></View>
+
+          <Button label={call.kind === 'refund' ? 'Send refund request' : 'Send report'} onPress={() => sendIssue(note)} busy={busy} disabled={needsNote}
+            accessibilityHint={needsNote ? 'Name the charger in the note first' : undefined} />
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+/** The design demo: sample session, sample case. Never rendered when signed in to Tropos. */
+function DemoIssue() {
   const {
     goHistory,
-    issueReasons,
-    pickIssueReason,
     issueReasonLabel,
     issueSent,
-    issueRef,
-    issueAbout,
-    live,
     sendIssue,
     finalKwh,
     finalCost,
@@ -36,12 +158,11 @@ export default function IssueScreen() {
           <View style={styles.casePanel}>
             <View style={styles.caseLabelRow}>
               <View style={styles.caseDot} />
-              <Text style={styles.caseLabel}>{issueRef ? `CASE ${issueRef.replace(/^sup_/, 'CS-').toUpperCase()} OPENED` : 'CASE CS-4416 OPENED'}</Text>
+              <Text style={styles.caseLabel}>CASE CS-4416 OPENED</Text>
             </View>
             <Text style={styles.caseBody}>
-              {live
-                ? `${issueAbout ? issueAbout + '. ' : ''}The operator sees the meter readings for this session beside your report. Their decision, and any refund to your Tropos wallet, appears here and in your history (sandbox).`
-                : 'We have the meter readings for this session already, so you do not need to prove anything. A decision comes within 24 hours and any refund reaches your card within three working days.'}
+              We have the meter readings for this session already, so you do not need to prove anything. A decision comes
+              within 24 hours and any refund reaches your card within three working days.
             </Text>
           </View>
 
@@ -57,7 +178,7 @@ export default function IssueScreen() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>In dispute</Text>
               <Text style={styles.summaryValueMono}>
-                {finalCost} {currencyLabel}
+                {currencyLabel} {finalCost}
               </Text>
             </View>
           </View>
@@ -71,29 +192,13 @@ export default function IssueScreen() {
           <View style={styles.contextCard}>
             <Text style={styles.contextSite}>REAP Charge · Grand Anse</Text>
             <Text style={styles.contextMeta}>
-              12 Sep 2026, 14:06 · TX-90412 · {finalKwh} kWh · {finalCost} {currencyLabel}
+              12 Sep 2026, 14:06 · TX-90412 · {finalKwh} kWh · {currencyLabel} {finalCost}
             </Text>
           </View>
 
           <View>
             <SectionLabel style={styles.sectionSpacing}>WHAT WENT WRONG</SectionLabel>
-            <View style={styles.reasonList}>
-              {issueReasons.map((r, i) => (
-                <Pressable
-                  key={r.label}
-                  style={[styles.reasonRow, r.selected && styles.reasonRowSelected]}
-                  onPress={() => pickIssueReason(i)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: r.selected }}
-                  aria-checked={r.selected}
-                >
-                  <View style={[styles.radio, r.selected && styles.radioSelected]}>
-                    {r.selected && <View style={styles.radioFill} />}
-                  </View>
-                  <Text style={styles.reasonLabel}>{r.label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <ReasonList />
           </View>
 
           <View>
@@ -137,7 +242,7 @@ const styles = StyleSheet.create({
   casePanel: { padding: 16, backgroundColor: colors.successBg, borderRadius: radii.lg },
   caseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caseDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.success },
-  caseLabel: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.3, color: colors.successText },
+  caseLabel: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.3, color: colors.successText },
   caseBody: { marginTop: 10, fontFamily: fonts.archivo.regular, fontSize: 14, lineHeight: 21.5, color: colors.successText },
   summaryCard: {
     backgroundColor: colors.cardBg,
@@ -181,6 +286,9 @@ const styles = StyleSheet.create({
   },
   contextSite: { fontFamily: fonts.archivo.semibold, fontSize: 15, color: colors.textPrimary },
   contextMeta: { marginTop: 4, fontFamily: fonts.archivo.regular, fontSize: 12.5, color: colors.textFaint },
+  changeBtn: { marginTop: 6, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  changeText: { fontFamily: fonts.archivo.semibold, fontSize: 14, color: colors.teal },
+  reasonLabelBlock: { fontFamily: fonts.archivo.semibold, fontSize: 14.5, lineHeight: 19.5, color: colors.textPrimary },
   sectionSpacing: { marginBottom: 10 },
   reasonList: { gap: 8 },
   reasonRow: {

@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   mark: { width: 22, height: 22 },
   brandText: {
     fontFamily: fonts.mono.medium,
-    fontSize: 9.5,
+    fontSize: 11,
     letterSpacing: 1.5,
     color: colors.textOnDarkMuted,
   },

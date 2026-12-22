@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.screenBg, paddingHorizontal: 22 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.success },
-  statusText: { fontFamily: fonts.mono.semibold, fontSize: 10.5, letterSpacing: 1.5, color: colors.successText, flexShrink: 1 },
+  statusText: { fontFamily: fonts.mono.semibold, fontSize: 11, letterSpacing: 1.5, color: colors.successText, flexShrink: 1 },
   statusTextWarn: { color: colors.dangerInk },
   statusDotWarn: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.danger },
   statusDotMuted: { width: 8, height: 8, borderRadius: 5, backgroundColor: colors.textMuted },

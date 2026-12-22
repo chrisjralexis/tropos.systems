@@ -86,6 +86,10 @@ export function paymentLine(s: { paymentMethod?: string | null; paymentStatus?: 
   return { text: 'Payment is being confirmed.', tag: 'PENDING', tone: 'muted', suggestTopup: false };
 }
 
+/** Payment status in the driver's words, on History and the receipt. */
+const PAYMENT_WORD: Record<string, string> = { captured: 'PAID', refunded: 'REFUNDED', partially_refunded: 'PART REFUNDED', fleet_invoice: 'BILLED TO FLEET', failed: 'NOT TAKEN', declined: 'NOT TAKEN', under_review: 'UNDER REVIEW', pending: 'PENDING' };
+export const paymentWord = (status: string | null | undefined): string => (status ? PAYMENT_WORD[status] ?? status.replace(/_/g, ' ').toUpperCase() : 'NOTHING TAKEN');
+
 /** Currency shown with an amount: the transaction's own currency. Never converted. */
 export function currencyLabel(code: string | null | undefined): string {
   if (!code) return '—';
@@ -101,6 +105,8 @@ export function taxLabel(rate: number | null | undefined, territory: string | nu
 
 /** Minor units → "12.34" for the currency's minor digits (all supported currencies use 2). */
 export const amount = (minor: number) => (minor / 100).toFixed(2);
+/** An amount as it is always written: "EC$ 12.34". Unknown amount → "—". */
+export const moneyText = (minor: number | null | undefined, code: string | null | undefined): string => (minor == null ? '—' : `${currencyLabel(code)} ${amount(minor)}`);
 
 export type StartProblem =
   | { kind: 'insufficient_balance'; minimumMinor: number | null; message: string }

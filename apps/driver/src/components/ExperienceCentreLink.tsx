@@ -26,6 +26,6 @@ export function ExperienceCentreLink() {
 }
 
 const s = StyleSheet.create({
-  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, minHeight: 40 },
+  link: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
   text: { fontFamily: fonts.archivo.regular, fontSize: 13, color: colors.textSecondary, textDecorationLine: 'underline' },
 });
