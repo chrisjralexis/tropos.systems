@@ -52,7 +52,7 @@ saying why.
 | Operator · Chargers | `/v1/chargers` (heartbeat freshness, unknown ≠ available, 30-day utilisation) | Hard reset → `POST /v1/chargers/:id/commands`. The modal shows the real lifecycle (submitted, accepted, completed, rejected or timeout). Remote start and stop are driven from a Driver session, and the console says so. |
 | Operator · Sessions | `/v1/sessions?scope=tenant` with receipt number and payment status | CSV export |
 | Operator · Refunds & disputes | `/v1/support/cases?kind=disputes` with meter evidence | Full or partial refund and decline-with-reason → `POST /v1/support/cases/:id/decision` (payment outbox). "Ask the driver" → `/reply` |
-| Operator · Support inbox | `/v1/support/cases` | Standard replies → `POST /v1/support/cases/:id/reply` |
+| Operator · Support inbox | `/v1/support/cases` | A written reply → `POST /v1/support/cases/:id/reply`, and a notification to the driver (C.10.3C) |
 | Operator · Tariffs | `/v1/tariffs` (versions, current flag) | **Publish new version** → `POST /v1/sites/:id/tariffs`. VAT comes from the territory, no back-dating is allowed, and published versions can't be changed. Drivers see the new price at once (e2e-tested). |
 | Operator · Revenue | Operator report and payments | Gross, VAT and refunds come from records. Energy cost, card fees and host share are not yet in Core and are shown as "—". |
 | Fleet · Overview, Vehicles | `/v1/fleet/readiness`, `/v1/fleet/costs` | Depot, needs-charge and priority filters |
@@ -65,10 +65,8 @@ saying why.
 | Fleet driver · My vehicle | `/v1/vehicles`, `/v1/sessions` | — |
 | Energy · Energy flow | `/v1/energy/sites/esite_coral_resort` (hourly) | — (control stays disabled) |
 
-These screens still show **design samples**, and say so in an amber notice: Charging schedule, Depot,
-Roles & data access (fleet), Privacy notice, Decarbonisation report, Grid impact. Each one needs a
-backend that doesn't exist yet, such as a schedule optimiser, depot bay telemetry, a utility feeder
-feed or report generation. They are listed in `docs/11-backlog.md`.
+No live screen shows design samples. A value that Tropos Core does not supply is empty or "—" (C.10.3C,
+[Operations handbook](handbook/products/operations.md)).
 
 The organisation switcher in the header lists the signed-in user's real memberships. Switching
 organisation sends `x-tropos-tenant`, and Core narrows the data and permissions to that
@@ -108,7 +106,6 @@ verified at the API level only. None of the steps failed.
 
 ## Known limitations
 
-- Header alerts and the unread badge are still design samples.
 - Live data refreshes every 20 s while the tab is visible. There is no push channel yet (see the
   telemetry architecture in `docs/02-architecture.md`).
 - Remote start and stop aren't offered from Operations. Charging sessions start from Driver, and

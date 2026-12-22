@@ -231,7 +231,7 @@ New:
 |---|---|---|---|
 | B27 | Design System 2.0 on remaining screens | Partial. Priority screens 72 % (unchanged); every React file 25 % → 28 % | 15–25 |
 | B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
-| B46 | Remove the design prototype's values from live Operations: start live screens from empty values, and keep the samples for `?mode=demo` only | Not built. The known leaks are fixed and tested one by one | 3–5 |
+| B46 | The design prototype's values in live Operations | **Closed** in C.10.3C ([report](phase-c10.3c-report.md)): live screens start without samples; a test renders every live screen | — |
 | B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions are read | Not built. The charts say when days are missing | 1–2 |
 | B48 | Site sections on a phone: **closed** in C.10.3B. Still open: the screenshot gallery (`scripts/ui-gallery.mjs`) lists three reports that no longer exist | Partial | 0.25 |
 
@@ -257,6 +257,14 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 | B54 | One attention list for the portfolio and Maintenance | **Closed** in C.10.3B ([report](phase-c10.3b-report.md)) | — |
 | B55 | Wording inside reports | **Closed** in C.10.3B: approved by the owner on 22 December 2026 ([report](phase-c10.3b-report.md)) | — |
 | B56 | API document: descriptions cut off at a comma | **Closed** in C.10.3B ([report](phase-c10.3b-report.md)) | — |
+
+## C.10.3C changes
+
+[Report](phase-c10.3c-report.md). Closed: B46.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | Not built. The console uses the currency of the organisation's other records | 0.5 |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);

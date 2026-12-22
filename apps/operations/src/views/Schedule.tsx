@@ -20,7 +20,7 @@ export function Schedule({ v }: { v: V }) {
   const plans = v.fleetPlans as Plan[] | undefined;
   return (
     <div className="tp-root tp-stack">
-      <Card title={v.schedTitle ?? 'Overnight plan'} subtitle={v.schedSub ?? 'Advisory: which vehicles can reach their required charge before departure'}
+      <Card title={v.schedTitle ?? 'Charging plan'} subtitle={v.schedSub ?? 'Advisory: which vehicles can reach their required charge before departure'}
         actions={<>
           <Button variant="primary" onClick={v.toggleOptimise}>{v.optLabel}</Button>
           <Button aria-pressed={v.manualPressed} onClick={v.toggleManual}>{v.manLabel}</Button>

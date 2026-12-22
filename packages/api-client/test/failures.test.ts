@@ -36,6 +36,7 @@ describe('Phase 6.6: client failure reporting', () => {
     expect(await t(404, 'not_found')).toBe('Not found, or not shared with your account (ref corr-123).');
     expect(await t(409, 'conflict')).toMatch(/^This changed while you were working/);
     expect(await t(500, 'internal')).toBe('Tropos Core is temporarily unavailable. Wait a moment, then try again. (ref corr-123)');
+    expect(await t(503, 'capability_disabled')).toBe('This function is not enabled in this deployment.'); // not "try again"
     expect(await t(400, 'invalid_request')).toBe('server says invalid_request (ref corr-123)'); // validation messages are specific; shown as sent
     expect(failureText(await fail(client(() => { throw new TypeError('offline'); }).request('GET', '/v1/x')))).toMatch(/could not be reached/);
     expect(failureText(new Error('bug'))).toMatch(/Reload/);

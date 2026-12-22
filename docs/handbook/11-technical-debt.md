@@ -10,7 +10,7 @@ Each item names the risk, a suggested approach and an estimate in human-engineer
 | `apps/driver/src/state/AppState.tsx` (about 1,100 lines): one context for every screen, with both demo and live paths | Re-render cost; demo and live logic interleaved | Split into contexts per domain (session, wallet, garage, account), each with the same demo/live interface. `liveMapping.ts` already holds the pure mapping | 24–40 |
 | `services/core-api/src/modules/transition.ts` (about 870 lines) | Large but cohesive; handlers repeat jurisdiction checks | Split by area (analytics, governance, submissions, reports) into files under `modules/transition/`. The data access is already in `services/transition-data.ts` | 8–12 |
 | `apps/transition/src/TransitionApp.tsx` (about 680 lines) | Sections in one file | One file per section; `state.ts` and `analytics.tsx` are already separate | 6–10 |
-| Operations design samples (`Template.tsx` defaults) contain two sample fleets that are not reconciled (van numbers and EV-001…) | Confusing in demo mode only; live mode never shows samples (Phase 6.3) | Reconcile the samples when the fleet screens are next touched | 2–4 |
+| Operations design samples (`Template.tsx` defaults) contain two sample fleets that are not reconciled (van numbers and EV-001…) | Confusing in demo mode only; live mode never shows samples (tested on every screen since C.10.3C) | Reconcile the samples when the fleet screens are next touched | 2–4 |
 
 ## 11.2 · Behaviour and data
 

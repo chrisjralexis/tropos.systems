@@ -14,7 +14,7 @@ export function Disputes({ v }: { v: V }) {
       <div style={{ "marginTop": "22px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,330px),1fr))", "gap": "14px", "alignItems": "start" }}>
         <div style={{ "display": "flex", "flexDirection": "column", "gap": "8px" }}>
           <div style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em", "color": "#5F6270" }}>
-            OPEN QUEUE · OLDEST FIRST
+            {v.caseQueueTitle ?? 'OPEN QUEUE · OLDEST FIRST'}
           </div>
           {(v.cases ?? []).map((c: any, c$i: number) => (
             <Fragment key={c$i}>
@@ -57,7 +57,7 @@ export function Disputes({ v }: { v: V }) {
             </div>
             <div style={{ "textAlign": "right", "flex": "none" }}>
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace" }}>
-                {v.sel.amountLabel}
+                {v.sel.disputedLabel ?? v.sel.amountLabel}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 11px Archivo,sans-serif", "color": "#5F6270" }}>
                 {v.currency}{" in dispute"}
@@ -162,7 +162,7 @@ export function Disputes({ v }: { v: V }) {
               </button>
             </div>
             <div style={{ "padding": "14px 16px", "background": "#FBFAF8", "border": "1px solid #EFEDE8", "borderRadius": "11px", "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-              {v.disputePolicy ?? "A refund over 150.00 EC$ or a second refund to the same driver in 30 days needs a second approver. Tariff GD-PUB-01 governs what is billable: energy at the meter, idle time after 15 minutes, nothing for vehicle-side losses."}
+              {v.disputePolicy ?? 'Every decision is recorded with your reason.'}
             </div>
           </div>
         </div>

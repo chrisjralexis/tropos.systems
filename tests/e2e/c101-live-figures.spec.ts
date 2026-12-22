@@ -54,7 +54,7 @@ test('revenue: refunds are those of the month on screen, from the same report as
   const from = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Grenada' }).slice(0, 8) + '01';
   const { refunds } = await as(page, 'operator@example.invalid', `/v1/reports/operator?from=${from}`);
   const total = refunds.reduce((a: number, r: { amount: { amountMinor: number } }) => a + r.amount.amountMinor, 0) / 100;
-  await expect(main).toContainText(new RegExp(`Decided this month, also for earlier sessions; their VAT share is not recorded per refund\\s*−${Math.round(total).toLocaleString('en-GB')}(?!\\d)`));
+  await expect(main).toContainText(new RegExp(`Decided this month, also for earlier sessions; their VAT share is not recorded per refund\\s*${total ? '−' : ''}${Math.round(total).toLocaleString('en-GB')}(?!\\d)`));
 });
 
 test('fleet costs: the list says which period and how many vehicles it covers', async ({ page }) => {

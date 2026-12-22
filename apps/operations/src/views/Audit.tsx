@@ -83,7 +83,7 @@ export function Audit({ v }: { v: V }) {
           </table>
         </div>
         <div style={{ "padding": "14px 18px", "background": "#FBFAF8", "borderTop": "1px solid #EFEDE8", "font": "400 12.5px/1.6 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-          {v.auditPolicy ?? "Entries are append-only and retained for 12 months. A customer administrator sees their own organisation's entries; Tropos staff actions inside a tenant appear in that tenant's log, not only in ours."}
+          {v.auditPolicy ?? 'Entries cannot be changed or deleted.'}
         </div>
       </div>
     </>

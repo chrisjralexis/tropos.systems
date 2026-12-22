@@ -42,7 +42,7 @@ export function Chargers({ v }: { v: V }) {
               {(v.chargers ?? []).map((c: any, c$i: number) => (
                 <Fragment key={c$i}>
                   <tr>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC" }}>
+                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "minWidth": "210px" }}>
                       <div style={{ "font": "600 13px 'JetBrains Mono',monospace" }}>
                         {c.id}
                       </div>

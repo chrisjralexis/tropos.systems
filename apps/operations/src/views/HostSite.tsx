@@ -30,7 +30,7 @@ export function HostSite({ v }: { v: V }) {
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
           <div style={{ "padding": "16px 18px", "borderBottom": "1px solid #EFEDE8", "display": "flex", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px", "flexWrap": "wrap" }}>
             <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-              {`Revenue at your hosted sites · ${v.periodLabel ?? "September"} (`}{v.currency}{")"}
+              {`Revenue at your hosted sites · ${v.periodLabel ?? "this period"} (`}{v.currency}{")"}
             </div>
             <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
               Hosted sites only
@@ -93,7 +93,7 @@ export function HostSite({ v }: { v: V }) {
         </div>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-            {`Your share at ${v.hostSiteName ?? "—"} · ${v.periodLabel ?? "September"} (`}{v.currency}{")"}
+            {`Your share at ${v.hostSiteName ?? "—"} · ${v.periodLabel ?? "this period"} (`}{v.currency}{")"}
           </div>
           <div style={{ "marginTop": "6px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270", "maxWidth": "560px", "textWrap": "pretty" }}>
             A site host sees the revenue their site produced and the share due to them. Driver identity, other operators’ sites and REAP’s own margin are outside this scope.

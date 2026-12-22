@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Operations shows only what Tropos Core supplied (C.10.3C)
+
+- **Fixed (Operations, integrity):** live screens no longer start from the design prototype's sample values. An organisation without vehicles saw an invented one; every charger showed an invented firmware version and meter reading; a vehicle without a reading showed "-1%".
+- **Fixed (Operations, money):** live amounts are shown in the currency they were recorded in. The EC$/USD button converted figures at a fixed rate under labels that did not change. A total in more than one currency is "—", not 0.
+- **Fixed (Operations):** a depot shows its own vehicles' energy and cost; the energy flow covers the last 24 hours; a command without an answer is "outcome unknown"; disputes are not measured against a response time nobody set.
+- **Fixed (support):** an operator's reply reaches the driver as a notification. It used to be stored on the case only.
+- **Changed (all applications):** a function that is switched off says so, instead of "temporarily unavailable".
+- **Changed (Operations, phone):** shorter header, the chosen screen stays in view in the menu.
+- **Migrations, API operations, versions:** unchanged.
+
 ### A newer test browser (C.10.3B)
 
 - **Changed (tests only):** Playwright 1.66.1 (was 1.63.0). With the old version about 1 in 80 first pages in Firefox never opened; with the new one none did in 3,599 (B42). After an update, run `npx playwright install` once on your own computer.

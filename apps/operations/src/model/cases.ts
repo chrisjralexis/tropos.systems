@@ -22,7 +22,7 @@ export interface SupportCase {
 }
 
 export type RefundKind = 'full' | 'partial' | 'decline' | null;
-export type CaseSla = 'REFUNDED' | 'DECLINED' | 'AWAITING DRIVER' | 'BREACH' | 'ON TRACK';
+export type CaseSla = 'REFUNDED' | 'DECLINED' | 'AWAITING DRIVER' | 'OPEN OVER 24 H' | 'OPEN';
 
 /** On-screen reference: sup_ab12 → CS-AB12 (disputes) or SP-AB12 (support). */
 export const caseRef = (id: string, prefix: 'CS' | 'SP') => id.replace(/^sup_/, `${prefix}-`).toUpperCase();
@@ -30,13 +30,21 @@ export const caseRef = (id: string, prefix: 'CS' | 'SP') => id.replace(/^sup_/, 
 /** "5h" under a day, otherwise "2d". */
 export const ageLabel = (hours: number) => (hours < 24 ? `${Math.round(hours)}h` : `${Math.round(hours / 24)}d`);
 
-/** A decided case shows its decision; an undecided one is waiting on the driver, in breach after 24 h, or on track. */
+/** A decided case shows its decision; an undecided one is waiting on the driver or open. No response time is recorded in
+ *  Tropos, so no case is "on track" or "in breach" of one (C.10.3C; the KPI already said so in C.10.1). */
 export const caseSla = (x: SupportCase): CaseSla =>
-  x.decision === 'refund' ? 'REFUNDED' : x.decision === 'decline' ? 'DECLINED' : x.state === 'waiting' ? 'AWAITING DRIVER' : x.ageHours > 24 ? 'BREACH' : 'ON TRACK';
+  x.decision === 'refund' ? 'REFUNDED' : x.decision === 'decline' ? 'DECLINED' : x.state === 'waiting' ? 'AWAITING DRIVER' : x.ageHours > 24 ? 'OPEN OVER 24 H' : 'OPEN';
 
 /** Badge colours [background, foreground] (design palette). */
 export const slaStyle = (sla: CaseSla): [string, string] =>
-  sla === 'BREACH' ? ['#FDF1EF', '#8E2B20'] : sla === 'AWAITING DRIVER' ? ['#FDF6E7', '#7A4E06'] : sla === 'DECLINED' ? ['#F2F0EB', '#54576A'] : sla === 'REFUNDED' ? ['#E7F0EE', '#0E3336'] : ['#E6F4F0', '#0A6E55'];
+  sla === 'OPEN OVER 24 H' ? ['#FDF1EF', '#8E2B20'] : sla === 'AWAITING DRIVER' ? ['#FDF6E7', '#7A4E06'] : sla === 'DECLINED' ? ['#F2F0EB', '#54576A'] : sla === 'REFUNDED' ? ['#E7F0EE', '#0E3336'] : ['#E6F4F0', '#0A6E55'];
+
+/** Undecided cases first, the oldest of them on top; decided cases after them, latest first. Core answers newest first. */
+export const queueOrder = (cases: readonly SupportCase[]): SupportCase[] =>
+  [...cases].sort((a, b) => Number(!!a.decision) - Number(!!b.decision) || (a.decision ? a.ageHours - b.ageHours : b.ageHours - a.ageHours));
+
+/** What the driver disputes: the amount asked for, or the whole payment. null when neither is recorded (never 0). */
+export const disputedMinor = (x: SupportCase): number | null => x.requestedAmountMinor ?? x.paidMinor;
 
 /** KPI counts over undecided cases. */
 export function disputeCounts(cases: readonly SupportCase[]) {

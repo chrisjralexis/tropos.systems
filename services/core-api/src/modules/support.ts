@@ -120,6 +120,9 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
       await q.query(`UPDATE support_cases SET state=$2, assignee_user_id=coalesce(assignee_user_id,$3), updated_at=now() WHERE id=$1`, [sc.id, next, p.userId]);
       await audit(q, c, { tenantId: sc.tenant_id as string, action: 'support.case.replied', category: 'support', targetType: 'support_case', targetId: sc.id as string, detail: { state: next } });
     });
+    // C.10.3C: a reply was stored on the case but nothing told the driver, who has no other way to read it.
+    if (sc.reporter_user_id !== p.userId) await notify(deps, { userId: sc.reporter_user_id as string, tenantId: sc.tenant_id as string, kind: 'support',
+      title: next === 'resolved' ? 'Your report was resolved' : 'Reply to your report', body: req.body, refType: 'support_case', refId: sc.id as string });
     return c.json({ id: sc.id, state: next });
   });
 
