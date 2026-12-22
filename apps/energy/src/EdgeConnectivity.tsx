@@ -19,7 +19,7 @@ type Detail = { gateway: Gateway; keys: { fingerprint: string; status: string; s
   signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number }; openedAt: string; resolvedAt: string | null }[] };
 /** What each communication problem means and what to look at. Never a statement about the condition of the equipment. */
 const SIGNAL: Record<string, { title: string; look: string }> = {
-  offline: { title: 'No contact with the gateway', look: 'Check its power and internet connection. Readings are kept on the gateway and sent when it returns.' },
+  offline: { title: 'No contact with the gateway', look: 'Check its power and internet connection. A gateway that still runs keeps readings in its own storage and sends them when it is back. That storage is limited: in a long outage the oldest readings are lost, and a storage failure can lose more. The gateway reports the losses it could count.' },
   telemetry_stale: { title: 'In contact, but no reading accepted', look: 'Check the equipment communication below, and whether readings are being rejected.' },
   equipment_unreachable: { title: 'Some equipment does not answer', look: 'Check the local address, unit id and cabling of the equipment marked below.' },
   deliveries_rejected: { title: 'Readings were rejected', look: 'Usually the mapping, the profile or the gateway clock.' },

@@ -142,6 +142,21 @@ for (const width of [320, 390, 768]) test(`nothing is cut off and the page does 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
 
+test('monthly analytics: only published periods can be chosen; a country with annual data says so and offers the years', async ({ page }) => {
+  await as(page, FOUR, '#/analytics/GD');
+  await page.getByLabel('To', { exact: true }).selectOption('2025-06');
+  await page.getByLabel('From', { exact: true }).selectOption('2025-03');
+  await expect(page.getByText(/^2025-03 to 2025-06 · /)).toBeVisible();
+  await page.getByLabel('From', { exact: true }).selectOption('2025-09'); // after the end: the end follows, to the latest month
+  await expect(page.getByText(/^2025-09 to 2026-10 · /)).toBeVisible();
+  await page.getByLabel('Country').selectOption({ label: 'Barbados' });
+  await expect(page.getByText('No monthly data is published')).toBeVisible();
+  await page.getByRole('button', { name: 'Show annual figures' }).click();
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue('2023');
+  await expect(page.getByRole('row').filter({ hasText: /^2025/ })).toContainText('Complete year');
+  await noViolations(page);
+});
+
 test('the Experience Centre leads to the comparison of four countries', async ({ page }) => {
   await page.goto('http://127.0.0.1:3000/start.html');
   const link = page.getByRole('link', { name: /^Compare four countries/ });

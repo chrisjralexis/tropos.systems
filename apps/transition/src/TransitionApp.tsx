@@ -175,7 +175,7 @@ export function TransitionApp() {
         {toast ? <div role="status" className={`banner`} style={toast.tone === 'ok' ? { background: 'var(--ok-bg)', color: 'var(--ok-fg)' } : undefined}>{toast.msg}</div> : null}
         {section === 'dashboard' && code ? <Dashboard client={client} code={code} name={j?.name ?? code} /> : null}
         {section === 'public' && code ? <PublicData client={client} code={code} bearer={bearer} /> : null}
-        {section === 'analytics' && code ? <Analytics client={client} code={code} /> : null}
+        {section === 'analytics' && code ? <Analytics key={code} client={client} code={code} /> : null}
         {section === 'quality' && code ? <Quality client={client} code={code} /> : null}
         {section === 'register' && code ? <Register client={client} code={code} /> : null}
         {section === 'ndc' && code ? <Ndc client={client} code={code} /> : null}

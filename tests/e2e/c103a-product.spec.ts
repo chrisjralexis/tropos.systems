@@ -77,6 +77,7 @@ test('energy engineer: a gateway out of contact is not shown as if its equipment
   // Out of contact: the open panel follows the list, and nothing about the equipment is stated as present.
   state = 'offline'; reading = 5; await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText(/^No contact with the gateway since /)).toBeVisible();
+  await expect(page.getByText(/That storage is limited: in a long outage the oldest readings are lost/)).toBeVisible();
   await expect(eq).toContainText('Not known now'); await expect(eq).toContainText('Answered at the last contact');
   await expect(eq).not.toContainText('Answered last poll');
   await expect(eq).toContainText('Last known'); await expect(eq).not.toContainText('Current'); await expect(eq).toContainText('not the present output');

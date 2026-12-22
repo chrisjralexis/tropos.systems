@@ -29,6 +29,12 @@ never moved to another commit (a correction is a new version).
 - **Changed (Driver, phone):** text of 11 px or more and controls of 44 px or more on every screen; the map can always be left for the list; money is written one way ("EC$ 1.85/kWh").
 - **Migrations, API operations, versions:** unchanged.
 
+### Small corrections across the ecosystem (C.10.3C)
+
+- **Fixed (Energy, Experience Centre):** the text about an Edge outage promised that every reading arrives. A gateway's storage is limited: in a long outage the oldest readings are lost, and a storage failure can lose more.
+- **Fixed (Transition):** monthly analytics ignored a start or end it did not understand and answered for another range. Only published periods can be chosen, and the API refuses others (400). `availableYears` is new in the answer.
+- **Changed (Experience Centre):** an entry for what came after 1.0.0-rc.2, which is shown as tagged.
+
 ### Four countries in Transition, side by side (C.10.3C)
 
 - **Added (Transition, synthetic data):** Barbados, Saint Lucia and Jamaica beside Grenada, each with its own agencies, people, dashboard and declared targets. All figures are invented; no institution of these countries has adopted or endorsed Tropos, or supplied data.

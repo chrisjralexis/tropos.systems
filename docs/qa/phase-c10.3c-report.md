@@ -1,7 +1,7 @@
 # C.10.3C · Operations, Driver, regional Transition and platform quality: report
 
-22 December 2026. Synthetic data only: no real customer, government, equipment, payment or external AI. This page grows with
-each pull request of the milestone. The scorecard and the totals come with the last one.
+22 December 2026. Synthetic data only: no real customer, government, equipment, payment or external AI. The milestone came in four
+pull requests ([§6](#6-pull-requests-commits-and-checks)). **Developer-verified: nobody else has validated any of it.**
 
 ## 0. Where it started
 
@@ -230,3 +230,92 @@ person who reviews or publishes it.
 - The methods are drafts. No institution has approved them, and nobody outside the project has reviewed the comparison.
 - The demonstration uses the names of real countries, as the brief asks. Before showing it in public the owner may prefer fictional
   names; that is a change of the fixtures only.
+
+## 4. Across the ecosystem: small corrections
+
+| ID | Before | Now |
+|---|---|---|
+| C103C-35 | Transition, monthly analytics: a start or end that was not understood was ignored, and the answer covered another range | Only published periods can be chosen; the API refuses anything else (400). A country with annual data only says so and offers the years |
+| C103C-36 | Edge, while a gateway is out of contact: "Readings are kept on the gateway and sent when it returns." In the Experience Centre: "data loss always reported", "everything arrives once" | The storage of a gateway is limited. In a long outage the oldest readings are lost, and a storage failure can lose more. The gateway reports the losses it could count |
+| C103C-37 | The screenshot gallery asked for three reports that no longer exist (B48) | It uses the published samples of the same documents |
+| C103C-38 | Experience Centre: 1.0.0-rc.2 "once REAP approves its tag" | "Tagged", and a first entry for what came after it |
+
+The Edge agent itself did not change. Its queue is bounded and evicts the oldest unsent readings first, and records period and count. Two
+losses cannot be counted: a restart while the disk is still full, and part of a damaged queue. That is why the text no longer says "always".
+
+## 5. Design system, speed and accessibility
+
+**Design System 2.0** (`scripts/ds-adoption.mjs`, every React file). No repository-wide migration was attempted.
+
+| | Before (`b1a6171`) | After |
+|---|---|---|
+| Energy | 57 % | 57 % |
+| Operations | 18 % | 18 % |
+| Transition | 0 % | 34 % |
+| Driver | 7 % | 12 % |
+| Together | 28 % | 30 % |
+
+**Speed.** No query became slower than people notice; nothing was made faster on purpose. The four-country comparison answers in 20 ms (the old
+one with two countries: 13 ms). Size of the program code to download, compressed, before and after:
+
+| | Operations | Energy | Transition | Field | Driver (web) |
+|---|---|---|---|---|---|
+| Before | 184 kB | 134 kB | 97 kB | 79 kB | 554 kB |
+| After | 188 kB | 135 kB | 107 kB | 79 kB | 560 kB |
+
+**Accessibility.** The changed screens have no serious automated finding, work with a keyboard, and keep text at 11 px or more; Driver's controls
+are 44 px or more. **This is not a statement of conformance:** automated rules find a part of the problems, and nobody has used these
+screens with a screen reader (A20).
+
+## 6. Pull requests, commits and checks
+
+| Part | Pull request | Commit on `main` | CI run of the candidate | CI run of `main` afterwards |
+|---|---|---|---|---|
+| Test browser (B42) | #52 | `579a25c` | run 51076099234 | run 51081150191 |
+| 1 Operations | #53 (`7813a34`) | `a56f67d` | run 51081809561 | run 51085873478 |
+| 2 Driver | #54 (`c1362cb`) | `4801afe` | run 51086638677 | run 51091583421 |
+| 3 Transition | #55 (`b65fc4f`) | `00e226c` | run 51096591181 | run 51102031116 |
+| 4 Small corrections | the pull request with this page | | | |
+
+Every candidate had all eight required checks and the Android and iOS compilations green on its exact commit, was up to date with
+`main`, and was the only open pull request. No protection was bypassed. The runs on `main` passed up to #54; those after #55 and after
+this page are in the [status page](../00-current-status.md) or on GitHub. After #52 the Android compilation on `main` failed once because
+Gradle's plugin server did not answer; the same content compiled before and after, and the job passed when it was repeated.
+
+**B42, counted again:** seven cross-browser jobs have run with the newer Playwright, 44 journeys each. No first page in Firefox hung. The
+old version hung in 9 of 200 jobs. The entry stays open until 50 jobs are counted.
+
+## 7. Scorecard
+
+For the workflows of this milestone. The scale is that of [C.10.3A](phase-c10.3a-report.md#5-scorecard): 5 = usable, with a material defect ·
+7 = good, with known limits · 8 = good, and tested when things go wrong · 9 = confirmed by somebody else in real use · 10 = proven in
+production. **Nothing here can score above 8**, because no independent person and no real use has confirmed it.
+
+| Criterion | Before | After | Evidence | What still limits it |
+|---|---|---|---|---|
+| Functional correctness | 5 | 8 | 38 findings, each seen on the previous build, corrected and checked | Synthetic data only |
+| UI/UX | 6 | 7 | Reports with answers, filters that filter, a comparison that can be chosen | No test with drivers, operators or officials |
+| Visual quality | 6 | 7 | Transition on the design system; phone screens of Driver and Operations | 30 % of the React code uses the design system |
+| Data integrity | 4 | 8 | Invented values removed and hunted by tests on every live screen; unknown is never zero | Charts read the latest 500 sessions (B47) |
+| Engineering credibility | 5 | 7 | Units, definitions, methods and gaps are stated; capacity and energy kept apart | No engineer has reviewed it (OA-C10-01) |
+| Institutional credibility | 5 | 6 | Sharing by consent, comparability per indicator, no ranking, drafts never shown | Methods are drafts; no institution has seen it |
+| Performance | 8 | 8 | §5 | Not measured on a slow connection or a large database |
+| Accessibility | 7 | 7 | Every changed screen at seven widths; touch targets measured | No screen reader (A20) |
+| Security | 8 | 8 | Negative tests for every new way to ask; no right was widened | No independent penetration test (OA-21) |
+| Operational resilience | 5 | 7 | A finished payment is never shown as failed; "outcome unknown" is its own answer | No real phone, charger or gateway (A21) |
+| Maintainability | 6 | 7 | Samples apart from live state; one place for the rules of a comparison; no country in the code of a screen | Large files in Operations and Core |
+| Commercial usability | 5 | 6 | Four applications can be shown without a figure that has to be explained away | No customer, no payment, no deployment |
+
+The figures in the status page are not raised by this: the milestone corrected and deepened what existed.
+
+## 8. Limits, and what I recommend next
+
+1. **People, not code.** The next gain comes from somebody else: a session with two drivers and an operator, a screen reader (A20), a real phone
+   (A21), and an engineer's reading of the statements (OA-C10-01).
+2. **B47, one to two days:** let Operations read the whole period, so that its charts and totals need no footnote. It is the largest
+   remaining limit of data integrity in this scope, it is bounded, and it needs no decision. **This is my recommendation for the next refinement.**
+3. **B58:** a fuel factor other than diesel. An institution has to choose it.
+4. **B57:** the currency of support cases, if an operator ever charges in two.
+5. Before a public demonstration, the owner may prefer fictional country names (§3.6).
+
+Nothing further was started.

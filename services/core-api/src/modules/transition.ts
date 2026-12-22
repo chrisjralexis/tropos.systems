@@ -189,6 +189,8 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     await rolesIn(p, code);
     const rq = queryParams(c, Series);
     const M = /^\d{4}-(0[1-9]|1[0-2])$/, Y = /^\d{4}$/;
+    // C.10.3C: a start or end of the wrong form is refused. It used to be left out, and the answer covered another range.
+    for (const k of ['from', 'to'] as const) if (rq[k] && !(rq.granularity === 'monthly' ? M : Y).test(rq[k])) throw new ApiError('bad_request', `${k} must be a ${rq.granularity === 'monthly' ? 'month (YYYY-MM)' : 'year (YYYY)'}`);
     const r = await tx(p, async (q) => {
       const systems = (await q.query<Row>('SELECT id, name FROM transition_systems WHERE jurisdiction=$1 ORDER BY id', [code])).rows;
       const lc = await lifecycleOf(q, code);
@@ -206,9 +208,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       });
       if (rq.granularity === 'monthly') {
         const months = avail.monthly;
-        const to = rq.to && M.test(rq.to) ? rq.to : months.at(-1);
-        if (!to) return { granularity: 'monthly', points: [], systems, sel, pub, months };
-        const from = rq.from && M.test(rq.from) ? rq.from : monthRange(`${Number(to.slice(0, 4)) - 1}-${to.slice(5)}`, to)[1] ?? to;
+        const to = rq.to || months.at(-1);
+        if (!to) return { granularity: 'monthly', points: [], systems, sel, pub, months, years: avail.annual };
+        const from = rq.from || (monthRange(`${Number(to.slice(0, 4)) - 1}-${to.slice(5)}`, to)[1] ?? to);
         if (from > to) throw new ApiError('bad_request', 'from must not be after to');
         const points = [];
         for (const m of monthRange(from, to)) {
@@ -224,10 +226,10 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
             previousYear: { period: prev, reGenerationShare: pv('re_generation_share')?.status === 'calculated' ? pv('re_generation_share')!.value : null,
               electricitySupplied: pv('electricity_supplied')?.status === 'calculated' ? pv('electricity_supplied')!.value : null } }));
         }
-        return { granularity: 'monthly', from, to, points, systems, sel, pub, months };
+        return { granularity: 'monthly', from, to, points, systems, sel, pub, months, years: avail.annual };
       }
       const years = avail.annual;
-      const fromY = rq.from && Y.test(rq.from) ? rq.from : years[0], toY = rq.to && Y.test(rq.to) ? rq.to : years.at(-1);
+      const fromY = rq.from || years[0], toY = rq.to || years.at(-1);
       const points = [];
       for (const y of years.filter((x) => (!fromY || x >= fromY) && (!toY || x <= toY))) {
         const yi = await yearInputs(q, pub.used, y, activeIn(lc, sel, y));
@@ -242,7 +244,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
         }
         points.push(point(y, ind, yi.obs, { basis: yi.basis, through: yi.through, notes: yi.notes, datasets: yi.datasets.map(dsRef), ytdComparison }));
       }
-      return { granularity: 'annual', from: fromY, to: toY, points, systems, sel, pub, months: avail.monthly };
+      return { granularity: 'annual', from: fromY, to: toY, points, systems, sel, pub, months: avail.monthly, years };
     });
     const dataBasis = basis(r.pub.used, r.pub.excludedSynthetic);
     if (c.req.query('format') === 'csv') {
@@ -256,7 +258,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     }
     return c.json({
       jurisdiction: code, granularity: r.granularity, from: r.from ?? null, to: r.to ?? null, systems: r.systems.map((s) => ({ id: s.id, name: s.name, selected: r.sel.includes(s.id as string) })),
-      availableMonths: r.months, points: r.points,
+      availableMonths: r.months, availableYears: r.years, points: r.points,
       rules: ['Missing months are gaps, never zero or interpolated.', 'Capacity, storage and vehicles are end-of-period levels and are never summed across months.', 'A year-to-date figure covers January to the stated month and is not a full year.',
         'Annual figures come from the annual dataset, or from twelve monthly datasets only when every month is present.'],
       dataBasis, disclaimer: DISCLAIMER,

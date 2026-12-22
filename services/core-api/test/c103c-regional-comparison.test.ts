@@ -126,11 +126,19 @@ describe('a malformed address is refused, not an internal error', () => {
   it('period, country, scope and identifiers', async () => {
     const as = T.four;
     for (const path of ['/v1/transition/regional?period=20x5', '/v1/transition/jurisdictions/GD/dashboard?period=2025-13', '/v1/transition/jurisdictions/grenada/dashboard', '/v1/transition/jurisdictions/GD/report?period=last',
-      '/v1/transition/jurisdictions/GD/methods?period=x', '/v1/transition/jurisdictions/GD/series?granularity=weekly', '/v1/transition/jurisdictions/GD/fiscal-years?metric=%20', '/v1/transition/jurisdictions/GD/templates/everything', '/v1/transition/submissions?jurisdiction=gd']) {
+      '/v1/transition/jurisdictions/GD/methods?period=x', '/v1/transition/jurisdictions/GD/series?granularity=weekly',
+      '/v1/transition/jurisdictions/GD/series?from=2025', '/v1/transition/jurisdictions/GD/series?to=yesterday', '/v1/transition/jurisdictions/GD/series?granularity=annual&from=2025-01', '/v1/transition/jurisdictions/GD/fiscal-years?metric=%20', '/v1/transition/jurisdictions/GD/templates/everything', '/v1/transition/submissions?jurisdiction=gd']) {
       const r = await h.req('GET', path, { as });
       expect(r.status, `${path} ${JSON.stringify(r.json)}`).toBe(400);
       expect(r.json.error.code).toBe('bad_request');
     }
     expect((await h.req('GET', '/v1/recon-cases', { as: U.admin })).status).not.toBe(500);
+  });
+  it('the range of monthly and annual figures: what can be chosen is returned, and a country without months has none', async () => {
+    const gd = await h.req('GET', '/v1/transition/jurisdictions/GD/series?from=2025-03&to=2025-05', { as: T.four });
+    expect(gd.json.points.map((p: any) => p.period)).toEqual(['2025-03', '2025-04', '2025-05']);
+    expect(gd.json.availableYears).toEqual(expect.arrayContaining(['2024', '2025']));
+    const bb = await h.req('GET', '/v1/transition/jurisdictions/BB/series', { as: T.four });
+    expect(bb.json).toMatchObject({ availableMonths: [], availableYears: ['2023', '2024', '2025'], points: [], from: null, to: null });
   });
 });
