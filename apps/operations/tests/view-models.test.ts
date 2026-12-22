@@ -1,7 +1,7 @@
 // Phase 6.1 §10: session and charger view models extracted from live.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paymentLabel, revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from '../src/model/sessions';
+import { amountByDay, paymentLabel, sessionRow, todayTotals, type DailySessions, type OperatorSession } from '../src/model/sessions';
 import { chargerStatus, commandPhaseAfterError, fleetCounts, maxPowerKw, statusFamily, type OperatorCharger } from '../src/model/chargers';
 
 const NOW = new Date('2026-12-03T15:00:00Z');
@@ -22,8 +22,6 @@ test('C.6.1: an interrupted session is shown as a lost charger awaiting its read
   const l = paymentLabel(s({ state: 'interrupted', gross: null, endedAt: null }));
   assert.equal(l, 'CHARGER LOST · AWAITING READING');
   assert.equal(sessionRow(s({ state: 'interrupted', gross: null, endedAt: null }), money, NOW.getTime()).tone, 'bad');
-  const c = sessionCounts([s({ state: 'interrupted' }), s({ state: 'charging' })]);
-  assert.deepEqual([c.active, c.interrupted], [1, 1]);
 });
 
 test('session row keeps the currency with the cost and shows unavailable energy as —', () => {
@@ -32,26 +30,20 @@ test('session row keeps the currency with the cost and shows unavailable energy 
   assert.equal(sessionRow(s({ gross: null }), money).cost, '—');
 });
 
+const day = (d: string, ...amounts: [number, number, string][]): DailySessions['days'][number] =>
+  ({ day: d, sessions: amounts.reduce((n, a) => n + a[0], 0), energyKwh: 10 * amounts.length, amounts: amounts.map(([sessions, amountMinor, currency]) => ({ sessions, gross: { amountMinor, currency } })), unpriced: 0 });
+const daily = (...days: DailySessions['days']): DailySessions => ({ period: { from: days[0]!.day, to: days.at(-1)!.day, timeZone: 'America/Grenada' }, days, now: { active: 0, activeSites: 0, interrupted: 0 } });
+
 test('revenue today is never added across currencies (was summed as one figure in Phase 6)', () => {
-  const one = todayTotals([s({}), s({ gross: xcd(500) })], NOW);
-  assert.deepEqual(one.revenue, { total: 20, currency: 'XCD', missing: 0, mixed: false });
-  const mixed = todayTotals([s({}), s({ gross: { amountMinor: 900, currency: 'BBD' } })], NOW);
-  assert.equal(mixed.revenue.total, null);
-  assert.equal(mixed.revenue.mixed, true);
-  assert.equal(mixed.energyKwh, 20);
-  assert.equal(todayTotals([s({ endedAt: '2026-12-02T23:00:00Z' })], NOW).count, 0);
+  assert.deepEqual(todayTotals(daily(day('2026-12-02', [9, 90_000, 'XCD']), day('2026-12-03', [2, 2000, 'XCD']))), { count: 2, energyKwh: 10, revenue: { total: 20, currency: 'XCD', missing: 0, mixed: false } });
+  const mixed = todayTotals(daily(day('2026-12-03', [1, 1500, 'XCD'], [1, 900, 'BBD'])));
+  assert.deepEqual([mixed.revenue.total, mixed.revenue.mixed, mixed.energyKwh, mixed.count], [null, true, 20, 2]);
+  assert.equal(todayTotals(daily(day('2026-12-03'))).count, 0);
 });
 
-test('daily revenue bars use one currency; other currencies are counted, not converted', () => {
-  const r = revenueByDay([s({}), s({ gross: { amountMinor: 900, currency: 'BBD' } }), s({ endedAt: '2026-12-01T11:00:00Z' })], 'XCD', 14, NOW);
-  assert.equal(r.values.at(-1), 15);
-  assert.equal(r.values.at(-3), 15);
-  assert.equal(r.otherCurrency, 1);
-  assert.equal(r.keys.length, 14);
-});
-
-test('session counts: active states and sites', () => {
-  assert.deepEqual(sessionCounts([s({ state: 'charging' }), s({ state: 'finishing', siteId: 'site_b' }), s({})]), { active: 2, activeSites: 2, completed: 1, interrupted: 0 });
+test('a daily chart uses one currency; other currencies are counted, not converted, and so are sessions without a price', () => {
+  const r = amountByDay(daily(day('2026-12-01', [1, 1500, 'XCD']), { ...day('2026-12-02'), sessions: 3, unpriced: 3 }, day('2026-12-03', [4, 6000, 'XCD'], [2, 900, 'BBD'])), 'XCD');
+  assert.deepEqual(r, { keys: ['2026-12-01', '2026-12-02', '2026-12-03'], values: [15, 0, 60], otherCurrency: 2, unpriced: 3 });
 });
 
 const c = (o: Partial<OperatorCharger>): OperatorCharger => ({ id: 'chg_1', ocppId: 'GD-1', siteName: 'Site', lifecycle: 'live', freshness: 'live', lastSeenAt: '2026-12-03T14:59:00Z', utilisation30d: 0.2,

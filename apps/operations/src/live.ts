@@ -34,7 +34,7 @@ import { ago, dayHm, dur, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplay
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
 import { hostView, type HostSite } from './model/host';
 import { noticeRetention, noticeStates } from './model/notice';
-import { cappedNote, revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from './model/sessions';
+import { amountByDay, sessionRow, todayTotals, type DailySessions, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type PaymentRecord, type SiteRevenue } from './model/finance';
 import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
 import { chargerStatus, commandPhaseAfterError, commandSteps, commandText, fleetCounts, maxPowerKw, statusFamily, type OperatorCharger } from './model/chargers';
@@ -106,6 +106,9 @@ async function token(email: string) {
   saveTokens();
 }
 
+/** The sessions table lists the latest ones; one more is read to know whether there are others. */
+const SESSIONS_LISTED = 60;
+
 /** Load a role's data for one organisation. Core datasets (without which the screens mean nothing) must load or the
  *  whole load fails; optional ones are tracked: a failure is recorded in `availability` and left null. */
 export async function loadLive(role: Role, tenantId: string | null = null, opts: { energySiteId?: string | null } = {}): Promise<Live> {
@@ -137,16 +140,16 @@ export async function loadLive(role: Role, tenantId: string | null = null, opts:
   const P = consolePeriods();
   const { monthStart } = P;
   if (role === 'operator') {
-    const [chargers, sessions, cases, disputes, tariffs, sites, report, payments] = await Promise.all([
-      c.request('GET', '/v1/chargers'), c.request('GET', '/v1/sessions?scope=tenant&limit=500'), settle('cases', c.supportCases()), settle('disputes', c.supportCases('disputes')),
+    const [chargers, sessions, daily, cases, disputes, tariffs, sites, report, payments] = await Promise.all([
+      c.request('GET', '/v1/chargers'), c.request('GET', `/v1/sessions?scope=tenant&limit=${SESSIONS_LISTED + 1}`), settle('daily', c.request('GET', '/v1/reports/sessions-daily')), settle('cases', c.supportCases()), settle('disputes', c.supportCases('disputes')),
       settle('tariffs', c.tariffs()), c.sites(), settle('report', c.operatorReport({ from: monthStart })), settle('payments', c.payments()),
     ]);
     // null = could not be loaded (shown as "—" and listed in the notice), never [] (which would read as "none").
-    Object.assign(d, { chargers: chargers.data, sessions: sessions.data, cases: cases?.data ?? null, disputes: disputes?.data ?? null, tariffs: tariffs?.data ?? null, sites: sites.data, report, payments: payments?.data ?? null });
+    Object.assign(d, { chargers: chargers.data, sessions: sessions.data, daily, cases: cases?.data ?? null, disputes: disputes?.data ?? null, tariffs: tariffs?.data ?? null, sites: sites.data, report, payments: payments?.data ?? null });
   }
   if (role === 'fleet') {
-    const [ready, costs, costsMtd, sessions] = await Promise.all([c.fleetReadiness(), c.fleetCosts(), c.fleetCosts({ from: monthStart }), c.request('GET', '/v1/sessions?scope=tenant&limit=500')]);
-    Object.assign(d, { ready: ready.data, costs, costsMtd, sessions: sessions.data });
+    const [ready, costs, costsMtd, daily] = await Promise.all([c.fleetReadiness(), c.fleetCosts(), c.fleetCosts({ from: monthStart }), settle('daily', c.request('GET', '/v1/reports/sessions-daily?side=payer'))]);
+    Object.assign(d, { ready: ready.data, costs, costsMtd, daily });
     d.drivers = (await settle('drivers', c.request('GET', '/v1/fleet/drivers')))?.data ?? null;
     const [schedule, depots, matrix, plans] = await Promise.all([settle('schedule', c.request('GET', '/v1/fleet/schedule')), settle('depots', c.request('GET', '/v1/fleet/depots')), settle('matrix', c.request('GET', '/v1/access/matrix')),
       settle('plans', c.request('GET', '/v1/fleet/plans'))]);
@@ -238,7 +241,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
   const { s, money } = h;
   const o: any = { ...out };
   // The currency most of the role's records carry (model/money.ts); a record in another currency keeps its own label.
-  const code = mainCurrency([...(d.report?.sites ?? []).map((r: any) => r.gross), ...(d.sessions ?? []).map((x: any) => x.gross), ...(d.tariffs ?? []).map((t: any) => t.currency), d.costsMtd?.totals?.cost,
+  const code = mainCurrency([...(d.report?.sites ?? []).map((r: any) => r.gross), ...(d.sessions ?? []).map((x: any) => x.gross), ...((d.daily?.days ?? []) as DailySessions['days']).flatMap((x) => x.amounts.map((a) => a.gross)), ...(d.tariffs ?? []).map((t: any) => t.currency), d.costsMtd?.totals?.cost,
     ...(d.departments ?? []).map((x: any) => x.budget), ...(d.statement?.sites ?? []).map((x: any) => x.currency)]);
   const cur = sym(code);
   o.currency = cur;
@@ -266,15 +269,16 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const chargers = d.chargers as OperatorCharger[];
     const sessions = d.sessions as OperatorSession[];
     o.supportCommitments = null; // none is recorded or enforced; the prototype's response times were shown to operators (C.10.1)
-    const fc = fleetCounts(chargers), sc = sessionCounts(sessions), td = todayTotals(sessions);
+    const daily = d.daily as DailySessions | null; // null: could not be loaded, which is not zero
+    const fc = fleetCounts(chargers), td = daily && todayTotals(daily);
     const mtd = sumMoney((d.report?.sites ?? []).map((r: any) => r.gross));
     o.opKpis = [
       { label: 'CHARGERS ONLINE', value: String(fc.online), note: `of ${fc.live} live`, color: '#14151A' },
       { label: 'CHARGERS OFFLINE', value: String(fc.offline), note: `${fc.faulted} with a faulted connector`, color: fc.offline ? '#C13B2E' : '#14151A' },
-      { label: 'ACTIVE SESSIONS', value: String(sc.active), note: `across ${sc.activeSites} sites`, color: '#2B54D8' },
-      { label: 'ENERGY TODAY', value: kwhS(td.energyKwh), note: `${td.count} completed sessions`, color: '#14151A' },
-      { label: 'REVENUE TODAY', value: td.revenue.total == null ? (td.count ? '—' : cur + ' ' + money(0)) : sym(td.revenue.currency ?? cur) + ' ' + money(td.revenue.total),
-        note: td.revenue.mixed ? 'sessions in different currencies: not added together' : 'gross, VAT-inclusive', color: '#14151A' },
+      { label: 'ACTIVE SESSIONS', value: daily ? String(daily.now.active) : '—', note: daily ? `across ${daily.now.activeSites} site${daily.now.activeSites === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#2B54D8' },
+      { label: 'ENERGY TODAY', value: td ? kwhS(td.energyKwh) : '—', note: td ? `${td.count} completed session${td.count === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#14151A' },
+      { label: 'REVENUE TODAY', value: !td ? '—' : td.revenue.total == null ? (td.count ? '—' : cur + ' ' + money(0)) : sym(td.revenue.currency ?? cur) + ' ' + money(td.revenue.total),
+        note: !td ? why('daily', 'session totals') : td.revenue.mixed ? 'sessions in different currencies: not added together' : 'gross, VAT-inclusive', color: '#14151A' },
       { label: 'REVENUE MTD', value: mtd.total == null ? '—' : sym(mtd.currency ?? cur) + ' ' + money(mtd.total), note: mtd.mixed ? 'sites report different currencies: not added together' : mtd.missing ? `gross, VAT-inclusive · excludes ${mtd.missing} site(s) with mixed currencies` : 'gross, VAT-inclusive', color: '#14151A' },
       { label: 'UTILISATION', value: pct(fc.utilisation), note: '30-day average', color: '#14151A' },
     ].slice(0, out.opKpis.length);
@@ -287,12 +291,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').sort((a, b) => b.ageHours - a.ageHours).map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
     ]; // the full list: the view shortens it and says so (C.10.1; it used to be cut to four and called "4 items")
     // One currency per chart; sessions billed in another currency are not converted or added (counted separately).
-    const rbd = revenueByDay(sessions, code);
-    const perDay = rbd.values;
-    const max = Math.max(1, ...perDay);
-    o.revBars = perDay.map((v, i) => ({ h: Math.max(2, Math.round((v / max) * 100)) + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
     // C.9.6.1: the overview chart uses the real day keys and values (labelled axis), never invented dates.
-    o.revSeries = { keys: rbd.keys, values: perDay, otherCurrency: rbd.otherCurrency, currency: cur, partial: cappedNote(sessions, rbd.keys[0]!) };
+    o.revSeries = daily && { ...amountByDay(daily, code), currency: cur };
 
     o.chargers = chargers.map((c) => {
       const conn = c.connectors;
@@ -334,7 +334,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       }
     };
 
-    const SHOWN = 60;
+    const SHOWN = SESSIONS_LISTED;
     o.sessionsNote = sessions.length > SHOWN ? `The ${SHOWN} latest sessions are listed. The file you export contains the same rows.` : sessions.length ? `${sessions.length} session${sessions.length === 1 ? '' : 's'}.` : 'No charging session is recorded for your sites yet.';
     o.opSessions = sessions.slice(0, SHOWN).map((x) => {
       const r = sessionRow(x, money);
@@ -849,8 +849,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
   if (live.role === 'fleet') {
     o.fleetSub = fleetSummary(d.ready as any[], hm);
     // One currency per chart, with real day keys, as on the operator's overview (C.10.1).
-    const spend = revenueByDay(d.sessions as OperatorSession[], code);
-    o.fleetCost = { ...spend, currency: cur, partial: cappedNote(d.sessions, spend.keys[0]!) };
+    o.fleetCost = d.daily && { ...amountByDay(d.daily as DailySessions, code), currency: cur };
   }
   if (live.role === 'orgrole') o.portCount = `${(d.sites as any[]).length} SITES · ${(d.sites as any[]).reduce((a, x) => a + x.chargers.length, 0)} CHARGERS`;
   if (live.role === 'operator') o.failedPayments = countOf(d.payments == null ? null : (d.payments as any[]).filter((p) => p.status === 'failed' || p.status === 'declined'));

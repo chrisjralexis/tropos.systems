@@ -33,6 +33,13 @@ export function localDate(at: Date, timeZone: string): string {
   return cached(dateFmt, timeZone, () => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })).format(at);
 }
 
+/** The last `days` local calendar days ending today, oldest first. Steps by calendar date, so it is exact across months,
+ *  years and changes to summer time. */
+export function lastLocalDays(days: number, now: Date, timeZone: string): string[] {
+  const end = Date.parse(`${localDate(now, timeZone)}T00:00:00Z`);
+  return Array.from({ length: days }, (_, i) => new Date(end - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10));
+}
+
 export interface LocalPeriod { kind: 'day' | 'month' | 'year'; label: string; timeZone: string; from: string; to: string }
 
 const isValidZone = (tz: string) => { try { cached(dateFmt, tz, () => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })); return true; } catch { return false; } };

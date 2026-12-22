@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmtNumber } from '@tropos/ui-web';
 
-/** `partial`: why the series does not cover every session, when it does not. */
-export type DaySeries = { keys: string[]; values: number[]; otherCurrency: number; currency: string; sample?: boolean; partial?: string };
+export type DaySeries = { keys: string[]; values: number[]; otherCurrency: number; /** Completed sessions without a price. */ unpriced?: number; currency: string; sample?: boolean };
+/** What the series leaves out, in words; undefined when it covers every completed session. */
+export const leftOut = (s: DaySeries) => [s.otherCurrency ? `${s.otherCurrency} session(s) billed in another currency are not included` : '', s.unpriced ? `${s.unpriced} completed session(s) have no price yet` : '', s.sample ? 'Design sample, not your data' : ''].filter(Boolean).join(' · ') || undefined;
 const day = (k: string, opts: Intl.DateTimeFormatOptions) => new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...opts });
 /** "8 Dec", or "21 Dec 2026" with the year. */
 export const dayLabel = (k: string, year = false) => day(k, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });

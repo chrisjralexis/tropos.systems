@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ago, dur, isoCurrency, kwhS, monthToDate, pct, sumMoney } from '../src/model/format';
-import { revenueByDay } from '../src/model/sessions';
+import { amountByDay } from '../src/model/sessions';
 
 test('sumMoney never adds across currencies and never counts a missing amount as zero', () => {
   assert.deepEqual(sumMoney([{ amountMinor: 1000, currency: 'XCD' }, { amountMinor: 250, currency: 'XCD' }]), { total: 12.5, currency: 'XCD', missing: 0, mixed: false });
@@ -25,10 +25,7 @@ test('formatters', () => {
 test('C.9.6.1: the console currency label maps to the ISO code sessions carry, so EC$ revenue is charted', () => {
   assert.equal(isoCurrency('EC$'), 'XCD');
   assert.equal(isoCurrency('USD'), 'USD');
-  const now = new Date();
-  const s = [{ state: 'completed', endedAt: now.toISOString(), gross: { amountMinor: 1250, currency: 'XCD' } }] as any;
-  const r = revenueByDay(s, isoCurrency('EC$'), 14, now);
-  assert.equal(r.values.at(-1), 12.5);
-  assert.equal(r.otherCurrency, 0);
-  assert.equal(revenueByDay(s, 'EC$', 14, now).otherCurrency, 1); // the C.9.6 defect: the label never matched
+  const d = { days: [{ day: '2026-12-03', sessions: 1, energyKwh: 5, amounts: [{ sessions: 1, gross: { amountMinor: 1250, currency: 'XCD' } }], unpriced: 0 }] } as any;
+  assert.deepEqual([amountByDay(d, isoCurrency('EC$')).values.at(-1), amountByDay(d, isoCurrency('EC$')).otherCurrency], [12.5, 0]);
+  assert.equal(amountByDay(d, 'EC$').otherCurrency, 1); // the C.9.6 defect: the label never matched
 });

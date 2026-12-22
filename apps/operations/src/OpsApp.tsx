@@ -524,7 +524,6 @@ export class OpsApp extends Component<OpsProps, any> {
 
     const barH = [42, 61, 38, 74, 88, 52, 33, 67, 80, 95, 58, 71, 86, 64];
     const revH = [55, 48, 72, 64, 81, 39, 44, 76, 88, 69, 92, 74, 83, 97];
-    const revBars = revH.map((h, i) => ({ h: h + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
 
     const st = {
       ready: ['#E6F4F0', '#0E8F6E', '#0A6E55'],
@@ -923,7 +922,6 @@ export class OpsApp extends Component<OpsProps, any> {
         { label: 'UTILISATION', value: '41%', note: 'connector hours', color: '#14151A' },
         { label: 'UPTIME 30D', value: '98.6%', note: 'target 99.0%', color: '#85631C' },
       ],
-      revBars,
       // Design mode: the sample series is dated with the actual last 14 days and labelled as a sample.
       revSeries: { keys: Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10)), values: revH.map((h) => h * 25), otherCurrency: 0, currency: cur, sample: true },
       opAlerts: [

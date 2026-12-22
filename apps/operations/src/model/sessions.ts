@@ -1,4 +1,3 @@
-import { consolePeriods, lastLocalDays, localDayOf } from './periods';
 // Session view model for the operator console (Phase 6.1 §10), extracted from live.ts with typed inputs so it can be
 // tested without a browser. Money is never added across currencies; missing amounts are never zero in totals.
 import { dayHm, dur, sumMoney, type MoneyLike } from './format';
@@ -9,9 +8,6 @@ export interface OperatorSession {
   paymentMethod?: string | null; paymentStatus?: string | null; chargerOcppId: string; connectorNo: number;
   requestedAt?: string | null; startedAt: string | null; endedAt: string | null; energyKwh: number | null; gross: MoneyLike | null;
 }
-
-export const ACTIVE_STATES = ['requested', 'authorising', 'handshake', 'charging', 'suspended', 'finishing'] as const;
-export const isActive = (x: Pick<OperatorSession, 'state'>) => (ACTIVE_STATES as readonly string[]).includes(x.state);
 
 export type PaymentLabel = 'IN PROGRESS' | 'FAILED' | 'INVOICED' | 'PAID' | string;
 /** What the operator sees in the payment column. A completed session whose payment is not captured shows the
@@ -42,38 +38,23 @@ export function sessionRow(x: OperatorSession, money: (major: number, dp?: numbe
   };
 }
 
-/** Local calendar day of an ISO instant in the display zone (Phase 6.4 §6; was UTC). */
-const dayOf = (iso: string | null | undefined) => localDayOf(iso);
-
-/** Today's completed sessions: energy, count and revenue (revenue per currency; null total if currencies differ). */
-export function todayTotals(sessions: OperatorSession[], now = new Date()) {
-  const key = consolePeriods(now).today;
-  const today = sessions.filter((x) => x.state === 'completed' && dayOf(x.endedAt) === key);
-  return { count: today.length, energyKwh: today.reduce((a, x) => a + (x.energyKwh ?? 0), 0), revenue: sumMoney(today.map((x) => x.gross)) };
+/** GET /v1/reports/sessions-daily: completed charging per local day, added up by Core over the whole period, and what is
+ *  going on now. (The console used to add up the latest 500 sessions, so a busy network's older days were too low: B47.) */
+export interface DailySessions {
+  period: { from: string; to: string; timeZone: string };
+  days: { day: string; sessions: number; energyKwh: number; amounts: { sessions: number; gross: MoneyLike }[]; unpriced: number }[];
+  now: { active: number; activeSites: number; interrupted: number };
 }
 
-/** Daily completed-session revenue over the last `days` days, for ONE currency (the console's). Sessions in
- *  another currency are counted in `otherCurrency` and never converted or added. */
-export function revenueByDay(sessions: OperatorSession[], currency: string, days = 14, now = new Date()) {
-  const keys = lastLocalDays(days, now);
-  const done = sessions.filter((x) => x.state === 'completed');
-  const otherCurrency = done.filter((x) => x.gross && x.gross.currency !== currency && keys.includes(dayOf(x.endedAt))).length;
-  const values = keys.map((k) => done.filter((x) => dayOf(x.endedAt) === k && x.gross?.currency === currency).reduce((a, x) => a + x.gross!.amountMinor / 100, 0));
-  return { keys, values, otherCurrency };
+/** Today's completed sessions: energy, count and revenue (null total if currencies differ or nothing is priced). */
+export function todayTotals(d: DailySessions) {
+  const x = d.days.at(-1)!;
+  return { count: x.sessions, energyKwh: x.energyKwh, revenue: sumMoney(x.amounts.map((a) => a.gross)) };
 }
 
-/** The console reads the latest sessions, at most this many. */
-export const SESSION_LIMIT = 500;
-/** Says from which day a daily chart is complete when the limit was reached inside its period (C.10.1); otherwise undefined. */
-export function cappedNote(sessions: OperatorSession[], firstDay: string): string | undefined {
-  if (sessions.length < SESSION_LIMIT) return undefined;
-  const oldest = sessions.map((x) => dayOf(x.requestedAt ?? x.startedAt)).filter((k): k is string => !!k).sort()[0];
-  return oldest && oldest >= firstDay ? `Only the latest ${SESSION_LIMIT} sessions were read, back to ${oldest}: that day and earlier days are incomplete` : undefined;
-}
-
-export function sessionCounts(sessions: OperatorSession[]) {
-  const active = sessions.filter(isActive);
-  return { active: active.length, activeSites: new Set(active.map((x) => x.siteId)).size, completed: sessions.filter((x) => x.state === 'completed').length,
-    /** C.6.1: sessions whose charger stopped reporting; they need attention and are never counted as charging. */
-    interrupted: sessions.filter((x) => x.state === 'interrupted').length };
+/** Completed-session amounts per day, for ONE currency (the console's). Sessions in another currency are counted in
+ *  `otherCurrency`, never converted or added; sessions without a price in `unpriced`. */
+export function amountByDay(d: DailySessions, currency: string) {
+  return { keys: d.days.map((x) => x.day), values: d.days.map((x) => x.amounts.filter((a) => a.gross.currency === currency).reduce((n, a) => n + a.gross.amountMinor / 100, 0)),
+    otherCurrency: d.days.flatMap((x) => x.amounts).filter((a) => a.gross.currency !== currency).reduce((n, a) => n + a.sessions, 0), unpriced: d.days.reduce((n, x) => n + x.unpriced, 0) };
 }

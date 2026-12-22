@@ -57,7 +57,7 @@ The navigation per role is in `src/model/screens.ts` (`navFor`). The full file â
 
 | Role (role bar) | Screens | Code | Main API |
 |---|---|---|---|
-| Charge operator | Overview, Chargers, Sessions | `views/OpOverview.tsx`, `Chargers.tsx`, `Sessions.tsx`; `model/chargers.ts`, `model/sessions.ts` | `/v1/chargers`, `/v1/chargers/{id}/commands`, `/v1/commands/{id}`, `/v1/sessions?scope=tenant`, `/v1/reports/operator` |
+| Charge operator | Overview, Chargers, Sessions | `views/OpOverview.tsx`, `Chargers.tsx`, `Sessions.tsx`; `model/chargers.ts`, `model/sessions.ts` | `/v1/chargers`, `/v1/chargers/{id}/commands`, `/v1/commands/{id}`, `/v1/sessions?scope=tenant` (the latest 60), `/v1/reports/sessions-daily` (totals and charts of the whole period), `/v1/reports/operator` |
 | | Refunds & disputes, Support inbox | `views/Disputes.tsx`, `Support.tsx` | `/v1/support/cases`, `/decision`, `/reply`, `/v1/payments/{id}/refunds` |
 | | Tariffs, Revenue | `views/Tariffs.tsx`, `Revenue.tsx`; `model/finance.ts` | `/v1/tariffs`, `/v1/payments`, `/v1/reports/operator` |
 | | Payment reconciliation | `PlatformConsole.tsx` (`PaymentReconciliation`, `ReconCases`) | `/v1/payments/reconciliation`, `/v1/payments/unconfirmed`, `/v1/payments/recon-cases/*` |

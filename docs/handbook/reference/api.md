@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 360.
+**Operations:** 361.
 
 ## System and identity (20)
 
@@ -264,7 +264,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (146)
+## Platform, organisations and reporting (147)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -390,6 +390,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/reports/schedules` | Report schedules for an energy site (report staff): cadence, kind, preparer, status (active or paused with a reason), latest controlled report | energySiteId? | 200 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/reports/schedules` | Schedule a monthly, quarterly or annual DRAFT report of a given kind in the caller's name (reports.prepare); the daily job re-checks that authority, prepares a draft for review by a second person and never approves, issues or sends; periods are whole local months of the site |  | 201 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/reports/schedules/{id}/resume` | Resume a schedule paused because its preparer lost authority; the caller (reports.prepare on the facility) becomes its preparer, explicitly |  | 200 403 404 409 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
+| GET | `/v1/reports/sessions-daily` | Completed charging per local day of the organisation, added up over the whole period (sessions.read): sessions, energy, gross per currency (never added across currencies) and sessions without a price; every day is listed; now = active and interrupted sessions of any age. side=network: operated or hosted sites; side=payer: what the organisation pays for. A person's own private sessions are never included | days?, side? | 200 400 403 | [reports.ts](../../../services/core-api/src/modules/reports.ts) |
 | GET | `/v1/service-delegations` | Service delegations where the caller's organisation is provider or customer (delegations.manage or delegations.approve), with derived state (proposed, scheduled, active, expired, declined, revoked) and the names of both organisations. Installation names are given to the customer, and to the provider once the customer has approved |  | 200 403 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | POST | `/v1/service-delegations` | Provider proposes a time-limited delegation for named installations and activities of a customer organisation (delegations.manage in the provider; at most three years; grants no membership) |  | 201 400 403 422 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | POST | `/v1/service-delegations/{id}/decision` | Customer approves or declines a proposed delegation (delegations.approve in the customer; never by a member of the provider organisation). An ended period cannot be approved |  | 200 403 404 409 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |

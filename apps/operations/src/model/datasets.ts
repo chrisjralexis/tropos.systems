@@ -21,7 +21,7 @@ export type RoleDataState = 'loading' | 'current' | 'partial' | 'refreshing' | '
 
 /** What each dataset is called on screen. */
 export const DATASET_LABEL: Record<string, string> = {
-  chargers: 'chargers', sessions: 'sessions', cases: 'support cases', disputes: 'billing disputes', payments: 'payments', report: 'revenue report',
+  chargers: 'chargers', sessions: 'sessions', daily: 'session totals', cases: 'support cases', disputes: 'billing disputes', payments: 'payments', report: 'revenue report',
   tariffs: 'tariffs', sites: 'sites', schedule: 'charging schedule', depots: 'depots', matrix: 'data-access matrix', drivers: 'drivers',
   invitations: 'invitations', emissions: 'emissions report', grid: 'grid report', plans: 'plans', privacy: 'privacy settings',
   rec: 'recommendations', audit: 'audit log', energySites: 'energy sites', site: 'energy site data',
