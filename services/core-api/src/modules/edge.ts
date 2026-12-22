@@ -15,7 +15,7 @@ import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { z } from 'zod';
 import {
   CLOCK_SKEW_MS, EDGE_PROTOCOL, GatewayConfig, Health, MAX_BATCH_BYTES, MIN_AGENT_VERSION, Profile, SIGNATURE_HEADERS, SIGNATURE_WINDOW_MS, STALE_AFTER_MS,
-  SUPPORTED_PROTOCOLS, TelemetryBatch, canonicalRequest, counterIntervals, keyFingerprint, profileRef, sha256Hex, versionAtLeast, type TelemetryAck,
+  SUPPORTED_PROTOCOLS, TelemetryBatch, canonicalRequest, counterIntervals, keyFingerprint, profileRef, sha256Hex, versionAtLeast, type HealthReceipt, type TelemetryAck,
 } from '@tropos/edge-protocol';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
@@ -412,23 +412,33 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     if (!parsed.success) throw new ApiError('bad_request', 'invalid health report');
     const h = parsed.data;
     const now = deps.now();
-    const recorded = await deps.db.sys(async (q) => {
+    const ids = h.dataLoss.flatMap((l) => l.id ?? []);
+    if (new Set(ids).size !== ids.length) throw new ApiError('bad_request', 'a data-loss id is used twice');
+    const done = await deps.db.sys(async (q) => {
       // A report repeated after a lost response carries the same loss ids and is recorded once.
-      const added: typeof h.dataLoss = [];
+      const added: typeof h.dataLoss = [], states = new Map<string, 'recorded' | 'already_recorded'>();
       for (const l of h.dataLoss) {
         const r = await q.query('INSERT INTO edge_data_loss (gateway_id, tenant_id, from_at, to_at, observations, reason, reported_at, loss_ref) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (gateway_id, loss_ref) DO NOTHING RETURNING id', [g.id, g.tenant_id, l.from, l.to, l.observations, l.reason, now, l.id ?? null]);
         if (r.rows.length) added.push(l);
+        if (!l.id) continue;
+        // "Already recorded" is said only of the same incident; an id used for another one would hide a loss.
+        if (!r.rows.length && !(await q.query('SELECT 1 FROM edge_data_loss WHERE gateway_id=$1 AND loss_ref=$2 AND from_at=$3 AND to_at=$4 AND observations=$5 AND reason=$6', [g.id, l.id, l.from, l.to, l.observations, l.reason])).rows.length)
+          throw new ApiError('conflict', 'a data-loss id was already used for another incident');
+        states.set(l.id, r.rows.length ? 'recorded' : 'already_recorded');
       }
       await q.query('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3, agent_version=$4 WHERE id=$1', [g.id, now, JSON.stringify({ ...h, receivedAt: now.toISOString() }), h.agent.version]);
       if (added.length) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail) VALUES ($1,NULL,'edge_gateway','edge.data_loss.reported','energy','edge_gateway',$2,$3,$4)`,
         [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ periods: added.length, observations: added.reduce((n, l) => n + l.observations, 0) })]);
       // Durable and once per incident: the latest health report is overwritten by the next one, the audit log is not.
-      if (h.queueDamage) await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail)
-        SELECT $1,NULL,'edge_gateway','edge.queue.damaged','energy','edge_gateway',$2,$3,$4::jsonb WHERE NOT EXISTS (SELECT 1 FROM audit_events WHERE tenant_id=$1 AND target_id=$2 AND action='edge.queue.damaged' AND detail->>'at'=$5)`,
+      const damage = h.queueDamage && await q.query(`INSERT INTO audit_events (tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail)
+        SELECT $1,NULL,'edge_gateway','edge.queue.damaged','energy','edge_gateway',$2,$3,$4::jsonb WHERE NOT EXISTS (SELECT 1 FROM audit_events WHERE tenant_id=$1 AND target_id=$2 AND action='edge.queue.damaged' AND detail->>'at'=$5) RETURNING id`,
         [g.tenant_id, g.id, c.get('cid'), JSON.stringify({ at: h.queueDamage.at, recovered: h.queueDamage.recovered, lost: 'unknown' }), h.queueDamage.at]);
-      return added.length;
+      return { recorded: added.length, states, damage: h.queueDamage ? { at: h.queueDamage.at, state: damage!.rows.length ? 'recorded' as const : 'already_recorded' as const } : null };
     });
-    return c.json({ received: true, configRevision: g.config_revision, dataLossRecorded: recorded });
+    // The receipt (C.10.2) goes out only after the transaction above has committed. Older agents ignore it.
+    const receipt: HealthReceipt | undefined = h.reportId && ids.length === h.dataLoss.length
+      ? { gatewayId: g.id as string, reportId: h.reportId, dataLoss: [...done.states].map(([id, state]) => ({ id, state })), queueDamage: done.damage } : undefined;
+    return c.json({ received: true, configRevision: g.config_revision, dataLossRecorded: done.recorded, ...(receipt ? { receipt } : {}) });
   });
 
   // Edge never grants equipment control: there is no route that sends anything to a gateway or to equipment.

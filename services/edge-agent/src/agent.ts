@@ -3,7 +3,8 @@
 // commands: the only thing the agent ever receives is its configuration and acknowledgements.
 import { statfsSync } from 'node:fs';
 import path from 'node:path';
-import { decodeRegisters, EDGE_PROTOCOL, GatewayConfig, MAX_BATCH_OBSERVATIONS, registerCount, verifyAck, type Observation, type TelemetryAck } from '@tropos/edge-protocol';
+import { randomUUID } from 'node:crypto';
+import { decodeRegisters, EDGE_PROTOCOL, GatewayConfig, MAX_BATCH_OBSERVATIONS, registerCount, verifyAck, verifyHealthAck, type Observation, type TelemetryAck } from '@tropos/edge-protocol';
 import { readRegisters } from './modbus';
 import { Queue } from './queue';
 import { HttpStatusError, NetworkError, signedFetch } from './client';
@@ -121,13 +122,14 @@ export class Agent {
     let disk: number | null = null;
     try { const s = statfsSync(this.dataDir); disk = Number(s.bavail) * Number(s.bsize); } catch { disk = null; }
     try {
-      const r = await signedFetch<{ received?: unknown } | null>(this.id, 'POST', '/v1/edge/health', { protocol: EDGE_PROTOCOL, agent: { version: AGENT_VERSION }, configRevision: this.config?.configRevision ?? 0,
+      const reportId = randomUUID();
+      const r = await signedFetch<unknown>(this.id, 'POST', '/v1/edge/health', { protocol: EDGE_PROTOCOL, reportId, agent: { version: AGENT_VERSION }, configRevision: this.config?.configRevision ?? 0,
         queueDepth: this.queue.depth(), oldestUnacknowledgedAt: this.queue.oldest(), diskFreeBytes: disk, refusedObservations: this.queue.refused(),
         ...(damage ? { queueDamage: { at: damage.at, recovered: damage.recovered } } : {}),
         dataLoss: loss.map(({ ref, from, to, observations, reason }) => ({ id: ref, from, to, observations, reason })), polls: this.polls.slice(0, 500) });
-      if (r?.received !== true) return false; // not Tropos Core's answer: the loss stays unreported and is sent again
-      this.queue.lossReported(loss.map((l) => l.ref));
-      if (damage) this.queue.damageReported();
+      const v = verifyHealthAck(r, { gatewayId: this.id.gatewayId!, reportId, lossIds: loss.map((l) => l.ref), damageAt: damage?.at ?? null });
+      if (!v.ok) return false; // every incident stays, and the next report sends it again with the same id
+      this.queue.incidentsReported(v.receipt.dataLoss.map((l) => l.id), v.receipt.queueDamage?.at ?? null);
       return true;
     } catch (e) { if (e instanceof NetworkError || e instanceof HttpStatusError) return false; throw e; }
   }

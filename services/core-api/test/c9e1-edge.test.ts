@@ -236,6 +236,38 @@ describe('mappings and telemetry', () => {
     const g2 = await newGateway(); await enrolAndApprove(g2);
     expect((await signed(g2, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [loss], polls: [] })).json.dataLossRecorded).toBe(1);
   });
+
+  it('the receipt names the gateway, the report and every incident, says what was known already, and is kept from older agents (C.10.2)', async () => {
+    const at = '2026-11-19T05:00:00.000Z', loss = (id: string, over = {}) => ({ id, from: '2026-11-19T04:00:00.000Z', to: '2026-11-19T04:10:00.000Z', observations: 7, reason: 'queue_full', ...over });
+    const report = (over: object) => signed(G, 'POST', '/v1/edge/health', { protocol: 1, agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss: [], polls: [], ...over });
+    const rows = async () => (await sys('SELECT count(*)::int AS n FROM edge_data_loss WHERE gateway_id=$1', [G.id]))[0].n;
+    const n0 = await rows();
+    const first = await report({ reportId: 'report_synthetic_0001', dataLoss: [loss('loss_receipt_0001')], queueDamage: { at, recovered: 2 } });
+    expect(first.json).toEqual({ received: true, configRevision: expect.any(Number), dataLossRecorded: 1,
+      receipt: { gatewayId: G.id, reportId: 'report_synthetic_0001', dataLoss: [{ id: 'loss_receipt_0001', state: 'recorded' }], queueDamage: { at, state: 'recorded' } } });
+    const again = await report({ reportId: 'report_synthetic_0002', dataLoss: [loss('loss_receipt_0001'), loss('loss_receipt_0002')], queueDamage: { at, recovered: 2 } });
+    expect(again.json).toMatchObject({ dataLossRecorded: 1, receipt: { reportId: 'report_synthetic_0002', queueDamage: { at, state: 'already_recorded' },
+      dataLoss: [{ id: 'loss_receipt_0001', state: 'already_recorded' }, { id: 'loss_receipt_0002', state: 'recorded' }] } });
+    expect(await rows()).toBe(n0 + 2);
+    expect((await report({ reportId: 'report_synthetic_0003' })).json.receipt).toEqual({ gatewayId: G.id, reportId: 'report_synthetic_0003', dataLoss: [], queueDamage: null });
+    // An agent that sends no report id gets the answer it always had. A loss without an id cannot be receipted.
+    expect((await report({ dataLoss: [loss('loss_receipt_0002')] })).json).toEqual({ received: true, configRevision: expect.any(Number), dataLossRecorded: 0 });
+    const { id: _id, ...noId } = loss('x');
+    expect((await report({ reportId: 'report_synthetic_0004', dataLoss: [noId] })).json).not.toHaveProperty('receipt');
+    expect((await report({ reportId: 'short' })).status).toBe(400);
+  });
+
+  it('nothing is receipted that was not kept: an id used twice, or used again for another incident, is refused and stores nothing (C.10.2)', async () => {
+    const loss = { id: 'loss_reused_0001', from: '2026-11-19T03:00:00.000Z', to: '2026-11-19T03:10:00.000Z', observations: 5, reason: 'queue_full' };
+    const report = (dataLoss: unknown[]) => signed(G, 'POST', '/v1/edge/health', { protocol: 1, reportId: 'report_synthetic_0100', agent: { version: '0.1.0-alpha.1' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null, diskFreeBytes: null, dataLoss, polls: [] });
+    const rows = async () => (await sys('SELECT loss_ref, observations FROM edge_data_loss WHERE gateway_id=$1 ORDER BY id', [G.id]));
+    expect((await report([loss])).status).toBe(200);
+    const kept = await rows();
+    expect((await report([{ ...loss, id: 'loss_reused_0002' }, { ...loss, id: 'loss_reused_0002', observations: 9 }])).status).toBe(400);
+    const other = await report([{ ...loss, id: 'loss_reused_0003' }, { ...loss, observations: 9 }]);
+    expect(other.status).toBe(409); expect(other.json).not.toHaveProperty('receipt');
+    expect(await rows()).toEqual(kept); // the new incident in the refused report is not half-stored either
+  });
 });
 
 describe('revocation, rotation and isolation', () => {

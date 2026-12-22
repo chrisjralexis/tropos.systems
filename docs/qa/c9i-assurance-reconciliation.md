@@ -49,6 +49,7 @@ Result: **Sound** = already correct, now or previously tested · **Fixed** = gen
 | E9 | The private key survives a power cut while enrolling | The file was rewritten in place | Fixed: atomic replacement |
 | E10 | Replay, tampering, revocation, scope, unit and clock checks | As documented | Sound |
 | E11 | A damaged local queue file | The agent did not start; the gateway showed as offline | Fixed after C.9I: the file is set aside, readable readings are saved and sent, and the damage is reported once with the number lost stated as unknown |
+| E12 | A health acknowledgement clears only the losses it accounts for | Reported by an independent review in December 2026 and reproduced here: an incomplete successful answer cleared two pending loss records | Fixed in C.10.2: a receipt names the gateway, the report and every incident ([docs/98](../98-field-edge-contracts-and-plan.md) §4.3). 13 of the 21 new tests failed on the previous agent |
 | T1 | Tests wait for the state they need | Two keyboard journeys could start before the page was ready. One hid a defect: the signed-in Transition application had no top-level heading | Fixed: both |
 
 ## 4. Evidence

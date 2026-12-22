@@ -67,7 +67,7 @@ describe('local queue', () => {
     const loss = q.unreportedLoss();
     expect(loss).toEqual([expect.objectContaining({ observations: 2, reason: 'queue_full', from: o(3).observedAt, to: o(4).observedAt })]);
     expect(q.nextBatch(10)!.id).toBe(inflight.id);
-    q.lossReported(loss.map((l) => l.ref));
+    q.incidentsReported(loss.map((l) => l.ref), null);
     expect(q.unreportedLoss()).toEqual([]);
     q.close();
   });

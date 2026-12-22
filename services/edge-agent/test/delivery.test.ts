@@ -25,7 +25,7 @@ afterEach(async () => { for (const f of cleanup) await f(); cleanup = []; });
 
 /** Tropos Core stand-in: enforces the protocol limits and records what it "stored". */
 async function core(script: (r: Req, n: number) => Answer | undefined = () => undefined) {
-  const reqs: Req[] = [], stored = new Map<string, number>();
+  const reqs: Req[] = [], stored = new Map<string, number>(), recorded = new Set<string>();
   const srv = http.createServer(async (req, res) => {
     const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
     const buf = Buffer.concat(chunks);
@@ -45,6 +45,12 @@ async function core(script: (r: Req, n: number) => Answer | undefined = () => un
     }
     if (buf.length > MAX_BATCH_BYTES) return send(400, { error: { code: 'bad_request' } });
     if (r.path.endsWith('telemetry')) return send(200, accept());
+    if (r.path.endsWith('health')) { // Tropos Core's receipt (C.10.2): this gateway, this report, every incident
+      const first = r.json.dataLoss.filter((l: { id: string }) => !recorded.has(l.id));
+      const dataLoss = r.json.dataLoss.map((l: { id: string }) => ({ id: l.id, state: recorded.has(l.id) ? 'already_recorded' : 'recorded' }));
+      for (const l of first) recorded.add(l.id);
+      return send(200, { received: true, configRevision: 1, dataLossRecorded: first.length, receipt: { gatewayId: req.headers['x-tropos-gateway'], reportId: r.json.reportId, dataLoss, queueDamage: r.json.queueDamage ? { at: r.json.queueDamage.at, state: 'recorded' } : null } });
+    }
     return send(200, { received: true });
   });
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
