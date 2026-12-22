@@ -1,8 +1,8 @@
 # Tropos Energy performance report (data basis: synthetic)
-reference,TRP-PERF-202611-050BDA
+reference,TRP-PERF-202611-E1B38B
 revision,1
 status,issued
-content_sha256,67f9ba1a1865b5dabf0fe39c9b1088ce2b201f731c599eab8bea490be85d4f03
+content_sha256,1fc7e246a544e4450b5d91f4f041290274e051de4f3d446cdd1422a0ea238aa6
 site_id,esite_harbour_cold
 site,Harbour Foods — cold store PV
 lifecycle,operating
@@ -12,37 +12,37 @@ period_first_day,2026-11-01
 period_last_day,2026-11-30
 timezone,America/Grenada
 dc_kwp,250
-generation_kwh,15752.563
+generation_kwh,15712.066
 generation_provenance,simulated
-consumption_kwh,54858.670
-grid_import_kwh,39225.545
+consumption_kwh,53728.130
+grid_import_kwh,38135.501
 grid_export_kwh,119.440
 grid_export_provenance,simulated
 performance_ratio,
 self_consumption,0.9924
-self_sufficiency,0.2850
-data_completeness,0.4660
+self_sufficiency,0.2902
+data_completeness,0.4559
 emission_factor_id,gd-grid-cm-2014
 methodology,tropos.energy.v1
 
 kpi,value,unit,provenance,note
-generation,15752.6,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
-specific_yield,63.01,kWh/kWp,simulated,covers 47 % of the period; missing intervals are not counted as zero
+generation,15712.1,kWh,simulated,covers 46 % of the period; missing intervals are not counted as zero
+specific_yield,62.85,kWh/kWp,simulated,covers 46 % of the period; missing intervals are not counted as zero
 performance_ratio,,%,unavailable,needs measured irradiation for every interval — not shown without it
-expected_generation,15726.6,kWh,estimated,
-performance_deviation,0.17,%,simulated,
+expected_generation,15386.7,kWh,estimated,
+performance_deviation,2.11,%,simulated,
 generation_losses,0,kWh,simulated,
-plant_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 47 %)
-inverter_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 47 %)
-grid_import,39225.5,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
-grid_export,119.4,kWh,simulated,covers 47 % of the period; missing intervals are not counted as zero
+plant_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 46 %)
+inverter_availability,,%,unavailable,needs reporting for at least 95 % of daylight intervals (has 46 %)
+grid_import,38135.5,kWh,simulated,covers 46 % of the period; missing intervals are not counted as zero
+grid_export,119.4,kWh,simulated,covers 46 % of the period; missing intervals are not counted as zero
 self_consumption,99.24,%,simulated,
-peak_demand,210.5,kW,simulated,covers 47 % of the period; missing intervals are not counted as zero
+peak_demand,210.5,kW,simulated,covers 46 % of the period; missing intervals are not counted as zero
 battery_round_trip,,%,unavailable,no battery data
 battery_cycles,,cycles,unavailable,
-estimated_savings,1568090,currency,simulated,minor currency units; site tariffs are placeholders until confirmed
-avoided_emissions,9987,kg CO₂,simulated,
-data_completeness,46.6,%,calculated,
+estimated_savings,1564040,currency,simulated,minor currency units; site tariffs are placeholders until confirmed
+avoided_emissions,9961,kg CO₂,simulated,
+data_completeness,45.59,%,calculated,
 fault_history,0,count,simulated,"critical 0, major 0, minor 0, info 0"
 
 day_local,generation_kwh,consumption_kwh,complete
@@ -62,7 +62,7 @@ day_local,generation_kwh,consumption_kwh,complete
 2026-11-14,,,no
 2026-11-15,,,no
 2026-11-16,,,no
-2026-11-17,1075.056,3974.264,no
+2026-11-17,1034.560,2843.724,no
 2026-11-18,1287.171,4041.792,yes
 2026-11-19,955.167,4094.303,yes
 2026-11-20,1074.826,4039.279,yes

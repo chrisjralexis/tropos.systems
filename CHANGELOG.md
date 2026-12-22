@@ -31,6 +31,11 @@ separate approval of the exact commit. Not published and not deployed. Notes: [r
 
 The parts follow, newest first, as they were merged. A limitation named in an older part may have been removed by a newer one.
 
+### Reports: an alarm's own dates, and words instead of codes (C.10.3B)
+
+- **Fixed (Energy reports, integrity):** an alarm showed the day it was raised beside the word "cleared", taken from UTC. It now shows the day it was raised and the day it was cleared, at the facility.
+- **Changed (Energy reports):** codes, dates and the notes about methods are written in words approved by REAP. "Minor currency units" no longer stands beside an amount in dollars, and a missing performance ratio no longer says that a site has no sensor when the sensor has gaps. The calculations, the CSV files and issued reports are unchanged; a report approved in the earlier wording must be reviewed again before it is issued (report renderer 2.3).
+
 ### What Energy, Field and Edge say is true (C.10.3A)
 
 - **Fixed (Energy reports, integrity):** days without any data were left out of the count and the chart, so a month with data on 14 of 30 days could read "All days in the period were complete". Every day and month of the period is now counted and drawn; the CSV lists them with empty cells. The completeness figure and the calculations were right and are unchanged. Issued documents stay as they are; a report approved in the old wording must be reviewed again before it is issued (report renderer 2.2).

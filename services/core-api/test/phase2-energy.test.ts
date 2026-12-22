@@ -56,7 +56,7 @@ describe('client reporting', () => {
     const html = await h.req('GET', '/v1/energy/sites/esite_res_morne/report?from=2026-11-01&to=2026-11-20', { as: U.energyMgr });
     expect(html.headers.get('content-type')).toMatch(/text\/html/);
     const text = String(html.json);
-    for (const s of ['Performance indicators', 'Data quality and methodology', 'tropos.energy.v1', 'SYNTHETIC DATA', 'No plane-of-array irradiance']) expect(text).toContain(s);
+    for (const s of ['Performance indicators', 'Data quality and methodology', 'tropos.energy.v1', 'SYNTHETIC DATA', 'Not shown: needs measured plane-of-array irradiance for the whole period.']) expect(text).toContain(s);
     const csv = String((await h.req('GET', '/v1/energy/sites/esite_res_morne/report?from=2026-11-01&to=2026-11-20&format=csv', { as: U.energyMgr })).json);
     const api = await h.req('GET', '/v1/energy/sites/esite_res_morne?from=2026-11-01&to=2026-11-20', { as: U.energyMgr });
     const gen = Number(csv.split('\r\n').find((l) => l.startsWith('generation_kwh'))!.split(',')[1]);
