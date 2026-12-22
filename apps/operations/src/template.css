@@ -41,3 +41,14 @@ body,.ops-root{background:#fff!important}
 /* Cost by vehicle (C.10.1): on a phone the bar goes below its line; in one row the last column ran off the screen. */
 .ops-costrow{display:grid;grid-template-columns:160px minmax(0,1fr) minmax(86px,auto) 74px;align-items:center;gap:14px}
 @media (max-width:600px){.ops-costrow{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px}.ops-costrow__bar{grid-row:2;grid-column:1/-1}}
+/* Fleet status board (C.10.1): colour only where there is something to say; a count of 0 stays neutral. */
+.ops-board{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--tp-space-2)}
+.ops-board__item{display:grid;grid-template-rows:auto auto 1fr;gap:6px;padding:var(--tp-space-3);border-radius:var(--tp-radius-md);border:1px solid var(--tp-color-line);background:var(--tp-color-card-muted,#FBFAF8);color:var(--tp-color-text-secondary)}
+.ops-board__label{font:500 11px/14px var(--tp-font-mono);letter-spacing:.08em}
+.ops-board__count{font:500 28px/32px var(--tp-font-mono);font-variant-numeric:tabular-nums}
+.ops-board__note{font-size:var(--tp-type-caption-size);line-height:var(--tp-type-caption-line)}
+.ops-board__item--danger{background:var(--tp-status-danger-bg);color:var(--tp-status-danger-fg);border-color:currentColor}
+.ops-board__item--ok{background:var(--tp-status-ok-bg);color:var(--tp-status-ok-fg);border-color:transparent}
+.ops-board__item--info{background:var(--tp-status-info-bg);color:var(--tp-gov800);border-color:transparent}
+.ops-board__item--neutral{color:var(--tp-color-text);border-color:var(--tp-color-line-strong)}
+@media (min-width:360px) and (max-width:600px){.ops-board{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-board__item--danger:first-child{grid-column:1/-1}.ops-board__count{font-size:22px;line-height:26px}}

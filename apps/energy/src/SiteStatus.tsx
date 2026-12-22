@@ -4,6 +4,7 @@
 // planned facility is "not applicable", never zero (ADR-0008). Each answer links to the tab where it can be acted on.
 import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { onDay } from './dates';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
   | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance'> & { timezone?: string };
@@ -47,8 +48,8 @@ export function siteAnswers(s: Site, now = Date.now()): Answer[] {
   const now0 = currentOperation(s, now);
   const fresh = s.telemetryFreshness ?? 'unavailable';
   const out: Answer[] = [];
-  out.push(planned ? { q: 'Is it in service?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${s.commissionedOn} (a plan, not a date of operation)` : 'Not yet commissioned', tab: 'commissioning' }
-    : { q: 'Is it in service?', a: 'Commissioned', tone: 'ok', detail: s.commissionedOn ? `In service since ${s.commissionedOn}` : 'Commissioning date not recorded', tab: 'commissioning' });
+  out.push(planned ? { q: 'Is it in service?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${onDay(s.commissionedOn)} (a plan, not a date of operation)` : 'Not yet commissioned', tab: 'commissioning' }
+    : { q: 'Is it in service?', a: 'Commissioned', tone: 'ok', detail: s.commissionedOn ? `In service since ${onDay(s.commissionedOn)}` : 'Commissioning date not recorded', tab: 'commissioning' });
   out.push(now0);
   out.push(planned ? na('Is it performing?') : s.generationKwh == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: 'No generation data in this period — not zero; not assessed', tab: 'data' }
     : ratio == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: `${fmtNumber(s.generationKwh, 0)} kWh generated in the period; no expectation to compare with`, tab: 'performance' }

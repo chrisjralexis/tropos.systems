@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { estimatePvYield } from '@tropos/shared';
 import { card, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
+import { onDay } from './dates';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Clim = { period: string; value: number | null; provenance: string };
@@ -96,7 +97,7 @@ export function SolarResourceCard({ client, kWp, siteName }: { client: Client; k
                 </table>
               </div>
               {refId && ref && !refGhi ? <p style={meta}>The comparison location has no values cleared for display.</p> : null}
-              <p style={meta}>Source: {data.source.attribution} Data window {ghi.methodVersion ?? '—'}; retrieved {ghi.retrievedAt?.slice(0, 10) ?? '—'}; dataset version {ghi.datasetVersion ?? '—'}.{ghi.verifiedAgainstDocs ? '' : ' Parameter name and unit not yet checked against the source documentation.'}</p>
+              <p style={meta}>Source: {data.source.attribution} Data window {ghi.methodVersion ?? '—'}; retrieved {onDay(ghi.retrievedAt)}; dataset version {ghi.datasetVersion ?? '—'}.{ghi.verifiedAgainstDocs ? '' : ' Parameter name and unit not yet checked against the source documentation.'}</p>
             </div>
           ) : (
             <div role="status" style={{ ...row, display: 'block' }}>

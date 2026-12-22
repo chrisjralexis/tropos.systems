@@ -32,7 +32,9 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
   'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers']);
 
 import { ago, dayHm, dur, getDisplayZone, hm, isoCurrency, kwhS, major, monthToDate, pct, setDisplayZone, sumMoney } from './model/format';
-import { revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from './model/sessions';
+import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
+import { hostView, type HostSite } from './model/host';
+import { cappedNote, revenueByDay, sessionCounts, sessionRow, todayTotals, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type PaymentRecord, type SiteRevenue } from './model/finance';
 import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
 import { chargerStatus, commandPhaseAfterError, fleetCounts, maxPowerKw, statusFamily, type OperatorCharger } from './model/chargers';
@@ -261,15 +263,15 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...faulted.map((c) => ({ title: `${c.ocppId} has a faulted connector`, body: `${c.siteName} · ${c.connectors.filter((k: any) => k.status === 'faulted').map((k: any) => k.note ?? `connector ${k.connectorNo}`).join('; ')}`, dot: '#C13B2E', tag: 'FAULT' })),
       ...offline.map((c) => ({ title: c.lastSeenAt ? `${c.ocppId} no heartbeat for ${ago(c.lastSeenAt)}` : `${c.ocppId} has never reported`, body: `${c.siteName} · last message ${dayHm(c.lastSeenAt)}`, dot: '#C13B2E', tag: 'OFFLINE' })),
       ...(d.disputes == null ? [{ title: 'Billing disputes could not be loaded', body: 'Open disputes are unknown, not zero. Retry before relying on this list.', dot: '#B4700A', tag: 'UNKNOWN' }] : []),
-      ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').slice(0, 2).map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
-    ].slice(0, 4);
+      ...((d.disputes ?? []) as any[]).filter((x) => x.state !== 'resolved').map((x) => ({ title: `Billing dispute open ${Math.round(x.ageHours)} h${x.siteName ? ' · ' + x.siteName : ''}`, body: x.description, dot: '#B4700A', tag: 'DISPUTE' })),
+    ]; // the full list: the view shortens it and says so (C.10.1; it used to be cut to four and called "4 items")
     // One currency per chart; sessions billed in another currency are not converted or added (counted separately).
     const rbd = revenueByDay(sessions, isoCurrency(cur));
     const perDay = rbd.values;
     const max = Math.max(1, ...perDay);
     o.revBars = perDay.map((v, i) => ({ h: Math.max(2, Math.round((v / max) * 100)) + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
     // C.9.6.1: the overview chart uses the real day keys and values (labelled axis), never invented dates.
-    o.revSeries = { keys: rbd.keys, values: perDay, otherCurrency: rbd.otherCurrency, currency: cur };
+    o.revSeries = { keys: rbd.keys, values: perDay, otherCurrency: rbd.otherCurrency, currency: cur, partial: cappedNote(sessions, rbd.keys[0]!) };
 
     o.chargers = chargers.map((c) => {
       const conn = c.connectors;
@@ -502,13 +504,9 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       'COST TODAY': { label: 'COST · MONTH', value: cur + ' ' + money(xcd(d.costsMtd.totals.cost)), note: 'month to date' },
     };
     o.fleetKpis = out.fleetKpis.map((k: any) => (fleetKpiLive[k.label] ? { ...k, ...fleetKpiLive[k.label] } : { ...k, value: '—', note: 'not yet calculated from records' }));
-    // Status board: every vehicle in exactly one bucket, derived from Core's readiness.
-    const bucket = (r: any) => r.charging ? 'CHARGING' : r.readiness === 'READY' ? 'READY' : r.readiness === 'ACTION REQUIRED' ? 'ACTION REQUIRED'
-      : r.readiness === 'NO DATA' || r.readiness === 'DATA STALE' ? 'OFFLINE' : 'WAITING';
-    const boardNote: Record<string, string> = { WAITING: 'Below departure charge, or no departure set', OFFLINE: 'No or stale telemetry' };
-    o.statusBoard = out.statusBoard.map((b: any) => ({ ...b, note: boardNote[b.label] ?? b.note, count: String(ready.filter((r) => bucket(r) === b.label).length) }));
-    o.alerts = ready.filter((r) => r.readiness === 'ACTION REQUIRED' || r.readiness === 'DATA STALE').slice(0, 3)
-      .map((r) => ({ title: `${r.plate} · ${r.readiness === 'DATA STALE' ? 'telemetry stale' : 'will miss its departure'}`, body: r.reason, dot: r.readiness === 'DATA STALE' ? '#B4700A' : '#C13B2E', tag: r.readiness === 'DATA STALE' ? 'STALE' : 'ACTION' }));
+    // Status board and attention list: one rule for both (model/fleet.ts, C.10.1), so they cannot contradict each other.
+    o.fleetBoard = statusBoard(ready);
+    o.alerts = fleetAttention(ready);
 
     // Readiness: assignment edits go to the API (departure / required SoC).
     const fvIx = Math.min(s.fvIx ?? 0, ready.length - 1);
@@ -590,33 +588,24 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       return { name, sites: ss.length, connectors: conns, evs: '—', perEv: '—', w: '0%', c: '#5F6270', label: 'NO EV DATA', sessionsLabel: !p ? '0' : p.suppressed ? 'withheld (privacy)' : String(p.sessions), energyLabel: !p ? '—' : p.suppressed ? 'withheld (privacy)' : kwhS(p.energyKwh), supFg: p?.suppressed ? '#5F6270' : '#14151A' }; });
     o.natNetworks = (n.byNetwork as any[]).map((x) => ({ name: x.network === 'reap' ? 'REAP Charge' : x.network === 'green' ? 'Green Power' : x.network === 'gog' ? 'Government of Grenada' : x.network, sessionsLabel: x.suppressed ? 'withheld (privacy)' : String(x.sessions), energyLabel: x.suppressed ? 'withheld (privacy)' : kwhS(x.energyKwh), supFg: x.suppressed ? '#5F6270' : '#14151A' }));
     o.ratioNote = 'EVs per parish are not available to Tropos (no vehicle-registry feed). The ratio test is shown as NO EV DATA rather than estimated.';
-    o.natKpis = out.natKpis.map((k: any) => ({ ...k, ...({ 'EVS REGISTERED': { value: String(n.adoption.tropoRegisteredEvs), note: 'on Tropos — not the national registry' }, 'PUBLIC SITES': { value: String(n.infrastructure.liveSites), note: `${n.infrastructure.connectors} connectors` }, 'ENERGY YTD': { value: n.utilisation.energyKwh == null ? '—' : kwhS(n.utilisation.energyKwh), note: n.utilisation.suppressed ? 'withheld: fewer than five sessions' : `metered at Tropos charge points${n.utilisation.simulated ? ' (simulated chargers)' : ''}` }, 'CO₂ AVOIDED YTD': { value: n.emissions.avoidedKgCo2 == null ? '—' : (n.emissions.avoidedKgCo2 / 1000).toFixed(1) + ' t', note: `estimated · factor ${n.emissions.emissionFactorId} (to verify)` } } as any)[k.label] }));
+    o.natKpis = out.natKpis.map((k: any) => ({ ...k, ...(({ 'EVS REGISTERED': { value: String(n.adoption.tropoRegisteredEvs), note: 'on Tropos — not the national registry' }, 'PUBLIC SITES': { value: String(n.infrastructure.liveSites), note: `${n.infrastructure.connectors} connectors` }, 'ENERGY YTD': { value: n.utilisation.energyKwh == null ? '—' : kwhS(n.utilisation.energyKwh), note: n.utilisation.suppressed ? 'withheld: fewer than five sessions' : `metered at Tropos charge points${n.utilisation.simulated ? ' (simulated chargers)' : ''}` }, 'CO₂ AVOIDED YTD': { value: n.emissions.avoidedKgCo2 == null ? '—' : (n.emissions.avoidedKgCo2 / 1000).toFixed(1) + ' t', note: `estimated · factor ${n.emissions.emissionFactorId} (to verify)` },
+      // C.10.1: a label not listed above has no figure. It used to keep the design's sample ("2 · St. George, St. Mark").
+      'NETWORK UPTIME': { value: '—', note: 'not reported to Tropos by every network' }, 'PARISHES BELOW RATIO': { value: '—', note: 'needs vehicle numbers by parish (no registry feed)' } } as any)[k.label] ?? { value: '—', note: 'not yet calculated from records' }) }));
+    o.natCoverageNote = `${parishes.length} parish${parishes.length === 1 ? '' : 'es or dependencies'} with sites known to Tropos · year to date`;
+    o.natPeriodShort = 'YTD';
+    // Neither has a data source: no vehicle registry feed, and the national report has no monthly figures.
+    o.natTarget = null; o.natMonths = null;
   }
 
   // ── Site owner ──
   if (live.role === 'host') {
     const st = d.statement;
-    const sites = st.sites as any[];
-    const f2 = (m: any) => money(xcd(m), 2);
+    const sites = st.sites as HostSite[];
     o.periodLabel = monthToDate(String(d.statement.period.from).slice(0, 10));
-    o.hostSiteName = sites[0]?.name ?? null;
-    o.hostSites = sites.map((x) => ({ name: x.name, meta: `${x.agreementRef} · ${x.hostSharePct}% of net`, util: pct(x.utilisation), net: f2(x.net), vat: f2(x.tax), gross: f2(x.gross), bg: 'transparent', font: '600 13.5px Archivo,sans-serif' }));
-    const sum = (k: string) => ({ amountMinor: sites.reduce((a, x) => a + x[k].amountMinor, 0) });
-    if (sites.length > 1) o.hostSites.push({ name: 'All hosted sites', meta: 'Period total', util: '—', net: f2(sum('net')), vat: f2(sum('tax')), gross: f2(sum('gross')), bg: '#FBFAF8', font: '600 14px Archivo,sans-serif' });
-    const x0 = sites[0];
-    if (x0) {
-      o.hostKpis = [
-        { label: 'ENERGY DELIVERED', value: kwhS(x0.energyKwh), note: 'this period, this site' }, { label: 'SESSIONS', value: String(x0.sessions), note: x0.name },
-        { label: 'UTILISATION', value: pct(x0.utilisation), note: 'connector-hours in use' }, { label: 'UPTIME', value: '—', note: 'not reported to hosts yet' },
-        { label: 'YOUR SHARE', value: `${cur} ${money(xcd(x0.hostShare))}`, note: `${x0.hostSharePct}% of net revenue` },
-      ];
-      o.hostShare = [
-        { label: 'Gross charging revenue', note: 'All sessions at this site, VAT-inclusive', value: `${cur} ${money(xcd(x0.gross))}`, color: '#0E2E30', font: '600 14px Archivo,sans-serif', valueFont: "600 15px 'JetBrains Mono',monospace" },
-        { label: 'VAT', note: 'Collected for the Inland Revenue Division', value: `− ${cur} ${money(xcd(x0.tax))}`, color: '#D8D5CF', font: '500 13.5px Archivo,sans-serif', valueFont: "500 14px 'JetBrains Mono',monospace" },
-        { label: 'Net charging revenue', note: 'Ex-VAT', value: `${cur} ${money(xcd(x0.net))}`, color: '#D8D5CF', font: '500 13.5px Archivo,sans-serif', valueFont: "500 14px 'JetBrains Mono',monospace" },
-        { label: `Host share · ${x0.hostSharePct}% of net`, note: `Per agreement ${x0.agreementRef}`, value: `${cur} ${money(xcd(x0.hostShare))}`, color: '#0A6E55', font: '600 14px Archivo,sans-serif', valueFont: "600 16px 'JetBrains Mono',monospace" },
-      ];
-    }
+    // C.10.1: the statement's own sites and agreements (model/host.ts). The design's hotel, address, agreement status and
+    // events (with a notice period that no agreement in Tropos contains) used to be shown to every site owner.
+    const host = hostView(sites, { money, symbol: sym, fallbackSymbol: cur });
+    Object.assign(o, { hostSiteName: sites[0]?.name ?? null, hostHeading: host.heading, hostSub: host.sub, hostBadge: null, hostEvents: null, hostSites: host.rows, hostKpis: host.kpis, hostShare: host.share });
     o.openStatement = async () => {
       try {
         const csv = await h.client.request<string>('GET', `/v1/reports/host-statement?format=csv&from=${String(st.period.from).slice(0, 10)}`);
@@ -815,27 +804,16 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
   o.auditPolicy = 'Entries are append-only, cannot be deleted by any role, and are kept under the audit retention policy (proposed 7 years, pending counsel). Customer administrators see their own organisation’s entries.';
   o.disputePolicy = 'Refund decisions are recorded with your reason and processed through the payment outbox. Billable items follow the tariff version in force when the session started. A second-approver rule is not enforced yet.';
   if (live.role === 'fleet') {
-    const ready = d.ready as any[];
-    const depots = [...new Set(ready.map((r) => r.depot).filter(Boolean))];
-    const deps = ready.map((r) => r.assignment?.departureAt).filter(Boolean).sort() as string[];
-    o.fleetSub = `${ready.length} vehicles across ${depots.length} depot${depots.length === 1 ? '' : 's'}${deps.length ? ` · next departures ${hm(deps[0]!)}–${hm(deps[deps.length - 1]!)}` : ' · no departures set'}`;
-    const days = lastLocalDays(14);
-    const perDay = days.map((k) => (d.sessions as any[]).filter((x) => x.state === 'completed' && localDayOf(x.endedAt) === k).reduce((a, x) => a + xcd(x.gross), 0));
-    const mx = Math.max(1, ...perDay);
-    o.bars = perDay.map((v, i) => ({ h: Math.max(2, Math.round((v / mx) * 100)) + '%', c: i === 13 ? '#2B54D8' : '#C8CFE9' }));
+    o.fleetSub = fleetSummary(d.ready as any[], hm);
+    // One currency per chart, with real day keys, as on the operator's overview (C.10.1).
+    const spend = revenueByDay(d.sessions as OperatorSession[], isoCurrency(cur));
+    o.fleetCost = { ...spend, currency: cur, partial: cappedNote(d.sessions, spend.keys[0]!) };
   }
   if (live.role === 'orgrole') o.portCount = `${(d.sites as any[]).length} SITES · ${(d.sites as any[]).reduce((a, x) => a + x.chargers.length, 0)} CHARGERS`;
   if (live.role === 'operator') o.failedPayments = countOf(d.payments == null ? null : (d.payments as any[]).filter((p) => p.status === 'failed' || p.status === 'declined'));
   if (live.role === 'admin') o.healthChecked = `CHECKED ${hm(new Date().toISOString())} AST · ${String(d.health?.status ?? '').toUpperCase()}`;
   if (live.role === 'energy') o.energyLive = d.site?.series?.length ? `HOUR ENDING ${(d.site.series.filter((x: any) => x.complete).at(-1)?.t ?? '').slice(11, 16)} UTC · SYNTHETIC` : 'NO DATA';
-  if (live.role === 'ministry' && d.national) {
-    const n = d.national;
-    o.natShare = '—'; o.natShareLabel = 'EV share of new registrations: no registry feed'; o.natTargetLabel = 'National target: to be confirmed by the ministry';
-    o.natTargetTitle = 'EV adoption target · awaiting ministry data (vehicle registry not connected)';
-    o.natEvs = String(n.adoption?.tropoRegisteredEvs ?? '—'); o.natEvsDelta = 'on Tropos';
-    o.natRatio = '—';
-    o.natPeriodNote = `Year to date · groups under 5 sessions are suppressed`;
-  }
+  if (live.role === 'ministry' && d.national) o.natPeriodNote = 'Year to date · groups under 5 sessions are suppressed';
   if (live.role === 'driver') {
     const v = (d.vehicles as any[]).find((x) => x.assignment) ?? d.vehicles[0];
     o.drvClock = hm(new Date().toISOString());

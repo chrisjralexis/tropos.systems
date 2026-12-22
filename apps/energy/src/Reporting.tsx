@@ -5,6 +5,7 @@
 // administrator; when the deployment has reporting disabled it says so and offers nothing.
 import { useCallback, useEffect, useState } from 'react';
 import { btn, card, dark, h2, input, lbl, meta, note, pill, row } from './EnergyExtras';
+import { onDay } from './dates';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Indicator = { id: string; product: string; name: string; definition: string; unit: string; scope: string; notFor: string };
@@ -71,11 +72,11 @@ export function ReportingConsentCard({ client, tenants, toast }: { client: Clien
                         <div style={{ font: '600 13.5px Archivo,sans-serif' }}>{i.name}</div>
                         <div style={meta}>{i.definition}</div>
                         <div style={meta}><b>Not for:</b> {i.notFor}</div>
-                        {history(i.id).length ? <div style={meta}>Earlier consent: {history(i.id).map((c) => `${c.grantedAt.slice(0, 10)} to ${(c.revokedAt ?? c.expiresAt ?? '').slice(0, 10)}`).join('; ')}</div> : null}
+                        {history(i.id).length ? <div style={meta}>Earlier consent: {history(i.id).map((c) => `${onDay(c.grantedAt)} to ${onDay(c.revokedAt ?? c.expiresAt)}`).join('; ')}</div> : null}
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                         <span style={a ? pill('#E6F4F0', '#0A6E55') : pill('#F3F1EC', '#5F6270')} aria-label={a ? 'Consent given' : 'Not shared'}>
-                          {a ? (a.expiresAt ? `SHARING UNTIL ${a.expiresAt.slice(0, 10)}` : 'SHARING') : 'NOT SHARED'}
+                          {a ? (a.expiresAt ? `SHARING UNTIL ${onDay(a.expiresAt).toUpperCase()}` : 'SHARING') : 'NOT SHARED'}
                         </span>
                         {a ? (confirm === i.id
                           ? <>
@@ -113,7 +114,7 @@ export function ReportingConsentCard({ client, tenants, toast }: { client: Clien
                 <ul aria-label="Contributions that used your data" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {d.usedIn.filter((u) => inds.some((i) => i.id === u.indicator)).map((u) => {
                     const [bg, fg] = STATE_PILL[u.state] ?? ['#F3F1EC', '#5F6270'];
-                    return <li key={u.id} style={{ ...row, flexWrap: 'wrap' }}><span>{inds.find((i) => i.id === u.indicator)?.name} · {u.period}</span><span style={pill(bg, fg)}>{u.state.toUpperCase()}</span><span style={meta}>{u.at.slice(0, 10)}</span></li>;
+                    return <li key={u.id} style={{ ...row, flexWrap: 'wrap' }}><span>{inds.find((i) => i.id === u.indicator)?.name} · {u.period}</span><span style={pill(bg, fg)}>{u.state.toUpperCase()}</span><span style={meta}>{onDay(u.at)}</span></li>;
                   })}
                 </ul>
               )}

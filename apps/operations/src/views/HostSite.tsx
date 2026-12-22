@@ -15,15 +15,15 @@ export function HostSite({ v }: { v: V }) {
           <div style={{ "display": "flex", "flexWrap": "wrap", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
             <div>
               <div style={{ "font": "600 17px Archivo,sans-serif" }}>
-                Blue Horizon Grand Anse
+                {v.hostHeading}
               </div>
               <div style={{ "marginTop": "5px", "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                Camerhogne Park, Grand Anse, St. George · hosted for REAP Charge
+                {v.hostSub}
               </div>
             </div>
-            <span style={{ "padding": "6px 10px", "borderRadius": "7px", "background": "#E6F4F0", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#0A6E55", "flex": "none" }}>
-              HOST AGREEMENT ACTIVE
-            </span>
+            {v.hostBadge ? <span style={{ "padding": "6px 10px", "borderRadius": "7px", "background": "#E6F4F0", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#0A6E55", "flex": "none" }}>
+              {v.hostBadge}
+            </span> : null}
           </div>
           <div style={{ marginTop: "18px" }}><Kpis items={v.hostKpis} label="Your site this period" /></div>
         </div>
@@ -33,7 +33,7 @@ export function HostSite({ v }: { v: V }) {
               {`Revenue at your hosted sites · ${v.periodLabel ?? "September"} (`}{v.currency}{")"}
             </div>
             <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-              Hosted sites only · VAT 15%
+              Hosted sites only
             </div>
           </div>
           <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>
@@ -93,7 +93,7 @@ export function HostSite({ v }: { v: V }) {
         </div>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-            {`Your share at ${v.hostSiteName ?? "Grand Anse"} · ${v.periodLabel ?? "September"} (`}{v.currency}{")"}
+            {`Your share at ${v.hostSiteName ?? "—"} · ${v.periodLabel ?? "September"} (`}{v.currency}{")"}
           </div>
           <div style={{ "marginTop": "6px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270", "maxWidth": "560px", "textWrap": "pretty" }}>
             A site host sees the revenue their site produced and the share due to them. Driver identity, other operators’ sites and REAP’s own margin are outside this scope.
@@ -124,7 +124,7 @@ export function HostSite({ v }: { v: V }) {
             {v.statementLabel}
           </button>
         </div>
-        <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
+        {v.hostEvents ? <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "font": "600 15px Archivo,sans-serif" }}>
             Site events this month
           </div>
@@ -145,7 +145,7 @@ export function HostSite({ v }: { v: V }) {
               </Fragment>
             ))}
           </div>
-        </div>
+        </div> : null}
       </div>
     </>
   );

@@ -515,7 +515,6 @@ export class OpsApp extends Component<OpsProps, any> {
     const ph = phaseStyles[t[2]];
 
     const barH = [42, 61, 38, 74, 88, 52, 33, 67, 80, 95, 58, 71, 86, 64];
-    const bars = barH.map((h, i) => ({ h: h + '%', c: i === 13 ? '#2B54D8' : '#C8CFE9' }));
     const revH = [55, 48, 72, 64, 81, 39, 44, 76, 88, 69, 92, 74, 83, 97];
     const revBars = revH.map((h, i) => ({ h: h + '%', c: i === 13 ? '#174C4F' : '#BFD1CF' }));
 
@@ -704,6 +703,9 @@ export class OpsApp extends Component<OpsProps, any> {
       }),
       bMinistry: mn.b, gMinistry: mn.g, cMinistry: mn.c,
       vNational: s.view === 'national', vEmissions: s.view === 'emissions', vGrid: s.view === 'grid',
+      natTarget: { title: 'National target · 20% EV share of new registrations by 2030', share: '4.1', shareLabel: '2026 · 4.1%', goalLabel: '2030 target · 20%', evs: '386', added: '+64', ratio: '1 : 6.7', fill: '20.5%' },
+      natCoverageNote: 'Six parishes and dependency · sites operated by four licensed operators',
+      hostSiteName: 'Grand Anse', hostHeading: 'Blue Horizon Grand Anse', hostSub: 'Camerhogne Park, Grand Anse, St. George · hosted for REAP Charge', hostBadge: 'HOST AGREEMENT ACTIVE',
       natKpis: [
         { label: 'EVS REGISTERED', value: '386', note: '4.1% of new registrations', color: '#14151A' },
         { label: 'PUBLIC SITES', value: '14', note: '58 connectors, 4 operators', color: '#14151A' },
@@ -782,7 +784,7 @@ export class OpsApp extends Component<OpsProps, any> {
         ? 'No standing access to customer data. Support access needs a second approver and is logged.'
         : (s.role === 'orgrole' ? 'One contract, many departments. Each sees only its own scope.'
           : (s.role === 'ministry' ? 'National, across every licensed operator. Aggregate only — no personal or commercial data.'
-            : (s.role === 'host' ? 'One site, the one you own. Revenue share and uptime, no driver data.' : 'Future modules attach here without moving anything above.'))),
+            : (s.role === 'host' ? 'One site, the one you own. Revenue share and uptime, no driver data.' : 'You see the organisation named above. Other organisations’ data is not shown.'))),
       title: t[0], subtitle: t[1], phase: shownTag(t[2]), phaseBg: ph[0], phaseColor: ph[1],
 
       vFleetOverview: s.view === 'fleet-overview', vVehicles: s.view === 'vehicles',
@@ -837,19 +839,18 @@ export class OpsApp extends Component<OpsProps, any> {
         { label: 'COST / KM', value: this.money(0.41, 2), note: cur + ' · fleet average', color: '#14151A' },
         { label: 'UTILISATION', value: '68%', note: 'connector hours', color: '#14151A' },
       ],
-      statusBoard: [
-        { label: 'READY', count: '14', note: 'Above departure SOC', dot: '#0E8F6E', bg: '#E6F4F0', border: '#B9DFD2', fg: '#0A6E55' },
-        { label: 'CHARGING', count: '9', note: 'Session in progress', dot: '#2B54D8', bg: '#EEF1FE', border: '#C8CFE9', fg: '#22409F' },
-        { label: 'WAITING', count: '2', note: 'Queued for a bay', dot: '#9A9DA8', bg: '#F6F5F2', border: '#E4E2DD', fg: '#54576A' },
-        { label: 'OFFLINE', count: '0', note: 'No telemetry', dot: '#5F6270', bg: '#F6F5F2', border: '#E4E2DD', fg: '#54576A' },
-        { label: 'ACTION REQUIRED', count: '3', note: 'Escalate now', dot: '#C13B2E', bg: '#FDF1EF', border: '#EDC8C2', fg: '#8E2B20' },
+      fleetBoard: [
+        { label: 'ACTION REQUIRED', count: 3, note: 'Will miss a departure' }, { label: 'READY', count: 14, note: 'At or above the charge needed' },
+        { label: 'CHARGING', count: 9, note: 'Session in progress' }, { label: 'WAITING', count: 2, note: 'Below the charge needed, or no departure set' },
+        { label: 'NO CURRENT DATA', count: 0, note: 'No reading, or an old one' },
       ],
+      fleetSub: '28 vehicles across 2 depots',
+      fleetCost: { keys: Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 86_400_000).toISOString().slice(0, 10)), values: barH.map((h) => h * 14), otherCurrency: 0, currency: cur, sample: true },
       alerts: [
         { title: 'Van 07 will miss its 06:30 departure', body: 'At 34% and queued behind Van 12. Reassign to bay GA-B5 or delay 40 minutes.', dot: '#C13B2E', tag: 'ACTION' },
         { title: 'Charger GA-03 faulted', body: 'Connector 1 reported EVSE overtemperature at 11:04. Two vehicles rerouted.', dot: '#C13B2E', tag: 'FAULT' },
         { title: 'True Blue depot near load limit', body: 'Site drew 236 kW of a 250 kW cap at 19:40 yesterday.', dot: '#B4700A', tag: 'WATCH' },
       ],
-      bars,
       vehicles: [
         veh('Van 04 · e-Transit', 'G 7712', 'M. Joseph', 94, 'ready', 'Grand Anse', '06:30', 'LOW'),
         veh('Van 07 · e-Transit', 'G 7718', 'K. Baptiste', 34, 'attention', 'Grand Anse', '06:30', 'HIGH'),

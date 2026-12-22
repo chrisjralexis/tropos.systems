@@ -1,6 +1,7 @@
 // Tropos Energy — asset-management panels added in Phase 3 (documents, maintenance, alarms,
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
 import { useEffect, useState, type ReactNode } from 'react';
+import { onDay } from './dates';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
@@ -97,7 +98,7 @@ export function DocumentsCard({ client, siteId, canWrite, act, download, upload 
       {docs && !docs.data.length ? <p style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>No documents yet.</p> : null}
       {(docs?.data ?? []).map((d) => (
         <div key={d.id} style={row}>
-          <div style={{ minWidth: 0 }}><div style={{ font: '500 13px Archivo,sans-serif', wordBreak: 'break-word' }}>{d.filename ?? d.kind}</div><div style={meta}>{String(d.kind).replace(/_/g, ' ')} · {d.sizeBytes == null ? 'metadata only' : `${Math.ceil(d.sizeBytes / 1024)} KB`} · {String(d.createdAt).slice(0, 10)}</div></div>
+          <div style={{ minWidth: 0 }}><div style={{ font: '500 13px Archivo,sans-serif', wordBreak: 'break-word' }}>{d.filename ?? d.kind}</div><div style={meta}>{String(d.kind).replace(/_/g, ' ')} · {d.sizeBytes == null ? 'metadata only' : `${Math.ceil(d.sizeBytes / 1024)} KB`} · {onDay(d.createdAt)}</div></div>
           <span style={{ display: 'flex', gap: '6px' }}>
             {/* C.9.5: an upload awaiting its malware scan is never shown as accepted, nor as missing. */}
             {d.state === 'stored' ? <button onClick={() => download(d.id, d.filename ?? 'document')} style={btn}>Download</button>
@@ -194,7 +195,7 @@ export function HistoryCard({ client, devices }: { client: Client; devices: { id
       {hist && !hist.events.length ? <p style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>No service events recorded.</p> : null}
       {(hist?.events ?? []).slice(0, 12).map((e, i) => (
         <div key={i} style={row}>
-          <div style={{ minWidth: 0 }}><div style={{ font: '500 13px/1.45 Archivo,sans-serif' }}>{e.title}</div><div style={meta}>{String(e.at).slice(0, 10)} · {e.detail}</div></div>
+          <div style={{ minWidth: 0 }}><div style={{ font: '500 13px/1.45 Archivo,sans-serif' }}>{e.title}</div><div style={meta}>{onDay(e.at)} · {e.detail}</div></div>
           <span style={pill(...(col[e.type] ?? col.document!))}>{e.type.replace('_', ' ').toUpperCase()}</span>
         </div>
       ))}

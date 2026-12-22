@@ -21,7 +21,8 @@ export const dur = (a: string | null, b: string | null, now = Date.now()) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
 };
-export const kwhS = (v: number) => `${Math.round(v).toLocaleString('en-GB')} kWh`;
+/** Unknown or withheld energy is "—", never 0 kWh (ADR-0008). */
+export const kwhS = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v).toLocaleString('en-GB')} kWh`);
 export const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
 /** "December 2026 to date" for a period starting on the 1st (the data's own period, never a fixed month). */
 export const monthToDate = (fromIso: string) => `${new Date(`${fromIso.slice(0, 10)}T12:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} to date`;

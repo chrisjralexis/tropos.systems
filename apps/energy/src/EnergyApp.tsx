@@ -24,6 +24,7 @@ import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { ReportingConsentCard } from './Reporting';
 import { Template } from './Template';
+import { onDay, chartPeriod } from './dates';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
 const kv: KeyValueStore = {
@@ -305,14 +306,14 @@ export function EnergyApp() {
         return {
           iso: bucket === 'hour' ? x.t.slice(0, 16) : bucket === 'month' ? x.t.slice(0, 7) : bucket === 'year' ? x.t.slice(0, 4) : x.t.slice(0, 10), label, genH: ((x.generationKwh / nice) * 100).toFixed(1) + '%', conH: ((x.consumptionKwh / nice) * 100).toFixed(1) + '%',
           tick: i % 5 === 4 || i === 0 ? label : '', mark: x.complete ? '' : '◌',
-          aria: `${label}: generation ${x.generationKwh.toFixed(1)} kWh, consumption ${x.consumptionKwh.toFixed(1)} kWh${x.complete ? '' : ', incomplete day'}`,
+          aria: `${label}: generation ${x.generationKwh.toFixed(1)} kWh, consumption ${x.consumptionKwh.toFixed(1)} kWh${x.complete ? '' : `, incomplete ${bucket}`}`,
           pressed: i === sel ? 'true' : 'false', bg: i === sel ? '#F3F1EC' : 'transparent', pick: () => setUi((u) => (u.dayIx === i ? u : { ...u, dayIx: i })),
           genLabel: x.generationKwh.toFixed(1) + ' kWh', conLabel: x.consumptionKwh.toFixed(1) + ' kWh',
           dataLabel: x.complete ? 'complete' : 'gaps · some 15-min intervals missing', dataFg: x.complete ? '#54576A' : '#7A4E06',
         };
       });
       const sx = series[sel]!;
-      readout = { date: sx.t.slice(0, 10), gen: sx.generationKwh.toFixed(1) + ' kWh', con: sx.consumptionKwh.toFixed(1) + ' kWh', state: sx.complete ? 'complete day' : '◌ incomplete day — some intervals missing' };
+      readout = { date: chartPeriod(sx.t, bucket), gen: sx.generationKwh.toFixed(1) + ' kWh', con: sx.consumptionKwh.toFixed(1) + ' kWh', state: sx.complete ? `complete ${bucket}` : `◌ incomplete ${bucket} — some intervals missing` };
       chartLabel = `${BUCKET_TITLE[bucket]}, ${series.length} periods in local time (${d.timezone}). Generation ${fmtKwh(d.generationKwh)}, consumption ${fmtKwh(d.consumptionKwh)}. Use Show table for values.`;
     } else {
       chartLabel = isPlanned ? 'No data: this facility is planned and has no telemetry yet.' : 'No intervals received in this period.';
@@ -324,7 +325,7 @@ export function EnergyApp() {
   const devList = (devices.data?.data ?? []).map((x) => {
     const integ = d?.integrations.find((i) => i.deviceId === x.id)?.assessment;
     const st = isPlanned ? 'PLANNED' : x.status === 'faulted' ? 'FAULTED' : x.status === 'maintenance' ? 'MAINTENANCE' : x.adapter === 'none' ? 'NO TELEMETRY' : 'SIMULATED';
-    const w = x.warrantyState === 'unknown' ? 'warranty unknown' : `warranty ${x.warrantyState} · ${x.warrantyUntil}`;
+    const w = x.warrantyState === 'unknown' ? 'warranty unknown' : `warranty ${x.warrantyState} · ${onDay(x.warrantyUntil)}`;
     return {
       id: x.id, kind: KIND[x.kind] ?? x.kind, make: x.manufacturer, model: x.model, status: st, bg: devStyle[st]![0], fg: devStyle[st]![1],
       route: integ ? `${integ.paths.join(' or ')} · vendor access: ${integ.status === 'verify' ? 'to verify' : integ.status}` : 'No telemetry path — nameplate data only',
@@ -335,7 +336,7 @@ export function EnergyApp() {
       raiseWo: () => { setDraft({ woKind: 'corrective', woTitle: `Investigate ${x.manufacturer} ${x.model}`, woDevice: x.id }); setUi((u) => ({ ...u, form: 'wo' })); },
     };
   });
-  const alarms = (d?.alarms ?? []).map((a) => ({ severity: a.severity, message: a.message, meta: `${a.raisedAt?.slice(0, 10)} · ${a.clearedAt ? 'cleared ' + a.clearedAt.slice(0, 10) : 'open'} · ${a.source}`, open: !a.clearedAt, dot: a.clearedAt ? '#9A9DA8' : '#C13B2E' }));
+  const alarms = (d?.alarms ?? []).map((a) => ({ severity: a.severity, message: a.message, meta: `${onDay(a.raisedAt, d?.timezone)} · ${a.clearedAt ? 'cleared ' + onDay(a.clearedAt, d?.timezone) : 'open'} · ${a.source}`, open: !a.clearedAt, dot: a.clearedAt ? '#9A9DA8' : '#C13B2E' }));
   const woStyle: Record<string, [string, string]> = { done: ['#E6F4F0', '#0A6E55'], scheduled: ['#EEF1FE', '#2B54D8'], in_progress: ['#FDF6E7', '#7A4E06'], cancelled: ['#F3F1EC', '#5F6270'], open: ['#F3F1EC', '#54576A'] };
   const workOrders = (d?.workOrders ?? []).map((w) => {
     const dev = devList.find((x) => x.id === w.deviceId);
@@ -343,10 +344,10 @@ export function EnergyApp() {
     const st = woStyle[w.state] ?? woStyle.open!;
     return {
       id: w.id, title: w.title, state: w.state.replace('_', ' ').toUpperCase(), bg: st[0], fg: st[1],
-      meta: `${WO_KIND[w.kind] ?? w.kind}${dev ? ' · ' + dev.make + ' ' + dev.model : ''}${w.dueOn ? ' · due ' + w.dueOn : ''}${w.completedAt ? ' · closed ' + w.completedAt.slice(0, 10) : ''}`,
+      meta: `${WO_KIND[w.kind] ?? w.kind}${dev ? ' · ' + dev.make + ' ' + dev.model : ''}${w.dueOn ? ' · due ' + onDay(w.dueOn) : ''}${w.completedAt ? ' · closed ' + onDay(w.completedAt, d?.timezone) : ''}`,
       findings: w.findings ?? '',
       // Customer acknowledgement (energy owner): confirm or dispute completed work. REAP sees the result.
-      ack: w.customerAck ? `Customer ${w.customerAck.status}${w.customerAck.at ? ' ' + w.customerAck.at.slice(0, 10) : ''}${w.customerAck.note ? ': ' + w.customerAck.note : ''}`
+      ack: w.customerAck ? `Customer ${w.customerAck.status}${w.customerAck.at ? ' ' + onDay(w.customerAck.at, d?.timezone) : ''}${w.customerAck.note ? ': ' + w.customerAck.note : ''}`
         : w.state === 'done' ? 'Awaiting customer confirmation' : '',
       canAck: !writeWo && w.state === 'done' && !w.customerAck,
       accept: () => act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'accepted' }), 'Thank you. The work is confirmed.'),
@@ -429,7 +430,7 @@ export function EnergyApp() {
       equipment: tab === 'equipment', alarms: tab === 'overview' || tab === 'maintenance', workOrders: tab === 'overview' || tab === 'maintenance',
       clientReport: tab === 'reports', ingestion: tab === 'data',
     },
-    site: d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + d.commissionedOn : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + d.commissionedOn : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
+    site: d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
     siteTiles, days, ticks, readout, chartLabel,
     showChart: !ui.asTable && days.length > 0, showTable: ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',

@@ -32,7 +32,7 @@ export function navFor(role: Role | string): NavItem[] {
 
 /** [title, description, phase] per screen, as written for the design prototype (demo mode). */
 export const SCREEN_TITLES: Record<string, [string, string, Phase]> = {
-  'fleet-overview': ['Fleet overview', 'Three questions, answered above the fold: what needs charging, what is charging, what it will cost.', 'MVP'],
+  'fleet-overview': ['Fleet overview', 'Which vehicles need attention before they leave, the state of the whole fleet, and what charging costs.', 'MVP'],
   'vehicles': ['Vehicles', '28 vehicles across Grand Anse and True Blue depots. Sort by state of charge, departure time or priority.', 'MVP'],
   'schedule': ['Charging schedule', 'Advisory plan from the latest vehicle readings: which vehicles can reach their required charge before departure with the chargers available. Tropos does not start, stop or limit charging.', 'MVP'],
   'readiness': ['Vehicle readiness', 'What the vehicles say about themselves, next to what the chargers are doing. Every reading carries its source and its age.', 'POST-MVP'],
