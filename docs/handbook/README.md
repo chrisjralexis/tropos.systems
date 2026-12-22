@@ -1,11 +1,13 @@
 # Tropos developer handbook
 
-**This is the authoritative, current reference for engineers.** It replaces reconstructing the system from the phase reports. Where a topic is covered in depth elsewhere, the handbook links to one place and says so.
+**Start here.** This is the current technical reference for engineers. It explains how the system is built and how to change it
+safely. Where a topic is covered in depth elsewhere, the handbook links to that one place.
 
-Status on 3 December 2026 (Phase 6.3, branch `feature/tropos-phase6.3-handover`):
-- **Data:** operational data is all synthetic. Since Phase 6.7, real public reference statistics (World Bank, licence-checked per indicator) can be loaded into demo and QA databases; they are kept apart from synthetic records ([docs/public-data](../public-data/README.md)).
-- **Integrations:** chargers, payments, telematics and inverter feeds are simulated; none is connected to real equipment or money.
-- **Release:** nothing is merged to `main`; the 14 stacked pull requests are described in [docs/66 §6](../66-release-candidate.md).
+| Question | Answer |
+|---|---|
+| What is the state today: version, what is merged, what is waiting? | [docs/00-current-status.md](../00-current-status.md). The handbook does not repeat it, so that the two cannot disagree |
+| Is anything live? | No. Nothing is deployed, no equipment or money is connected, and all operational data is synthetic. Public reference statistics (World Bank) can be loaded in demo and test databases, and are kept apart ([docs/public-data](../public-data/README.md)) |
+| Which document wins? | Code and generated references, then this handbook and docs/00, then everything else. Documents marked *Historical* are evidence, never instructions |
 
 ## Start here
 
@@ -43,6 +45,12 @@ Status on 3 December 2026 (Phase 6.3, branch `feature/tropos-phase6.3-handover`)
 | Tropos Operations (charging network, fleet, organisations, ministry, platform) | [products/operations.md](products/operations.md) |
 | Tropos Energy (solar and storage assets) | [products/energy.md](products/energy.md) |
 | Tropos Transition (energy-transition MRV for governments) | [products/transition.md](products/transition.md) |
+| Tropos Field (service work on site) | [products/field.md](products/field.md) |
+| Tropos Edge (read-only gateway) | [products/edge.md](products/edge.md) |
+| Tropos Intelligence (off; synthetic only) | [products/intelligence.md](products/intelligence.md) |
+| Corporate website (not published) | [products/website.md](products/website.md) |
+
+Every guide answers the same questions: purpose, workflows, code, API, data, rules, permissions, tests, configuration, integration status, limitations, and how to extend it safely.
 
 ### Generated reference (never edited by hand; `npm run check` fails when out of date)
 
@@ -61,14 +69,17 @@ Other documents may summarise these topics, but they must link here rather than 
 
 | Topic | Authoritative document |
 |---|---|
-| Current architecture | [02-architecture.md](02-architecture.md) and [03-diagrams.md](03-diagrams.md) |
-| Feature readiness (with evidence) | [docs/63-feature-readiness.md](../63-feature-readiness.md) |
-| Remaining risks | [docs/64-risk-register.md](../64-risk-register.md) |
-| Release candidate and consolidation of the pull requests | [docs/66-release-candidate.md](../66-release-candidate.md) |
-| Deployment instructions | [docs/67-deployment-runbook.md](../67-deployment-runbook.md), summarised in [09-deployment.md](09-deployment.md) |
+| Current state, versions, readiness | [docs/00-current-status.md](../00-current-status.md) |
+| Outstanding engineering work | [docs/qa/remaining-developer-work.md](../qa/remaining-developer-work.md) (register) |
+| Decisions and actions that only the owner can take | [docs/qa/owner-action-register.md](../qa/owner-action-register.md) |
+| Architecture | [02-architecture.md](02-architecture.md), [03-diagrams.md](03-diagrams.md); reasons in [docs/adr](../adr/) |
+| Release procedure; versions | [docs/96](../96-release-governance-and-procedure.md); [docs/97](../97-versioning-and-release-policy.md); components in `release/compatibility.json` |
+| Checks a change must pass | `release/required-checks.json` and `.github/workflows/ci.yml` |
+| Deployment and operations | [docs/67](../67-deployment-runbook.md), [docs/58](../58-operations-runbook.md), summarised in [09-deployment.md](09-deployment.md) |
+| Integrations: evidence level; steps to switch one on | `packages/shared/src/integration-register.ts` ([docs/82](../82-api-guide-and-integration-register.md)); [docs/95](../95-integration-activation-register.md) |
+| Risks | [docs/64-risk-register.md](../64-risk-register.md), updated by the [C.8 register](../qa/c8-readiness-and-risk-registers.md) |
 | Commercial launch prerequisites | [13-launch-prerequisites.md](13-launch-prerequisites.md) |
-| Design language (colours, type, patterns) | [14-design-language.md](14-design-language.md); tokens in `packages/shared/src/design-tokens.ts` |
-| Decisions required from REAP | [13-launch-prerequisites.md §2](13-launch-prerequisites.md#2--decisions-required-from-reap) |
+| Design language | [14-design-language.md](14-design-language.md); values in `packages/design-tokens/src/index.ts` |
 | Roles, permissions, capabilities, settings | [docs/57-reference.md](../57-reference.md) (generated) |
 | Schema | [reference/schema.md](reference/schema.md) (generated) |
 | API contract | [docs/api/openapi.yaml](../api/openapi.yaml), rendered in [reference/api.md](reference/api.md) |

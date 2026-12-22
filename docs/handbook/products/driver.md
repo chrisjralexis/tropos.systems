@@ -6,6 +6,15 @@
 - Read receipts and report a problem.
 - Manage vehicles, privacy and devices.
 
+## Workflows
+
+1. **Find and charge:** map or list → station → scan or type the code → choose how to pay → start → stop → receipt.
+2. **Pay:** wallet (top up first), card (simulated), or the fleet's account for an assigned vehicle.
+3. **Something went wrong:** report from the receipt or from Help → a case at the site's operator → replies arrive as notifications.
+4. **Own data:** vehicles, home-charging log, privacy settings, export and deletion, devices signed in.
+
+## Entry points and modules
+
 **Stack:** Expo SDK 57 / React Native 0.86, for iOS, Android and the web. **Read the versioned Expo documentation before changing Expo or native code.**
 
 **Modes:**
@@ -16,6 +25,9 @@
 - `state/AppState.tsx` is one context with navigation as a stack (`state/navigation.ts`).
 - Mapping from API shapes is in `state/liveMapping.ts` (pure, tested).
 - The charging phase comes from the server's session state (`state/chargingFlow.ts` `phaseOf`).
+
+**In Core:** `modules/sites.ts`, `charging.ts`, `driver.ts`, `vehicles.ts`, `support.ts`, `home-charging.ts`, `privacy.ts`, `payments.ts`.
+**Tables:** [Charging and vehicles](../reference/schema.md#charging-and-vehicles), [Payments, wallet and money](../reference/schema.md#payments-wallet-and-money).
 
 ## Screen → code → API
 
@@ -56,6 +68,22 @@ The full file → endpoint list is generated in [reference/client-api-map.md](..
 - **Offline:** last-known data is labelled with its age; a connector whose charger stopped reporting is never "available" ([docs/55](../../55-driver-maps-offline.md)).
 - **Secrets:** none in `EXPO_PUBLIC_*`; tokens in the secure store.
 
+## Permissions and boundaries
+
+A driver sees only their own sessions, wallet, vehicles and cases. The operator of a site sees the sessions at that site, without
+the driver's profile. On an assigned fleet vehicle the fleet sees the session. Vehicle data needs an active consent for each kind of data.
+
+## Configuration
+
+Build-time and **public**, never secret: `EXPO_PUBLIC_TROPOS_API_URL` (empty = demo build), `EXPO_PUBLIC_TROPOS_DEV_EMAIL`,
+`EXPO_PUBLIC_MAP_TILE_URL`, `EXPO_PUBLIC_MAP_TILE_ATTRIBUTION`, `EXPO_PUBLIC_ROUTING_URL`, `EXPO_PUBLIC_ROUTING_LABEL`. Native settings:
+`apps/driver/app.json` and `eas.json`; `npm run verify:native` checks permissions and identifiers.
+
+## Integration status
+
+Chargers, card payments and vehicle data are simulated. Map tiles, routing and push notifications are not configured. The store
+builds have not been made: accounts and approval are missing (OA-35).
+
 ## Limitations
 
 - Map tiles and routing need licensed providers (none configured).
@@ -66,5 +94,16 @@ The full file → endpoint list is generated in [reference/client-api-map.md](..
 ## Tests
 
 - **Unit** (Vitest): `npm test -w tropos-driver`.
-- **Browser:** `tests/e2e/driver*.spec.ts` against the demo and live web exports.
+- **Browser:** `tests/e2e/driver*.spec.ts`, `c103c-driver.spec.ts`, against the demo and live web exports (build them with `npm run e2e:prepare`).
+- **API:** `charging`, `c3-driver-charging`, `driver-services`, `driver-vehicles`, `c93-driver-summary`, `c94-home-charging`, `c22-wallet-visibility` in `services/core-api/test`.
+- **Native build:** `.github/workflows/native-build.yml` builds unsigned Android and iOS applications when the Driver changes.
 - **Native checklist:** [docs/70](../../70-driver-native-testing.md).
+
+## Extending it safely
+
+| To add | Do |
+|---|---|
+| **A screen** | A `Screen` id in `state/navigation.ts`, a file in `screens/`, primitives from `components/ui.tsx`; a demo **and** a live path. The live path starts empty, never with a sample |
+| **Data from Core** | A pure mapping in `state/liveMapping.ts` with a test, loading in `useLiveDriver.ts` |
+| **A charging state** | `phaseOf` in `chargingFlow.ts`; unknown must stay "unknown", never "complete" |
+| **A native module or permission** | Read the versioned Expo documentation, use `npx expo install`, then `npm run verify:native`. Every permission needs a sentence that the user reads |

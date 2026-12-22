@@ -2,7 +2,7 @@
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `npm run demo` says ports are in use | Another process, or an earlier demo, holds 3000, 4000, 5174, 5176 or 8081 | `lsof -i :<port>`; stop that process yourself (the demo never kills processes it did not start) |
+| `npm run demo` says ports are in use | Another process, or an earlier demo, holds 3000, 4000, 5174, 5176, 5177, 8081, or a port of the Edge laboratory (4010, 4011, 15020) | The demo prints the command that names the program: `lsof -i :<port>` on macOS and Linux, `Get-NetTCPConnection -LocalPort <port>` in PowerShell. Stop it yourself; the demo never stops a program it did not start |
 | The Driver web shows old screens | The web export is older than the source | `npm run demo -- --rebuild` |
 | Operations shows "Tropos Core is unavailable" | The API is not running or not reachable at `TROPOS_API_URL` (production server) or `TROPOS_API_PROXY` (dev server) | Start `npm run dev:api` and check http://localhost:4000/readyz. The design samples are only at `?mode=demo` |
 | Operations shows "Connecting to Tropos Core…" indefinitely | Sign-in or the first load is slow or blocked | Check the API log for the correlation id. In demo, the dev sign-in needs `AUTH_MODE=dev` |
@@ -18,5 +18,9 @@
 | `privileged-paths` test fails | A new `db.sys(` call is not in the inventory | Prefer `db.tx(ctx)`. If the bypass is necessary, add the file, count and justification to `docs/security/privileged-paths.json` |
 | A Transition indicator is "unavailable" | A system or technology is missing or undeclared, or a month is missing | This is intended. The reason is shown; check the submission's coverage declarations ([docs/71](../71-transition-submission-workshop.md)) |
 | Energy KPI shows "—" or "incomplete" | Intervals are missing or below the coverage threshold | Intended: gaps are never filled. Import the missing data, or check the connector's freshness |
-| Playwright cannot find the browser | A second Playwright version was installed | Use the pre-installed Chromium; do not run `playwright install` in the managed environment |
+| Playwright cannot find the browser | The browser for this Playwright version is not installed, for example after an update of `@playwright/test` | `npx playwright install chromium` (add `firefox webkit` for the cross-browser project). In a managed cloud environment with a pre-installed browser, use that one |
+| A browser test shows the previous version of a screen | The tests run the built applications | `npm run build -w <workspace>`, or `npm run e2e:prepare`. The Operations workspace is `tropos-operations`, the Driver `tropos-driver`; the others are `@tropos/…` |
+| `check:versions` fails after a change to the API document | The hash in the compatibility manifest is older | Put the SHA-256 of `docs/api/openapi.yaml` in `release/compatibility.json` (`openapiSha256`) |
+| Field says that work could not be sent | The visit moved on, or access ended | Not an error to repeat: Energy → Field work → exceptions; a supervisor decides |
+| The Edge laboratory shows a silent gateway | The connection is cut on purpose, or the agent stopped | `npm run demo:edge -- status`, then `online` |
 | PGlite data looks wrong after switching branches | `PGLITE_DIR` holds a database from another schema version | Delete the `PGLITE_DIR` directory, or leave it empty for an in-memory database |

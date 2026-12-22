@@ -1,5 +1,5 @@
 # ADR-0010 · Tropos Edge: read-only industrial connectivity into Tropos Core
-Status: proposed (C.9V). First implementation C.9E.1 on `feature/edge-agent` (migration 0080, `/v1/edge`,
+Status: implemented as laboratory alpha on `main` (proposed in C.9V; C.9E.1, migration 0080, `/v1/edge`,
 `packages/edge-protocol`, `services/edge-agent`, Edge & connectivity in Energy); report and deviations in
 [docs/qa/c9e1-edge-foundation-report.md](../qa/c9e1-edge-foundation-report.md). Diagnostic sessions in Field visits and the
 controlled diagnostic summary: C.9EF (migration 0081), [docs/qa/c9ef-field-edge-integration-report.md](../qa/c9ef-field-edge-integration-report.md). Contracts: [docs/98](../98-field-edge-contracts-and-plan.md).

@@ -57,6 +57,18 @@
 | [`public.tsx`](../../../apps/transition/src/public.tsx) | `/v1/public-data/compare`<br>`/v1/public-data/profile`<br>`/v1/public-data/quality`<br>`/v1/public-data/sources` |
 | [`regional.tsx`](../../../apps/transition/src/regional.tsx) | `/v1/transition/regional` |
 
+## Tropos Field
+
+| File | API paths |
+|---|---|
+| [`FieldApp.tsx`](../../../apps/field/src/FieldApp.tsx) | `/v1/assets/resolve`<br>`/v1/field/visits`<br>`/v1/field/visits/{…}`<br>`/v1/field/visits/{…}/diagnostic-gateways`<br>`/v1/field/visits/{…}/diagnostic-sessions`<br>`/v1/field/visits/{…}/diagnostics`<br>`/v1/field/visits/{…}/transition`<br>`/v1/field/work-packages/{…}`<br>`/v1/me (via client.me)` |
+
+## Tropos Edge agent
+
+| File | API paths |
+|---|---|
+| [`agent.ts`](../../../services/edge-agent/src/agent.ts) | `/v1/edge/config`<br>`/v1/edge/enrol`<br>`/v1/edge/health`<br>`/v1/edge/telemetry` |
+
 ## Shared API client
 
 | File | API paths |

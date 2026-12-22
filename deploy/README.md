@@ -2,15 +2,15 @@
 
 These files describe a **staging** environment. Nothing here is provisioned, built in CI or
 deployed. Provisioning paid infrastructure, publishing services and choosing a host all need
-REAP's approval (see `docs/17-release-gates.md`, gate D).
+REAP's approval (see the [owner action register](../docs/qa/owner-action-register.md)).
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | One image for the Core API and the Operations server (non-root user, Node 22). Energy builds to static files in `apps/energy/dist`. |
+| `Dockerfile` | One minimal image (non-root, Node 22, no shell) for the Core API, the worker, the migration, the web servers of Operations, Energy, Transition and Field, and the Edge ingress. |
 | `compose.staging.yml` | Reference topology (C.8.4): no host ports, managed PostgreSQL via `DATABASE_URL`, private API/worker/ClamAV, web servers on the proxy network; Transition behind the opt-in `transition` profile; integrations, reporting and AI pinned off. |
 | `compose.dokploy.yml` | Dokploy/Traefik routing for the web hosts only ([docs/80](../docs/80-dokploy-staging-package.md)). |
 | `compose.staging.local.yml` | Local rehearsal and CI smoke only: PostgreSQL stand-in and loopback ports. |
-| `managed-db-setup.sql` | Owner role (NOSUPERUSER, NOBYPASSRLS) and database on managed PostgreSQL. |
+| `managed-db-setup.sql` | Database, owner login (migrations only) and runtime login (owns nothing) on managed PostgreSQL. |
 | `../scripts/check-deploy.mjs` | Offline validator for the topology and an operator env file. |
 
 The API refuses unsafe settings at start-up:
@@ -47,7 +47,7 @@ The web app needs `TROPOS_API_URL` (set in the compose file) and `HSTS` behind T
 - `scripts/staging-smoke.mjs` checks these guards end to end (CI runs it on PostgreSQL).
 
 Full procedure: `docs/20-environments.md`. The compose file runs a one-shot `migrate` service before
-the API. The image has not been built in the development session (no Docker daemon there).
+the API. CI builds the image and rehearses this topology on every change.
 
 Secrets (`POSTGRES_PASSWORD`, `SESSION_SECRET`, `PAYMENT_WEBHOOK_SECRET`, S3 keys, vendor keys) belong in the host's secret store,
 never in a committed file. `scripts/check-secrets.mjs` blocks common secret patterns in CI.

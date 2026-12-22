@@ -1,3 +1,5 @@
+> **Historical (prototype, November 2026).** Describes the first Operations prototype, not the application in this folder. Current: [product guide](../../../docs/handbook/products/operations.md).
+
 # Prioritized development backlog
 
 Effort is deliberately not estimated without developer discovery. P0 gates the functional sandbox; P1 begins after gate B; P2 later.

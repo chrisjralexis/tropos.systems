@@ -1,6 +1,6 @@
 # 6 · Security model
 
-**Scope:** the controls that exist in code, and where. The threat model, DPIA and incident response are in [docs/17](../17-release-gates.md), [docs/19](../19-privacy.md) and [docs/58](../58-operations-runbook.md); the structured review is in [docs/25](../25-security-review.md). Open risks are in [docs/64](../64-risk-register.md).
+**Scope:** the controls that exist in code, and where. Incident response is in [docs/58](../58-operations-runbook.md), privacy in [docs/19](../19-privacy.md), the latest structured review in the [C.8 security report](../qa/c8-security-disclosure-assurance.md) with its [C.9 update](../qa/c9-security-ai-assurance.md). The first threat model ([docs/17](../17-release-gates.md)) and review ([docs/25](../25-security-review.md)) are historical. Open risks are in [docs/64](../64-risk-register.md). No independent penetration test has been done (OA-21).
 
 ## 6.1 · Identity
 
@@ -14,6 +14,8 @@
 | C.7.2: web OIDC completed **server-side**: `GET /bff/oidc/login` builds the authorization redirect for this app's own root only; `POST /bff/oidc/callback` exchanges the code (PKCE verifier from the page), optionally accepts an invitation with the IdP token, then starts the session. IdP tokens never reach page JavaScript; the page CSP keeps `connect-src 'self'` | `tools/bff.mjs`, `beginBffSignIn` / `completeBffSignIn` | Open redirects refused; only an in-app `#/…` route is restored after sign-in (`safeReturnHash`) |
 | Invitations (organisation and Transition): single use, SHA-256 at rest, bound to the IdP's verified e-mail, expire **at** `expires_at`, renewable (superseded history kept); links leave the address bar at once and are e-mailed through the outbox (AES-256-GCM at rest, erased after delivery) | `modules/identity.ts`, `modules/transition-admin.ts`, `services/messages.ts` | `c7-transition-oidc.test.ts`, `c7-messages.test.ts`, `tests/e2e-oidc` |
 | Driver: tokens in the platform secure store | `apps/driver/src/data/auth.ts` (expo-secure-store) | `EXPO_PUBLIC_*` values are public: never secrets |
+
+| Edge gateways: an Ed25519 key made on the gateway; single-use enrolment code; approval by fingerprint; every request signed, with a single-use number | `modules/edge.ts`, `packages/edge-protocol` | A gateway is never a user; a revoked key stops at once |
 
 ## 6.2 · Authorisation and isolation
 
@@ -29,9 +31,13 @@
    - Personal data has narrower policies; for example, personal vehicles are visible only to their owner.
 
 **Privileged paths.**
-- `db.sys()` runs as the owner and bypasses RLS.
+- `db.sys()` runs outside the caller's row-level security: as `tropos_system` in staging and production, as the owner in development ([07 §7.1](07-database.md#71--engine-and-access)).
 - Every call is listed and justified in `docs/security/privileged-paths.json`; `test/privileged-paths.test.ts` fails on an unreviewed one.
 - Typical legitimate uses: audit writes, cross-organisation aggregates with suppression, and payment mutations after the permission check.
+
+**Service providers (Field).**
+- A provider's employee reaches a customer's installation only with a role, a delegation in force and the assignment. Core computes the delegated installations for each request (`app.delegated_sites`).
+- Delegation never creates a membership. When it ends, the records stay with the customer and disappear from the provider.
 
 **Platform staff.**
 - `platform_admin` has platform-scope permissions only (organisations, users, audit, aggregates).
@@ -40,7 +46,7 @@
 
 **Tropos Transition.**
 - It has separate jurisdiction memberships with distinct contributor, reviewer and publisher roles.
-- The database enforces the workflow, immutability, separation of duties and synthetic-only demo jurisdictions (triggers in migrations 0027–0033), so a direct SQL write as the application role is refused too.
+- The database enforces the workflow, immutability, separation of duties and synthetic-only demo jurisdictions (triggers from migration 0027), so a direct SQL write as the application role is refused too.
 
 ## 6.3 · Data protection
 
@@ -57,6 +63,8 @@
 | Secrets never in the repository; `npm run check:secrets` and CI scan | `scripts/check-secrets.mjs` |
 | No real-looking contact details: every e-mail address in a tracked file (design references included) must use a reserved domain (`@example.invalid`, `*.invalid`, `example.com`); the same scan fails otherwise. The repository is public | `scripts/check-secrets.mjs` |
 
+| AI: off; external providers refuse customer data; questions and answers are not stored | `services/intelligence.ts`, [docs/84](../84-ai-governance.md) |
+
 ## 6.4 · Abuse and availability
 
 - **Rate limits:** per IP for credential endpoints, per account for everything signed in. `RATE_LIMIT_STORE=postgres` shares them across instances.
@@ -70,6 +78,8 @@ Production refuses to start with any of:
 - dev sign-in, weak or default secrets, or a missing `DEPLOYMENT_PROFILE`;
 - `REPORTS_INCLUDE_SYNTHETIC=on`;
 - an integration that is not "Approved for production";
+- a database login that owns the schema;
+- the AI test model, or an external AI provider without a recorded approval;
 - an upload scanner set to `none`.
 
 ## 6.6 · Invariants to keep (checklist for reviewers)

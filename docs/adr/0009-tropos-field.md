@@ -1,5 +1,5 @@
 # ADR-0009 · Tropos Field: workforce and field engineering on Tropos Core
-Status: proposed (C.9V). First implementation C.9F.1 on `feature/field-foundation` (migration 0071, `/v1/field`,
+Status: implemented as alpha on `main` (proposed in C.9V; C.9F.1, migration 0071, `/v1/field`,
 `apps/field`, Field work in Energy); report and deviations in [docs/qa/c9f1-field-foundation-report.md](../qa/c9f1-field-foundation-report.md).
 Contracts: [docs/98](../98-field-edge-contracts-and-plan.md).
 

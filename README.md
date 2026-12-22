@@ -1,6 +1,6 @@
 # Tropos — Caribbean energy & mobility platform (REAP Ltd.)
 
-Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.2**, a release candidate for private staging that adds Tropos Field and Tropos Edge as alpha. It is released only when its annotated tag exists; `v1.0.0-rc.1` is the earlier tag. Nothing is deployed. The products share one backend, identity model and data standard:
+Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.2**, tagged as a release candidate for private staging, plus later changes ([CHANGELOG](CHANGELOG.md)). Nothing is deployed. The products share one backend, identity model and data standard:
 
 | Product | What it is |
 |---|---|
@@ -27,14 +27,15 @@ Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.2**, a rele
 | `apps/operations` | Tropos Operations — operators, fleets, organisations, ministry, site owners, platform admins | `npm run dev:operations` (5175 dev; 3000 production server) |
 | `apps/energy` | Tropos Energy — solar and storage asset management | `npm run dev:energy` (5174) |
 | `apps/transition` | Tropos Transition — energy-transition MRV for governments | `npm run dev:transition` (5176) |
-| `apps/field` | Tropos Field Mobile — installable web app for technicians and supervisors | `npm run build -w @tropos/field && npm run start -w @tropos/field` (5177) |
+| `apps/field` | Tropos Field Mobile — installable web app for technicians and supervisors | `npm run dev:field` (5177) |
 | `services/edge-agent` | Tropos Edge agent and synthetic Modbus simulator (read-only) | `npx tsx services/edge-agent/src/cli.ts simulate` |
 | `packages/edge-protocol` | Edge telemetry protocol 1, request signing, descriptive diagnostics | — |
 | `packages/shared` | Domain model and rules: units, money, RBAC, capabilities, energy KPIs, Transition indicators, fixtures | — |
 | `packages/api-client` | Typed client and sign-in helpers used by every app | — |
-| `packages/design-tokens` | Brand tokens shared by mobile and web | — |
+| `packages/design-tokens` | Colours, sizes and spaces shared by mobile and web | — |
+| `packages/ui-web` | Components of the design system for the web applications | `/design-system.html` in Operations |
 | `apps/website` | Corporate website: static, built not for publication by default | `npm run build -w @tropos/website` |
-| `database/migrations` | PostgreSQL schema with row-level security (74 migrations, head `0083_edge_gateway_signals.sql`) | `npm run db:migrate` |
+| `database/migrations` | PostgreSQL schema with row-level security ([data dictionary](docs/handbook/reference/schema.md)) | `npm run db:migrate` |
 | `docs/` | [Handbook](docs/handbook/README.md), ADRs, OpenAPI, runbooks, historical phase reports | [docs/README.md](docs/README.md) |
 
 ## Quick start
@@ -44,7 +45,7 @@ nvm use 22            # Node 22+
 npm ci
 npm run demo          # everything incl. Field Mobile and the Edge laboratory; open http://localhost:3000/start.html; Ctrl+C stops it
 npm run demo:edge -- offline|online   # rehearse an Edge connectivity outage while the demo runs
-npm run dev           # Core API :4000 · Energy :5174 · Transition :5176 · Operations :3000 (no Driver)
+npm run dev           # Core API :4000 · Energy :5174 · Transition :5176 · Operations :3000 (no Driver, Field or Edge)
 ```
 
 - **Windows, or something does not start:** [handbook §4.2](docs/handbook/04-local-setup.md#windows-powershell). Never run `npx expo start` in the repository root; the Driver is `npm run dev:driver`.
@@ -68,7 +69,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above (eight required jobs: `rel
 
 ## Ground rules
 
-1. `main` is protected: changes go through pull requests with the required checks. Release tags are immutable (`v1.0.0-rc.1` is at `2392b27`); a correction is a new version. Local CI-equivalent procedure when GitHub Actions is unavailable: [docs/qa/c9i-local-qa-procedure.md](docs/qa/c9i-local-qa-procedure.md). Current state: [docs/00-current-status.md](docs/00-current-status.md).
+1. `main` is protected: changes go through pull requests with the required checks. Release tags are immutable; a correction is a new version. Local CI-equivalent procedure when GitHub Actions is unavailable: [docs/qa/c9i-local-qa-procedure.md](docs/qa/c9i-local-qa-procedure.md). Current state: [docs/00-current-status.md](docs/00-current-status.md).
 2. Never commit secrets, `.env`, real customer, driver or energy data, or the confidential business case.
 3. Never display a reading without its source and freshness; unknown is "—".
 4. No real charger, inverter, battery, vehicle or payment connection without a written, authorised integration-test plan ([docs/06](docs/06-integrations.md)).

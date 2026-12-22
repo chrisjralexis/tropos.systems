@@ -35,6 +35,15 @@ test('a missing heading, an unknown script and broken Mermaid all fail', () => {
   for (const want of [/a\.md#no-such-heading \(no such heading\)/, /#missing \(no such heading\)/, /npm run nope/, /unbalanced \[\]/, /1 subgraph\(s\) but 0 end/, /unknown diagram type "notADiagram"/]) assert.match(r.stderr, want);
 });
 
+test('a document that its index page does not name fails; other folders are free', () => {
+  const files = { 'docs/README.md': '[a](a.md)\n', 'docs/a.md': '# A\n', 'docs/qa/README.md': '[r](r.md#top)\n', 'docs/qa/r.md': '# Top\n', 'docs/adr/x.md': '# X\n' };
+  assert.equal(run(tree(files)).status, 0);
+  const r = run(tree({ ...files, 'docs/new.md': '# New\n', 'docs/qa/report.md': '# R\n' }));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /docs\/README\.md does not list new\.md/);
+  assert.match(r.stderr, /docs\/qa\/README\.md does not list report\.md/);
+});
+
 test('Replit platform skills are excluded, while repository documentation is still checked', () => {
   const ignored = {
     '.local/skills/example/README.md': '[Platform-only reference](not-installed.md)\nRun `npm run platform-example`.',

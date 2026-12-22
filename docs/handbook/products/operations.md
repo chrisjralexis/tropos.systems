@@ -8,7 +8,16 @@
 - site owners;
 - REAP platform staff.
 
-**Structure:**
+## Workflows
+
+1. **Run the network:** watch chargers and sessions, reset a charger, answer support cases, decide refunds.
+2. **Money:** publish tariffs, read revenue, resolve payments with an unknown outcome (two people).
+3. **Fleet:** prepare vehicles for tomorrow, compare and accept a charging plan (advice only), costs, who may see what.
+4. **Organisation:** people, departments, access.
+5. **Institutions:** suppressed totals for ministries and utilities.
+6. **Platform (REAP):** organisations, two-person approvals, incidents, jobs, storage, subscriptions, AI budgets, health.
+
+## Entry points and modules
 
 | File | Role |
 |---|---|
@@ -17,6 +26,10 @@
 | `src/live.ts` | Loads Tropos Core data per role (`loadLive`) and maps it onto the template's values (`applyLive`) |
 | `src/model/*.ts` | Pure, tested view models: `sessions`, `chargers`, `finance`, `cases` (disputes and support), `periods` (local reporting periods), `datasets` (data states), `format`, `screens` (navigation), `live-state` |
 | `src/PlatformConsole.tsx` | Platform screens and the payment reconciliation screens |
+| `src/Workflows.tsx` | Case assignment, failed jobs, charger maintenance, messages |
+| `src/FleetPlanDetail.tsx`, `StorageReconciliation.tsx`, `AiControls.tsx`, `AdminForms.tsx`, `Invitation.tsx` | One screen or form each |
+| `src/showcase.tsx` | The design system with every state: `/design-system.html` |
+| `public/start.html` | The Experience Centre |
 | `server.mjs` | Production server: strict CSP, `/bff` cookie session, `/api` proxy |
 
 **Modes:**
@@ -70,18 +83,49 @@ The navigation per role is in `src/model/screens.ts` (`navFor`). The full file �
 | Fleet driver | My vehicle, Privacy notice | `views/Driver.tsx`, `Notice.tsx` | `/v1/vehicles`, `/v1/me/privacy` |
 | Energy orchestration | Energy flow | `views/Energy.tsx` | `/v1/energy/sites/{id}`, `/recommendations` (design: FUTURE) |
 
-## Roles
+**In Core:** `modules/charging.ts`, `network.ts`, `support.ts`, `payments.ts`, `recon-cases.ts`, `accounting.ts`, `csms.ts`, `fleet*.ts`,
+`planning.ts`, `reports.ts`, `admin.ts`, `platform.ts`, `saas.ts`, `regional.ts`. **Tables:** [Charging and vehicles](../reference/schema.md#charging-and-vehicles),
+[Payments](../reference/schema.md#payments-wallet-and-money), [Identity](../reference/schema.md#identity-organisations-and-access), [Platform](../reference/schema.md#platform-audit-and-operations).
+
+## Roles and boundaries
 
 `charge_operator`, `fleet_manager`, `org_admin`, `gov_analyst` and `utility_analyst`, `site_owner`, `platform_admin`, and `fleet_driver`. Permissions are in [docs/57 §1](../../57-reference.md).
+
+- An operator sees sessions at its own sites, without the driver's profile.
+- Ministry and utility analysts see totals only; small groups are suppressed.
+- A platform administrator does **not** see customer data. That needs a support grant with an end, approved by a second person.
+- The role bar at the top exists only with the development sign-in. In staging and production a person has the roles they were given.
+
+## Configuration
+
+`TROPOS_API_URL`, `PORT` (3000), `COOKIE_SECURE`, `HSTS`, `BFF_UPSTREAM_TIMEOUT_MS`, `OIDC_CLIENT_SECRET` (only if the identity provider needs one) for the
+web server. Which screens exist follows Core's capabilities ([docs/57](../../57-reference.md)).
+
+## Integration status
+
+Chargers, the charging back-end (CitrineOS) and payments are simulated ([08](../08-integrations.md)). A support reply reaches the driver in the app; nothing goes to WhatsApp, e-mail or telephone.
 
 ## Limitations
 
 - Demo-mode samples are not reconciled between screens ([11-technical-debt.md](../11-technical-debt.md)).
 - Times are displayed, and reporting periods (today, month, quarter, year) are calculated, in Grenada's zone (P-2).
-- Payments, chargers and the CSMS are simulated.
 - Energy orchestration is a design (FUTURE).
+- A support case has no currency of its own (B57).
+- The organisation (portfolio) dashboard is not yet on the design system (B33); most views still have inline styles (B27).
 
 ## Tests
 
-- **Unit:** `apps/operations/tests/*.test.ts` and `*.test.mjs` (view models, finance, live state, BFF, server).
-- **Browser:** `tests/e2e/operations.spec.ts`, including Experience Centre links, accessibility, reconciliation, and the unavailable-Core behaviour.
+- **Unit:** `apps/operations/tests/*.test.ts` and `*.test.mjs` (view models, finance, live state, BFF, server). `no-samples-live.test.ts` renders every live screen and looks for values of the design.
+- **Browser:** `tests/e2e/operations.spec.ts`, `operations-phase-c2.spec.ts`, `c6-operations.spec.ts`, `c101-live-figures.spec.ts`, `c103c-operations.spec.ts`, `failure-matrix.spec.ts`, `experience-centre.spec.ts`.
+- **API:** `charging`, `payments`, `recon-cases`, `financial-integrity`, `accounting`, `csms*`, `c94-fleet-plans`, `c3-fleet-lifecycle`, `platform*`, `reports-privacy` in `services/core-api/test`.
+- **Accounts:** `operator@`, `finance.controller@`, `fleet.manager@`, `org.admin@`, `ministry@`, `host@`, `admin@`, `admin2@` (`example.invalid`).
+
+## Extending it safely
+
+| To add | Do |
+|---|---|
+| **A figure on a live screen** | The API value → a mapping in `src/model/` with a test → `applyLive` in `live.ts`. Add it to `model/samples.ts`; the test fails until you do. Failed or missing is `null`, shown as "—" with the reason |
+| **A total over a period** | Add it up in Core over the whole period. Never from a list that ends at a page |
+| **A screen** | `model/screens.ts` (`navFor`), a view in `src/views/` with components from `@tropos/ui-web` |
+| **A command to a charger** | A decision first. Then: permission, idempotency, "outcome unknown", and never without an authorised plan |
+| **A platform action** | Two people where it matters (`approval_requests`), a reason, an audit entry |

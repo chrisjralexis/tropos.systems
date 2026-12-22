@@ -5,42 +5,64 @@
 - client owners;
 - O&M technicians.
 
-It covers portfolio and site performance, data import, equipment, alarms, maintenance, inspections, documents and client reports.
+It covers portfolio and site performance, data import, equipment, commissioning, alarms, maintenance, inspections, documents
+and controlled client reports. It is also the office side of [Field](field.md) and [Edge](edge.md).
 
-**Structure:**
+## Workflows
 
-| File | Role |
+1. **Bring a facility in:** register it, import or connect its data, complete the onboarding list, commission it (one person records, another accepts).
+2. **See what needs attention:** the portfolio and Maintenance use one list (`src/attention.ts`). "No action needed" appears only when nothing waits for the reader.
+3. **Maintain:** alarm → work order → assign → do → customer accepts or disputes.
+4. **Report:** prepare → submit → approve (another person) → issue → the customer accepts or disputes that exact document. A correction is a new revision; an issued document never changes.
+5. **Ask:** the Copilot explains a site's figures ([Intelligence](intelligence.md); off outside the demo).
+
+## Entry points and modules
+
+| File (`apps/energy/`) | Role |
 |---|---|
-| `src/EnergyApp.tsx` | Routing (`#/` portfolio; `#/site/<id>/<tab>`), data loading, site tabs |
-| `src/Template.tsx` | Design port |
-| `src/EnergyExtras.tsx` | Cards: data import, documents, maintenance, alarms, history, report scheduling, report acknowledgement |
-| `src/Inspections.tsx` | Inspections and warranty |
-| `src/Onboarding.tsx` | Onboarding checklist |
+| `src/EnergyApp.tsx` | Routing, data loading, the frame of every page |
+| `src/Template.tsx` | Layout from the original design |
+| `src/PortfolioWorkspace.tsx`, `AttentionCard.tsx`, `attention.ts` | Portfolio and the list of what needs attention |
+| `src/SiteStatus.tsx`, `series.ts` | A facility at a glance; daily series with gaps |
+| `src/Commissioning.tsx`, `Onboarding.tsx`, `SetupSummary.tsx` | Setup and commissioning |
+| `src/Maintenance.tsx`, `EnergyExtras.tsx`, `Inspections.tsx` | Maintenance; data import, documents, alarms, schedules; inspections and warranty |
+| `src/Reports.tsx` | Controlled reports |
+| `src/FieldWork.tsx`, `FieldDispatch.tsx`, `FieldReview.tsx`, `EdgeConnectivity.tsx` | Field work and Edge |
+| `src/Copilot.tsx`, `SolarResource.tsx`, `Reporting.tsx` | Copilot, solar resource, consent for cross-product reporting |
+| `src/load.ts`, `dates.ts` | Loading states; dates at the facility |
 | `server.mjs` | Production server (CSP, `/bff`, `/api` proxy) |
 
 ## Screen → code → API
 
-The full list is in [reference/client-api-map.md](../reference/client-api-map.md#tropos-energy).
+Addresses: `#/` portfolio, `#/maintenance`, `#/field`, `#/edge`, `#/site/<id>/<tab>`. The tabs are `SITE_TABS` in `EnergyApp.tsx`.
+Every file with its endpoints: [client → API map](../reference/client-api-map.md#tropos-energy).
 
 | Screen | Code | Main API |
 |---|---|---|
-| Portfolio (`#/`) | `EnergyApp.tsx`, `Template.tsx` | `GET /v1/energy/sites` (KPIs per site; synthetic facilities excluded outside demo) |
-| Site · Overview | `EnergyApp.tsx`; `Onboarding.tsx` (`OnboardingCard`); site form in `EnergyExtras.tsx` (`SiteForm`) | `/v1/energy/sites/{id}`, `/recommendations`, `/onboarding`, `/update` |
-| Site · Performance | `EnergyApp.tsx` (tiles, chart; `PeriodChips`) | `/v1/energy/sites/{id}?bucket=day\|month\|year&from&to` (site time zone; gaps stay gaps) |
-| Site · Equipment | `EnergyApp.tsx`; `HistoryCard` | `/v1/energy/sites/{id}/devices`, `/v1/energy/devices`, `/v1/energy/devices/{id}/history` |
-| Site · Data & integrations | `EnergyDataCard` | `POST /v1/energy/sites/{id}/import?interval&mode&dryRun` (check, then import with the validation token), `/intervals.csv`, `/v1/integrations/adapters`, `/v1/integrations/raw` |
-| Site · Maintenance | `MaintenanceCard`, `AlarmActions` | `/v1/work-orders`, `/assign`, `/assignees`, `/state`, `/v1/maintenance/plans`, `/v1/alarms/{id}/acknowledge` |
-| Site · Inspections | `Inspections.tsx` (`InspectionsCard`) | `/v1/inspections`, `/findings`, `/submit`, `/close`, `/v1/findings/{id}/*` |
-| Site · Documents | `DocumentsCard`, `WarrantyCard` | `/v1/documents`, `/v1/documents/upload` (scanned), `/v1/warranty-claims` |
-| Site · Reports | `ScheduleReport`, `ReportAcknowledgementCard` | `/v1/energy/sites/{id}/report` (HTML/PDF, CSV), `/report/acknowledgements`, `/v1/reports/schedules`, `/v1/work-orders/{id}/customer-acknowledgement` |
+| Portfolio | `PortfolioWorkspace.tsx`, `AttentionCard.tsx` | `/v1/energy/sites`, `/v1/energy/maintenance/portfolio` |
+| Maintenance | `Maintenance.tsx` | `/v1/energy/maintenance/portfolio` |
+| Site · `overview` | `SiteStatus.tsx`, `SetupSummary.tsx` | `/v1/energy/sites/{id}` |
+| Site · `performance` | `EnergyApp.tsx`, `Copilot.tsx` | `/v1/energy/sites/{id}?bucket&from&to` (site time zone; gaps stay gaps), `/recommendations`, `/copilot` |
+| Site · `resource` | `SolarResource.tsx` | `/v1/public-data/solar-resource` |
+| Site · `equipment` | `EnergyApp.tsx`; `HistoryCard` | `/v1/energy/sites/{id}/devices`, `/v1/energy/devices/{id}/history` |
+| Site · `commissioning` | `Commissioning.tsx`, `Onboarding.tsx` | `/v1/energy/sites/{id}/commissioning`, `/v1/energy/commissioning/{id}/submit`, `/decision`; `/onboarding` |
+| Site · `maintenance` | `EnergyExtras.tsx` (`MaintenanceCard`, `AlarmActions`) | `/v1/work-orders`, `/assign`, `/state`, `/v1/maintenance/plans`, `/v1/alarms/{id}/acknowledge` |
+| Site · `inspections` | `Inspections.tsx` | `/v1/inspections`, `/findings`, `/submit`, `/close`, `/v1/findings/{id}/*` |
+| Site · `documents` | `DocumentsCard`, `WarrantyCard` | `/v1/documents`, `/v1/documents/upload` (scanned), `/v1/warranty-claims` |
+| Site · `reports` | `Reports.tsx`, `ScheduleReport` | `/v1/energy/sites/{id}/reports`, `/v1/energy/reports/{id}/*`, `/v1/energy/report-revisions/{id}/*`, `/v1/reports/schedules` |
+| Site · `data` | `EnergyDataCard` | `POST /v1/energy/sites/{id}/import` (check, then import with the token), `/intervals.csv`, `/v1/integrations/adapters`, `/v1/integrations/raw` |
+
+**In Core:** `modules/energy*.ts`, `assets.ts`, `maintenance.ts`, `portfolio-maintenance.ts`; `services/energy-report.ts`,
+`energy-connectors.ts`, `commissioning-report.ts`. **Tables:** [Energy and maintenance](../reference/schema.md#energy-and-maintenance).
 
 ## Roles
 
 | Role | Can |
 |---|---|
-| `energy_manager` | Everything except control |
-| `energy_owner` | Read their own sites; acknowledge reports and work |
-| `om_technician` | Assigned work orders and inspections |
+| `energy_manager` | Everything except control. Two people are needed for a report and for commissioning: nobody approves their own work |
+| `energy_owner` | Read their own sites; accept or dispute reports and work; approve a service provider's access |
+| `om_technician` | Assigned work orders and inspections on named sites |
+| Field roles | [Field guide](field.md#permissions-and-boundaries) |
 | `site_owner` | Read access where the site is shared |
 
 **`energy.control` (equipment control) is held by no role and is disabled by design.**
@@ -56,15 +78,46 @@ The full list is in [reference/client-api-map.md](../reference/client-api-map.md
   - savings, only with confirmed tariffs;
   - avoided CO₂.
 - **Coverage:** below `MIN_COVERAGE` a value is marked incomplete; gaps are never filled.
+- **Which source wins** when several supply the same value: `domain/data-precedence.ts`, settable per site.
 - **Importing:** [docs/53](../../53-energy-data.md) and [docs/73](../../73-energy-pilot-onboarding.md) (synthetic samples in `docs/samples/energy`).
+
+## Rules that must stay
+
+- Missing days are drawn as gaps and named in reports ("no data"), never added as zero.
+- An estimate is called an estimate. Savings need confirmed tariffs.
+- An issued report is never changed. The customer accepts a stored document with its checksum.
+- An issued report states its status today beside the unchanged original.
+- Dates are days at the facility (`onDay`), not of the browser.
+
+## Configuration
+
+`TROPOS_API_URL` (web server), `VITE_TROPOS_API_URL` (only for a build that calls Core directly). In Core: `CAP_*` for the energy
+capabilities, `ENERGY_CONNECTORS=off`, `UPLOAD_SCANNER`, `REPORTS_INCLUDE_SYNTHETIC` ([all settings](../../57-reference.md)).
+
+## Integration status
+
+CSV import is approved for production. Every manufacturer's feed is simulated or tested against a synthetic counterpart and off ([08](../08-integrations.md)).
 
 ## Limitations
 
-- No live vendor feed is enabled (§8 of the handbook).
 - The REAP 200 kW AC / 223.2 kWp DC facility is a planned record with no telemetry.
+- Expected yield uses a fixed reference, not measured weather (B24).
+- A site cannot be decommissioned, and recommissioning after an equipment replacement has no workflow (B25, B39).
+- Who may approve which kind of report is not differentiated yet (B36, OA-C963-01).
 
 ## Tests
 
-- **API:** `services/core-api/test/energy*.test.ts`, `report-integrity.test.ts`, `energy-samples.test.ts`.
-- **Browser:** `tests/e2e/energy.spec.ts`.
-- **App:** `apps/energy/tests`.
+- **API:** `services/core-api/test/energy*.test.ts`, `report-integrity`, `energy-samples`, `c94-energy-commissioning`, `c96*`, `c962-*`, `c963-*`, `c9r-*`.
+- **Calculations against worked examples:** `packages/shared/test/c9-kpi-reference.test.ts`.
+- **App:** `apps/energy/tests`. **Browser:** `tests/e2e/energy.spec.ts`, `energy-phase-c1.spec.ts`, `c91-energy-access.spec.ts`, `c103a-product.spec.ts`, `c103b-product.spec.ts`.
+- **Fixtures:** `packages/shared/src/fixtures/ecosystem.ts`, sample files in `docs/samples/energy`.
+
+## Extending it safely
+
+| To add | Do |
+|---|---|
+| **An indicator** | The calculation in `packages/shared/src/domain/energy.ts` with a worked example as test; coverage and source with the value; then the tile and the report |
+| **A site tab** | `SITE_TABS`, one file per area, components from `@tropos/ui-web` |
+| **Something that needs attention** | `attention.ts` only, so that the portfolio and Maintenance agree |
+| **A report section** | `services/energy-report.ts`; say what is missing; `scripts/gen-report-samples.mjs` renews the samples |
+| **A manufacturer** | [08 · Integrations](../08-integrations.md) |

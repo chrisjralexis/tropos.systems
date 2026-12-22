@@ -13,10 +13,14 @@
 
 - **Tropos Transition:** [`transition_agencies`](#transition_agencies), [`transition_datasets`](#transition_datasets), [`transition_invitations`](#transition_invitations), [`transition_jurisdictions`](#transition_jurisdictions), [`transition_legacy_releases`](#transition_legacy_releases), [`transition_members`](#transition_members), [`transition_method_confirmations`](#transition_method_confirmations), [`transition_method_decisions`](#transition_method_decisions), [`transition_ndc_targets`](#transition_ndc_targets), [`transition_observations`](#transition_observations), [`transition_policy_items`](#transition_policy_items), [`transition_projects`](#transition_projects), [`transition_regional_members`](#transition_regional_members), [`transition_releases`](#transition_releases), [`transition_reporting_conventions`](#transition_reporting_conventions), [`transition_reviews`](#transition_reviews), [`transition_systems`](#transition_systems)
 - **Payments, wallet and money:** [`ledger_entries`](#ledger_entries), [`payment_disputes`](#payment_disputes), [`payment_operations`](#payment_operations), [`payment_recon_cases`](#payment_recon_cases), [`payment_recon_events`](#payment_recon_events), [`payment_webhooks`](#payment_webhooks), [`payments`](#payments), [`receipt_sequences`](#receipt_sequences), [`refunds`](#refunds), [`site_agreements`](#site_agreements), [`subscription_limits`](#subscription_limits), [`subscriptions`](#subscriptions), [`tariff_versions`](#tariff_versions), [`usage_snapshots`](#usage_snapshots), [`wallets`](#wallets)
-- **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
+- **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_notices`](#energy_report_notices), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_sites`](#energy_sites), [`energy_source_precedence`](#energy_source_precedence), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
+- **Tropos Field:** [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits)
+- **Tropos Edge:** [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_diagnostic_sessions`](#edge_diagnostic_sessions), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateway_signals`](#edge_gateway_signals), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces)
+- **Tropos Intelligence:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage)
+- **Public data and cross-product reporting:** [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage), [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_diagnostic_sessions`](#edge_diagnostic_sessions), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateway_signals`](#edge_gateway_signals), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -1008,6 +1012,94 @@ Created in `0025_driver_favourites` · RLS: driver_favourites_own (ALL), system_
 
 **Checks:** ((cardinality(site_ids) <= 100))
 
+### fleet_plan_items
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL), system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `plan_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `vehicle_id` | text |  |  |  |
+| `vehicle_label` | text |  |  |  |
+| `driver_user_id` | text | yes |  |  |
+| `depot` | text | yes |  |  |
+| `departure_at` | timestamp with time zone | yes |  |  |
+| `required_soc_pct` | numeric(5,2) | yes |  |  |
+| `soc_pct` | numeric(5,2) | yes |  |  |
+| `soc_freshness` | text | yes |  |  |
+| `battery_kwh` | numeric(8,2) | yes |  |  |
+| `energy_needed_kwh` | numeric(8,2) | yes |  |  |
+| `charger_kw` | numeric(8,2) |  |  |  |
+| `kw_source` | text |  |  |  |
+| `window_start` | timestamp with time zone | yes |  |  |
+| `window_end` | timestamp with time zone | yes |  |  |
+| `advisory_status` | text |  |  |  |
+| `reason` | text |  |  |  |
+| `priority` | smallint |  | `3` |  |
+
+**Keys:** FK FOREIGN KEY (driver_user_id) REFERENCES users(id); FK FOREIGN KEY (plan_id) REFERENCES fleet_plans(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (vehicle_id) REFERENCES vehicles(id); PK PRIMARY KEY (plan_id, vehicle_id)
+
+**Checks:** (((window_start IS NULL) OR (window_end > window_start))); (((priority >= 1) AND (priority <= 5)))
+
+### fleet_plans
+
+C.9.4.5: versioned advisory fleet charging plans; a person acts on them; never controls chargers.
+
+Created in `0056_fleet_advisory_plans` · RLS: fleet_plans_tenant (ALL), system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `plan_group_id` | text |  |  |  |
+| `version` | integer |  |  |  |
+| `previous_plan_id` | text | yes |  |  |
+| `title` | text |  |  |  |
+| `status` | text |  |  |  |
+| `note` | text | yes |  |  |
+| `methodology` | text |  |  |  |
+| `peak_window_local` | text |  |  |  |
+| `generated_at` | timestamp with time zone |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+| `decided_by` | text | yes |  |  |
+| `decided_at` | timestamp with time zone | yes |  |  |
+| `decision_note` | text | yes |  |  |
+| `controls_chargers` | boolean |  | `false` |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (previous_plan_id) REFERENCES fleet_plans(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (plan_group_id, version); unique index fleet_plans_one_current (partial: (status = ANY (ARRAY['proposed'::text, 'accepted'::text]))); unique index fleet_plans_plan_group_id_version_key
+
+**Checks:** ((((status = ANY (ARRAY['accepted'::text, 'rejected'::text])) = ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL))) OR (status = 'superseded'::text))); (((version = 1) OR (previous_plan_id IS NOT NULL))); ((controls_chargers = false)); (((decision_note IS NULL) OR (length(decision_note) <= 1000))); ((id ~ '^fpl_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 1000))); ((status = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'superseded'::text]))); (((length(title) >= 1) AND (length(title) <= 120))); ((version >= 1))
+
+### home_charging_entries
+
+C.9.4.6: driver-entered home charging records (source manual); never measured by Tropos.
+
+Created in `0054_home_charging_log` · RLS: home_charging_entries_owner (ALL), system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `user_id` | text |  |  |  |
+| `vehicle_id` | text | yes |  |  |
+| `started_at` | timestamp with time zone |  |  |  |
+| `ended_at` | timestamp with time zone | yes |  |  |
+| `energy_kwh` | numeric(8,3) |  |  |  |
+| `tariff_minor_per_kwh` | integer | yes |  |  |
+| `cost_minor` | bigint | yes |  |  |
+| `currency` | character(3) | yes |  |  |
+| `note` | text | yes |  |  |
+| `source` | text |  | `'manual'::text` |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+| `updated_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (vehicle_id) REFERENCES vehicles(id); PK PRIMARY KEY (id)
+
+**Checks:** (((ended_at IS NULL) OR (ended_at > started_at))); ((((tariff_minor_per_kwh IS NULL) AND (cost_minor IS NULL)) = (currency IS NULL))); (((cost_minor IS NULL) OR ((cost_minor >= 0) AND (cost_minor <= 10000000)))); (((currency IS NULL) OR (currency ~ '^[A-Z]{3}$'::text))); (((energy_kwh > (0)::numeric) AND (energy_kwh <= (300)::numeric))); ((id ~ '^hce_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 280))); ((source = 'manual'::text)); (((tariff_minor_per_kwh IS NULL) OR ((tariff_minor_per_kwh >= 0) AND (tariff_minor_per_kwh <= 100000))))
+
 ### session_meter_values
 
 OCPP MeterValues for a session (energy register, power, state of charge).
@@ -1831,6 +1923,942 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
 
 **Checks:** ((customer_ack_status = ANY (ARRAY['accepted'::text, 'disputed'::text]))); ((kind = ANY (ARRAY['corrective'::text, 'preventive'::text, 'inspection'::text, 'thermal_drone'::text, 'power_quality'::text, 'commissioning'::text]))); ((state = ANY (ARRAY['open'::text, 'scheduled'::text, 'in_progress'::text, 'done'::text, 'cancelled'::text])))
 
+## Tropos Field
+
+### field_form_responses
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0071_field_visits` · RLS: field_form_responses_access (ALL), system_access (ALL) · Triggers: field_form_responses_guard → field_form_responses_guard(), field_form_responses_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `form_key` | text |  |  |  |
+| `form_version` | integer |  |  |  |
+| `answers` | jsonb |  |  |  |
+| `version` | integer |  | `1` |  |
+| `updated_by` | text |  |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (visit_id, form_key); unique index field_form_responses_visit_id_form_key_key
+
+**Checks:** ((jsonb_typeof(answers) = 'object'::text))
+
+### field_instruments
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `name` | text |  |  |  |
+| `manufacturer` | text | yes |  |  |
+| `model` | text | yes |  |  |
+| `serial` | text | yes |  |  |
+| `calibration_document_id` | text | yes |  |  |
+| `calibration_due_on` | date | yes |  |  |
+| `retired_at` | timestamp with time zone | yes |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (calibration_document_id) REFERENCES documents(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (tenant_id, serial); unique index field_instruments_tenant_id_serial_key
+
+**Checks:** (((length(name) >= 1) AND (length(name) <= 120)))
+
+### field_measurements
+
+ADR-0009 §9: provenance-tagged readings; append-only; corrections supersede. No acceptance limits are encoded.
+
+Created in `0071_field_visits` · RLS: field_measurements_access (ALL), system_access (ALL) · Triggers: field_measurements_append_only → field_append_only(), field_measurements_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `device_id` | text | yes |  |  |
+| `parameter` | text |  |  |  |
+| `value` | numeric |  |  |  |
+| `unit` | text |  |  |  |
+| `provenance` | text |  |  |  |
+| `method` | text | yes |  |  |
+| `instrument_id` | text | yes |  |  |
+| `instrument_label` | text | yes |  |  |
+| `supersedes_id` | text | yes |  |  |
+| `correction_reason` | text | yes |  |  |
+| `observer_user_id` | text |  |  |  |
+| `observer_tenant_id` | text |  |  |  |
+| `client_op_id` | text | yes |  |  |
+| `observed_at` | timestamp with time zone |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (instrument_id) REFERENCES field_instruments(id); FK FOREIGN KEY (observer_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (observer_user_id) REFERENCES users(id); FK FOREIGN KEY (supersedes_id) REFERENCES field_measurements(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_measurements_client_op_id_key; unique index field_measurements_superseded_once (partial: (supersedes_id IS NOT NULL))
+
+**Checks:** (((provenance <> 'instrument'::text) OR (instrument_id IS NOT NULL))); (((supersedes_id IS NULL) = (correction_reason IS NULL))); (((correction_reason IS NULL) OR (length(btrim(correction_reason)) >= 5))); (((method IS NULL) OR (length(method) <= 500))); ((parameter ~ '^[a-z][a-z0-9_]{1,63}$'::text)); ((provenance = ANY (ARRAY['manual'::text, 'instrument'::text, 'imported'::text, 'calculated'::text, 'edge'::text, 'synthetic'::text]))); (((length(unit) >= 1) AND (length(unit) <= 16)))
+
+### field_observations
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0071_field_visits` · RLS: field_observations_access (ALL), system_access (ALL) · Triggers: field_observations_append_only → field_append_only(), field_observations_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `device_id` | text | yes |  |  |
+| `kind` | text |  |  |  |
+| `severity` | text | yes |  |  |
+| `text` | text |  |  |  |
+| `document_id` | text | yes |  |  |
+| `lat` | numeric(9,6) | yes |  |  |
+| `lng` | numeric(9,6) | yes |  |  |
+| `location_source` | text | yes |  |  |
+| `author_user_id` | text |  |  |  |
+| `author_tenant_id` | text |  |  |  |
+| `client_op_id` | text | yes |  |  |
+| `recorded_at` | timestamp with time zone |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (author_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (author_user_id) REFERENCES users(id); FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (document_id) REFERENCES documents(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_observations_client_op_id_key
+
+**Checks:** ((((lat IS NULL) = (lng IS NULL)) AND ((lat IS NULL) = (location_source IS NULL)))); (((lat IS NULL) OR (((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric))))); ((kind = ANY (ARRAY['note'::text, 'defect'::text, 'check'::text, 'safety'::text]))); (((location_source IS NULL) OR (location_source = ANY (ARRAY['surveyed'::text, 'device'::text, 'manual'::text])))); (((severity IS NULL) OR (severity = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text, 'critical'::text])))); (((length(text) >= 1) AND (length(text) <= 4000)))
+
+### field_sync_operations
+
+docs/98 §5: durable per-operation results of Field sync; conflicts and quarantine await supervisor resolution and are never applied automatically.
+
+Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_sync_operations_guard → field_sync_operations_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `op_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `user_id` | text |  |  |  |
+| `visit_id` | text | yes |  |  |
+| `kind` | text |  |  |  |
+| `result` | text |  |  |  |
+| `reason` | text | yes |  |  |
+| `entity_id` | text | yes |  |  |
+| `new_version` | integer | yes |  |  |
+| `payload` | jsonb | yes |  |  |
+| `client_created_at` | timestamp with time zone | yes |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+| `resolution` | text | yes |  |  |
+| `resolved_by` | text | yes |  |  |
+| `resolved_at` | timestamp with time zone | yes |  |  |
+| `resolution_note` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (resolved_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (op_id)
+
+**Checks:** (((result = ANY (ARRAY['conflict'::text, 'quarantined'::text])) = (payload IS NOT NULL))); (((resolution IS NULL) OR ((result = ANY (ARRAY['conflict'::text, 'quarantined'::text])) AND (resolved_by IS NOT NULL) AND (resolved_at IS NOT NULL) AND (length(btrim(COALESCE(resolution_note, ''::text))) >= 5)))); ((op_id ~ '^[A-Za-z0-9_-]{8,64}$'::text)); (((resolution IS NULL) OR (resolution = ANY (ARRAY['discarded'::text, 'reentered'::text])))); ((result = ANY (ARRAY['applied'::text, 'conflict'::text, 'rejected'::text, 'quarantined'::text])))
+
+### field_time_entries
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_time_entries_guard → field_time_entries_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `user_id` | text |  |  |  |
+| `kind` | text |  |  |  |
+| `started_at` | timestamp with time zone |  |  |  |
+| `ended_at` | timestamp with time zone |  |  |  |
+| `note` | text | yes |  |  |
+| `status` | text |  | `'recorded'::text` |  |
+| `decided_by` | text | yes |  |  |
+| `decided_at` | timestamp with time zone | yes |  |  |
+| `decision_note` | text | yes |  |  |
+| `client_op_id` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_time_entries_client_op_id_key
+
+**Checks:** (((ended_at > started_at) AND ((ended_at - started_at) <= '24:00:00'::interval))); (((status = 'recorded'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((decided_by IS NULL) OR (decided_by <> user_id))); ((kind = ANY (ARRAY['travel'::text, 'work'::text, 'standby'::text]))); (((note IS NULL) OR (length(note) <= 1000))); ((status = ANY (ARRAY['recorded'::text, 'approved'::text, 'rejected'::text])))
+
+### service_delegations
+
+ADR-0009: provider organisation access to named customer installations for named activities and a period, approved by the customer.
+
+Created in `0069_field_edge_shared` · RLS: service_delegations_parties (ALL), system_access (ALL) · Triggers: service_delegations_guard → service_delegations_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `provider_tenant_id` | text |  |  |  |
+| `customer_tenant_id` | text |  |  |  |
+| `energy_site_ids` | text[] |  |  |  |
+| `activities` | text[] |  |  |  |
+| `reference` | text | yes |  |  |
+| `effective_from` | timestamp with time zone |  |  |  |
+| `expires_at` | timestamp with time zone |  |  |  |
+| `status` | text |  | `'proposed'::text` |  |
+| `requested_by` | text |  |  |  |
+| `requested_at` | timestamp with time zone |  |  |  |
+| `decided_by` | text | yes |  |  |
+| `decided_at` | timestamp with time zone | yes |  |  |
+| `decision_note` | text | yes |  |  |
+| `revoked_by` | text | yes |  |  |
+| `revoked_at` | timestamp with time zone | yes |  |  |
+| `revoke_reason` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (customer_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (provider_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (requested_by) REFERENCES users(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); PK PRIMARY KEY (id)
+
+**Checks:** (((cardinality(activities) >= 1) AND (activities <@ ARRAY['service_visit'::text, 'preventive_maintenance'::text, 'corrective_maintenance'::text, 'inspection'::text, 'commissioning_support'::text, 'measurement'::text, 'uav_inspection'::text, 'energy_audit'::text, 'diagnostic_session'::text]))); ((provider_tenant_id <> customer_tenant_id)); (((expires_at > effective_from) AND (expires_at <= (effective_from + '3 years'::interval)))); (((status <> 'active'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((status <> 'declined'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((status <> 'revoked'::text) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); (((cardinality(energy_site_ids) >= 1) AND (cardinality(energy_site_ids) <= 200))); (((reference IS NULL) OR (length(reference) <= 120))); ((status = ANY (ARRAY['proposed'::text, 'active'::text, 'declined'::text, 'revoked'::text])))
+
+### service_visit_events
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0071_field_visits` · RLS: service_visit_events_access (ALL), system_access (ALL) · Triggers: service_visit_events_append_only → field_append_only(), service_visit_events_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `seq` | bigint |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `from_state` | text | yes |  |  |
+| `to_state` | text |  |  |  |
+| `action` | text |  |  |  |
+| `assignee_user_id` | text | yes |  |  |
+| `actor_user_id` | text |  |  |  |
+| `actor_tenant_id` | text |  |  |  |
+| `note` | text | yes |  |  |
+| `client_op_id` | text | yes |  |  |
+| `at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (actor_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (assignee_user_id) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id)
+
+**Checks:** (((note IS NULL) OR (length(note) <= 2000)))
+
+### service_visits
+
+ADR-0009 §2: a field visit under exactly one work order. Ending a visit never closes the work order; verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval.
+
+Created in `0071_field_visits` · RLS: service_visits_access (ALL), system_access (ALL) · Triggers: service_visits_guard → service_visits_guard(), service_visits_open_session_guard → service_visits_open_session_guard(), service_visits_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `work_order_id` | text |  |  |  |
+| `provider_tenant_id` | text | yes |  |  |
+| `delegation_id` | text | yes |  |  |
+| `activity` | text |  |  |  |
+| `title` | text |  |  |  |
+| `instructions` | text | yes |  |  |
+| `form_key` | text | yes |  |  |
+| `form_version` | integer | yes |  |  |
+| `state` | text |  | `'planned'::text` |  |
+| `assignee_user_id` | text | yes |  |  |
+| `scheduled_start` | timestamp with time zone | yes |  |  |
+| `scheduled_end` | timestamp with time zone | yes |  |  |
+| `version` | integer |  | `1` |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+| `submitted_at` | timestamp with time zone | yes |  |  |
+| `verified_by` | text | yes |  |  |
+| `verified_at` | timestamp with time zone | yes |  |  |
+| `review_note` | text | yes |  |  |
+| `cancel_reason` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (assignee_user_id) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (delegation_id) REFERENCES service_delegations(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (provider_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (verified_by) REFERENCES users(id); FK FOREIGN KEY (work_order_id) REFERENCES work_orders(id); PK PRIMARY KEY (id)
+
+**Checks:** ((activity = ANY (ARRAY['service_visit'::text, 'preventive_maintenance'::text, 'corrective_maintenance'::text, 'inspection'::text, 'commissioning_support'::text, 'measurement'::text, 'uav_inspection'::text, 'energy_audit'::text, 'diagnostic_session'::text]))); (((provider_tenant_id IS NULL) OR (provider_tenant_id <> tenant_id))); (((provider_tenant_id IS NULL) = (delegation_id IS NULL))); (((scheduled_end IS NULL) OR (scheduled_start IS NULL) OR (scheduled_end > scheduled_start))); (((state <> ALL (ARRAY['assigned'::text, 'accepted'::text, 'in_progress'::text, 'paused'::text, 'submitted'::text, 'changes_requested'::text])) OR (assignee_user_id IS NOT NULL))); (((state <> 'verified'::text) OR ((verified_by IS NOT NULL) AND (verified_at IS NOT NULL)))); (((state <> 'cancelled'::text) OR (length(btrim(COALESCE(cancel_reason, ''::text))) >= 5))); (((form_key IS NULL) = (form_version IS NULL))); (((instructions IS NULL) OR (length(instructions) <= 4000))); ((state = ANY (ARRAY['planned'::text, 'assigned'::text, 'accepted'::text, 'in_progress'::text, 'paused'::text, 'submitted'::text, 'changes_requested'::text, 'verified'::text, 'closed'::text, 'cancelled'::text]))); (((length(title) >= 1) AND (length(title) <= 200)))
+
+## Tropos Edge
+
+### edge_batches
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_batches_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `gateway_id` | text |  |  |  |
+| `batch_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `sequence` | bigint |  |  |  |
+| `agent_version` | text |  |  |  |
+| `config_revision` | integer |  |  |  |
+| `ack` | jsonb |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+| `content_sha256` | text | yes |  | SHA-256 of the observations acknowledged under this batch id. |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (gateway_id, batch_id)
+
+**Checks:** ((content_sha256 ~ '^[0-9a-f]{64}$'::text))
+
+### edge_data_loss
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_data_loss_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `from_at` | timestamp with time zone |  |  |  |
+| `to_at` | timestamp with time zone |  |  |  |
+| `observations` | integer |  |  |  |
+| `reason` | text |  |  |  |
+| `reported_at` | timestamp with time zone |  |  |  |
+| `loss_ref` | text | yes |  | The gateway's stable id of the loss record; a repeated report is recorded once. NULL for agents that do not send one. |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (gateway_id, loss_ref); unique index edge_data_loss_once
+
+**Checks:** ((to_at >= from_at)); ((loss_ref ~ '^[A-Za-z0-9_-]{8,64}$'::text)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
+
+### edge_diagnostic_sessions
+
+C.9EF: an Edge gateway's existing read-only telemetry viewed inside a Field visit for a bounded window, with one optional intervention mark for a descriptive before/after comparison. Never a command path, a diagnosis or an acceptance result.
+
+Created in `0081_edge_diagnostic_sessions` · RLS: edge_diagnostic_sessions_access (ALL), system_access (ALL) · Triggers: edge_diagnostic_sessions_guard → edge_diagnostic_sessions_guard(), edge_diagnostic_sessions_site_tenant → field_site_tenant_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `visit_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `device_ids` | text[] |  |  |  |
+| `actor_tenant_id` | text |  |  |  |
+| `started_by` | text |  |  |  |
+| `started_at` | timestamp with time zone |  |  |  |
+| `intervention_at` | timestamp with time zone | yes |  |  |
+| `intervention_note` | text | yes |  |  |
+| `ended_by` | text | yes |  |  |
+| `ended_at` | timestamp with time zone | yes |  |  |
+| `end_note` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (actor_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (ended_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (started_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique index edge_diagnostic_sessions_open (partial: (ended_at IS NULL))
+
+**Checks:** (((ended_at IS NULL) = (ended_by IS NULL))); (((ended_at IS NULL) OR (ended_at > started_at))); (((intervention_at IS NULL) = (intervention_note IS NULL))); (((intervention_at IS NULL) OR ((intervention_at > started_at) AND ((ended_at IS NULL) OR (intervention_at < ended_at))))); (((cardinality(device_ids) >= 1) AND (cardinality(device_ids) <= 64))); (((end_note IS NULL) OR (length(end_note) <= 2000))); ((id ~ '^eds_[a-z0-9]{8,40}$'::text)); (((intervention_note IS NULL) OR ((length(intervention_note) >= 5) AND (length(intervention_note) <= 500))))
+
+### edge_enrolments
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `code_hash` | text |  |  |  |
+| `expires_at` | timestamp with time zone |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `used_at` | timestamp with time zone | yes |  |  |
+| `withdrawn_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (code_hash); unique index edge_enrolments_code_hash_key
+
+**Checks:** (((expires_at > created_at) AND (expires_at <= (created_at + '7 days'::interval)))); ((code_hash ~ '^[0-9a-f]{64}$'::text))
+
+### edge_equipment_mappings
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_mappings_guard → edge_mappings_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `device_id` | text |  |  |  |
+| `profile_key` | text |  |  |  |
+| `profile_version` | integer |  |  |  |
+| `host` | text |  |  |  |
+| `port` | integer |  |  |  |
+| `unit_id` | integer |  |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `removed_by` | text | yes |  |  |
+| `removed_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (profile_key, profile_version) REFERENCES edge_profiles(key, version); FK FOREIGN KEY (removed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_equipment_mappings_active (partial: (removed_at IS NULL))
+
+**Checks:** ((host ~ '^[A-Za-z0-9.-]{1,253}$'::text)); (((port >= 1) AND (port <= 65535))); (((unit_id >= 0) AND (unit_id <= 255)))
+
+### edge_gateway_keys
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `public_key` | text |  |  |  |
+| `fingerprint` | text |  |  |  |
+| `status` | text |  | `'pending'::text` |  |
+| `submitted_at` | timestamp with time zone |  |  |  |
+| `decided_by` | text | yes |  |  |
+| `decided_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_keys_one_approved (partial: (status = 'approved'::text)); unique index edge_gateway_keys_one_pending (partial: (status = 'pending'::text))
+
+**Checks:** (((status = 'pending'::text) OR (decided_at IS NOT NULL))); ((public_key ~ '^[A-Za-z0-9+/=]{40,200}$'::text)); ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'revoked'::text, 'superseded'::text])))
+
+### edge_gateway_signals
+
+ST-05: open and past communication problems of an Edge gateway, opened and resolved by the worker. Not a diagnosis of equipment.
+
+Created in `0083_edge_gateway_signals` · RLS: system_access (ALL), tenant_isolation (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `signal` | text |  |  |  |
+| `detail` | jsonb |  | `'{}'::jsonb` |  |
+| `opened_at` | timestamp with time zone |  |  |  |
+| `last_observed_at` | timestamp with time zone |  |  |  |
+| `resolved_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_signals_one_open (partial: (resolved_at IS NULL))
+
+**Checks:** (((last_observed_at >= opened_at) AND ((resolved_at IS NULL) OR (resolved_at >= opened_at)))); ((signal = ANY (ARRAY['offline'::text, 'telemetry_stale'::text, 'equipment_unreachable'::text, 'deliveries_rejected'::text, 'queue_backlog'::text, 'data_loss'::text])))
+
+### edge_gateways
+
+ADR-0010 §4: one gateway, one organisation and installation; approved Ed25519 key; scope never taken from the payload.
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_gateways_guard → edge_gateways_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `name` | text |  |  |  |
+| `status` | text |  | `'pending'::text` |  |
+| `config_revision` | integer |  | `1` |  |
+| `poll_seconds` | integer |  | `60` |  |
+| `agent_version` | text | yes |  |  |
+| `hardware` | text | yes |  |  |
+| `last_seen_at` | timestamp with time zone | yes |  |  |
+| `last_health` | jsonb | yes |  |  |
+| `created_by` | text |  |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `approved_by` | text | yes |  |  |
+| `approved_at` | timestamp with time zone | yes |  |  |
+| `revoked_by` | text | yes |  |  |
+| `revoked_at` | timestamp with time zone | yes |  |  |
+| `revoke_reason` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+
+**Checks:** (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((status <> ALL (ARRAY['revoked'::text, 'decommissioned'::text])) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); ((id ~ '^egw_[a-z0-9]{8,40}$'::text)); (((length(name) >= 1) AND (length(name) <= 120))); (((poll_seconds >= 5) AND (poll_seconds <= 3600))); ((status = ANY (ARRAY['pending'::text, 'awaiting_approval'::text, 'active'::text, 'revoked'::text, 'decommissioned'::text])))
+
+### edge_observations
+
+ADR-0010 §3, §8: provenance-tagged Edge readings; one row per equipment, parameter and instant (duplicates and out-of-order batches never double count).
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_observations_append_only → edge_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `gateway_id` | text |  |  |  |
+| `device_id` | text |  |  |  |
+| `parameter` | text |  |  |  |
+| `value` | numeric | yes |  |  |
+| `unit` | text |  |  |  |
+| `quality` | text |  |  |  |
+| `observed_at` | timestamp with time zone |  |  |  |
+| `collected_at` | timestamp with time zone |  |  |  |
+| `received_at` | timestamp with time zone |  |  |  |
+| `stale` | boolean |  | `false` |  |
+| `batch_id` | text |  |  |  |
+| `profile` | text |  |  |  |
+| `raw` | jsonb | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (device_id, parameter, observed_at); unique index edge_observations_device_id_parameter_observed_at_key
+
+**Checks:** (((quality = 'good'::text) OR (value IS NULL) OR (quality = 'uncertain'::text))); ((quality = ANY (ARRAY['good'::text, 'invalid'::text, 'uncertain'::text, 'comm_error'::text])))
+
+### edge_profiles
+
+ADR-0010 §6: versioned equipment profiles (data, not code). Read function codes only. Only a synthetic simulator profile exists in C.9E.1.
+
+Created in `0080_edge_gateways` · RLS: off · Triggers: edge_profiles_immutable → edge_profiles_immutable()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `key` | text |  |  |  |
+| `version` | integer |  |  |  |
+| `manufacturer` | text |  |  |  |
+| `model` | text |  |  |  |
+| `firmware` | text | yes |  |  |
+| `verification` | text |  |  |  |
+| `source_document` | text |  |  |  |
+| `min_poll_seconds` | integer |  |  |  |
+| `definition` | jsonb |  |  |  |
+| `created_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** PK PRIMARY KEY (key, version)
+
+**Checks:** (((jsonb_typeof((definition -> 'parameters'::text)) = 'array'::text) AND (NOT jsonb_path_exists(definition, '$."parameters"[*]?(@."functionCode" != 3 && @."functionCode" != 4)'::jsonpath)))); ((key ~ '^[a-z][a-z0-9_.-]{1,63}$'::text)); ((min_poll_seconds >= 1)); ((verification = ANY (ARRAY['synthetic'::text, 'documentation_reviewed'::text, 'bench_tested'::text, 'field_validated'::text, 'approved_commercial'::text]))); ((version > 0))
+
+### edge_request_nonces
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0080_edge_gateways` · RLS: system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `gateway_id` | text |  |  |  |
+| `nonce` | text |  |  |  |
+| `seen_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); PK PRIMARY KEY (gateway_id, nonce)
+
+**Checks:** ((nonce ~ '^[A-Za-z0-9_-]{16,64}$'::text))
+
+## Tropos Intelligence
+
+### ai_budget_alerts
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0052_ai_gateway` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `budget_id` | text |  |  |  |
+| `period` | text |  |  |  |
+| `threshold` | integer |  |  |  |
+| `raised_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (budget_id) REFERENCES ai_budgets(id) ON DELETE CASCADE; PK PRIMARY KEY (budget_id, period, threshold)
+
+**Checks:** ((threshold = ANY (ARRAY[50, 80, 100])))
+
+### ai_budgets
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0052_ai_gateway` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `scope` | text |  |  |  |
+| `product` | text | yes |  |  |
+| `tenant_id` | text | yes |  |  |
+| `monthly_limit_micros` | bigint |  |  |  |
+| `max_output_tokens` | integer |  | `1024` |  |
+| `updated_by` | text | yes |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); PK PRIMARY KEY (id); unique index ai_budgets_scope
+
+**Checks:** ((((scope = 'platform'::text) AND (product IS NULL) AND (tenant_id IS NULL)) OR ((scope = 'product'::text) AND (product IS NOT NULL) AND (tenant_id IS NULL)) OR ((scope = 'tenant'::text) AND (product IS NOT NULL) AND (tenant_id IS NOT NULL)))); (((max_output_tokens >= 1) AND (max_output_tokens <= 32000))); ((monthly_limit_micros >= 0)); ((product = ANY (ARRAY['energy'::text, 'operations'::text, 'driver'::text, 'transition'::text, 'platform'::text]))); ((scope = ANY (ARRAY['platform'::text, 'product'::text, 'tenant'::text])))
+
+### ai_controls
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0052_ai_gateway` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | integer |  |  |  |
+| `emergency_off` | boolean |  | `false` |  |
+| `reason` | text | yes |  |  |
+| `updated_by` | text | yes |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+
+**Keys:** PK PRIMARY KEY (id)
+
+**Checks:** ((id = 1))
+
+### ai_prices
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0052_ai_gateway` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `provider` | text |  |  |  |
+| `model` | text |  |  |  |
+| `effective_from` | timestamp with time zone |  |  |  |
+| `input_usd_per_mtok` | numeric(12,4) |  |  |  |
+| `output_usd_per_mtok` | numeric(12,4) |  |  |  |
+| `source` | text |  |  |  |
+| `created_by` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+
+**Keys:** PK PRIMARY KEY (id); unique UNIQUE (provider, model, effective_from); unique index ai_prices_provider_model_effective_from_key
+
+**Checks:** ((input_usd_per_mtok >= (0)::numeric)); ((output_usd_per_mtok >= (0)::numeric))
+
+### ai_usage
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0052_ai_gateway` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `idempotency_key` | text |  |  |  |
+| `period` | text |  |  |  |
+| `tenant_id` | text | yes |  |  |
+| `product` | text |  |  |  |
+| `feature` | text |  |  |  |
+| `user_id` | text | yes |  |  |
+| `provider` | text |  |  |  |
+| `model` | text |  |  |  |
+| `price_id` | text |  |  |  |
+| `data_class` | text |  |  |  |
+| `state` | text |  |  |  |
+| `reserved_micros` | bigint |  |  |  |
+| `cost_micros` | bigint | yes |  |  |
+| `input_tokens` | integer | yes |  |  |
+| `output_tokens` | integer | yes |  |  |
+| `request_hash` | text |  |  |  |
+| `outcome` | text | yes |  |  |
+| `error` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `settled_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (price_id) REFERENCES ai_prices(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (idempotency_key); unique index ai_usage_idempotency_key_key
+
+**Checks:** (((state = 'settled'::text) = (cost_micros IS NOT NULL))); ((cost_micros >= 0)); ((data_class = ANY (ARRAY['synthetic'::text, 'public'::text, 'customer'::text, 'institutional'::text, 'vehicle'::text]))); ((period ~ '^[0-9]{4}-[0-9]{2}$'::text)); ((reserved_micros >= 0)); ((state = ANY (ARRAY['reserved'::text, 'settled'::text, 'released'::text, 'unknown'::text])))
+
+## Public data and cross-product reporting
+
+### ecosystem_consents
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0046_cross_product_contributions` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('ecosystem_consents_id_seq'::regclass)` |  |
+| `tenant_id` | text |  |  |  |
+| `jurisdiction` | text |  |  |  |
+| `indicator` | text |  |  |  |
+| `granted_by` | text |  |  |  |
+| `granted_at` | timestamp with time zone |  |  |  |
+| `revoked_by` | text | yes |  |  |
+| `revoked_at` | timestamp with time zone | yes |  |  |
+| `expires_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (granted_by) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index ecosystem_consents_active (partial: (revoked_at IS NULL))
+
+**Checks:** (((revoked_at IS NULL) = (revoked_by IS NULL)))
+
+### ecosystem_contribution_events
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0046_cross_product_contributions` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('ecosystem_contribution_events_id_seq'::regclass)` |  |
+| `contribution_id` | text |  |  |  |
+| `from_state` | text | yes |  |  |
+| `to_state` | text |  |  |  |
+| `actor_user_id` | text | yes |  |  |
+| `actor_role` | text |  |  |  |
+| `note` | text | yes |  |  |
+| `at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (contribution_id) REFERENCES ecosystem_contributions(id); PK PRIMARY KEY (id)
+
+### ecosystem_contributions
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0046_cross_product_contributions` · RLS: off · Triggers: ecosystem_contribution_guard → ecosystem_contribution_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `jurisdiction` | text |  |  |  |
+| `agency_id` | text |  |  |  |
+| `indicator` | text |  |  |  |
+| `period_label` | text |  |  |  |
+| `version` | integer |  |  |  |
+| `state` | text |  |  |  |
+| `synthetic` | boolean |  |  |  |
+| `payload` | jsonb |  |  |  |
+| `consent_ids` | bigint[] |  |  |  |
+| `submitted_by` | text |  |  |  |
+| `reviewed_by` | text | yes |  |  |
+| `accepted_by` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+| `updated_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (accepted_by) REFERENCES users(id); FK FOREIGN KEY (agency_id) REFERENCES transition_agencies(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); FK FOREIGN KEY (reviewed_by) REFERENCES users(id); FK FOREIGN KEY (submitted_by) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (jurisdiction, indicator, period_label, version); unique index ecosystem_contributions_jurisdiction_indicator_period_label_key; unique index ecosystem_contributions_open (partial: (state = ANY (ARRAY['submitted'::text, 'reviewed'::text])))
+
+**Checks:** (((reviewed_by IS NULL) OR (reviewed_by <> submitted_by))); (((accepted_by IS NULL) OR ((accepted_by <> submitted_by) AND (accepted_by IS DISTINCT FROM reviewed_by)))); (((state <> 'accepted'::text) OR ((reviewed_by IS NOT NULL) AND (accepted_by IS NOT NULL)))); ((state = ANY (ARRAY['submitted'::text, 'reviewed'::text, 'returned'::text, 'accepted'::text, 'withdrawn'::text])))
+
+### ecosystem_release_ledger
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_ledger_immutable → ecosystem_ledger_immutable()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('ecosystem_release_ledger_id_seq'::regclass)` |  |
+| `jurisdiction` | text |  |  |  |
+| `indicator` | text |  |  |  |
+| `year` | text |  |  |  |
+| `kind` | text |  |  |  |
+| `orgs` | text[] |  |  |  |
+| `release` | jsonb |  |  |  |
+| `actor_user_id` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); PK PRIMARY KEY (id)
+
+**Checks:** ((kind = ANY (ARRAY['preview'::text, 'submission'::text]))); ((year ~ '^[0-9]{4}$'::text))
+
+### public_charging_site_confirmations
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmations_read (SELECT), system_access (ALL) · Triggers: public_charging_confirmations_guard → public_charging_confirmation_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `listing_id` | bigint |  |  |  |
+| `dataset_version` | text |  |  |  |
+| `run_id` | bigint |  |  |  |
+| `retrieved_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (listing_id) REFERENCES public_charging_sites(id); FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); PK PRIMARY KEY (listing_id, dataset_version)
+
+### public_charging_sites
+
+Third-party publicly reported charging locations (Phase 6.7.3). Never Tropos-managed assets; read-only; no control, payment or reservation.
+
+Created in `0041_public_charging_sites` · RLS: public_charging_sites_read (SELECT), system_access (ALL) · Triggers: public_charging_sites_guard → public_charging_site_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('public_charging_sites_id_seq'::regclass)` |  |
+| `source_id` | text |  |  |  |
+| `source_record_id` | text |  |  |  |
+| `territory` | text |  |  |  |
+| `name` | text | yes |  |  |
+| `town` | text | yes |  |  |
+| `latitude` | numeric |  |  |  |
+| `longitude` | numeric |  |  |  |
+| `connectors` | jsonb |  | `'[]'::jsonb` |  |
+| `access` | jsonb |  | `'{}'::jsonb` |  |
+| `operator` | text | yes |  |  |
+| `data_provider` | text | yes |  |  |
+| `provider_licence` | text | yes |  |  |
+| `provider_url` | text | yes |  |  |
+| `reported_operational` | boolean | yes |  |  |
+| `number_of_points` | integer | yes |  |  |
+| `date_last_verified` | timestamp with time zone | yes |  |  |
+| `date_last_status_update` | timestamp with time zone | yes |  |  |
+| `display_permitted` | boolean |  |  |  |
+| `content_hash` | text |  |  |  |
+| `dataset_version` | text |  |  |  |
+| `retrieved_at` | timestamp with time zone |  |  |  |
+| `original_ref` | text |  |  |  |
+| `run_id` | bigint |  |  |  |
+| `superseded_by` | bigint | yes |  |  |
+| `recorded_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); FK FOREIGN KEY (superseded_by) REFERENCES public_charging_sites(id); PK PRIMARY KEY (id); unique UNIQUE (source_id, source_record_id, dataset_version); unique index public_charging_sites_source_id_source_record_id_dataset_ve_key
+
+**Checks:** (((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))); (((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))); ((source_record_id ~ '^[A-Z]{2,5}-[0-9]{1,12}$'::text)); ((territory ~ '^[A-Z]{2}$'::text))
+
+### public_data_sources
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0037_public_data` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `publisher` | text |  |  |  |
+| `dataset_name` | text |  |  |  |
+| `original_url` | text |  |  |  |
+| `access_url` | text | yes |  |  |
+| `licence_name` | text | yes |  |  |
+| `licence_url` | text | yes |  |  |
+| `licence_status` | text |  |  |  |
+| `commercial_reuse` | text |  |  |  |
+| `redistribution` | text |  |  |  |
+| `storage_caching` | text |  |  |  |
+| `derivatives` | text |  |  |  |
+| `attribution` | text | yes |  |  |
+| `third_party_restrictions` | text | yes |  |  |
+| `geographic_coverage` | text | yes |  |  |
+| `temporal_coverage` | text | yes |  |  |
+| `update_frequency` | text | yes |  |  |
+| `last_ingested_at` | timestamp with time zone | yes |  |  |
+| `last_licence_review` | date | yes |  |  |
+| `verification` | text |  |  |  |
+| `quality_limitations` | text | yes |  |  |
+| `reviewer` | text | yes |  |  |
+| `suspended` | boolean |  | `false` |  |
+| `updated_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** PK PRIMARY KEY (id)
+
+**Checks:** ((commercial_reuse = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((derivatives = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((id ~ '^[a-z0-9][a-z0-9._-]{1,60}$'::text)); ((licence_status = ANY (ARRAY['green'::text, 'amber'::text, 'red'::text]))); ((original_url ~ '^https://'::text)); ((redistribution = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((storage_caching = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((verification = ANY (ARRAY['verified'::text, 'pending'::text, 'unverified'::text])))
+
+### public_indicators
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0037_public_data` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `source_id` | text |  |  |  |
+| `code` | text |  |  |  |
+| `name` | text |  |  |  |
+| `unit` | text |  |  |  |
+| `decimals` | integer | yes |  |  |
+| `licence_status` | text |  |  |  |
+| `licence_name` | text | yes |  |  |
+| `licence_url` | text | yes |  |  |
+| `licence_evidence` | text | yes |  |  |
+| `customer_visible` | boolean |  | `false` |  |
+| `exportable` | boolean |  | `false` |  |
+| `api_permitted` | boolean |  | `false` | Licence allows returning values through the customer API (redistribution). Display-only indicators are shown in Tropos screens but not served by /v1/public-data/observations. |
+| `derivatives_permitted` | boolean |  | `false` |  |
+| `provider` | text | yes |  | Original data provider named in the publisher's metadata (for example the IEA behind World Bank energy series); shown in the attribution. |
+| `definition` | text | yes |  |  |
+| `methodology` | text | yes |  |  |
+| `limitations` | text | yes |  |  |
+| `metadata_ref` | text | yes |  |  |
+| `periodicity` | text | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); PK PRIMARY KEY (source_id, code)
+
+**Checks:** (((length(code) >= 1) AND (length(code) <= 80))); ((licence_status = ANY (ARRAY['green'::text, 'amber'::text, 'red'::text])))
+
+### public_ingestion_runs
+
+_No description yet: add a COMMENT ON TABLE in a new migration._
+
+Created in `0037_public_data` · RLS: off
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('public_ingestion_runs_id_seq'::regclass)` |  |
+| `source_id` | text |  |  |  |
+| `mode` | text |  |  |  |
+| `snapshot_sha256` | text | yes |  |  |
+| `started_at` | timestamp with time zone |  | `now()` |  |
+| `finished_at` | timestamp with time zone | yes |  |  |
+| `status` | text |  |  |  |
+| `seen` | integer |  | `0` |  |
+| `inserted` | integer |  | `0` |  |
+| `unchanged` | integer |  | `0` |  |
+| `revised` | integer |  | `0` |  |
+| `rejected` | integer |  | `0` |  |
+| `report` | jsonb |  | `'{}'::jsonb` |  |
+| `bundle_created_at` | timestamp with time zone | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); PK PRIMARY KEY (id)
+
+**Checks:** ((mode = ANY (ARRAY['live'::text, 'snapshot'::text, 'fixture'::text]))); ((status = ANY (ARRAY['running'::text, 'succeeded'::text, 'partial'::text, 'failed'::text, 'refused'::text])))
+
+### public_observation_confirmations
+
+Later dataset versions that republished an observation's value unchanged (Phase 6.7.3). Used to find the newest confirmed version; append-only.
+
+Created in `0039_public_data_confirmations` · RLS: public_observation_confirmations_read (SELECT), system_access (ALL) · Triggers: public_observation_confirmations_guard → public_observation_confirmation_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `observation_id` | bigint |  |  |  |
+| `dataset_version` | text |  |  |  |
+| `run_id` | bigint |  |  |  |
+| `retrieved_at` | timestamp with time zone |  |  |  |
+| `recorded_at` | timestamp with time zone |  | `now()` |  |
+
+**Keys:** FK FOREIGN KEY (observation_id) REFERENCES public_observations(id); FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); PK PRIMARY KEY (observation_id, dataset_version)
+
+### public_observations
+
+Public reference observations (Phase 6.7). Not Tropos-connected activity. Immutable; revisions add rows.
+
+Created in `0037_public_data` · RLS: public_observations_read (SELECT), system_access (ALL) · Triggers: public_observations_guard → public_observation_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | bigint |  | `nextval('public_observations_id_seq'::regclass)` |  |
+| `source_id` | text |  |  |  |
+| `indicator_code` | text |  |  |  |
+| `territory` | text |  |  |  |
+| `boundary` | text |  | `'national'::text` | national \| subnational \| regional \| point. A point value describes one coordinate (one model grid cell), never the whole territory. |
+| `period` | text |  |  |  |
+| `value` | numeric | yes |  |  |
+| `unit` | text |  |  |  |
+| `provenance` | text |  |  |  |
+| `original_ref` | text |  |  |  |
+| `publication_date` | date | yes |  |  |
+| `retrieved_at` | timestamp with time zone |  |  |  |
+| `method_version` | text | yes |  |  |
+| `quality_flags` | text[] |  | `'{}'::text[]` |  |
+| `dataset_version` | text |  |  |  |
+| `licence_ref` | text |  |  |  |
+| `run_id` | bigint |  |  |  |
+| `superseded_by` | bigint | yes |  |  |
+| `recorded_at` | timestamp with time zone |  | `now()` |  |
+| `point_id` | text |  | `''::text` |  |
+| `temporal` | text |  | `'annual'::text` | annual \| monthly \| climatology (long-term calendar-month mean; window in method_version). |
+| `latitude` | numeric | yes |  |  |
+| `longitude` | numeric | yes |  |  |
+
+**Keys:** FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); FK FOREIGN KEY (source_id, indicator_code) REFERENCES public_indicators(source_id, code); FK FOREIGN KEY (superseded_by) REFERENCES public_observations(id); PK PRIMARY KEY (id); unique UNIQUE (source_id, indicator_code, territory, boundary, point_id, temporal, period, dataset_version); unique index public_observations_record_version_key
+
+**Checks:** ((boundary = ANY (ARRAY['national'::text, 'subnational'::text, 'regional'::text, 'point'::text]))); (((value IS NULL) = (provenance = 'unavailable'::text))); (((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))); (((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))); ((((temporal = 'annual'::text) AND (period ~ '^\d{4}(-(0[1-9]\|1[0-2]))?$'::text)) OR ((temporal = 'monthly'::text) AND (period ~ '^\d{4}-(0[1-9]\|1[0-2])$'::text)) OR ((temporal = 'climatology'::text) AND (period ~ '^CLIM-((0[1-9]\|1[0-2])\|ANN)$'::text)))); ((((boundary = 'point'::text) = (point_id <> ''::text)) AND ((boundary <> 'point'::text) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL))))); (((point_id = ''::text) OR (point_id ~ '^[a-z0-9-]{3,40}$'::text))); ((provenance = ANY (ARRAY['publicly_reported'::text, 'officially_submitted'::text, 'independently_verified'::text, 'modelled'::text, 'estimated'::text, 'forecast'::text, 'simulated'::text, 'user_supplied'::text, 'unavailable'::text]))); ((temporal = ANY (ARRAY['annual'::text, 'monthly'::text, 'climatology'::text]))); ((territory ~ '^[A-Z]{2}$'::text))
+
 ## Identity, organisations and access
 
 ### approval_requests
@@ -2096,118 +3124,6 @@ Created in `0001_identity_tenancy` · RLS: off
 
 ## Platform, audit and operations
 
-### ai_budget_alerts
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0052_ai_gateway` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `budget_id` | text |  |  |  |
-| `period` | text |  |  |  |
-| `threshold` | integer |  |  |  |
-| `raised_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (budget_id) REFERENCES ai_budgets(id) ON DELETE CASCADE; PK PRIMARY KEY (budget_id, period, threshold)
-
-**Checks:** ((threshold = ANY (ARRAY[50, 80, 100])))
-
-### ai_budgets
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0052_ai_gateway` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `scope` | text |  |  |  |
-| `product` | text | yes |  |  |
-| `tenant_id` | text | yes |  |  |
-| `monthly_limit_micros` | bigint |  |  |  |
-| `max_output_tokens` | integer |  | `1024` |  |
-| `updated_by` | text | yes |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); PK PRIMARY KEY (id); unique index ai_budgets_scope
-
-**Checks:** ((((scope = 'platform'::text) AND (product IS NULL) AND (tenant_id IS NULL)) OR ((scope = 'product'::text) AND (product IS NOT NULL) AND (tenant_id IS NULL)) OR ((scope = 'tenant'::text) AND (product IS NOT NULL) AND (tenant_id IS NOT NULL)))); (((max_output_tokens >= 1) AND (max_output_tokens <= 32000))); ((monthly_limit_micros >= 0)); ((product = ANY (ARRAY['energy'::text, 'operations'::text, 'driver'::text, 'transition'::text, 'platform'::text]))); ((scope = ANY (ARRAY['platform'::text, 'product'::text, 'tenant'::text])))
-
-### ai_controls
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0052_ai_gateway` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | integer |  |  |  |
-| `emergency_off` | boolean |  | `false` |  |
-| `reason` | text | yes |  |  |
-| `updated_by` | text | yes |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-
-**Keys:** PK PRIMARY KEY (id)
-
-**Checks:** ((id = 1))
-
-### ai_prices
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0052_ai_gateway` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `provider` | text |  |  |  |
-| `model` | text |  |  |  |
-| `effective_from` | timestamp with time zone |  |  |  |
-| `input_usd_per_mtok` | numeric(12,4) |  |  |  |
-| `output_usd_per_mtok` | numeric(12,4) |  |  |  |
-| `source` | text |  |  |  |
-| `created_by` | text | yes |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-
-**Keys:** PK PRIMARY KEY (id); unique UNIQUE (provider, model, effective_from); unique index ai_prices_provider_model_effective_from_key
-
-**Checks:** ((input_usd_per_mtok >= (0)::numeric)); ((output_usd_per_mtok >= (0)::numeric))
-
-### ai_usage
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0052_ai_gateway` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `idempotency_key` | text |  |  |  |
-| `period` | text |  |  |  |
-| `tenant_id` | text | yes |  |  |
-| `product` | text |  |  |  |
-| `feature` | text |  |  |  |
-| `user_id` | text | yes |  |  |
-| `provider` | text |  |  |  |
-| `model` | text |  |  |  |
-| `price_id` | text |  |  |  |
-| `data_class` | text |  |  |  |
-| `state` | text |  |  |  |
-| `reserved_micros` | bigint |  |  |  |
-| `cost_micros` | bigint | yes |  |  |
-| `input_tokens` | integer | yes |  |  |
-| `output_tokens` | integer | yes |  |  |
-| `request_hash` | text |  |  |  |
-| `outcome` | text | yes |  |  |
-| `error` | text | yes |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `settled_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (price_id) REFERENCES ai_prices(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (idempotency_key); unique index ai_usage_idempotency_key_key
-
-**Checks:** (((state = 'settled'::text) = (cost_micros IS NOT NULL))); ((cost_micros >= 0)); ((data_class = ANY (ARRAY['synthetic'::text, 'public'::text, 'customer'::text, 'institutional'::text, 'vehicle'::text]))); ((period ~ '^[0-9]{4}-[0-9]{2}$'::text)); ((reserved_micros >= 0)); ((state = ANY (ARRAY['reserved'::text, 'settled'::text, 'released'::text, 'unknown'::text])))
-
 ### audit_events
 
 Append-only audit trail (who, what, organisation, correlation id). The app role may INSERT and SELECT only.
@@ -2272,360 +3188,6 @@ Created in `0006_beta_readiness` · RLS: system_access (ALL), tenant_isolation (
 
 **Checks:** ((kind = ANY (ARRAY['created'::text, 'reply'::text, 'note'::text, 'state'::text, 'decision'::text, 'assigned'::text])))
 
-### ecosystem_consents
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0046_cross_product_contributions` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('ecosystem_consents_id_seq'::regclass)` |  |
-| `tenant_id` | text |  |  |  |
-| `jurisdiction` | text |  |  |  |
-| `indicator` | text |  |  |  |
-| `granted_by` | text |  |  |  |
-| `granted_at` | timestamp with time zone |  |  |  |
-| `revoked_by` | text | yes |  |  |
-| `revoked_at` | timestamp with time zone | yes |  |  |
-| `expires_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (granted_by) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index ecosystem_consents_active (partial: (revoked_at IS NULL))
-
-**Checks:** (((revoked_at IS NULL) = (revoked_by IS NULL)))
-
-### ecosystem_contribution_events
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0046_cross_product_contributions` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('ecosystem_contribution_events_id_seq'::regclass)` |  |
-| `contribution_id` | text |  |  |  |
-| `from_state` | text | yes |  |  |
-| `to_state` | text |  |  |  |
-| `actor_user_id` | text | yes |  |  |
-| `actor_role` | text |  |  |  |
-| `note` | text | yes |  |  |
-| `at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (contribution_id) REFERENCES ecosystem_contributions(id); PK PRIMARY KEY (id)
-
-### ecosystem_contributions
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0046_cross_product_contributions` · RLS: off · Triggers: ecosystem_contribution_guard → ecosystem_contribution_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `jurisdiction` | text |  |  |  |
-| `agency_id` | text |  |  |  |
-| `indicator` | text |  |  |  |
-| `period_label` | text |  |  |  |
-| `version` | integer |  |  |  |
-| `state` | text |  |  |  |
-| `synthetic` | boolean |  |  |  |
-| `payload` | jsonb |  |  |  |
-| `consent_ids` | bigint[] |  |  |  |
-| `submitted_by` | text |  |  |  |
-| `reviewed_by` | text | yes |  |  |
-| `accepted_by` | text | yes |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (accepted_by) REFERENCES users(id); FK FOREIGN KEY (agency_id) REFERENCES transition_agencies(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); FK FOREIGN KEY (reviewed_by) REFERENCES users(id); FK FOREIGN KEY (submitted_by) REFERENCES users(id); PK PRIMARY KEY (id); unique UNIQUE (jurisdiction, indicator, period_label, version); unique index ecosystem_contributions_jurisdiction_indicator_period_label_key; unique index ecosystem_contributions_open (partial: (state = ANY (ARRAY['submitted'::text, 'reviewed'::text])))
-
-**Checks:** (((reviewed_by IS NULL) OR (reviewed_by <> submitted_by))); (((accepted_by IS NULL) OR ((accepted_by <> submitted_by) AND (accepted_by IS DISTINCT FROM reviewed_by)))); (((state <> 'accepted'::text) OR ((reviewed_by IS NOT NULL) AND (accepted_by IS NOT NULL)))); ((state = ANY (ARRAY['submitted'::text, 'reviewed'::text, 'returned'::text, 'accepted'::text, 'withdrawn'::text])))
-
-### ecosystem_release_ledger
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0047_contribution_disclosure` · RLS: off · Triggers: ecosystem_ledger_immutable → ecosystem_ledger_immutable()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('ecosystem_release_ledger_id_seq'::regclass)` |  |
-| `jurisdiction` | text |  |  |  |
-| `indicator` | text |  |  |  |
-| `year` | text |  |  |  |
-| `kind` | text |  |  |  |
-| `orgs` | text[] |  |  |  |
-| `release` | jsonb |  |  |  |
-| `actor_user_id` | text | yes |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); PK PRIMARY KEY (id)
-
-**Checks:** ((kind = ANY (ARRAY['preview'::text, 'submission'::text]))); ((year ~ '^[0-9]{4}$'::text))
-
-### edge_batches
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_batches_append_only → edge_append_only()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `gateway_id` | text |  |  |  |
-| `batch_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `sequence` | bigint |  |  |  |
-| `agent_version` | text |  |  |  |
-| `config_revision` | integer |  |  |  |
-| `ack` | jsonb |  |  |  |
-| `received_at` | timestamp with time zone |  |  |  |
-| `content_sha256` | text | yes |  | SHA-256 of the observations acknowledged under this batch id. |
-
-**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (gateway_id, batch_id)
-
-**Checks:** ((content_sha256 ~ '^[0-9a-f]{64}$'::text))
-
-### edge_data_loss
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_data_loss_append_only → edge_append_only()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `from_at` | timestamp with time zone |  |  |  |
-| `to_at` | timestamp with time zone |  |  |  |
-| `observations` | integer |  |  |  |
-| `reason` | text |  |  |  |
-| `reported_at` | timestamp with time zone |  |  |  |
-| `loss_ref` | text | yes |  | The gateway's stable id of the loss record; a repeated report is recorded once. NULL for agents that do not send one. |
-
-**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (gateway_id, loss_ref); unique index edge_data_loss_once
-
-**Checks:** ((to_at >= from_at)); ((loss_ref ~ '^[A-Za-z0-9_-]{8,64}$'::text)); ((observations > 0)); ((reason = ANY (ARRAY['queue_full'::text, 'disk_full'::text, 'corrupt'::text])))
-
-### edge_diagnostic_sessions
-
-C.9EF: an Edge gateway's existing read-only telemetry viewed inside a Field visit for a bounded window, with one optional intervention mark for a descriptive before/after comparison. Never a command path, a diagnosis or an acceptance result.
-
-Created in `0081_edge_diagnostic_sessions` · RLS: edge_diagnostic_sessions_access (ALL), system_access (ALL) · Triggers: edge_diagnostic_sessions_guard → edge_diagnostic_sessions_guard(), edge_diagnostic_sessions_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `visit_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `device_ids` | text[] |  |  |  |
-| `actor_tenant_id` | text |  |  |  |
-| `started_by` | text |  |  |  |
-| `started_at` | timestamp with time zone |  |  |  |
-| `intervention_at` | timestamp with time zone | yes |  |  |
-| `intervention_note` | text | yes |  |  |
-| `ended_by` | text | yes |  |  |
-| `ended_at` | timestamp with time zone | yes |  |  |
-| `end_note` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (actor_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (ended_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (started_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique index edge_diagnostic_sessions_open (partial: (ended_at IS NULL))
-
-**Checks:** (((ended_at IS NULL) = (ended_by IS NULL))); (((ended_at IS NULL) OR (ended_at > started_at))); (((intervention_at IS NULL) = (intervention_note IS NULL))); (((intervention_at IS NULL) OR ((intervention_at > started_at) AND ((ended_at IS NULL) OR (intervention_at < ended_at))))); (((cardinality(device_ids) >= 1) AND (cardinality(device_ids) <= 64))); (((end_note IS NULL) OR (length(end_note) <= 2000))); ((id ~ '^eds_[a-z0-9]{8,40}$'::text)); (((intervention_note IS NULL) OR ((length(intervention_note) >= 5) AND (length(intervention_note) <= 500))))
-
-### edge_enrolments
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `code_hash` | text |  |  |  |
-| `expires_at` | timestamp with time zone |  |  |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `used_at` | timestamp with time zone | yes |  |  |
-| `withdrawn_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (code_hash); unique index edge_enrolments_code_hash_key
-
-**Checks:** (((expires_at > created_at) AND (expires_at <= (created_at + '7 days'::interval)))); ((code_hash ~ '^[0-9a-f]{64}$'::text))
-
-### edge_equipment_mappings
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_mappings_guard → edge_mappings_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `device_id` | text |  |  |  |
-| `profile_key` | text |  |  |  |
-| `profile_version` | integer |  |  |  |
-| `host` | text |  |  |  |
-| `port` | integer |  |  |  |
-| `unit_id` | integer |  |  |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `removed_by` | text | yes |  |  |
-| `removed_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (profile_key, profile_version) REFERENCES edge_profiles(key, version); FK FOREIGN KEY (removed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_equipment_mappings_active (partial: (removed_at IS NULL))
-
-**Checks:** ((host ~ '^[A-Za-z0-9.-]{1,253}$'::text)); (((port >= 1) AND (port <= 65535))); (((unit_id >= 0) AND (unit_id <= 255)))
-
-### edge_gateway_keys
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `public_key` | text |  |  |  |
-| `fingerprint` | text |  |  |  |
-| `status` | text |  | `'pending'::text` |  |
-| `submitted_at` | timestamp with time zone |  |  |  |
-| `decided_by` | text | yes |  |  |
-| `decided_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_keys_one_approved (partial: (status = 'approved'::text)); unique index edge_gateway_keys_one_pending (partial: (status = 'pending'::text))
-
-**Checks:** (((status = 'pending'::text) OR (decided_at IS NOT NULL))); ((public_key ~ '^[A-Za-z0-9+/=]{40,200}$'::text)); ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'revoked'::text, 'superseded'::text])))
-
-### edge_gateway_signals
-
-ST-05: open and past communication problems of an Edge gateway, opened and resolved by the worker. Not a diagnosis of equipment.
-
-Created in `0083_edge_gateway_signals` · RLS: system_access (ALL), tenant_isolation (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `signal` | text |  |  |  |
-| `detail` | jsonb |  | `'{}'::jsonb` |  |
-| `opened_at` | timestamp with time zone |  |  |  |
-| `last_observed_at` | timestamp with time zone |  |  |  |
-| `resolved_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_signals_one_open (partial: (resolved_at IS NULL))
-
-**Checks:** (((last_observed_at >= opened_at) AND ((resolved_at IS NULL) OR (resolved_at >= opened_at)))); ((signal = ANY (ARRAY['offline'::text, 'telemetry_stale'::text, 'equipment_unreachable'::text, 'deliveries_rejected'::text, 'queue_backlog'::text, 'data_loss'::text])))
-
-### edge_gateways
-
-ADR-0010 §4: one gateway, one organisation and installation; approved Ed25519 key; scope never taken from the payload.
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_gateways_guard → edge_gateways_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `name` | text |  |  |  |
-| `status` | text |  | `'pending'::text` |  |
-| `config_revision` | integer |  | `1` |  |
-| `poll_seconds` | integer |  | `60` |  |
-| `agent_version` | text | yes |  |  |
-| `hardware` | text | yes |  |  |
-| `last_seen_at` | timestamp with time zone | yes |  |  |
-| `last_health` | jsonb | yes |  |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `approved_by` | text | yes |  |  |
-| `approved_at` | timestamp with time zone | yes |  |  |
-| `revoked_by` | text | yes |  |  |
-| `revoked_at` | timestamp with time zone | yes |  |  |
-| `revoke_reason` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (approved_by) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
-
-**Checks:** (((status <> 'active'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL)))); (((status <> ALL (ARRAY['revoked'::text, 'decommissioned'::text])) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); ((id ~ '^egw_[a-z0-9]{8,40}$'::text)); (((length(name) >= 1) AND (length(name) <= 120))); (((poll_seconds >= 5) AND (poll_seconds <= 3600))); ((status = ANY (ARRAY['pending'::text, 'awaiting_approval'::text, 'active'::text, 'revoked'::text, 'decommissioned'::text])))
-
-### edge_observations
-
-ADR-0010 §3, §8: provenance-tagged Edge readings; one row per equipment, parameter and instant (duplicates and out-of-order batches never double count).
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: edge_observations_append_only → edge_append_only()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `gateway_id` | text |  |  |  |
-| `device_id` | text |  |  |  |
-| `parameter` | text |  |  |  |
-| `value` | numeric | yes |  |  |
-| `unit` | text |  |  |  |
-| `quality` | text |  |  |  |
-| `observed_at` | timestamp with time zone |  |  |  |
-| `collected_at` | timestamp with time zone |  |  |  |
-| `received_at` | timestamp with time zone |  |  |  |
-| `stale` | boolean |  | `false` |  |
-| `batch_id` | text |  |  |  |
-| `profile` | text |  |  |  |
-| `raw` | jsonb | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (device_id, parameter, observed_at); unique index edge_observations_device_id_parameter_observed_at_key
-
-**Checks:** (((quality = 'good'::text) OR (value IS NULL) OR (quality = 'uncertain'::text))); ((quality = ANY (ARRAY['good'::text, 'invalid'::text, 'uncertain'::text, 'comm_error'::text])))
-
-### edge_profiles
-
-ADR-0010 §6: versioned equipment profiles (data, not code). Read function codes only. Only a synthetic simulator profile exists in C.9E.1.
-
-Created in `0080_edge_gateways` · RLS: off · Triggers: edge_profiles_immutable → edge_profiles_immutable()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `key` | text |  |  |  |
-| `version` | integer |  |  |  |
-| `manufacturer` | text |  |  |  |
-| `model` | text |  |  |  |
-| `firmware` | text | yes |  |  |
-| `verification` | text |  |  |  |
-| `source_document` | text |  |  |  |
-| `min_poll_seconds` | integer |  |  |  |
-| `definition` | jsonb |  |  |  |
-| `created_at` | timestamp with time zone |  | `now()` |  |
-
-**Keys:** PK PRIMARY KEY (key, version)
-
-**Checks:** (((jsonb_typeof((definition -> 'parameters'::text)) = 'array'::text) AND (NOT jsonb_path_exists(definition, '$."parameters"[*]?(@."functionCode" != 3 && @."functionCode" != 4)'::jsonpath)))); ((key ~ '^[a-z][a-z0-9_.-]{1,63}$'::text)); ((min_poll_seconds >= 1)); ((verification = ANY (ARRAY['synthetic'::text, 'documentation_reviewed'::text, 'bench_tested'::text, 'field_validated'::text, 'approved_commercial'::text]))); ((version > 0))
-
-### edge_request_nonces
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0080_edge_gateways` · RLS: system_access (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `gateway_id` | text |  |  |  |
-| `nonce` | text |  |  |  |
-| `seen_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); PK PRIMARY KEY (gateway_id, nonce)
-
-**Checks:** ((nonce ~ '^[A-Za-z0-9_-]{16,64}$'::text))
-
 ### evidence_disposal_authorisations
 
 C.9R RC-01: permanent authorisation for each disposal of retained evidence (reference, reason, requester, approver, login).
@@ -2670,260 +3232,6 @@ Created in `0065_report_integrity_hardening` · RLS: evidence_disposals_tenant (
 **Keys:** FK FOREIGN KEY (authorisation_id) REFERENCES evidence_disposal_authorisations(id); PK PRIMARY KEY (id)
 
 **Checks:** (((length(reason) >= 10) AND (length(reason) <= 2000)))
-
-### field_form_responses
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0071_field_visits` · RLS: field_form_responses_access (ALL), system_access (ALL) · Triggers: field_form_responses_guard → field_form_responses_guard(), field_form_responses_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `visit_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `form_key` | text |  |  |  |
-| `form_version` | integer |  |  |  |
-| `answers` | jsonb |  |  |  |
-| `version` | integer |  | `1` |  |
-| `updated_by` | text |  |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (visit_id, form_key); unique index field_form_responses_visit_id_form_key_key
-
-**Checks:** ((jsonb_typeof(answers) = 'object'::text))
-
-### field_instruments
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `name` | text |  |  |  |
-| `manufacturer` | text | yes |  |  |
-| `model` | text | yes |  |  |
-| `serial` | text | yes |  |  |
-| `calibration_document_id` | text | yes |  |  |
-| `calibration_due_on` | date | yes |  |  |
-| `retired_at` | timestamp with time zone | yes |  |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (calibration_document_id) REFERENCES documents(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (tenant_id, serial); unique index field_instruments_tenant_id_serial_key
-
-**Checks:** (((length(name) >= 1) AND (length(name) <= 120)))
-
-### field_measurements
-
-ADR-0009 §9: provenance-tagged readings; append-only; corrections supersede. No acceptance limits are encoded.
-
-Created in `0071_field_visits` · RLS: field_measurements_access (ALL), system_access (ALL) · Triggers: field_measurements_append_only → field_append_only(), field_measurements_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `visit_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `device_id` | text | yes |  |  |
-| `parameter` | text |  |  |  |
-| `value` | numeric |  |  |  |
-| `unit` | text |  |  |  |
-| `provenance` | text |  |  |  |
-| `method` | text | yes |  |  |
-| `instrument_id` | text | yes |  |  |
-| `instrument_label` | text | yes |  |  |
-| `supersedes_id` | text | yes |  |  |
-| `correction_reason` | text | yes |  |  |
-| `observer_user_id` | text |  |  |  |
-| `observer_tenant_id` | text |  |  |  |
-| `client_op_id` | text | yes |  |  |
-| `observed_at` | timestamp with time zone |  |  |  |
-| `received_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (instrument_id) REFERENCES field_instruments(id); FK FOREIGN KEY (observer_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (observer_user_id) REFERENCES users(id); FK FOREIGN KEY (supersedes_id) REFERENCES field_measurements(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_measurements_client_op_id_key; unique index field_measurements_superseded_once (partial: (supersedes_id IS NOT NULL))
-
-**Checks:** (((provenance <> 'instrument'::text) OR (instrument_id IS NOT NULL))); (((supersedes_id IS NULL) = (correction_reason IS NULL))); (((correction_reason IS NULL) OR (length(btrim(correction_reason)) >= 5))); (((method IS NULL) OR (length(method) <= 500))); ((parameter ~ '^[a-z][a-z0-9_]{1,63}$'::text)); ((provenance = ANY (ARRAY['manual'::text, 'instrument'::text, 'imported'::text, 'calculated'::text, 'edge'::text, 'synthetic'::text]))); (((length(unit) >= 1) AND (length(unit) <= 16)))
-
-### field_observations
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0071_field_visits` · RLS: field_observations_access (ALL), system_access (ALL) · Triggers: field_observations_append_only → field_append_only(), field_observations_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `visit_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `device_id` | text | yes |  |  |
-| `kind` | text |  |  |  |
-| `severity` | text | yes |  |  |
-| `text` | text |  |  |  |
-| `document_id` | text | yes |  |  |
-| `lat` | numeric(9,6) | yes |  |  |
-| `lng` | numeric(9,6) | yes |  |  |
-| `location_source` | text | yes |  |  |
-| `author_user_id` | text |  |  |  |
-| `author_tenant_id` | text |  |  |  |
-| `client_op_id` | text | yes |  |  |
-| `recorded_at` | timestamp with time zone |  |  |  |
-| `received_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (author_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (author_user_id) REFERENCES users(id); FK FOREIGN KEY (device_id) REFERENCES energy_devices(id); FK FOREIGN KEY (document_id) REFERENCES documents(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_observations_client_op_id_key
-
-**Checks:** ((((lat IS NULL) = (lng IS NULL)) AND ((lat IS NULL) = (location_source IS NULL)))); (((lat IS NULL) OR (((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric))))); ((kind = ANY (ARRAY['note'::text, 'defect'::text, 'check'::text, 'safety'::text]))); (((location_source IS NULL) OR (location_source = ANY (ARRAY['surveyed'::text, 'device'::text, 'manual'::text])))); (((severity IS NULL) OR (severity = ANY (ARRAY['low'::text, 'medium'::text, 'high'::text, 'critical'::text])))); (((length(text) >= 1) AND (length(text) <= 4000)))
-
-### field_sync_operations
-
-docs/98 §5: durable per-operation results of Field sync; conflicts and quarantine await supervisor resolution and are never applied automatically.
-
-Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_sync_operations_guard → field_sync_operations_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `op_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `user_id` | text |  |  |  |
-| `visit_id` | text | yes |  |  |
-| `kind` | text |  |  |  |
-| `result` | text |  |  |  |
-| `reason` | text | yes |  |  |
-| `entity_id` | text | yes |  |  |
-| `new_version` | integer | yes |  |  |
-| `payload` | jsonb | yes |  |  |
-| `client_created_at` | timestamp with time zone | yes |  |  |
-| `received_at` | timestamp with time zone |  |  |  |
-| `resolution` | text | yes |  |  |
-| `resolved_by` | text | yes |  |  |
-| `resolved_at` | timestamp with time zone | yes |  |  |
-| `resolution_note` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (resolved_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (op_id)
-
-**Checks:** (((result = ANY (ARRAY['conflict'::text, 'quarantined'::text])) = (payload IS NOT NULL))); (((resolution IS NULL) OR ((result = ANY (ARRAY['conflict'::text, 'quarantined'::text])) AND (resolved_by IS NOT NULL) AND (resolved_at IS NOT NULL) AND (length(btrim(COALESCE(resolution_note, ''::text))) >= 5)))); ((op_id ~ '^[A-Za-z0-9_-]{8,64}$'::text)); (((resolution IS NULL) OR (resolution = ANY (ARRAY['discarded'::text, 'reentered'::text])))); ((result = ANY (ARRAY['applied'::text, 'conflict'::text, 'rejected'::text, 'quarantined'::text])))
-
-### field_time_entries
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0071_field_visits` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_time_entries_guard → field_time_entries_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `visit_id` | text |  |  |  |
-| `user_id` | text |  |  |  |
-| `kind` | text |  |  |  |
-| `started_at` | timestamp with time zone |  |  |  |
-| `ended_at` | timestamp with time zone |  |  |  |
-| `note` | text | yes |  |  |
-| `status` | text |  | `'recorded'::text` |  |
-| `decided_by` | text | yes |  |  |
-| `decided_at` | timestamp with time zone | yes |  |  |
-| `decision_note` | text | yes |  |  |
-| `client_op_id` | text | yes |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (client_op_id); unique index field_time_entries_client_op_id_key
-
-**Checks:** (((ended_at > started_at) AND ((ended_at - started_at) <= '24:00:00'::interval))); (((status = 'recorded'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((decided_by IS NULL) OR (decided_by <> user_id))); ((kind = ANY (ARRAY['travel'::text, 'work'::text, 'standby'::text]))); (((note IS NULL) OR (length(note) <= 1000))); ((status = ANY (ARRAY['recorded'::text, 'approved'::text, 'rejected'::text])))
-
-### fleet_plan_items
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0056_fleet_advisory_plans` · RLS: fleet_plan_items_tenant (ALL), system_access (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `plan_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `vehicle_id` | text |  |  |  |
-| `vehicle_label` | text |  |  |  |
-| `driver_user_id` | text | yes |  |  |
-| `depot` | text | yes |  |  |
-| `departure_at` | timestamp with time zone | yes |  |  |
-| `required_soc_pct` | numeric(5,2) | yes |  |  |
-| `soc_pct` | numeric(5,2) | yes |  |  |
-| `soc_freshness` | text | yes |  |  |
-| `battery_kwh` | numeric(8,2) | yes |  |  |
-| `energy_needed_kwh` | numeric(8,2) | yes |  |  |
-| `charger_kw` | numeric(8,2) |  |  |  |
-| `kw_source` | text |  |  |  |
-| `window_start` | timestamp with time zone | yes |  |  |
-| `window_end` | timestamp with time zone | yes |  |  |
-| `advisory_status` | text |  |  |  |
-| `reason` | text |  |  |  |
-| `priority` | smallint |  | `3` |  |
-
-**Keys:** FK FOREIGN KEY (driver_user_id) REFERENCES users(id); FK FOREIGN KEY (plan_id) REFERENCES fleet_plans(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (vehicle_id) REFERENCES vehicles(id); PK PRIMARY KEY (plan_id, vehicle_id)
-
-**Checks:** (((window_start IS NULL) OR (window_end > window_start))); (((priority >= 1) AND (priority <= 5)))
-
-### fleet_plans
-
-C.9.4.5: versioned advisory fleet charging plans; a person acts on them; never controls chargers.
-
-Created in `0056_fleet_advisory_plans` · RLS: fleet_plans_tenant (ALL), system_access (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `plan_group_id` | text |  |  |  |
-| `version` | integer |  |  |  |
-| `previous_plan_id` | text | yes |  |  |
-| `title` | text |  |  |  |
-| `status` | text |  |  |  |
-| `note` | text | yes |  |  |
-| `methodology` | text |  |  |  |
-| `peak_window_local` | text |  |  |  |
-| `generated_at` | timestamp with time zone |  |  |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  | `now()` |  |
-| `decided_by` | text | yes |  |  |
-| `decided_at` | timestamp with time zone | yes |  |  |
-| `decision_note` | text | yes |  |  |
-| `controls_chargers` | boolean |  | `false` |  |
-
-**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (previous_plan_id) REFERENCES fleet_plans(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (plan_group_id, version); unique index fleet_plans_one_current (partial: (status = ANY (ARRAY['proposed'::text, 'accepted'::text]))); unique index fleet_plans_plan_group_id_version_key
-
-**Checks:** ((((status = ANY (ARRAY['accepted'::text, 'rejected'::text])) = ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL))) OR (status = 'superseded'::text))); (((version = 1) OR (previous_plan_id IS NOT NULL))); ((controls_chargers = false)); (((decision_note IS NULL) OR (length(decision_note) <= 1000))); ((id ~ '^fpl_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 1000))); ((status = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'superseded'::text]))); (((length(title) >= 1) AND (length(title) <= 120))); ((version >= 1))
-
-### home_charging_entries
-
-C.9.4.6: driver-entered home charging records (source manual); never measured by Tropos.
-
-Created in `0054_home_charging_log` · RLS: home_charging_entries_owner (ALL), system_access (ALL)
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `user_id` | text |  |  |  |
-| `vehicle_id` | text | yes |  |  |
-| `started_at` | timestamp with time zone |  |  |  |
-| `ended_at` | timestamp with time zone | yes |  |  |
-| `energy_kwh` | numeric(8,3) |  |  |  |
-| `tariff_minor_per_kwh` | integer | yes |  |  |
-| `cost_minor` | bigint | yes |  |  |
-| `currency` | character(3) | yes |  |  |
-| `note` | text | yes |  |  |
-| `source` | text |  | `'manual'::text` |  |
-| `created_at` | timestamp with time zone |  | `now()` |  |
-| `updated_at` | timestamp with time zone |  | `now()` |  |
-
-**Keys:** FK FOREIGN KEY (user_id) REFERENCES users(id); FK FOREIGN KEY (vehicle_id) REFERENCES vehicles(id); PK PRIMARY KEY (id)
-
-**Checks:** (((ended_at IS NULL) OR (ended_at > started_at))); ((((tariff_minor_per_kwh IS NULL) AND (cost_minor IS NULL)) = (currency IS NULL))); (((cost_minor IS NULL) OR ((cost_minor >= 0) AND (cost_minor <= 10000000)))); (((currency IS NULL) OR (currency ~ '^[A-Z]{3}$'::text))); (((energy_kwh > (0)::numeric) AND (energy_kwh <= (300)::numeric))); ((id ~ '^hce_[A-Za-z0-9_-]+$'::text)); (((note IS NULL) OR (length(note) <= 280))); ((source = 'manual'::text)); (((tariff_minor_per_kwh IS NULL) OR ((tariff_minor_per_kwh >= 0) AND (tariff_minor_per_kwh <= 100000))))
 
 ### idempotency_keys
 
@@ -3072,208 +3380,6 @@ Created in `0050_outbound_messages` · RLS: off
 
 **Checks:** ((channel = ANY (ARRAY['email'::text, 'sms'::text]))); (((state = 'sending'::text) = ((lease_token IS NOT NULL) AND (lease_until IS NOT NULL)))); (((secret_ciphertext IS NULL) OR (state = ANY (ARRAY['queued'::text, 'sending'::text])))); ((state = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'unknown'::text, 'not_configured'::text, 'rate_limited'::text, 'cancelled'::text, 'delivered'::text, 'bounced'::text])))
 
-### public_charging_site_confirmations
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0041_public_charging_sites` · RLS: public_charging_site_confirmations_read (SELECT), system_access (ALL) · Triggers: public_charging_confirmations_guard → public_charging_confirmation_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `listing_id` | bigint |  |  |  |
-| `dataset_version` | text |  |  |  |
-| `run_id` | bigint |  |  |  |
-| `retrieved_at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (listing_id) REFERENCES public_charging_sites(id); FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); PK PRIMARY KEY (listing_id, dataset_version)
-
-### public_charging_sites
-
-Third-party publicly reported charging locations (Phase 6.7.3). Never Tropos-managed assets; read-only; no control, payment or reservation.
-
-Created in `0041_public_charging_sites` · RLS: public_charging_sites_read (SELECT), system_access (ALL) · Triggers: public_charging_sites_guard → public_charging_site_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('public_charging_sites_id_seq'::regclass)` |  |
-| `source_id` | text |  |  |  |
-| `source_record_id` | text |  |  |  |
-| `territory` | text |  |  |  |
-| `name` | text | yes |  |  |
-| `town` | text | yes |  |  |
-| `latitude` | numeric |  |  |  |
-| `longitude` | numeric |  |  |  |
-| `connectors` | jsonb |  | `'[]'::jsonb` |  |
-| `access` | jsonb |  | `'{}'::jsonb` |  |
-| `operator` | text | yes |  |  |
-| `data_provider` | text | yes |  |  |
-| `provider_licence` | text | yes |  |  |
-| `provider_url` | text | yes |  |  |
-| `reported_operational` | boolean | yes |  |  |
-| `number_of_points` | integer | yes |  |  |
-| `date_last_verified` | timestamp with time zone | yes |  |  |
-| `date_last_status_update` | timestamp with time zone | yes |  |  |
-| `display_permitted` | boolean |  |  |  |
-| `content_hash` | text |  |  |  |
-| `dataset_version` | text |  |  |  |
-| `retrieved_at` | timestamp with time zone |  |  |  |
-| `original_ref` | text |  |  |  |
-| `run_id` | bigint |  |  |  |
-| `superseded_by` | bigint | yes |  |  |
-| `recorded_at` | timestamp with time zone |  | `now()` |  |
-
-**Keys:** FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); FK FOREIGN KEY (superseded_by) REFERENCES public_charging_sites(id); PK PRIMARY KEY (id); unique UNIQUE (source_id, source_record_id, dataset_version); unique index public_charging_sites_source_id_source_record_id_dataset_ve_key
-
-**Checks:** (((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))); (((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))); ((source_record_id ~ '^[A-Z]{2,5}-[0-9]{1,12}$'::text)); ((territory ~ '^[A-Z]{2}$'::text))
-
-### public_data_sources
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0037_public_data` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `publisher` | text |  |  |  |
-| `dataset_name` | text |  |  |  |
-| `original_url` | text |  |  |  |
-| `access_url` | text | yes |  |  |
-| `licence_name` | text | yes |  |  |
-| `licence_url` | text | yes |  |  |
-| `licence_status` | text |  |  |  |
-| `commercial_reuse` | text |  |  |  |
-| `redistribution` | text |  |  |  |
-| `storage_caching` | text |  |  |  |
-| `derivatives` | text |  |  |  |
-| `attribution` | text | yes |  |  |
-| `third_party_restrictions` | text | yes |  |  |
-| `geographic_coverage` | text | yes |  |  |
-| `temporal_coverage` | text | yes |  |  |
-| `update_frequency` | text | yes |  |  |
-| `last_ingested_at` | timestamp with time zone | yes |  |  |
-| `last_licence_review` | date | yes |  |  |
-| `verification` | text |  |  |  |
-| `quality_limitations` | text | yes |  |  |
-| `reviewer` | text | yes |  |  |
-| `suspended` | boolean |  | `false` |  |
-| `updated_at` | timestamp with time zone |  | `now()` |  |
-
-**Keys:** PK PRIMARY KEY (id)
-
-**Checks:** ((commercial_reuse = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((derivatives = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((id ~ '^[a-z0-9][a-z0-9._-]{1,60}$'::text)); ((licence_status = ANY (ARRAY['green'::text, 'amber'::text, 'red'::text]))); ((original_url ~ '^https://'::text)); ((redistribution = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((storage_caching = ANY (ARRAY['permitted'::text, 'conditional'::text, 'not_permitted'::text, 'unknown'::text]))); ((verification = ANY (ARRAY['verified'::text, 'pending'::text, 'unverified'::text])))
-
-### public_indicators
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0037_public_data` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `source_id` | text |  |  |  |
-| `code` | text |  |  |  |
-| `name` | text |  |  |  |
-| `unit` | text |  |  |  |
-| `decimals` | integer | yes |  |  |
-| `licence_status` | text |  |  |  |
-| `licence_name` | text | yes |  |  |
-| `licence_url` | text | yes |  |  |
-| `licence_evidence` | text | yes |  |  |
-| `customer_visible` | boolean |  | `false` |  |
-| `exportable` | boolean |  | `false` |  |
-| `api_permitted` | boolean |  | `false` | Licence allows returning values through the customer API (redistribution). Display-only indicators are shown in Tropos screens but not served by /v1/public-data/observations. |
-| `derivatives_permitted` | boolean |  | `false` |  |
-| `provider` | text | yes |  | Original data provider named in the publisher's metadata (for example the IEA behind World Bank energy series); shown in the attribution. |
-| `definition` | text | yes |  |  |
-| `methodology` | text | yes |  |  |
-| `limitations` | text | yes |  |  |
-| `metadata_ref` | text | yes |  |  |
-| `periodicity` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); PK PRIMARY KEY (source_id, code)
-
-**Checks:** (((length(code) >= 1) AND (length(code) <= 80))); ((licence_status = ANY (ARRAY['green'::text, 'amber'::text, 'red'::text])))
-
-### public_ingestion_runs
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0037_public_data` · RLS: off
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('public_ingestion_runs_id_seq'::regclass)` |  |
-| `source_id` | text |  |  |  |
-| `mode` | text |  |  |  |
-| `snapshot_sha256` | text | yes |  |  |
-| `started_at` | timestamp with time zone |  | `now()` |  |
-| `finished_at` | timestamp with time zone | yes |  |  |
-| `status` | text |  |  |  |
-| `seen` | integer |  | `0` |  |
-| `inserted` | integer |  | `0` |  |
-| `unchanged` | integer |  | `0` |  |
-| `revised` | integer |  | `0` |  |
-| `rejected` | integer |  | `0` |  |
-| `report` | jsonb |  | `'{}'::jsonb` |  |
-| `bundle_created_at` | timestamp with time zone | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (source_id) REFERENCES public_data_sources(id); PK PRIMARY KEY (id)
-
-**Checks:** ((mode = ANY (ARRAY['live'::text, 'snapshot'::text, 'fixture'::text]))); ((status = ANY (ARRAY['running'::text, 'succeeded'::text, 'partial'::text, 'failed'::text, 'refused'::text])))
-
-### public_observation_confirmations
-
-Later dataset versions that republished an observation's value unchanged (Phase 6.7.3). Used to find the newest confirmed version; append-only.
-
-Created in `0039_public_data_confirmations` · RLS: public_observation_confirmations_read (SELECT), system_access (ALL) · Triggers: public_observation_confirmations_guard → public_observation_confirmation_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `observation_id` | bigint |  |  |  |
-| `dataset_version` | text |  |  |  |
-| `run_id` | bigint |  |  |  |
-| `retrieved_at` | timestamp with time zone |  |  |  |
-| `recorded_at` | timestamp with time zone |  | `now()` |  |
-
-**Keys:** FK FOREIGN KEY (observation_id) REFERENCES public_observations(id); FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); PK PRIMARY KEY (observation_id, dataset_version)
-
-### public_observations
-
-Public reference observations (Phase 6.7). Not Tropos-connected activity. Immutable; revisions add rows.
-
-Created in `0037_public_data` · RLS: public_observations_read (SELECT), system_access (ALL) · Triggers: public_observations_guard → public_observation_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | bigint |  | `nextval('public_observations_id_seq'::regclass)` |  |
-| `source_id` | text |  |  |  |
-| `indicator_code` | text |  |  |  |
-| `territory` | text |  |  |  |
-| `boundary` | text |  | `'national'::text` | national \| subnational \| regional \| point. A point value describes one coordinate (one model grid cell), never the whole territory. |
-| `period` | text |  |  |  |
-| `value` | numeric | yes |  |  |
-| `unit` | text |  |  |  |
-| `provenance` | text |  |  |  |
-| `original_ref` | text |  |  |  |
-| `publication_date` | date | yes |  |  |
-| `retrieved_at` | timestamp with time zone |  |  |  |
-| `method_version` | text | yes |  |  |
-| `quality_flags` | text[] |  | `'{}'::text[]` |  |
-| `dataset_version` | text |  |  |  |
-| `licence_ref` | text |  |  |  |
-| `run_id` | bigint |  |  |  |
-| `superseded_by` | bigint | yes |  |  |
-| `recorded_at` | timestamp with time zone |  | `now()` |  |
-| `point_id` | text |  | `''::text` |  |
-| `temporal` | text |  | `'annual'::text` | annual \| monthly \| climatology (long-term calendar-month mean; window in method_version). |
-| `latitude` | numeric | yes |  |  |
-| `longitude` | numeric | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (run_id) REFERENCES public_ingestion_runs(id); FK FOREIGN KEY (source_id, indicator_code) REFERENCES public_indicators(source_id, code); FK FOREIGN KEY (superseded_by) REFERENCES public_observations(id); PK PRIMARY KEY (id); unique UNIQUE (source_id, indicator_code, territory, boundary, point_id, temporal, period, dataset_version); unique index public_observations_record_version_key
-
-**Checks:** ((boundary = ANY (ARRAY['national'::text, 'subnational'::text, 'regional'::text, 'point'::text]))); (((value IS NULL) = (provenance = 'unavailable'::text))); (((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric))); (((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric))); ((((temporal = 'annual'::text) AND (period ~ '^\d{4}(-(0[1-9]\|1[0-2]))?$'::text)) OR ((temporal = 'monthly'::text) AND (period ~ '^\d{4}-(0[1-9]\|1[0-2])$'::text)) OR ((temporal = 'climatology'::text) AND (period ~ '^CLIM-((0[1-9]\|1[0-2])\|ANN)$'::text)))); ((((boundary = 'point'::text) = (point_id <> ''::text)) AND ((boundary <> 'point'::text) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL))))); (((point_id = ''::text) OR (point_id ~ '^[a-z0-9-]{3,40}$'::text))); ((provenance = ANY (ARRAY['publicly_reported'::text, 'officially_submitted'::text, 'independently_verified'::text, 'modelled'::text, 'estimated'::text, 'forecast'::text, 'simulated'::text, 'user_supplied'::text, 'unavailable'::text]))); ((temporal = ANY (ARRAY['annual'::text, 'monthly'::text, 'climatology'::text]))); ((territory ~ '^[A-Z]{2}$'::text))
-
 ### push_tokens
 
 Device push tokens per person.
@@ -3358,100 +3464,6 @@ Created in `0009_platform_admin` · RLS: off · Triggers: security_events_no_upd
 **Keys:** PK PRIMARY KEY (id)
 
 **Checks:** ((severity = ANY (ARRAY['info'::text, 'warning'::text, 'high'::text])))
-
-### service_delegations
-
-ADR-0009: provider organisation access to named customer installations for named activities and a period, approved by the customer.
-
-Created in `0069_field_edge_shared` · RLS: service_delegations_parties (ALL), system_access (ALL) · Triggers: service_delegations_guard → service_delegations_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `provider_tenant_id` | text |  |  |  |
-| `customer_tenant_id` | text |  |  |  |
-| `energy_site_ids` | text[] |  |  |  |
-| `activities` | text[] |  |  |  |
-| `reference` | text | yes |  |  |
-| `effective_from` | timestamp with time zone |  |  |  |
-| `expires_at` | timestamp with time zone |  |  |  |
-| `status` | text |  | `'proposed'::text` |  |
-| `requested_by` | text |  |  |  |
-| `requested_at` | timestamp with time zone |  |  |  |
-| `decided_by` | text | yes |  |  |
-| `decided_at` | timestamp with time zone | yes |  |  |
-| `decision_note` | text | yes |  |  |
-| `revoked_by` | text | yes |  |  |
-| `revoked_at` | timestamp with time zone | yes |  |  |
-| `revoke_reason` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (customer_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (decided_by) REFERENCES users(id); FK FOREIGN KEY (provider_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (requested_by) REFERENCES users(id); FK FOREIGN KEY (revoked_by) REFERENCES users(id); PK PRIMARY KEY (id)
-
-**Checks:** (((cardinality(activities) >= 1) AND (activities <@ ARRAY['service_visit'::text, 'preventive_maintenance'::text, 'corrective_maintenance'::text, 'inspection'::text, 'commissioning_support'::text, 'measurement'::text, 'uav_inspection'::text, 'energy_audit'::text, 'diagnostic_session'::text]))); ((provider_tenant_id <> customer_tenant_id)); (((expires_at > effective_from) AND (expires_at <= (effective_from + '3 years'::interval)))); (((status <> 'active'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((status <> 'declined'::text) OR ((decided_by IS NOT NULL) AND (decided_at IS NOT NULL)))); (((status <> 'revoked'::text) OR ((revoked_by IS NOT NULL) AND (revoked_at IS NOT NULL) AND (length(btrim(COALESCE(revoke_reason, ''::text))) >= 5)))); (((cardinality(energy_site_ids) >= 1) AND (cardinality(energy_site_ids) <= 200))); (((reference IS NULL) OR (length(reference) <= 120))); ((status = ANY (ARRAY['proposed'::text, 'active'::text, 'declined'::text, 'revoked'::text])))
-
-### service_visit_events
-
-_No description yet: add a COMMENT ON TABLE in a new migration._
-
-Created in `0071_field_visits` · RLS: service_visit_events_access (ALL), system_access (ALL) · Triggers: service_visit_events_append_only → field_append_only(), service_visit_events_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `seq` | bigint |  |  |  |
-| `visit_id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `from_state` | text | yes |  |  |
-| `to_state` | text |  |  |  |
-| `action` | text |  |  |  |
-| `assignee_user_id` | text | yes |  |  |
-| `actor_user_id` | text |  |  |  |
-| `actor_tenant_id` | text |  |  |  |
-| `note` | text | yes |  |  |
-| `client_op_id` | text | yes |  |  |
-| `at` | timestamp with time zone |  |  |  |
-
-**Keys:** FK FOREIGN KEY (actor_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (actor_user_id) REFERENCES users(id); FK FOREIGN KEY (assignee_user_id) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id)
-
-**Checks:** (((note IS NULL) OR (length(note) <= 2000)))
-
-### service_visits
-
-ADR-0009 §2: a field visit under exactly one work order. Ending a visit never closes the work order; verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval.
-
-Created in `0071_field_visits` · RLS: service_visits_access (ALL), system_access (ALL) · Triggers: service_visits_guard → service_visits_guard(), service_visits_open_session_guard → service_visits_open_session_guard(), service_visits_site_tenant → field_site_tenant_guard()
-
-| Column | Type | Null | Default | Description |
-|---|---|:-:|---|---|
-| `id` | text |  |  |  |
-| `tenant_id` | text |  |  |  |
-| `energy_site_id` | text |  |  |  |
-| `work_order_id` | text |  |  |  |
-| `provider_tenant_id` | text | yes |  |  |
-| `delegation_id` | text | yes |  |  |
-| `activity` | text |  |  |  |
-| `title` | text |  |  |  |
-| `instructions` | text | yes |  |  |
-| `form_key` | text | yes |  |  |
-| `form_version` | integer | yes |  |  |
-| `state` | text |  | `'planned'::text` |  |
-| `assignee_user_id` | text | yes |  |  |
-| `scheduled_start` | timestamp with time zone | yes |  |  |
-| `scheduled_end` | timestamp with time zone | yes |  |  |
-| `version` | integer |  | `1` |  |
-| `created_by` | text |  |  |  |
-| `created_at` | timestamp with time zone |  |  |  |
-| `updated_at` | timestamp with time zone |  |  |  |
-| `submitted_at` | timestamp with time zone | yes |  |  |
-| `verified_by` | text | yes |  |  |
-| `verified_at` | timestamp with time zone | yes |  |  |
-| `review_note` | text | yes |  |  |
-| `cancel_reason` | text | yes |  |  |
-
-**Keys:** FK FOREIGN KEY (assignee_user_id) REFERENCES users(id); FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (delegation_id) REFERENCES service_delegations(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (provider_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (verified_by) REFERENCES users(id); FK FOREIGN KEY (work_order_id) REFERENCES work_orders(id); PK PRIMARY KEY (id)
-
-**Checks:** ((activity = ANY (ARRAY['service_visit'::text, 'preventive_maintenance'::text, 'corrective_maintenance'::text, 'inspection'::text, 'commissioning_support'::text, 'measurement'::text, 'uav_inspection'::text, 'energy_audit'::text, 'diagnostic_session'::text]))); (((provider_tenant_id IS NULL) OR (provider_tenant_id <> tenant_id))); (((provider_tenant_id IS NULL) = (delegation_id IS NULL))); (((scheduled_end IS NULL) OR (scheduled_start IS NULL) OR (scheduled_end > scheduled_start))); (((state <> ALL (ARRAY['assigned'::text, 'accepted'::text, 'in_progress'::text, 'paused'::text, 'submitted'::text, 'changes_requested'::text])) OR (assignee_user_id IS NOT NULL))); (((state <> 'verified'::text) OR ((verified_by IS NOT NULL) AND (verified_at IS NOT NULL)))); (((state <> 'cancelled'::text) OR (length(btrim(COALESCE(cancel_reason, ''::text))) >= 5))); (((form_key IS NULL) = (form_version IS NULL))); (((instructions IS NULL) OR (length(instructions) <= 4000))); ((state = ANY (ARRAY['planned'::text, 'assigned'::text, 'accepted'::text, 'in_progress'::text, 'paused'::text, 'submitted'::text, 'changes_requested'::text, 'verified'::text, 'closed'::text, 'cancelled'::text]))); (((length(title) >= 1) AND (length(title) <= 200)))
 
 ### storage_orphan_review_items
 

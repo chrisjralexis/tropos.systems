@@ -20,7 +20,9 @@ flowchart LR
     OPS["Tropos Operations<br/>React web + BFF server.mjs"]
     EN["Tropos Energy<br/>React web + BFF"]
     TR["Tropos Transition<br/>React web + BFF"]
+    FLD["Tropos Field Mobile<br/>installable web app + BFF"]
   end
+  GW["Tropos Edge gateway<br/>read-only agent (simulator: SIM)"]
   subgraph Core["Tropos Core (services/core-api, Node 22, Hono)"]
     API["HTTP API /v1<br/>auth · RBAC · capabilities"]
     ENG["Background engine<br/>sessions · outbox · jobs"]
@@ -36,6 +38,8 @@ flowchart LR
   OPS -->|"/api proxy"| API
   EN -->|"/api proxy"| API
   TR -->|"/api proxy"| API
+  FLD -->|"/api proxy, also later when offline"| API
+  GW -->|"signed requests"| API
   API --> DB
   ENG --> DB
   API --> OBJ
@@ -150,12 +154,13 @@ flowchart LR
   subgraph Sources
     V1["Vendor cloud APIs<br/>Huawei · SolarEdge · Victron … EXT<br/>(synthetic feeds: SIM)"]
     CSV["CSV import (customer / portal export)<br/>Approved for production"]
-    EDGE["Edge gateway (Modbus, SunSpec) · PLANNED"]
+    EDGE["Edge gateway, Modbus TCP read-only<br/>(synthetic simulator: SIM; real equipment: EXT)"]
   end
   V1 -->|"read-only polling, quota-limited<br/>services/energy-connectors.ts"| RAW["telemetry_raw<br/>(payload kept as evidence)"]
   RAW -->|"normalisers integrations/energy/vendors.ts<br/>units, cumulative counters, local time"| INT[("energy_intervals<br/>15-min kWh, UTC, source + quality")]
   CSV -->|"dry run → validation token → import<br/>modules/energy-import.ts"| INT
-  EDGE -.-> RAW
+  EDGE -->|"signed, acknowledged batches<br/>modules/edge.ts"| OBS[("edge_observations<br/>readings with source edge")]
+  OBS --> APP
   INT --> KPI["KPIs in the SITE's time zone<br/>modules/energy.ts, packages/shared domain/energy.ts<br/>gaps stay gaps; coverage threshold"]
   KPI --> APP["Tropos Energy app"]
   KPI --> REP["Client reports (HTML/PDF, CSV)<br/>services/energy-report.ts"]
@@ -217,10 +222,13 @@ flowchart LR
 ```mermaid
 flowchart TB
   U["Users (browsers, Driver app)"] --> LB["Load balancer / TLS · EXT"]
-  LB --> WEB["Web servers: Operations, Energy, Transition<br/>(server.mjs: static build, CSP, /bff cookies, /api proxy)"]
-  LB --> APIx["Core API container(s)<br/>deploy/Dockerfile, ENGINE=on on one replica"]
-  WEB --> APIx
-  APIx --> PG[("Managed PostgreSQL 16 · EXT<br/>requests run as tropos_app (SET LOCAL ROLE); owner login for migrations and reviewed db.sys paths")]
+  LB --> WEB["Web servers: Operations, Energy; Transition and Field by profile<br/>(server.mjs: static build, CSP, /bff cookies, /api proxy)"]
+  GWS["Edge gateways · EXT"] --> LB
+  LB --> ING["Edge ingress, by profile<br/>four signed paths only"]
+  WEB --> APIL["Internal load balancer"]
+  ING --> APIL
+  APIL --> APIx["Core API replicas (ENGINE=off)<br/>and one worker (ENGINE=on), private"]
+  APIx --> PG[("Managed PostgreSQL 16 · EXT<br/>runtime login owns nothing; requests run as tropos_app; the owner login only migrates")]
   APIx --> S3[("S3-compatible private bucket · EXT")]
   APIx --> MON["Error reports and alerts webhooks · EXT"]
   CI["GitHub Actions CI: checks, PostgreSQL tests,<br/>Docker build + container smoke, browser e2e"] -->|"image tropos:&lt;sha&gt;"| REG["Container registry · EXT"]

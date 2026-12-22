@@ -17,7 +17,7 @@
 On a computer with Node.js 22 and the repository:
 
 ```
-npm install
+npm ci
 npm run demo
 ```
 

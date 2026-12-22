@@ -20,8 +20,12 @@ for (const f of readdirSync(migDir).filter((x) => x.endsWith('.sql')).sort())
 const DOMAINS: [string, RegExp][] = [
   ['Tropos Transition', /^transition_/],
   ['Payments, wallet and money', /^(wallets|ledger_entries|payments|payment_|refunds|receipt_sequences|site_agreements|subscriptions|subscription_limits|usage_snapshots|tariff_versions)$|^payment_/],
-  ['Charging and vehicles', /^(sites|chargers|connectors|charging_sessions|charger_commands|session_meter_values|csms_|charging_plans|depots|driver_favourites|vehicles|vehicle_|consents)/],
+  ['Charging and vehicles', /^(sites|chargers|connectors|charging_sessions|charger_commands|session_meter_values|csms_|charging_plans|depots|driver_favourites|vehicles|vehicle_|consents|fleet_plan|home_charging_)/],
   ['Energy and maintenance', /^(portfolios|energy_|device_readings|telemetry_raw|integration_connections|alarms|work_orders|maintenance_plans|inspection|warranty_claims|documents|report_)/],
+  ['Tropos Field', /^(service_|field_)/],
+  ['Tropos Edge', /^edge_/],
+  ['Tropos Intelligence', /^ai_/],
+  ['Public data and cross-product reporting', /^(public_|ecosystem_)/],
   ['Identity, organisations and access', /^(tenants|users|memberships|departments|invitations|auth_|support_access_grants|approval_requests|privacy_preferences|data_requests|retention_policies)/],
   ['Platform, audit and operations', /.*/],
 ];
