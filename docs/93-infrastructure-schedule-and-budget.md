@@ -77,7 +77,7 @@ These are not infrastructure. They are listed so that nothing is forgotten, and 
 2. **Gate C accounts:** domain and DNS (OA-09), VM provider (OA-10), managed PostgreSQL (OA-11), bucket (OA-12), IdP (OA-13), e-mail (OA-19), budget (OA-14).
 3. **Provision staging** following [78](78-staging-setup-guide.md) and [80](80-dokploy-staging-package.md), deploying only a published image digest.
 4. **Staging acceptance:**
-   * run `scripts/verify-env.mjs`, `scripts/db-tls-assurance.mjs`, the container smoke and `scripts/rehearsal-checks.mjs` against staging;
+   * run `cli.mjs verify` ([docs/67](67-deployment-runbook.md)), `scripts/db-tls-assurance.mjs`, the container smoke and `scripts/rehearsal-checks.mjs` against staging;
    * run a backup and restore drill;
    * re-measure capacity on the real VM.
 5. **Pilot production**, after pilot agreements (OA-15, OA-20).

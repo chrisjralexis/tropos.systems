@@ -74,7 +74,7 @@ Ingress limits: `EDGE_*` ([docs/103 §3](../../103-field-edge-staging-package.md
 ## Integration status
 
 One profile exists: `synthetic.inverter@1`, verification `synthetic`. A real profile needs the manufacturer's document for the
-installed firmware, then a bench test ([external integrations](../08-integrations.md)).
+installed firmware, then a bench test ([how to write one](../08-integrations.md#an-equipment-profile-edge)).
 
 ## Limitations
 
