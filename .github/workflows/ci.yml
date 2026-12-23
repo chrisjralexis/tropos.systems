@@ -328,7 +328,26 @@ jobs:
         run: |
           $COMPOSE stop -t 20
           test -z "$($COMPOSE ps --status running -q)"
+          # C.10.8: ended by themselves, not killed after the timeout (exit code 137): the web servers used to be.
+          for s in api worker operations energy transition; do c=$($COMPOSE ps -a --format '{{.ExitCode}}' $s); test "$c" = 0 || { echo "$s ended with $c"; exit 1; }; done
           $COMPOSE down -v
+      - name: Failures and recovery, rehearsed with the real staging settings (C.10.8; synthetic, never an acceptance)
+        # What happens when a part fails and what comes back by itself (docs/58 §7), then a backup, a NEW database server and bucket,
+        # the restoration and the proof that it is the same (docs/58 §3). F1, F5 and F10 take minutes and have unit tests instead.
+        env: { REHEARSAL_COMMIT: "${{ github.sha }}" }
+        run: |
+          node scripts/staging-rehearsal.mjs up --image tropos:ci
+          node scripts/staging-rehearsal.mjs accept > /dev/null
+          node scripts/staging-rehearsal.mjs faults --only F2,F3,F4,F6,F7,F8,F9,F12
+          node scripts/staging-rehearsal.mjs recover
+          node scripts/staging-rehearsal.mjs accept
+          cat /tmp/tropos-staging-rehearsal/evidence/faults.md /tmp/tropos-staging-rehearsal/evidence/acceptance-rehearsal.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Rehearsal logs on failure
+        if: failure()
+        run: docker ps -a --filter name=tropos-rehearsal --format '{{.Names}} {{.Status}}'; for c in api-1 api-b-1 worker-1 operations-1; do echo "── $c"; docker logs --tail 60 "tropos-rehearsal-$c" 2>&1 || true; done
+      - name: Rehearsal removed, with its passwords and keys
+        if: always()
+        run: node scripts/staging-rehearsal.mjs down
 
   e2e:
     name: Browser end-to-end (Driver web, Energy, Operations)

@@ -83,6 +83,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
 
 ### From 1.0.0-rc.3 back to 1.0.0-rc.2: only after a decision
 
+> **Since migration `0096` (C.10.8) the software waits for this decision.** As soon as one facility has been closed, the database no longer allows rc.2: its `/readyz` answers 503 and it gets no request. Shown with the real images
+> on 23 December 2026: "ready" before the first closing, "not ready" after it; rc.3 still runs. Reopening the facility does not lift it. Without `0096`, on rc.3 itself, only the steps below protect you.
+
 **1.0.0-rc.2 is not a safe operational rollback.** It starts on the newer database and `/readyz` says `ready`, because the migrations only add things.
 Ready means that it runs. It does not mean that what it says is right (rehearsed on 23 December 2026):
 
@@ -99,7 +102,13 @@ In this order:
 2. **Look, changing nothing:** `SELECT id, name, closed_on FROM energy_sites WHERE closed_on IS NOT NULL ORDER BY closed_on;`
 3. **No facility is closed:** rc.2 can run for a limited time. The person responsible for operation decides, and knows the errors of rc.2.
 4. **A facility is closed: the owner decides, in writing** (OA-C107-02). Either the backup from before the upgrade is restored into a new database; everything recorded
-   since then is missing there and has to be listed first. Or rc.2 runs for a limited time, and everybody who uses Tropos Energy is told which facilities are closed.
+   since then is missing there and has to be listed first (`scripts/db-since.sh`, [58 §3](58-operations-runbook.md#3--restore-procedure)). Or rc.2 runs for a limited time, and everybody who uses Tropos Energy is told which facilities are closed.
+   For that second way the schema owner records the decision, and only then rc.2 starts:
+
+   ```sql
+   UPDATE schema_compat SET min_app_schema = '0080_edge_gateways.sql', evidence = evidence || '. Decision of the owner: <reference, date, name of the role>'
+     WHERE name = '0093_energy_site_closing_and_recommissioning.sql';
+   ```
 
 **Never reopen a facility to make this easier.** That a facility was closed, when, and by whom is a record of two people. Reopening says that it operates again; it needs
 the same two people, a true reason, and here the owner's approval.
@@ -109,7 +118,7 @@ the same two people, a true reason, and here the owner's approval.
 | Item | Target (proposal) | Mechanism |
 |---|---|---|
 | Database | RPO ≤ 15 min, RTO ≤ 4 h | Managed point-in-time recovery, plus daily `scripts/db-backup.sh` to separate storage |
-| Restore drill | Monthly, plus before go-live | `db-restore.sh` → `db-verify.sh` (row counts, money totals, RLS, app-role privileges). CI runs the same path on every push |
+| Restore drill | Monthly, plus before go-live | [58 §3](58-operations-runbook.md): every table by its content, every file by its hash. CI runs it on every pull request, on a new server |
 | Object storage | Versioning on, 30-day non-current retention | Provider setting |
 | Audit integrity | Verify weekly | `GET /v1/platform/audit/verify` |
 

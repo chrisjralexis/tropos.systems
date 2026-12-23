@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
-# Logical backup of a Tropos PostgreSQL database (custom format, compressed).
-# Usage: DATABASE_URL=postgres://… scripts/db-backup.sh [output-dir]
+# Logical backup of a Tropos PostgreSQL database (custom format, compressed), with a manifest of what is in it.
+# Usage: DATABASE_URL=postgres://<schema owner>… scripts/db-backup.sh [output-dir]
 # Managed PostgreSQL should ALSO have provider snapshots + point-in-time recovery enabled;
 # this script is the portable, provider-independent copy (keep it in REAP-owned storage).
-set -euo pipefail
-# Client tools must match the server's major version (a newer pg_dump writes settings an older
-# server rejects). Set PG_DOCKER_IMAGE=postgres:16 to run them from the matching image.
-pgtool() { local t="$1"; shift; if [ -n "${PG_DOCKER_IMAGE:-}" ]; then docker run --rm --network host -v /tmp:/tmp -v "$PWD":"$PWD" -w "$PWD" "$PG_DOCKER_IMAGE" "$t" "$@"; else "$t" "$@"; fi; }
-: "${DATABASE_URL:?set DATABASE_URL}"
-out_dir="${1:-backups}"
-mkdir -p "$out_dir"
+#
+# C.10.8: <file>.manifest has the rows and a hash of the content of every table, read in the SAME snapshot as the dump, so that a
+# restored copy can be checked to the last row while the original goes on changing. Tools in a container, alerts: backup-tools.sh.
+set -Eeuo pipefail
+. "$(dirname "$0")/backup-tools.sh"
+: "${DATABASE_URL:?set DATABASE_URL (the schema owner; the running login may not read everything)}"
+trap 'say_failed "The database backup"' ERR
+out_dir="${1:-backups}"; mkdir -p "$out_dir"; out_dir="$(cd "$out_dir" && pwd)"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-file="$out_dir/tropos-$stamp.dump"
-pgtool pg_dump --format=custom --no-owner --file="$file" "$DATABASE_URL"
-sha256sum "$file" > "$file.sha256"
-echo "backup written: $file ($(du -h "$file" | cut -f1)), checksum $file.sha256"
+export DATABASE_URL FILE="$out_dir/tropos-$stamp.dump"
+pgtool sh -c 'psql -X -q -v ON_ERROR_STOP=1 "$DATABASE_URL"' > "$FILE.manifest" <<SQL
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot() AS snap \\gset
+\\setenv SNAP :snap
+\\! pg_dump --snapshot="\$SNAP" --format=custom --no-owner --file="\$FILE" "\$DATABASE_URL" || rm -f "\$FILE"
+\\i $HERE/db-manifest.sql
+SELECT '#taken', to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), coalesce(max(id), 0) FROM audit_events;
+COMMIT;
+SQL
+[ -s "$FILE" ] || { echo "pg_dump wrote nothing" >&2; false; }
+( cd "$out_dir" && sha256sum "$(basename "$FILE")" > "$(basename "$FILE").sha256" )
+echo "backup written: $FILE ($(du -h "$FILE" | cut -f1)), $(grep -vc '^#' "$FILE.manifest") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$FILE.manifest") rows, checksum $FILE.sha256"
+say_done

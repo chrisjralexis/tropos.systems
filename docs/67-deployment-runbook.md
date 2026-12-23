@@ -79,7 +79,7 @@ Put the values in the provider's secret manager; never in a file in the reposito
 2. Load the secrets into the provider's secret manager from the template.
 3. Run the CI-built image once as a one-off task: `node services/core-api/dist/cli.mjs migrate`.
 4. Start 2 API replicas (`ENGINE=off`), **exactly one** worker (`ENGINE=on`), and the Operations and Energy web servers. Start ClamAV on the private network.
-5. `node services/core-api/dist/cli.mjs verify --url https://<api-host> --send-test-alert`. Every check must be PASS, except the MFA reminder, which is WARN until confirmed in the IdP.
+5. `node services/core-api/dist/cli.mjs verify --url https://<operations host> --send-test-alert`. Every check must be PASS, except the MFA reminder, which is WARN until confirmed in the IdP.
 6. Bootstrap the first administrator: `node services/core-api/dist/cli.mjs bootstrap-admin <email>`. Share the one-time token securely.
 7. Run the restore drill on the provider: `scripts/backup-drill.mjs`, against a scratch database created there.
 
@@ -90,13 +90,13 @@ Put the values in the provider's secret manager; never in a file in the reposito
 1. **Backup:** `scripts/db-backup.sh` to REAP-owned storage; record the backup id.
 2. **Preflight:** `npm run db:preflight -- <url>`. A FAIL stops the release.
 3. **Migrate:** with the new image.
-4. **Roll out:** API replicas, then the worker, then the web servers.
+4. **Roll out:** the two API copies one after the other (`scripts/rolling-restart.sh`), then the worker and the web servers (`docker compose up -d`; about 5 s of interruption for each web server).
 5. **Verify:** `cli.mjs verify --url …`.
 
 **Rollback** (docs/42, docs/66 §3):
 1. **From rc.3 to rc.2: stop and read [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) first.** rc.2 runs on the new schema but shows a closed facility as operating.
    For other versions: redeploy the previous image tag if every newer migration declares compatibility with it.
-2. Restore the backup only if the **data** must be reverted. Restore into a new database, run `db-verify.sh`, then switch `DATABASE_URL`.
+2. Restore the backup only if the **data** must be reverted: [58 §3](58-operations-runbook.md).
 
 ## 6 · Backups and drills
 

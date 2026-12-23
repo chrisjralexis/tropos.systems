@@ -18,7 +18,9 @@ const audience = process.env.AUDIENCE || 'tropos-staging-api';
 const clientId = process.env.CLIENT_ID || 'tropos-web';
 const redirectUris = (process.env.REDIRECT_URIS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'mock-1', alg: 'RS256', use: 'sig' };
+// A new key gets a new name, as at a real provider: after a restart the API asks for the keys again instead of refusing everybody.
+const kid = `mock-${createHash('sha256').update(publicKey.export({ format: 'der', type: 'spki' })).digest('hex').slice(0, 12)}`;
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' };
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Stable subject per e-mail address, as a provider would keep one subject per account. */
@@ -26,7 +28,7 @@ const subjectOf = (email) => `mock|${createHash('sha256').update(email.toLowerCa
 
 function token(sub, amr, email, verified = true, extra = {}) {
   const now = Math.floor(Date.now() / 1000);
-  const head = b64({ alg: 'RS256', kid: 'mock-1', typ: 'JWT' });
+  const head = b64({ alg: 'RS256', kid, typ: 'JWT' });
   // `email` (optional): the invited address; Core binds invitation acceptance to it (C.3 INV-02).
   const body = b64({ iss: issuer, aud: audience, sub, amr, ...(email ? { email, email_verified: verified } : {}), iat: now, exp: now + 600, ...extra });
   return `${head}.${body}.${sign('RSA-SHA256', Buffer.from(`${head}.${body}`), privateKey).toString('base64url')}`;

@@ -85,8 +85,8 @@ the run. Add its exact name to the required checks and to `REQUIRED_CHECKS`.
 | 17 | Health | `curl -fsS https://<operations host>/api/readyz` (the API has no public address; expects the build and, for rc.3, schema `0095`), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<operations host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
 | 18 | First administrator | Through the IdP; bootstrap as in [78](../78-staging-setup-guide.md) | Audit entry |
 | 19 | Monitoring (§11) | Uptime checker, alert webhook | Test alert received |
-| 20 | Backup: provider PITR + nightly `scripts/db-backup.sh` + bucket versioning | Cron in Dokploy | First backup listed |
-| 21 | Restore test into a **separate** database and bucket | `scripts/db-restore.sh` then `scripts/db-verify.sh` | VERIFIED output |
+| 20 | Backup: provider PITR + nightly `scripts/db-backup.sh` and `scripts/objects-backup.sh` + bucket versioning. Give the job `ALERT_WEBHOOK_URL` (a failure is alerted) and `BACKUP_PING_URL` (the uptime service notices a job that never ran) | Cron in Dokploy | First backup with its manifest |
+| 21 | Restore test into a **separate** database and bucket | [58 §3](../58-operations-runbook.md): `scripts/db-restore.sh`, `scripts/objects-restore.sh`, `cli.mjs documents-verify` | VERIFIED output, files read |
 | 22 | Access acceptance: IP allow-list or IdP group restriction (OA-39) | IdP / proxy | Denied-access screenshot |
 | 23 | Incident escalation tested (§12) | — | Test call/log |
 | 24 | Formal staging sign-off (OA-37): S1–S19, drills, open findings | `scripts/staging-acceptance.mjs --class hosted` ([80 §10](../80-dokploy-staging-package.md#10-staging-acceptance-tests)); owner | Its evidence and the signed record |
@@ -160,8 +160,8 @@ Access review: quarterly, and on any staff change.
 | Reports, approvals, acknowledgements, commissioning evidence, maintenance, tenants and permissions | Covered by the drill (all tables; RLS and privileges verified) | Same |
 | Point-in-time recovery | Not testable locally | Provider PITR; test a restore to a timestamp |
 
-**Roles are cluster-level and not in a dump:** before restoring onto a new cluster, create `tropos_app` and
-`tropos_evidence_custodian` (deploy/managed-db-setup.sql block B), or GRANT statements in the dump fail.
+**Roles are cluster-level and not in a dump.** Since C.10.8 `scripts/db-restore.sh` creates the three it needs (before, a restore onto a new server stopped half-way); the login
+`tropos_runtime` and its two GRANTs come from `deploy/managed-db-setup.sql`.
 
 **Proposed initial targets (for approval; not achieved claims):** RPO ≤ 24 h with nightly dumps, ≤ 5 min with
 provider PITR; RTO ≤ 4 h for staging, ≤ 8 h for the first pilot (business hours). Measure them in the staging drill.

@@ -17,7 +17,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { bodyLimit } from 'hono/body-limit';
 import { MAX_BATCH_BYTES } from '@tropos/edge-protocol';
 import { randomUUID } from 'node:crypto';
-import { ApiError } from './errors';
+import { ApiError, PartAway } from './errors';
 import { createPgRateLimiter, createRateLimiter } from './rate-limit';
 import { hasMfa, loadPrincipal, narrowToTenant, PRIVILEGED_ROLES, type VerifiedToken } from '../auth/principal';
 import type { Deps, Env } from '../modules/common';
@@ -240,6 +240,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
     // A rule of Tropos's own database triggers (0093): its text is written for people.
     if ((err as { code?: string }).code === 'TR001') return c.json({ error: { code: 'conflict', message: String((err as Error).message).replace(/^error:\s*/i, ''), correlationId: cid } }, 409);
     deps.errors.capture(err, { cid, path: redactPath(c.req.path), method: c.req.method });
+    if (err instanceof PartAway) { c.header('retry-after', '30'); return c.json({ error: { code: 'upstream_unavailable', message: err.forPeople, correlationId: cid } }, 503); }
     return c.json({ error: { code: 'internal', message: 'internal error', correlationId: cid } }, 500);
   });
   return app;

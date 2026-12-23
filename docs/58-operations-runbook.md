@@ -9,7 +9,7 @@ proposals for REAP to approve.
 | What | How | Schedule (proposal) | Retention |
 |---|---|---|---|
 | PostgreSQL (all tenant data, audit chain, ledger) | Managed point-in-time recovery (provider) | Continuous WAL | 7–14 days PITR window |
-| PostgreSQL logical dump | `scripts/db-backup.sh` (pg_dump custom format) to separate storage | Daily 02:00 local, and before every migration | 30 daily, 12 monthly |
+| PostgreSQL logical dump | `scripts/db-backup.sh` (pg_dump custom format, with a manifest of every table's content) to separate storage | Daily 02:00 local, and before every migration | 30 daily, 12 monthly |
 | Uploaded files (documents, inspection images) | `scripts/objects-backup.sh` (manifest with SHA-256 for every object) | Daily, after the database dump | Same as the database dump it pairs with |
 | Object storage versioning | Provider setting | Always on | 30 days for non-current versions |
 | Secrets | Provider secret manager. Never in backups | On change | Provider |
@@ -24,24 +24,29 @@ checked against the `documents` table on restore.
 | Energy-only pilot | ≤ 24 h (dump), ≤ 15 min with PITR | ≤ 8 h, business hours | Monitoring data can be re-pulled from the vendor portal or re-imported from CSV |
 | Charging and payments | ≤ 15 min (PITR required) | ≤ 4 h | Sessions, ledger and payments must not be lost; webhooks are idempotent and replay safely from the provider |
 
-## 3 · Restore procedure (verified by `scripts/backup-drill.mjs`)
+## 3 · Restore procedure
 
-1. Provision an empty database and storage location. Never restore over the live database.
-2. Run `scripts/db-restore.sh <dump>`, then `scripts/objects-restore.sh <manifest>`.
-3. Run `scripts/db-verify.sh` and `node scripts/backup-verify.mjs`. They check:
-   - table row counts;
-   - wallet, ledger and payment money totals;
-   - row-level security enabled on every tenant table;
-   - app-role privileges;
-   - that every document has a file whose SHA-256 matches.
-4. Point `DATABASE_URL` and object storage at the restored copy, then restart. `/readyz` must return 200.
-5. Record the restore in the incident log, with the restore point and the verification output.
+Rehearsed in CI on a new server (`scripts/staging-rehearsal.mjs recover`).
 
-**Evidence to date:**
-- The drill passes in CI on every push (PostgreSQL 16 container).
-- It also passed locally in this phase: all rows and money totals matched, 51 tables had RLS, and 3/3 uploaded documents were hash-verified.
+Never restore over the live database. The live one stays as it is until the copy is verified: it is evidence, and what is missing in the copy can be read from it.
 
-**Monthly drill:** REAP should run the same drill against the real provider before go-live and then monthly.
+1. **New places:** an empty database (on a new server: `deploy/managed-db-setup.sql` first) and an empty bucket.
+2. **Database:** `TARGET_DATABASE_URL=<schema owner> TROPOS_IMAGE=<the release, by digest> scripts/db-restore.sh <file>.dump`.
+   It refuses a target that is not empty, compares the copy with the manifest of the backup, **every table by its rows and its content**, the policies, triggers and rights, and only then applies newer migrations.
+3. **On a new server:** the two `GRANT` lines of `managed-db-setup.sql` block E, as the provider's administrator.
+4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
+5. **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
+   `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
+6. **What is missing:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. The incident owner decides who enters it again.
+   Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
+7. Switch the public hosts to the copy. Write down the restore point, the output of steps 2, 5 and 6, and who decided.
+
+With provider tools (point-in-time recovery) steps 1 and 2 are the provider's; the rest is the same. `scripts/db-verify.sh <manifest>` works on any copy, before new migrations and before anybody uses it.
+
+**Measured on one machine, synthetic data, 23 December 2026:** backup 2 s, restored on a new server and ready 10 s after the start; 149 tables the same by content. That says that the way works. How long it takes with real data
+on the real provider is measured in the staging drill; the targets of §2 are still proposals.
+
+**Monthly drill:** the same against the real provider before go-live and then monthly. CI also runs `scripts/backup-drill.mjs`.
 
 ## 4 · Monitoring and alert thresholds (proposal)
 
@@ -51,8 +56,9 @@ checked against the `documents` table on restore.
 | Readiness | `/readyz` (returns 503 while draining) | 503 for 2 min outside a deploy | 503 for 5 min |
 | Error rate | Access logs (5xx / all) | > 1 % over 5 min | > 5 % over 5 min |
 | Latency | Access logs p95 | > 800 ms over 10 min | > 2 s over 10 min |
-| Database pool | Pool waiting clients | > 0 for 5 min | Statement timeouts > 10 in 5 min |
-| Worker | `/v1/system/health` job heartbeat | No heartbeat 5 min | No heartbeat 15 min, or any dead job |
+| Database capacity | `/v1/system/health` → `database.capacity` (size, connections); provider metrics | > 70 % of the connections | > 85 % |
+| Files waiting for the scanner | `/v1/system/health` → `documents.scan` | Any for 1 h | Any for 6 h |
+| Worker | `health.worker` alert from the API copies (C.10.8); `/v1/system/health` | No heartbeat 3 min | No heartbeat 15 min, or any dead job |
 | Energy connector | Connection staleness alert | Stale > 2 polling intervals | Auth failure (connection disabled) |
 | Edge gateway out of contact | `edge.offline.*` alert (once when it opens, once when it ends) | No contact for 3 polls + 2 min | Same gateway offline for a working day |
 | Edge delivery | `edge.telemetry_stale`, `edge.equipment_unreachable`, `edge.deliveries_rejected`, `edge.queue_backlog` alerts | Any | Still open after a working day |
@@ -92,7 +98,42 @@ Alerts go to `ALERT_WEBHOOK_URL`, de-duplicated for 15 minutes.
   - Run once per release as the migration job, with the **owner** login (`MIGRATION_DATABASE_URL`), before the API starts. The API and the worker use a login that cannot change the schema, so `MIGRATE_ON_START` is for development only.
   - Take a backup first and record its id with the release (docs/42).
 
-## 7 · Phase 6.4 additions
+## 7 · When a part fails
+
+Each row was broken on purpose and watched from outside (`scripts/staging-rehearsal.mjs faults`, `gateway`; 23 December 2026, one machine, synthetic data). Seconds are those of that machine.
+
+| What fails | What people notice | What comes back by itself | Who is told | What you do |
+|---|---|---|---|---|
+| **Database away** (network, provider) | "Temporarily unavailable", at once for new requests; a request on its way waits at most 35 s. Nobody is signed out | Everything, about 1 s after the database answers. No restart | `health.database` from each API copy after two minutes; the uptime check on `/api/readyz` | The provider's status page. If it does not come back: §3 |
+| Database restarts | At most a few failed requests | Everything | — | Nothing |
+| **One API copy dies** | Nothing; the other one answers | Docker starts it again | — (health page) | If it repeats: its log, then memory |
+| **Worker dies** | Nothing | Docker starts it again; it takes up what was waiting, nothing twice | — | Nothing |
+| **Worker stays away** | Nothing at first: no new alarms, reports, readings of vendors | No | `health.worker` from each API copy, 3 to 5 minutes after its last sign of life | `docker compose up -d worker`; its log |
+| **Malware scanner stops** | A new file is locked and cannot be opened | Scanned and released about 30 s after the scanner is back; after hours, up to six hours later | Dead job after the last try | Start it. Files waiting: health page, `documents.scan`. Never open the lock by hand |
+| **File storage away** | Uploads and downloads: 503 "cannot reach its file storage … not stored". No record without a file. The rest works | Yes | Error reports | The provider's status page |
+| **Identity provider away** | Who is signed in works on. A new sign-in is refused with that reason | Yes | Uptime check of the provider | Its status page |
+| **Gateway away** | Readings arrive late, once each, up to its buffer | Yes | `edge.offline`, and `edge.data_loss` if its buffer was too small | [103](103-field-edge-staging-package.md) |
+| A change is sent twice, or late | Nothing: applied once | — | A supervisor sees late field work that no longer fits | [103](103-field-edge-staging-package.md) |
+| **Migration fails half-way** | Nothing; the old version works on | Nothing of it stays | The job's exit code | Do not start the new version. Correct the migration in a new candidate |
+| **Update without its migration** | Nothing: the first new copy never gets a request and the roll stops | No | `scripts/rolling-restart.sh` ends with 1 | Migrate and roll again; or the previous image: `up -d --no-deps api`, then roll |
+| **Alert address wrong or away** | Nothing | Three tries | "ALERT NOT DELIVERED" in the log. **Nobody is called** | Test it monthly: `cli.mjs verify --send-test-alert` |
+| **Backup fails** | Nothing | No | `backup.failed` if the job has `ALERT_WEBHOOK_URL`; a backup that never ran only shows in the uptime service (`BACKUP_PING_URL`) | Repeat it the same day |
+
+**Updating the web servers** interrupts each of them for about 5 s: every one exists once. The two API copies are updated without a failed request. Announce it, or use a quiet hour.
+
+**Order in every incident:** look (`/api/readyz`, health page, container states), keep (copy the logs before a restart), then change one thing. Write down when it began, who was affected and what was done. Who is called at night, and who tells customers, is OA-27.
+
+### Forward, back, or refused
+
+| | When | How |
+|---|---|---|
+| **Go forward** (the rule) | A function is wrong, data is right | Switch the function off if possible ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)); a corrected candidate through the same checks |
+| **The previous image** | The new version does not work, and no newer migration forbids it | `/readyz` of the previous image decides: it answers "not ready" when a migration does not allow it, and then gets no request. Nobody has to know this by heart |
+| **Refused** | A facility has been closed, and the previous image does not know that (1.0.0-rc.2) | Since migration 0096 the database refuses it. Only a written decision of the owner lifts that ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) |
+| **Restore the backup** | Data itself was damaged | §3, with the list of what is missing. The owner decides, because work of customers is lost |
+
+## 7a · Messages and what to do (Phase 6.4)
+
 
 **Alert `payments.contradiction.<paymentId>`.** The provider reported a capture for a payment Tropos recorded as failed or declined. Nothing was credited.
 1. Open the payment's reconciliation case (Operations → Payment reconciliation). The case history shows a `discrepancy` event.

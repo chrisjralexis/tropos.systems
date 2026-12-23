@@ -112,6 +112,10 @@ x-web-env: &web-env
 x-web-health: &web-health
   interval: 10s
   retries: 20
+  # C.10.8: Traefik sends nobody to a container that is not healthy yet, and the first look came after ten seconds. Every update of a web
+  # server was an interruption of that length. Now it looks every second until the first success (needs Docker Engine 25 or later).
+  start_period: 30s
+  start_interval: 1s
 
 services:
   migrate:                                  # one-shot: apply migrations before anything starts (preflight: docs/80 §6)

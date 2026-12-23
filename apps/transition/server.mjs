@@ -5,7 +5,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleBff, hsts, proxyApi, securityHeaders, keepAlive } from '../../tools/bff.mjs';
+import { handleBff, hsts, proxyApi, securityHeaders, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
 
 const DIST = fileURLToPath(new URL('./dist/', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.json': 'application/json', '.map': 'application/json' };
@@ -36,5 +36,5 @@ export function createServer({ env = process.env.TROPOS_ENV || 'development' } =
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 5176);
-  keepAlive(createServer()).listen(port, '0.0.0.0', () => console.log(`Tropos Transition on port ${port} (app /, API proxy /api, sessions /bff)`));
+  stopOnSignal(keepAlive(createServer())).listen(port, '0.0.0.0', () => console.log(`Tropos Transition on port ${port} (app /, API proxy /api, sessions /bff)`));
 }

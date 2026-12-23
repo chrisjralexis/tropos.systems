@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 149. **Migrations:** 80.
+**Tables:** 149. **Migrations:** 81.
 
 ## Contents
 
@@ -1647,7 +1647,7 @@ Created in `0093_energy_site_closing_and_recommissioning` · RLS: energy_site_cl
 
 Solar / storage facilities: dc_kwp, ac_kw, time zone, reference yield and tariffs (minor units per kWh). lifecycle planned = no telemetry expected.
 
-Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_closed_guard → energy_sites_closed_guard(), energy_sites_closed_history_guard → energy_sites_closed_history_guard(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_closed_guard → energy_sites_closed_guard(), energy_sites_closed_history_guard → energy_sites_closed_history_guard(), energy_sites_closing_narrows_rollback → energy_closing_narrows_rollback(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|

@@ -32,7 +32,8 @@ async function latestMigration(): Promise<string | null> {
 }
 
 /** Applied migrations newer than `expected` that do not declare compatibility with a build expecting `expected`. */
-async function incompatibleNewer(deps: Deps, expected: string): Promise<string[]> {
+/** Applied migrations that a build of schema `expected` may not run against. Every image since 1.0.0-rc.1 asks the same question. */
+export async function incompatibleNewer(deps: Pick<Deps, 'db'>, expected: string): Promise<string[]> {
   const newer = (await deps.db.query<{ name: string }>('SELECT name FROM schema_migrations WHERE name > $1 ORDER BY name', [expected])).rows.map((r) => r.name);
   let compat = new Map<string, string>();
   try {

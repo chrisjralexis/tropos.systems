@@ -12,6 +12,15 @@ export class ApiError extends Error {
   get status() { return STATUS[this.code]; }
 }
 
+/** C.10.8: a part that Core needs does not answer. A person gets 503, which part it is and how long to wait, instead of "internal error". */
+export class PartAway extends Error {
+  constructor(public part: 'database' | 'storage', reason: string, cause?: unknown) { super(`${part} does not answer: ${reason}`, { cause }); this.name = 'PartAway'; }
+  get forPeople() {
+    return this.part === 'database' ? 'Tropos cannot reach its database at the moment. Try again in a minute. If you were saving something, look first whether it arrived.'
+      : 'Tropos cannot reach its file storage at the moment. The file was not stored or opened; nothing else is affected. Try again in a few minutes.';
+  }
+}
+
 export const notFound = (what = 'resource') => new ApiError('not_found', `${what} not found`);
 // Deliberately identical to not_found for cross-tenant ids, so existence is not disclosed.
 export const forbidden = (msg = 'not permitted') => new ApiError('forbidden', msg);

@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Failures and recovery (C.10.8)
+
+- **Fixed (sessions):** a moment without the database, or the request limit of a shared office address, signed people out of the web apps. Only a refusal ends a session now. Two tabs that renewed at the same moment ended every session of that person; the same browser shares the renewal now for five seconds, and a copied cookie is still refused.
+- **Fixed (restore):** `scripts/db-restore.sh` stopped half-way on a **new** database server, because two roles did not exist there. The check of a copy compared eight totals, none of them of Energy or Field; now every table by its content.
+- **Added:** `cli.mjs documents-verify` (every stored file against the hash of its upload), `scripts/db-since.sh` (what was recorded after a backup), a restore into S3 storage, an alert when a backup fails.
+- **Fixed (alerts):** when the worker or the database stopped, nobody was told, because the worker raises the alerts. Each API copy watches both now.
+- **Fixed (waiting):** a request to a database that no longer answers ended only when the operating system gave up. It ends after 35 s, with 503 and what is away; the same for the file storage.
+- **Fixed (updates):** the web servers ignored the stop signal and were killed after 20 s in the middle of their requests. The interruption when they are updated is about 5 s instead of 8. A page asked for at that moment says "temporarily unavailable" and not "not found".
+- **Migration:** `0096_closed_facility_rollback_guard.sql` (additive). Once a facility has been closed, a version that would show it as operating (1.0.0-rc.2) is refused by the database until the owner decides otherwise ([docs/42](docs/42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)).
+
 ### Private staging, rehearsed with its real settings (C.10.8)
 
 - **Added:** `scripts/staging-rehearsal.mjs` runs the unchanged staging files on one machine, with TLS to the database, the storage and the identity provider, and the reverse proxy. CI does it for every pull request.

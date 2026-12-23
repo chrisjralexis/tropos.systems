@@ -68,7 +68,7 @@ public:** never write names, account numbers, addresses or passwords here. Keep 
 | The only GitHub administrator | GitHub's account recovery, which can take long. This is why there should be two |
 | A secret, or it may have been seen | Change it first, investigate afterwards ([`SECURITY.md`](../../SECURITY.md)) |
 | Domain or hosting | The provider's recovery with company papers: another reason for company accounts |
-| The database | Restore into a **new** one ([docs/58 §3](../58-operations-runbook.md#3--restore-procedure-verified-by-scriptsbackup-drillmjs)) |
+| The database | Restore into a **new** one ([docs/58 §3](../58-operations-runbook.md#3--restore-procedure)) |
 
 ## 6 · What the owner can do now, without cost
 

@@ -17,7 +17,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { keepAlive } from './bff.mjs';
+import { keepAlive, stopOnSignal } from './bff.mjs';
 
 /** Edge protocol 1 body limit (packages/edge-protocol MAX_BATCH_BYTES; a test keeps the two equal). */
 export const MAX_BATCH_BYTES = 256 * 1024;
@@ -102,6 +102,5 @@ export function createIngress({ apiBase = process.env.TROPOS_API_URL, env = proc
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 5178);
-  const server = createIngress().listen(port, '0.0.0.0', () => console.log(JSON.stringify({ level: 'info', msg: 'Tropos Edge ingress listening', port })));
-  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeIdleConnections(); setTimeout(() => process.exit(0), 10_000).unref(); });
+  stopOnSignal(createIngress()).listen(port, '0.0.0.0', () => console.log(JSON.stringify({ level: 'info', msg: 'Tropos Edge ingress listening', port })));
 }

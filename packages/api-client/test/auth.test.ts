@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { beginSignIn, completeSignIn, createSessionHolder, pkceChallenge, type KeyValueStore } from '../src/auth';
-import { createTroposClient } from '../src/index';
+import { beginSignIn, completeSignIn, createBffSessionHolder, createSessionHolder, pkceChallenge, type KeyValueStore } from '../src/auth';
+import { createTroposClient, TroposApiError } from '../src/index';
 
 const mem = (): KeyValueStore & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, get: (k) => m.get(k) ?? null, set: (k, v) => { if (v == null) m.delete(k); else m.set(k, v); } }; };
 const settings = { issuer: 'https://idp.example.invalid', clientId: 'tropos-ops', redirectUri: 'https://ops.example.invalid/auth/callback' };
@@ -83,5 +83,31 @@ describe('C.7.5 return path after sign-in', () => {
     expect(safeReturnHash('#/submissions/GD')).toBe('#/submissions/GD');
     for (const bad of ['https://evil.example.invalid', '//evil.example.invalid', '#//evil.example.invalid/x?', 'javascript:alert(1)', '#/x"><script>', '/somewhere', 42, null, '#/' + 'a'.repeat(300)])
       expect(safeReturnHash(bad)).toBe('');
+  });
+});
+
+// C.10.8: found in the staging rehearsal. A database that was away for a moment, or a busy shared address, signed people out.
+describe('only a refusal ends a session', () => {
+  const answers = (...list: (number | Error)[]) => { let i = 0; return { calls: () => i, f: (async () => { const a = list[Math.min(i++, list.length - 1)]!; if (a instanceof Error) throw a;
+    return new Response(JSON.stringify(a === 200 ? { accessToken: `access_${i}` } : { error: { code: 'x', message: 'x' } }), { status: a, headers: a === 429 ? { 'retry-after': '7' } : {} }); }) as typeof fetch }; };
+  it('web: 429, 5xx and no connection keep the session, are said as what they are, and the next request tries again', async () => {
+    for (const [trouble, status] of [[429, 429], [500, 500], [503, 503], [new TypeError('fetch failed'), 0]] as const) {
+      const a = answers(200, trouble, 200), h = createBffSessionHolder('', a.f); expect(await h.accessToken()).toBe('access_1');
+      const e = await h.refresh().catch((x: unknown) => x); expect(e).toBeInstanceOf(TroposApiError); expect((e as TroposApiError).status).toBe(status); expect(await h.accessToken()).toBe('access_1');
+      if (trouble === 429) expect((e as TroposApiError).retryAfterSeconds).toBe(7);
+      expect(await h.refresh()).toBe(true); expect(await h.accessToken()).toBe('access_3');
+    }
+  });
+  it('web: a refusal ends it, and a page that opens during trouble is not told that nobody is signed in', async () => {
+    const gone = createBffSessionHolder('', answers(200, 401).f); await gone.accessToken(); expect(await gone.refresh()).toBe(false); expect(await gone.accessToken()).toBeNull();
+    const opened = createBffSessionHolder('', answers(503, 200).f); await expect(opened.accessToken()).rejects.toMatchObject({ status: 503 }); expect(await opened.accessToken()).toBe('access_2');
+    const nobody = answers(401), none = createBffSessionHolder('', nobody.f); expect(await none.accessToken()).toBeNull(); expect(await none.accessToken()).toBeNull(); expect(nobody.calls()).toBe(1);
+  });
+  it('Driver: the same rule for the stored session', async () => {
+    const old = { tokenType: 'Bearer' as const, accessToken: 'old', refreshToken: 'rt', expiresIn: 900, sessionId: 's', refreshExpiresAt: '' };
+    for (const [status, stays] of [[0, true], [429, true], [500, true], [503, true], [401, false], [403, false], [422, false]] as const) {
+      const store = mem(), h = createSessionHolder(store, async () => { throw new TroposApiError(status, 'internal', 'x'); }); await h.set(old);
+      if (stays) { await expect(h.refresh()).rejects.toMatchObject({ status }); expect(await h.accessToken()).toBe('old'); } else { expect(await h.refresh()).toBe(false); expect(await h.accessToken()).toBeNull(); }
+    }
   });
 });

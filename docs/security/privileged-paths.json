@@ -230,8 +230,8 @@
       "pattern": "Phase C.7.3 transactional message outbox (0050; no app-role grant), fenced in C.8.2B (0051). queueMessage runs in the caller's transaction (no db.sys of its own; advisory locks serialise rate limits). deliverMessage locks one message FOR UPDATE, claims it under a lease token, decrypts its secret (AES-256-GCM, key from SESSION_SECRET) only to render it; record() writes the outcome only while the lease token matches and erases the ciphertext on every final outcome; purgeExpiredSecrets erases secrets of expired messages; the job carries only the message id."
     },
     "src/services/monitor.ts": {
-      "count": 2,
-      "pattern": "health checks (counts only) and worker liveness from the jobs table"
+      "count": 3,
+      "pattern": "health checks (counts, and the age of the oldest file waiting for the scanner; no names) and worker liveness from the jobs table"
     },
     "src/services/payments.ts": {
       "count": 2,
@@ -244,6 +244,10 @@
     "src/modules/energy-lifecycle.ts": {
       "count": 1,
       "pattern": "C.10.6 id lookup (facility, request, equipment or record: ids and the organisation only) for the authorisation check (siteAllowed) before the RLS transaction that reads or writes"
+    },
+    "src/ops/documents-verify.ts": {
+      "count": 1,
+      "pattern": "CLI only (documents-verify): id, storage reference and hash of every stored document, read-only"
     }
   }
 }

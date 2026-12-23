@@ -7,7 +7,7 @@
 //
 // Storage is injected so web apps can use sessionStorage and the Driver can use the platform's
 // secure store (expo-secure-store) without this package depending on either.
-import type { SessionTokens } from './index';
+import { TroposApiError, type SessionTokens } from './index';
 
 export interface KeyValueStore { get(key: string): string | null | Promise<string | null>; set(key: string, value: string | null): void | Promise<void> }
 
@@ -107,6 +107,10 @@ export async function completeBffSignIn(callbackUrl: string, store: KeyValueStor
   return { accessToken: j.accessToken, invitation: j.invitation ?? null, returnHash: safeReturnHash(saved.returnHash) };
 }
 
+/** Only an answer that refuses the session ends it. No connection, a busy server (429) or a failing one (5xx) says nothing about the
+ *  session: the person stays signed in and the next request tries again (C.10.8; Phase 6.5 had this for a lost connection only). */
+const refusesSession = (status: unknown) => [400, 401, 403, 422].includes(status as number);
+
 /** Holds a Tropos session and refreshes it. One refresh in flight at a time. */
 export function createSessionHolder(store: KeyValueStore, refresh: (refreshToken: string) => Promise<SessionTokens>, key = 'tropos.session') {
   let cache: SessionTokens | null = null;
@@ -123,9 +127,7 @@ export function createSessionHolder(store: KeyValueStore, refresh: (refreshToken
         if (!cur) return false;
         try { const next = await refresh(cur.refreshToken); cache = next; await store.set(key, JSON.stringify(next)); return true; }
         catch (e) {
-          // Phase 6.5: only a REJECTED refresh ends the session. A network failure or timeout (status 0) keeps the
-          // stored session and is rethrown, so an offline device is not signed out by a dropped connection.
-          if (typeof (e as { status?: unknown })?.status === 'number' && (e as { status: number }).status === 0) throw e;
+          if (typeof (e as { status?: unknown })?.status === 'number' && !refusesSession((e as { status: number }).status)) throw e;
           cache = null; await store.set(key, null); return false;
         }
         finally { setTimeout(() => { inflight = null; }, 0); }
@@ -159,7 +161,7 @@ export function createBffSessionHolder(base = '', f: typeof fetch = (input, init
       access = j.accessToken; restored = true;
     },
     async accessToken() {
-      if (!access && !restored) { restored = true; await holder.refresh(); }
+      if (!access && !restored) { await holder.refresh(); restored = true; } // no answer: asked again next time
       return access;
     },
     async set(_: unknown) { /* tokens are never handed to the page in cookie mode */ },
@@ -169,11 +171,12 @@ export function createBffSessionHolder(base = '', f: typeof fetch = (input, init
     refresh(): Promise<boolean> {
       inflight ??= (async () => {
         try {
-          const r = await post('refresh');
-          if (!r.ok) { access = null; return false; }
-          access = ((await r.json()) as { accessToken: string }).accessToken;
-          return true;
-        } catch { return false; } finally { inflight = null; }
+          const r = await post('refresh').catch(() => { throw new TroposApiError(0, 'network', 'Cannot reach the Tropos service'); });
+          if (r.ok) { access = ((await r.json()) as { accessToken: string }).accessToken; return true; }
+          if (refusesSession(r.status)) { access = null; return false; }
+          const wait = Number(r.headers?.get('retry-after'));
+          throw new TroposApiError(r.status, 'upstream_unavailable', 'Tropos cannot renew your session at the moment. You are still signed in; try again in a minute.', undefined, undefined, wait > 0 ? wait : undefined);
+        } finally { inflight = null; }
       })();
       return inflight;
     },

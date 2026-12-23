@@ -17,6 +17,8 @@
 //     origin. Before C.7.2 the page fetched the IdP's discovery and token endpoints itself, which that CSP blocks.
 //   • /api/* is a same-origin proxy to Core (bearer token from memory); bodies ≤ 64 KB, except the
 //     document upload route (15 MB) and the energy CSV import (8 MB, the Core API's limit).
+import { createHash } from 'node:crypto';
+
 const MAX_BODY = 64 * 1024;
 /** Append this hop to X-Forwarded-For (Core trusts the rightmost TRUSTED_PROXY_HOPS entries). */
 const forwardedFor = (req) => [req.headers['x-forwarded-for'], req.socket.remoteAddress].filter(Boolean).join(', ');
@@ -88,7 +90,8 @@ export async function proxyApi(req, res, pathname, apiBase) {
     const out = { ...securityHeaders, ...hsts(), 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };
     // Report integrity headers must survive the proxy: approval names x-report-material-sha256 and acknowledgement names
     // x-report-artifact-sha256 (C.9.6.3); the others tell the client which variant and state it received.
-    for (const h of ['x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256',
+    // Retry-After: how long to wait after a 429 or a restart; the page's client reads it (C.10.8: it never arrived).
+    for (const h of ['retry-after', 'x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256',
       'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored']) { const v = r.headers.get(h); if (v) out[h] = v; }
     const bytes = Buffer.from(await r.arrayBuffer());
     res.writeHead(r.status, out);
@@ -109,16 +112,32 @@ export function upstreamTimeoutMs(slow = false) {
   return slow ? base * 3 : base;
 }
 
+/**
+ * C.10.8: two tabs that renew at the same moment present the same cookie. Core renews the first, and would take the second for a stolen
+ * token: that ends every session of the sign-in, in both tabs. So a renewal that is on its way, or was answered in the last five seconds
+ * (the second request was sent before the first answer brought the new cookie), is shared: with the same browser at the same address
+ * only. The same cookie from anywhere else, or later, is what it always was: a reuse, and Core ends the sessions.
+ */
+const renewing = new Map(); // SHA-256 of the presented token, the address chain and the browser → { answer, until }
+function renewOnce(req, refreshToken, ask) {
+  const key = createHash('sha256').update([refreshToken, forwardedFor(req), req.headers['user-agent'] ?? ''].join('\n')).digest('base64url');
+  for (const [k, v] of renewing) if (v.until < Date.now()) renewing.delete(k);
+  const known = renewing.get(key); if (known) return known.answer;
+  const entry = { until: Date.now() + 120_000, answer: ask() }; renewing.set(key, entry);
+  entry.answer.then((a) => { if (a.status === 200) entry.until = Date.now() + 5_000; else renewing.delete(key); }, () => renewing.delete(key));
+  return entry.answer;
+}
+
 const parseCookies = (h = '') => Object.fromEntries(h.split(';').map((p) => p.trim().split('=')).filter((x) => x.length === 2).map(([k, v]) => [k, decodeURIComponent(v)]));
 
 /** OIDC settings published by Core (/v1/meta), cached for a minute; discovery cached with them. */
 let oidcCache = null;
 async function oidcSettings(apiBase) {
   if (oidcCache && oidcCache.until > Date.now() && oidcCache.apiBase === apiBase) return oidcCache.value;
-  const meta = await (await fetch(new URL('/v1/meta', apiBase), { redirect: 'error' })).json();
+  const meta = await (await fetch(new URL('/v1/meta', apiBase), { redirect: 'error', signal: AbortSignal.timeout(15_000) })).json();
   const a = meta?.auth;
   if (meta?.authMode !== 'oidc' || !a?.issuer || !a?.clientId) throw Object.assign(new Error('sign-in with an identity provider is not configured'), { status: 409 });
-  const d = await (await fetch(`${String(a.issuer).replace(/\/$/, '')}/.well-known/openid-configuration`, { redirect: 'error' })).json();
+  const d = await (await fetch(`${String(a.issuer).replace(/\/$/, '')}/.well-known/openid-configuration`, { redirect: 'error', signal: AbortSignal.timeout(15_000) })).json();
   if (!d?.authorization_endpoint || !d?.token_endpoint) throw new Error('identity provider discovery failed');
   const value = { issuer: a.issuer, clientId: a.clientId, audience: a.audience ?? null, authorize: d.authorization_endpoint, token: d.token_endpoint };
   oidcCache = { apiBase, until: Date.now() + 60_000, value };
@@ -177,7 +196,7 @@ export async function handleBff(req, res, pathname, opts) {
   const { name, attrs } = cookieSettings(opts.secureCookies);
   const setCookie = (token, maxAgeS) => `${name}=${encodeURIComponent(token)}; ${attrs}; Max-Age=${maxAgeS}`;
   const clearCookie = `${name}=; ${attrs}; Max-Age=0`;
-  const core = (path, init) => fetch(new URL(path, opts.apiBase), { ...init, redirect: 'error', headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor(req), ...(init.headers || {}) } });
+  const core = (path, init) => fetch(new URL(path, opts.apiBase), { ...init, redirect: 'error', signal: AbortSignal.timeout(upstreamTimeoutMs()), headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor(req), ...(init.headers || {}) } });
   const maxAge = (s) => Math.max(60, Math.floor((Date.parse(s.refreshExpiresAt) - Date.now()) / 1000));
   const body = await readBody(req, 16 * 1024);
   if (body === null) { send(413, { error: { code: 'bad_request' } }); return true; }
@@ -206,7 +225,8 @@ export async function handleBff(req, res, pathname, opts) {
       const form = new URLSearchParams({ grant_type: 'authorization_code', code: b.code, redirect_uri: redirectUri, client_id: o.clientId, code_verifier: b.codeVerifier });
       // Confidential clients: the secret lives only in this server's environment.
       if (process.env.OIDC_CLIENT_SECRET) form.set('client_secret', process.env.OIDC_CLIENT_SECRET);
-      const tr = await fetch(o.token, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: form.toString() }).catch(() => null);
+      const tr = await fetch(o.token, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: form.toString(), signal: AbortSignal.timeout(15_000) }).catch(() => null);
+      if (!tr || tr.status >= 500) { send(502, { error: { code: 'upstream_unavailable', message: 'the identity provider does not answer at the moment; please try again in a few minutes' } }); return true; }
       const tj = tr ? await tr.json().catch(() => ({})) : {};
       // When an API audience is configured the access token carries it; otherwise the ID token (aud = client id).
       const idToken = o.audience ? tj.access_token : tj.id_token ?? tj.access_token;
@@ -228,9 +248,13 @@ export async function handleBff(req, res, pathname, opts) {
     if (pathname === '/bff/refresh') {
       const rt = parseCookies(req.headers.cookie)[name];
       if (!rt) { send(401, { error: { code: 'unauthenticated', message: 'no session' } }); return true; }
-      const r = await core('/v1/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: rt }) });
-      const j = await r.json();
-      if (!r.ok) { send(r.status, j, { 'Set-Cookie': clearCookie }); return true; }
+      const { status, j, retryAfter } = await renewOnce(req, rt, async () => {
+        const r = await core('/v1/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: rt }) });
+        return { status: r.status, j: await r.json(), retryAfter: r.headers.get('retry-after') };
+      });
+      // C.10.8: only a refusal ends the session. The cookie used to be removed at ANY failure, so a database that was away for a
+      // moment, or the limit of requests of a shared office address, signed people out.
+      if (status !== 200) { send(status, j, { ...([400, 401, 403, 422].includes(status) ? { 'Set-Cookie': clearCookie } : {}), ...(retryAfter ? { 'Retry-After': retryAfter } : {}) }); return true; }
       send(200, { accessToken: j.accessToken, expiresIn: j.expiresIn, sessionId: j.sessionId }, { 'Set-Cookie': setCookie(j.refreshToken, maxAge(j)) });
       return true;
     }
@@ -255,5 +279,19 @@ export async function handleBff(req, res, pathname, opts) {
 export function keepAlive(server) {
   server.keepAliveTimeout = 120_000;
   server.headersTimeout = 125_000;
+  return server;
+}
+
+/**
+ * C.10.8: an orderly stop. Node ignores SIGTERM when it is the first process of a container and nobody listens for it, so Docker waited for
+ * its whole grace period and then killed the web server in the middle of its requests. Now: no new connections, the running
+ * requests are finished, then the end; at most eight seconds.
+ */
+export function stopOnSignal(server, graceMs = 8_000) {
+  for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => {
+    server.close(() => process.exit(0));
+    setInterval(() => server.closeIdleConnections(), 100); // a finished request leaves its connection open for the next one
+    setTimeout(() => process.exit(0), graceMs).unref();
+  });
   return server;
 }
