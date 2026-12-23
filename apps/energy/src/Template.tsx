@@ -157,6 +157,11 @@ export function Template({ v }: { v: V }) {
                   ))}
                 </nav>
               ) : null}
+              {v.closed ? (
+                <div role="note" style={{ margin: '0 0 12px', padding: '12px 14px', background: '#F3F1EC', border: '1px solid #D8D5CF', borderRadius: '12px', font: '400 13.5px/1.5 Archivo,sans-serif', color: '#14151A' }}>
+                  <strong>Closed since the end of {v.closed.on}.</strong> Its history stays readable. It takes no new work, equipment or data, and is in no figure of the portfolio. <a href={v.closed.href} style={{ color: '#174C4F' }}>Why, and by whom</a>
+                </div>
+              ) : null}
               {/* Everything below belongs to the chosen section: it moves on a change, the name and the sections stay. */}
               <div className="en-part">
               {!v.hasSite ? (v.error ? null : <div className="tp-root tp-stack"><p role="status" className="tp-sr">Loading this site…</p><Skeleton height={120} /><Skeleton height={280} /></div>) : <>

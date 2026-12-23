@@ -79,7 +79,7 @@ installed firmware, then a bench test ([how to write one](../08-integrations.md#
 ## Limitations
 
 - No automatic updates: a decision for later, after the update path has been validated.
-- **Health reports in Energy:** a refused report is shown with Core's reason. When a report does not arrive, or its signature is not accepted, Core cannot say why; the output of the agent (`healthReason`) can. No alert is sent for either: the monitor judges queue and equipment only from a recent accepted report (B59).
+- **Health reports in Energy:** a refused report is shown with Core's reason. When a report does not arrive, or its signature is not accepted, Core cannot say why; the output of the agent (`healthReason`) can. The operator is alerted once when either begins and once when it is over (`health_refused`, `health_missing`, [monitoring](../../103-field-edge-staging-package.md#5-monitoring)). Queue and equipment are judged only from a recent accepted report.
 - **Damaged queue files stay on the gateway** until a person has looked at them and removes them. They take space on its disk.
 - If the list of damages and the queue are destroyed together, the earlier damages are reported as one more loss of unknown size, without their own times.
 - Modbus TCP only. No RTU, SunSpec discovery, MQTT or vendor protocols.

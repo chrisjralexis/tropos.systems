@@ -99,8 +99,9 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     return {
       id: s.id as string, tenantId: s.tenant_id as string, name: s.name as string, portfolio: s.portfolio as string, segment: s.segment as string, dcKwp: kwp, parish: s.parish as string,
       commissionedOn: s.commissioned_on ? (s.commissioned_on instanceof Date ? s.commissioned_on.toISOString().slice(0, 10) : String(s.commissioned_on).slice(0, 10)) : null,
+      closedOn: s.closed_on ? (s.closed_on instanceof Date ? s.closed_on.toISOString().slice(0, 10) : String(s.closed_on).slice(0, 10)) : null,
       // Planned until commissioned on or before the end of the reporting period.
-      lifecycle: s.commissioned_on && (s.commissioned_on instanceof Date ? s.commissioned_on.getTime() : Date.parse(String(s.commissioned_on))) <= to.getTime() ? 'operating' : 'planned',
+      lifecycle: s.closed_on ? 'closed' : s.commissioned_on && (s.commissioned_on instanceof Date ? s.commissioned_on.getTime() : Date.parse(String(s.commissioned_on))) <= to.getTime() ? 'operating' : 'planned',
       chargingSiteId: (s.charging_site_id as string) ?? null,
       recordKind: (s.record_kind as 'client' | 'project' | 'synthetic') ?? 'client', acKw: s.ac_kw == null ? null : num(s.ac_kw), locationPrecision: (s.location_precision as 'surveyed' | 'approximate') ?? 'surveyed',
       period: { from: from.toISOString(), to: to.toISOString() },
@@ -172,16 +173,18 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     if (!money0) for (const d of data) d.estimatedSavings = null;
     // Outside demo/test, synthetic (fictional) facilities are listed but never added to a real portfolio's totals
     // (Phase 6.1 §11, the same rule as institutional reports); the exclusion is counted.
-    const totalled = deps.cfg.REPORTS_INCLUDE_SYNTHETIC === 'on' ? data : data.filter((s) => s.recordKind !== 'synthetic');
+    // A closed facility is listed (its history stays readable) and belongs to no total (B25); how many there are is said.
+    const open = data.filter((s) => s.lifecycle !== 'closed');
+    const totalled = deps.cfg.REPORTS_INCLUDE_SYNTHETIC === 'on' ? open : open.filter((s) => s.recordKind !== 'synthetic');
     const portfolio = {
-      sites: data.length, dcKwp: data.reduce((a, s) => a + s.dcKwp, 0),
-      excludedSyntheticSites: data.length - totalled.length,
+      sites: open.length, dcKwp: open.reduce((a, s) => a + s.dcKwp, 0), closedSites: data.length - open.length,
+      excludedSyntheticSites: open.length - totalled.length,
       // Totals cover only sites with data, and say how many: a site without data is never counted as zero.
       generationKwh: totalled.some((s) => s.generationKwh != null) ? totalled.reduce((a, s) => a + (s.generationKwh ?? 0), 0) : null,
       generationSitesReporting: totalled.filter((s) => s.generationKwh != null).length,
       avoidedKgCo2: totalled.some((s) => s.avoidedKgCo2 != null) ? totalled.reduce((a, s) => a + (s.avoidedKgCo2 ?? 0), 0) : null,
       avoidedSitesReporting: totalled.filter((s) => s.avoidedKgCo2 != null).length,
-      openAlarms: data.reduce((a, s) => a + s.openAlarms, 0),
+      openAlarms: open.reduce((a, s) => a + s.openAlarms, 0),
       // Portfolio total only when every site reports in one currency — never sum across currencies.
       estimatedSavings: (() => {
         const cur = [...new Set(totalled.map((s) => s.estimatedSavings?.currency ?? null))];

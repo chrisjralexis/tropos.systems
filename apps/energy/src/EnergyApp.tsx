@@ -21,6 +21,7 @@ import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
 import type { SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
+import { LifecycleCards } from './Lifecycle';
 import { SetupSummary } from './SetupSummary';
 import { formatMoney, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
@@ -85,6 +86,7 @@ const PERIOD_LABEL: Record<string, string> = { hour: '48 H', day: '30 D', month:
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function status(s: EnergySiteSummaryDto) {
+  if (s.lifecycle === 'closed') return { status: 'CLOSED', stBg: '#F3F1EC', stFg: '#54576A' };
   if (s.lifecycle === 'planned') return { status: 'PLANNED · NO TELEMETRY', stBg: '#EEF1FE', stFg: '#2B54D8' };
   const u = s.underperformance;
   if (!u) return { status: 'NO DATA', stBg: '#F3F1EC', stFg: '#5F6270' };
@@ -245,7 +247,8 @@ export function EnergyApp() {
   };
 
   // ── portfolio ──
-  const sites = portfolio.data?.data ?? [];
+  // A closed facility (B25) keeps its page and its history; it is in no figure, no list of work and no choice for new work.
+  const everySite = portfolio.data?.data ?? [], sites = everySite.filter((s) => s.lifecycle !== 'closed'), closedSites = everySite.filter((s) => s.lifecycle === 'closed');
   const pf = portfolio.data?.portfolio;
   const operating = sites.filter((s) => s.lifecycle !== 'planned');
   const money = sites.some((s) => s.estimatedSavings != null) || sites.length === 0;
@@ -290,7 +293,7 @@ export function EnergyApp() {
   // Phase 6.5: a mutation for "this site" runs only if the data on screen belongs to the site in the address bar
   // (useLoad already hides other sites' data; this is the second line of defence). The API re-checks permissions.
   const onSite = (fn: () => unknown) => () => { if (!d || d.id !== siteId) { toast('The site changed while you were working. Nothing was sent; check the form and try again.', 'warn'); return; } void fn(); };
-  const isPlanned = d?.lifecycle === 'planned';
+  const isPlanned = d?.lifecycle === 'planned', isClosed = d?.lifecycle === 'closed';
   let siteTiles: any[] = [], days: any[] = [], ticks: any[] = [], readout = { date: '', gen: '', con: '', state: '' }, chartLabel = '';
   if (d) {
     siteTiles = [
@@ -332,8 +335,8 @@ export function EnergyApp() {
       chartLabel = isPlanned ? 'No data: this facility is planned and has no telemetry yet.' : 'No intervals received in this period.';
     }
   }
-  const writeEnergy = can('energy.write');
-  const writeWo = can('workorders.write');
+  const writeEnergy = can('energy.write') && !isClosed;
+  const writeWo = can('workorders.write') && !isClosed;
   const devStyle: Record<string, [string, string]> = { SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
   const devList = (devices.data?.data ?? []).map((x) => {
     const integ = d?.integrations.find((i) => i.deviceId === x.id)?.assessment;
@@ -436,7 +439,7 @@ export function EnergyApp() {
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
         : !portfolio.data ? (portfolio.error ? null : <PortfolioLoading />)
-        : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
+        : <PortfolioWorkspace sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
     </>) : token && !siteId && route.name === 'portfolio' && !account.error ? <PortfolioLoading /> : null,
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
@@ -448,6 +451,7 @@ export function EnergyApp() {
       clientReport: tab === 'reports', ingestion: tab === 'data',
     },
     site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
+    closed: isClosed ? { on: onDay(d!.closedOn), href: `#/site/${d!.id}/commissioning` } : null,
     siteTiles, days, ticks, readout, chartLabel,
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
@@ -508,7 +512,7 @@ export function EnergyApp() {
         : null}
     </>),
     // C.9.6.3: the answers an asset manager needs first lead the overview, above the period tiles and chart.
-    siteGlance: d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
+    siteGlance: isClosed ? null : d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
@@ -516,9 +520,10 @@ export function EnergyApp() {
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
       <Stack>
         {/* C.9.5: Overview stays concise; onboarding and commissioning have their own tab, linked from a summary. */}
-        {tab === 'overview' ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}
+        {tab === 'overview' && !isClosed ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}
         {tab === 'commissioning' ? <CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} /> : null}
-        {tab === 'commissioning' ? <OnboardingCard siteId={d.id} fetcher={fetcher} /> : null}
+        {tab === 'commissioning' ? <LifecycleCards siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} /> : null}
+        {tab === 'commissioning' && !isClosed ? <OnboardingCard siteId={d.id} fetcher={fetcher} /> : null}
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
         {tab === 'performance' && !isPlanned ? <CopilotCard client={client} siteId={d.id} /> : null}
         {tab === 'data' ? <EnergyDataCard siteId={d.id} siteName={d.name} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}

@@ -100,8 +100,16 @@ test('a refused health report, one that did not arrive and an unknown loss are t
 
   // In contact, but the reports stop arriving: Tropos Core says so, and does not pretend to know why.
   const late = { acceptedAt: new Date(Date.now() - 40 * 60_000).toISOString(), refusedAt: null, refusedReason: null };
-  await page.route((u) => u.pathname === `/api/v1/edge/gateways/${id}`, async (route) => { const r = await route.fetch(), b = await r.json(); await route.fulfill({ response: r, json: { ...b, gateway: { ...b.gateway, connectivity: 'online', healthReport: late } } }); });
+  await page.route((u) => u.pathname === `/api/v1/edge/gateways/${id}`, async (route) => { const r = await route.fetch(), b = await r.json(); await route.fulfill({ response: r, json: { ...b, gateway: { ...b.gateway, connectivity: 'online', healthReport: late },
+    signals: [{ signal: 'health_missing', detail: { lastAcceptedAt: late.acceptedAt }, openedAt: new Date(Date.now() - 20 * 60_000).toISOString(), lastObservedAt: new Date().toISOString(), resolvedAt: null },
+      { signal: 'health_refused', detail: { reason: 'unsupported_protocol' }, openedAt: '2026-12-01T10:00:00.000Z', lastObservedAt: '2026-12-01T11:00:00.000Z', resolvedAt: '2026-12-01T11:05:00.000Z' }] } }); });
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(card).toContainText('In contact, but no health report accepted since');
   await expect(card).toContainText('Tropos Core cannot see why');
+  // What was noticed, from when until when (B59). A present problem of the reports is explained once, above, not twice.
+  const noticed = card.getByRole('table').filter({ hasText: 'Problem' });
+  await expect(noticed.getByRole('row').filter({ hasText: 'No health report arrives' })).toContainText('Not over');
+  await expect(noticed.getByRole('row').filter({ hasText: 'Its health reports are refused' })).toContainText('a version of the protocol that Tropos Core does not support');
+  await expect(noticed.getByRole('row').filter({ hasText: 'Its health reports are refused' })).not.toContainText('Not over');
+  await expect(card.getByText(/No health report arrives · since/)).toHaveCount(0);
 });

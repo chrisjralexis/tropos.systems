@@ -20,8 +20,8 @@
     "edge":          { "path": "services/edge-agent",     "version": "0.1.0-alpha.1", "status": "alpha", "note": "C.9E.1 laboratory agent (read-only Modbus TCP, synthetic simulator); not deployed to any site, no real equipment (docs/adr/0010-tropos-edge.md)" }
   },
   "database": {
-    "head": "0091_edge_health_refusals.sql",
-    "migrations": 76,
+    "head": "0093_energy_site_closing_and_recommissioning.sql",
+    "migrations": 78,
     "minimumCompatibleSchema": "0080_edge_gateways.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
@@ -29,7 +29,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.2",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "613c8e8264cd6b940a792946a4a68bdb1b39c50a0d396265d1633f4e49e17eb3",
+    "openapiSha256": "364b8a48be7674e167213928a2e131a69ff5b1c7819d7732938d09ce77965397",
     "supportedMajors": ["v1"]
   },
   "protocols": {

@@ -20,7 +20,7 @@ type Row = Record<string, unknown>;
 const MAX_BACKOFF_S = 6 * 3600;
 
 export interface PollOptions { fetchImpl?: typeof fetch; env?: NodeJS.ProcessEnv; force?: string }
-export interface PollResult { id: string; outcome: 'ok' | 'duplicate' | 'skipped_quota' | 'auth_failed' | 'failed' | 'no_credential'; rows?: number; error?: string }
+export interface PollResult { id: string; outcome: 'ok' | 'duplicate' | 'skipped_quota' | 'auth_failed' | 'failed' | 'no_credential' | 'site_closed'; rows?: number; error?: string }
 
 function secret(env: NodeJS.ProcessEnv, ref: string | null): { primary: string | null; next: string | null; name: string | null } {
   const m = ref ? /^env:\/\/([A-Z][A-Z0-9_]{2,63})$/.exec(ref) : null;
@@ -75,7 +75,11 @@ async function pollOne(deps: Deps, c: Row, env: NodeJS.ProcessEnv, fetchImpl: ty
   const behind = to.getTime() < now.getTime(); // this window is wholly in the past
   let requests = 0;
   // The site's own time zone (vendors take a fixed offset per request; computed for this window).
-  const siteRow = (await deps.db.sys((q) => q.query<Row>('SELECT dc_kwp, timezone FROM energy_sites WHERE id=$1', [c.energy_site_id]))).rows[0];
+  const siteRow = (await deps.db.sys((q) => q.query<Row>('SELECT dc_kwp, timezone, closed_on FROM energy_sites WHERE id=$1', [c.energy_site_id]))).rows[0];
+  if (siteRow?.closed_on) { // B25: nothing is asked from the vendor for a closed facility; enabling it again is a decision of a person
+    await set(`enabled=false, poll_state='disabled', last_error=$2`, ['the facility is closed']);
+    return { id, outcome: 'site_closed' };
+  }
   const TZ = zoneOffsetHours(String(siteRow?.timezone ?? 'UTC'), from);
   const attempt = async (credential: string) => { requests++; return conn.fetchWindow({ sourceRef: c.scope_ref as string, from, to, credential, tzOffsetH: TZ, baseUrl: conn.key === 'huawei.fusionsolar' ? deps.cfg.HUAWEI_BASE_URL : deps.cfg.SOLAREDGE_BASE_URL }, fetchImpl); };
 

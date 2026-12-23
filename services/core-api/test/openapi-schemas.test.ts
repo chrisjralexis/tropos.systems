@@ -208,4 +208,27 @@ describe('OpenAPI schemas match real responses', () => {
     expect(undescribed({ batchId: 'b', rejected: [{ index: 0, reason: 'x', hint: 1 }], extra: 1 }, schema('EdgeTelemetryAck'))).toEqual(['$.rejected[0].hint: not in the document', '$.extra: not in the document']);
     expect(undescribed({ data: [{ ref: 'a@1', key: 'a', colour: 'x' }], note: '' }, schema('EdgeProfileList'))).toEqual(['$.data[0].colour: not in the document']);
   });
+
+  it('closing a facility and accepting replaced equipment: every answer is described, and nothing else is in it (C.10.6)', async () => {
+    const SITE = 'esite_harbour_cold', at = '/v1/energy/sites/{id}/lifecycle';
+    const ok = async (path: string, method: 'get' | 'post', status: string, url: string, as: string, body?: unknown) => {
+      const r = await h.req(method.toUpperCase() as 'GET', url, { as, body });
+      expect([path, String(r.status)], JSON.stringify(r.json)).toEqual([path, status]);
+      expect(check(r.json, responseSchema(path, method, status)), path).toEqual([]);
+      expect(undescribed(r.json, responseSchema(path, method, status)), path).toEqual([]);
+      return r.json;
+    };
+    const claim = (await h.req('POST', '/v1/warranty-claims', { as: U.energyMgr, body: { deviceId: 'edev_harbour_inv2', faultDescription: 'SYNTHETIC fault for the contract' } })).json.id;
+    for (const status of ['submitted', 'approved']) await h.req('POST', `/v1/warranty-claims/${claim}/status`, { as: U.energyMgr, body: { status, note: 'SYNTHETIC' } });
+    const device = (await h.req('POST', `/v1/warranty-claims/${claim}/status`, { as: U.energyMgr, body: { status: 'replaced', note: 'SYNTHETIC', replacement: { manufacturer: 'SYNTHETIC', model: 'C', serial: 'SYN-CONTRACT-1' } } })).json.replacementDeviceId;
+    const today = (await ok(at, 'get', '200', `/v1/energy/sites/${SITE}/lifecycle`, U.harbour)).today;
+    const items = (await h.req('GET', `/v1/energy/sites/${SITE}/lifecycle`, { as: U.harbour })).json.template.map((t: any) => ({ key: t.key, result: 'pass', note: 'SYNTHETIC' }));
+    const rec = await ok('/v1/energy/devices/{id}/recommissioning', 'post', '201', `/v1/energy/devices/${device}/recommissioning`, U.tech, { items });
+    await ok('/v1/energy/recommissioning/{id}/submit', 'post', '200', `/v1/energy/recommissioning/${rec.id}/submit`, U.tech);
+    await ok('/v1/energy/recommissioning/{id}/decision', 'post', '200', `/v1/energy/recommissioning/${rec.id}/decision`, U.harbour, { decision: 'accepted', acceptedOn: today });
+    await sys(`UPDATE work_orders SET state='cancelled' WHERE energy_site_id=$1`, [SITE]); await sys(`UPDATE edge_gateways SET status='revoked', revoked_by=created_by, revoked_at=now(), revoke_reason='SYNTHETIC end' WHERE energy_site_id=$1 AND status NOT IN ('revoked','decommissioned')`, [SITE]);
+    const ask = await ok('/v1/energy/sites/{id}/closures', 'post', '201', `/v1/energy/sites/${SITE}/closures`, U.energyMgr, { kind: 'close', closedOn: today, reason: 'SYNTHETIC closing for the contract test.' });
+    await ok('/v1/energy/closures/{id}/decision', 'post', '200', `/v1/energy/closures/${ask.id}/decision`, U.harbour, { decision: 'applied' });
+    expect((await ok(at, 'get', '200', `/v1/energy/sites/${SITE}/lifecycle`, U.harbour)).state).toBe('closed');
+  });
 });

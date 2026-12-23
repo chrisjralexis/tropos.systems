@@ -10,18 +10,18 @@ import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
-type Result = 'pass' | 'fail' | 'not_applicable' | 'not_tested';
-type Item = { key: string; label: string; result: Result; note: string | null; evidenceDocumentId: string | null };
+export type Result = 'pass' | 'fail' | 'not_applicable' | 'not_tested';
+export type Item = { key: string; label: string; result: Result; note: string | null; evidenceDocumentId: string | null };
 type Rec = { id: string; status: 'draft' | 'submitted' | 'accepted' | 'rejected'; items: Item[]; summary: { pass: number; fail: number; notApplicable: number; notTested: number };
   preparedBy?: string; preparedAt: string | null; submittedAt: string | null; decidedAt: string | null; decisionNote: string | null; operationalAcceptanceDate: string | null };
 type Legacy = { id: string; status: 'pending' | 'confirmed' | 'rejected'; inServiceOn: string; statement: string; evidenceLevel: 'records_on_file' | 'incomplete'; evidenceDocumentId: string | null;
   attestedBy: string; attestedAt: string | null; confirmedBy: string | null; confirmedAt: string | null; decisionNote: string | null; singlePersonPre0060?: boolean };
 type Correction = { id: string; status: 'requested' | 'applied' | 'rejected'; fromCommissionedOn: string; fromBasis: string; reason: string; requestedBy: string; requestedAt: string | null; decidedBy: string | null; decidedAt: string | null; decisionNote: string | null };
-type Evidence = { filename: string | null; state: string; scanStatus: string; deleted: boolean; eligibleForSubmission: boolean };
+export type Evidence = { filename: string | null; state: string; scanStatus: string; deleted: boolean; eligibleForSubmission: boolean };
 type Data = { commissionedOn: string | null; targetCommissioningOn: string | null; commissioningBasis: 'commissioning_record' | 'legacy_attested' | 'legacy_unverified' | null; legacy: Legacy | null;
   corrections?: Correction[]; evidence?: Record<string, Evidence>; userId?: string;
   standardReference: string; canPrepare: boolean; canDecide?: boolean; template: { key: string; label: string }[]; data: Rec[] };
-type Doc = { id: string; filename: string | null; kind: string; state: string; scanStatus?: string };
+export type Doc = { id: string; filename: string | null; kind: string; state: string; scanStatus?: string };
 
 const RESULTS: { id: Result; label: string; tone: Tone }[] = [
   { id: 'pass', label: 'Pass', tone: 'ok' }, { id: 'fail', label: 'Fail', tone: 'danger' }, { id: 'not_applicable', label: 'Not applicable', tone: 'neutral' }, { id: 'not_tested', label: 'Not tested', tone: 'warn' },
@@ -34,7 +34,58 @@ const GROUPS: { title: string; keys: string[] }[] = [
 ];
 const BASIS = { commissioning_record: 'accepted commissioning record', legacy_attested: 'legacy attestation (commissioned before Tropos)', legacy_unverified: 'date recorded before commissioning records (not verified)' } as const;
 const STATUS: Record<Rec['status'], { tone: Tone; label: string }> = { draft: { tone: 'info', label: 'Draft' }, submitted: { tone: 'pending', label: 'Awaiting acceptance' }, accepted: { tone: 'ok', label: 'Accepted' }, rejected: { tone: 'danger', label: 'Rejected' } };
-const when = (s: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: s.length === 10 ? 'UTC' : 'America/Grenada' }) : '—');
+export const when = (s: string | null) => (s ? new Date(s.length === 10 ? `${s}T12:00:00Z` : s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: s.length === 10 ? 'UTC' : 'America/Grenada' }) : '—');
+
+/** Whether a file can be final evidence, in words. The answer is Tropos Core's (state and malware scan), not the document list's. */
+export function EvidenceBadge({ id, e }: { id: string | null; e: Omit<Evidence, 'eligibleForSubmission'> | undefined }) {
+  if (!id || !e) return null;
+  if (e.deleted) return <Badge tone="danger">Evidence deleted</Badge>;
+  if (e.state === 'rejected' || e.scanStatus === 'infected') return <Badge tone="danger">Rejected by scan</Badge>;
+  if (e.state !== 'stored' || !['clean', 'not_scanned'].includes(e.scanStatus)) return <Badge tone="pending">Awaiting scan</Badge>;
+  return <Badge tone="ok">{e.scanStatus === 'clean' ? 'Scanned clean' : 'Stored'}</Badge>;
+}
+
+/** The twelve items in four groups: to fill in, or to read. For a facility, and for equipment that replaced other equipment (B39). */
+export function ChecklistFields({ items, edited, editable, docs, set, evidence }: { items: Item[]; edited: Record<string, unknown>; editable: boolean; docs: Doc[]; set: (key: string, patch: Partial<Item>) => void; evidence: (id: string | null) => Omit<Evidence, 'eligibleForSubmission'> | undefined }) {
+  const docLabel = (id: string | null) => { const x = docs.find((y) => y.id === id); return x ? (x.filename ?? x.kind) : id ? 'document no longer listed' : null; };
+  const evBadge = (id: string | null) => <EvidenceBadge id={id} e={evidence(id)} />;
+  return (
+    <>
+        {GROUPS.map((g) => {
+          const gi = items.filter((i) => g.keys.includes(i.key));
+          return (
+            <fieldset key={g.title} style={{ border: '1px solid var(--tp-color-line)', borderRadius: 12, padding: '12px 14px', margin: 0, minWidth: 0 }}>
+              <legend style={{ padding: '0 6px', fontWeight: 600 }}>{g.title} <span className="tp-mono" style={{ fontSize: 11, color: 'var(--tp-color-text-muted)' }}>{gi.filter((i) => i.result !== 'not_tested').length}/{gi.length}</span></legend>
+              {gi.map((i) => (
+                <div key={i.key} style={{ padding: '10px 0', borderTop: '1px solid var(--tp-stone100)', display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                    <span style={{ fontWeight: 500, flex: '1 1 260px' }}>{i.label}{edited[i.key] ? <span className="tp-mono" style={{ fontSize: 11, color: 'var(--tp-color-warning-text)', marginLeft: 6 }}>edited</span> : null}</span>
+                    {editable ? (
+                      <span className="tp-segmented" role="radiogroup" aria-label={`Result: ${i.label}`}>
+                        {RESULTS.map((r) => <button key={r.id} type="button" role="radio" aria-checked={i.result === r.id} className="tp-chip" onClick={() => set(i.key, { result: r.id })}>{r.label}</button>)}
+                      </span>) : <Badge tone={RESULTS.find((r) => r.id === i.result)!.tone}>{RESULTS.find((r) => r.id === i.result)!.label}</Badge>}
+                  </div>
+                  {editable && (i.result !== 'not_tested' || i.note || i.evidenceDocumentId) ? (
+                    <div className="tp-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
+                      <Field label="Note" hint={i.result === 'fail' ? 'Describe the finding and the corrective action needed.' : 'Optional: measured values, conditions, instrument.'} error={i.result === 'fail' && !i.note?.trim() ? 'A failed check should say what was found.' : null}>
+                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} value={i.note ?? ''} maxLength={1000} onChange={(e) => set(i.key, { note: e.target.value || null })} />}
+                      </Field>
+                      <Field label="Evidence" hint="A document of this facility. A file awaiting its malware scan can be attached to the draft; submission waits until the scan passes.">
+                        {(f) => <select id={f.id} className="tp-input" value={i.evidenceDocumentId ?? ''} onChange={(e) => set(i.key, { evidenceDocumentId: e.target.value || null })}>
+                          <option value="">No evidence attached</option>
+                          {docs.map((x) => <option key={x.id} value={x.id} disabled={x.state === 'rejected' || x.state === 'registered'}>{x.filename ?? x.kind}{x.state === 'quarantined' ? ' (awaiting scan: can be saved, not submitted)' : x.state === 'rejected' ? ' (rejected by scan)' : x.state !== 'stored' ? ' (no stored file)' : ''}</option>)}
+                        </select>}
+                      </Field>
+                    </div>
+                  ): !editable && (i.note || i.evidenceDocumentId) ? <div style={{ fontSize: 13, color: 'var(--tp-color-text-secondary)' }}>{i.note}{i.evidenceDocumentId ? <> · Evidence: {docLabel(i.evidenceDocumentId)} {evBadge(i.evidenceDocumentId)}</> : null}</div> : null}
+                </div>
+              ))}
+            </fieldset>
+          );
+        })}
+    </>
+  );
+}
 
 export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteId: string; fetcher: Fetcher; canDecide: boolean; toast: (m: string, t?: 'warn') => void }) {
   const [d, setD] = useState<Data | null>(null);
@@ -91,13 +142,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   const notReady = items.filter((i) => i.evidenceDocumentId && ev(i.evidenceDocumentId) && !ev(i.evidenceDocumentId)!.eligibleForSubmission);
   const submitBlock = dirty ? 'Save your changes before submitting.' : count('not_tested') ? `${count('not_tested')} item(s) still need a result (pass, fail or not applicable).`
     : notReady.length ? `${notReady.length} evidence file(s) are not ready (awaiting the malware scan, deleted or rejected).` : null;
-  const evBadge = (id: string | null) => {
-    const e = ev(id); if (!id || !e) return null;
-    if (e.deleted) return <Badge tone="danger">Evidence deleted</Badge>;
-    if (e.state === 'rejected' || e.scanStatus === 'infected') return <Badge tone="danger">Rejected by scan</Badge>;
-    if (!e.eligibleForSubmission) return <Badge tone="pending">Awaiting scan</Badge>;
-    return <Badge tone="ok">{e.scanStatus === 'clean' ? 'Scanned clean' : 'Stored'}</Badge>;
-  };
+  const evBadge = (id: string | null) => <EvidenceBadge id={id} e={ev(id)} />;
   const me = d.userId;
   const pendingLegacy = d.legacy?.status === 'pending' ? d.legacy : null;
   const openCorrection = d.corrections?.find((k) => k.status === 'requested');
@@ -123,38 +168,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
             {!open && editable ? <Notice tone="info">No open record. The commissioning engineer enters the results; a different person (the owner's representative, energy manager or organisation administrator) accepts them.</Notice> : null}
             {open?.status === 'submitted' && !canDecide ? <Notice tone="info" title="Submitted.">The record is frozen while it awaits acceptance. If it is rejected, a new record starts from the corrective actions.</Notice> : null}
 
-            {GROUPS.map((g) => {
-              const gi = items.filter((i) => g.keys.includes(i.key));
-              return (
-                <fieldset key={g.title} style={{ border: '1px solid var(--tp-color-line)', borderRadius: 12, padding: '12px 14px', margin: 0, minWidth: 0 }}>
-                  <legend style={{ padding: '0 6px', fontWeight: 600 }}>{g.title} <span className="tp-mono" style={{ fontSize: 11, color: 'var(--tp-color-text-muted)' }}>{gi.filter((i) => i.result !== 'not_tested').length}/{gi.length}</span></legend>
-                  {gi.map((i) => (
-                    <div key={i.key} style={{ padding: '10px 0', borderTop: '1px solid var(--tp-stone100)', display: 'grid', gap: 8 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                        <span style={{ fontWeight: 500, flex: '1 1 260px' }}>{i.label}{edits[i.key] ? <span className="tp-mono" style={{ fontSize: 11, color: 'var(--tp-color-warning-text)', marginLeft: 6 }}>edited</span> : null}</span>
-                        {editable ? (
-                          <span className="tp-segmented" role="radiogroup" aria-label={`Result: ${i.label}`}>
-                            {RESULTS.map((r) => <button key={r.id} type="button" role="radio" aria-checked={i.result === r.id} className="tp-chip" onClick={() => set(i.key, { result: r.id })}>{r.label}</button>)}
-                          </span>) : <Badge tone={RESULTS.find((r) => r.id === i.result)!.tone}>{RESULTS.find((r) => r.id === i.result)!.label}</Badge>}
-                      </div>
-                      {editable && (i.result !== 'not_tested' || i.note || i.evidenceDocumentId) ? (
-                        <div className="tp-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
-                          <Field label="Note" hint={i.result === 'fail' ? 'Describe the finding and the corrective action needed.' : 'Optional: measured values, conditions, instrument.'} error={i.result === 'fail' && !i.note?.trim() ? 'A failed check should say what was found.' : null}>
-                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} value={i.note ?? ''} maxLength={1000} onChange={(e) => set(i.key, { note: e.target.value || null })} />}
-                          </Field>
-                          <Field label="Evidence" hint="A document of this facility. A file awaiting its malware scan can be attached to the draft; submission waits until the scan passes.">
-                            {(f) => <select id={f.id} className="tp-input" value={i.evidenceDocumentId ?? ''} onChange={(e) => set(i.key, { evidenceDocumentId: e.target.value || null })}>
-                              <option value="">No evidence attached</option>
-                              {docs.map((x) => <option key={x.id} value={x.id} disabled={x.state === 'rejected' || x.state === 'registered'}>{x.filename ?? x.kind}{x.state === 'quarantined' ? ' (awaiting scan: can be saved, not submitted)' : x.state === 'rejected' ? ' (rejected by scan)' : x.state !== 'stored' ? ' (no stored file)' : ''}</option>)}
-                            </select>}
-                          </Field>
-                        </div>
-                      ): !editable && (i.note || i.evidenceDocumentId) ? <div style={{ fontSize: 13, color: 'var(--tp-color-text-secondary)' }}>{i.note}{i.evidenceDocumentId ? <> · Evidence: {docLabel(i.evidenceDocumentId)} {evBadge(i.evidenceDocumentId)}</> : null}</div> : null}
-                    </div>
-                  ))}
-                </fieldset>
-              );
-            })}
+            <ChecklistFields items={items} edited={edits} editable={editable} docs={docs} set={set} evidence={ev} />
 
             {editable ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

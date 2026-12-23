@@ -93,8 +93,16 @@ opens and once when it ends. Open signals are shown with the gateway in Energy â
 | `deliveries_rejected` | Tropos Core rejected readings, with the reasons | In the last 15 minutes |
 | `queue_backlog` | Oldest unsent reading is over an hour old, or readings are set aside | From the health report |
 | `data_loss` | The gateway reported lost readings, or a damaged queue that lost an unknown number (`damagedQueues`) | In the last 15 minutes |
+| `health_refused` | Tropos Core refuses its signed health reports, with Core's reason | None accepted for longer than three polls plus two minutes. One refused report between accepted ones raises nothing |
+| `health_missing` | In contact, no health report arrives | 15 minutes, or the contact limit if longer |
 
-While a gateway is offline its other signals stay as they are: nothing new is known. Alerts carry identifiers only. A
+While a gateway is offline its other signals stay as they are: nothing new is known. The same holds for equipment and
+queue while no health report is accepted, and for `health_refused` when the gateway stops sending after a refusal. A
+request without the signature of the gateway's approved key opens and closes nothing. Energy lists the latest 20
+problems of a gateway with their beginning and end. The limits are proposals of engineering, not agreed response times.
+
+Alerts go to the operator's alert channel of the deployment (`ALERT_WEBHOOK_URL`); no e-mail or message is sent to a
+customer. They carry identifiers only. A
 signal describes communication, never the condition of equipment.
 
 ## 6. Starting it (after the owner has approved a deployment)

@@ -629,6 +629,23 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return c.json(instrumentDto({ ...i, calibration_document_id: req.documentId, calibration_due_on: req.dueOn }, now.toISOString().slice(0, 10)));
   });
 
+  /** Lost, broken or replaced: it can no longer be chosen for a reading. The readings made with it, and its certificates, stay. */
+  const Retire = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
+  app.post('/v1/field/instruments/:id/retire', async (c) => {
+    const p = requireAuth(c);
+    const req = await body(c, Retire);
+    const tenants = tenantsWithAny(p, ['field.review']);
+    const i = tenants.length ? (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>('SELECT * FROM field_instruments WHERE id=$1', [c.req.param('id')]))).rows[0] : undefined;
+    if (!i) throw notFound('instrument');
+    const now = deps.now();
+    await deps.db.tx({ tenantIds: [s(i.tenant_id)], userId: p.userId }, async (q) => {
+      const u = await q.query('UPDATE field_instruments SET retired_at=$2, updated_at=$2 WHERE id=$1 AND retired_at IS NULL RETURNING id', [i.id, now]);
+      if (!u.rows.length) throw new ApiError('conflict', 'this instrument is already retired');
+      await audit(q, c, { tenantId: s(i.tenant_id), action: 'field.instrument.retired', category: 'config', targetType: 'field_instrument', targetId: s(i.id), detail: { reason: req.reason } });
+    });
+    return c.json(instrumentDto({ ...i, retired_at: now }, now.toISOString().slice(0, 10)));
+  });
+
   // ── Time entries (no rates, costs or pay) ──
   app.get('/v1/field/time-entries', async (c) => {
     const p = requireAuth(c);
@@ -659,6 +676,14 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     });
     return c.json({ id: t.id, status });
   });
+}
+
+/** For the document upload path: certificates of an instrument are attached by supervisors of its organisation and read by its field staff. */
+export async function instrumentEvidenceAccess(deps: Deps, p: Principal, id: string): Promise<{ tenantId: string; siteId: string; write: boolean; read: boolean } | null> {
+  const i = (await deps.db.sys((q) => q.query<Row>('SELECT tenant_id FROM field_instruments WHERE id=$1', [id]))).rows[0];
+  if (!i) return null;
+  const write = hasPerm(p, 'field.review', s(i.tenant_id));
+  return { tenantId: s(i.tenant_id), siteId: '', write, read: write || FIELD_PERMS.some((x) => hasPerm(p, x, s(i.tenant_id))) };
 }
 
 /** For the document upload path: may `p` attach evidence to (write) or read evidence of this visit? */

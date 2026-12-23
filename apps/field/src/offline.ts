@@ -55,7 +55,7 @@ export type QueuedOp = (ServerOp | EvidenceOp) & { queuedAt: string };
 export type OpOutcome = { opId: string; kind: string; visitId: string; result: FieldSyncResult | 'upload_failed'; reason?: string; entityId?: string; at: string };
 export type WorkPackage = { expiresAt: string; visit: { id: string; version: number; state: string; form: { key: string; version: number } | null } & Record<string, unknown>; formResponse: { answers: Record<string, unknown>; version: number } | null } & Record<string, unknown>;
 /** Unsaved text of a visit. Numbers are kept as typed. `form.base` is the form version the answers were typed over. */
-export type VisitDraft = { observation?: Record<string, string>; measurement?: Record<string, string>; evidenceNote?: string; form?: { base: number; answers: Record<string, unknown>; numbers: Record<string, string> } };
+export type VisitDraft = { time?: { kind: string; day: string; from: string; to: string; note: string }; observation?: Record<string, string>; measurement?: Record<string, string>; evidenceNote?: string; form?: { base: number; answers: Record<string, unknown>; numbers: Record<string, string> } };
 type SyncResult = { opId: string; result: FieldSyncResult; reason?: string; entityId?: string; version?: number; original?: { result: FieldSyncResult; reason?: string; entityId?: string; version?: number } };
 export type Transport = {
   sync(ops: ServerOp[]): Promise<SyncResult[]>;
@@ -82,6 +82,7 @@ function withoutSaved(d: VisitDraft | undefined, kind: QueuedOp['kind']): VisitD
   if (kind === 'measurement.create') return nonEmpty({ ...d, measurement: d.measurement && { ...d.measurement, value: '' } });
   if (kind === 'form.save') return nonEmpty({ ...d, form: undefined });
   if (kind === 'evidence') return nonEmpty({ ...d, evidenceNote: undefined });
+  if (kind === 'time.record') return nonEmpty({ ...d, time: undefined });
   return d;
 }
 const randomId = () => `op_${Date.now().toString(36)}_${[...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;

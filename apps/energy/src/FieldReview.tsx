@@ -123,14 +123,15 @@ function Evidence({ fetcher, doc }: { fetcher: Fetcher; doc: Doc | null }) {
 
 /** Time spent on this visit, for the supervisor to confirm. No rates, no pay, no comparison between people. */
 function TimeEntries({ fetcher, visitId, people, toast }: { fetcher: Fetcher; visitId: string; people: People; toast: Toast }) {
-  const [rows, setRows] = useState<Time[] | null>(null);
+  const [rows, setRows] = useState<Time[] | null | 'failed'>(null);
   const [reject, setReject] = useState<{ id: string; note: string } | null>(null);
-  const load = useCallback(() => api<{ data: Time[] }>(fetcher, 'GET', '/v1/field/time-entries?scope=team').then((r) => setRows(r.data.filter((t) => t.visitId === visitId))).catch(() => setRows(null)), [fetcher, visitId]);
+  const load = useCallback(() => api<{ data: Time[] }>(fetcher, 'GET', '/v1/field/time-entries?scope=team').then((r) => setRows(r.data.filter((t) => t.visitId === visitId))).catch(() => setRows('failed')), [fetcher, visitId]);
   useEffect(() => { void load(); }, [load]);
   const decide = async (id: string, decision: 'approve' | 'reject', note?: string) => {
     try { await api(fetcher, 'POST', `/v1/field/time-entries/${id}/decision`, { decision, note }); toast(decision === 'approve' ? 'Time confirmed.' : 'Time not accepted; the technician sees your reason.'); setReject(null); } catch (e) { toast(failure(e), 'warn'); }
     await load();
   };
+  if (rows === 'failed') return <div><strong>Time on this visit</strong><p style={{ margin: 0 }}>This could not be loaded. Close and open the review to try again.</p></div>;
   if (!rows?.length) return null;
   return (
     <div><strong>Time on this visit</strong><ul style={list}>{rows.map((t) => (

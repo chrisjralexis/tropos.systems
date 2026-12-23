@@ -33,11 +33,13 @@
 | [`Copilot.tsx`](../../../apps/energy/src/Copilot.tsx) | `/v1/energy/sites/{…}/copilot` |
 | [`EdgeConnectivity.tsx`](../../../apps/energy/src/EdgeConnectivity.tsx) | `/v1/edge/gateways`<br>`/v1/edge/gateways/{…}`<br>`/v1/edge/gateways/{…}/enrolment-code`<br>`/v1/edge/gateways/{…}/{…}`<br>`/v1/edge/observations`<br>`/v1/edge/profiles`<br>`/v1/energy/devices` |
 | [`EnergyApp.tsx`](../../../apps/energy/src/EnergyApp.tsx) | `/v1/energy/...`<br>`/v1/energy/devices`<br>`/v1/energy/devices/{…}/update`<br>`/v1/energy/maintenance/portfolio`<br>`/v1/energy/sites`<br>`/v1/energy/sites (via client.energySites)`<br>`/v1/energy/sites/{…} (via client.energySite)`<br>`/v1/energy/sites/{…}/devices`<br>`/v1/energy/sites/{…}/recommendations (via client.recommendations)`<br>`/v1/energy/sites/{…}/report`<br>`/v1/energy/sites/{…}/update`<br>`/v1/integrations/adapters`<br>`/v1/integrations/raw`<br>`/v1/me (via client.me)`<br>`/v1/work-orders`<br>`/v1/work-orders/{…}/customer-acknowledgement`<br>`/v1/work-orders/{…}/state` |
-| [`EnergyExtras.tsx`](../../../apps/energy/src/EnergyExtras.tsx) | `/v1/alarms/{…}/acknowledge`<br>`/v1/documents`<br>`/v1/documents/{…}/delete`<br>`/v1/energy/devices/{…}/history`<br>`/v1/energy/sites/{…}/intervals.csv`<br>`/v1/energy/sites/{…}/report`<br>`/v1/maintenance/plans`<br>`/v1/reports/schedules`<br>`/v1/reports/schedules/{…}/resume`<br>`/v1/work-orders`<br>`/v1/work-orders/{…}/assign`<br>`/v1/work-orders/{…}/assignees` |
+| [`EnergyExtras.tsx`](../../../apps/energy/src/EnergyExtras.tsx) | `/v1/alarms/{…}/acknowledge`<br>`/v1/documents`<br>`/v1/documents/{…}/delete`<br>`/v1/energy/devices/{…}/history`<br>`/v1/energy/sites/{…}/intervals.csv`<br>`/v1/energy/sites/{…}/report`<br>`/v1/maintenance/plans`<br>`/v1/maintenance/plans/{…}/deactivate`<br>`/v1/reports/schedules`<br>`/v1/reports/schedules/{…}/resume`<br>`/v1/work-orders`<br>`/v1/work-orders/{…}/assign`<br>`/v1/work-orders/{…}/assignees` |
 | [`FieldDispatch.tsx`](../../../apps/energy/src/FieldDispatch.tsx) | `/v1/field/dispatch/people`<br>`/v1/field/dispatch/work-orders`<br>`/v1/field/visits`<br>`/v1/field/visits/{…}/transition` |
+| [`FieldInstruments.tsx`](../../../apps/energy/src/FieldInstruments.tsx) | `/v1/documents/upload`<br>`/v1/field/instruments`<br>`/v1/field/instruments/{…}/calibration`<br>`/v1/field/instruments/{…}/retire` |
 | [`FieldReview.tsx`](../../../apps/energy/src/FieldReview.tsx) | `/v1/documents`<br>`/v1/documents/{…}/content`<br>`/v1/field/time-entries`<br>`/v1/field/time-entries/{…}/decision`<br>`/v1/field/visits/{…}`<br>`/v1/field/visits/{…}/diagnostics`<br>`/v1/field/visits/{…}/transition` |
 | [`FieldWork.tsx`](../../../apps/energy/src/FieldWork.tsx) | `/v1/field/sync/exceptions`<br>`/v1/field/sync/exceptions/{…}/resolve`<br>`/v1/service-delegations`<br>`/v1/service-delegations/{…}/{…}` |
 | [`Inspections.tsx`](../../../apps/energy/src/Inspections.tsx) | `/v1/findings/{…}/accept-risk`<br>`/v1/findings/{…}/resolve`<br>`/v1/findings/{…}/work-order`<br>`/v1/inspections`<br>`/v1/inspections/{…}`<br>`/v1/inspections/{…}/close`<br>`/v1/inspections/{…}/findings`<br>`/v1/inspections/{…}/submit`<br>`/v1/warranty-claims`<br>`/v1/warranty-claims/{…}/status` |
+| [`Lifecycle.tsx`](../../../apps/energy/src/Lifecycle.tsx) | `/v1/documents`<br>`/v1/energy/closures/{…}/decision`<br>`/v1/energy/devices/{…}/recommissioning`<br>`/v1/energy/recommissioning/{…}/decision`<br>`/v1/energy/recommissioning/{…}/submit`<br>`/v1/energy/sites/{…}/closures`<br>`/v1/energy/sites/{…}/lifecycle` |
 | [`Maintenance.tsx`](../../../apps/energy/src/Maintenance.tsx) | `/v1/energy/maintenance/portfolio` |
 | [`Onboarding.tsx`](../../../apps/energy/src/Onboarding.tsx) | `/v1/energy/sites/{…}/onboarding` |
 | [`Reporting.tsx`](../../../apps/energy/src/Reporting.tsx) | `/v1/ecosystem/consents`<br>`/v1/ecosystem/consents/revoke`<br>`/v1/ecosystem/own-preview` |
@@ -61,7 +63,7 @@
 
 | File | API paths |
 |---|---|
-| [`FieldApp.tsx`](../../../apps/field/src/FieldApp.tsx) | `/v1/assets/resolve`<br>`/v1/field/visits`<br>`/v1/field/visits/{…}`<br>`/v1/field/visits/{…}/diagnostic-gateways`<br>`/v1/field/visits/{…}/diagnostic-sessions`<br>`/v1/field/visits/{…}/diagnostics`<br>`/v1/field/visits/{…}/transition`<br>`/v1/field/work-packages/{…}`<br>`/v1/me (via client.me)` |
+| [`FieldApp.tsx`](../../../apps/field/src/FieldApp.tsx) | `/v1/assets/resolve`<br>`/v1/field/time-entries`<br>`/v1/field/visits`<br>`/v1/field/visits/{…}`<br>`/v1/field/visits/{…}/diagnostic-gateways`<br>`/v1/field/visits/{…}/diagnostic-sessions`<br>`/v1/field/visits/{…}/diagnostics`<br>`/v1/field/visits/{…}/transition`<br>`/v1/field/work-packages/{…}`<br>`/v1/me (via client.me)` |
 
 ## Tropos Edge agent
 

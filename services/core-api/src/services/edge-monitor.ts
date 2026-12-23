@@ -8,7 +8,7 @@
 // gateway: there is no command channel.
 import type { Deps } from '../modules/common';
 
-export const EDGE_SIGNALS = ['offline', 'telemetry_stale', 'equipment_unreachable', 'deliveries_rejected', 'queue_backlog', 'data_loss'] as const;
+export const EDGE_SIGNALS = ['offline', 'telemetry_stale', 'equipment_unreachable', 'deliveries_rejected', 'queue_backlog', 'data_loss', 'health_refused', 'health_missing'] as const;
 export type EdgeSignal = (typeof EDGE_SIGNALS)[number];
 const MIN = 60_000;
 /** Time after approval in which a new gateway may still be connecting. */
@@ -22,10 +22,13 @@ export const contactLimitMs = (pollSeconds: number) => 3 * pollSeconds * 1000 + 
 
 type GatewayFacts = {
   id: string; tenant_id: string; energy_site_id: string; poll_seconds: number; last_seen_at: string | Date | null; approved_at: string | Date; last_health: Health | null;
-  mapped_since: string | Date | null; last_accepted_at: string | Date | null; rejected: number; rejected_batches: number; reasons: string[] | null; lost: number; damaged: number;
+  health_refused_at: string | Date | null; health_refused_reason: string | null; mapped_since: string | Date | null; last_accepted_at: string | Date | null; rejected: number; rejected_batches: number; reasons: string[] | null; lost: number; damaged: number;
 };
 type Health = { receivedAt?: string; queueDepth?: number; oldestUnacknowledgedAt?: string | null; refusedObservations?: number; polls?: { equipment: string; ok: boolean }[] };
 const ms = (t: string | Date | null | undefined) => (t == null ? null : new Date(t).getTime());
+
+/** What is known only from a health report. Without a recent accepted one it is not known now: neither open nor over. */
+const FROM_HEALTH: EdgeSignal[] = ['equipment_unreachable', 'queue_backlog'];
 
 /** Which signals hold now (value = facts for the operator), and which cannot be judged ("unknown": left unchanged). */
 export function judge(g: GatewayFacts, now: Date): { open: Partial<Record<EdgeSignal, Record<string, unknown>>>; unknown: EdgeSignal[] } {
@@ -36,29 +39,39 @@ export function judge(g: GatewayFacts, now: Date): { open: Partial<Record<EdgeSi
   const open: Partial<Record<EdgeSignal, Record<string, unknown>>> = {};
   const mapped = ms(g.mapped_since), accepted = ms(g.last_accepted_at), freshness = Math.max(WINDOW_MS, limit);
   if (mapped != null && t - Math.max(mapped, accepted ?? 0) > freshness) open.telemetry_stale = { lastAcceptedAt: accepted == null ? null : new Date(accepted).toISOString() };
-  const h = g.last_health;
+  const h = g.last_health, unknown: EdgeSignal[] = [];
+  // The reports themselves (B59), by the rule of the screen in Energy. Core stores a refusal only for a request that carries the
+  // signature of the gateway's approved key; one without it says nothing about the gateway and changes nothing here.
+  const reported = ms(h?.receivedAt), refused = ms(g.health_refused_at), last = { lastAcceptedAt: reported == null ? null : new Date(reported).toISOString() };
+  const refusedLast = refused != null && refused > (reported ?? 0), refusedNow = refusedLast && t - refused <= freshness;
+  // One refused report between accepted ones is no problem for anybody. Refused reports only, for longer than a contact may be late, are.
+  if (refusedNow && t - Math.max(ms(g.approved_at)!, reported ?? 0) > limit) open.health_refused = { reason: g.health_refused_reason, lastRefusedAt: new Date(refused).toISOString(), ...last };
+  else if (refusedLast) unknown.push('health_refused'); // it stopped sending after a refusal: that is not "accepted again"
+  if (!refusedNow && t - Math.max(ms(g.approved_at)!, reported ?? 0) > freshness) open.health_missing = last;
   // An old health report says nothing about now (the gateway may be sending telemetry only).
-  if (h?.receivedAt && t - ms(h.receivedAt)! <= freshness) {
-    const failing = (h.polls ?? []).filter((p) => !p.ok).map((p) => p.equipment);
+  if (reported == null || t - reported > freshness) unknown.push(...FROM_HEALTH);
+  else {
+    const failing = (h!.polls ?? []).filter((p) => !p.ok).map((p) => p.equipment);
     if (failing.length) open.equipment_unreachable = { equipment: failing.slice(0, 20), count: failing.length };
-    const oldest = ms(h.oldestUnacknowledgedAt ?? null);
-    if ((oldest != null && t - oldest > BACKLOG_MS) || (h.refusedObservations ?? 0) > 0) open.queue_backlog = { queueDepth: h.queueDepth ?? null, oldestUnacknowledgedAt: h.oldestUnacknowledgedAt ?? null, refusedObservations: h.refusedObservations ?? 0 };
+    const oldest = ms(h!.oldestUnacknowledgedAt ?? null);
+    if ((oldest != null && t - oldest > BACKLOG_MS) || (h!.refusedObservations ?? 0) > 0) open.queue_backlog = { queueDepth: h!.queueDepth ?? null, oldestUnacknowledgedAt: h!.oldestUnacknowledgedAt ?? null, refusedObservations: h!.refusedObservations ?? 0 };
   }
   if (g.rejected > 0) open.deliveries_rejected = { observations: g.rejected, batches: g.rejected_batches, reasons: (g.reasons ?? []).slice(0, 5) };
   // A damaged queue lost a number of readings that nobody knows; it is said so, not counted as none.
   if (g.lost > 0 || g.damaged > 0) open.data_loss = { ...(g.lost > 0 ? { observations: g.lost } : {}), ...(g.damaged > 0 ? { damagedQueues: g.damaged } : {}) };
-  return { open, unknown: [] };
+  return { open, unknown };
 }
 
 const SUMMARY: Record<EdgeSignal, string> = {
   offline: 'has not been in contact', telemetry_stale: 'is in contact but has delivered no reading', equipment_unreachable: 'cannot read some of its equipment',
   deliveries_rejected: 'sent readings that were rejected', queue_backlog: 'is not clearing its backlog', data_loss: 'reported lost readings',
+  health_refused: 'sends health reports that Tropos Core refuses', health_missing: 'is in contact but no health report arrives',
 };
 
 export async function runEdgeMonitor(deps: Deps): Promise<{ gateways: number; opened: number; resolved: number }> {
   const now = deps.now(), since = new Date(now.getTime() - WINDOW_MS);
   const changes = await deps.db.sys(async (q) => {
-    const rows = (await q.query<GatewayFacts>(`SELECT g.id, g.tenant_id, g.energy_site_id, g.poll_seconds, g.last_seen_at, g.approved_at, g.last_health,
+    const rows = (await q.query<GatewayFacts>(`SELECT g.id, g.tenant_id, g.energy_site_id, g.poll_seconds, g.last_seen_at, g.approved_at, g.last_health, g.health_refused_at, g.health_refused_reason,
         (SELECT min(m.created_at) FROM edge_equipment_mappings m WHERE m.gateway_id=g.id AND m.removed_at IS NULL) AS mapped_since,
         (SELECT b.received_at FROM edge_batches b WHERE b.gateway_id=g.id AND (b.ack->>'accepted')::int > 0 ORDER BY b.received_at DESC LIMIT 1) AS last_accepted_at,
         coalesce(r.rejected, 0)::int AS rejected, coalesce(r.batches, 0)::int AS rejected_batches, r.reasons,
@@ -88,7 +101,7 @@ export async function runEdgeMonitor(deps: Deps): Promise<{ gateways: number; op
     return { gateways: rows.length, opened, resolved };
   });
   // After commit: an alert never announces something that was rolled back. Identifiers only; no names or addresses.
-  for (const { g, signal, detail } of changes.opened) deps.alerts.alert(`edge.${signal}.${g.id}`, `Edge gateway ${g.id} ${SUMMARY[signal]}`, { gatewayId: g.id, energySiteId: g.energy_site_id, signal, ...detail });
+  for (const { g, signal, detail } of changes.opened) deps.alerts.alert(`edge.${signal}.${g.id}`, `Edge gateway ${g.id} ${signal === 'offline' && detail.lastSeenAt == null ? 'has never been in contact' : SUMMARY[signal]}`, { gatewayId: g.id, energySiteId: g.energy_site_id, signal, ...detail });
   for (const r of changes.resolved) deps.alerts.alert(`edge.${r.signal}.${r.gateway_id}.resolved`, `Edge gateway ${r.gateway_id}: "${r.signal.replace(/_/g, ' ')}" is over`, { gatewayId: r.gateway_id, signal: r.signal, openedAt: new Date(r.opened_at).toISOString() });
   return { gateways: changes.gateways, opened: changes.opened.length, resolved: changes.resolved.length };
 }

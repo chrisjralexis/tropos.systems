@@ -238,6 +238,91 @@ components:
         correction:
           oneOf: [{ type: 'null' }, { type: object, required: [from, to], properties: { from: { type: string, enum: [failed, declined] }, to: { type: string, enum: [captured] } } }]
           description: 'Phase 6.5: set when an exception case corrected a payment recorded failed or declined to captured (audited as payment.correction.late_capture)'
+    # Closing a facility and accepting replaced equipment (C.10.6). Checked against real answers in openapi-schemas.test.ts.
+    SiteClosure:
+      type: object
+      description: A request to close a facility for good, or to take a closing back. A decided request is final and is kept.
+      required: [id, kind, closedOn, reason, evidenceDocumentId, status, requestedBy, requestedAt, decidedBy, decidedAt, decisionNote]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [close, reopen] }
+        closedOn: { type: string, format: date, description: 'close: the last day of operation asked for; reopen: the date that is taken back' }
+        reason: { type: string }
+        evidenceDocumentId: { type: [string, 'null'] }
+        status: { type: string, enum: [requested, applied, rejected, withdrawn] }
+        requestedBy: { type: string }
+        requestedAt: { type: string, format: date-time }
+        decidedBy: { type: [string, 'null'], description: never the person who asked (except for withdrawn) }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionNote: { type: [string, 'null'] }
+        siteId: { type: string, description: in the answer to a decision }
+        note: { type: string, description: 'in the answer to a decision: what it means' }
+    ChecklistItem:
+      type: object
+      required: [key, label, result, note, evidenceDocumentId]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        result: { type: string, enum: [pass, fail, not_applicable, not_tested] }
+        note: { type: [string, 'null'] }
+        evidenceDocumentId: { type: [string, 'null'] }
+    RecommissioningRecord:
+      type: object
+      description: The checklist and the acceptance of equipment that replaced other equipment. The commissioning of the facility is another record and is not changed by it.
+      required: [id, siteId, deviceId, replacedDeviceId, status, items, standardReference, preparedBy, preparedAt, submittedAt, decidedBy, decidedAt, decisionNote, acceptedOn]
+      properties:
+        id: { type: string }
+        siteId: { type: string }
+        deviceId: { type: string }
+        replacedDeviceId: { type: string }
+        status: { type: string, enum: [draft, submitted, accepted, rejected] }
+        items: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
+        standardReference: { type: string }
+        preparedBy: { type: string }
+        preparedAt: { type: string, format: date-time }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        decidedBy: { type: [string, 'null'], description: never the person who prepared it }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decisionNote: { type: [string, 'null'] }
+        acceptedOn: { type: [string, 'null'], format: date }
+        note: { type: string, description: 'in the answer to a decision: what it means' }
+    SiteLifecycle:
+      type: object
+      required: [siteId, state, closedOn, commissionedOn, today, lastReadingOn, openWork, requests, replacements, evidence, template, standardReference, canPrepare, canAsk, canDecide, userId]
+      properties:
+        siteId: { type: string }
+        state: { type: string, enum: [planned, operating, closed] }
+        closedOn: { type: [string, 'null'], format: date }
+        commissionedOn: { type: [string, 'null'], format: date }
+        today: { type: string, format: date, description: in the time zone of the facility }
+        lastReadingOn: { type: [string, 'null'], format: date, description: 'the local day of the latest reading; a facility cannot be closed before it' }
+        openWork:
+          type: array
+          description: What must be finished before the facility can be closed. Empty when nothing is open.
+          items: { type: object, required: [key, label, count], properties: { key: { type: string, enum: [work_orders, visits, maintenance_plans, gateways, commissioning] }, label: { type: string }, count: { type: integer } } }
+        requests: { type: array, description: latest first, items: { $ref: '#/components/schemas/SiteClosure' } }
+        replacements:
+          type: array
+          items:
+            type: object
+            required: [deviceId, kind, device, serial, replacedDeviceId, replaced, replacedSerial, replacedOn, records]
+            properties:
+              deviceId: { type: string }
+              kind: { type: string }
+              device: { type: string }
+              serial: { type: string }
+              replacedDeviceId: { type: string }
+              replaced: { type: string }
+              replacedSerial: { type: string }
+              replacedOn: { type: [string, 'null'], format: date }
+              records: { type: array, description: latest first, items: { $ref: '#/components/schemas/RecommissioningRecord' } }
+        evidence: { type: object, description: by document id, additionalProperties: { type: object, required: [filename, state, scanStatus, deleted], properties: { filename: { type: [string, 'null'] }, state: { type: string }, scanStatus: { type: string }, deleted: { type: boolean } } } }
+        template: { type: array, items: { type: object, required: [key, label], properties: { key: { type: string }, label: { type: string } } } }
+        standardReference: { type: string }
+        canPrepare: { type: boolean }
+        canAsk: { type: boolean }
+        canDecide: { type: boolean }
+        userId: { type: string }
     # Tropos Edge (/v1/edge). Checked against real answers, with no field left undescribed: openapi-schemas.test.ts.
     EdgeTime: { type: string, format: date-time }
     EdgeTimeOrNull: { type: [string, 'null'], format: date-time, description: 'null: it has not happened, or is not known' }
@@ -350,7 +435,7 @@ components:
             type: object
             required: [signal, detail, openedAt, lastObservedAt, resolvedAt]
             properties:
-              signal: { type: string, enum: [offline, telemetry_stale, equipment_unreachable, deliveries_rejected, queue_backlog, data_loss] }
+              signal: { type: string, enum: [offline, telemetry_stale, equipment_unreachable, deliveries_rejected, queue_backlog, data_loss, health_refused, health_missing] }
               detail: { type: object, additionalProperties: true, description: the facts behind the signal; they differ by signal }
               openedAt: { $ref: '#/components/schemas/EdgeTime' }
               lastObservedAt: { $ref: '#/components/schemas/EdgeTime' }
@@ -785,6 +870,77 @@ paths:
   /v1/documents:
     get: { summary: 'Documents attached to an asset or work order, newest first. Keyset pages (limit default 100, max 500); nextCursor when more remain', parameters: [{ name: ownerType, in: query, schema: { type: string } }, { name: ownerId, in: query, schema: { type: string } }, { name: limit, in: query, schema: { type: integer } }, { name: cursor, in: query, schema: { type: string } }], responses: { '200': { description: ok }, '400': { description: invalid limit or cursor } } }
     post: { summary: 'Register a document (inspection report, thermal image, warranty …) by checksum; binary storage not provisioned in sandbox', responses: { '201': { description: registered } } }
+  /v1/energy/sites/{id}/lifecycle:
+    get:
+      summary: 'C.10.6: whether the facility is planned, operating or closed, what is still open, the requests to close or reopen it, and the equipment that replaced other equipment with its acceptance records. energy.read on the facility.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/SiteLifecycle' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { description: 'not found or not visible' }
+  /v1/energy/sites/{id}/closures:
+    post:
+      summary: 'C.10.6 (B25): ask to close a facility for good (closedOn, the last day of operation: not in the future, not before its commissioning or its latest reading) or to reopen a closed one. Needs a reason of 20 characters and, for closing, that no work, visit, maintenance plan, gateway or commissioning record is open. energy.write on the facility, or an acceptor role. One open request per facility. Changes nothing until another person decides it. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [kind, reason], properties: { kind: { type: string, enum: [close, reopen] }, closedOn: { type: string, format: date }, reason: { type: string, minLength: 20, maxLength: 2000 }, evidenceDocumentId: { type: string } } } } } }
+      responses:
+        '201': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/SiteClosure' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: 'neither an energy manager of the facility nor an acceptor' }
+        '404': { description: 'not found or not visible' }
+        '409': { description: 'something is still open (the message names it), another request is waiting, or the facility is not in that state' }
+        '422': { description: 'a date that cannot be true, or evidence that is not a stored, scanned document of the facility' }
+  /v1/energy/closures/{id}/decision:
+    post:
+      summary: 'C.10.6 (B25): agree (applied) or reject (note required) a request, by an acceptor role and never by the person who asked; that person may withdraw it. All conditions are checked again. A closed facility keeps its history, takes no new work, equipment, gateway or later reading from any writer (409), and leaves the totals of the portfolio. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [decision], properties: { decision: { type: string, enum: [applied, rejected, withdrawn] }, note: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/SiteClosure' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: 'not an acceptor, or the person who asked' }
+        '404': { description: 'not found or not visible' }
+        '409': { description: 'already decided, or something is open now' }
+        '422': { description: 'the date cannot be true any more' }
+  /v1/energy/devices/{id}/recommissioning:
+    post:
+      summary: 'C.10.6 (B39): create or update the draft checklist of equipment that is recorded as the replacement of other equipment. The items are those of the commissioning record; which apply is the engineer''s decision. energy.write or workorders.write on the facility. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [items], properties: { items: { type: array, items: { type: object, additionalProperties: false, required: [key, result], properties: { key: { type: string }, result: { type: string, enum: [pass, fail, not_applicable, not_tested] }, note: { type: string, maxLength: 1000 }, evidenceDocumentId: { type: string } } } } } } } } }
+      responses:
+        '201': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RecommissioningRecord' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: 'no right to work on this facility' }
+        '404': { description: 'not found or not visible' }
+        '409': { description: 'not a replacement, already accepted or submitted, another person''s draft, or a closed facility' }
+        '422': { description: 'evidence that is not a document of the facility' }
+  /v1/energy/recommissioning/{id}/submit:
+    post:
+      summary: 'C.10.6 (B39): submit the draft for acceptance. Every item needs a result, and evidence must be stored and scanned. Preparer only.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RecommissioningRecord' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: 'not the preparer' }
+        '404': { description: 'not found or not visible' }
+        '409': { description: 'not a draft' }
+        '422': { description: 'untested items, or evidence that is not ready' }
+  /v1/energy/recommissioning/{id}/decision:
+    post:
+      summary: 'C.10.6 (B39): accept (acceptedOn, from the day of the replacement to today; no failed item) or reject (note required) a submitted record. By an acceptor role, never by the preparer (also enforced by the database). The commissioning of the facility and its date are not changed. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [decision], properties: { decision: { type: string, enum: [accepted, rejected] }, note: { type: string, maxLength: 2000 }, acceptedOn: { type: string, format: date } } } } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RecommissioningRecord' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { description: 'not an acceptor, or the preparer' }
+        '404': { description: 'not found or not visible' }
+        '409': { description: 'not submitted' }
+        '422': { description: 'failed items, or a date that cannot be true' }
   /v1/energy/sites/{id}/commissioning:
     get:
       summary: 'C.9.4.4: the facility''s commissioning records (latest first; accepted and rejected ones are kept), the checklist template structured on IEC 62446-1 (edition to be confirmed by the engineer), the commissioning date and basis, the live legacy attestation and its history, commissioning corrections, the status of every referenced evidence document (state, scan status, eligibleForSubmission) and whether the caller may prepare or decide. Auth: energy.read on the facility; others 404.'
@@ -880,6 +1036,12 @@ paths:
     post: { summary: 'Register an instrument (field.review in that organisation)', responses: { '201': { description: registered }, '403': { description: field.review required }, '409': { description: duplicate serial } } }
   /v1/field/instruments/{id}/calibration:
     post: { summary: 'Record calibration evidence: a stored document of the same organisation and a due date', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '404': { description: not visible }, '422': { description: document not acceptable } } }
+  /v1/field/instruments/{id}/retire:
+    post:
+      summary: 'C.10.6: take an instrument out of use (lost, broken, replaced), with a reason. It can no longer be chosen for a reading; earlier readings and its certificates stay. field.review in its organisation. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } } }
+      responses: { '200': { description: retired }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '409': { description: already retired } }
   /v1/field/time-entries:
     get: { summary: 'Time entries: the caller''s own, or scope=team (field.review). No rates, costs or pay', responses: { '200': { description: ok }, '403': { description: permission required } } }
   /v1/field/time-entries/{id}/decision:
