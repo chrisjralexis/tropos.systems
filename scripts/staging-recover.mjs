@@ -38,7 +38,8 @@ export async function recover(c) { // c: what scripts/staging-rehearsal.mjs lend
 
   say('2 · a new database server and an empty bucket, as at the provider'); t = Date.now();
   outside(['--profile', 'restore', 'up', '-d', '--quiet-pull', 'postgres-restored']);
-  await c.until('the second database', 60, () => outside(['exec', '-T', 'postgres-restored', 'pg_isready', '-U', 'provider_admin'], { allowFail: true }).status === 0);
+  // Over TCP: a new container first runs a server for its set-up, which answers on the socket only and is stopped again a moment later.
+  await c.until('the second database', 60, () => outside(['exec', '-T', 'postgres-restored', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_admin'], { allowFail: true }).status === 0);
   const admin = (args, input) => outside(['exec', '-T', 'postgres-restored', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'provider_admin', ...args], input ? { input } : {}).stdout.trim();
   admin(['-d', 'postgres', '-v', `owner_password=${s.secrets.dbOwner}`, '-v', `runtime_password=${s.secrets.dbRuntime}`, '-q', '-f', '-'], readFileSync('deploy/managed-db-setup.sql', 'utf8'));
   if (bucket(s, RESTORED_BUCKET).status) stop('the second bucket could not be made');

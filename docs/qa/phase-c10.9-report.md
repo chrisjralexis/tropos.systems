@@ -31,7 +31,7 @@ It becomes a go when the lines 1 to 10 of [111 §6](../111-developer-takeover-pa
 | API document | 218 of 369 operations describe their answer (137 before), each checked by a test: sign-in, people, organisations, administration and the whole of Energy and Field |
 | For a new developer | A [map of all 430 source files](../handbook/reference/codebase-map.md), generated and checked; the [takeover package](../111-developer-takeover-package.md) with 13 parts |
 | Containers | Asked again for corrections. [None exists](../security/c10.8-container-review.md#5-looked-at-again-23-december-2026-evening-c109). Nothing suppressed |
-| Staging rehearsal | Repeated in CI on every pull request. Not repeated by hand: no change touches the deployment |
+| Staging rehearsal | Repeated in CI on every pull request, with one correction of the rehearsal itself ([§4](#4-test-evidence)). Not repeated by hand: no change touches the deployment |
 | Website | Built and rehearsed again with the real server configuration. [Record](../106-website-publication-runbook.md#9--what-was-tried). Not published |
 | First pilot | [Seven gaps](../108-first-pilot-review-package.md#14--what-was-still-missing-review-of-23-december-2026-c109) named; [first steps](../pilot/first-steps.md) for a customer and a technician, a draft |
 
@@ -59,7 +59,7 @@ Checked and **not** a defect: pressing a save button twice does not save twice.
 | Chromium, whole suite | 393, and 4 for sign-in with an identity provider, in CI (#90). With the three new tests of the last pull request 396, on the development computer |
 | Firefox, WebKit, emulated telephones | 86, in CI. None had to be repeated |
 | Every screen, five applications, 320 to 1920 px | 984 visits, no finding |
-| Documents, API, versions, secrets, libraries, applications | 22 checks, all passed |
+| Documents, API, versions, secrets, scripts, libraries, applications | 22 checks, all passed |
 | Tenant isolation, sign-in, broken input | Part of the Core suite; no new endpoint |
 | Staging files with their real settings, twelve failures, recovery on a new server | In CI on every pull request |
 | Android, iOS | Both compile in CI, unsigned |
@@ -79,6 +79,7 @@ Checked and **not** a defect: pressing a save button twice does not save twice.
 | Measured, reported, estimated, simulated, missing | Each figure says which it is | `c22-provenance`, `energy-import`, `c9-kpi-reference` |
 
 **What failed on the way.** The first CI run of #89 stopped at three browser tests. All three were caused by the change itself: the facility list fitted the page to the last pixel on the development computer and was 10 px too wide in CI, and two older tests described the former list. The list has room to spare now, and a test measures the room. The whole browser suite should have been run before the push; it was from then on.
+On `main` after #89 the rehearsal of a recovery failed once: a new PostgreSQL container answers for a tenth of a second while it is only setting itself up, and our script took that for ready. Measured, reproduced and corrected: every wait asks in a way that the set-up cannot answer (`database-wait`). Only then was the job repeated. The product was not involved; the instructions for a real server are not either.
 A Driver test failed on the development computer because an old build of the Driver was used there; with a new one all 32 Driver tests pass.
 The secret scanner refused a made-up key in a new test; the value was replaced before it left the computer. No test was skipped, no limit raised, no finding suppressed.
 

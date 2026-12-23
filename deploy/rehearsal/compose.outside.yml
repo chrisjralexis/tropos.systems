@@ -22,7 +22,7 @@ services:
       - { source: db_crt, target: db.crt }
       - { source: db_key, target: db.key, uid: "70", gid: "70", mode: 0400 }
       - { source: pg_hba, target: pg_hba.conf }
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U provider_admin -d postgres"], interval: 2s, retries: 30 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U provider_admin -d postgres"], interval: 2s, retries: 30 }
     mem_limit: 1g
     networks: { outside: { aliases: ["pg.rehearsal.example.invalid"] } }
   postgres-restored:                        # a second, NEW server for the restoration (`recover`)
