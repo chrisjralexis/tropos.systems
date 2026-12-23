@@ -80,8 +80,8 @@ the run. Add its exact name to the required checks and to `REQUIRED_CHECKS`.
 | 13 | Secrets entered in Dokploy's secret store (inventory §9) | Dokploy | List of names |
 | 14 | ClamAV: compose default is the rehearsed digest `clamav/clamav:stable@sha256:46eb6eaa…ddd` | `deploy/compose.staging.yml` | Scanner acceptance (Gate C) |
 | 15 | Application: `TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest>` (release workflow output); `node scripts/check-deploy.mjs` | Dokploy env | Validator output |
-| 16 | Migrations | `docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate` | Migrations 0001–0067 applied |
-| 17 | Health | `curl -fsS https://<api host>/readyz` (expects build SHA, schema 0067), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<api host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
+| 16 | Migrations | `docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate` | All 80 migrations applied (rc.3; head `0095`) |
+| 17 | Health | `curl -fsS https://<api host>/readyz` (expects build SHA; rc.3: schema `0095`), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<api host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
 | 18 | First administrator | Through the IdP; bootstrap as in [78](../78-staging-setup-guide.md) | Audit entry |
 | 19 | Monitoring (§11) | Uptime checker, alert webhook | Test alert received |
 | 20 | Backup: provider PITR + nightly `scripts/db-backup.sh` + bucket versioning | Cron in Dokploy | First backup listed |

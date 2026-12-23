@@ -118,7 +118,7 @@ docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml up -d
 |---|---|---|
 | Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | `node scripts/backup-drill.mjs`, then `scripts/db-verify.sh` on the restored copy |
 | Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket |
-| Rollback (code) | Set `TROPOS_IMAGE` to the previous SHA and redeploy | Practised in the acceptance tests |
+| Rollback (code) | Set `TROPOS_IMAGE` to the previous SHA and redeploy. **Not from rc.3 to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
 | Rollback (data) | Restore the pre-deploy backup only if a migration damaged data ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)) | |
 
 ## 9. Cost estimate (illustrative, to verify before purchase)
@@ -146,8 +146,8 @@ These are assumptions, not quotes. Prices vary by provider and region and change
 | S4 | API not publicly reachable | no route for the API; `/v1/...` works only through the web hosts |
 | S5 | OIDC sign-in through each web app | session cookie set; MFA enforced per IdP policy |
 | S6 | `node scripts/staging-smoke.mjs` | passes (Transition off) |
-| S7 | Upgrade rehearsal: restore a C.7 backup, migrate to 0052, smoke | passes |
-| S8 | Rollback: previous image SHA redeployed against the migrated database | API healthy; no errors in logs |
+| S7 | Upgrade rehearsal: a backup of the version before, migrated with the new image, smoke. For the first deployment (rc.3): an empty database migrated to `0095` | passes |
+| S8 | The way back: for the first deployment, restore the backup into a second database and verify it. Later: the previous image on the migrated database, if [42](42-deployment.md#versions-and-rollback) allows it | API healthy; no errors in logs; figures and states as before |
 | S9 | Backup drill (§8) | restored copy verifies |
 | S10 | AI switch: `/v1/platform/ai` shows provider `off`; the copilot returns evidence with `ai_off` | as described |
 | S11 | Upload of the EICAR test file | rejected by ClamAV |

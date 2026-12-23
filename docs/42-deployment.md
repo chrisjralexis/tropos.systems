@@ -81,6 +81,29 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
   3. Never hand-edit production schemas.
 * **Before every production migration:** take a backup, and record the backup id with the release.
 
+### From 1.0.0-rc.3 back to 1.0.0-rc.2: only after a decision
+
+**1.0.0-rc.2 is not a safe operational rollback.** It starts on the newer database and `/readyz` says `ready`, because the migrations only add things.
+Ready means that it runs. It does not mean that what it says is right (rehearsed on 23 December 2026):
+
+| Subject | What rc.2 does |
+|---|---|
+| **A closed facility** | Shows it as **operating**, without its closing date, and counts it among the operating ones. It judges the days after the closing as missing data |
+| New work or readings there | The database refuses them. rc.2 can only answer "internal error" (500) |
+| Requests to close, acceptance of replaced equipment, earlier calibration certificates | Kept in the database, not shown. A certificate recorded with rc.2 is missing in the history |
+| Everything corrected since | The errors are back, serious ones among them ([notes](../release/notes/v1.0.0-rc.3.md#why-not-rc2)) |
+
+In this order:
+
+1. **Go forward if possible:** a correction as a new candidate. Many functions can be switched off without a deployment ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)).
+2. **Look, changing nothing:** `SELECT id, name, closed_on FROM energy_sites WHERE closed_on IS NOT NULL ORDER BY closed_on;`
+3. **No facility is closed:** rc.2 can run for a limited time. The person responsible for operation decides, and knows the errors of rc.2.
+4. **A facility is closed: the owner decides, in writing** (OA-C107-02). Either the backup from before the upgrade is restored into a new database; everything recorded
+   since then is missing there and has to be listed first. Or rc.2 runs for a limited time, and everybody who uses Tropos Energy is told which facilities are closed.
+
+**Never reopen a facility to make this easier.** That a facility was closed, when, and by whom is a record of two people. Reopening says that it operates again; it needs
+the same two people, a true reason, and here the owner's approval.
+
 ## Backups and disaster recovery
 
 | Item | Target (proposal) | Mechanism |

@@ -94,7 +94,8 @@ Put the values in the provider's secret manager; never in a file in the reposito
 5. **Verify:** `cli.mjs verify --url …`.
 
 **Rollback** (docs/42, docs/66 §3):
-1. Redeploy the previous image tag. Migrations are additive, and the previous code runs on the new schema.
+1. **From rc.3 to rc.2: stop and read [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) first.** rc.2 runs on the new schema but shows a closed facility as operating.
+   For other versions: redeploy the previous image tag if every newer migration declares compatibility with it.
 2. Restore the backup only if the **data** must be reverted. Restore into a new database, run `db-verify.sh`, then switch `DATABASE_URL`.
 
 ## 6 · Backups and drills

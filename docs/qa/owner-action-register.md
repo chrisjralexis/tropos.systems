@@ -1,8 +1,59 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03, OA-C107-01 and 02 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
+
+## What is still to decide, in order of importance
+
+Brought up to date on 23 December 2026 for `1.0.0-rc.3`. Every open entry of the table below is named here once. Costs: [93](../93-infrastructure-schedule-and-budget.md). What each step of a staging system needs: [107](../107-staging-readiness.md).
+
+**Now, without cost**
+
+| # | Decision | Why in this place |
+|---:|---|---|
+| 1 | **OA-C107-01** the tag `v1.0.0-rc.3` | Without a tag there is no candidate |
+| 2 | **OA-C9V-02** a second administrator (deferred; please look at it again) | If one account is lost, everything stops |
+| 3 | **OA-03** confirm secret scanning and push protection | The repository is public |
+| 4 | **OA-C107-02** the rule for a rollback with closed facilities | A rule made in an emergency is a bad one |
+| 5 | **OA-38** the owner tries the applications ([guide](c10.6-owner-testing-guide.md)) · **OA-C104-01** a new developer tries the first day | Shows what the developer no longer sees |
+
+**To get a private staging system**
+
+| # | Decision | Why in this place |
+|---:|---|---|
+| 6 | **OA-14** the budget | Nothing can be ordered without it |
+| 7 | **OA-09** domain and DNS · **OA-10, OA-33** server · **OA-11** PostgreSQL · **OA-12** storage · **OA-13** identity provider | They take the longest |
+| 8 | **OA-C105-01** `libc6` | Stops the image. Decide when the server is ready, after a new scan |
+| 9 | **OA-42, OA-C9R-01** HAProxy, ClamAV, Traefik | The same scan |
+| 10 | **OA-24, OA-40** publish the image, privately · **OA-08** GitHub environments | Needs 1 and 8 |
+| 11 | **OA-39** who may reach staging · **OA-27** who answers an incident · **OA-C9V-06** database login · **OA-C961-02** storage check · **OA-C96-02, OA-C106-03** the daily look for forgotten files | While it is set up |
+| 12 | **OA-C9I-03** Field and gateways on staging, or later · **OA-37** acceptance | At the end |
+
+**Before a pilot with a real customer**
+
+| # | Decision |
+|---:|---|
+| 13 | **OA-15** counsel: agreement, privacy, terms · **OA-C963-02** how long evidence is kept |
+| 14 | **OA-21** independent penetration test |
+| 15 | **OA-C963-01** who may approve which report · **OA-C106-01** closing a facility, replaced equipment, report sentences · **OA-C961-01, OA-C961-03, OA-C96-01** commissioning rules |
+| 16 | **OA-C9R-02** pilot engineer and support · **OA-C9R-03** pilot criteria · **OA-20** pilot customers and Huawei access · **OA-29** other makers |
+| 17 | **OA-C10-01** engineering review of the Copilot's statements · **OA-28** review with a screen reader |
+| 18 | **OA-19, OA-34** e-mail · **OA-35** Driver build accounts · **OA-C101-01, OA-C101-02** notice for fleet drivers, telephone help |
+| 19 | **OA-C106-02** alert limit, **OA-ST-01** how long gateway readings are kept, with the first real gateway |
+
+**Before commercial use, or whenever REAP wants it**
+
+| # | Decision |
+|---:|---|
+| 20 | **OA-04** licence · **OA-05** trade mark · **OA-18, OA-30** prices · **OA-C963-03** promised response times · **OA-36** share of a charger host |
+| 21 | **OA-26** the website |
+| 22 | **OA-C9H-01, 02, 03** employee trial, Edge laboratory, gateways to buy |
+| 23 | **OA-16, OA-17, OA-31** external AI · **OA-22** statistics authority · **OA-23** drones · **OA-C96-03** competitor pages |
+
+**Done:** merge to `main`, branch protection with eight checks, the tags of rc.1 and rc.2, `1.0.0-rc.3` as the next candidate (OA-01, 02, 06, 07, 25, 41, OA-C9V-01, 03, 04, 05, OA-C102-01, 02, OA-C105-02 and the entries marked so below).
+
+## Every entry
 
 | Id | Action | Why | Blocks | Suggested by |
 |---|---|---|---|---|
@@ -80,24 +131,11 @@ The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-
 | OA-C101-02 | Decide support response times, if any, and who answers a stranded driver by telephone | Operations now says that none are set. Tropos does not page anyone | Charging offered to the public | Before the charging pilot |
 | OA-ST-01 | Decide how long Edge readings are kept (for example detailed readings for a number of months, then hourly values) | Readings are append-only and nothing deletes them; storage grows with gateways and polling ([sizing](../103-field-edge-staging-package.md#4-sizing)) | More than about five gateways | Before a wider roll-out |
 | OA-C104-01 | Let a developer who has never seen Tropos do the [first day](../handbook/12-onboarding.md) without help, and collect every place where the handbook was not enough. Before that, go through [16 §3 and §6](../handbook/16-technical-ownership.md#3--when-a-developer-starts) | The handover was rehearsed by the process that wrote the handbook ([report](phase-c10.4-report.md)). Only a person shows whether it is enough | A handover that does not depend on one person | Before a developer takes over |
-| OA-C105-01 | The Tropos image has one high finding without a correction: `CVE-2026-146838` in Debian's `libc6`. Either **wait** for Debian's update (recommended while nothing is deployed; CI scans on every change), or **approve an exception** with a reason and an end date in `deploy/trivyignore.yaml`. Engineers may not add one ([assessment](phase-c10.5-report.md#7-security-and-container-images)) | The publication workflow refuses an image with a high finding. This holds for rc.2 too | Any published image, with OA-24 | Before OA-24 |
-| OA-C105-02 | Decide whether to nominate **`1.0.0-rc.3`** for private staging instead of deploying rc.2 (recommended: [package, readiness §13 and §14](c10.2-release-readiness.md#13-nomination-package-for-100-rc3)). The version, and later the tag, are separate approvals that name the commit | rc.2 can show invented values and wrong totals in Operations, and has at least six of the 13 serious defects that C.10.7 corrected ([report](phase-c10.7-report.md#2-defects)) | Staging with current code | Before staging |
+| OA-C105-01 | The Tropos image has one high finding without a correction: `CVE-2026-146838` in Debian's `libc6`. **(a) Wait** for Debian: the image is built with every security update of Debian at that moment, so rc.3 can then be published without a change. **(b) Approve an exception** with a reason and an end date in `deploy/trivyignore.yaml`: the publication reads that file from the **tagged** source, so after the tag of rc.3 it needs an rc.4. **(c)** Another base than Debian: days of work and every check again. Engineers may not add an exception ([assessment, 23 December](c10.2-release-readiness.md#security-findings-looked-at-again)) | The publication workflow refuses an image with a high finding. This holds for rc.2 too | Any published image, with OA-24 | When a server is ready for staging |
+| OA-C105-02 | **Decided 23 Dec 2026: `1.0.0-rc.3`** is prepared for private staging instead of deploying rc.2 ([readiness §15](c10.2-release-readiness.md#15-nomination-of-100-rc3)) | rc.2 can show invented values and wrong totals in Operations, and has at least six of the 13 serious defects that C.10.7 corrected ([report](phase-c10.7-report.md#2-defects)) | — | Done |
 | OA-C106-01 | Confirm or change four points of the software work, with the responsible engineer: **(a)** a facility is closed and reopened by two people, with a reason and the last day of operation, after its open work is finished; **(b)** the owner's representative or an energy manager decides; **(c)** which tests replaced equipment needs before it is accepted (Tropos offers the items of the facility's commissioning and sets no limits); **(d)** whether a closed facility still uses one of the customer's licensed sites: today it does, as before; **(e)** the sentences a report has since C.10.7 for a facility that was in service for part of the period: "In service on 9 of the 30 days of this period" and "closed after 9 November 2026" | These are REAP's rules, not the software's ([draft policies §2](c9r-owner-policies-draft.md)) | Closing and recommissioning with real facilities | Before the first pilot facility |
 | OA-C106-02 | Confirm the time after which a gateway's missing health report becomes an alert: now 15 minutes, or the contact limit of the gateway if that is longer ([monitoring](../103-field-edge-staging-package.md#5-monitoring)) | An engineering proposal, not a measured value | Alerts to a person on duty | With the first real gateway |
 | OA-C106-03 | Say whether the daily look for stored files without a record may be switched on in staging (`STORAGE_RECONCILE_SCHEDULE=dry-run`), and who receives its alert. It deletes nothing and creates nothing that can be approved | An alert needs a person who reads it | Forgotten files are noticed without anybody looking | With staging |
+| OA-C107-01 | Approve the annotated tag `v1.0.0-rc.3` on the exact `main` commit that passed the eight checks. Publishing an image (OA-C105-01, then OA-24) and deploying are separate | A candidate exists only when its tag does; a tag can never be moved | Private staging of rc.3 | After the version pull request is merged |
+| OA-C107-02 | Say what happens if rc.3 has to be taken back while a facility is closed. rc.2 would show it as operating. Proposal: go forward with a corrected version; if that is impossible, restore the backup; never reopen a facility for it ([42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)). As an addition, engineering can make rc.2 refuse to start on such a database (half a day, a new migration) | A wrong status of a facility can lead people to wrong decisions | The rule for operation | Before a real facility is recorded |
 | OA-C9I-03 | **Engineering done 21 Dec 2026** ([docs/103](../103-field-edge-staging-package.md)); deployment stays reserved. Approve the staging amendments for Field Mobile and Edge ingestion ([staging preparation](c9i-staging-preparation.md) ST-01 to ST-06) as a separate infrastructure PR | Staging package predates Field and Edge | Staging with Field and Edge | With Gate C |
-
-## Prioritised checklist (C.9.4)
-
-The first two rows were brought up to date in C.10.4.
-
-The checklist gives no prices: the costs are in [93](../93-infrastructure-schedule-and-budget.md). The merge and release sequence is in [79 §12](../79-release-manifest-and-consolidation.md#12-exact-merge-and-release-sequence-c92-supersedes-10), and the deployment steps are in the [C.9.3 plan](c9.3-deployment-execution-plan.md).
-
-| Priority | Actions | Unblocks |
-|---|---|---|
-| **0. Now, no cost** | OA-C9V-02 a second administrator · OA-03 confirm secret scanning and push protection · OA-C104-01 a developer tries the first day · OA-38 owner browser acceptance ([latest package](c9.6-owner-acceptance-package.md)) | Continuity; protection of a public repository; owner confidence |
-| **1. Gate B** | **Done:** merge to `main`, branch protection with eight checks, code owner, old pull requests closed, tags `v1.0.0-rc.1` and `v1.0.0-rc.2` (OA-01, 02, 06, 07, 25, 41). **Open:** OA-C105-02 nominate rc.3 · OA-C105-01 the finding in `libc6` · OA-24 publish the image, with OA-40 | An immutable, scanned image that staging can run |
-| **2. Before staging (Gate C)** | OA-C9R-01 scanner acceptance · OA-42 HAProxy, ClamAV and Traefik images · OA-09 domain and DNS · OA-10, OA-33 VM provider and a dedicated Dokploy host · OA-11 managed PostgreSQL (with its CA certificate) · OA-12 bucket · OA-13 identity provider · OA-14 budget · OA-27 incident owner · OA-08 GitHub environments · OA-39 staging access control · then OA-37 acceptance sign-off | Staging deployment and acceptance |
-| **3. Before any pilot** | OA-C9R-02 named pilot engineer and support · OA-C9R-03 pilot criteria · OA-C963-01 report approval matrix · OA-C963-02 retention and disposal · OA-35 Driver build inputs (parallel) · OA-15 counsel review · OA-19, OA-34 e-mail · OA-20 pilot clients and Huawei access · OA-28 manual accessibility review · OA-29 other vendors' documentation (if needed) | Live Energy pilot (C.9A) |
-| **4. Before commercial use** | OA-C963-03 SLA decision · OA-36 host revenue-share policy · OA-04 licence · OA-05 trade mark · OA-18, OA-30 pricing · OA-21 penetration test · OA-26 website publication | Paid customers and production |
-| **5. Can wait** | OA-16, OA-17, OA-31 AI pilot · OA-22 disclosure methodology · OA-23 drones | C.10, Phase D |

@@ -23,7 +23,7 @@
 
 ## 1. Start, end and pull requests
 
-Start: `main` at `2ea1e58`. End: the commit that the pull request with this report makes ([00](../00-current-status.md)).
+Start: `main` at `2ea1e58`. End: `114c7f1`.
 
 | Pull request | Content | Checked commit, run | On `main`, run |
 |---|---|---|---|
@@ -31,9 +31,9 @@ Start: `main` at `2ea1e58`. End: the commit that the pull request with this repo
 | [#72](https://github.com/chrisjralexis/troposEVapp/pull/72) | Operations, Driver, Transition, usage evidence | `41876fc`, [51263345228](https://github.com/chrisjralexis/troposEVapp/actions/runs/51263345228) | `753872f`, [51267838705](https://github.com/chrisjralexis/troposEVapp/actions/runs/51267838705) |
 | [#73](https://github.com/chrisjralexis/troposEVapp/pull/73) | Keyboard, clear failures, map, website | `bd114f2`, [51280257223](https://github.com/chrisjralexis/troposEVapp/actions/runs/51280257223) | `5550d1e`, [51284059423](https://github.com/chrisjralexis/troposEVapp/actions/runs/51284059423) |
 | [#74](https://github.com/chrisjralexis/troposEVapp/pull/74) | Word of the customer, speed, API document, doors of the API | `3974f20`, [51284340679](https://github.com/chrisjralexis/troposEVapp/actions/runs/51284340679) | `cfd743d`, [51288317152](https://github.com/chrisjralexis/troposEVapp/actions/runs/51288317152) |
-| This one | Report, status, registers | In the pull request | The prospective commit |
+| [#75](https://github.com/chrisjralexis/troposEVapp/pull/75) | Report, status, registers | `29cf4e6`, [51289037034](https://github.com/chrisjralexis/troposEVapp/actions/runs/51289037034) | `114c7f1`, [51293357929](https://github.com/chrisjralexis/troposEVapp/actions/runs/51293357929) |
 
-On each of these commits all eight required checks and both native builds passed. No protection was bypassed, and no check was changed.
+On each of these commits all eight required checks passed, and both native builds where software changed (#71 to #74). No protection was bypassed, and no check was changed.
 
 ## 2. Defects
 
@@ -179,7 +179,7 @@ PostgreSQL 16, a database filled by rc.2: 144 tables, 16,238 rows. Two migration
 |---|---|
 | Forward, six migrations | 0.8 seconds. Every value of every earlier column unchanged |
 | rc.2 on the new schema | Ready; answers its requests; 30 reports identical to those of the new version |
-| Back to rc.2 after the new version has closed a facility | Ready. **It shows the closed facility as operating.** The database still refuses new work and readings there; rc.2 answers with an unspecific error. Reopen such facilities first, or restore |
+| Back to rc.2 after the new version has closed a facility | Ready. **It shows the closed facility as operating.** The database still refuses new work and readings there; rc.2 answers with an unspecific error. rc.2 is therefore not a safe rollback without a decision ([42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) |
 | Back with the backup from before | Same rows and values; rc.2 runs on it |
 
 ## 11. How ready is it?

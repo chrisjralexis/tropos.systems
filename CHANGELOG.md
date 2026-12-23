@@ -11,6 +11,25 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.0-rc.3] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.3` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.2, which should not be deployed.
+Notes: [release/notes/v1.0.0-rc.3.md](release/notes/v1.0.0-rc.3.md).
+
+- **Added, changed and fixed:** the parts below.
+- **Breaking:** none. Eight API operations are new; none of the 360 earlier ones was removed, no described field or parameter is
+  gone, and nothing became required. Some requests are refused that were accepted before: see the notes.
+- **Migrations:** `0090` to `0095`, all additive. 1.0.0-rc.2 starts on the new schema, but **it is not a safe operational
+  rollback:** it shows a closed facility as operating ([docs/42](docs/42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)). Going back to 1.0.0-rc.1 needs a restore.
+- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
+  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; real phones; screen readers; an independent review.
+
+The parts follow, newest first, as they were merged. A limitation named in an older part may have been removed by a newer one.
+
 ### Figures and records that keep their meaning (C.10.7)
 
 Functions of C.10.5 and C.10.6 were tried again with the intention to break them. Each defect was reproduced by a test before it was corrected.
