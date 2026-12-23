@@ -2,7 +2,7 @@
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { GRENADA_PARISHES, VENDORS, zoneOffsetHours, canMoveWorkOrder, type WorkOrderState } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, GRENADA_PARISHES, VENDORS, localDate, zoneOffsetHours, canMoveWorkOrder, type WorkOrderState } from '@tropos/shared';
 import { ENERGY_SITES } from '@tropos/shared/fixtures';
 import type { Deps, Env } from './common';
 import { audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, requireAuth, systemActor, localStart, localStartOfToday } from './common';
@@ -124,7 +124,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const rows = raw.filter((d) => siteAllowed(p, 'energy.read', d.tenant_id as string, d.energy_site_id as string));
     const last = raw[raw.length - 1];
     const nextCursor = raw.length === pg.limit && last ? encodeCursor([last.energy_site_id as string, last.kind as string, last.id as string]) : null;
-    const today = deps.now().toISOString().slice(0, 10);
+    const today = localDate(deps.now(), DEFAULT_TIMEZONE);
     return c.json({ nextCursor, data: rows.map((d) => {
       const w = d.warranty_until instanceof Date ? d.warranty_until.toISOString().slice(0, 10) : (d.warranty_until as string | null);
       return { id: d.id, assetRef: d.asset_ref ?? null, energySiteId: d.energy_site_id, siteName: d.site_name, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status,

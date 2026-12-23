@@ -267,7 +267,7 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 | B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | **Closed** in C.10.4: a case answers with the currency of its payment | — |
 | B58 | Transition: an emission factor for heavy fuel oil and other fuels, so that a country that burns them has power-sector CO₂ | Not built. An institution has to choose the factor; until then the figure is unavailable, with the reason | 0.5 after the decision |
 | B27 | Design System 2.0 on remaining screens | Partial. Every React file 28 % → 30 % (Transition 0 % → 34 %, Driver 7 % → 12 %) | 15–25 |
-| B42 | Firefox first page | Seven jobs with the newer Playwright, no hang. Count again at 50 | — |
+| B42 | Firefox first page | 45 cross-browser jobs with the newer Playwright (23 December 2026, from the logs of every run since #52), no hang; before it 9 of 200. To be closed at 50 | — |
 
 ## C.10.4 changes
 

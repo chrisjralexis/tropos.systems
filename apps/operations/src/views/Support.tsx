@@ -15,7 +15,7 @@ export function Support({ v }: { v: V }) {
             {v.supportHeading}
           </div>
           <div style={{ "font": "400 12.5px Archivo,sans-serif", "color": "#5F6270" }}>
-            Cases drivers report in the app, and those your staff record from calls and messages
+            Cases drivers report in the app, and those your staff record from calls and messages.{v.supportMore ? ` ${v.supportMore}` : ''}
           </div>
         </div>
         <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>

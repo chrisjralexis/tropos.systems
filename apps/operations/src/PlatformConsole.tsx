@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureText } from '@tropos/api-client';
 import { useAsk } from '@tropos/ui-web';
+import { endOfList } from '@tropos/shared';
 import { caseEventText, reconExceptions, resolutionHint, type CaseEvent, type ReconReport } from './model/finance';
 
 export interface ConsoleProps { client: { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> }; toast: (m: string, tone?: string) => void; userId: string; tenants?: { id: string; name: string }[]; /** The organisation selected in the header (Phase C.2.2). */ tenantId?: string | null }
@@ -55,8 +56,8 @@ export function useLoad<T>(client: ConsoleProps['client'], path: string | null) 
   return [current ? st.data : null, load, current ? st.err : null] as const;
 }
 
-export function Table({ cols, rows, empty, label }: { cols: string[]; rows: ReactNode[][]; empty: string; label: string }) {
-  return (
+export function Table({ cols, rows, empty, label, end }: { cols: string[]; rows: ReactNode[][]; empty: string; label: string; /** When the list is not complete. */ end?: string | null }) {
+  return (<>
     <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ marginTop: '12px', overflowX: 'auto' }}>
       <table aria-label={label} style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr>{cols.map((c) => <th key={c} scope="col" style={th}>{c}</th>)}</tr></thead>
@@ -66,7 +67,8 @@ export function Table({ cols, rows, empty, label }: { cols: string[]; rows: Reac
         </tbody>
       </table>
     </div>
-  );
+    {end ? <p style={{ ...sub, margin: '8px 0 0' }}>{end}</p> : null}
+  </>);
 }
 /** "Loading", or what went wrong with a way to ask again. */
 export const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => <div role={err ? 'alert' : 'status'} style={{ ...sub, marginTop: '12px', color: err ? 'var(--tp-color-danger-text)' : 'var(--tp-color-text-secondary)' }}>{err ? <>Could not load: {err} <button type="button" style={{ ...btn, marginLeft: '8px' }} onClick={retry}>Try again</button></> : 'Loading…'}</div>;
@@ -77,7 +79,7 @@ const GRANTABLE = ['sites.read', 'chargers.read', 'sessions.read', 'vehicles.rea
 
 export function PlatformApprovals({ client, toast, userId, tenants = [] }: ConsoleProps) {
   const [ask, question] = useAsk();
-  const [ap, reloadAp, apErr] = useLoad<{ data: any[] }>(client, '/v1/platform/approvals');
+  const [ap, reloadAp, apErr] = useLoad<{ data: any[]; truncated: boolean }>(client, '/v1/platform/approvals');
   const [gr, reloadGr, grErr] = useLoad<{ data: any[] }>(client, '/v1/platform/access-grants');
   const [f, setF] = useState({ tenantId: tenants.find((t) => !t.id.startsWith('ten_platform'))?.id ?? '', reason: '', minutes: 60, perms: ['sites.read'] as string[] });
   const [busy, setBusy] = useState('');
@@ -101,7 +103,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
         <div style={h}>Pending decisions</div>
         <div style={sub}>Two-person rule: you cannot decide a request you raised. Support access is time-boxed (max 8 h), limited to the listed permissions, and visible to the customer's administrator.</div>
         {!ap ? <Loading err={apErr} retry={reloadAp} /> : <Table label="Approval requests" cols={['Requested', 'Kind', 'Organisation', 'Detail', 'Reason', 'State', '']}
-          empty="No approval requests." rows={ap.data.map((a) => [
+          empty="No approval requests." end={endOfList(ap, ap.data.length, ap.data.filter((a) => a.state === 'pending').length)} rows={ap.data.map((a) => [
             <span style={mono}>{t16(a.requestedAt)}</span>, a.kind.replace(/_/g, ' '), a.tenantId ?? '—', describe(a), a.reason, <Pill k={a.state} />,
             a.state === 'pending' && a.requestedBy !== userId
               ? <span style={{ display: 'flex', gap: '6px' }}><button style={dark} disabled={busy === a.id} onClick={() => decide(a.id, 'approve')}>Approve</button><button style={btn} disabled={busy === a.id} onClick={() => decide(a.id, 'reject')}>Reject</button></span>
@@ -316,7 +318,7 @@ export function PaymentReconciliation({ client, tenants = [], toast }: ConsolePr
 function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client']; tenantId: string; toast: ConsoleProps['toast'] }) {
   const [ask, question] = useAsk();
   const [u, reloadU, errU] = useLoad<{ data: any[]; note: string }>(client, `/v1/payments/unconfirmed?tenantId=${tenantId}`);
-  const [cases, reloadC] = useLoad<{ data: any[] }>(client, `/v1/payments/recon-cases?tenantId=${tenantId}`);
+  const [cases, reloadC, errC] = useLoad<{ data: any[]; truncated: boolean }>(client, `/v1/payments/recon-cases?tenantId=${tenantId}`);
   const [open, setOpen] = useState<string | null>(null);
   const [k, reloadK] = useLoad<any>(client, open ? `/v1/payments/recon-cases/${open}` : null);
   const [ev, setEv] = useState({ source: 'provider_settlement_report', providerStatus: 'captured', providerRef: '', amount: '', currency: 'XCD', documentRef: '' });
@@ -331,7 +333,7 @@ function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client'
       {!u ? <Loading err={errU} retry={reloadU} /> : <Table label="Payments with an unknown outcome" cols={['Payment', 'What', 'Amount', 'Since', '']} empty="No payment with an unknown outcome."
         rows={u.data.map((x) => [<span style={mono}>{x.paymentId}</span>, x.kind, `${(x.amount.amountMinor / 100).toFixed(2)} ${x.amount.currency}`, t16(x.createdAt),
           x.case ? <button style={btn} onClick={() => setOpen(x.case.id)}>Case ({x.case.state})</button> : <button style={btn} onClick={() => void act(async () => { const r: any = await client.request('POST', `/v1/payments/${x.paymentId}/recon-cases`); setOpen(r.id); }, 'Case opened.')}>Open case</button>])} />}
-      {cases?.data.length ? <Table label="Reconciliation cases" cols={['Case', 'Payment', 'State', 'Payment status', '']} empty=""
+      {!cases ? <Loading err={errC} retry={reloadC} /> : cases.data.length ? <Table label="Reconciliation cases" end={endOfList(cases, cases.data.length, cases.data.filter((c) => c.state !== 'resolved').length)} cols={['Case', 'Payment', 'State', 'Payment status', '']} empty=""
         rows={cases.data.map((c) => [<span style={mono}>{c.id}</span>, <span style={mono}>{c.paymentId}</span>, <Pill k={c.state === 'resolved' ? 'resolved' : c.state === 'escalated' ? 'warning' : 'open'}>{c.state.toUpperCase()}</Pill>, c.paymentStatus, <button style={btn} onClick={() => setOpen(c.id)}>View</button>])} /> : null}
       {k ? (
         <div style={{ marginTop: '14px', borderTop: '1px solid #EFEDE8', paddingTop: '12px' }} aria-label="Reconciliation case">

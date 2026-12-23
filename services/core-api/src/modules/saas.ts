@@ -3,7 +3,7 @@
 // and Tropos produces usage evidence for REAP's invoicing. Suspension uses the two-person approval (tenant_suspend).
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { PLANS, planById, type Feature } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, PLANS, localDate, planById, type Feature } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, requireAuth } from './common';
 import type { Queryable } from '../db/db';
@@ -91,20 +91,27 @@ export async function assertWithinLimit(deps: Pick<Deps, 'cfg' | 'now' | 'alerts
   return d;
 }
 
-/** Daily job: measure usage per tenant; alert on over-limit and ended trials (no automatic suspension). */
+/** How far back the daily job completes what was used, so that a stopped worker leaves no hole in the evidence. */
+const USAGE_BACK_DAYS = 35;
+
+/** Daily job: measure usage per tenant; alert on over-limit and ended trials (no automatic suspension). Days are the organisation's local days.
+ *  What it HAS (sites, chargers …) is counted now. What it USED is measured for the days that have ended, from the sessions themselves: the
+ *  job runs in the first minutes of a day, and measuring that day only recorded nothing (C.10.7). */
 export async function measureUsage(deps: Deps): Promise<number> {
-  const day = deps.now().toISOString().slice(0, 10);
   const at = deps.now().toISOString();
-  const tenants = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM tenants WHERE kind <> 'platform'`))).rows;
+  const tenants = (await deps.db.sys((q) => q.query<Row>(`SELECT id, timezone FROM tenants WHERE kind <> 'platform'`))).rows;
   for (const t of tenants) {
     await deps.db.sys(async (q) => {
-      const tid = t.id as string;
-      const put = (unit: string, qty: number) => q.query(`INSERT INTO usage_snapshots (tenant_id,day,unit,quantity,measured_at) VALUES ($1,$2,$3,$4,$5)
+      const tid = t.id as string, zone = String(t.timezone ?? DEFAULT_TIMEZONE), day = localDate(deps.now(), zone);
+      const put = (day: string, unit: string, qty: number) => q.query(`INSERT INTO usage_snapshots (tenant_id,day,unit,quantity,measured_at) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT (tenant_id,day,unit) DO UPDATE SET quantity=excluded.quantity, measured_at=excluded.measured_at`, [tid, day, unit, qty, at]);
-      for (const u of UNITS) await put(u, await countUnit(q, tid, u));
-      const ses = (await q.query<Row>(`SELECT count(*) n, coalesce(sum(meter_stop_wh - meter_start_wh),0) wh FROM charging_sessions WHERE tenant_id=$1 AND state='completed' AND ended_at >= $2::date AND ended_at < $2::date + 1`, [tid, day])).rows[0]!;
-      await put('session', num(ses.n));
-      await put('energy_kwh', Math.round(num(ses.wh)) / 1000);
+      for (const u of UNITS) await put(day, u, await countUnit(q, tid, u));
+      // Yesterday and today always, and every earlier day on which something was charged.
+      const used = (await q.query<Row>(`SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(cs.id) n, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0) wh
+        FROM generate_series($2::date - $4::int, $2::date, interval '1 day') AS d(day)
+        LEFT JOIN charging_sessions cs ON cs.tenant_id=$1 AND cs.state='completed' AND cs.ended_at >= (d.day::timestamp AT TIME ZONE $3) AND cs.ended_at < ((d.day::timestamp + interval '1 day') AT TIME ZONE $3)
+        GROUP BY d.day HAVING count(cs.id) > 0 OR d.day >= $2::date - 1`, [tid, day, zone, USAGE_BACK_DAYS])).rows;
+      for (const x of used) { await put(x.day as string, 'session', num(x.n)); await put(x.day as string, 'energy_kwh', Math.round(num(x.wh)) / 1000); }
       const sub = await currentSubscription(q, tid);
       if (!sub) return;
       for (const u of UNITS) {

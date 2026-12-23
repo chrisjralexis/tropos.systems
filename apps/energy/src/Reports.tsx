@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
+import { todayHere } from '@tropos/shared';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type State = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
@@ -31,7 +32,7 @@ const when = (s: string | null | undefined, time = false) => (s ? new Date(s.len
 const period = (r: Pick<Report, 'from' | 'to' | 'kind'>) => (r.kind === 'commissioning' ? 'Commissioning' : r.kind === 'diagnostic' ? 'Field visit' : r.from && r.to ? `${when(r.from)} – ${when(new Date(new Date(`${r.to}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10))}` : '—');
 const latest = (r: Report) => r.revisions[r.revisions.length - 1]!;
 const short = (sha: string | null | undefined) => (sha ? `${sha.slice(0, 12)}…` : '—');
-const monthStart = (d: Date, back: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1)).toISOString().slice(0, 10);
+const monthStart = (back: number) => { const [y, m] = todayHere().split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10); };
 
 export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId: string; fetcher: Fetcher; toast: (m: string, t?: 'warn') => void; backHref?: string }) {
   const [list, setList] = useState<List | null>(null);
@@ -89,12 +90,11 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
 
   if (err) return <Card title="Engineering reports"><ErrorState detail={err} onRetry={() => void load()} /></Card>;
   if (!list) return <Card title="Engineering reports"><Skeleton height={20} width="40%" /><div style={{ height: 8 }} /><Skeleton /></Card>;
-  const now = new Date();
   const rows = list.data;
   return (
     <div className="tp-root tp-stack">
       <Card title="Engineering reports" subtitle="Controlled reports: prepared, reviewed by a second person, issued, then accepted or disputed by the customer."
-        actions={list.canPrepare && !form ? <Button variant="primary" onClick={() => setForm({ kind: 'performance', from: monthStart(now, 1), to: monthStart(now, 0), ref: '' })}>Prepare a report</Button> : null}>
+        actions={list.canPrepare && !form ? <Button variant="primary" onClick={() => setForm({ kind: 'performance', from: monthStart(1), to: monthStart(0), ref: '' })}>Prepare a report</Button> : null}>
         <div className="tp-stack">
           {!list.financialVisible ? <Notice tone="info">Your role does not include financial figures. You see the restricted version of each report (no savings or tariffs), and its own digest.</Notice> : null}
           {form ? (

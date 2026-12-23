@@ -21,6 +21,26 @@ export type ChargingPhase =
 /** Server states that still need watching. `interrupted` is included: it can still end with a reading. */
 export const OPEN_STATES = ['requested', 'authorising', 'handshake', 'charging', 'suspended', 'finishing', 'interrupted'] as const;
 
+/**
+ * May a retry of this top-up be another payment? Only after Tropos Core has said that the first one took nothing (a declined card, a refused
+ * request) or that nobody knows and a person has looked. Otherwise the retry carries the same key, and one payment stays one payment.
+ * C.10.7: the key was kept after a declined card, so the same amount was answered with the same refusal for as long as the app was open.
+ */
+export function topupIsOver(e: unknown): boolean {
+  if (!(e instanceof TroposApiError) || e.status < 400 || e.status >= 500 || [401, 408, 425, 429].includes(e.status)) return false;
+  return (e.details as { reason?: string } | undefined)?.reason !== 'request_in_progress';
+}
+
+/** What a driver needs to know after a top-up that did not finish; null: the message of Tropos Core says it. */
+export function topupProblem(e: unknown): string | null {
+  const reason = e instanceof TroposApiError ? (e.details as { reason?: string } | undefined)?.reason : undefined;
+  if (e instanceof TroposApiError && (e.code === 'timeout' || e.code === 'network')) return 'Tropos did not confirm the top-up. Try again: the same amount is never taken twice for this.';
+  if (reason === 'request_in_progress') return 'This top-up is still being confirmed. Wait a minute, then try again; it is never taken twice.';
+  if (reason === 'previous_attempt_unknown') return 'The payment provider never confirmed the earlier top-up. Check your statement: if the money was taken, report it under Support. You can start a new top-up now.';
+  if (reason === 'card_declined') return 'The card was declined. Nothing was added and nothing was charged.';
+  return null;
+}
+
 export function phaseOf(s: Pick<SessionView, 'state'> & { stopRequestedAt?: string | null }): ChargingPhase {
   switch (s.state) {
     case 'requested':

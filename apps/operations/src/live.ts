@@ -12,7 +12,8 @@
 // performance (host statement); organisations, system health, audit log; fleet
 // driver's vehicle; energy flow. Others remain design samples and say so.
 import type { ReactNode } from 'react';
-import { ageLabel, caseAmount, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
+import { ageLabel, isFinished, caseAmount, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
+import { endOfList } from '@tropos/shared';
 import { consolePeriods, lastDayOf } from './model/periods';
 import { tenantForRole } from './model/roles';
 import { amount, mainCurrency, symbolOf as sym } from './model/money';
@@ -38,7 +39,7 @@ import { hostView, type HostSite } from './model/host';
 import { noticeRetention, noticeStates } from './model/notice';
 import { amountByDay, sessionRow, todayTotals, type DailySessions, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type SiteRevenue } from './model/finance';
-import { blank, countOf, partialNotice, track, type Availability } from './model/datasets';
+import { blank, partialNotice, track, type Availability } from './model/datasets';
 import { chargerStatus, commandPhaseAfterError, commandSteps, commandText, fleetCounts, maxPowerKw, statusFamily, type OperatorCharger } from './model/chargers';
 const API = (import.meta.env?.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
 const tokens = new Map<string, string>();
@@ -145,12 +146,12 @@ export async function loadLive(role: Role, tenantId: string | null = null, opts:
   const P = consolePeriods();
   const { monthStart } = P;
   if (role === 'operator') {
-    const [chargers, sessions, daily, cases, disputes, tariffs, sites, report, payments] = await Promise.all([
+    const [chargers, sessions, daily, cases, disputes, tariffs, sites, report] = await Promise.all([
       c.request('GET', '/v1/chargers'), c.request('GET', `/v1/sessions?scope=tenant&limit=${SESSIONS_LISTED + 1}`), settle('daily', c.request('GET', '/v1/reports/sessions-daily')), settle('cases', c.supportCases()), settle('disputes', c.supportCases('disputes')),
-      settle('tariffs', c.tariffs()), c.sites(), settle('report', c.operatorReport({ from: monthStart })), settle('payments', c.payments()),
+      settle('tariffs', c.tariffs()), c.sites(), settle('report', c.operatorReport({ from: monthStart })),
     ]);
     // null = could not be loaded (shown as "—" and listed in the notice), never [] (which would read as "none").
-    Object.assign(d, { chargers: chargers.data, sessions: sessions.data, daily, cases: cases?.data ?? null, disputes: disputes?.data ?? null, tariffs: tariffs?.data ?? null, sites: sites.data, report, payments: payments?.data ?? null });
+    Object.assign(d, { chargers: chargers.data, sessions: sessions.data, daily, cases: cases?.data ?? null, disputes: disputes?.data ?? null, tariffs: tariffs?.data ?? null, sites: sites.data, report, casesMore: cases?.truncated, disputesMore: disputes?.truncated });
   }
   if (role === 'fleet') {
     const [ready, costs, costsMtd, daily] = await Promise.all([c.fleetReadiness(), c.fleetCosts(), c.fleetCosts({ from: monthStart }), settle('daily', c.request('GET', '/v1/reports/sessions-daily?side=payer'))]);
@@ -158,11 +159,11 @@ export async function loadLive(role: Role, tenantId: string | null = null, opts:
     d.drivers = (await settle('drivers', c.request('GET', '/v1/fleet/drivers')))?.data ?? null;
     const [schedule, depots, matrix, plans] = await Promise.all([settle('schedule', c.request('GET', '/v1/fleet/schedule')), settle('depots', c.request('GET', '/v1/fleet/depots')), settle('matrix', c.request('GET', '/v1/access/matrix')),
       settle('plans', c.request('GET', '/v1/fleet/plans'))]);
-    Object.assign(d, { schedule, depots: depots?.data ?? null, matrix, plans: plans?.data ?? null });
+    Object.assign(d, { schedule, depots: depots?.data ?? null, matrix, plans: plans?.data ?? null, plansMore: plans?.truncated });
   }
   if (role === 'orgrole') {
     const [deps, users, sites, invites, report] = await Promise.all([c.departments(), c.users(), c.sites(), settle('invitations', c.request('GET', '/v1/invitations')), settle('report', c.operatorReport({ from: monthStart }))]);
-    Object.assign(d, { departments: deps.data, users: users.data, sites: sites.data.filter((s: any) => s.operatorTenantId === me.memberships[0]?.tenantId), invitations: invites?.data ?? null, report });
+    Object.assign(d, { departments: deps.data, users: users.data, sites: sites.data.filter((s: any) => s.operatorTenantId === me.memberships[0]?.tenantId), invitations: invites?.data ?? null, invitationsMore: invites?.truncated, report });
   }
   if (role === 'ministry') {
     const [nat, sites] = await Promise.all([c.nationalReport({ from: P.yearStart }), c.sites()]);
@@ -385,9 +386,10 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
         try { await h.client.replyCase(sel.id, { body: 'Could you share a photo of the vehicle display or the time you unplugged?', state: 'waiting' }); h.toast('Driver asked for more detail.'); h.reload(); } catch (e) { fail(e); }
       };
       const n = disputeCounts(cases);
+      o.casesMore = endOfList({ truncated: d.disputesMore }, cases.length, n.open);
       const monthRefunds = d.report?.refunds as { amount: { amountMinor: number; currency: string } }[] | null | undefined;
       const refundedMtd = monthRefunds == null ? { refunds: null, refundsCurrency: null, refundsMixed: false } : revenueSummary([], monthRefunds.map((r) => ({ refunded: r.amount })));
-      o.disputeKpis = held(out.disputeKpis.map((k: any) => k.label === 'OPEN CASES' ? { ...k, value: String(n.open), note: `${n.waiting} awaiting the driver` }
+      o.disputeKpis = held(out.disputeKpis.map((k: any) => k.label === 'OPEN CASES' ? { ...k, value: `${n.open}${d.disputesMore && n.open === cases.length ? '+' : ''}`, note: `${n.waiting} awaiting the driver` }
         : k.label === 'REFUNDED MTD' ? { ...k, value: refundedMtd.refunds == null ? '—' : sym(refundedMtd.refundsCurrency ?? cur) + ' ' + money(refundedMtd.refunds, 2), note: refundedMtd.refundsMixed ? 'refunds in different currencies: not added together' : 'decided this month and processed' }
         : k.label === 'BREACHING SLA' ? { ...k, ...OVER_24H, value: String(n.breaching) }
         : { ...k, value: '—', note: 'not yet calculated from records' }));
@@ -412,7 +414,9 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
         id: caseRef(x.id, 'SP'), channel: supportChannel(x.channel), who: x.reporter, subject: x.description,
         session: x.receiptNumber ?? '—', owner: x.assigneeName ?? (x.assigneeUserId ? 'Assigned' : 'Unassigned'), age: ageLabel(x.ageHours), state: supportState(x.state), bg, fg,
         pick: () => h.setState({ supportPickLive: x.id }), pressed: on ? 'true' : 'false', rowBg: on ? '#F7F9FF' : 'transparent' }; });
-      o.supportHeading = `${sup.filter((x) => x.state !== 'resolved').length} open · from Tropos Core`;
+      const waiting = sup.filter((x) => !isFinished(x)).length;
+      o.supportHeading = `${waiting}${d.casesMore && waiting === sup.length ? ' or more' : ''} open · from Tropos Core`;
+      o.supportMore = endOfList({ truncated: d.casesMore }, sup.length, waiting);
       // C.6.1: assignment, history and resolution for the picked case (self-loading panel; Core enforces every rule).
       o.casePanel = { client: h.client, toast: h.toast, reload: h.reload, caseId: pick.id, caseRef: caseRef(pick.id, 'SP'), state: pick.state, assigneeUserId: pick.assigneeUserId ?? null, reporter: pick.reporter, channel: supportChannel(pick.channel), receipt: pick.receiptNumber };
     } else {
@@ -720,7 +724,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
         revise: async () => { try { const n = await h.client.request<any>('POST', `/v1/fleet/plans/${pl.id}/revise`, {}); h.toast(`Saved version ${n.version} from the current schedule; version ${pl.version} is kept in the history.`); h.reload(); } catch (e) { fail(e); } },
       }));
       o.planRequest = <T,>(path: string) => h.client.request<T>('GET', path);
-    o.fleetPlansNote = 'Saved plans are advisory records: who proposed, who decided and when. Accepting a plan does not start, schedule or limit any charger.';
+      const plansEnd = endOfList({ truncated: d.plansMore }, d.plans.length, (d.plans as any[]).filter((x) => x.status === 'proposed').length);
+      o.fleetPlansNote = 'Saved plans are advisory records: who proposed, who decided and when. Accepting a plan does not start, schedule or limit any charger.' + (plansEnd ? ` ${plansEnd}` : '');
     }
     o.manLabel = 'Charging is started manually';
     o.manBg = '#fff'; o.manFg = '#14151A'; o.manBorder = '#D8D5CF';
@@ -845,7 +850,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.fleetCost = d.daily && { ...amountByDay(d.daily as DailySessions, code), currency: cur };
   }
   if (live.role === 'orgrole') o.portCount = `${(d.sites as any[]).length} ${(d.sites as any[]).length === 1 ? 'site' : 'sites'} of this organisation`;
-  if (live.role === 'operator') o.failedPayments = countOf(d.payments == null ? null : (d.payments as any[]).filter((p) => p.status === 'failed' || p.status === 'declined'));
+  // Of the period on screen, counted by Core. The console used to count them among the latest 200 payments of any month (C.10.7).
+  if (live.role === 'operator') o.failedPayments = d.report?.failedPayments == null ? '—' : String(d.report.failedPayments);
   if (live.role === 'admin') o.healthChecked = `CHECKED ${hm(new Date().toISOString())} · ${String(d.health?.status ?? '').toUpperCase()}`;
   if (live.role === 'ministry' && d.national) o.natPeriodNote = 'Year to date · groups under 5 sessions are suppressed';
   if (live.role === 'driver') {
@@ -869,7 +875,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     if (tid) o.accessAdmin = {
       tenantId: tid,
       roles: ['fleet_driver', 'fleet_manager', 'org_admin', 'site_owner'].map((r) => ({ value: r, label: r.replace(/_/g, ' ') })),
-      invitations: ((d.invitations ?? []) as any[]).filter((i) => i.tenantId === tid),
+      invitations: d.invitations == null ? null : (d.invitations as any[]).filter((i) => i.tenantId === tid),
+      invitationsMore: endOfList({ truncated: d.invitationsMore }, d.invitations?.length ?? 0, ((d.invitations ?? []) as any[]).filter((i) => i.state === 'pending').length),
       users: (d.users as any[]).filter((u) => u.tenant_id === tid && u.id !== live.me.user.id).map((u) => ({ id: u.id, name: u.display_name, role: u.role, canDeactivate: u.role !== 'platform_admin' })),
       invite: async (email: string, role: string) => { try { const r: any = await h.client.request('POST', '/v1/invitations', { tenantId: tid, email, role }); h.toast(`Invitation created for ${email}.`); h.reload(); return r.token ?? null; } catch (e) { fail(e); return null; } },
       revoke: async (id: string) => { try { await h.client.request('POST', `/v1/invitations/${id}/revoke`, {}); h.toast('Invitation revoked.'); h.reload(); } catch (e) { fail(e); } },

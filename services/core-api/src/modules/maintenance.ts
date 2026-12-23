@@ -8,9 +8,9 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
+import { cut, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
 import { localDate } from '@tropos/shared';
-import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
+import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { type ReportKind } from '../services/energy-report';
 import { createReportDraft, periodSnapshot, principalForUser, reportAuthority } from './energy-reports';
@@ -186,11 +186,13 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
   app.get('/v1/chargers/alarms', async (c) => {
     const p = requireAuth(c);
     if (!hasPerm(p, 'workorders.read')) throw new ApiError('forbidden', 'workorders.read required');
-    const rows = (await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => q.query<Row>(`SELECT a.id, a.tenant_id, a.charger_id, a.severity, a.message, a.raised_at, a.cleared_at, a.acknowledged_at, c.ocpp_id, c.site_id,
+    const scope = siteScope(p, 'workorders.read');
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => q.query<Row>(`SELECT a.id, a.tenant_id, a.charger_id, a.severity, a.message, a.raised_at, a.cleared_at, a.acknowledged_at, c.ocpp_id, c.site_id,
         (SELECT w.id FROM work_orders w WHERE w.alarm_id=a.id ORDER BY w.created_at DESC LIMIT 1) work_order_id
-      FROM alarms a JOIN chargers c ON c.id=a.charger_id WHERE a.charger_id IS NOT NULL AND (a.cleared_at IS NULL OR a.cleared_at > $1) ORDER BY a.raised_at DESC LIMIT 200`,
-      [new Date(deps.now().getTime() - 14 * 86_400_000).toISOString()]))).rows.filter((a) => siteAllowed(p, 'workorders.read', a.tenant_id as string, a.site_id as string));
-    return c.json({ data: rows.map((a) => ({ id: a.id, chargerId: a.charger_id, chargerOcppId: a.ocpp_id, siteId: a.site_id, severity: a.severity, message: a.message,
+      FROM alarms a JOIN chargers c ON c.id=a.charger_id WHERE a.charger_id IS NOT NULL AND (a.cleared_at IS NULL OR a.cleared_at > $1) AND ($2 OR a.tenant_id = ANY($3::text[]) OR c.site_id = ANY($4::text[]))
+      ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`,
+      [new Date(deps.now().getTime() - 14 * 86_400_000).toISOString(), scope.all, scope.tenants, scope.sites]))).rows);
+    return c.json({ truncated, data: rows.filter((a) => siteAllowed(p, 'workorders.read', a.tenant_id as string, a.site_id as string)).map((a) => ({ id: a.id, chargerId: a.charger_id, chargerOcppId: a.ocpp_id, siteId: a.site_id, severity: a.severity, message: a.message,
       raisedAt: iso(a.raised_at), clearedAt: iso(a.cleared_at), acknowledged: a.acknowledged_at != null, workOrderId: a.work_order_id ?? null })) });
   });
 

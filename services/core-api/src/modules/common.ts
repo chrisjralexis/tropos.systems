@@ -93,6 +93,9 @@ export function pageParams(c: Context<Env>, def: number, max: number): { limit: 
 }
 export const encodeCursor = (key: string[]) => Buffer.from(JSON.stringify(key), 'utf8').toString('base64url');
 
+/** A list ends at its limit; the query asks for one row more, and `truncated` says that there are others. What is still open is ordered
+ *  first, so what is left out is finished (C.10.7). */
+export const cut = <T>(rows: T[], limit = 200) => ({ rows: rows.length > limit ? rows.slice(0, limit) : rows, truncated: rows.length > limit });
 export const newId = (prefix: string) => `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
 
 export type AuditCategory = 'auth' | 'money' | 'charger' | 'data_access' | 'config' | 'consent' | 'energy' | 'support';

@@ -12,7 +12,7 @@ import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { GRANTABLE_PERMISSIONS, type Permission } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import { recordSecurityEvent, sealAudit, verifyAuditChain } from '../services/security';
 import { healthChecks } from '../services/monitor';
@@ -208,9 +208,9 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const orgAdminOf = p.memberships.filter((m) => m.role === 'org_admin').map((m) => m.tenantId);
     if (!isPlatformAdmin(p) && !orgAdminOf.length) throw new ApiError('forbidden', 'administrators only');
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT * FROM approval_requests WHERE ($1 OR (kind='support_access' AND tenant_id = ANY($2))) AND ($3::text IS NULL OR state=$3) ORDER BY requested_at DESC LIMIT 200`,
-      [isPlatformAdmin(p), orgAdminOf, c.req.query('state') ?? null]))).rows;
-    return c.json({ data: rows.map(view) });
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT * FROM approval_requests WHERE ($1 OR (kind='support_access' AND tenant_id = ANY($2))) AND ($3::text IS NULL OR state=$3) ORDER BY (state <> 'pending'), requested_at DESC, id LIMIT 201`,
+      [isPlatformAdmin(p), orgAdminOf, c.req.query('state') ?? null]))).rows);
+    return c.json({ truncated, data: rows.map(view) });
   });
 
   const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(3).max(300) });

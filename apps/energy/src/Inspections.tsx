@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button, Dialog, Field, Input, useAsk } from '@tropos/ui-web';
 import { btn, card, dark, DataState, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
+import { todayHere } from '@tropos/shared';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
@@ -20,7 +21,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, reloadDetail, detailState] = useJson<any>(client, openId ? `/v1/inspections/${openId}` : null, []);
   const [form, setForm] = useState<null | 'inspection' | 'finding'>(null);
-  const [f, setF] = useState<Record<string, string>>({ kind: 'thermal_drone', performedOn: new Date().toISOString().slice(0, 10), defectClass: 'hotspot', severity: 'major' });
+  const [f, setF] = useState<Record<string, string>>({ kind: 'thermal_drone', performedOn: todayHere(), defectClass: 'hotspot', severity: 'major' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const refresh = () => { reload(); reloadDetail(); };
   const [ask, question] = useAsk();

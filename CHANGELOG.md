@@ -25,6 +25,15 @@ Functions of C.10.5 and C.10.6 were tried again with the intention to break them
 - **Fixed (Edge monitor):** in the first minutes after an outage or a renewed key, and after a stop of Tropos Core, gateways were reported as silent, without readings or behind, although nothing could have arrived yet. A loss reported while the monitor was stopped was never announced. "Data loss is over" is no longer said. The limits themselves are unchanged and still wait for REAP.
 - **Migrations:** `0094_closed_facility_history.sql` (additive: guards), `0095_field_instrument_certificates.sql` (additive: one table). **API:** `inServiceDays` and `lifecycle` in the performance of a facility, `closedInPeriod` in the portfolio, `overlaps` and `truncated` in the lists of Field; `dataCompleteness` can be `null`.
 
+### Operations, Driver and records of money (C.10.7)
+
+- **Fixed (Core, integrity):** the daily record of what an organisation used, which is kept as evidence for its invoice, measured each day in the first minute of that day, so sessions and energy were recorded as almost nothing. Each day is now measured when it is over, by the organisation's local day as in its reports, and a pause of the worker of up to 35 days is filled from the sessions themselves. Nothing has been invoiced from these records.
+- **Fixed (Core and all web applications):** a list ended at its newest 200 (or 50) entries without saying so, and an open job, alarm, support case, dispute, approval, request about personal data, invitation, fleet plan, reconciliation case or data set older than those was never seen again. What is open now comes first, `truncated` says that a list is not complete, and the screens repeat it in words. A person who may see one site only no longer loses their jobs to the newer ones of other sites.
+- **Fixed (Operations):** "Failed payments" beside the figures of this month counted the failures among the latest 200 payments of any month. Tropos Core counts those of the period (`failedPayments` in `GET /v1/reports/operator`). When invitations or reconciliation cases could not be loaded, the console said or implied that there were none.
+- **Fixed (Driver):** after a declined card, a top-up of the same amount was answered with the same refusal until the application was restarted. After a refusal the next attempt is a new payment; after a lost answer it stays the same one and is never taken twice. A slow, older answer no longer puts an earlier balance back. "Show earlier sessions" pressed twice added the same sessions twice. The receipt of a session without a price says "Not priced", not 0.00.
+- **Fixed (all applications):** the same button pressed twice sends one change. Two saved fleet plans, for example, came from one double click.
+- **Fixed (Energy, Transition):** between 20:00 and midnight in Grenada, tomorrow was accepted as the day of an acceptance, a warranty had already expired, and forms proposed the next month or year.
+
 ### Functional audit of every product (C.10.6)
 
 Every screen, role and control was used, also with Tropos Core failing: [capabilities, journeys and defects](docs/qa/c10.6-capability-and-defects.md).

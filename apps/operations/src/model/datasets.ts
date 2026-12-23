@@ -58,9 +58,6 @@ export function partialNotice(av: Availability): string | null {
   return m.length ? `Partially available: ${m.join(', ')} could not be loaded. These are shown as “—”, not as none or zero.` : null;
 }
 
-/** A count from a dataset that may be unavailable: "—" when unavailable, never "0". */
-export const countOf = (list: readonly unknown[] | null | undefined): string => (list == null ? '—' : String(list.length));
-
 /**
  * Role-level state from what the UI holds. `hasData` = data for this role and the organisation now selected.
  * `lastLoad` = outcome of the most recent load attempt.

@@ -13,7 +13,7 @@ billing waits for an approved payment provider and approved commercial terms (do
 | Trials | 1–90 days. A trial that has ended raises an alert for REAP to convert or cancel. There is **no automatic cut-off**. |
 | Enterprise agreements | `agreement_ref` plus `billing_period = agreement`. |
 | Per-unit access | Licensed quantities per unit: site, charger, vehicle, asset, user. Each licence row is an explicit number or explicitly `unlimited`. See **Entitlement policy** below. |
-| Usage | The daily job `saas.usage` writes `usage_snapshots` per tenant: sites, chargers, vehicles, assets, users, sessions and energy kWh. This is evidence for REAP's invoicing, not an invoice. Over-limit usage raises an alert. |
+| Usage | The daily job `saas.usage` writes `usage_snapshots` per tenant: sites, chargers, vehicles, assets, users, sessions and energy kWh. Days are the organisation's local days. What it has is counted on the day; sessions and energy are measured for the days that are over, and the last 35 days are completed after a pause (C.10.7: before that a day was measured in its first minute). This is evidence for REAP's invoicing, not an invoice. Over-limit usage raises an alert. |
 | Suspension | Not a subscription status. Suspending access is the two-person `tenant_suspend` approval (docs/41, platform console). Non-payment therefore never locks a customer out without a second person deciding. |
 | Visibility | Organisation: `GET /v1/subscription`. Platform: `GET /v1/platform/subscriptions`. RLS keeps subscriptions per tenant. |
 

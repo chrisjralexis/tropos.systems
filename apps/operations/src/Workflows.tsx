@@ -4,6 +4,7 @@
 // says so instead of overwriting.
 import { useState, type ReactNode } from 'react';
 import { useAsk } from '@tropos/ui-web';
+import { endOfList, todayHere } from '@tropos/shared';
 import { btn, card, dark, errText, h, input, lbl, Loading, mono, Pill, sub, t16, Table, useLoad, type ConsoleProps } from './PlatformConsole';
 
 const isConflict = (e: unknown) => (e as any)?.status === 409 || (e as any)?.body?.error?.code === 'conflict';
@@ -139,8 +140,8 @@ export function MessageDelivery({ client, toast }: ConsoleProps) {
 type WO = { id: string; chargerId: string | null; chargerOcppId: string | null; title: string; kind: string; state: string; assigneeUserId: string | null; findings: string | null; completedAt: string | null; createdAt: string };
 const NEXT: Record<string, { to: string; label: string } | null> = { open: { to: 'scheduled', label: 'Schedule' }, scheduled: { to: 'in_progress', label: 'Start work' }, in_progress: { to: 'done', label: 'Close with findings' }, done: null, cancelled: null };
 export function ChargerMaintenance({ client, toast }: ConsoleProps) {
-  const [alarms, reloadAlarms, aErr] = useLoad<{ data: { id: string; chargerId: string; chargerOcppId: string; severity: string; message: string; raisedAt: string; clearedAt: string | null; workOrderId: string | null }[] }>(client, '/v1/chargers/alarms');
-  const [wos, reloadWos, wErr] = useLoad<{ data: WO[] }>(client, '/v1/work-orders');
+  const [alarms, reloadAlarms, aErr] = useLoad<{ data: { id: string; chargerId: string; chargerOcppId: string; severity: string; message: string; raisedAt: string; clearedAt: string | null; workOrderId: string | null }[]; truncated: boolean }>(client, '/v1/chargers/alarms');
+  const [wos, reloadWos, wErr] = useLoad<{ data: WO[]; truncated: boolean }>(client, '/v1/work-orders');
   const [open, setOpen] = useState<string | null>(null);
   const reload = () => { reloadAlarms(); reloadWos(); };
   const { busy, run } = useRun(toast, reload);
@@ -151,7 +152,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
       <div style={sub}>From a charger alarm to a work order, a technician and a closed job with findings. Closing a work order clears its alarm. Done and cancelled work orders never change; further work is a new work order.</div>
       <div style={{ ...h, fontSize: '13px', marginTop: '14px' }}>Alarms</div>
       {!alarms ? <Loading err={aErr} retry={reloadAlarms} /> : (
-        <Table label="Charger alarms" cols={['Raised', 'Charger', 'Severity', 'Alarm', 'Work order']} empty="No charger alarms in the last 14 days."
+        <Table label="Charger alarms" cols={['Raised', 'Charger', 'Severity', 'Alarm', 'Work order']} empty="No open charger alarm, and none cleared in the last 14 days." end={endOfList(alarms, alarms.data.length, alarms.data.filter((a) => !a.clearedAt).length)}
           rows={alarms.data.map((a) => [<span style={mono}>{t16(a.raisedAt)}</span>, a.chargerOcppId, <Pill k={a.severity === 'major' || a.severity === 'critical' ? 'high' : 'warning'}>{a.severity.toUpperCase()}</Pill>,
             <span>{a.message}{a.clearedAt ? <span style={mono}> · cleared</span> : null}</span>,
             a.workOrderId ? <span style={mono}>{a.workOrderId}</span> : a.clearedAt ? '—'
@@ -159,7 +160,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
       )}
       <div style={{ ...h, fontSize: '13px', marginTop: '16px' }}>Work orders</div>
       {!wos ? <Loading err={wErr} retry={reloadWos} /> : (
-        <Table label="Charger work orders" cols={['Created', 'Charger', 'Work', 'State', 'Next step']} empty="No charger work orders."
+        <Table label="Charger work orders" cols={['Created', 'Charger', 'Work', 'State', 'Next step']} empty="No charger work orders." end={endOfList(wos, wos.data.length, wos.data.filter((w) => !['done', 'cancelled'].includes(w.state)).length)}
           rows={chargerWos.map((w) => [<span style={mono}>{t16(w.createdAt)}</span>, w.chargerOcppId ?? '—', <span>{w.title}{w.findings ? <div style={sub}>Findings: {w.findings}</div> : null}</span>,
             <Pill k={w.state === 'done' ? 'done' : w.state === 'cancelled' ? 'cancelled' : 'open'}>{w.state.replace('_', ' ').toUpperCase()}</Pill>,
             NEXT[w.state] ? <button type="button" style={btn} aria-expanded={open === w.id} onClick={() => setOpen(open === w.id ? null : w.id)}>{open === w.id ? 'Close' : 'Manage…'}</button> : '—'])} />
@@ -206,7 +207,7 @@ type Consent = { id: number; jurisdiction: string; indicator: string; grantedAt:
 type Indicator = { id: string; name: string; definition: string; unit: string; scope: string; notFor: string; product: string };
 export function ReportingConsent({ client, toast, tenantId }: ConsoleProps) {
   const [data, reload, err] = useLoad<{ jurisdiction: string | null; indicators: Indicator[]; consents: Consent[]; usedIn: { id: string; indicator: string; period: string; state: string; at: string }[] }>(client, tenantId ? `/v1/ecosystem/consents?tenantId=${tenantId}` : null);
-  const [year, setYear] = useState(String(new Date().getUTCFullYear()));
+  const [year, setYear] = useState(todayHere().slice(0, 4));
   const [own, setOwn] = useState<{ indicator: string; rows: { period: string; value: number | null; records: number | null }[]; note: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const { busy, run } = useRun(toast, reload);

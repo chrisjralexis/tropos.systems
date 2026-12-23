@@ -3,7 +3,7 @@
 // rule (roles, separation of duties, disclosure control, consent); this screen explains and presents them.
 // A contribution is NEVER an official statistic and is never published by Tropos.
 import { useEffect, useState } from 'react';
-import { CONTRIBUTION_INDICATORS } from '@tropos/shared';
+import { CONTRIBUTION_INDICATORS, endOfList, todayHere } from '@tropos/shared';
 import type { createTroposClient } from '@tropos/api-client';
 
 type Client = ReturnType<typeof createTroposClient>;
@@ -44,12 +44,13 @@ export function Contributions({ client, j, notify }: { client: Client; j: J; not
   const [list, setList] = useState<any[] | null>(null);
   const [listErr, setListErr] = useState('');
   const [indicator, setIndicator] = useState(CONTRIBUTION_INDICATORS[0]!.id);
-  const [year, setYear] = useState(String(new Date().getUTCFullYear()));
+  const [year, setYear] = useState(todayHere().slice(0, 4));
   const [preview, setPreview] = useState<any>(null);
+  const [more, setMore] = useState<string | null>(null);
   const [open, setOpen] = useState<any>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = () => client.request<{ data: any[] }>('GET', `/v1/transition/jurisdictions/${j.code}/contributions`).then((r) => { setList(r.data); setListErr(''); }, (e) => setListErr(errMsg(e)));
+  const load = () => client.request<{ data: any[]; truncated: boolean }>('GET', `/v1/transition/jurisdictions/${j.code}/contributions`).then((r) => { setList(r.data); setMore(endOfList(r, r.data.length, r.data.filter((x) => ['submitted', 'reviewed'].includes(x.state)).length)); setListErr(''); }, (e) => setListErr(errMsg(e)));
   useEffect(() => { void load(); setOpen(null); setPreview(null); }, [j.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); try { await fn(); notify(ok); } catch (e) { notify(errMsg(e), 'warn'); } finally { setBusy(false); void load(); } };
   const openOne = async (id: string) => { try { setOpen(await client.request('GET', `/v1/transition/contributions/${id}`)); setNote(''); } catch (e) { notify(errMsg(e), 'warn'); } };
@@ -86,6 +87,7 @@ export function Contributions({ client, j, notify }: { client: Client; j: J; not
               <td>{x.state}{x.synthetic ? ' · synthetic' : ''}</td><td>{x.submittedAt?.slice(0, 10)}</td><td><button type="button" onClick={() => void openOne(x.id)} aria-pressed={open?.id === x.id}>Open</button></td></tr>)}</tbody>
           </table></div>
         )}
+        {more ? <p className="sub">{more}</p> : null}
         {open ? (
           <div style={{ marginTop: 12 }} role="group" aria-label="Contribution detail">
             <h3>{open.contribution.indicator.name}, {open.period} · version {open.version} · {open.state}</h3>

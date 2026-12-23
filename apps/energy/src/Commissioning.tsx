@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
+import { todayHere } from '@tropos/shared';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 export type Result = 'pass' | 'fail' | 'not_applicable' | 'not_tested';
@@ -186,7 +187,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
                   {count('not_applicable') ? <Notice tone="warn" title={`${count('not_applicable')} item(s) marked not applicable.`}>Confirm each is genuinely not applicable to this facility: {items.filter((i) => i.result === 'not_applicable').map((i) => i.label).join('; ')}.</Notice> : null}
                   <p style={{ margin: 0, fontSize: 13 }}>Evidence attached to {items.filter((i) => i.evidenceDocumentId).length} of {items.length} items. Tropos does not set pass criteria; the commissioning engineer's results are recorded as entered.</p>
                   <div className="tp-form-grid">
-                    <Field label="Operational acceptance date" hint="Not in the future. Sets the commissioning date only if none is recorded.">{(f) => <Input id={f.id} type="date" value={decision.date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDecision({ ...decision, date: e.target.value })} />}</Field>
+                    <Field label="Operational acceptance date" hint="Not in the future. Sets the commissioning date only if none is recorded.">{(f) => <Input id={f.id} type="date" value={decision.date} max={todayHere()} onChange={(e) => setDecision({ ...decision, date: e.target.value })} />}</Field>
                     <Field label="Note" hint="Required to reject: the corrective action needed.">{(f) => <TextArea id={f.id} value={decision.note} onChange={(e) => setDecision({ ...decision, note: e.target.value })} />}</Field>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -215,7 +216,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
             <form className="tp-stack" onSubmit={(e) => { e.preventDefault(); void post(`/v1/energy/sites/${siteId}/legacy-commissioning`, { inServiceOn: legacy.date, statement: legacy.statement, ...(legacy.doc ? { evidenceDocumentId: legacy.doc } : {}) }, 'Attestation recorded; awaiting confirmation.'); }}>
               <Notice tone="warn" title="Only for a facility commissioned before it was registered in Tropos.">The in-service date must precede the facility's registration. Record what you hold (installer certificate, utility interconnection letter). A second person confirms it before any date is set; no commissioning checklist is created, and the date is never moved afterwards.</Notice>
               <div className="tp-form-grid">
-                <Field label="In-service date" required>{(f) => <Input id={f.id} type="date" required value={legacy.date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setLegacy({ ...legacy, date: e.target.value })} />}</Field>
+                <Field label="In-service date" required>{(f) => <Input id={f.id} type="date" required value={legacy.date} max={todayHere()} onChange={(e) => setLegacy({ ...legacy, date: e.target.value })} />}</Field>
                 <Field label="Evidence (optional)" hint="Attaching a scanned document records the evidence as 'records on file'.">{(f) => <select id={f.id} className="tp-input" value={legacy.doc} onChange={(e) => setLegacy({ ...legacy, doc: e.target.value })}>
                   <option value="">Statement only</option>
                   {docs.filter((x) => x.state === 'stored').map((x) => <option key={x.id} value={x.id}>{x.filename ?? x.kind}</option>)}

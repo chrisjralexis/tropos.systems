@@ -23,7 +23,7 @@ import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { LifecycleCards } from './Lifecycle';
 import { SetupSummary } from './SetupSummary';
-import { localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
+import { endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { ReportingConsentCard } from './Reporting';
@@ -331,6 +331,11 @@ export function EnergyApp() {
       raiseWo: () => { setDraft({ woKind: 'corrective', woTitle: `Investigate ${x.manufacturer} ${x.model}`, woDevice: x.id }); setUi((u) => ({ ...u, form: 'wo' })); },
     };
   });
+  /** On the overview the first of them; all in Alarms & maintenance. What is open stands first. */
+  const listed = <T,>(name: 'alarms' | 'workOrders', rows: T[], open: number, truncated?: boolean) => {
+    const first = tab === 'overview' ? 8 : rows.length;
+    return { [name]: rows.slice(0, first), [`${name}More`]: rows.length > first ? `${rows.length - first}${truncated ? ' or more' : ''} others are in Alarms & maintenance.` : endOfList({ truncated }, rows.length, open) };
+  };
   const alarms = (d?.alarms ?? []).map((a) => ({ severity: a.severity, message: a.message, meta: `${onDay(a.raisedAt, d?.timezone)} · ${a.clearedAt ? 'cleared ' + onDay(a.clearedAt, d?.timezone) : 'open'} · ${a.source}`, open: !a.clearedAt, dot: a.clearedAt ? '#9A9DA8' : '#C13B2E' }));
   const woStyle: Record<string, [string, string]> = { done: ['#E6F4F0', '#0A6E55'], scheduled: ['#EEF1FE', '#2B54D8'], in_progress: ['#FDF6E7', '#7A4E06'], cancelled: ['#F3F1EC', '#5F6270'], open: ['#F3F1EC', '#54576A'] };
   const workOrders = (d?.workOrders ?? []).map((w) => {
@@ -434,7 +439,7 @@ export function EnergyApp() {
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),
-    devices: devList, alarms, workOrders, noAlarms: alarms.length === 0, noWorkOrders: workOrders.length === 0,
+    devices: devList, ...listed('alarms', alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated), ...listed('workOrders', workOrders, workOrders.filter((w) => !['DONE', 'CANCELLED'].includes(w.state)).length, d?.workOrdersTruncated), noAlarms: alarms.length === 0, noWorkOrders: workOrders.length === 0,
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
