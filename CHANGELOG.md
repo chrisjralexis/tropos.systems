@@ -45,6 +45,12 @@ One set of rules for every application, described in [the design language](docs/
 - **Added (Core, B29):** `STORAGE_RECONCILE_SCHEDULE=dry-run` looks once a day for stored files without a record and alerts. It creates no review and cannot delete. It is off by default.
 - **Added (API document):** the answers of all 22 Tropos Field operations, of the life of a facility and of the audit log are described and checked against real ones; a field that is not described fails the tests. 57 of 368 operations are described now.
 
+### Corporate website (C.10.6, not published)
+
+- **Added:** pages for Tropos Field and Tropos Edge, a page with all products, and Tropos Core explained as what they share. Every page was written again from what the products can do today; each capability has a status that is explained on the page.
+- **Changed:** new pictures of the present products with synthetic data, menus and movement without any script, an address for each page (`/energy/`), and none of the movement for people who asked for less.
+- **Added:** everything a host needs for `tropos.systems`: publication and preview builds that cannot be confused, headers in one source, a configuration for Caddy, a check from outside, and [the steps](docs/106-website-publication-runbook.md) with DNS that leaves mail alone. Nothing was published, registered or changed in DNS.
+
 ### Edge health alerting (C.10.6, B59)
 
 - **Added:** two signals of the Edge monitor. `health_refused`: Tropos Core refuses the signed health reports of a gateway. `health_missing`: the gateway is in contact, but no report arrives. Each alerts the operator once when it begins and once when it is over. A request without the gateway's signature opens and closes nothing.

@@ -14,7 +14,7 @@
 | Live Energy pilot | Package ready; no live data | [87](../87-live-energy-pilot-package.md) | OA-15, OA-20 |
 | Tropos Intelligence | Gateway and controls built; AI off; mock only | `c8-intelligence` tests | OA-16, OA-17 |
 | Commercial | Assumptions only | [88](../88-commercial-guide-and-cost-model.md) | OA-18 |
-| Website | Outline only | [81 §4](../81-domains-dns-and-website.md#4-corporate-website-implementation-ready-outline) | OA-09, OA-15 |
+| Website | Outline only | [81 §4](../81-domains-dns-and-website.md#4-corporate-website) | OA-09, OA-15 |
 | UAV and digital twin | Plan only | [86](../86-uav-and-digital-twin-roadmap.md) | Commissioning |
 
 ## 2. Risks

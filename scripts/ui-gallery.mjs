@@ -107,7 +107,7 @@ const screens = [
   ['transition-regional', 'transition', 'transition.viewer', as('transition', 'transition.viewer@example.invalid', '#/regional')],
   ['transition-reports', 'transition', 'transition.publisher', as('transition', 'transition.publisher@example.invalid', '#/reports/GD')],
   ['website-home', 'website', 'public', `${host}:${port.website}/`],
-  ['website-energy', 'website', 'public', `${host}:${port.website}/energy.html`],
+  ['website-energy', 'website', 'public', `${host}:${port.website}/energy/`],
   // C.9.6.3: maintenance workspace, controlled reports for the customer and the reviewer, controlled samples.
   ['energy-maintenance', 'energy', 'energy.manager', as('energy', 'energy.manager@example.invalid', '#/maintenance')],
   ['energy-maintenance-customer', 'energy', 'facilities', as('energy', 'facilities@example.invalid', '#/maintenance')],
