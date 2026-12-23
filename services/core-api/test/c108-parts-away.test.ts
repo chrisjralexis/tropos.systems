@@ -1,7 +1,7 @@
 // C.10.8: a part that Core needs does not answer. Found and measured in the staging rehearsal (scripts/staging-faults.mjs); these are the
 // rules behind it. Synthetic data only.
 import net from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openDb } from '../src/db/db';
 import { createApp } from '../src/http/app';
 import { PartAway } from '../src/http/errors';
@@ -45,7 +45,15 @@ describe('the watch of an API copy', () => {
     const deps = { ...h.deps, cfg: { ...h.deps.cfg, ENGINE: 'off' as const }, heartbeat: { engineAt: null }, alerts: { alert: (k: string) => { raised.push(k); }, settled: async () => [] }, jobs: { ...h.deps.jobs },
       db: { ...h.deps.db, query: ((...a: Parameters<typeof h.deps.db.query>) => (db === 'ok' ? h.deps.db.query(...a) : db === 'silent' ? new Promise(() => {}) : Promise.reject(new PartAway('database', 'ECONNREFUSED')))) as typeof h.deps.db.query } };
     const worker = async (minutes: number) => { age = minutes; await sys(`DELETE FROM jobs WHERE kind='monitor.check'`); await sys(`INSERT INTO jobs (kind, payload, state, run_at, created_at, updated_at) VALUES ('monitor.check','{}','done',$1,$1,$1)`, [new Date(h.deps.now().getTime() - age * 60_000).toISOString()]); };
-    return { raised, look: createWatch(deps as never, 50), set: (s: typeof db) => { db = s; }, worker };
+    // The real patience (20 s) for a database that answers: how long a healthy one takes is not what is tested here. A silent one is
+    // waited for on a clock of the test.
+    const watch = createWatch(deps as never);
+    const look = async () => {
+      if (db !== 'silent') return watch();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try { const waiting = watch(); await vi.advanceTimersByTimeAsync(20_000); await waiting; } finally { vi.useRealTimers(); }
+    };
+    return { raised, look, set: (s: typeof db) => { db = s; }, worker };
   }
   it('says that the worker has stopped, at the second look, and that it is back', async () => {
     const w = watched(); await w.worker(1); await w.look(); await w.look(); expect(w.raised).toEqual([]);
