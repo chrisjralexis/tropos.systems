@@ -385,8 +385,9 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const req = await body(c, WoAck);
     if (req.status === 'disputed' && !req.note?.trim()) throw new ApiError('unprocessable', 'say what is disputed');
     const w = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM work_orders WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!w || !siteAllowed(p, 'workorders.read', w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string)) throw notFound('work order');
-    if (!siteAllowed(p, 'reports.acknowledge', w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string)) throw new ApiError('forbidden', 'only the customer confirms or disputes finished work');
+    const allowed = (perm: 'workorders.read' | 'reports.acknowledge') => !!w && siteAllowed(p, perm, w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string);
+    if (!w || !(allowed('workorders.read') || allowed('reports.acknowledge'))) throw notFound('work order');
+    if (!allowed('reports.acknowledge')) throw new ApiError('forbidden', 'only the customer confirms or disputes finished work');
     if (w.state !== 'done') throw new ApiError('conflict', 'only completed work can be acknowledged');
     if (w.customer_ack_status) throw new ApiError('conflict', `already ${w.customer_ack_status}`);
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {

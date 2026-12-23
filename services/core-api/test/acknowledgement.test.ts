@@ -39,6 +39,17 @@ describe('customer acknowledgement of completed maintenance', () => {
     expect((await h.deps.db.sys((q) => q.query(`SELECT 1 FROM audit_events WHERE target_id='wo_c107_ack'`))).rows).toHaveLength(1);
   });
 
+  it('the owner of a site is a role of the customer as well: what the page offers is accepted (it was "not found", C.10.7)', async () => {
+    const only = 'c107.site.owner@example.invalid';
+    await h.deps.db.sys(async (q) => {
+      await q.query(`INSERT INTO users (id, email, display_name) VALUES ('usr_c107_so',$1,'SYNTHETIC site owner')`, [only]); await q.query(`INSERT INTO memberships (user_id, tenant_id, role) VALUES ('usr_c107_so','ten_harbour','site_owner')`);
+      await q.query(`INSERT INTO work_orders (SELECT (jsonb_populate_record(w, '{"id":"wo_c107_so","customer_ack_status":null,"customer_ack_by":null,"customer_ack_at":null,"customer_ack_note":null}')).* FROM work_orders w WHERE id='wo_1')`);
+    });
+    expect(json(await call(only, 'GET', '/v1/energy/sites/esite_harbour_cold')).workOrders.map((w: any) => w.id)).toContain('wo_c107_so');
+    expect((await call(only, 'POST', '/v1/work-orders/wo_c107_so/customer-acknowledgement', { status: 'accepted' })).status).toBe(200);
+    expect((await call(only, 'POST', '/v1/work-orders/wo_2/customer-acknowledgement', { status: 'accepted' })).status).toBe(404); // another organisation
+  });
+
   it('a dispute needs a reason (cross-tenant: another customer cannot acknowledge)', async () => {
     expect((await call(U.harbour, 'POST', '/v1/work-orders/wo_2/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);
     expect((await call(U.driver, 'POST', '/v1/work-orders/wo_1/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);
