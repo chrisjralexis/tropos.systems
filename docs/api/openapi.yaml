@@ -391,7 +391,7 @@ components:
           description: what the caller may do with this visit now
           required: [work, dispatch, cancel, review]
           properties: { work: { type: boolean }, dispatch: { type: boolean, description: choose or change the person }, cancel: { type: boolean }, review: { type: boolean, description: never for a visit of one's own } }
-    FieldVisitList: { type: object, required: [data, people], properties: { data: { type: array, items: { $ref: '#/components/schemas/FieldVisit' } }, people: { $ref: '#/components/schemas/FieldPeople' } } }
+    FieldVisitList: { type: object, required: [data, people, truncated], properties: { truncated: { type: boolean, description: 'true: more than 500 visits match. Open visits come first, so only finished ones are left out' }, data: { type: array, items: { $ref: '#/components/schemas/FieldVisit' } }, people: { $ref: '#/components/schemas/FieldPeople' } } }
     FieldVisitCreated: { type: object, required: [id, state, version], properties: { id: { type: string }, state: { type: string, enum: [planned, assigned] }, version: { type: integer } } }
     FieldVisitChanged: { type: object, required: [id, state, version], properties: { id: { type: string }, state: { $ref: '#/components/schemas/FieldVisitState' }, version: { type: integer } } }
     FieldVisitDetail:
@@ -576,15 +576,17 @@ components:
     FieldSyncResolved: { type: object, required: [opId, resolution, applied], properties: { opId: { type: string }, resolution: { type: string, enum: [discarded, reentered] }, applied: { type: boolean, enum: [false], description: a decision never applies the operation } } }
     FieldTimeEntryList:
       type: object
-      required: [data]
+      required: [data, truncated]
       properties:
+        truncated: { type: boolean, description: 'true: more than 500 entries match and only the latest are listed. Ask for one visit with visitId' }
         data:
           type: array
           description: hours only; no rate, cost or pay
           items:
             type: object
-            required: [id, tenantId, visitId, userId, kind, startedAt, endedAt, minutes, note, status, decidedBy, decidedAt, decisionNote]
+            required: [id, tenantId, visitId, userId, kind, startedAt, endedAt, minutes, note, status, decidedBy, decidedAt, decisionNote, overlaps]
             properties:
+              overlaps: { type: boolean, description: 'the same person has other hours, not sent back, at the same time. For the supervisor to look at; nothing is refused or deducted' }
               id: { type: string }
               tenantId: { type: string, description: the organisation the person works for }
               visitId: { type: string }
@@ -1408,7 +1410,7 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } } }
       responses: { '200': { description: retired, content: { application/json: { schema: { $ref: '#/components/schemas/FieldInstrument' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '409': { description: already retired } }
   /v1/field/time-entries:
-    get: { summary: 'Time entries: the caller''s own, or scope=team (field.review). No rates, costs or pay', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldTimeEntryList' } } } }, '403': { description: permission required } } }
+    get: { summary: 'Time entries: the caller''s own, or scope=team (field.review); visitId narrows them to one visit. No rates, costs or pay', parameters: [{ name: scope, in: query, schema: { type: string, enum: [mine, team] } }, { name: visitId, in: query, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldTimeEntryList' } } } }, '403': { description: permission required } } }
   /v1/field/time-entries/{id}/decision:
     post: { summary: 'Approve or reject a recorded time entry (field.review in its organisation; never one''s own)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: decided, content: { application/json: { schema: { $ref: '#/components/schemas/FieldTimeDecided' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: own entry }, '404': { description: not visible }, '409': { description: already decided }, '422': { description: reason missing } } }
   # ── C.9EF Edge diagnostic sessions in Field visits (0081) ──────────────

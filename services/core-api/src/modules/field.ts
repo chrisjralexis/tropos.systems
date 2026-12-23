@@ -16,7 +16,7 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import {
   DELEGATION_ACTIVITIES, FIELD_SYNC_KINDS, FIELD_SYNC_PROTOCOL, FORM_TEMPLATES, LOCATION_SOURCES, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS,
-  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_ORDER_ACTIVITIES, WORK_PACKAGE_OFFLINE_HOURS, calibrationState, formTemplate, validateFormAnswers,
+  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_ORDER_ACTIVITIES, WORK_PACKAGE_OFFLINE_HOURS, DEFAULT_TIMEZONE, calibrationState, formTemplate, localDate, validateFormAnswers,
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
@@ -31,6 +31,7 @@ const notFound = (what: string) => new ApiError('not_found', `${what} not found`
 const FIELD_PERMS: readonly Permission[] = ['field.work', 'field.dispatch', 'field.review'];
 const CONTEXT_PERMS: readonly Permission[] = [...FIELD_PERMS, 'workorders.read', 'workorders.write'];
 const s = (v: unknown) => v as string;
+const LIST_LIMIT = 500, CLOCK_TOLERANCE_MS = 5 * 60_000; // a phone may be a few minutes ahead
 
 function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
   const out = new Set<string>();
@@ -39,7 +40,7 @@ function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
 }
 
 const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
-    e.name AS site_name, ot.name AS owner_name, pt.name AS provider_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
+    e.name AS site_name, e.timezone AS site_timezone, ot.name AS owner_name, pt.name AS provider_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
     JOIN tenants ot ON ot.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
     LEFT JOIN service_delegations d ON d.id=v.delegation_id`;
 
@@ -285,11 +286,12 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     // RLS decides which visits the caller's organisations and delegated installations admit; the work order and
     // installation names are then read for exactly those visits (a provider cannot read the customer's tables directly).
     const ids = (await deps.db.tx(ctx, (q) => q.query<{ id: string }>(`SELECT v.id FROM service_visits v WHERE ($1::text IS NULL OR v.state=$1) AND ($2 = 'team' OR v.assignee_user_id=$3) AND ($4::text IS NULL OR v.energy_site_id=$4)
-      ORDER BY coalesce(v.scheduled_start, v.created_at) DESC, v.id LIMIT 500`, [state ?? null, scope, p.userId, siteId ?? null]))).rows.map((r) => r.id);
+      ORDER BY CASE WHEN v.state IN ('closed','cancelled') THEN 2 WHEN v.state='verified' THEN 1 ELSE 0 END, coalesce(v.scheduled_start, v.created_at) DESC, v.id LIMIT ${LIST_LIMIT + 1}`, [state ?? null, scope, p.userId, siteId ?? null]))).rows.map((r) => r.id);
+    const truncated = ids.length > LIST_LIMIT; if (truncated) ids.pop(); // open visits come first, so only finished ones are left out
     const rows = ids.length ? (await deps.db.sys((q) => q.query<Row>(`${VISIT_SQL} WHERE v.id = ANY($1::text[]) ORDER BY coalesce(v.scheduled_start, v.created_at) DESC, v.id`, [ids]))).rows : [];
     // RLS bounds the rows to the caller's organisations and delegated installations; the role rules narrow further.
     const seen = rows.filter((v) => canSee(p, v));
-    return c.json({ data: seen.map((v) => visitDto(v, p)), people: await people(p, seen.map((v) => v.assignee_user_id)) });
+    return c.json({ truncated, data: seen.map((v) => visitDto(v, p)), people: await people(p, seen.map((v) => v.assignee_user_id)) });
   });
 
   async function visibleVisit(p: Principal, id: string): Promise<Row> {
@@ -354,7 +356,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     if (v.provider_tenant_id != null) expires = Math.min(expires, new Date(s(v.del_expires)).getTime());
     const instrumentsTenant = actorTenant(v);
     const instruments = (await deps.db.tx({ tenantIds: [instrumentsTenant], userId: p.userId }, (q) => q.query<Row>('SELECT * FROM field_instruments WHERE tenant_id=$1 AND retired_at IS NULL ORDER BY name', [instrumentsTenant]))).rows;
-    const today = now.toISOString().slice(0, 10);
+    const today = localDate(now, s(v.site_timezone));
     const form = v.form_key ? formTemplate(s(v.form_key), Number(v.form_version)) : null;
     const response = v.form_key ? (await deps.db.tx(await requestCtx(p), (q) => q.query<Row>('SELECT answers, version FROM field_form_responses WHERE visit_id=$1 AND form_key=$2', [v.id, v.form_key]))).rows[0] : undefined;
     return c.json({
@@ -386,6 +388,18 @@ export function registerField(app: Hono<Env>, deps: Deps) {
   const FormP = z.object({ formKey: z.string().max(64), answers: z.record(z.string(), z.unknown()) });
   const TransP = z.object({ action: z.enum(OFFLINE_VISIT_ACTIONS), note: z.string().max(2000).optional() });
   const TimeP = z.object({ kind: z.enum(['travel', 'work', 'standby']), startedAt: z.iso.datetime({ offset: true }), endedAt: z.iso.datetime({ offset: true }), note: z.string().max(1000).optional() });
+
+  /** The certificate on record at that moment. Recorded again (a mistyped date), the same certificate counts with its corrected date; one that only
+   *  the instrument's own row knows (recorded by an earlier build) counts from the last change of that row. */
+  async function certificateAt(instrumentId: string, at: Date): Promise<{ calibrationDocumentId: string | null; calibrationDueOn: string | null }> {
+    const c = (await deps.db.sys((q) => q.query<Row>(`WITH known AS (
+        SELECT document_id, due_on, recorded_at FROM field_instrument_certificates WHERE instrument_id=$1
+        UNION ALL SELECT i.calibration_document_id, i.calibration_due_on, i.updated_at FROM field_instruments i WHERE i.id=$1 AND i.calibration_document_id IS NOT NULL AND i.calibration_due_on IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM field_instrument_certificates h WHERE h.instrument_id=i.id AND h.document_id=i.calibration_document_id))
+      SELECT a.document_id, (SELECT b.due_on FROM known b WHERE b.document_id=a.document_id ORDER BY b.recorded_at DESC LIMIT 1) AS due_on
+      FROM known a WHERE a.recorded_at <= $2 ORDER BY a.recorded_at DESC LIMIT 1`, [instrumentId, at]))).rows[0];
+    return { calibrationDocumentId: c ? s(c.document_id) : null, calibrationDueOn: c ? String(iso(c.due_on)).slice(0, 10) : null };
+  }
 
   type OpResult = { opId: string; result: FieldSyncResult; reason?: string; entityId?: string; version?: number; original?: OpResult };
   class Reject extends Error { constructor(public reason: string, public conflict = false) { super(reason); } }
@@ -448,6 +462,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
         if (!t.success) throw new Reject('invalid time entry');
         const ms = Date.parse(t.data.endedAt) - Date.parse(t.data.startedAt);
         if (!(ms > 0 && ms <= 86_400_000)) throw new Reject('a time entry must end after it starts and last at most 24 hours');
+        if (Date.parse(t.data.endedAt) > deps.now().getTime() + CLOCK_TOLERANCE_MS) throw new Reject('the end lies in the future; time is recorded after it was worked');
         const id = newId('fte');
         await deps.db.tx(ctx, async (q) => {
           await q.query(`INSERT INTO field_time_entries (id, tenant_id, visit_id, user_id, kind, started_at, ended_at, note, client_op_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
@@ -483,10 +498,12 @@ export function registerField(app: Hono<Env>, deps: Deps) {
         await checkDevice(v, m.data.deviceId);
         let label: string | null = null;
         if (m.data.instrumentId) {
-          const i = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM field_instruments WHERE id=$1 AND tenant_id=$2 AND retired_at IS NULL', [m.data.instrumentId, sender]))).rows[0];
+          const i = (await deps.db.sys((q) => q.query<Row>('SELECT id, name, serial, retired_at FROM field_instruments WHERE id=$1 AND tenant_id=$2', [m.data.instrumentId, sender]))).rows[0];
           if (!i) throw new Reject('unknown instrument');
-          const due = i.calibration_due_on ? String(iso(i.calibration_due_on)).slice(0, 10) : null;
-          label = `${s(i.name)}${i.serial ? ` (serial ${s(i.serial)})` : ''} — ${calibrationState({ calibrationDocumentId: (i.calibration_document_id as string) ?? null, calibrationDueOn: due }, deps.now().toISOString().slice(0, 10)).replace(/_/g, ' ')} at time of reading`;
+          // Judged at the time of the reading, which may be days before it arrives; a phone with a fast clock is judged at the arrival.
+          const taken = new Date(Math.min(Date.parse(m.data.observedAt), deps.now().getTime()));
+          if (i.retired_at && taken > new Date(s(i.retired_at))) throw new Reject(`${s(i.name)} was taken out of use on ${localDate(new Date(s(i.retired_at)), s(v.site_timezone))}, before this reading`);
+          label = `${s(i.name)}${i.serial ? ` (serial ${s(i.serial)})` : ''} — ${calibrationState(await certificateAt(s(i.id), taken), localDate(taken, s(v.site_timezone))).replace(/_/g, ' ')} at time of reading`;
         }
         if (m.data.supersedesId) {
           const old = (await deps.db.sys((q) => q.query<Row>('SELECT id, (SELECT 1 FROM field_measurements x WHERE x.supersedes_id=m.id) AS taken FROM field_measurements m WHERE id=$1 AND visit_id=$2', [m.data.supersedesId, v.id]))).rows[0];
@@ -578,19 +595,18 @@ export function registerField(app: Hono<Env>, deps: Deps) {
   registerFieldDiagnostics(app, deps, { visibleVisit, isWorker, live, requestCtx, recordsVisible: (p, v) => v.provider_tenant_id == null || tenantsWithAny(p, CONTEXT_PERMS).includes(s(v.tenant_id)) || live(v) });
 
   // ── Instruments ──
-  const instrumentDto = (i: Row, today: string) => {
+  const instrumentDto = (i: Row) => {
     const due = i.calibration_due_on ? String(iso(i.calibration_due_on)).slice(0, 10) : null;
     return { id: i.id, tenantId: i.tenant_id, name: i.name, manufacturer: i.manufacturer ?? null, model: i.model ?? null, serial: i.serial ?? null,
       calibrationDocumentId: i.calibration_document_id ?? null, calibrationDueOn: due, retiredAt: iso(i.retired_at),
-      calibrationState: calibrationState({ calibrationDocumentId: (i.calibration_document_id as string) ?? null, calibrationDueOn: due }, today) };
+      calibrationState: calibrationState({ calibrationDocumentId: (i.calibration_document_id as string) ?? null, calibrationDueOn: due }, localDate(deps.now(), DEFAULT_TIMEZONE)) };
   };
   app.get('/v1/field/instruments', async (c) => {
     const p = requireAuth(c);
     const tenants = tenantsWithAny(p, FIELD_PERMS);
     if (!tenants.length) throw new ApiError('forbidden', 'a field permission is required');
     const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>('SELECT * FROM field_instruments WHERE tenant_id = ANY($1::text[]) ORDER BY name, id', [tenants]))).rows;
-    const today = deps.now().toISOString().slice(0, 10);
-    return c.json({ data: rows.map((r) => instrumentDto(r, today)) });
+    return c.json({ data: rows.map((r) => instrumentDto(r)) });
   });
   const InstrumentIn = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), name: z.string().trim().min(1).max(120), manufacturer: z.string().trim().max(120).optional(),
     model: z.string().trim().max(120).optional(), serial: z.string().trim().max(120).optional() });
@@ -624,9 +640,10 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     const now = deps.now();
     await deps.db.tx({ tenantIds: [s(i.tenant_id)], userId: p.userId }, async (q) => {
       await q.query('UPDATE field_instruments SET calibration_document_id=$2, calibration_due_on=$3, updated_at=$4 WHERE id=$1', [i.id, req.documentId, req.dueOn, now]);
+      await q.query('INSERT INTO field_instrument_certificates (id, tenant_id, instrument_id, document_id, due_on, recorded_by, recorded_at) VALUES ($1,$2,$3,$4,$5,$6,$7)', [newId('fic'), i.tenant_id, i.id, req.documentId, req.dueOn, p.userId, now]);
       await audit(q, c, { tenantId: s(i.tenant_id), action: 'field.instrument.calibration_recorded', category: 'config', targetType: 'field_instrument', targetId: s(i.id), detail: { documentId: req.documentId, dueOn: req.dueOn } });
     });
-    return c.json(instrumentDto({ ...i, calibration_document_id: req.documentId, calibration_due_on: req.dueOn }, now.toISOString().slice(0, 10)));
+    return c.json(instrumentDto({ ...i, calibration_document_id: req.documentId, calibration_due_on: req.dueOn }));
   });
 
   /** Lost, broken or replaced: it can no longer be chosen for a reading. The readings made with it, and its certificates, stay. */
@@ -643,7 +660,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       if (!u.rows.length) throw new ApiError('conflict', 'this instrument is already retired');
       await audit(q, c, { tenantId: s(i.tenant_id), action: 'field.instrument.retired', category: 'config', targetType: 'field_instrument', targetId: s(i.id), detail: { reason: req.reason } });
     });
-    return c.json(instrumentDto({ ...i, retired_at: now }, now.toISOString().slice(0, 10)));
+    return c.json(instrumentDto({ ...i, retired_at: now }));
   });
 
   // ── Time entries (no rates, costs or pay) ──
@@ -652,11 +669,14 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     const team = c.req.query('scope') === 'team';
     const tenants = tenantsWithAny(p, team ? ['field.review'] : FIELD_PERMS);
     if (!tenants.length) throw new ApiError('forbidden', team ? 'field.review required' : 'a field permission is required');
-    const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM field_time_entries WHERE tenant_id = ANY($1::text[]) AND ($2 OR user_id=$3)
-      ORDER BY started_at DESC LIMIT 500`, [tenants, team, p.userId]))).rows;
-    return c.json({ data: rows.map((t) => ({ id: t.id, tenantId: t.tenant_id, visitId: t.visit_id, userId: t.user_id, kind: t.kind, startedAt: iso(t.started_at), endedAt: iso(t.ended_at),
+    const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT t.*, t.status <> 'rejected' AND EXISTS (SELECT 1 FROM field_time_entries o WHERE o.tenant_id=t.tenant_id AND o.user_id=t.user_id AND o.id<>t.id AND o.status<>'rejected'
+        AND o.started_at < t.ended_at AND o.ended_at > t.started_at) AS overlaps
+      FROM (SELECT * FROM field_time_entries WHERE tenant_id = ANY($1::text[]) AND ($2 OR user_id=$3) AND ($4::text IS NULL OR visit_id=$4) ORDER BY started_at DESC, id LIMIT ${LIST_LIMIT + 1}) t
+      ORDER BY t.started_at DESC, t.id`, [tenants, team, p.userId, c.req.query('visitId') ?? null]))).rows;
+    const truncated = rows.length > LIST_LIMIT; if (truncated) rows.pop();
+    return c.json({ truncated, data: rows.map((t) => ({ id: t.id, tenantId: t.tenant_id, visitId: t.visit_id, userId: t.user_id, kind: t.kind, startedAt: iso(t.started_at), endedAt: iso(t.ended_at),
       minutes: Math.round((new Date(s(t.ended_at)).getTime() - new Date(s(t.started_at)).getTime()) / 60_000), note: t.note ?? null, status: t.status,
-      decidedBy: t.decided_by ?? null, decidedAt: iso(t.decided_at), decisionNote: t.decision_note ?? null })) });
+      decidedBy: t.decided_by ?? null, decidedAt: iso(t.decided_at), overlaps: t.overlaps, decisionNote: t.decision_note ?? null })) });
   });
   const TimeDecision = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(1000).optional() });
   app.post('/v1/field/time-entries/:id/decision', async (c) => {

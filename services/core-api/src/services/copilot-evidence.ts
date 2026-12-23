@@ -30,11 +30,13 @@ export function copilotEvidence(kpis: KpiValue[], o: { from: Date; to: Date; day
   ];
 }
 
-export function copilotCautions(evidence: Evidence[], basis: Basis): Caution[] {
+/** `service`: said by Tropos when the facility was in service for only part of the period. */
+export function copilotCautions(evidence: Evidence[], basis: Basis, service: string | null = null): Caution[] {
   const items = evidence.filter((e) => e.ref.startsWith('kpi:')), out: Caution[] = [];
   const list = (xs: Evidence[]) => xs.map((e) => (e.note ? `${e.label}: ${e.note}` : e.label)).join('; ');
   if (basis === 'synthetic') out.push({ kind: 'simulated', text: 'These figures come from simulated readings, not from equipment.', evidence: [] });
   if (basis === 'mixed') out.push({ kind: 'simulated', text: 'Some of the readings are simulated. Treat the figures as indicative only.', evidence: [] });
+  if (service) out.push({ kind: 'partial', text: service, evidence: [] });
   const empty = items.filter((e) => e.value === null);
   if (empty.length) out.push({ kind: 'no_data', text: `These have no value, so nothing can be concluded about them. ${list(empty)}.`, evidence: empty.map((e) => e.ref) });
   const partial = items.filter((e) => e.value !== null && /^(?:covers|includes hourly)/.test(e.note ?? ''));

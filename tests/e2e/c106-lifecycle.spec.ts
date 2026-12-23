@@ -120,18 +120,27 @@ test('a technician records hours without a connection; they are sent once, and t
   await expect(page.getByText(/waiting to send.*Time: work, 1 h 30 min/)).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText('waiting for your supervisor')).toBeVisible({ timeout: 20_000 });
-  const mine = async () => ((await call(request, 'field.technician', 'GET', '/v1/field/time-entries')).data as { visitId: string; minutes: number; status: string }[]).filter((t) => t.visitId === v.id);
+  const mine = async () => ((await call(request, 'field.technician', 'GET', '/v1/field/time-entries')).data as { visitId: string; startedAt: string; minutes: number; status: string }[]).filter((t) => t.visitId === v.id);
   expect(await mine()).toEqual([expect.objectContaining({ minutes: 90, status: 'recorded' })]);
   await page.getByRole('button', { name: 'Submit for review' }).click();
   await page.getByRole('button', { name: 'Submit anyway' }).click({ timeout: 5000 }).catch(() => { /* nothing to ask about */ });
   await expect(page.getByText('submitted', { exact: true })).toBeVisible();
+  // The same hour typed again on the visit is pointed out to the supervisor, who decides (C.10.7).
+  const from = Date.parse((await mine())[0]!.startedAt), half = (n: number) => new Date(from + n * 1_800_000).toISOString();
+  const again = await call(request, 'field.technician', 'POST', '/v1/field/sync', { protocol: 1, operations: [{ opId: `op_c107_${now}`, kind: 'time.record', visitId: v.id, createdAt: new Date().toISOString(), baseVersion: null,
+    payload: { kind: 'travel', startedAt: half(1), endedAt: half(2), note: 'SYNTHETIC twice' } }] });
+  expect(again.results[0].result).toBe('applied');
   // The supervisor confirms, in Energy.
   await as(page, 'field.supervisor', '/field'); await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('tab', { name: 'Review queue' }).click();
   await page.getByRole('region', { name: /^Visits to review/ }).locator('div').filter({ hasText: title }).getByRole('button', { name: 'Review' }).last().click();
+  await expect(page.getByText('overlaps other hours of this person')).toHaveCount(2);
+  await page.getByRole('listitem').filter({ hasText: 'SYNTHETIC twice' }).getByRole('button', { name: 'Not correct…' }).click();
+  await page.getByLabel(/^Why not/).fill('SYNTHETIC: typed twice'); await page.getByRole('button', { name: 'Do not accept' }).click();
+  await expect(page.getByText('overlaps other hours of this person')).toHaveCount(0);
   await page.getByRole('button', { name: 'Confirm time' }).click();
   await expect(page.getByText('Time confirmed.')).toBeVisible();
-  expect((await mine())[0]!.status).toBe('approved');
+  expect((await mine()).map((x) => x.status).sort()).toEqual(['approved', 'rejected']);
 });
 
 test('an instrument is registered, gets its certificate, and is taken out of use', async ({ page }) => {

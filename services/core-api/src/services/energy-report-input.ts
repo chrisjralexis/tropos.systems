@@ -1,7 +1,7 @@
 // What a client report of one facility and period says, gathered from the database: the same input for a preview
 // (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. The words and the layout are
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
-import { DEFAULT_TIMEZONE } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, localPeriod, serviceWindow } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
 import { iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
@@ -20,9 +20,9 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     const s = (await q.query<Row>(`${SITE_SQL} WHERE e.id=$1`, [siteId])).rows[0];
     if (!s) return null;
     const tz = String(s.timezone ?? DEFAULT_TIMEZONE);
-    const [summary] = await summarise(q, [s], from, to, (to.getTime() - from.getTime()) / 86_400_000);
+    const [summary] = await summarise(q, [s], from, to, deps.now());
     const perfRow = (await q.query<Row>(PERF_SITE_SQL, [siteId])).rows[0]!;
-    const perf = await sitePerformance(q, perfRow, from, to);
+    const perf = await sitePerformance(q, perfRow, from, to, deps.now());
     const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(generation_kwh) g, sum(consumption_kwh) c, count(*) n, count(*) FILTER (WHERE quality IN ('missing','suspect')) m
       FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, from.toISOString(), to.toISOString(), tz])).rows;
     const monthly = kind === 'annual' ? (await q.query<Row>(`SELECT to_char(interval_start AT TIME ZONE $4, 'YYYY-MM') AS m, sum(generation_kwh) g, count(*) FILTER (WHERE quality NOT IN ('missing','suspect')) ok
@@ -38,13 +38,14 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
   if (!out) return null;
   if (!showMoney) out.summary.estimatedSavings = null;
   const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? null : String(v).slice(0, 10));
-  const daysIn = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+  /** Days of a month in which readings were expected: those on which the facility was in service. */
+  const daysIn = (m: string) => { const p = localPeriod(m, out.tz)!; return Math.round(serviceWindow(new Date(p.from), new Date(p.to), out.tz, day(out.s.commissioned_on), day(out.s.closed_on)).days); };
   const input: ReportInput = {
     kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis,
     site: { ...out.summary, commissionedOn: day(out.s.commissioned_on) },
     kpis: out.perf.kpis,
     daily: out.daily.map((d) => ({ day: day(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.m) === 0 && num(d.n) === 96 })),
-    monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: num(m.g), completeness: Math.min(1, num(m.ok) / (daysIn(String(m.m)) * 96)) })),
+    monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: num(m.g), completeness: daysIn(String(m.m)) ? Math.min(1, num(m.ok) / (daysIn(String(m.m)) * 96)) : 0 })),
     alarms: out.alarms.map((a) => ({ severity: a.severity as string, message: a.message as string, raisedAt: iso(a.raised_at)!, clearedAt: iso(a.cleared_at) })),
     workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: day(w.due_on), findings: (w.findings as string) ?? null })),
     inspections: out.insp.map((i) => ({ id: i.id as string, kind: i.kind as string, title: i.title as string, performedOn: day(i.performed_on)!, standard: (i.standard as string) ?? null, status: i.status as string,

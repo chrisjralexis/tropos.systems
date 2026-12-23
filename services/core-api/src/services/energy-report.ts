@@ -22,7 +22,7 @@ export interface ReportControl {
 /** 2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.3';
+export const RENDERER_VERSION = 'tropos.energy.report/2.4';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -103,14 +103,18 @@ function kpiValue(k: KpiValue, r: ReportInput): string {
 const NOT_APPLICABLE = 'Not applicable — planned facility, not in service';
 const planned = (r: ReportInput) => r.site.lifecycle === 'planned';
 type Day = ReportInput['daily'][number];
-/** Every local day of the period up to the day the report was made. `daily` holds only days with at least one record; a
- *  day with none is a day without data, not a day that does not exist. */
-export function reportDays(r: Pick<ReportInput, 'daily' | 'generatedAt' | 'timezone'> & { site: { period: { from: string; to: string } } }): Day[] {
+type Dates = { period: { from: string; to: string }; commissionedOn?: string | null; closedOn?: string | null };
+const inService = (s: Dates, day: string) => (!s.commissionedOn || day >= s.commissionedOn) && (!s.closedOn || day <= s.closedOn);
+/** Every local day of the period, up to the day the report was made, on which the facility was in service or sent something. `daily`
+ *  holds only days with at least one record; a day in service with none is a day without data, not a day that does not exist. Before
+ *  the commissioning and after the closing nothing is expected, so nothing is missing (C.10.7). */
+export function reportDays(r: Pick<ReportInput, 'daily' | 'generatedAt' | 'timezone'> & { site: Dates }): Day[] {
   const tz = r.timezone ?? DEFAULT_TIMEZONE, p = periodDays(r.site.period, tz), today = localDate(new Date(r.generatedAt), tz);
   const last = p.last < today ? p.last : today, have = new Map(r.daily.map((d) => [d.day, d])), out: Day[] = [];
   for (let t = Date.parse(p.first); t <= Date.parse(last); t += 86_400_000) {
     const day = new Date(t).toISOString().slice(0, 10);
-    out.push(have.get(day) ?? { day, generationKwh: null, consumptionKwh: null, complete: false });
+    const sent = have.get(day);
+    if (sent || inService(r.site, day)) out.push(sent ?? { day, generationKwh: null, consumptionKwh: null, complete: false });
   }
   return out;
 }
@@ -118,6 +122,14 @@ export function reportDays(r: Pick<ReportInput, 'daily' | 'generatedAt' | 'timez
 export function reportMonths(r: Parameters<typeof reportDays>[0] & Pick<ReportInput, 'monthly'>): { month: string; generationKwh: number | null; completeness: number }[] {
   const have = new Map((r.monthly ?? []).map((m) => [m.month.slice(0, 7), m]));
   return [...new Set(reportDays(r).map((d) => d.day.slice(0, 7)))].map((month) => ({ month, generationKwh: have.get(month)?.generationKwh ?? null, completeness: have.get(month)?.completeness ?? 0 }));
+}
+/** Said once, where the reader begins: a facility that was in service for only part of the period, and why. */
+function serviceNote(s: Dates & { name: string }, tz: string): string {
+  const p = periodDays(s.period, tz), began = s.commissionedOn && s.commissionedOn > p.first ? s.commissionedOn : null, ended = s.closedOn && s.closedOn < p.last ? s.closedOn : null;
+  if (!began && !ended) return '';
+  if (ended && ended < p.first) return `<div class="note"><strong>Closed facility.</strong> ${esc(s.name)} was closed after ${esc(sayDay(ended))}, before this period began. No readings are expected and none are missing.</div>`;
+  const all = (Date.parse(p.last) - Date.parse(p.first)) / 86_400_000 + 1, days = (Date.parse(ended ?? p.last) - Date.parse(began ?? p.first)) / 86_400_000 + 1;
+  return `<div class="note"><strong>In service on ${days} of the ${all} days of this period.</strong> ${esc(s.name)} ${[began ? `was commissioned on ${esc(sayDay(began))}` : '', ended ? `was closed after ${esc(sayDay(ended))}` : ''].filter(Boolean).join(' and ')}. Readings are expected only for the days in service; the shares below are of those days.</div>`;
 }
 const silent = (d: Day) => d.generationKwh == null && d.consumptionKwh == null;
 /** What was received, in one sentence a customer can check against the completeness figure. */
@@ -257,7 +269,7 @@ ${REPORT_CSS}</style></head><body>
 <main>
 <p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
-<p class="sub">${esc(s.portfolio)} · ${esc(words(s.segment))} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(sayDay(s.commissionedOn))}` : ''}<br>
+<p class="sub">${esc(s.portfolio)} · ${esc(words(s.segment))} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(sayDay(s.commissionedOn))}` : ''}${s.closedOn && s.closedOn <= periodDays(s.period, tz).last ? ` · closed after ${esc(sayDay(s.closedOn))}` : ''}<br>
 Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(periodDays(s.period, tz).last))} inclusive (${esc(tz)}) · generated ${esc(stamp(r.generatedAt))}</p>
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
@@ -265,7 +277,7 @@ Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(
 <div class="tile"><span>Alarms in period</span><b>${isPlanned || (basis === 'none' && !r.alarms.length) ? '—' : r.alarms.length}</b></div>
 <div class="tile"><span>Avoided CO₂ (est.)</span><b>${isPlanned || avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t`}</b></div>
 </div>
-${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : ''}
+${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : serviceNote(s, tz)}
 ${showPerf ? section('Performance indicators', `<table><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
 ${kpiRows(r).map(([a, b, c, d]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('')}
 </tbody></table>`) : ''}
@@ -317,7 +329,7 @@ export function reportCsv(r: ReportInput): string {
     ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],
-    ['data_completeness', s.lifecycle === 'planned' ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ['methodology', 'tropos.energy.v1'],
+    ...(s.closedOn && s.closedOn <= periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last ? [['closed_after', s.closedOn]] : []), ['data_completeness', s.lifecycle === 'planned' || s.dataCompleteness == null ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ['methodology', 'tropos.energy.v1'],
   ];
   if (r.kpis?.length) {
     lines.push([], ['kpi', 'value', 'unit', 'provenance', 'note']);

@@ -88,7 +88,8 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 - An issued report is never changed. The customer accepts a stored document with its checksum.
 - An issued report states its status today beside the unchanged original.
 - Dates are days at the facility (`onDay`), not of the browser.
-- **Closing is not deleting.** A facility is closed and reopened by two people (`modules/energy-lifecycle.ts`). The database refuses new work, equipment, inspections, visits, gateways and later readings for a closed facility, whoever writes them (migration 0093). It is in no total; its history stays readable. It still counts as one of the customer's licensed sites (`modules/saas.ts`): a decision of the owner, OA-C106-01 (d).
+- **Closing is not deleting.** A facility is closed and reopened by two people (`modules/energy-lifecycle.ts`). The database refuses new work, equipment, inspections, visits, gateways and later readings for a closed facility, whoever writes them (migration 0093), and any change of what gives its history its meaning: capacity, tariffs, time zone, commissioning (0094). It is in no list of operating facilities and in no total of a period after its last day. In the totals of earlier periods it stays, with what it produced; the last month counts to its last day. It still counts as one of the customer's licensed sites (`modules/saas.ts`): a decision of the owner, OA-C106-01 (d).
+- **Figures of the past do not change by what happens later.** Yield, availability and missing data are judged over the days on which the facility was in service (`serviceWindow` in `packages/shared`), and availability with the equipment that stood there then, replaced inverters included.
 - **Replaced equipment is accepted on its own.** The checklist and the two people are those of commissioning. The facility's commissioning date and records are never touched.
 
 ## Configuration

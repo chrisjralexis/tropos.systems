@@ -9,14 +9,16 @@ type Job = { workOrderId: string; title: string; kind: string; dueOn: string | n
 type Person = { userId: string; name: string; role: string };
 const keyOf = (j: Job) => `${j.workOrderId}|${j.provider?.tenantId ?? ''}`;
 const FINISHED = ['verified', 'closed', 'cancelled'];
+const MORE_VISITS = 'Every open visit is listed. Of the finished ones, only the latest are.';
 
 export function useVisits(fetcher: Fetcher) {
   const [rows, setRows] = useState<Visit[] | null>(null);
   const [people, setPeople] = useState<People>({});
+  const [truncated, setTruncated] = useState(false);
   const [err, setErr] = useState('');
-  const load = useCallback(async () => { try { setErr(''); const r = await api<{ data: Visit[]; people: People }>(fetcher, 'GET', '/v1/field/visits?scope=team'); setRows(r.data); setPeople(r.people ?? {}); } catch (e) { setErr(failure(e)); } }, [fetcher]);
+  const load = useCallback(async () => { try { setErr(''); const r = await api<{ data: Visit[]; people: People; truncated: boolean }>(fetcher, 'GET', '/v1/field/visits?scope=team'); setRows(r.data); setPeople(r.people ?? {}); setTruncated(r.truncated); } catch (e) { setErr(failure(e)); } }, [fetcher]);
   useEffect(() => { void load(); }, [load]);
-  return { rows, people, err, load };
+  return { rows, people, truncated, err, load };
 }
 
 const EMPTY = { activity: '', assigneeUserId: '', formKey: '', scheduledStart: '', instructions: '' };
@@ -107,7 +109,7 @@ function nextStep(v: Visit, who: string | null): string {
 }
 
 export function Dispatch({ fetcher, toast }: { fetcher: Fetcher; toast: Toast }) {
-  const { rows, people, err, load } = useVisits(fetcher);
+  const { rows, people, truncated, err, load } = useVisits(fetcher);
   const [all, setAll] = useState(false);
   const act = async (v: Visit, action: string, extra: Record<string, unknown>, done: string) => {
     try { await api(fetcher, 'POST', `/v1/field/visits/${v.id}/transition`, { action, baseVersion: v.version, ...extra }); toast(done); }
@@ -122,6 +124,7 @@ export function Dispatch({ fetcher, toast }: { fetcher: Fetcher; toast: Toast })
         {err ? <ErrorState detail={err} onRetry={() => void load()} /> : rows == null ? <Skeleton height={80} /> : (
           <>
             <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', minHeight: 32 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show finished and cancelled visits</label>
+            {truncated && all ? <Notice tone="info">{MORE_VISITS}</Notice> : null}
             <DataTable rows={shown} rowKey={(v) => v.id} caption="Visits" empty={rows.length ? 'No open visits.' : 'No visits yet.'}
               columns={[
                 { id: 'title', header: 'Visit', cell: (v) => <><strong>{v.title}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{v.siteName ?? '—'} · {words(v.activity)}</span></> },
@@ -172,13 +175,14 @@ function CancelVisit({ onCancel }: { onCancel: (note: string) => void }) {
 
 /** The visits of one facility, where its jobs are: the office sees progress, and the customer sees who came and what for. */
 export function SiteVisits({ fetcher, siteId }: { fetcher: Fetcher; siteId: string }) {
-  const [r, setR] = useState<{ data: Visit[]; people: People } | null>(null);
+  const [r, setR] = useState<{ data: Visit[]; people: People; truncated: boolean } | null>(null);
   const [err, setErr] = useState('');
-  const load = useCallback(async () => { try { setErr(''); setR(await api<{ data: Visit[]; people: People }>(fetcher, 'GET', `/v1/field/visits?scope=team&energySiteId=${siteId}`)); } catch (e) { setErr(failure(e)); } }, [fetcher, siteId]);
+  const load = useCallback(async () => { try { setErr(''); setR(await api<{ data: Visit[]; people: People; truncated: boolean }>(fetcher, 'GET', `/v1/field/visits?scope=team&energySiteId=${siteId}`)); } catch (e) { setErr(failure(e)); } }, [fetcher, siteId]);
   useEffect(() => { void load(); }, [load]);
   return (
     <div className="tp-root"><Card title="Visits by technicians" subtitle="Checked means that a supervisor checked the recorded work. It is not a commissioning acceptance or an engineering approval.">
-      {err ? <ErrorState detail={err} onRetry={() => void load()} /> : !r ? <Skeleton height={60} /> : (
+      {err ? <ErrorState detail={err} onRetry={() => void load()} /> : !r ? <Skeleton height={60} /> : (<>
+        {r.truncated ? <Notice tone="info">{MORE_VISITS}</Notice> : null}
         <DataTable rows={r.data} rowKey={(v) => v.id} caption="Visits by technicians to this facility" empty="No visits have been planned here."
           columns={[
             { id: 'title', header: 'Visit', cell: (v) => <><strong>{v.title}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{Words(v.activity)}{v.workOrder.title && v.workOrder.title !== v.title ? ` · for: ${v.workOrder.title}` : ''}</span></> },
@@ -186,7 +190,7 @@ export function SiteVisits({ fetcher, siteId }: { fetcher: Fetcher; siteId: stri
             { id: 'who', header: 'Who', cell: (v) => personOf(v, r.people) ?? '—' },
             { id: 'when', header: 'When', cell: (v) => (v.submittedAt ? `submitted ${fmtDate(v.submittedAt, { time: true })}` : v.scheduledStart ? `planned ${fmtDate(v.scheduledStart, { time: true })}` : '—') },
           ]} />
-      )}
+      </>)}
     </Card></div>
   );
 }

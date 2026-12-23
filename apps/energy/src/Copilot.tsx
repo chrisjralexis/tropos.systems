@@ -116,7 +116,7 @@ function Answer({ res }: { res: Result }) {
       ) : <Notice tone="info"><strong>No AI explanation.</strong> <span>{REASON[(res.ai as { reason: string }).reason] ?? 'AI is not available for this request.'}</span> The calculated indicators are below; they do not depend on AI.</Notice>}
       {res.cautions.length ? (
         <div><h3 style={h3}>Before you rely on these figures</h3>
-          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, overflowWrap: 'anywhere' }}>{res.cautions.map((c) => <li key={c.kind}>{c.text}</li>)}</ul></div>) : null}
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, overflowWrap: 'anywhere' }}>{res.cautions.map((c) => <li key={c.text}>{c.text}</li>)}</ul></div>) : null}
       {unknown.length ? <div><h3 style={h3}>What Tropos does not know</h3><p style={{ margin: 0 }}>{unknown.join(', ')}. There is no value for {unknown.length === 1 ? 'it' : 'them'} in this period, and no statement rests on {unknown.length === 1 ? 'it' : 'them'}.</p></div> : null}
       <div>
         <h3 style={h3}>Evidence: calculated indicators <Badge tone={basis.tone}>{basis.label}</Badge></h3>

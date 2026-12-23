@@ -66,7 +66,8 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
     : planned ? na('Does it need attention?', 'commissioning')
     : fresh !== 'live' ? { q: 'Does it need attention?', a: 'No alarms received', tone: 'warn', detail: 'Without recent data, faults may not have been detected', tab: 'maintenance' }
     : { q: 'Does it need attention?', a: 'No open alarms', tone: 'ok', detail: 'Based on alarms Tropos received', tab: 'maintenance' });
-  out.push(planned ? na('Is the data reliable?') : {
+  // null: it was not in service in this period (C.10.7), so nothing was expected of it.
+  out.push(planned ? na('Is the data reliable?') : s.dataCompleteness == null ? { q: 'Is the data reliable?', a: 'Not applicable', tone: 'neutral', detail: 'Not in service in this period', tab: 'data' } : {
     q: 'Is the data reliable?', a: `${Math.round(s.dataCompleteness * 100)} % complete${fresh === 'stale' ? ' · stale' : fresh === 'unavailable' ? ' · none received' : ''}`, tab: 'data',
     tone: fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
     detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received in the period${s.latestIntervalAt ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
@@ -77,7 +78,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   const action: { a: string; tab: string; tone: Tone; detail: string } = planned ? { a: 'Complete commissioning', tab: 'commissioning', tone: 'info', detail: first }
     : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger', detail: first }
     : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger', detail: first }
-    : fresh !== 'live' || s.generationKwh == null || s.dataCompleteness < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
+    : fresh !== 'live' || s.generationKwh == null || (s.dataCompleteness ?? 0) < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
     : w.mine && w.overdue ? { a: 'See to overdue work', tab: 'maintenance', tone: 'danger', detail: `${jobs(w.overdue)} past the due date` }
     : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn', detail: first }
     : !w.mine && w.awaiting ? { a: 'Confirm finished work', tab: 'maintenance', tone: 'warn', detail: `${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for you to confirm or dispute` }

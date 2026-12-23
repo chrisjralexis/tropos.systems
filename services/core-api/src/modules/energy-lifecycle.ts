@@ -2,7 +2,8 @@
 //
 //   Closing (B25)          A facility is closed for good, or a closing is taken back. Asked for by one person with a reason and the last
 //                          day of operation, decided by another. A closed facility keeps everything it has, takes nothing new
-//                          (migration 0093 refuses it for every writer) and is in no total of the portfolio.
+//                          (migrations 0093 and 0094 refuse it for every writer). It is no capacity and no site of the portfolio any
+//                          more; what it generated while it was in service stays in the totals of that time.
 //   Recommissioning (B39)  Equipment that replaced other equipment gets a checklist and an acceptance of its own, by the rules of the
 //                          facility's commissioning (same items, same evidence, two people). The facility's date and records stay.
 //
@@ -27,7 +28,9 @@ const OPEN_WORK: { key: string; label: string; sql: string }[] = [
   { key: 'visits', label: 'technician visits that are not finished', sql: `SELECT count(*)::int AS n FROM service_visits WHERE energy_site_id=$1 AND state NOT IN ('verified','closed','cancelled')` },
   { key: 'maintenance_plans', label: 'maintenance plans that still create work', sql: 'SELECT count(*)::int AS n FROM maintenance_plans WHERE energy_site_id=$1 AND active' },
   { key: 'gateways', label: 'Edge gateways that are not revoked', sql: `SELECT count(*)::int AS n FROM edge_gateways WHERE energy_site_id=$1 AND status NOT IN ('revoked','decommissioned')` },
-  { key: 'commissioning', label: 'commissioning or recommissioning records without a decision', sql: `SELECT ((SELECT count(*) FROM energy_commissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted')) + (SELECT count(*) FROM energy_recommissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted')))::int AS n` },
+  { key: 'commissioning', label: 'commissioning records, attestations or corrections without a decision', sql: `SELECT ((SELECT count(*) FROM energy_commissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted'))
+      + (SELECT count(*) FROM energy_recommissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted')) + (SELECT count(*) FROM energy_legacy_commissioning WHERE energy_site_id=$1 AND status='pending')
+      + (SELECT count(*) FROM energy_commissioning_corrections WHERE energy_site_id=$1 AND status='requested'))::int AS n` },
 ];
 const openWork = async (q: Q, siteId: string) => {
   const out: { key: string; label: string; count: number }[] = [];
@@ -151,7 +154,7 @@ export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
       return done;
     });
     return c.json({ ...closureDto(out), siteId: x.id, note: d.decision !== 'applied' ? 'Nothing about the facility has changed.'
-      : out.kind === 'close' ? 'Closed. Its history stays readable; it takes no new work, equipment or data, and is no longer in the figures of the portfolio.' : 'Reopened. It is in the portfolio again. Connections to data sources stay off until a person enables them.' });
+      : out.kind === 'close' ? 'Closed. Its history stays readable; it takes no new work, equipment or data, and is no longer one of the operating facilities of the portfolio.' : 'Reopened. It is in the portfolio again. Connections to data sources stay off until a person enables them.' });
   });
 
   // ── Acceptance of replacement equipment ──

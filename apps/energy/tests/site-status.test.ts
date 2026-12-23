@@ -77,6 +77,11 @@ test('a planned facility (REAP Conference) is not applicable throughout and poin
   assert.ok(!Object.values(a).some((x) => /\b0 kWh\b|^0 %/.test(x.a)));
 });
 
+test('a period in which the facility was not in service yet has no share of data, neither 0 % nor complete (C.10.7)', () => {
+  const a = by(siteAnswers({ ...base, dataCompleteness: null, generationKwh: null, underperformance: null }, NOW))['Is the data reliable?']!;
+  assert.deepEqual([a.a, a.detail], ['Not applicable', 'Not in service in this period']);
+});
+
 test('savings hidden from the role read "—", not zero', () => {
   assert.equal(by(siteAnswers({ ...base, estimatedSavings: null }, NOW))['What is the financial impact?']!.a, '—');
 });

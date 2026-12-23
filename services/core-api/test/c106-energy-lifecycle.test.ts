@@ -131,8 +131,8 @@ describe('B25: closing a facility', () => {
     expect(await audits('energy.site.close_applied')).toHaveLength(1);
     const after = (await h.req('GET', '/v1/energy/sites', { as: U.energyMgr })).json, own = after.data.find((x: any) => x.id === SITE), was = before.data.find((x: any) => x.id === SITE);
     expect(own).toMatchObject({ lifecycle: 'closed', closedOn: TODAY, generationKwh: was.generationKwh }); // its own figures stay
-    expect(after.portfolio).toMatchObject({ sites: before.portfolio.sites - 1, closedSites: 1 });
-    expect(after.portfolio.generationKwh).toBeCloseTo(before.portfolio.generationKwh - was.generationKwh, 3);
+    expect(after.portfolio).toMatchObject({ sites: before.portfolio.sites - 1, closedSites: 1, closedInPeriod: 1 });
+    expect(after.portfolio.generationKwh).toBeCloseTo(before.portfolio.generationKwh, 3); // C.10.7: what it generated in this period, it did generate
     expect(after.portfolio.dcKwp).toBeCloseTo(before.portfolio.dcKwp - was.dcKwp, 3);
   });
   it('a closed facility takes nothing new from anybody, and the answer says why', async () => {

@@ -4,7 +4,7 @@
 // evidence, commands equipment or changes permissions is possible here — online or offline.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
-import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, diagnosticLine, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, calibrationState, diagnosticLine, localDate, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
 import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, useScreen, type Tone } from '@tropos/ui-web';
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
@@ -247,12 +247,13 @@ const useFieldScreen = (screen: string | undefined, title: string | null) => use
 function VisitsScreen({ client, store, online, tick }: { client: ReturnType<typeof createTroposClient>; store: FieldStore; online: boolean; tick: number }) {
   useFieldScreen('visits', 'My visits');
   const [rows, setRows] = useState<Visit[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [offlineCopies, setOfflineCopies] = useState<WorkPackage[]>([]);
   const load = useCallback(async () => {
     setOfflineCopies(await store.packages());
     if (!online) { setRows(null); return; }
-    try { setErr(null); setRows((await client.request<{ data: Visit[] }>('GET', '/v1/field/visits')).data); } catch (e) { setErr(e); }
+    try { setErr(null); const r = await client.request<{ data: Visit[]; truncated: boolean }>('GET', '/v1/field/visits'); setRows(r.data); setTruncated(r.truncated); } catch (e) { setErr(e); }
   }, [client, store, online]);
   useEffect(() => { void load(); }, [load, tick]);
   const copy = (id: string) => offlineCopies.find((p) => p.visit.id === id);
@@ -275,6 +276,7 @@ function VisitsScreen({ client, store, online, tick }: { client: ReturnType<type
           </li>
         ))}
       </ul>
+      {rows && truncated ? <p className="fd-muted">Your oldest finished visits are not listed.</p> : null}
     </>
   );
 }
@@ -516,7 +518,7 @@ function TimeCard({ visitId, client, online, tick, canSave, queued, draft, remem
   const [t, putT] = useState({ kind: 'work', day: today(), from: '', to: '', note: '', ...draft.time });
   const [rows, setRows] = useState<TimeRow[] | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { if (online) client.request<{ data: TimeRow[] }>('GET', '/v1/field/time-entries').then((r) => setRows(r.data.filter((x) => x.visitId === visitId))).catch(() => { /* the list is an addition; what is typed is not affected */ }); }, [client, online, tick, visitId]);
+  useEffect(() => { if (online) client.request<{ data: TimeRow[] }>('GET', `/v1/field/time-entries?visitId=${encodeURIComponent(visitId)}`).then((r) => setRows(r.data)).catch(() => { /* the list is an addition; what is typed is not affected */ }); }, [client, online, tick, visitId]);
   const set = (n: typeof t) => { putT(n); remember('time', n.from || n.to || n.note ? n : undefined); };
   const start = t.day && t.from ? new Date(`${t.day}T${t.from}`) : null;
   let end = t.day && t.to ? new Date(`${t.day}T${t.to}`) : null;
@@ -655,7 +657,9 @@ const EMPTY_O = { kind: 'note', severity: '', text: '', deviceId: '' };
 const EMPTY_M = { parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' };
 function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; draft: VisitDraft; remember: Remember; onFile: (chosen: boolean) => void; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
   const equipment = ((pkg?.equipment as { id: string; kind: string; serial: string | null }[]) ?? []);
-  const instruments = ((pkg?.instruments as { id: string; name: string; calibrationState: string }[]) ?? []);
+  // The downloaded state is that of the download; a certificate can run out before the phone is connected again.
+  const instruments = ((pkg?.instruments as { id: string; name: string; calibrationState: string; calibrationDueOn: string | null }[]) ?? [])
+    .map((i) => (i.calibrationState === 'calibrated' ? { ...i, calibrationState: calibrationState({ calibrationDocumentId: i.id, calibrationDueOn: i.calibrationDueOn }, localDate(new Date(), DEFAULT_TIMEZONE)) } : i));
   const [o, putO] = useState({ ...EMPTY_O, ...draft.observation });
   const [m, putM] = useState({ ...EMPTY_M, ...draft.measurement });
   const [file, setFile] = useState<File | null>(null);
