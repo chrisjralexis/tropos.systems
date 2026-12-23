@@ -49,7 +49,7 @@ test('planned facility shows no data rather than invented figures', async ({ pag
   await expect(page.getByRole('heading', { name: 'Setup', exact: true })).toBeVisible();
   await expect(page.getByText(/no commissioning record yet/)).toBeVisible();
   await tab(page, 'Setup & commissioning');
-  await expect(page.getByRole('heading', { name: /^Onboarding · \d+ of \d+ steps complete$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Onboarding · \d+ of \d+ steps complete, \d+ not needed yet$/ })).toBeVisible(); // a planned facility: what comes later is counted (C.10.9)
   // C.9.4.4: it becomes operating only through an accepted commissioning record; the checklist is shown, nothing accepted.
   const com = page.locator('section', { has: page.getByRole('heading', { name: 'Commissioning and acceptance' }) });
   await expect(com.getByRole('heading', { name: 'Commissioning and acceptance' })).toBeVisible();

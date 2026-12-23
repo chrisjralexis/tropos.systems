@@ -78,6 +78,8 @@ test('Energy and Operations: a page shows its whole table, and the parts of a pa
   await page.setViewportSize({ width: 1280, height: 900 }); await energy('#/');
   const sites = page.getByRole('table', { name: /^Energy sites/ }); await expect(sites).toBeVisible({ timeout: 20_000 });
   expect(await sites.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth), 'no column of the facilities is hidden at 1280 px').toBeLessThanOrEqual(1);
+  // With room to spare: longer figures or another font must not push the last column out again (it fitted to the pixel at first, and not in CI).
+  expect(await sites.evaluate((t) => { t.style.width = 'min-content'; const w = t.scrollWidth, room = t.parentElement!.clientWidth; t.style.width = ''; return room - w; }), 'room for longer figures').toBeGreaterThanOrEqual(32);
   // Commissioning: the form with its twelve checks has more room than the cards beside it; on a phone they follow each other.
   await energy('#/site/esite_harbour_cold/commissioning');
   const card = (name: string | RegExp) => page.getByRole('heading', { name }).locator('xpath=ancestor::section[1]'), form = card('Commissioning and acceptance'), list = card(/^Onboarding/);
