@@ -108,7 +108,7 @@ Later hosts of the platform (`energy.`, `operations.` …) are added when they e
 node apps/website/scripts/check-site.mjs https://tropos.systems --www www.tropos.systems
 ```
 
-It reads every page and reports: status, security headers, one address (redirects from `http` and `www`), canonical links, sitemap, `robots.txt`, the 404 page, long storage for files, no script and no cookie. It ends with an error when one of them is wrong.
+It reads every page and reports: status, security headers, one address (redirects from `http` and `www`), canonical links, sitemap, `robots.txt`, the 404 page and its headers, long storage for files but not for a missing one, no script and no cookie. It ends with an error when one of them is wrong.
 
 For a preview, which must stay out of search engines: `node apps/website/scripts/check-site.mjs <address> --preview`.
 
@@ -135,4 +135,4 @@ HSTS stays in browsers for a year: after publication the address can no longer b
 
 ## 9 · What was tried
 
-Only on the development machine, with a made-up certificate: the publication build, the Caddy configuration, the redirects, and `check-site.mjs` against both. Not tried: a real host, a real certificate, real DNS.
+Only on the development machine, with a made-up certificate: the publication build, the Caddy configuration, the redirects, and `check-site.mjs` against both. Tried again on 23 December 2026 (C.10.7): every link, picture and address of the 14 pages, both redirects, an address without its last stroke, a missing file, a forgotten `SITE_ROBOTS` and a preview served by mistake as if it were published. Two gaps of the Caddy configuration were found and corrected: the page for an unknown address went out without the security headers, and a missing file under `/assets` was kept as missing for a year. Not tried: a real host, a real certificate, real DNS.

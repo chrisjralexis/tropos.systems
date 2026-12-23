@@ -43,6 +43,9 @@ try {
   }
   const lost = await get(at('/no/such/page'));
   say(lost.status === 404 && /This page does not exist/.test(lost.body), `unknown address: ${lost.status}, own page`);
+  say(['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options'].every((k) => lost.headers[k.toLowerCase()]), 'unknown address: security headers');
+  const gone = await get(at('/assets/no-such-file.css')), kept = Number(/max-age=(\d+)/.exec(gone.headers['cache-control'] ?? '')?.[1] ?? 0);
+  say(gone.status === 404 && (kept <= 600 || /no-cache|no-store/.test(gone.headers['cache-control'])), `a missing file is not kept as missing (${gone.headers['cache-control'] ?? 'no rule'})`);
   say((await get(at('/_headers'))).status === 404, 'notes for the host are not public');
   const css = /<link rel="stylesheet" href="([^"]+)"/.exec(home.body)?.[1] ?? '', style = await get(at(css), { 'accept-encoding': 'gzip' });
   say(style.status === 200 && style.headers['cache-control'] === CACHE.assets, `files in /assets are cached for a year`);

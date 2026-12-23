@@ -84,7 +84,8 @@ test('titles and descriptions: each page has its own, none too long for a result
   const seen = new Set();
   for (const p of PAGES) {
     const s = page(dist, p.slug), title = words(/<title>([^<]*)<\/title>/.exec(s)[1]), about = words(/name="description" content="([^"]*)"/.exec(s)[1]);
-    assert.ok(title.length <= 75, `${title} (${title.length})`); assert.ok(about.length >= 40 && about.length <= 260, `${p.slug}: ${about.length}`);
+    assert.ok(title.length <= 75, `${title} (${title.length})`); assert.ok(p.hidden || (about.length >= 60 && about.length <= 165), // longer ones are cut in a result list (C.10.7)
+      `${p.slug}: ${about.length}`);
     assert.ok(!seen.has(title) && !seen.has(about), p.slug); seen.add(title); seen.add(about);
   }
 });
@@ -182,6 +183,8 @@ test('the Caddy configuration sends exactly the headers of deploy/headers.mjs, a
   assert.ok(caddy.includes(`X-Robots-Tag "{$SITE_ROBOTS:${NOINDEX['X-Robots-Tag']}}"`));
   assert.match(caddy, /\{\$SITE_WWW:www\.localhost\} \{\s*redir https:\/\/\{\$SITE_HOST:localhost\}\{uri\} permanent/);
   assert.match(SECURITY['Content-Security-Policy'], /frame-ancestors 'none'/);
+  // An unknown address: the same headers, and never kept for long (C.10.7).
+  assert.match(caddy, /handle_errors \{\s*import secured\s*header Cache-Control "no-cache"/); assert.equal(CACHE.lost, 'no-cache');
 });
 
 test('served as a host would: pages, a real 404 at any depth, long caching only for named files, nothing outside the site', async () => {
@@ -193,7 +196,8 @@ test('served as a host would: pages, a real 404 at any depth, long caching only 
       for (const k of Object.keys(SECURITY)) if (k !== 'Strict-Transport-Security') assert.ok(home.headers.get(k), k);
       assert.equal(home.headers.get('cache-control'), CACHE.pages);
       const moved = await get('/energy'); assert.equal(moved.status, 308); assert.equal(moved.headers.get('location'), '/energy/');
-      const lost = await get('/a/b/nothing'), body = await lost.text(); assert.equal(lost.status, 404); assert.match(body, /This page does not exist/);
+      const lost = await get('/a/b/nothing'), body = await lost.text(); assert.equal(lost.status, 404); assert.match(body, /This page does not exist/); assert.ok(lost.headers.get('content-security-policy'));
+      assert.equal((await get('/assets/no-such-file.css')).headers.get('cache-control'), CACHE.lost);
       const css = /href="(\/assets\/styles[^"]+)"/.exec(body)[1], style = await get(css); assert.equal(style.status, 200); assert.equal(style.headers.get('cache-control'), CACHE.assets);
       for (const bad of ['/_headers', '/../package.json', '/%2e%2e/package.json', '/assets/', '/%']) assert.equal((await get(bad)).status, 404, bad);
     } finally { srv.close(); }

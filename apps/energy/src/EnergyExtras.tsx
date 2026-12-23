@@ -1,8 +1,10 @@
 // Tropos Energy — asset-management panels added in Phase 3 (documents, maintenance, alarms,
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
 import { useEffect, useState, type ReactNode } from 'react';
-import { ConfirmDialog } from '@tropos/ui-web';
+import { Badge, Button, Card, ConfirmDialog, Field, Input, Select } from '@tropos/ui-web';
+import { DEFAULT_TIMEZONE, localDate } from '@tropos/shared';
 import { onDay } from './dates';
+import { failureText } from '@tropos/api-client';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
@@ -115,77 +117,58 @@ export function DocumentsCard({ client, siteId, canWrite, act, download, upload 
   );
 }
 
-export function MaintenanceCard({ client, siteId, devices, workOrders, canWrite, act }: { client: Client; siteId: string; devices: { id: string; label: string }[]; workOrders: { id: string; title: string; state: string }[]; canWrite: boolean; act: Act }) {
+const PLAN_KINDS: [string, string][] = [['preventive', 'Preventive'], ['inspection', 'Inspection'], ['thermal_drone', 'Thermal drone'], ['power_quality', 'Power quality']];
+export type OpenJob = { id: string; title: string; assigneeUserId: string | null };
+/** `jobs`: the open ones. */
+export function MaintenanceCard({ client, siteId, devices, jobs, canWrite, act }: { client: Client; siteId: string; devices: { id: string; label: string }[]; jobs: OpenJob[]; canWrite: boolean; act: Act }) {
   const [plans, reload, state] = useJson<{ data: any[] }>(client, `/v1/maintenance/plans?energySiteId=${siteId}`, []);
-  const [f, setF] = useState<Record<string, string>>({ kind: 'preventive', everyDays: '90', firstDueOn: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
+  const [f, setF] = useState<Record<string, string>>({ kind: 'preventive', everyDays: '90', firstDueOn: localDate(new Date(Date.now() + 14 * 86_400_000), DEFAULT_TIMEZONE) });
   const [open, setOpen] = useState(false);
   const [stop, setStop] = useState<{ id: string; title: string } | null>(null); // N11: a plan could be made here but not stopped
-  const openWos = workOrders.filter((w) => w.state !== 'DONE' && w.state !== 'CANCELLED');
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
-    <div style={card}>
-      <h2 style={h2}>Preventive maintenance</h2>
-      <p style={note}>Plans create work orders seven days before each due date. Only people allowed to work on this site can be assigned.</p>
+    <div className="tp-root"><Card title="Preventive maintenance" subtitle="Plans create work orders seven days before each due date. Only people allowed to work on this site can be assigned.">
       <DataState state={state} label="Preventive maintenance" retry={reload} />
-      {plans && !plans.data.length ? <p style={{ margin: '0 0 8px', font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>No plans.</p> : null}
-      {(plans?.data ?? []).map((p) => (
-        <div key={p.id} style={row}>
-          <div><div style={{ font: '500 13px Archivo,sans-serif' }}>{p.title}</div><div style={meta}>{String(p.kind).replace('_', ' ')} · every {p.everyDays} days · next due {p.nextDueOn}</div></div>
-          <span style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 'none' }}>
-            {canWrite && p.active ? <button type="button" onClick={() => setStop(p)} aria-label={`Stop the plan ${p.title}`} style={btn}>Stop…</button> : null}
-            <span style={p.active ? pill('#E6F4F0', '#0A6E55') : pill('#F3F1EC', '#5F6270')}>{p.active ? 'ACTIVE' : 'STOPPED'}</span>
+      {plans && !plans.data.length ? <p style={{ margin: 0 }}>No plans.</p> : null}
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{(plans?.data ?? []).map((p) => (
+        <li key={p.id} style={{ display: 'flex', gap: '6px 12px', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid var(--tp-color-line)' }}>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}><span style={{ fontWeight: 500 }}>{p.title}</span><div style={{ font: '400 12px/1.5 var(--tp-font-sans)', color: 'var(--tp-color-text-muted)' }}>{String(p.kind).replace('_', ' ')} · every {p.everyDays} days · next due {onDay(p.nextDueOn)}</div></div>
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {canWrite && p.active ? <Button size="sm" onClick={() => setStop(p)} aria-label={`Stop the plan ${p.title}`}>Stop…</Button> : null}
+            <Badge tone={p.active ? 'ok' : 'neutral'}>{p.active ? 'active' : 'stopped'}</Badge>
           </span>
-        </div>
-      ))}
+        </li>))}</ul>
       {canWrite ? (open ? (
-        <form onSubmit={(e) => { e.preventDefault(); void act('plan', () => client.request('POST', '/v1/maintenance/plans', { energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }), 'Maintenance plan created.').then(() => { setOpen(false); reload(); }); }}
-          style={{ marginTop: '10px', display: 'grid', gap: '8px' }}>
-          <label style={lbl}>Title<input required minLength={3} value={f.title ?? ''} onChange={set('title')} style={input} /></label>
-          <label style={lbl}>Type<select value={f.kind} onChange={set('kind')} style={input}>{[['preventive', 'Preventive'], ['inspection', 'Inspection'], ['thermal_drone', 'Thermal drone'], ['power_quality', 'Power quality']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label style={lbl}>Equipment<select value={f.deviceId ?? ''} onChange={set('deviceId')} style={input}><option value="">Whole site</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
-          <label style={lbl}>Every (days)<input type="number" min={7} max={1825} value={f.everyDays} onChange={set('everyDays')} style={input} /></label>
-          <label style={lbl}>First due<input type="date" value={f.firstDueOn} onChange={set('firstDueOn')} style={input} /></label>
-          <span style={{ display: 'flex', gap: '8px' }}><button type="submit" style={dark}>Create plan</button><button type="button" onClick={() => setOpen(false)} style={btn}>Cancel</button></span>
+        <form className="tp-stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void act('plan', () => client.request('POST', '/v1/maintenance/plans', { energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }), 'Maintenance plan created.').then(() => { setOpen(false); reload(); }); }}>
+          <Field label="Title">{({ id }) => <Input id={id} required minLength={3} value={f.title ?? ''} onChange={set('title')} />}</Field>
+          <Field label="Type">{({ id }) => <Select id={id} value={f.kind} onChange={set('kind')}>{PLAN_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</Field>
+          <Field label="Equipment">{({ id }) => <Select id={id} value={f.deviceId ?? ''} onChange={set('deviceId')}><option value="">Whole site</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</Select>}</Field>
+          <Field label="Every (days)">{({ id }) => <Input id={id} type="number" min={7} max={1825} value={f.everyDays} onChange={set('everyDays')} />}</Field>
+          <Field label="First due">{({ id }) => <Input id={id} type="date" value={f.firstDueOn} onChange={set('firstDueOn')} />}</Field>
+          <span style={{ display: 'flex', gap: 8 }}><Button type="submit" variant="primary">Create plan</Button><Button onClick={() => setOpen(false)}>Cancel</Button></span>
         </form>
-      ) : <button onClick={() => setOpen(true)} style={{ ...btn, marginTop: '8px' }}>New maintenance plan</button>) : null}
-      {canWrite && openWos.length ? <Assign client={client} workOrders={openWos} act={act} /> : null}
-      <div className="tp-root"><ConfirmDialog open={!!stop} title={`Stop the plan “${stop?.title ?? ''}”?`} consequence="It creates no more work orders. The work orders it has already created stay, and so does the plan as a record. To go on later, make a new plan." confirmLabel="Stop plan" onCancel={() => setStop(null)}
-        onConfirm={() => { const p = stop!; setStop(null); void act('plan-' + p.id, () => client.request('POST', `/v1/maintenance/plans/${p.id}/deactivate`), 'Maintenance plan stopped.').then(reload); }} /></div>
-    </div>
+      ) : <Button style={{ marginTop: 12 }} onClick={() => setOpen(true)}>New maintenance plan</Button>) : null}
+      {canWrite && jobs.length ? <Assign client={client} jobs={jobs} act={act} /> : null}
+      <ConfirmDialog open={!!stop} title={`Stop the plan “${stop?.title ?? ''}”?`} consequence="It creates no more work orders. The work orders it has already created stay, and so does the plan as a record. To go on later, make a new plan." confirmLabel="Stop plan" onCancel={() => setStop(null)}
+        onConfirm={() => { const p = stop!; setStop(null); void act('plan-' + p.id, () => client.request('POST', `/v1/maintenance/plans/${p.id}/deactivate`), 'Maintenance plan stopped.').then(reload); }} />
+    </Card></div>
   );
 }
 
-function Assign({ client, workOrders, act }: { client: Client; workOrders: { id: string; title: string }[]; act: Act }) {
-  const [wo, setWo] = useState(workOrders[0]?.id ?? '');
-  const [people, reload, state] = useJson<{ data: { userId: string; name: string; role: string }[] }>(client, wo ? `/v1/work-orders/${wo}/assignees` : null, []);
+function Assign({ client, jobs, act }: { client: Client; jobs: OpenJob[]; act: Act }) {
+  const [picked, setPicked] = useState(''), [who, setWho] = useState('');
+  // A job that was closed meanwhile is not in the list any more, and neither is it chosen.
+  const job = jobs.find((x) => x.id === picked) ?? jobs[0]!;
+  const [people, reload, state] = useJson<{ data: { userId: string; name: string; role: string }[] }>(client, `/v1/work-orders/${job.id}/assignees`, []);
+  const now = people?.data.find((p) => p.userId === job.assigneeUserId);
+  useEffect(() => setWho(''), [job.id]);
   return (
-    <div style={{ marginTop: '14px' }}>
-      <div style={{ font: '600 13px Archivo,sans-serif' }}>Assign a technician</div>
+    <div className="tp-stack" style={{ marginTop: 16 }}>
+      <h3 style={{ margin: 0, font: '600 14px/1.4 var(--tp-font-sans)' }}>Assign a technician</h3>
       <DataState state={state} label="Technicians" retry={reload} />
-      <div style={{ marginTop: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'end' }}>
-        <label style={lbl}>Work order<select value={wo} onChange={(e) => setWo(e.target.value)} style={input}>{workOrders.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}</select></label>
-        <label style={lbl}>Technician<select id="assignee" defaultValue="" style={input}><option value="">Choose…</option>{(people?.data ?? []).map((p) => <option key={p.userId} value={p.userId}>{p.name} · {p.role.replace(/_/g, ' ')}</option>)}</select></label>
-        <button onClick={() => { const v = (document.getElementById('assignee') as HTMLSelectElement | null)?.value; if (v) void act('assign', () => client.request('POST', `/v1/work-orders/${wo}/assign`, { assigneeUserId: v }), 'Technician assigned.'); }} style={dark}>Assign</button>
-      </div>
-    </div>
-  );
-}
-
-export function AlarmActions({ client, siteId, alarms, canWrite, act }: { client: Client; siteId: string; alarms: { id: string; message: string; severity: string; open: boolean; deviceId: string | null }[]; canWrite: boolean; act: Act }) {
-  const open = alarms.filter((a) => a.open);
-  if (!canWrite || !open.length) return null;
-  return (
-    <div style={card}>
-      <h2 style={h2}>Open alarms — actions</h2>
-      {open.map((a) => (
-        <div key={a.id} style={row}>
-          <div style={{ minWidth: 0, font: '500 13px/1.45 Archivo,sans-serif' }}>{a.message}</div>
-          <span style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button onClick={() => act('ack-' + a.id, () => client.request('POST', `/v1/alarms/${a.id}/acknowledge`, {}), 'Alarm acknowledged.')} style={btn}>Acknowledge</button>
-            <button onClick={() => act('wo-' + a.id, () => client.request('POST', '/v1/work-orders', { energySiteId: siteId, kind: 'corrective', title: `Investigate: ${a.message}`.slice(0, 200), alarmId: a.id, ...(a.deviceId ? { deviceId: a.deviceId } : {}) }), 'Corrective work order raised from the alarm.')} style={btn}>Raise work order</button>
-          </span>
-        </div>
-      ))}
+      <Field label="Work order" hint={job.assigneeUserId ? `Now with ${now?.name ?? 'somebody who is no longer in the list'}` : 'Nobody is assigned yet'}>{({ id, describedBy }) => <Select id={id} aria-describedby={describedBy} value={job.id} onChange={(e) => setPicked(e.target.value)}>{jobs.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}</Select>}</Field>
+      <Field label="Technician">{({ id }) => <Select id={id} value={who} onChange={(e) => setWho(e.target.value)}><option value="">Choose…</option>{(people?.data ?? []).map((p) => <option key={p.userId} value={p.userId}>{p.name} · {p.role.replace(/_/g, ' ')}</option>)}</Select>}</Field>
+      <span><Button variant="primary" disabled={!who} onClick={() => void act('assign', () => client.request('POST', `/v1/work-orders/${job.id}/assign`, { assigneeUserId: who }), 'Technician assigned.').then(() => setWho(''))}>Assign</Button></span>
     </div>
   );
 }
@@ -217,7 +200,7 @@ const REPORT_KINDS = [
 ] as const;
 
 /** Uncontrolled previews (any viewer) and, for report staff, schedules that prepare DRAFTS for review (C.9.6.3). */
-export function ScheduleReport({ client, siteId, canWrite, act }: { client: Client; siteId: string; canWrite: boolean; act: Act }) {
+export function ScheduleReport({ client, siteId, canWrite, act, toast }: { client: Client; siteId: string; canWrite: boolean; act: Act; toast: (m: string, tone?: string) => void }) {
   type Sched = { id: string; cadence: string; kind?: string; nextRunOn: string; status?: 'active' | 'paused'; pausedReason?: string | null; preparer?: { id: string | null; name: string | null }; lastReport?: { id: string; reference: string | null } | null };
   const [s, reload, state] = useJson<{ data: Sched[] }>(client, canWrite ? `/v1/reports/schedules?energySiteId=${siteId}` : null, []);
   const [busy, setBusy] = useState('');
@@ -229,7 +212,7 @@ export function ScheduleReport({ client, siteId, canWrite, act }: { client: Clie
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } finally { setBusy(''); }
+    } catch (e) { toast(`The preview could not be prepared. ${failureText(e)}`, 'warn'); } finally { setBusy(''); }
   };
   const has = (cadence: string) => (s?.data ?? []).some((x) => x.cadence === cadence);
   return (

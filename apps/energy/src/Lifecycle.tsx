@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, ConfirmDialog, DataTable, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 import { responseText } from './load';
 import { ChecklistFields, when, type Doc, type Evidence, type Item } from './Commissioning';
+import { reason } from './unanswered';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type Rec = { id: string; status: 'draft' | 'submitted' | 'accepted' | 'rejected'; items: Item[]; preparedBy: string; preparedAt: string | null; submittedAt: string | null; decidedAt: string | null; decisionNote: string | null; acceptedOn: string | null };
@@ -37,7 +38,7 @@ export function LifecycleCards({ siteId, fetcher, toast, onChanged }: { siteId: 
       if (!r.ok) { toast(await responseText(r), 'warn'); return false; }
       const j = await r.json().catch(() => ({})) as { note?: string };
       toast(j.note ?? ok); await load(); if (changes) onChanged(); return true;
-    } catch { toast('Tropos Core could not be reached. Nothing was changed.', 'warn'); return false; } finally { setBusy(false); }
+    } catch (e) { toast(reason(e), 'warn'); return false; } finally { setBusy(false); }
   };
   if (err) return <div className="tp-root"><Card title="Lifecycle"><ErrorState detail={err} onRetry={() => { setErr(''); void load(); }} /></Card></div>;
   if (!d) return <div className="tp-root"><Card title="Lifecycle"><Skeleton height={60} /></Card></div>;

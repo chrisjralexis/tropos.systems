@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 import { todayHere } from '@tropos/shared';
+import { reason } from './unanswered';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 export type Result = 'pass' | 'fail' | 'not_applicable' | 'not_tested';
@@ -134,7 +135,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
       const r = await fetcher(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (r.ok) { const j = await r.json().catch(() => ({})) as { note?: string }; toast(j.note ?? ok); await load(); return true; }
       toast(((await r.json().catch(() => null)) as any)?.error?.message ?? `Not saved (${r.status}).`, 'warn'); return false;
-    } finally { setBusy(false); }
+    } catch (e) { toast(reason(e), 'warn'); return false; } finally { setBusy(false); }
   };
   const saveDraft = () => post(`/v1/energy/sites/${siteId}/commissioning`, { items: Object.keys(edits).map((key) => { const i = items.find((x) => x.key === key)!;
     return { key, result: i.result, ...(i.note?.trim() ? { note: i.note.trim() } : {}), ...(i.evidenceDocumentId ? { evidenceDocumentId: i.evidenceDocumentId } : {}) }; }) }, 'Checklist saved as a draft.');

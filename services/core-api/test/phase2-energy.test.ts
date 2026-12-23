@@ -29,7 +29,10 @@ describe('energy assets', () => {
 describe('maintenance and inspections', () => {
   it('asset-linked work order needs findings to close; closing clears its alarm and returns the device to service', async () => {
     await h.req('POST', '/v1/energy/devices/edev_coral_inv1/update', { as: U.energyMgr, body: { status: 'faulted' } });
-    const wo = await h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: 'esite_coral_resort', deviceId: 'edev_coral_inv1', alarmId: 'alm_3', kind: 'thermal_drone', title: 'Thermal drone survey — string 4 hotspot' } });
+    // An alarm of its own: that of the demonstration data has a job already, and one alarm has one open job (C.10.7).
+    await h.deps.db.sys((q) => q.query(`INSERT INTO alarms (SELECT (jsonb_populate_record(a, '{"id":"alm_string4"}')).* FROM alarms a WHERE id='alm_3')`));
+    expect((await h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: 'esite_coral_resort', alarmId: 'alm_3', kind: 'corrective', title: 'A second job for the same alarm' } })).status).toBe(409);
+    const wo = await h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: 'esite_coral_resort', deviceId: 'edev_coral_inv1', alarmId: 'alm_string4', kind: 'thermal_drone', title: 'Thermal drone survey — string 4 hotspot' } });
     expect(wo.status).toBe(201);
     expect((await h.req('POST', `/v1/work-orders/${wo.json.id}/state`, { as: U.energyMgr, body: { state: 'done' } })).status).toBe(422);
     const doc = await h.req('POST', '/v1/documents', { as: U.energyMgr, body: { ownerType: 'work_order', ownerId: wo.json.id, kind: 'thermal_image', filename: 'block-B-string4.jpg', sha256: 'a'.repeat(64), sizeBytes: 482_113 } });
@@ -39,7 +42,7 @@ describe('maintenance and inspections', () => {
     const dev = await h.req('GET', '/v1/energy/devices?energySiteId=esite_coral_resort', { as: U.energyMgr });
     expect(dev.json.data.find((d: any) => d.id === 'edev_coral_inv1').status).toBe('in_service');
     const site = await h.req('GET', '/v1/energy/sites/esite_coral_resort', { as: U.energyMgr });
-    expect(site.json.alarms.find((a: any) => a.id === 'alm_3').clearedAt).toBeTruthy();
+    expect(site.json.alarms.find((a: any) => a.id === 'alm_string4').clearedAt).toBeTruthy();
     const docs = await h.req('GET', `/v1/documents?ownerType=work_order&ownerId=${wo.json.id}`, { as: U.energyMgr });
     expect(docs.json.data).toHaveLength(1);
     const audit = (await h.deps.db.sys((q) => q.query<{ action: string }>(`SELECT action FROM audit_events WHERE target_id=$1`, [wo.json.id]))).rows.map((r) => r.action);

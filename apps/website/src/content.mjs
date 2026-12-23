@@ -81,7 +81,7 @@ const DEMO_CTA = { type: 'cta', h: 'See it in a guided demonstration', p: 'Demon
 
 export const PAGES = [
   {
-    slug: 'index', nav: 'Home', title: 'Energy and mobility intelligence for small-island markets',
+    slug: 'index', nav: 'Home', summary: 'One platform for renewable energy assets, field service, EV charging and national energy-transition data, engineered for small grids and island realities.', title: 'Energy and mobility intelligence for small-island markets',
     eyebrow: 'Built in Grenada · for the Caribbean',
     lede: 'Tropos brings renewable energy assets, field service, EV charging and national energy-transition data onto one secure platform, engineered for small grids, mixed equipment and island realities.',
     heroArt: 'ecosystem',
@@ -255,7 +255,7 @@ export const PAGES = [
     ],
   },
   {
-    slug: 'transition', nav: 'Transition', product: true, title: 'Tropos Transition', eyebrow: 'Institutional energy data',
+    slug: 'transition', nav: 'Transition', product: true, summary: 'Energy-transition data for ministries, regulators, statistics offices and utilities, with validation, review, approval and controlled publication.', title: 'Tropos Transition', eyebrow: 'Institutional energy data',
     lede: 'For ministries, regulators, statistics offices, utilities and regional institutions: energy-transition data with validation, review, approval and controlled publication.',
     heroScreen: 'transition',
     sections: [
@@ -305,7 +305,7 @@ export const PAGES = [
     sections: [{ type: 'segments' }, DEMO_CTA],
   },
   {
-    slug: 'about', nav: 'About', title: 'About Tropos Systems', eyebrow: 'Caribbean origins',
+    slug: 'about', nav: 'About', summary: 'Tropos is developed in Grenada by REAP for energy and mobility needs that large platforms rarely fit: small grids, mixed equipment and island logistics.', title: 'About Tropos Systems', eyebrow: 'Caribbean origins',
     lede: 'Tropos is developed in Grenada by REAP to serve energy and mobility needs that large off-the-shelf platforms rarely fit: small grids, mixed equipment, island logistics and institutional reporting.',
     sections: [
       { type: 'text', h: 'Why Tropos', p: [
@@ -345,7 +345,7 @@ export const PAGES = [
     ],
   },
   {
-    slug: 'contact', nav: 'Contact', title: 'Contact and demonstrations',
+    slug: 'contact', nav: 'Contact', summary: 'How to reach Tropos Systems by REAP, and what a demonstration of the platform shows.', title: 'Contact and demonstrations',
     lede: 'How to reach us, and what a demonstration shows.',
     sections: [
       { type: 'contact', h: 'Contact details' },

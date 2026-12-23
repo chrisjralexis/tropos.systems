@@ -18,7 +18,7 @@ export const SECURITY = {
 /** A copy that is not published says so in a header too: it also covers pictures and files, which have no meta tag. */
 export const NOINDEX = { 'X-Robots-Tag': 'noindex, nofollow' };
 /** Files in /assets carry their content in their name; pages are asked for again after five minutes. */
-export const CACHE = { assets: `public, max-age=${YEAR}, immutable`, pages: 'public, max-age=300, must-revalidate' };
+export const CACHE = { assets: `public, max-age=${YEAR}, immutable`, pages: 'public, max-age=300, must-revalidate', /** An unknown address may exist a minute later. */ lost: 'no-cache' };
 
 export function headersFor(pathname, { publish }) {
   const asset = pathname.startsWith('/assets/');

@@ -78,3 +78,19 @@ describe('work that is still open is never cut from its list', () => {
     const r = await get('/v1/transition/submissions?jurisdiction=GD', 'transition.reviewer@example.invalid'); expect(ids(r.data)).toContain('tds_open1'); expect(r.truncated).toBe(true);
   });
 });
+
+describe('an alarm and its job', () => {
+  it('has one open job at a time, also when two people raise it at once; the facility shows the job and that the alarm was seen', async () => {
+    await copies('alarms', 'alm_1', 1, 'raised_at', '2026-11-19T12:00:00Z', { cleared_at: null, acknowledged_at: null, message: 'SYNTHETIC fan fault' }, { id: 'alm_c107_job' });
+    const raise = () => h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: 'esite_harbour_cold', kind: 'corrective', title: 'SYNTHETIC: fan', alarmId: 'alm_c107_job1' } });
+    const alarm = async () => (await get('/v1/energy/sites/esite_harbour_cold', U.energyMgr)).alarms.find((a: any) => a.id === 'alm_c107_job1');
+    expect(await alarm()).toMatchObject({ acknowledgedAt: null, workOrder: null });
+    const [a, b] = await Promise.all([raise(), raise()]); expect([a.status, b.status].sort()).toEqual([201, 409]);
+    const id = (a.status === 201 ? a : b).json.id, no = (a.status === 409 ? a : b).json.error; expect(no.message).toMatch(/already has an open work order: SYNTHETIC: fan/); expect(no.details.workOrderId).toBe(id);
+    expect((await h.req('POST', '/v1/alarms/alm_c107_job1/acknowledge', { as: U.energyMgr, body: {} })).status).toBe(200);
+    expect(await alarm()).toMatchObject({ acknowledgedAt: h.deps.now().toISOString(), workOrder: { id, title: 'SYNTHETIC: fan' } });
+    // Once that job was called off, another can be raised.
+    expect((await h.req('POST', `/v1/work-orders/${id}/state`, { as: U.energyMgr, body: { state: 'cancelled' } })).status).toBe(200);
+    expect((await raise()).status).toBe(201);
+  });
+});

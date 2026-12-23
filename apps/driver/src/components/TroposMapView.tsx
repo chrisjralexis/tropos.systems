@@ -8,7 +8,7 @@ import { sitesVersion } from '../data/sites';
 // tiles and routing come only from providers REAP configures (config/mapProviders).
 // Keep the desaturated tiles so pins stay dominant.
 
-import { buildHtml, type Props } from './mapHtml';
+import { buildHtml, parseMapMessage, type Props } from './mapHtml';
 export type { Props };
 
 export default function TroposMapView({ ids, selectedId, routeId, onSelectSite, onHoverSite, onDirections, onRoute }: Props) {
@@ -39,15 +39,11 @@ export default function TroposMapView({ ids, selectedId, routeId, onSelectSite, 
       injectedJavaScript={apply}
       onLoadEnd={() => ref.current?.injectJavaScript(apply)}
       onMessage={(event) => {
-        try {
-          const data = JSON.parse(event.nativeEvent.data);
-          if (data.type === 'select') onSelectSite?.(data.id);
-          else if (data.type === 'hover') onHoverSite?.(data.id);
-          else if (data.type === 'directions') onDirections?.(data.id);
-          else if (data.type === 'route') onRoute?.(data.id, data.route);
-        } catch {
-          // ignore malformed messages
-        }
+        const d = parseMapMessage(event.nativeEvent.data); // the same rules as on the web: anything else is ignored
+        if (d?.type === 'select') onSelectSite?.(d.id);
+        else if (d?.type === 'hover') onHoverSite?.(d.id);
+        else if (d?.type === 'directions') onDirections?.(d.id);
+        else if (d?.type === 'route') onRoute?.(d.id, d.route);
       }}
     />
   );

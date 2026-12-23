@@ -4,6 +4,11 @@
    carries text. Reduced motion: durations collapse to 0 through the tokens. */
 .tp-root { font-family: var(--tp-font-sans); color: var(--tp-color-text); font-size: var(--tp-type-body-size); line-height: var(--tp-type-body-line); }
 .tp-root *, .tp-root *::before, .tp-root *::after { box-sizing: border-box; }
+/* C.10.7: the bar of sections stays at the top; what the keyboard moves to is scrolled to below it, not under it (WCAG 2.2, 2.4.11). On the
+   controls and not as a scroll-padding of the page: with that, Back in the newest WebKit ended as many pixels above the reader's place. */
+:where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])) { scroll-margin-top: 76px; }
+/* Inside a date the browser marks the day, month or year it is in, and no longer the field. */
+input:is([type='date'], [type='time'], [type='month'], [type='datetime-local']):is(:focus, :focus-within) { outline: var(--tp-focus-width) solid var(--tp-focus-color); outline-offset: var(--tp-focus-offset); }
 .tp-focusable:focus-visible, .tp-btn:focus-visible, .tp-tab:focus-visible, .tp-input:focus-visible, .tp-chip:focus-visible, .tp-link:focus-visible, .tp-sort:focus-visible, .tp-nav a:focus-visible {
   outline: var(--tp-focus-width) solid var(--tp-focus-color); outline-offset: var(--tp-focus-offset);
 }

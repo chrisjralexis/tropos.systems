@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 import { todayHere } from '@tropos/shared';
+import { reason } from './unanswered';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type State = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
@@ -40,6 +41,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<null | { kind: string; from: string; to: string; ref: string }>(null);
   const [refs, setRefs] = useState<{ id: string; label: string; field: 'commissioningRecordId' | 'legacyAttestationId' | 'visitId' }[]>([]);
+  const [refsFailed, setRefsFailed] = useState(false); // could not be read: not the same as "nothing to summarise"
   const [busy, setBusy] = useState(false);
   const gen = useRef(0);
   const load = async () => {
@@ -55,23 +57,25 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
   useEffect(() => {
     // C.9EF: a diagnostic summary is prepared from a visit a supervisor has verified (or closed) at this facility.
     if (form?.kind !== 'diagnostic') return;
+    setRefsFailed(false);
     void fetcher('/v1/field/visits?scope=team').then(async (r) => {
-      if (!r.ok) return setRefs([]);
+      if (!r.ok) throw new Error(String(r.status));
       const d = await r.json() as { data: { id: string; energySiteId: string; title: string; state: string; verifiedAt: string | null }[] };
       setRefs(d.data.filter((v) => v.energySiteId === siteId && ['verified', 'closed'].includes(v.state))
         .map((v) => ({ id: v.id, label: `${v.title} · verified ${when(v.verifiedAt)}`, field: 'visitId' as const })));
-    }).catch(() => setRefs([]));
+    }).catch(() => { setRefs([]); setRefsFailed(true); });
   }, [form?.kind, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (form?.kind !== 'commissioning') return;
+    setRefsFailed(false);
     void fetcher(`/v1/energy/sites/${siteId}/commissioning`).then(async (r) => {
-      if (!r.ok) return setRefs([]);
+      if (!r.ok) throw new Error(String(r.status));
       const d = await r.json() as { data: { id: string; status: string; operationalAcceptanceDate: string | null }[]; legacy: { id: string; status: string; inServiceOn: string } | null };
       setRefs([
         ...d.data.filter((x) => x.status === 'accepted').map((x) => ({ id: x.id, label: `Accepted commissioning record · operational acceptance ${when(x.operationalAcceptanceDate)}`, field: 'commissioningRecordId' as const })),
         ...(d.legacy && d.legacy.status === 'confirmed' ? [{ id: d.legacy.id, label: `Confirmed attestation · in service from ${when(d.legacy.inServiceOn)} (not an inspection)`, field: 'legacyAttestationId' as const }] : []),
       ]);
-    }).catch(() => setRefs([]));
+    }).catch(() => { setRefs([]); setRefsFailed(true); });
   }, [form?.kind, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const prepare = async () => {
@@ -85,7 +89,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
       if (!r.ok) { toast(j?.error?.message ?? `Not prepared (${r.status}).`, 'warn'); return; }
       toast(`Draft ${j.reference} prepared. A different person reviews and approves it before it can be issued.`);
       setForm(null); await load(); setOpen(j.id);
-    } finally { setBusy(false); }
+    } catch (e) { toast(reason(e), 'warn'); } finally { setBusy(false); }
   };
 
   if (err) return <Card title="Engineering reports"><ErrorState detail={err} onRetry={() => void load()} /></Card>;
@@ -104,7 +108,7 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
                 {form.kind === 'commissioning' || form.kind === 'diagnostic' ? (
                   <Field label="Based on" hint={form.kind === 'diagnostic' ? 'A field visit a supervisor has verified, with at least one ended Edge diagnostic session.' : 'Only an accepted record or a confirmed attestation can be summarised.'}>{({ id, describedBy }) => (
                     <Select id={id} aria-describedby={describedBy} value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} required>
-                      <option value="">{refs.length ? 'Choose…' : 'Nothing to summarise yet'}</option>
+                      <option value="">{refs.length ? 'Choose…' : refsFailed ? 'Could not be loaded. Choose the kind again' : 'Nothing to summarise yet'}</option>
                       {refs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                     </Select>)}</Field>
                 ) : (<>
@@ -168,7 +172,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
       const j = await r.json().catch(() => null) as any;
       if (!r.ok) { toast(j?.error?.message ?? `Not done (${r.status}).`, 'warn'); if (r.status === 409) { setReviewed(null); await load(); } return false; }
       toast(j?.note ?? ok); setText(null); setConfirm(null); setReviewed(null); await load(); onChanged(); return true;
-    } finally { setBusy(''); }
+    } catch (e) { toast(reason(e), 'warn'); return false; } finally { setBusy(''); }
   };
   const openDoc = async (v: Revision, format: 'html' | 'csv') => {
     const tab = format === 'html' ? window.open('', '_blank') : null;
