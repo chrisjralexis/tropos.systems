@@ -3,9 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VISIT_ACTIONS } from '@tropos/shared';
 import { harness, U } from './helpers';
+import { describedAnswers, operationsOf } from './openapi';
 import { createApp } from '../src/http/app';
 
 let h: Awaited<ReturnType<typeof harness>>;
+let seen: Set<string>; // every answer of this area is held against docs/api/openapi.yaml (C.10.6)
 let app: ReturnType<typeof createApp>;
 const sys = (text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows);
 const DAY = 86_400_000;
@@ -46,7 +48,7 @@ async function startedVisit(wo: string, extra: Record<string, unknown> = {}) {
 const version = async (id: string) => (await sys('SELECT version FROM service_visits WHERE id=$1', [id]))[0].version as number;
 
 beforeAll(async () => {
-  h = await harness(); app = createApp(h.deps, h.svc);
+  h = await harness(); seen = describedAnswers(h, '/v1/field'); app = createApp(h.deps, h.svc);
   for (const [id, email, tenant, role] of [
     ['usr_c9f1_svc', SVC, 'ten_reap', 'service_manager'], ['usr_c9f1_sup', SUP, 'ten_reap', 'field_supervisor'],
     ['usr_c9f1_t1', T1, 'ten_reap', 'field_technician'], ['usr_c9f1_t2', T2, 'ten_reap', 'field_technician'],
@@ -102,6 +104,27 @@ describe('dispatch', () => {
 });
 
 describe('lifecycle, work package and sync', () => {
+  // C.10.6: no test had ever decided on an entry of time; only the refusals were covered.
+  it('time: a supervisor of the same organisation confirms it or returns it with a reason, once, and never their own', async () => {
+    const id = await startedVisit('wo_c9f1_h');
+    const record = async (as: string, visitId: string, from: number) => (await sync(as, [op('time.record', visitId, { kind: 'work', startedAt: at(from), endedAt: at(from + 0.05) })])).json.results[0].entityId as string;
+    const decide = (as: string, entry: string, body: unknown) => req('POST', `/v1/field/time-entries/${entry}/decision`, as, body);
+    const first = await record(T1, id, -0.4), second = await record(T1, id, -0.3);
+    expect((await decide(T1, first, { decision: 'approve' })).status).toBe(404);          // the technician has no field.review
+    expect((await decide(GDISP, first, { decision: 'approve' })).status).toBe(404);       // another provider
+    expect((await decide(U.harbour, first, { decision: 'approve' })).status).toBe(404);   // the customer: hours belong to the provider
+    expect((await decide(SUP, second, { decision: 'reject' })).status).toBe(422);         // a reason is needed
+    expect((await decide(SUP, first, { decision: 'approve' })).json).toEqual({ id: first, status: 'approved' });
+    expect((await decide(SUP, second, { decision: 'reject', note: 'SYNTHETIC: this was travel' })).json).toEqual({ id: second, status: 'rejected' });
+    expect((await decide(SUP, first, { decision: 'reject', note: 'SYNTHETIC second thoughts' })).status).toBe(409);
+    const mine = (await req('GET', '/v1/field/time-entries', T1)).json.data as { id: string; status: string; decidedBy: string; decisionNote: string | null }[];
+    expect(mine.find((t) => t.id === second)).toMatchObject({ status: 'rejected', decidedBy: 'usr_c9f1_sup', decisionNote: 'SYNTHETIC: this was travel' });
+    // A supervisor who worked on a visit: another one confirms those hours.
+    await sys(`INSERT INTO field_time_entries (id, tenant_id, visit_id, user_id, kind, started_at, ended_at, client_op_id, created_at)
+      SELECT 'fte_c9f1_own', tenant_id, visit_id, 'usr_c9f1_sup', kind, started_at, ended_at, 'op_c9f1_own_time', created_at FROM field_time_entries WHERE id=$1`, [first]);
+    expect((await decide(SUP, 'fte_c9f1_own', { decision: 'approve' })).status).toBe(403);
+  });
+
   let V = '';
   it('the assignee accepts and starts; the work package holds the minimum and expires with the delegation at the latest', async () => {
     V = await providerVisit('wo_c9f1_c', { formKey: 'pv_preventive_maintenance' });
@@ -410,5 +433,16 @@ describe('database guards', () => {
     expect((await asProvider([])).rows[0].n).toBe(0);
     expect((await asProvider(['esite_harbour_cold'])).rows[0].n).toBeGreaterThan(0);
     expect((await asProvider(['esite_c9f1_other'])).rows[0].n).toBe(0);
+  });
+
+  it('every operation of a visit, of sync, instruments and time answered in this file, as the API document describes it', async () => {
+    const forms = (await req('GET', '/v1/field/forms', T1)).json.data;
+    expect(forms.length).toBeGreaterThan(0);
+    expect(forms.every((f: { approvalStatus: string }) => f.approvalStatus === 'draft_not_approved')).toBe(true);
+    const mine = (await req('GET', '/v1/field/visits', T1)).json, team = (await req('GET', '/v1/field/visits?scope=team', SUP)).json;
+    expect(mine.data.length).toBeGreaterThan(0);
+    expect(mine.data.every((v: { assigneeUserId: string }) => v.assigneeUserId === 'usr_c9f1_t1')).toBe(true);
+    expect(team.data.length).toBeGreaterThanOrEqual(mine.data.length);
+    expect(operationsOf('/v1/field').filter((o) => !/diagnostic|dispatch/.test(o) && !seen.has(o))).toEqual([]);
   });
 });

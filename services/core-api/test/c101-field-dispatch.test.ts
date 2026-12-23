@@ -2,8 +2,10 @@
 // the delegation in force: these installations, these activities, now. All people, organisations and equipment are synthetic.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness, U } from './helpers';
+import { describedAnswers, operationsOf } from './openapi';
 
 let h: Awaited<ReturnType<typeof harness>>;
+let seen: Set<string>; // every answer of this area is held against docs/api/openapi.yaml (C.10.6)
 const sys = (text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows);
 const at = (days: number) => new Date(h.deps.now().getTime() + days * 86_400_000).toISOString();
 const req = (method: string, path: string, as: string | undefined, body?: unknown) => h.req(method, path, { as, body });
@@ -15,7 +17,7 @@ const jobs = async (as: string) => { const r = await req('GET', '/v1/field/dispa
 const c101 = (js: Job[]) => js.filter((j) => j.workOrderId.startsWith('wo_c101_'));
 
 beforeAll(async () => {
-  h = await harness();
+  h = await harness(); seen = describedAnswers(h, '/v1/field');
   for (const [id, email, name, tenant, role] of [
     ['usr_c101_svc', SVC, 'SYNTHETIC Service Manager', 'ten_reap', 'service_manager'], ['usr_c101_disp', DISP, 'SYNTHETIC Dispatcher', 'ten_reap', 'dispatcher'], ['usr_c101_sup', SUP, 'SYNTHETIC Supervisor', 'ten_reap', 'field_supervisor'],
     ['usr_c101_t1', T1, 'SYNTHETIC Technician', 'ten_reap', 'field_technician'], ['usr_c101_gone', GONE, 'SYNTHETIC Former Technician', 'ten_reap', 'field_technician'], ['usr_c101_other', GDISP, 'SYNTHETIC Other Dispatcher', 'ten_green', 'dispatcher'],
@@ -113,5 +115,9 @@ describe('names', () => {
     expect((await req('POST', `/v1/service-delegations/${delegation}/revoke`, U.harbour, { reason: 'C.10.1 test revocation' })).status).toBe(200);
     expect(c101(await jobs(DISP))).toEqual([]);
     expect((await req('GET', '/v1/field/dispatch/people?workOrderId=wo_c101_prev&providerTenantId=ten_reap', DISP)).status).toBe(404);
+  });
+
+  it('both dispatch lists answered in this file, as the API document describes it', () => {
+    expect(operationsOf('/v1/field').filter((o) => /dispatch/.test(o) && !seen.has(o))).toEqual([]);
   });
 });

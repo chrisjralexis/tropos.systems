@@ -5,9 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import { canonicalRequest, keyFingerprint, SIGNATURE_HEADERS as H } from '@tropos/edge-protocol';
 import { approveReport, harness, U } from './helpers';
+import { describedAnswers, operationsOf } from './openapi';
 import { createApp } from '../src/http/app';
 
 let h: Awaited<ReturnType<typeof harness>>;
+let seen: Set<string>; // every answer of this area is held against docs/api/openapi.yaml (C.10.6)
 let app: ReturnType<typeof createApp>;
 const sys = (text: string, params: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(text, params)).then((r) => r.rows);
 const MIN = 60_000, DAY = 86_400_000;
@@ -72,7 +74,7 @@ async function delegate(provider: string, by: string, activities: string[]) {
 }
 
 beforeAll(async () => {
-  h = await harness(); app = createApp(h.deps, h.svc);
+  h = await harness(); seen = describedAnswers(h, '/v1/field'); app = createApp(h.deps, h.svc);
   for (const [id, email, tenant, role] of [
     ['usr_c9ef_svc', SVC, 'ten_reap', 'service_manager'], ['usr_c9ef_sup', SUP, 'ten_reap', 'field_supervisor'],
     ['usr_c9ef_t1', T1, 'ten_reap', 'field_technician'], ['usr_c9ef_t2', T2, 'ten_reap', 'field_technician'],
@@ -236,5 +238,9 @@ describe('boundaries', () => {
       VALUES ('eds_c9efdirect3', $1, 'ten_harbour', 'esite_harbour_cold', $2, ARRAY['edev_harbour_inv1'], 'ten_reap', 'usr_c9ef_t1', $3)`, [v, G.id, h.deps.now()]);
     const ver = (await sys('SELECT version FROM service_visits WHERE id=$1', [v]))[0].version;
     await expect(sys(`UPDATE service_visits SET state='submitted', version=version+1 WHERE id=$1 AND version=$2`, [v, ver])).rejects.toThrow(/end the diagnostic session/);
+  });
+
+  it('every diagnostic operation answered in this file, as the API document describes it', () => {
+    expect(operationsOf('/v1/field').filter((o) => /diagnostic/.test(o) && !seen.has(o))).toEqual([]);
   });
 });
