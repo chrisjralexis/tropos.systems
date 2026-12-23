@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { formatMoney, money, type CurrencyCode } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { audit, body, iso, newId, num, requireAuth, wellFormed } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { redact } from '../obs/log';
@@ -30,7 +30,7 @@ export async function notify(deps: Pick<Deps, 'jobs' | 'now' | 'db' | 'errors'> 
       if (w && n.email && deps.cfg) {
         const u = (await q.query<Row>(`SELECT u.email, coalesce(pp.notify_email, false) AS email_on FROM users u LEFT JOIN privacy_preferences pp ON pp.user_id=u.id WHERE u.id=$1 AND u.disabled_at IS NULL`, [n.userId])).rows[0];
         if (u?.email_on === true && u.email) await queueMessage(q, deps.cfg, deps.now(), { template: 'notification.operational', to: String(u.email), idempotencyKey: `notification:${w.id}`, tenantId: n.tenantId ?? null,
-          subjectType: 'notification', subjectId: w.id, params: { title: n.title.slice(0, 120), body: n.body.slice(0, 500), product: n.email.product } });
+          subjectType: 'notification', subjectId: w.id, params: { title: wellFormed(n.title.slice(0, 120)), body: wellFormed(n.body.slice(0, 500)), product: n.email.product } });
       }
       return w;
     });

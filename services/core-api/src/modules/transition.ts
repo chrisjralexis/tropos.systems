@@ -729,12 +729,11 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       : /unknown electricity system/.test(m) ? `Use one of: ${r.systems.join(', ')}.` : null;
     const issues = v.issues.slice(0, 500).map((i) => ({ ...i, guidance: guidance(i.message) }));
     const coverage = v.ok && v.parsed?.kind === 'observations' ? computeIndicators(v.parsed.rows, r.systems, { allSystems: r.systems }).map((i) => ({ indicator: i.indicator, status: i.status, coverage: i.coverage.level, reason: i.reason })) : [];
-    const blankStatus = (req.csv.split('\n').slice(1).filter((l) => l.trim() && l.split(',')[5]?.trim() === '').length);
     return c.json({
       ok: v.ok && r.demo === req.synthetic, rows: v.rowCount, issues,
       provenance: r.demo === req.synthetic ? null : (r.demo ? 'This is a demonstration jurisdiction: the submission must be marked synthetic.' : 'Synthetic data cannot be submitted to a real jurisdiction.'),
       wouldCreate: { version: num(r.prev?.v) + 1, supersedesOnPublication: r.publishedPrev ? { id: r.publishedPrev.id, version: num(r.publishedPrev.version) } : null },
-      blankRows: blankStatus, indicatorPreview: coverage,
+      blankRows: v.blankStatus, indicatorPreview: coverage,
       note: 'Nothing was stored. The preview shows this file alone; on the dashboard it is combined with the other published datasets for the period.',
     });
   });

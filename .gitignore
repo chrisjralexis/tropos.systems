@@ -44,6 +44,14 @@ yarn-error.*
 .env
 .env.*
 !.env.example
+# The settings of a server (docs/110 writes staging.env: every secret is in it) and what the checks of a deployment leave behind
+*.env
+!deploy/smoke.env
+resolved.json
+inside.json
+manual.json
+evidence/
+!docs/evidence/
 coverage/
 test-results/
 playwright-report/

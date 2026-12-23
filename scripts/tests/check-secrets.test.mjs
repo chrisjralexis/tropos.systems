@@ -88,3 +88,9 @@ test('allowlist entries that are too broad or match no tracked file fail the sca
   assert.equal(r2.status, 1);
   assert.match(r2.stderr, /allowlist entry "gone\.ts" matches no tracked file/);
 });
+
+test('C.10.8A: the settings of a server, and what the checks of a deployment leave behind, cannot be added by accident', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url)), ignored = (f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: root }).status === 0;
+  for (const f of ['staging.env', 'deploy/staging.env', 'production.env', '.env', 'resolved.json', 'inside.json', 'manual.json', 'evidence/S1.json', 'backups/x.dump']) assert.ok(ignored(f), `${f} holds secrets or belongs to one deployment`);
+  for (const f of ['deploy/staging.env.example', 'deploy/smoke.env', 'docs/evidence/phase3/x.md']) assert.ok(!ignored(f), f);
+});

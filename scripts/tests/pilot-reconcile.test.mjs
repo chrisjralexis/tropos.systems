@@ -36,7 +36,7 @@ test('days have 92 or 100 intervals when the clocks change', () => {
   const z = 'America/New_York', r = reconcile({ tropos: [], reference: [], zone: z, from: '2026-10-31', days: 3 }); assert.deepEqual(r.rows.map((x) => x.expected), [96, 100, 96]);
   assert.deepEqual(reconcile({ tropos: [], reference: [], zone: z, from: '2026-03-07', days: 3 }).rows.map((x) => x.expected), [96, 92, 96]);
 });
-test('the same interval twice is counted once and said', () => { const t = tropos(); const r = go({ tropos: [...t, t[5]] }); assert.equal(r.rows[0].twice, 1); assert.equal(Math.round(r.rows[0].own), 100); });
+test('the same interval twice is counted once and said', () => { const t = tropos(); const r = go({ tropos: [...t, t[5]] }); assert.equal(r.rows[0].twice, 1); assert.equal(Math.round(r.rows[0].own), 100); assert.equal(r.met, false); assert.match(sentence(r), /duplicate intervals present/); });
 test('files that cannot be compared are refused', () => {
   assert.throws(() => go({ reference: reference(() => '1,5') }), /with a point for decimals/); assert.throws(() => go({ reference: [...reference(), { local_date: day(0), kwh: '1' }] }), /twice/);
   assert.throws(() => go({ reference: [{ when: 'x' }] }), /local_date and kwh/); assert.throws(() => go({ tropos: [{ interval_start_utc: 'x' }] }), /is it the export/);
@@ -45,4 +45,33 @@ test('the record has the columns of the template, says when it is synthetic, and
   const template = readFileSync('docs/pilot/fourteen-day-reconciliation-template.csv', 'utf8').trim().split('\n').at(-1); assert.equal(COLUMNS.join(','), template);
   const text = record(go({ tropos: tropos((x) => ({ ...x, quality: 'simulated' })), explanations: [{ local_date: day(0), explanation: '=HYPERLINK("http://x")', reviewer: 'engineer' }] }), { site: 'esite_x', name: 'Roof, "north"', source: 'portal', zone });
   assert.match(text, /^# .*criterion is met/); assert.match(text, /# SYNTHETIC: .*validates no real installation/); assert.match(text, /"'=HYPERLINK\(""http:\/\/x""\)"/); assert.equal(parseCsv(text).length, 14); assert.equal(parseCsv(text)[0].site_name, 'Roof, "north"');
+});
+
+test('invalid evidence and nonsensical comparison settings cannot produce a pass', () => {
+  for (const days of [0, -1, 0.5, NaN, Infinity, 367]) assert.throws(() => go({ days }), /days must/);
+  for (const tolerance of [-1, NaN, Infinity]) assert.throws(() => go({ tolerance }), /tolerance must/);
+  for (const generation_kwh of ['0x64', 'NaN', 'Infinity', '-1', '1,5', undefined, '9'.repeat(400)]) assert.throws(() => go({ tropos: [{ ...tropos()[0], generation_kwh }] }), /finite number/);
+  assert.throws(() => go({ tropos: [{ ...tropos()[0], quality: 'unknown' }] }), /unknown quality/);
+  assert.throws(() => go({ tropos: [{ ...tropos()[0], interval_start_utc: '2026-11-02T04:00:00.0001Z' }] }), /unreadable interval/);
+  assert.throws(() => go({ tropos: [{ ...tropos()[0], interval_start_utc: '2026-11-31T04:00:00Z' }] }), /unreadable interval/);
+  assert.throws(() => go({ reference: reference(() => '9'.repeat(400)) }), /finite number/);
+  assert.match(sentence(go({ days: 1 })), /EXPLORATORY.*not the agreed fourteen-day pilot criterion/);
+  assert.match(sentence(go({ tolerance: 50 })), /EXPLORATORY/);
+  assert.equal(go({ reference: reference((i) => i === 0 ? '80' : '100'), explanations: [{ local_date: day(0), explanation: ' ', reviewer: ' ' }] }).met, false);
+});
+test('malformed CSV does not silently change a reference number', () => {
+  for (const row of ['2026-11-02,1,5', '2026-11-02,1"2"', '2026-11-02,"1', '2026-11-02']) assert.throws(() => parseCsv('local_date,kwh\n' + row), /CSV/);
+  assert.throws(() => parseCsv('local_date,kwh,kwh\n2026-11-02,1,2'), /duplicate CSV header/);
+  assert.deepEqual(parseCsv('# note with "quotes"\r\nlocal_date,kwh,notes\r\n2026-11-02,1.5,"a, ""b""\r\nc"\r\n'), [{ local_date: '2026-11-02', kwh: '1.5', notes: 'a, "b"\r\nc' }]);
+});
+test('C.10.8A: a record that a spreadsheet has saved again is still read; an explanation is never lost without a word', () => {
+  const signed = (r) => ({ explanation: 'SYNTHETIC portal was away', reviewer: 'engineer', ...r }), ref = reference((i) => (i === 3 ? '80' : '100'));
+  assert.deepEqual(parseCsv('"# Tropos Energy: a comparison, with a comma",,\r\n# SYNTHETIC,,\r\nlocal_date,explanation,reviewer\r\n2026-11-02,late\r\n'), [{ local_date: '2026-11-02', explanation: 'late', reviewer: '' }]);
+  assert.throws(() => go({ reference: ref, explanations: [signed({ local_date: '11/5/2026' })] }), /explanations: "11\/5\/2026" is not a date \(YYYY-MM-DD\)/);
+  assert.throws(() => go({ reference: ref, explanations: [signed({ local_date: day(3) }), signed({ local_date: day(3), reviewer: 'someone else' })] }), /explanations: 2026-11-05 twice/);
+  assert.throws(() => go({ reference: ref, explanations: [{ date: day(3), explanation: 'x' }] }), /need the columns local_date, explanation and reviewer/);
+});
+test('C.10.8A: the generation keeps its own quality where it differs from that of the row', () => {
+  const own = (q) => go({ tropos: tropos((r) => ({ ...r, quality: 'good', channel_provenance: `consumption=reported/good/csv_import generation=reported/${q}/vendor` })) });
+  assert.equal(own('good').met, true); assert.equal(own('suspect').met, false); assert.equal(own('suspect').rows[0].received, 0); assert.ok(own('simulated').simulated > 0);
 });

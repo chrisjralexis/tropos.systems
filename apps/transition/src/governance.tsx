@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { TroposApiError } from '@tropos/api-client';
 import { endOfList, technologyLabel, todayHere } from '@tropos/shared';
-import { useAsk } from '@tropos/ui-web';
+import { chooseAgain, fileText, useAsk } from '@tropos/ui-web';
 import { PERIOD_RE } from './state';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
 
@@ -223,7 +223,7 @@ export function Submissions({ client, j, canSubmit, notify }: { client: Client; 
       if (!f.csv) change({ csv: String(text) });
     } catch (e) { notify(errText(e), 'warn'); }
   };
-  const upload = async (file: File | undefined) => { if (file) change({ csv: await file.text() }); };
+  const upload = async (file: File | undefined) => { if (file) change({ csv: await fileText(file) }); };
   const check = async () => {
     setBusy(true);
     try { const r: any = await client.request('POST', '/v1/transition/submissions/preview', { jurisdiction: j.code, kind, period: f.period, csv: f.csv, synthetic: f.synthetic }); setPreview(r); setIssues(r.issues.length ? r.issues : null); }
@@ -250,7 +250,7 @@ export function Submissions({ client, j, canSubmit, notify }: { client: Client; 
           {step(2, 'Get the template for this country\'s electricity systems')}
           <button onClick={template} disabled={!PERIOD_RE.test(f.period)}>Download template</button> <span className="sub">Lists every system and technology; values and statuses are blank for you to complete.</span>
           {step(3, 'Fill it in and paste or upload it')}
-          <label>Upload a file<input type="file" accept=".csv,text/csv" onChange={(e) => upload(e.target.files?.[0])} /></label>
+          <label>Upload a file<input type="file" {...chooseAgain} accept=".csv,text/csv" onChange={(e) => upload(e.target.files?.[0])} /></label>
           <label style={{ marginTop: 8 }}>CSV<textarea className="mono" rows={8} value={f.csv} onChange={(e) => change({ csv: e.target.value })} /></label>
           {step(4, 'Check the file (nothing is stored)')}
           <button onClick={check} disabled={busy || f.csv.length < 10 || !PERIOD_RE.test(f.period)}>Check file</button>

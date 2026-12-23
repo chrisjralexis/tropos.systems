@@ -298,3 +298,20 @@ describe('twelveMonthCoverage', () => {
     expect(twelveMonthCoverage(gap, '2025', ['A']).reasons).toEqual(['2025-03 A: wind (not declared)']);
   });
 });
+
+describe('C.10.8A: a national submission loses no row and no digit', () => {
+  const read = (...rows: string[]) => validateSubmission('generation', ['system_id,period,metric,technology,value,data_status,note', ...rows].join('\n'), { systems: ['GD-MAIN'], period: '2025', synthetic: true });
+  const row = (technology: string, value: string, note = '') => `GD-MAIN,2025,generation_mwh,${technology},${value},simulated,${note}`;
+  it('REPRODUCED: a quote in a note that nobody closed swallowed every row after it, and the check said "ok"', () => {
+    const r = read(row('solar_distributed', '100', '"meter read late'), row('diesel', '900'), row('wind', '5'));
+    expect(r).toMatchObject({ ok: false, parsed: null, issues: [{ line: 2, message: expect.stringMatching(/^unclosed CSV quote/) }] });
+  });
+  it('a number is what the file says or it is refused', () => {
+    for (const value of ['1"2"', '0x10', '"1"2', '1,5']) expect(read(row('diesel', value)), value).toMatchObject({ ok: false, parsed: null, issues: [{ line: 2 }] });
+    expect(read(row('diesel', '"900.5"', '"reported, ""late"""')).parsed).toMatchObject({ rows: [{ value: 900.5 }] });
+  });
+  it('names the line that an editor shows, and counts the rows that say nothing about their status', () => {
+    expect(read('', row('sun', '1')).issues).toEqual([{ line: 3, message: 'unknown technology sun' }]);
+    expect(read(row('diesel', '1'), 'GD-MAIN,2025,generation_mwh,wind,"","",')).toMatchObject({ rowCount: 2, blankStatus: 1 });
+  });
+});

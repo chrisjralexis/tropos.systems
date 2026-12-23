@@ -2,7 +2,7 @@ import { loadConfig } from '../config';
 import { openDb } from './db';
 import { migrate } from './migrate';
 import { seed } from './seed';
-import { bootstrapAdmin, lockSyntheticAccounts } from './bootstrap';
+import { bootstrapAdmin, bootstrapMessage, lockSyntheticAccounts } from './bootstrap';
 import { profileOf } from '../config';
 
 const cmd = process.argv[2];
@@ -73,7 +73,6 @@ if (cmd === 'bootstrap-admin') {
   const email = process.argv[3];
   if (!email) throw new Error('usage: npm run db:bootstrap-admin -w @tropos/core-api -- <email>');
   const r = await bootstrapAdmin(db, email);
-  console.log(`Platform-admin invitation ${r.invitationId} for ${email} (expires ${r.expiresAt}).`);
-  console.log(`Single-use token (share securely, never by email in plain text): ${r.token}`);
+  console.log(bootstrapMessage(r, email, cfg.WEB_URL_OPERATIONS));
 }
 await db.close();

@@ -92,6 +92,24 @@ describe('C.2.2D C2-WF-01: customer fleet onboarding', () => {
     expect((await h.req('POST', '/v1/platform/subscriptions', { as: U.admin, body: { tenantId: FLEET, planId: 'fleet_per_vehicle', bundle: [], billingPeriod: 'annual', limits: { vehicle: 25, user: 10, site: 2 }, reason: 'SYNTHETIC C.2.2 plan change' } })).status).toBe(201);
   });
 
+  it('refuses malformed CSV before creating vehicles', async () => {
+    const header = 'plate,make,model,battery_kwh,inlet\n';
+    for (const row of ['GD 9901,Synthetic,Van,60,CCS2,extra', 'GD 9901,Synthetic,Van,6"0",CCS2', 'GD 9901,Synthetic,Van,0x40,CCS2', 'GD 9901,Synthetic,Van,60,"CCS2']) {
+      const r = await h.req('POST', '/v1/fleet/vehicles/import', { as: MANAGER, body: { tenantId: FLEET, csv: header + row, dryRun: false } });
+      expect(r.status, row).toBe(422); expect(r.json.error.details.created).toBe(0); expect(r.json.error.details.errors[0].line).toBe(2);
+    }
+  });
+  it('C.10.8A: says what to write instead of a number it cannot read, and takes a file as a spreadsheet saves it', async () => {
+    const post = (csv: string) => h.req('POST', '/v1/fleet/vehicles/import', { as: MANAGER, body: { tenantId: FLEET, csv, dryRun: true } });
+    const bad = await post('plate,make,model,battery_kwh,inlet,km_per_kwh\nGD 9902,Synthetic,Van,"60,5",CCS2,5.5\nGD 9903,Synthetic,Van,60 kWh,CCS2,\n\nGD 9904,Synthetic,Van,60,5,CCS2,5.5\n');
+    const errors = (bad.json.errors ?? bad.json.error.details.errors) as { line: number; message: string }[];
+    expect(errors.map((e) => e.line)).toEqual([2, 3, 5]);
+    expect(errors[0]!.message).toBe('battery_kwh: "60,5" is not a number; write it with a point for decimals and without a unit');
+    expect(errors[2]!.message).toMatch(/expected 6 CSV columns, found 7: is there a comma inside a number/);
+    const good = await post('plate,make,model,battery_kwh,inlet,km_per_kwh,vin,department,depot\r\nGD 9902,Synthetic,Van,60.5,CCS2\r\nGD 9903,Synthetic,Van,60,CCS2,5.5\r\n');
+    expect(good.status).toBe(200); expect(good.json).toMatchObject({ rows: 2, valid: 2, created: 0, errors: [] });
+    expect((await post('plate,make,plate,model,battery_kwh,inlet\nGD 9902,Synthetic,GD 9903,Van,60,CCS2\n')).json.error.details).toMatchObject({ errors: [{ line: 1, message: 'two columns "plate"; keep one' }] });
+  });
   it('CSV import: dry run reports every problem by line; a valid file imports all rows or none', async () => {
     const bad = 'plate,make,model,battery_kwh,inlet,vin,department\nGD 2001,Synthetic,Van,60,CCS2,,Public Works\nGD 2001,Synthetic,Van,60,CCS2,,\nGD 2003,Synthetic,Van,900,CCS2,,\nGD 2004,Synthetic,Van,60,CCS2,,Nowhere\nGD 1001,Synthetic,Van,60,CCS2,,\n';
     const r = await h.req('POST', '/v1/fleet/vehicles/import', { as: MANAGER, body: { tenantId: FLEET, csv: bad, dryRun: false } });

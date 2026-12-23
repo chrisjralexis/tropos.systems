@@ -1,6 +1,8 @@
 # Staging setup guide for REAP (Phase C.7.6)
 
-This guide takes REAP from no infrastructure to a running, owner-controlled **staging** environment for all five products. It is a practical companion to `67-deployment-runbook.md` (provider choice, required services, release and rollback), `42-deployment.md` and `20-environments.md`.
+**For a developer who does not know Tropos: [110](110-private-staging-one-page.md), the whole way on one page with the commands.** This guide explains the choices behind it.
+
+This guide takes REAP from no infrastructure to a running, owner-controlled **staging** environment for its products. It is a practical companion to `67-deployment-runbook.md` (provider choice, required services, release and rollback), `42-deployment.md` and `20-environments.md`.
 
 **Nothing here has been provisioned.** No account, domain, certificate or paid service exists. Every step marked **REAP** needs an account in REAP's name and REAP's approval. Engineering must not create or pay for anything without written approval.
 
@@ -24,7 +26,7 @@ This guide takes REAP from no infrastructure to a running, owner-controlled **st
 | Item | Minimum for staging | Notes |
 |---|---|---|
 | Container host | 1 VM, 4 vCPU, 8 GB RAM, 80 GB SSD (Ubuntu 24.04 LTS), or a managed container platform | ClamAV needs about 1.5 GB RAM, and staging refuses to run without it |
-| PostgreSQL 16 | Managed, with point-in-time recovery and TLS; 1 vCPU, 2 GB | A **non-superuser** owner role so row-level security applies (`deploy/db-init.sh`) |
+| PostgreSQL 16 | Managed, with point-in-time recovery and TLS; 1 vCPU, 2 GB | Two logins, neither a superuser, so row-level security applies (`deploy/managed-db-setup.sql`) |
 | Object storage | S3-compatible private bucket, encryption at rest, versioning | For uploaded documents and reports. Tropos asks for encryption with every file, and **not every provider accepts that request**: Cloudflare R2 marks the header as [unsupported](https://developers.cloudflare.com/r2/api/s3/api/). See below |
 | Identity provider | OIDC with MFA, authorization code + PKCE | See §5 |
 | DNS | A domain REAP controls | See §7 |
@@ -87,7 +89,7 @@ REAP chooses the provider (DEC-C4-01). Any OIDC provider with MFA and PKCE works
 | Setting | Value |
 |---|---|
 | Application type | Web application, **authorization code with PKCE** |
-| Redirect URIs (exact) | `https://<operations host>/auth/callback`, `https://<energy host>/`, `https://<transition host>/` |
+| Redirect URIs (exact) | `https://<operations host>/auth/callback`, `https://<energy host>/`, `https://<transition host>/`, `https://<field host>/` |
 | Scopes | `openid profile email` |
 | Claims | `sub`, `email`, `email_verified` (true only for verified addresses), and `amr` including an MFA method for multi-factor sign-ins |
 | Token audience | An API audience, set as `OIDC_AUDIENCE` (the web servers then send the access token); or none (the ID token is sent, audience = client id) |
@@ -112,7 +114,8 @@ E-mail stays off until a provider is chosen. The steps, DNS records (SPF, DKIM, 
 | A / AAAA | `operations.staging.<domain>` | Staging host or load balancer |
 | A / AAAA | `energy.staging.<domain>` | Same |
 | A / AAAA | `transition.staging.<domain>` | Same (only when Transition is enabled) |
-| A / AAAA | `api.staging.<domain>` | Same; needed by the Driver mobile app and CSMS webhooks only |
+| A / AAAA | `field.staging.<domain>`, `edge.staging.<domain>` | Same (only when Field or gateways are chosen, [103](103-field-edge-staging-package.md)) |
+| — | `api.staging.<domain>` | **Not in this phase:** the API has no public address ([80 §1](80-dokploy-staging-package.md#1-topology)) |
 | CAA (optional) | `<domain>` | `0 issue "letsencrypt.org"` (or the certificate authority used) |
 | SPF, DKIM, DMARC | `<sending domain>` | When e-mail is activated (doc 77) |
 
@@ -128,7 +131,7 @@ E-mail stays off until a provider is chosen. The steps, DNS records (SPF, DKIM, 
 - Migrations are additive and checksummed. Startup refuses an edited applied migration.
 - Before each release: `npm run db:preflight -- <DATABASE_URL>` (read-only checks; exit 1 = stop).
 - Then run the one-shot `migrate` service (`node services/core-api/dist/cli.mjs migrate`) **before** starting the new API.
-- This release adds migrations **0049** (invitation renewal) and **0050** (message outbox). Both are additive; the previous image runs on the new schema.
+- Whether the image before still runs on the new schema is recorded for each migration, and its own `/readyz` says it ([42](42-deployment.md#versions-and-rollback)).
 
 ## 10. Deployment order
 

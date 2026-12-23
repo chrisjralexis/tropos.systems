@@ -29,6 +29,7 @@ directly in the hosting provider's secret store (Dokploy environment secrets or 
    * `https://<operations host>/auth/callback`
    * `https://<energy host>/`
    * `https://<transition host>/`
+   * `https://<field host>/`, if Field is chosen
 
    Store the client secret only as `OIDC_CLIENT_SECRET` on the **web servers**. The API never receives it.
 3. Create the **Driver** client, public, with PKCE and the app's redirect scheme. Prefer verified app links or universal links over a custom scheme before a public release (C.9.0 finding).

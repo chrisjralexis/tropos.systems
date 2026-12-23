@@ -42,7 +42,9 @@ describe('C.9.0 edge cases', () => {
     expect(k.generation!.value).toBe(38);
     expect(k.generation!.note).toMatch(/missing intervals are not counted as zero/);
     expect(k.plant_availability!.value).toBeNull();
-    expect(k.expected_generation!.value).toBeCloseTo(10 * 4 * (86 / 96), 1); // expectation only over covered time
+    // Expectation only over covered time, counted in daylight since C.10.8A: 38 of 48 intervals. Counted over 24 hours (86 of 96) the same plant
+    // fell from +20 % to +6 %, only because ten readings were missing.
+    expect(k.expected_generation!.value).toBeCloseTo(10 * 4 * (38 / 48), 1); expect(k.performance_deviation!.value).toBeCloseTo(20, 5);
   });
   it('an interval flagged missing (gap or suspect) is excluded from every channel', () => {
     const k = kpis(day((x, i) => (i === 50 ? { ...x, missing: true } : x)));
@@ -65,6 +67,14 @@ describe('C.9.0 edge cases', () => {
     expect(k.generation!.value).toBe(24);
     expect(k.expected_generation!.value).toBe(20);
     expect(k.performance_deviation!.value).toBe(20);
+  });
+  it('C.10.8A: a portal that writes no rows at night does not halve the expectation; readings only at night give none', () => {
+    const night = (i: number) => i < 24 || i >= 72, poor = (x: Iv) => ({ ...x, gen: (x.gen ?? 0) * 0.5 }); // half of the reference plant: 24 kWh of 40
+    const whole = kpis(day(poor)), blank = kpis(day((x, i) => (night(i) ? { ...x, gen: null } : poor(x)))), absent = kpis({ ...day(poor), intervals: day(poor).intervals.filter((_, i) => !night(i)) });
+    for (const k of [whole, blank, absent]) expect([k.expected_generation!.value, k.performance_deviation!.value, k.generation_losses!.value]).toEqual([40, -40, 16]);
+    expect(absent.data_completeness!.value).toBe(50); // what is not there is still said
+    const dark = kpis(day((x, i) => (night(i) ? x : { ...x, gen: null })));
+    expect(dark.expected_generation!.value).toBeNull(); expect(dark.expected_generation!.note).toBe('no generation data in daylight hours'); expect(dark.performance_deviation!.value).toBeNull();
   });
   it('KPI-01: results derived from simulated inputs are simulated, including models and ratios', () => {
     const k = kpis(day(undefined, 'simulated'));

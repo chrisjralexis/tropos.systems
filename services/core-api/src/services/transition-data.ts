@@ -20,10 +20,10 @@ export async function observations(q: Queryable, ids: string[]): Promise<Observa
 
 /** Insert one validated observation (API and seed share this). */
 export async function insertObservation(q: Queryable, datasetId: string, jurisdiction: string, o: Observation) {
-  await q.query(`INSERT INTO transition_observations (dataset_id,jurisdiction,system_id,period_label,metric,technology,value,data_status,coverage,lower_bound,upper_bound,uncertainty_pct,confidence,estimation_method,source_reliability,verification,missing_reason,coverage_pct)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+  await q.query(`INSERT INTO transition_observations (dataset_id,jurisdiction,system_id,period_label,metric,technology,value,data_status,coverage,lower_bound,upper_bound,uncertainty_pct,confidence,estimation_method,source_reliability,verification,missing_reason,coverage_pct,note)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
     [datasetId, jurisdiction, o.systemId, o.period, o.metric, o.technology, o.value, o.dataStatus, o.coverage ?? 'complete', o.lower ?? null, o.upper ?? null, o.uncertaintyPct ?? null,
-      o.confidence ?? null, o.estimationMethod ?? null, o.sourceReliability ?? null, o.verification ?? null, o.missingReason ?? null, o.coveragePct ?? null]);
+      o.confidence ?? null, o.estimationMethod ?? null, o.sourceReliability ?? null, o.verification ?? null, o.missingReason ?? null, o.coveragePct ?? null, o.note ?? null]);
 }
 
 /**

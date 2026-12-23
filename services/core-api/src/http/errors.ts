@@ -21,6 +21,17 @@ export class PartAway extends Error {
   }
 }
 
+/**
+ * C.10.8A: a value that passed the checks of an endpoint and that the database cannot take: the year 0, a capacity that rounds to zero, equipment
+ * that does not exist (or an empty choice from a form). Nothing was stored, and the person can correct it, so it is not "internal error". The error
+ * is reported all the same: it shows which endpoint should have said it better.
+ */
+export function refusedByDatabase(code: string | undefined): string | null {
+  if (code === '23503') return 'the request refers to something that does not exist, or no longer: choose the equipment, person or record again. Nothing was stored';
+  if (['22003', '22007', '22008', '22009', '22P02', '23514'].includes(code ?? '')) return 'a date or a number in the request is outside what can be stored. Nothing was stored';
+  return null;
+}
+
 export const notFound = (what = 'resource') => new ApiError('not_found', `${what} not found`);
 // Deliberately identical to not_found for cross-tenant ids, so existence is not disclosed.
 export const forbidden = (msg = 'not permitted') => new ApiError('forbidden', msg);

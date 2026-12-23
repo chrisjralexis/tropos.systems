@@ -232,6 +232,15 @@ export function Field({ label, hint, error, children, required }: { label: strin
     </div>
   );
 }
+/**
+ * For every `<input type="file">`: `<input type="file" {...chooseAgain} …>`. A browser says nothing when the file that is already chosen is chosen
+ * again, also when it was corrected in the meantime: "fix the file and check it again" led nowhere but to a reload of the page (C.10.8A).
+ */
+export const chooseAgain = { onClick: (e: { currentTarget: HTMLInputElement }) => { e.currentTarget.value = ''; } };
+/** The text of a chosen file. A browser refuses to read a file that was changed after it was chosen; its own message speaks of permissions. */
+export async function fileText(file: File): Promise<string> {
+  try { return await file.text(); } catch { throw new Error(`“${file.name}” was changed or moved after you chose it. Choose it again.`); }
+}
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx('tp-input', p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx('tp-input', p.className)} />;
 export const TextArea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx('tp-input', p.className)} />;
