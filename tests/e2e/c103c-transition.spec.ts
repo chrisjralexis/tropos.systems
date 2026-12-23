@@ -79,6 +79,22 @@ test('choosing: two to four countries, another reference and period, all indicat
   await expect(page.getByLabel('Show differences from')).toHaveValue('JM');
 });
 
+test('every choice of two, three and four countries: exactly those countries, in every indicator and in the heading (C.10.6)', async ({ page }) => {
+  const names: Record<string, string> = { GD: 'Grenada', BB: 'Barbados', JM: 'Jamaica', LC: 'Saint Lucia' }, codes = Object.keys(names);
+  const choices = [...Array(16).keys()].map((n) => codes.filter((_, i) => n & (1 << i))).filter((c) => c.length >= 2);
+  expect(choices).toHaveLength(11);
+  await as(page, FOUR, '#/regional');
+  await expect(measure(page, 'Renewable share of generation')).toBeVisible({ timeout: 20_000 });
+  for (const c of choices) {
+    await page.evaluate((h) => { location.hash = h; }, `#/regional?c=${c.join(',')}&p=2025`);
+    const shown = countries(page).getByRole('button', { pressed: true });
+    await expect(shown).toHaveText(c.map((x) => new RegExp(names[x]!)));
+    for (const indicator of ['Renewable share of generation', 'Electric vehicles registered', 'CO₂ per unit of electricity'])
+      await expect(measure(page, indicator).getByRole('listitem'), `${indicator}: ${c}`).toHaveText(c.map((x) => new RegExp(`^${names[x]}`)));
+    await expect(page.getByRole('heading', { name: /^2025: / })).toHaveText(`2025: ${c.slice(0, -1).map((x) => names[x]).join(', ')} and ${names[c.at(-1)!]}`);
+  }
+});
+
 test('bars tell the truth: a share fills its part of 0 to 100 %, other scales are named, zero has no bar, "verified" is an example (C.10.5)', async ({ page }) => {
   await as(page, FOUR, '#/regional');
   await page.getByText(/^Indicators: /).click(); await page.getByRole('button', { name: 'Show all' }).click();
