@@ -107,7 +107,7 @@ New or reopened:
 |---|---|---|---|
 | B27 | Adopt Design System 2.0 components on the remaining Energy, Operations and Transition screens (the shell, tables, forms and charts still use inline styles that match the tokens) | Partial: commissioning, setup summary, fleet plan detail and the showcase use the components | 6–10, incremental |
 | B28 | Driver analytics reporting-period selector (home charging has one; the measured charging summary is fixed at 12 months) | Not built | 1–2 |
-| B29 | Scheduled orphan reconciliation (dry run nightly, alert on candidates) | Not built; the admin endpoint exists | 0.5 |
+| B29 | A daily look for files without a record, that only reports | **Done in C.10.6**, off by default (`STORAGE_RECONCILE_SCHEDULE`); switching it on is OA-C106-03 | — |
 | B30 | Energy reports: sample report gallery and report preview in the Reports tab | Not built | 1–2 |
 | A20 | Manual accessibility review with a screen-reader user and keyboard-only walk-through of the 11 journeys | Not done (automated axe sweep is clean on the changed screens) | 2–3 plus reviewer |
 | A21 | Physical-device testing of Driver (iOS and Android, large text, reduced motion, offline) | Not done; depends on OA-35 builds | 2–3 |
@@ -230,7 +230,7 @@ New:
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
 | B27 | Design System 2.0 on remaining screens | Partial. Priority screens 72 % (unchanged); every React file 25 % → 28 % | 15–25 |
-| B33 | Operations dashboards | Fleet overview rebuilt. The enterprise (portfolio) dashboard remains | 1–2 |
+| B33 | Operations dashboards | **Done:** fleet overview in C.10.1, the portfolio of an organisation in C.10.6 | — |
 | B46 | The design prototype's values in live Operations | **Closed** in C.10.3C ([report](phase-c10.3c-report.md)): live screens start without samples; a test renders every live screen | — |
 | B47 | Operations: load the whole period for charts and totals; only the latest 500 sessions were read | **Closed** after C.10.3C: `GET /v1/reports/sessions-daily` adds up every session of the period | — |
 | B48 | Site sections on a phone: **closed** in C.10.3B. The screenshot gallery no longer asks for three reports that do not exist: **closed** in C.10.3C | **Closed** | — |

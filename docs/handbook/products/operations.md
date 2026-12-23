@@ -76,10 +76,10 @@ The navigation per role is in `src/model/screens.ts` (`navFor`). The full file â
 | | Payment reconciliation | `PlatformConsole.tsx` (`PaymentReconciliation`, `ReconCases`) | `/v1/payments/reconciliation`, `/v1/payments/unconfirmed`, `/v1/payments/recon-cases/*` |
 | | Charger transactions | `PlatformConsole.tsx` | `/v1/csms/transactions`, `/resolve` |
 | Fleet manager | Overview, Vehicles, Vehicle readiness, Charging schedule, Roles & data access, Depot, Cost analytics | `views/FleetOverview.tsx`, `Vehicles.tsx`, `Readiness.tsx`, `Schedule.tsx`, `FleetAccess.tsx`, `Depot.tsx`, `Costs.tsx` | `/v1/vehicles`, `/v1/fleet/readiness`, `/v1/fleet/schedule`, `/accept`, `/v1/fleet/depots`, `/v1/fleet/drivers`, `/v1/fleet/assignments`, `/v1/fleet/costs` |
-| Organisation / government | Portfolio, Departments & budget, Users & access | `views/Portfolio.tsx`, `Departments.tsx`, `Access.tsx`; `AdminForms.tsx` | `/v1/sites`, `/v1/departments`, `/v1/users`, `/v1/invitations`, `/v1/access/matrix` |
+| Organisation / government | Portfolio, Departments & budget, Users & access | `views/Portfolio.tsx`, `model/portfolio.ts`, `Departments.tsx`, `Access.tsx`; `AdminForms.tsx` | `/v1/sites`, `/v1/departments`, `/v1/users`, `/v1/invitations`, `/v1/access/matrix` |
 | Ministry / national | National overview, Decarbonisation report, Grid impact | `views/National.tsx`, `Emissions.tsx`, `Grid.tsx` | `/v1/reports/national`, `/v1/reports/emissions`, `/v1/reports/grid` (aggregates with suppression; network data, not national statistics) |
 | Site owner | Site performance | `views/HostSite.tsx` | `/v1/reports/host-statement` |
-| Tropos admin | Organisations, Approvals & access, Incidents & security, Integrations & jobs, Subscriptions, Territories, Audit log, System health | `views/Admin.tsx`, `Audit.tsx`, `Health.tsx`; `PlatformConsole.tsx` | `/v1/tenants`, `/v1/platform/*`, `/v1/territories`, `/v1/audit-events`, `/v1/system/health`, `/v1/integrations/register` |
+| Tropos admin | Organisations, Approvals & access, Incidents & security, Integrations & jobs, Subscriptions, Territories, Audit log, System health | `views/Admin.tsx`, `AuditLog.tsx` (its own pages from Core), `Health.tsx`; `PlatformConsole.tsx` | `/v1/tenants`, `/v1/platform/*`, `/v1/territories`, `/v1/audit-events`, `/v1/system/health`, `/v1/integrations/register` |
 | Fleet driver | My vehicle, Privacy notice | `views/Driver.tsx`, `Notice.tsx` | `/v1/vehicles`, `/v1/me/privacy` |
 | Energy orchestration | Energy flow | `views/Energy.tsx` | `/v1/energy/sites/{id}`, `/recommendations` (design: FUTURE) |
 
@@ -110,12 +110,12 @@ Chargers, the charging back-end (CitrineOS) and payments are simulated ([08](../
 - Demo-mode samples are not reconciled between screens ([11-technical-debt.md](../11-technical-debt.md)).
 - Times are displayed, and reporting periods (today, month, quarter, year) are calculated, in Grenada's zone (P-2).
 - Energy orchestration is a design (FUTURE).
-- The organisation (portfolio) dashboard is not yet on the design system (B33); most views still have inline styles (B27).
+- Most views still have inline styles (B27).
 
 ## Tests
 
 - **Unit:** `apps/operations/tests/*.test.ts` and `*.test.mjs` (view models, finance, live state, BFF, server). `no-samples-live.test.ts` renders every live screen and looks for values of the design.
-- **Browser:** `tests/e2e/operations.spec.ts`, `operations-phase-c2.spec.ts`, `c6-operations.spec.ts`, `c101-live-figures.spec.ts`, `c103c-operations.spec.ts`, `failure-matrix.spec.ts`, `experience-centre.spec.ts`.
+- **Browser:** `tests/e2e/operations.spec.ts`, `operations-phase-c2.spec.ts`, `c6-operations.spec.ts`, `c101-live-figures.spec.ts`, `c103c-operations.spec.ts`, `c106-operations.spec.ts`, `c106-navigation.spec.ts`, `failure-matrix.spec.ts`, `experience-centre.spec.ts`.
 - **API:** `charging`, `payments`, `recon-cases`, `financial-integrity`, `accounting`, `csms*`, `c94-fleet-plans`, `c3-fleet-lifecycle`, `platform*`, `reports-privacy` in `services/core-api/test`.
 - **Accounts:** `operator@`, `finance.controller@`, `fleet.manager@`, `org.admin@`, `ministry@`, `host@`, `admin@`, `admin2@` (`example.invalid`).
 

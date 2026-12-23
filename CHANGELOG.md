@@ -36,6 +36,15 @@ One set of rules for every application, described in [the design language](docs/
 - **Fixed (Transition, integrity):** the decision history opened for one country stayed open under the next one.
 - **Fixed (Driver):** two pins on the map could cover each other. Pins that would are shown as one group.
 - **Fixed (Operations, Energy, Transition):** for people who asked for less motion, every element had a transition of a hundredth of a millisecond instead of none. For one frame a chart could have its new dates under its old bars.
+
+### Operations, Intelligence and the API document (C.10.6, B33, B29)
+
+- **Changed (Operations, B33):** the portfolio of an organisation begins with the sites that need a person, then the state of all sites, this month, and a table that can be sorted and exported. A site whose chargers have been silent is "no current data" and one not in service yet is "planned"; both used to be "online".
+- **Fixed (Operations):** the audit log filtered only the newest 200 entries, so a kind of entry could look empty. Tropos Core now filters and pages over all entries (`category`, `before`, `limit`; the answer has `nextBefore`). Export writes the entries on screen.
+- **Changed (Energy Copilot):** an answer stands under the question it answers and goes away when another is asked. Each statement shows the figures it rests on with their basis, possible causes are called unconfirmed, and what Tropos does not know is named. A failure can be asked again. No external provider is connected.
+- **Added (Core, B29):** `STORAGE_RECONCILE_SCHEDULE=dry-run` looks once a day for stored files without a record and alerts. It creates no review and cannot delete. It is off by default.
+- **Added (API document):** the answers of all 22 Tropos Field operations, of the life of a facility and of the audit log are described and checked against real ones; a field that is not described fails the tests. 57 of 368 operations are described now.
+
 ### Edge health alerting (C.10.6, B59)
 
 - **Added:** two signals of the Edge monitor. `health_refused`: Tropos Core refuses the signed health reports of a gateway. `health_missing`: the gateway is in contact, but no report arrives. Each alerts the operator once when it begins and once when it is over. A request without the gateway's signature opens and closes nothing.
