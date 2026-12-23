@@ -26,6 +26,7 @@ function offset(zone, t) {
 export function midnight(date, zone) { const n = Date.parse(`${date}T00:00:00Z`); if (Number.isNaN(n) || new Date(n).toISOString().slice(0, 10) !== date) throw new Error(`"${date}" is not a date (YYYY-MM-DD)`); let t = n - offset(zone, n) * 60_000; t = n - offset(zone, t) * 60_000; return t; }
 const next = (date, days = 1) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** The rules of packages/shared/src/csv.ts (readCsvTable), in a program that needs nothing but Node; scripts/tests reads the same files with both. */
 export function parseCsv(text) {
   const rows = []; let row = [], f = '', quoted = false, closed = false, line = 1, start = 1;
   const t = text.replace(/^\uFEFF/, '');
@@ -46,19 +47,23 @@ export function parseCsv(text) {
       line++; if (!quoted) start = line;
     } else if (quoted) f += c;
     else if (c === ',') push();
-    else if (closed) throw new Error(`line ${line}: unexpected character after closing CSV quote`);
+    else if (closed) { if (c !== ' ' && c !== '\t') throw new Error(`line ${line}: unexpected text after a closing CSV quote`); }
     else if (c === '"') {
-      if (f) throw new Error(`line ${line}: CSV quote must start a field`);
-      quoted = true;
+      if (f.trim()) throw new Error(`line ${line}: a CSV quote inside a cell`);
+      f = ''; quoted = true;
     } else f += c;
   }
   if (quoted) throw new Error(`line ${start}: unclosed CSV quote`);
   if (f || row.length || closed) finish();
-  const head = (rows.shift()?.cells ?? []).map((h) => h.trim().toLowerCase());
-  if (head.some((h, i) => !h || head.indexOf(h) !== i)) throw new Error('empty or duplicate CSV header');
-  return rows.map(({ cells, line }) => {
-    if (cells.length !== head.length) throw new Error(`line ${line}: expected ${head.length} CSV columns, found ${cells.length}`);
-    return Object.fromEntries(head.map((h, i) => [h, cells[i].trim()]));
+  while (rows[0]?.cells[0].startsWith('#')) rows.shift(); // the comment of a record that a spreadsheet has saved again: "# Tropos …",,,
+  const all = (rows.shift()?.cells ?? []).map((h) => h.trim().toLowerCase()), named = all.reduce((n, h, i) => (h ? i + 1 : n), 0), head = all.slice(0, named), ended = /[\r\n]\s*$/.test(text);
+  if (!named || head.some((h, i) => !h || head.indexOf(h) !== i)) throw new Error('empty or duplicate CSV header');
+  return rows.map(({ cells, line }, n) => {
+    const filled = cells.reduce((k, x, i) => (x.trim() ? i + 1 : k), 0);
+    if (cells.length > all.length || filled > named) throw new Error(`line ${line}: expected ${named} CSV columns, found ${Math.max(filled, cells.length)}: is there a comma inside a number or a text?`);
+    // Spreadsheets leave out empty cells at the end of a line. The last line without a line break is another matter: the file was cut off.
+    if (n === rows.length - 1 && !ended && cells.length < named) throw new Error(`line ${line}: expected ${named} CSV columns, found ${cells.length}, and the file ends here without a line break: was it cut off?`);
+    return Object.fromEntries(head.map((h, i) => [h, (cells[i] ?? '').trim()]));
   });
 }
 const amount = (v, what) => {
@@ -79,12 +84,19 @@ export function reconcile({ tropos, reference, explanations = [], zone, from, da
     if (typeof stamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.0+)?Z$/.test(stamp) || !Number.isFinite(t) || t % QUARTER || new Date(t).toISOString().slice(0, 19) !== stamp.slice(0, 19)) throw new Error(`the Tropos file has an unreadable interval "${stamp}": is it the export of the facility?`);
     const kwh = amount(r.generation_kwh, `Tropos interval ${stamp}`);
     if (!['good', 'missing', 'suspect', 'simulated'].includes(r.quality)) throw new Error(`Tropos interval ${stamp}: unknown quality "${r.quality}"`);
-    if (r.quality === 'simulated') simulated++;
+    // The generation may have come from somewhere else than the rest of the row (migration 0024): generation=reported/good/vendor.
+    const quality = /(?:^|\s)generation=[a-z]+\/([a-z]+)\//.exec(r.channel_provenance ?? '')?.[1] ?? r.quality;
+    if (quality === 'simulated' || r.quality === 'simulated') simulated++;
     if (seen.has(t)) { dup.set(t, (dup.get(t) ?? 0) + 1); continue; } seen.add(t);
-    if (kwh !== null && !['missing', 'suspect'].includes(r.quality)) values.set(t, kwh);
+    if (kwh !== null && !['missing', 'suspect'].includes(quality)) values.set(t, kwh);
   }
   const ref = new Map(); for (const r of reference) { const d = r.local_date ?? r.date ?? r.day, k = r.kwh ?? r.portal_kwh ?? r.generation_kwh ?? r.energy_kwh; if (!d || k === undefined) throw new Error('the reference needs the columns local_date and kwh'); midnight(d, zone); if (ref.has(d)) throw new Error(`the reference has ${d} twice`); ref.set(d, amount(k, `reference of ${d}`)); }
-  const said = new Map(explanations.map((r) => [r.local_date, r]));
+  // An explanation that belongs to no day must not disappear: a spreadsheet writes 2026-11-02 as 11/2/2026 when it saves the file again.
+  const said = new Map(); for (const r of explanations) {
+    if (r.local_date === undefined || r.explanation === undefined || r.reviewer === undefined) throw new Error('the explanations need the columns local_date, explanation and reviewer');
+    try { midnight(r.local_date, zone); } catch (e) { throw new Error(`explanations: ${e.message}`); }
+    if (said.has(r.local_date)) throw new Error(`explanations: ${r.local_date} twice`); said.set(r.local_date, r);
+  }
   const rows = Array.from({ length: days }, (_, i) => {
     const date = next(from, i), a = midnight(date, zone), b = midnight(next(date), zone), expected = (b - a) / QUARTER; let sum = 0, received = 0, twice = 0;
     for (let t = a; t < b; t += QUARTER) { if (values.has(t)) { sum += values.get(t); received++; } twice += dup.get(t) ?? 0; }

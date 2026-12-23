@@ -1513,7 +1513,7 @@ components:
         lastInterval: { type: [string, 'null'], format: date-time }
         errors: { type: array, items: { type: object, required: [line, message], properties: { line: { type: integer }, message: { type: string } } } }
         errorCount: { type: integer, description: 'all problems found; errors holds the first 200' }
-        warnings: { type: array, items: { type: object, required: [code, message], properties: { code: { type: string, enum: [register_gaps, before_service, not_in_service] }, message: { type: string } } } }
+        warnings: { type: array, items: { type: object, required: [code, message], properties: { code: { type: string, enum: [short_rows, register_gaps, before_service, not_in_service] }, message: { type: string } } } }
         days: { type: object, description: 'local days with at least one interval, and those with all of them', required: [covered, complete], properties: { covered: { type: integer }, complete: { type: integer } } }
         firstLocal: { type: [string, 'null'], description: 'first interval on the facility''s own clock' }
         lastLocal: { type: [string, 'null'] }

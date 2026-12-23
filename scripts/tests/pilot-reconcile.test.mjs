@@ -64,3 +64,14 @@ test('malformed CSV does not silently change a reference number', () => {
   assert.throws(() => parseCsv('local_date,kwh,kwh\n2026-11-02,1,2'), /duplicate CSV header/);
   assert.deepEqual(parseCsv('# note with "quotes"\r\nlocal_date,kwh,notes\r\n2026-11-02,1.5,"a, ""b""\r\nc"\r\n'), [{ local_date: '2026-11-02', kwh: '1.5', notes: 'a, "b"\r\nc' }]);
 });
+test('C.10.8A: a record that a spreadsheet has saved again is still read; an explanation is never lost without a word', () => {
+  const signed = (r) => ({ explanation: 'SYNTHETIC portal was away', reviewer: 'engineer', ...r }), ref = reference((i) => (i === 3 ? '80' : '100'));
+  assert.deepEqual(parseCsv('"# Tropos Energy: a comparison, with a comma",,\r\n# SYNTHETIC,,\r\nlocal_date,explanation,reviewer\r\n2026-11-02,late\r\n'), [{ local_date: '2026-11-02', explanation: 'late', reviewer: '' }]);
+  assert.throws(() => go({ reference: ref, explanations: [signed({ local_date: '11/5/2026' })] }), /explanations: "11\/5\/2026" is not a date \(YYYY-MM-DD\)/);
+  assert.throws(() => go({ reference: ref, explanations: [signed({ local_date: day(3) }), signed({ local_date: day(3), reviewer: 'someone else' })] }), /explanations: 2026-11-05 twice/);
+  assert.throws(() => go({ reference: ref, explanations: [{ date: day(3), explanation: 'x' }] }), /need the columns local_date, explanation and reviewer/);
+});
+test('C.10.8A: the generation keeps its own quality where it differs from that of the row', () => {
+  const own = (q) => go({ tropos: tropos((r) => ({ ...r, quality: 'good', channel_provenance: `consumption=reported/good/csv_import generation=reported/${q}/vendor` })) });
+  assert.equal(own('good').met, true); assert.equal(own('suspect').met, false); assert.equal(own('suspect').rows[0].received, 0); assert.ok(own('simulated').simulated > 0);
+});

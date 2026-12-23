@@ -3,6 +3,8 @@
 // period and electricity-system boundary. A missing input makes an indicator UNAVAILABLE — never a fabricated or
 // zero-filled national figure. Renewable GENERATION share and renewable CAPACITY share are separate indicators.
 
+import { CsvParseError, decimal, readCsvTable } from '../csv';
+
 export const DATA_STATUSES = ['measured', 'reported', 'verified', 'estimated', 'projected', 'simulated', 'unavailable'] as const;
 export type DataStatus = (typeof DATA_STATUSES)[number];
 /** Weakest-first order used to label a computed value by its weakest input. */
@@ -139,6 +141,7 @@ export interface Observation {
   lower?: number | null; upper?: number | null; uncertaintyPct?: number | null;
   confidence?: 'high' | 'medium' | 'low' | null;
   estimationMethod?: string | null; sourceReliability?: string | null; verification?: string | null; missingReason?: string | null; coveragePct?: number | null;
+  /** The contributor's remark on the row, for the people who review it. No calculation reads it. */ note?: string | null;
 }
 export interface SystemCoverage { systemId: string; level: 'complete' | 'partial' | 'missing'; missing: string[]; partial: string[]; notApplicable: string[]; confirmedZero: string[] }
 /** How completely the inputs of one indicator are covered. */
@@ -539,31 +542,27 @@ export const PERIOD_RE = /^\d{4}(-(0[1-9]|1[0-2]))?$/;
 export const granularityOf = (period: string): 'annual' | 'monthly' => (period.length === 4 ? 'annual' : 'monthly');
 const TECH = [...GENERATION_TECH, 'battery', 'all', 'ev_bev', 'ev_phev'];
 
-function splitCsv(text: string): string[][] {
-  const out: string[][] = []; let row: string[] = []; let f = ''; let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (q) { if (ch === '"' && text[i + 1] === '"') { f += '"'; i++; } else if (ch === '"') q = false; else f += ch; continue; }
-    if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += ch;
-  }
-  if (f.length || row.length) { row.push(f); out.push(row); }
-  return out.filter((r) => r.some((x) => x.trim() !== ''));
-}
-const numOrNull = (s: string | undefined): number | null | 'bad' => { const t = (s ?? '').trim(); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : 'bad'; };
+const numOrNull = (s: string | undefined): number | null | 'bad' => { const t = (s ?? '').trim(); if (t === '') return null; const n = decimal(t); return n != null && n >= 0 ? n : 'bad'; };
 
 /** Parse and validate a submission. `period` is the dataset's period label (YYYY or YYYY-MM); rows must fall in it. */
-export function validateSubmission(kind: DatasetKind, csv: string, ctx: { systems: string[]; period: string; synthetic?: boolean; targets?: { code: string; unit: string | null }[] }): { ok: boolean; issues: ValidationIssue[]; parsed: ParsedRows | null; rowCount: number } {
-  const lines = splitCsv(csv);
+export function validateSubmission(kind: DatasetKind, csv: string, ctx: { systems: string[]; period: string; synthetic?: boolean; targets?: { code: string; unit: string | null }[] }): { ok: boolean; issues: ValidationIssue[]; parsed: ParsedRows | null; rowCount: number; /** Rows without a data_status. */ blankStatus: number } {
   const issues: ValidationIssue[] = [];
-  if (lines.length < 2) return { ok: false, issues: [{ line: 1, message: 'the file needs a header row and at least one data row' }], parsed: null, rowCount: 0 };
-  const header = lines[0]!.map((h) => h.trim().toLowerCase());
-  const want = CSV_HEADERS[kind];
-  const required = want.length - OPTIONAL_TRAILING[kind];
+  const want = CSV_HEADERS[kind], required = want.length - OPTIONAL_TRAILING[kind];
+  let table: ReturnType<typeof readCsvTable>;
+  try { table = readCsvTable(csv, required); } catch (e) {
+    if (!(e instanceof CsvParseError)) throw e;
+    return { ok: false, issues: [{ line: e.line, message: e.message }], parsed: null, rowCount: 0, blankStatus: 0 };
+  }
+  if (!table.rows.length) return { ok: false, issues: [{ line: 1, message: 'the file needs a header row and at least one data row' }], parsed: null, rowCount: 0, blankStatus: 0 };
+  const header = table.header.map((h) => h.trim().toLowerCase());
   if (header.length < required || want.slice(0, Math.max(required, Math.min(header.length, want.length))).some((h, i) => header[i] !== h))
-    return { ok: false, issues: [{ line: 1, message: `header must be: ${want.join(',')} (the last ${OPTIONAL_TRAILING[kind] || 'no'} column(s) optional)` }], parsed: null, rowCount: 0 };
-  if (!PERIOD_RE.test(ctx.period)) return { ok: false, issues: [{ line: 1, message: `period ${ctx.period} must be YYYY or YYYY-MM with a month from 01 to 12` }], parsed: null, rowCount: 0 };
-  const body = lines.slice(1).map((cells, i) => ({ line: i + 2, get: (k: string) => (cells[want.indexOf(k)] ?? '').trim() }));
-  if (body.length > 5000) issues.push({ line: 1, message: 'at most 5,000 rows per submission' });
+    return { ok: false, issues: [{ line: 1, message: `header must be: ${want.join(',')} (the last ${OPTIONAL_TRAILING[kind] || 'no'} column(s) optional)` }], parsed: null, rowCount: 0, blankStatus: 0 };
+  if (!PERIOD_RE.test(ctx.period)) return { ok: false, issues: [{ line: 1, message: `period ${ctx.period} must be YYYY or YYYY-MM with a month from 01 to 12` }], parsed: null, rowCount: 0, blankStatus: 0 };
+  // A row that cannot be read is said once, with its line; the checks below look at the others.
+  for (const x of table.rows) if (x.problem) issues.push({ line: x.line, message: x.problem });
+  const body = table.rows.filter((x) => !x.problem).map(({ line, cells }) => ({ line, get: (k: string) => (cells[want.indexOf(k)] ?? '').trim() }));
+  const blankStatus = header.includes('data_status') ? body.filter((x) => x.get('data_status') === '').length : 0;
+  if (table.rows.length > 5000) issues.push({ line: 1, message: 'at most 5,000 rows per submission' });
   const status = (l: number, v: string): DataStatus | null => {
     if (!(DATA_STATUSES as readonly string[]).includes(v)) { issues.push({ line: l, message: `data_status must be one of ${DATA_STATUSES.join(', ')}` }); return null; }
     // Provenance must be consistent: a dataset declared real cannot carry simulated rows (the database refuses it too).
@@ -617,9 +616,9 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
       if (st && v !== 'bad') rows.push({ systemId: sys || null, period, metric, technology: tech, value: v, dataStatus: st, coverage: cov,
         lower: typeof lo === 'number' ? lo : null, upper: typeof hi === 'number' ? hi : null, uncertaintyPct: typeof pct === 'number' ? pct : null,
         confidence: (conf || null) as Observation['confidence'], estimationMethod: r.get('estimation_method') || null, sourceReliability: rel || null, verification: ver || null,
-        missingReason: why || null, coveragePct: typeof cpct === 'number' ? cpct : null });
+        missingReason: why || null, coveragePct: typeof cpct === 'number' ? cpct : null, note: r.get('note') || null });
     }
-    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'observations', rows }, rowCount: body.length };
+    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'observations', rows }, rowCount: table.rows.length, blankStatus };
   }
   if (kind === 'projects') {
     const rows: Extract<ParsedRows, { kind: 'projects' }>['rows'] = [];
@@ -645,7 +644,7 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
       if (st && !Object.values(n).includes('bad')) rows.push({ systemId: sys, name: r.get('name'), technology: tech, segment: seg, status: stt, acMw: n.ac as number | null, dcMwp: n.dc as number | null, storageMw: n.sMw as number | null, storageMwh: n.sMwh as number | null, commissionedYear: n.yr as number | null, dataStatus: st,
         responsibleOrg: r.get('responsible_org') || null, plannedCommissioning: pc || null, milestones: ms });
     }
-    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'projects', rows }, rowCount: body.length };
+    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'projects', rows }, rowCount: table.rows.length, blankStatus };
   }
   if (kind === 'policy') {
     const rows: PolicyItem[] = []; const refs = new Set<string>();
@@ -678,7 +677,7 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
       rows.push({ recordType: t, ref, targetCode: code || null, title: r.get('title'), date: date || null, period: per || null, value: typeof val === 'number' ? val : null, unit: unit || null, status: stt,
         responsible: r.get('responsible') || null, evidenceRef: r.get('evidence_ref') || null, conditionality: cond || null, policyVersion: r.get('policy_version') || null, scenario: r.get('scenario') || null, note: r.get('note') || null });
     }
-    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'policy', rows }, rowCount: body.length };
+    return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'policy', rows }, rowCount: table.rows.length, blankStatus };
   }
   const rows: Extract<ParsedRows, { kind: 'ndc' }>['rows'] = [];
   const codes = new Set<string>();
@@ -716,7 +715,7 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
       targetValue: tv, unit: unit || null, responsibleAgency: r.get('responsible_agency') || null, implementationStatus: impl, evidenceRef: r.get('evidence_ref') || null,
       baselineValue: bv, targetDirection: (dir || null) as 'increase' | 'decrease' | 'maintain' | null });
   }
-  return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'ndc', rows }, rowCount: body.length };
+  return { ok: issues.length === 0, issues, parsed: issues.length ? null : { kind: 'ndc', rows }, rowCount: table.rows.length, blankStatus };
 }
 
 /** Progress of an NDC target against a comparable indicator. Never declares a target achieved. */

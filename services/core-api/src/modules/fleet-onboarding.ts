@@ -15,14 +15,13 @@
 // CSV import validates every row first and writes all rows or none, in one transaction.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { VehicleCreateRequest } from '@tropos/shared';
+import { CsvParseError, decimal, readCsvTable, VehicleCreateRequest } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, lockVehicle, newId, requireAuth } from './common';
 import { hasPerm, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { assertWithinLimit, decideEntitlement, REASON_TEXT } from './saas';
-import { CsvParseError, parseCsvRecords } from './energy-import';
 
 type Row = Record<string, unknown>;
 const VIN = z.string().trim().toUpperCase().regex(/^[A-HJ-NPR-Z0-9]{17}$/, '17 characters, letters and digits except I, O and Q');
@@ -133,26 +132,28 @@ export function registerFleetOnboarding(app: Hono<Env>, deps: Deps) {
     const req = await body(c, ImportIn);
     requireFleetWrite(p, req.tenantId);
     const errors: { line: number; message: string }[] = [];
-    let records: ReturnType<typeof parseCsvRecords> = [];
-    try { records = parseCsvRecords(req.csv); } catch (e) {
+    let table: ReturnType<typeof readCsvTable> = { header: [], headerLine: 1, rows: [] };
+    try { table = readCsvTable(req.csv); } catch (e) {
       if (!(e instanceof CsvParseError)) throw e;
       errors.push({ line: e.line, message: e.message });
     }
-    const rows = records.map((r) => r.cells);
-    const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
-    if (!errors.length && header.some((h, i) => h && header.indexOf(h) !== i)) errors.push({ line: records[0]!.line, message: 'duplicate CSV column' });
-    if (!errors.length) for (const col of ['plate', 'make', 'model', 'battery_kwh', 'inlet']) if (!header.includes(col)) errors.push({ line: 1, message: `missing column ${col}` });
-    if (rows.length - 1 > MAX_FLEET_IMPORT_ROWS) errors.push({ line: 1, message: `at most ${MAX_FLEET_IMPORT_ROWS} vehicles per file` });
-    if (!errors.length && rows.length < 2) errors.push({ line: 1, message: 'no vehicle rows' });
+    const { rows, headerLine } = table, header = table.header.map((h) => h.trim().toLowerCase());
+    if (!errors.length) { // not when the file could not be read: then a missing column is not what is wrong with it
+      const twice = header.find((h, i) => h && header.indexOf(h) !== i); if (twice) errors.push({ line: headerLine, message: `two columns "${twice}"; keep one` });
+      for (const col of ['plate', 'make', 'model', 'battery_kwh', 'inlet']) if (!header.includes(col)) errors.push({ line: headerLine, message: `missing column ${col}` });
+      if (rows.length > MAX_FLEET_IMPORT_ROWS) errors.push({ line: headerLine, message: `at most ${MAX_FLEET_IMPORT_ROWS} vehicles per file` });
+      if (!rows.length) errors.push({ line: headerLine, message: 'no vehicle rows' });
+    }
     const get = (r: string[], k: string) => { const i = header.indexOf(k); return i < 0 ? '' : (r[i] ?? '').trim(); };
     const parsed: { line: number; v: z.infer<typeof FleetVehicleIn>; department: string }[] = [];
     const fileLevel = errors.length > 0; // header or size problems: rows are not examined
     if (!fileLevel) {
       const seenPlates = new Set<string>(), seenVins = new Set<string>();
-      rows.slice(1).forEach((r, i) => {
-        const line = records[i + 1]!.line;
-        if (r.length !== header.length) { errors.push({ line, message: `expected ${header.length} CSV columns, found ${r.length}` }); return; }
-        const num0 = (s: string) => (s === '' ? undefined : /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN);
+      rows.forEach(({ cells: r, line, problem }) => {
+        if (problem) { errors.push({ line, message: problem }); return; }
+        const bad = ['battery_kwh', 'km_per_kwh'].filter((k) => get(r, k) !== '' && decimal(get(r, k)) == null);
+        if (bad.length) { errors.push({ line, message: bad.map((k) => `${k}: "${get(r, k).slice(0, 30)}" is not a number; write it with a point for decimals and without a unit`).join('; ') }); return; }
+        const num0 = (s: string) => (s === '' ? undefined : decimal(s)!);
         const res = FleetVehicleIn.safeParse({ tenantId: req.tenantId, plate: get(r, 'plate'), make: get(r, 'make'), model: get(r, 'model'), batteryKwh: num0(get(r, 'battery_kwh')),
           inlet: get(r, 'inlet'), kmPerKwh: num0(get(r, 'km_per_kwh')), vin: get(r, 'vin') || undefined, depot: get(r, 'depot') || undefined });
         if (!res.success) { errors.push({ line, message: res.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ') }); return; }
@@ -201,7 +202,7 @@ export function registerFleetOnboarding(app: Hono<Env>, deps: Deps) {
       throw e;
     }
     errors.sort((a, b) => a.line - b.line);
-    const body0 = { rows: Math.max(0, rows.length - 1), valid: errors.length ? 0 : parsed.length, created: created.length, dryRun: req.dryRun, errors: errors.slice(0, 200), licence, warnings, telematics: { connected: false, note: TELEMATICS_NOTE } };
+    const body0 = { rows: rows.length, valid: errors.length ? 0 : parsed.length, created: created.length, dryRun: req.dryRun, errors: errors.slice(0, 200), licence, warnings, telematics: { connected: false, note: TELEMATICS_NOTE } };
     // Problems use the standard error envelope (422) with the full report in `details`, so clients read it the same
     // way as every other refusal; a clean dry run is 200 and an import 201.
     if (errors.length) throw new ApiError('unprocessable', `${errors.length} problem${errors.length === 1 ? '' : 's'} in the file; nothing was imported`, body0);

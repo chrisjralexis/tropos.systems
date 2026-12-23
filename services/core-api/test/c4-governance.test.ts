@@ -76,8 +76,10 @@ describe('C.4.3 institutional journey (synthetic)', () => {
   });
 
   it('formula-like text in a submitted note is stored as text and neutralised in every CSV export', async () => {
-    const s = await sub({ period: '2027-03', title: 'Generation March 2027 (synthetic C.4)', csv: fullGen('2027-03', '=HYPERLINK("http://x.invalid")') });
+    const s = await sub({ period: '2027-03', title: 'Generation March 2027 (synthetic C.4)', csv: fullGen('2027-03', '"=HYPERLINK(""http://x.invalid"")"') }); // as a spreadsheet writes it
     expect(s.status).toBe(201);
+    // C.10.8A: the remark is there as it was written. Until then no note on an observation was stored at all, and this test did not see it.
+    const kept = await h.req('GET', `/v1/transition/submissions/${s.json.id}`, { as: T.review }); expect(kept.json.rows.map((x: any) => x.note).filter(Boolean)).toContain('=HYPERLINK("http://x.invalid")');
     await dec(s.json.id, T.review, 'review'); await dec(s.json.id, T.publish, 'approve'); await dec(s.json.id, T.publish, 'publish');
     for (const path of ['/v1/transition/jurisdictions/GD/report?period=2027-03&format=csv', '/v1/transition/jurisdictions/GD/series?granularity=monthly&from=2027-01&to=2027-03&format=csv']) {
       const csv = String((await h.req('GET', path, { as: T.viewer })).json);

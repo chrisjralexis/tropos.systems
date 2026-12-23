@@ -254,3 +254,41 @@ describe('independent C.10.8 CSV assurance', () => {
     }
   });
 });
+
+describe('C.10.8A: what the integration of the independent findings adds', () => {
+  const opts = { zone: Z, intervalMinutes: 15, mode: 'interval' } as const;
+  const EXPORT = 'interval_start_utc,generation_kwh,consumption_kwh,source,quality,provider,channel_provenance\n';
+  const back = (row: string) => { const r = parseEnergyCsv(EXPORT + row, opts); return r.report.errors[0]?.message ?? r.intervals.map((x) => ({ g: x.values.generation, c: x.values.consumption, source: x.source })); };
+  it('a channel that came from somewhere else keeps its own quality when an export comes back', () => {
+    expect(back('2026-11-01T12:00:00Z,2,9,reported,good,huawei,consumption=reported/simulated/demo\n')).toMatch(/simulated; it cannot be imported as a real one/);
+    expect(back('2026-11-01T12:00:00Z,2,9,reported,good,huawei,consumption=reported/suspect/csv_import\n')).toEqual([{ g: 2, c: null, source: 'reported' }]);
+    expect(back('2026-11-01T12:00:00Z,2,9,reported,suspect,huawei,consumption=reported/good/csv_import\n')).toEqual([{ g: null, c: 9, source: 'reported' }]);
+    expect(back('2026-11-01T12:00:00Z,2,9,reported,good,huawei,consumption:good\n')).toMatch(/unknown channel_provenance "consumption:good"/);
+  });
+  it('an estimated or a calculated value does not come back as a reported one', () => {
+    expect(back('2026-11-01T12:00:00Z,2,,estimated,good,manual,\n')).toEqual([{ g: 2, c: null, source: 'estimated' }]);
+    expect(back('2026-11-01T12:00:00Z,2,9,calculated,good,csv_import,consumption=estimated/good/manual\n')).toEqual([{ g: 2, c: 9, source: 'estimated' }]);
+    expect(back('2026-11-01T12:00:00Z,2,,measured,good,edge,\n')).toEqual([{ g: 2, c: null, source: 'reported' }]); // a file is never a measurement of Tropos
+    expect(back('2026-11-01T12:00:00Z,2,,invented,good,edge,\n')).toMatch(/unknown source "invented"/);
+    // The words mean this only in an export of Tropos. In another file "source" is a column like any other.
+    expect(parseEnergyCsv('timestamp,generation,source,quality\n2026-11-01 08:00,2,portal A,B+\n', opts).report).toMatchObject({ errorCount: 0, ignoredColumns: ['source', 'quality'] });
+  });
+  it('an hour in four quarters, exported and imported again, changes nothing: not a value and not its label', async () => {
+    const hour = await post(U.energyMgr, 'esite_harbour_csv', 'timestamp,generation\n2026-10-05 08:00,8\n', '?interval=60'); expect(hour.json).toMatchObject({ written: 4 });
+    const exported = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-10-05&to=2026-10-06', { as: U.energyMgr })).json); expect(exported).toMatch(/,calculated,good,csv_import,/);
+    expect((await post(U.energyMgr, 'esite_harbour_csv', exported)).json).toMatchObject({ written: 0, corrected: 0, unchanged: 4 });
+    // A spreadsheet leaves out the last, empty cell of a row when it saves the file. It is still the same file.
+    const saved = exported.split('\r\n').map((l, i) => (i && l.endsWith(',') ? l.slice(0, -1) : l)).join('\r\n'); expect(saved).not.toBe(exported);
+    expect((await post(U.energyMgr, 'esite_harbour_csv', saved)).json).toMatchObject({ written: 0, corrected: 0, unchanged: 4, report: { warnings: [] } });
+  });
+  it('a row that ends before a column of energy is missing there, and that is said before the import', () => {
+    const { report, intervals } = parseEnergyCsv('timestamp,generation,consumption\n2026-11-01 08:00,1,2\n2026-11-01 08:15,1\n2026-11-01 08:30\n', opts);
+    expect(report.errors).toEqual([]); expect(report.missingCells).toBe(3); expect(intervals.map((x) => [x.values.generation, x.values.consumption])).toEqual([[1, 2], [1, null], [null, null]]);
+    expect(report.warnings).toEqual([{ code: 'short_rows', message: '2 rows end before the last column, as spreadsheets write empty cells. What is not there counts as missing.' }]);
+    expect(parseEnergyCsv('timestamp,generation,consumption\n2026-11-01 08:00,1,2\n2026-11-01 08:15,1', opts).report.errors[0]?.message).toMatch(/was it cut off/);
+  });
+  it('an offset that no clock has is refused; those at the ends of the world are read', () => {
+    expect(parseTimestamp('2026-11-01T08:00:00+14:00', Z)).toBe(Date.parse('2026-10-31T18:00:00Z')); expect(parseTimestamp('2026-11-01T08:00:00-1200', Z)).toBe(Date.parse('2026-11-01T20:00:00Z'));
+    for (const x of ['+14:15', '-15:00', '+23:59']) expect(parseTimestamp(`2026-11-01T08:00:00${x}`, Z), x).toBeNull();
+  });
+});
