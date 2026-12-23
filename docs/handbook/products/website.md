@@ -28,6 +28,7 @@ It has no API, database, roles or sign-in. Links to the products appear only if 
 ```sh
 npm run build -w @tropos/website      # writes apps/website/dist
 npm run preview -w @tropos/website    # http://localhost:4600
+npm run rehearse -w @tropos/website   # publication and preview with the real server configuration (needs caddy)
 npm test -w @tropos/website
 ```
 

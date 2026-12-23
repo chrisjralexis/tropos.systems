@@ -1,10 +1,29 @@
-# 106 · Publishing the website on tropos.systems (C.10.6)
+# 106 · Publishing the website on tropos.systems (C.10.6, C.10.8)
 
 For the person who publishes `apps/website`. **Nothing here has been done.** No domain was registered or changed, no host was rented and nothing is online.
 
 `tropos.systems` is the domain the owner **intends** to use. Whether REAP holds it, and in which account, has not been checked from this project. That is the first step.
 
 What the website is and how to change it: [website guide](handbook/products/website.md). The platform's own hosts and their sign-in: [docs/81](81-domains-dns-and-website.md).
+
+## 0 · For the owner: one page
+
+Six answers are needed (OA-26). Without a domain or a reviewed text, nothing can start.
+
+| # | Question | Choose | If you do not know |
+|---|---|---|---|
+| 1 | Does REAP hold `tropos.systems`, with a login that two people can use? | yes / no | Sign in at the registrar. Do not buy or transfer anything before that |
+| 2 | Has counsel read the privacy page, "Tropos Systems" as a name, and the description of REAP? | yes, on: ____ / no | Send the pages as a PDF; no access to the software is needed |
+| 3 | Which contact is shown? | (a) none, as now · (b) one address of REAP's mail that somebody reads every working day · (c) telephone and address too | (a). A form is a project of its own |
+| 4 | Where is it hosted? | (a) a static host; ask for the price before choosing, the site is about 2 MB and has no program · (b) a small server of REAP | (a) |
+| 5 | Which version? | the number of the commit that you have looked at | Ask the developer for a preview, then name what you saw |
+| 6 | Who publishes, on which day, and who looks at it afterwards? | two names, one date | Not on a Friday |
+
+Read every page once, on a telephone too, and ask at each label: *is this true today?* **Working software**: built and tested, no customer. **Demonstration**: invented data. **Awaiting external verification**: built, never tried with the real thing. **Planned**: does not exist.
+
+You do not have to decide now: sign-in links, analytics, a form, a second language. The site has none of them, and needs none.
+
+On the day itself, look at three things: the padlock in the address bar, `www.tropos.systems` jumping to `tropos.systems`, and whether REAP's e-mail still arrives.
 
 ## 1 · Before the day
 
@@ -36,6 +55,8 @@ The result is `apps/website/dist`: HTML, one style sheet, one font, pictures. Ab
 |---|---|---|---|
 | Without settings | Refuses all | `noindex` in the page and in the header | Previews and trials |
 | With both settings | Allows all, names the sitemap | Canonical address, sitemap, no `noindex` | Publication only |
+
+**Try it first.** With [Caddy](https://caddyserver.com/docs/install) version 2 installed, `npm run rehearse -w @tropos/website` builds both, serves them on this computer with the configuration of §3 and certificates of its own, and runs the check of §6 against them. It also makes two mistakes on purpose: `SITE_ROBOTS` forgotten, and a preview put online. Nothing leaves the computer.
 
 `SITE_PUBLISH=yes` without an `https://` address stops the build. A preview must never be made with these two settings.
 
@@ -136,3 +157,5 @@ HSTS stays in browsers for a year: after publication the address can no longer b
 ## 9 · What was tried
 
 Only on the development machine, with a made-up certificate: the publication build, the Caddy configuration, the redirects, and `check-site.mjs` against both. Tried again on 23 December 2026 (C.10.7): every link, picture and address of the 14 pages, both redirects, an address without its last stroke, a missing file, a forgotten `SITE_ROBOTS` and a preview served by mistake as if it were published. Two gaps of the Caddy configuration were found and corrected: the page for an unknown address went out without the security headers, and a missing file under `/assets` was kept as missing for a year. Not tried: a real host, a real certificate, real DNS.
+
+Repeated on 23 December 2026 (C.10.8), now as one command (§2): five steps as expected. Every page was read again against what the software does today; no label had to change.

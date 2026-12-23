@@ -21,6 +21,11 @@ never moved to another commit (a correction is a new version).
 - **Changed (Energy):** the list of reports shows the status next to the reference, and marks a report whose readings changed after it was prepared. Times in the table of revisions stay on one line.
 - **Changed (design system):** buttons to choose a file look like the others; lists of facts put the value below its name on a phone.
 
+### Preparing the first customer and the independent checks (C.10.8)
+
+- **Added (documents):** the package that owner, counsel and the engineering lead need before a first pilot ([108](docs/108-first-pilot-review-package.md), draft, **not approved**) and seven assessments by others ([109](docs/109-independent-assessment-packages.md), none has taken place).
+- **Added (website):** `npm run rehearse -w @tropos/website` tries publication and preview on one computer with the real server configuration, and two mistakes. One page for the owner ([106 §0](docs/106-website-publication-runbook.md#0--for-the-owner-one-page)). Nothing was published.
+
 ### The first pilot, rehearsed with synthetic customers (C.10.8)
 
 - **Fixed (import):** `"1,5"` was stored as 15 kWh, 31 February as 3 March, and a reading of the year 2036 made a facility look current. What cannot be true is refused now with its line and the reason: also more than the panels can produce (Wh as kWh). Hours after a change of the clocks were one hour wrong.

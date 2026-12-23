@@ -29,6 +29,13 @@ for (const width of [320, 640, 1024, 1440]) { // 640: a window of 1280 px at 200
   });
 }
 
+test('website pages: nothing runs off the page at the widths between', async ({ page }) => {
+  for (const width of [390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const p of paths) { await page.goto(base + p); expect(await fits(page), `${p} at ${width} px`).toBe(true); }
+  }
+});
+
 test('a person\'s own larger text size is used, and nothing runs off the page', async ({ page }) => {
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });

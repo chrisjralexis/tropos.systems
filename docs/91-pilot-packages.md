@@ -4,6 +4,8 @@ One package per product, written so that the owner can decide which pilot to run
 - [87](87-live-energy-pilot-package.md) for the live Energy pilot;
 - [C.7 pilot readiness matrix](qa/c7-pilot-readiness-matrix.md) for integration test procedures.
 
+For the first one, everything that has to be decided and signed is in one place: [108](108-first-pilot-review-package.md) (draft, not approved).
+
 This page states the current scope, the prerequisites and the success measures. Where it differs from the C.7 matrix, this page is newer.
 
 **Rules for every pilot:**
