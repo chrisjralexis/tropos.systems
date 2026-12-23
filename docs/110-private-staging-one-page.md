@@ -84,10 +84,10 @@ Without Dokploy: leave out `compose.dokploy.yml` and put a server for certificat
 |---|---|---|
 | 1 | `docker network create dokploy-network` (Dokploy has made it already) | A name, or "already exists" |
 | 2 | As the administrator of the database: `psql "<administrator address>" -v owner_password=… -v runtime_password=… -f deploy/managed-db-setup.sql` | `CREATE ROLE`, `CREATE DATABASE`, `ALTER ROLE` |
-| 3 | `$COMPOSE run --rm migrate` | "applied …", ends with 0 |
+| 3 | `$COMPOSE run --rm migrate` | `applied: 0001_…`, about four seconds |
 | 4 | **Once, after the first migration,** as the administrator in the database `tropos`: `GRANT tropos_system TO tropos_runtime; GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE;` | `GRANT ROLE` twice. Without it the API does not start |
 | 5 | `$COMPOSE up -d` with `--profile field --profile edge` before `up` if chosen | After about five minutes, most of them for the scanner, all "healthy" in `$COMPOSE ps` |
-| 6 | `$COMPOSE exec api node services/core-api/dist/cli.mjs verify --url https://operations.staging.<domain> --send-test-alert` | Every line PASS; "MFA" is a WARN until a person has confirmed it. The alert arrives |
+| 6 | `$COMPOSE exec api node services/core-api/dist/cli.mjs verify --send-test-alert` | "all required checks passed"; "MFA" stays a WARN, because a person has to look at the provider. The alert arrives |
 | 7 | `$COMPOSE exec api node services/core-api/dist/cli.mjs bootstrap-admin <e-mail>` | A link, shown once and valid for two days. Hand it over in person. The person opens it and signs in with two steps |
 
 **Later updates:** a copy of the database (part 6), the new digest in `staging.env`, then `$COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d`. Nobody notices the change of the API; each web server is away for about five seconds.
@@ -116,8 +116,8 @@ set -a; . /etc/tropos/backup.env; set +a      # see below; chmod 600
 scripts/db-backup.sh /var/backups/tropos && scripts/objects-backup.sh /var/backups/tropos
 ```
 
-`backup.env` has `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) and `BACKUP_PING_URL` (a backup that never ran is noticed).
-Here `sslrootcert=` is the place of the certificate **on the server**, not the one inside the containers. Without the programs `psql`, `pg_dump` and `aws`: `PG_DOCKER_IMAGE=postgres:16`, `AWS_DOCKER_IMAGE=amazon/aws-cli` and `TOOL_DOCKER_ARGS="-v /etc/tropos/pg-ca.crt:/etc/tropos/pg-ca.crt:ro"`.
+`backup.env` has, each value **in quotes** (an address contains `&`), `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) and `BACKUP_PING_URL` (a backup that never ran is noticed).
+Here `sslrootcert=` is the place of the certificate **on the server**, not the one inside the containers. Without the programs `psql`, `pg_dump` and `aws`: `PG_DOCKER_IMAGE=postgres:16`, `AWS_DOCKER_IMAGE=amazon/aws-cli` and `TOOL_DOCKER_ARGS="--network host -v /etc/tropos/pg-ca.crt:/etc/tropos/pg-ca.crt:ro"` in the same file.
 
 Then copy the folder to the second storage. **A backup counts only after a restore:** [58 §3](58-operations-runbook.md#3--restore-procedure), into a new database and an empty bucket, once before anybody is invited and then every month.
 
@@ -133,13 +133,16 @@ On the very first deployment there is no version before: `$COMPOSE down`, and if
 
 ## 8. When it does not start
 
+The first four mistakes were made on purpose with the rehearsal of part 0 (23 December 2026): the messages are the real ones.
+
 `$COMPOSE ps`, then `$COMPOSE logs api --tail 50`. The API refuses to start with unsafe settings and says which.
 
 | What you see | Why |
 |---|---|
 | `DATABASE_URL must use sslmode=verify-full` | The end of the address is missing (part 3) |
-| `self-signed certificate in certificate chain`, or a certificate that cannot be read | `PG_CA_CERT` is another certificate, or its line breaks were lost |
-| `permission denied to set role "tropos_app"`, or the API is not ready after the first migration | Step 4 of part 4 |
+| `unable to verify the first certificate` | `PG_CA_CERT` is the certificate of another authority, or its line breaks were lost |
+| `runtime database login "tropos_runtime" is not separated from the schema owner … cannot SET ROLE tropos_app` | Step 4 of part 4 |
+| The check names a variable whose value in the shell "wins over the file" | A variable of the same name is set on this computer: `unset` it |
 | `migrate` ends with an error | Nothing of it was kept. Read the message, do not start the API |
 | No certificate in the browser | The name does not lead to the server yet, or port 80 is closed |
 | Sign-in ends at the provider with an error about the address | Part 2: the exact address, with or without `/auth/callback` |
