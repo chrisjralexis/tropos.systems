@@ -9,7 +9,7 @@ import { audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, re
 import { recordSecurityEvent } from '../services/security';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
-import { visitEvidenceAccess } from './field';
+import { instrumentEvidenceAccess, visitEvidenceAccess } from './field';
 import { ADAPTERS, adapter } from '../integrations/energy/vendors';
 import { generateIntervals } from '../integrations/energy/synthetic';
 import { reportCsv, reportHtml, type ReportKind } from '../services/energy-report';
@@ -19,7 +19,7 @@ import { validateUpload } from '../storage/objects';
 import { eligibleAssignees } from './maintenance';
 
 type Row = Record<string, unknown>;
-export const DOC_KINDS = ['datasheet', 'warranty', 'commissioning_report', 'inspection_report', 'thermal_image', 'power_quality_report', 'sld', 'statement', 'photo', 'client_report', 'closure_evidence'] as const;
+export const DOC_KINDS = ['datasheet', 'warranty', 'commissioning_report', 'inspection_report', 'thermal_image', 'power_quality_report', 'sld', 'statement', 'photo', 'client_report', 'closure_evidence', 'calibration_certificate'] as const;
 const DEVICE_KINDS = ['pv_array', 'inverter', 'battery', 'meter', 'ev_charger', 'gateway', 'irradiance_sensor'] as const;
 
 export function registerAssets(app: Hono<Env>, deps: Deps) {
@@ -164,8 +164,9 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   // decided per request by visitEvidenceAccess (assignee with authority, reviewers, the owner's work-order readers).
   const visitAccess = new WeakMap<Principal, Map<string, { write: boolean; read: boolean }>>();
   async function ownerTenantFor(p: Principal, ownerType: string, ownerId: string) {
-    if (ownerType !== 'service_visit') return ownerTenant(ownerType, ownerId);
-    const a = /^[A-Za-z0-9_-]{1,64}$/.test(ownerId) ? await visitEvidenceAccess(deps, p, ownerId) : null;
+    // C.10.6: the calibration certificate of an instrument, by the same per-request decision (supervisors attach, field staff read).
+    if (ownerType !== 'service_visit' && ownerType !== 'field_instrument') return ownerTenant(ownerType, ownerId);
+    const a = /^[A-Za-z0-9_-]{1,64}$/.test(ownerId) ? await (ownerType === 'service_visit' ? visitEvidenceAccess : instrumentEvidenceAccess)(deps, p, ownerId) : null;
     if (!a) return null;
     if (!visitAccess.has(p)) visitAccess.set(p, new Map());
     visitAccess.get(p)!.set(ownerId, { write: a.write, read: a.read });
@@ -215,7 +216,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
 
   // Secure upload: raw body (≤15 MB), declared type must match the bytes, server computes SHA-256,
   // object key is generated (tenant/doc id), never from the file name. Audited.
-  const UpQ = z.object({ ownerType: z.enum(['energy_site', 'device', 'work_order', 'site', 'charger', 'inspection', 'finding', 'service_visit']), ownerId: z.string().max(64), kind: z.enum(DOC_KINDS) });
+  const UpQ = z.object({ ownerType: z.enum(['energy_site', 'device', 'work_order', 'site', 'charger', 'inspection', 'finding', 'service_visit', 'field_instrument']), ownerId: z.string().max(64), kind: z.enum(DOC_KINDS) });
   app.post('/v1/documents/upload', async (c) => {
     const p = requireAuth(c);
     const q = queryParams(c, UpQ);

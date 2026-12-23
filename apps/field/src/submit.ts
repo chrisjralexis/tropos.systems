@@ -24,6 +24,7 @@ export function beforeSubmit(v: VisitSoFar): string[] {
   if (missing) out.push(`The form is not complete: ${missing}. Tropos Core will not accept the visit until it is.`);
   if (d.observation?.text?.trim()) out.push(`An observation is typed but not recorded: “${short(d.observation.text.trim())}”`);
   if (d.measurement?.value?.trim()) out.push(`A measurement is typed but not recorded: ${[d.measurement.parameter, d.measurement.value, d.measurement.unit].filter(Boolean).join(' ')}`);
+  if (d.time && (d.time.from || d.time.to)) out.push('Time is typed but not recorded.');
   if (v.fileChosen) out.push('A photo or file is chosen but not saved.');
   else if (d.evidenceNote?.trim()) out.push('A note for a photo is typed, but no photo is saved with it.');
   if (!out.length && v.records === 0) out.push('Nothing has been recorded on this visit.');

@@ -390,6 +390,9 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
           return true;
         }} /> : null}
 
+      {draft && ['accepted', 'in_progress', 'paused', 'changes_requested', 'submitted'].includes(state) ? <TimeCard visitId={id} client={client} online={online} tick={tick} canSave={online || !!pkg} queued={queued.filter((o) => o.kind === 'time.record').length} draft={draft} remember={remember}
+        onSave={(p) => queue('time.record', p, 'Time recorded.')} /> : null}
+
       <Card title="Recorded on this visit">
         {queued.length ? <ul className="fd-list">{queued.map((o) => <li key={o.opId} className="fd-item"><Badge tone="pending">waiting to send</Badge> {o.kind === 'evidence' ? `Evidence: ${o.filename}` : describe(o)}</li>)}</ul> : null}
         {detail?.observations.map((o) => <div key={o.id} className="fd-item"><Badge tone={o.kind === 'defect' || o.kind === 'safety' ? 'warn' : 'neutral'}>{o.kind}</Badge> {o.text}{o.documentId ? ' · evidence attached' : ''} <span className="fd-muted">{fmtDate(o.recordedAt, { time: true })}</span></div>)}
@@ -495,7 +498,53 @@ function describe(o: QueuedOp): string {
   if (o.kind === 'observation.create') return `Observation: ${String(p.text)}`;
   if (o.kind === 'measurement.create') return `Measurement: ${words(String(p.parameter))} ${String(p.value)} ${String(p.unit)}`;
   if (o.kind === 'form.save') return 'Form saved';
+  if (o.kind === 'time.record') return `Time: ${words(String(p.kind))}, ${span(String(p.startedAt), String(p.endedAt))}`;
   return o.kind;
+}
+
+/** "1 h 30 min, 08:00 to 09:30", in the time of this phone. */
+function span(from: string, to: string): string {
+  const min = Math.round((Date.parse(to) - Date.parse(from)) / 60_000), at = (x: string) => new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${min >= 60 ? `${Math.floor(min / 60)} h ` : ''}${min % 60 || min < 60 ? `${min % 60} min` : ''}`.trim() + `, ${at(from)} to ${at(to)}`;
+}
+const TIME_KINDS = [['work', 'Work'], ['travel', 'Travel'], ['standby', 'Waiting']] as const;
+type TimeRow = { id: string; visitId: string; kind: string; startedAt: string; endedAt: string; note: string | null; status: string; decisionNote: string | null };
+/** C.10.6 (N12): the hours of a visit. The supervisor could confirm them, but nobody could write them down. Written by the person themselves, sent
+ *  like every other record, also after working without a connection. No position, no automatic timing, no rates and no pay. */
+function TimeCard({ visitId, client, online, tick, canSave, queued, draft, remember, onSave }: { visitId: string; client: ReturnType<typeof createTroposClient>; online: boolean; tick: number; canSave: boolean; queued: number; draft: VisitDraft; remember: Remember; onSave: (p: Record<string, unknown>) => Promise<boolean> }) {
+  const today = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+  const [t, putT] = useState({ kind: 'work', day: today(), from: '', to: '', note: '', ...draft.time });
+  const [rows, setRows] = useState<TimeRow[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (online) client.request<{ data: TimeRow[] }>('GET', '/v1/field/time-entries').then((r) => setRows(r.data.filter((x) => x.visitId === visitId))).catch(() => { /* the list is an addition; what is typed is not affected */ }); }, [client, online, tick, visitId]);
+  const set = (n: typeof t) => { putT(n); remember('time', n.from || n.to || n.note ? n : undefined); };
+  const start = t.day && t.from ? new Date(`${t.day}T${t.from}`) : null;
+  let end = t.day && t.to ? new Date(`${t.day}T${t.to}`) : null;
+  const overnight = !!start && !!end && end <= start;
+  if (overnight) { end = new Date(end!); end.setDate(end.getDate() + 1); }
+  const future = !!end && end.getTime() > Date.now() + 5 * 60_000;
+  const save = async () => {
+    setSaving(true);
+    try { if (await onSave({ kind: t.kind, startedAt: start!.toISOString(), endedAt: end!.toISOString(), ...(t.note.trim() ? { note: t.note.trim() } : {}) })) { putT({ kind: t.kind, day: t.day, from: '', to: '', note: '' }); remember('time', undefined); } } finally { setSaving(false); }
+  };
+  return (
+    <Card title="Your time" subtitle="The hours you worked on this visit. Your supervisor confirms them. No rates, no pay, no location.">
+      {rows?.length ? <ul className="fd-list">{rows.map((r) => <li key={r.id} className="fd-item"><Badge tone={r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'warn' : 'pending'}>{r.status === 'approved' ? 'confirmed' : r.status === 'rejected' ? 'not accepted' : 'waiting for your supervisor'}</Badge> {TIME_KINDS.find(([k]) => k === r.kind)?.[1] ?? words(r.kind)}, {fmtDate(r.startedAt)}: {span(r.startedAt, r.endedAt)}{r.decisionNote ? <span className="fd-muted"> · “{r.decisionNote}”. Record it again with the correct times.</span> : null}</li>)}</ul>
+        : online && rows && !queued ? <p className="fd-muted">Nothing recorded yet.</p> : null}
+      <div className="fd-row">
+        <Field label="What for">{(f0) => <Select {...a(f0)} value={t.kind} onChange={(e) => set({ ...t, kind: e.target.value })}>{TIME_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</Field>
+        <Field label="Day">{(f0) => <Input {...a(f0)} type="date" max={today()} value={t.day} onChange={(e) => set({ ...t, day: e.target.value })} />}</Field>
+      </div>
+      <div className="fd-row">
+        <Field label="From">{(f0) => <Input {...a(f0)} type="time" value={t.from} onChange={(e) => set({ ...t, from: e.target.value })} />}</Field>
+        <Field label="To">{(f0) => <Input {...a(f0)} type="time" value={t.to} onChange={(e) => set({ ...t, to: e.target.value })} />}</Field>
+      </div>
+      {start && end ? <p role="status" className="fd-muted">{future ? 'The end is in the future. Record time after it was worked.' : `${span(start.toISOString(), end.toISOString())}${overnight ? ' on the next day' : ''}`}</p> : null}
+      <Field label="Note (optional)">{(f0) => <Input {...a(f0)} maxLength={1000} value={t.note} onChange={(e) => set({ ...t, note: e.target.value })} />}</Field>
+      <Button variant="primary" loading={saving} disabled={!canSave || !start || !end || future} onClick={() => void save()}>Record time</Button>
+      {!canSave ? <p className="fd-muted">Download the visit while you are connected to record time without a connection.</p> : null}
+    </Card>
+  );
 }
 
 function DeclineButton({ disabled, onDecline }: { disabled: boolean; onDecline: (note: string) => void }) {

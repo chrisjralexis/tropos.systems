@@ -1036,6 +1036,12 @@ paths:
     post: { summary: 'Register an instrument (field.review in that organisation)', responses: { '201': { description: registered }, '403': { description: field.review required }, '409': { description: duplicate serial } } }
   /v1/field/instruments/{id}/calibration:
     post: { summary: 'Record calibration evidence: a stored document of the same organisation and a due date', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '404': { description: not visible }, '422': { description: document not acceptable } } }
+  /v1/field/instruments/{id}/retire:
+    post:
+      summary: 'C.10.6: take an instrument out of use (lost, broken, replaced), with a reason. It can no longer be chosen for a reading; earlier readings and its certificates stay. field.review in its organisation. Audited.'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } } }
+      responses: { '200': { description: retired }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '409': { description: already retired } }
   /v1/field/time-entries:
     get: { summary: 'Time entries: the caller''s own, or scope=team (field.review). No rates, costs or pay', responses: { '200': { description: ok }, '403': { description: permission required } } }
   /v1/field/time-entries/{id}/decision:

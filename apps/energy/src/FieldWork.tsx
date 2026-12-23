@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Skel
 import { api, failure, STATE_TONE, Words, words, type Fetcher, type People, type Tenant, type Toast } from './fieldApi';
 import { Dispatch } from './FieldDispatch';
 import { Review } from './FieldReview';
+import { Instruments } from './FieldInstruments';
 
 type Site = { id: string; tenantId: string; name: string };
 type Delegation = { id: string; providerTenantId: string; customerTenantId: string; provider: string | null; customer: string | null; installations: { id: string; name: string | null }[] | null; energySiteIds: string[]; activities: string[]; reference: string | null; effectiveFrom: string; expiresAt: string;
@@ -22,7 +23,7 @@ export function FieldWorkspace({ fetcher, open, permissions, tenants, sites, toa
   const can = (p: string) => permissions.includes(p);
   const tabs = [
     ...(can('field.dispatch') || can('workorders.write') ? [{ id: 'dispatch', label: 'Dispatch' }] : []),
-    ...(can('field.review') ? [{ id: 'review', label: 'Review queue' }, { id: 'exceptions', label: 'Work not saved' }] : []),
+    ...(can('field.review') ? [{ id: 'review', label: 'Review queue' }, { id: 'exceptions', label: 'Work not saved' }, { id: 'instruments', label: 'Instruments' }] : []),
     ...(can('delegations.manage') || can('delegations.approve') ? [{ id: 'delegations', label: 'Service delegations' }] : []),
   ];
   // Permissions arrive after the first render (a reload, or a link straight to this page): the first allowed tab is worked
@@ -37,6 +38,7 @@ export function FieldWorkspace({ fetcher, open, permissions, tenants, sites, toa
         {tab === 'dispatch' ? <Dispatch fetcher={fetcher} toast={toast} /> : null}
         {tab === 'review' ? <Review fetcher={fetcher} toast={toast} /> : null}
         {tab === 'exceptions' ? <Exceptions fetcher={fetcher} toast={toast} /> : null}
+        {tab === 'instruments' ? <Instruments fetcher={fetcher} tenants={tenants} toast={toast} /> : null}
         {tab === 'delegations' ? <Delegations fetcher={fetcher} tenants={tenants} sites={sites} toast={toast} /> : null}
       </TabPanel>
     </div>

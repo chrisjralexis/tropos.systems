@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 367.
+**Operations:** 368.
 
 ## System and identity (20)
 
@@ -270,7 +270,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (147)
+## Platform, organisations and reporting (148)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -316,6 +316,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/field/instruments` | Instruments of the caller's organisations with calibration state (calibrated only with a stored calibration document and an in-date due date) |  | 200 403 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/field/instruments` | Register an instrument (field.review in that organisation) |  | 201 403 409 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/field/instruments/{id}/calibration` | Record calibration evidence: a stored document of the same organisation and a due date |  | 200 404 422 | [field.ts](../../../services/core-api/src/modules/field.ts) |
+| POST | `/v1/field/instruments/{id}/retire` | C.10.6: take an instrument out of use (lost, broken, replaced), with a reason. It can no longer be chosen for a reading; earlier readings and its certificates stay. field.review in its organisation. Audited. |  | 200 400 401 404 409 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/field/sync` | Field sync protocol 1: ordered operations, each applied, duplicate (original result), conflict (stale version or the visit moved on), rejected (validation) or quarantined (authority lost); conflicts and quarantine are never applied automatically |  | 200 400 403 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | GET | `/v1/field/sync/exceptions` | Conflicts and quarantined operations of the caller's organisations (field.review), with the visit's title and installation and the names of the caller's colleagues |  | 200 403 | [field.ts](../../../services/core-api/src/modules/field.ts) |
 | POST | `/v1/field/sync/exceptions/{opId}/resolve` | Record a supervisor decision (discarded or re-entered) on a conflict or quarantined operation; applies nothing; not by the sender |  | 200 403 404 409 | [field.ts](../../../services/core-api/src/modules/field.ts) |

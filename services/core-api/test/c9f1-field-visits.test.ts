@@ -355,6 +355,26 @@ describe('own staff, time and instruments', () => {
     expect(expired.json.calibrationState).toBe('calibration_expired');
     expect((await req('GET', '/v1/field/instruments', U.harbour)).status).toBe(403);
   });
+
+  it('C.10.6: a certificate is attached by a supervisor, read by field staff, and by nobody of another organisation; a retired instrument cannot be chosen', async () => {
+    const pdf = Buffer.from('%PDF-1.4\n% SYNTHETIC certificate\n%%EOF\n');
+    const upload = async (as: string, id: string) => app.request(`/v1/documents/upload?ownerType=field_instrument&ownerId=${id}&kind=calibration_certificate`, { method: 'POST', headers: { authorization: `Bearer ${await h.token(as)}`, 'content-type': 'application/pdf', 'x-filename': 'SYNTHETIC-certificate.pdf' }, body: pdf });
+    const id = (await req('POST', '/v1/field/instruments', SUP, { tenantId: 'ten_reap', name: 'SYNTHETIC clamp meter' })).json.id;
+    for (const as of [T1, SUB, GDISP, U.harbour, U.energyMgr]) expect((await upload(as, id)).status, as).toBe(404);
+    expect((await upload(SUP, 'fin_unknown')).status).toBe(404);
+    const up = await upload(SUP, id); expect(up.status).toBe(201); const doc = ((await up.json()) as { id: string }).id;
+    expect((await req('POST', `/v1/field/instruments/${id}/calibration`, SUP, { documentId: doc, dueOn: '2027-06-30' })).json.calibrationState).toBe('calibrated');
+    const list = (as: string) => req('GET', `/v1/documents?ownerType=field_instrument&ownerId=${id}`, as);
+    expect((await list(T1)).json.data.map((d: any) => d.id)).toEqual([doc]); // the technician may look at it
+    for (const as of [SUB, U.harbour, U.host]) expect((await list(as)).status, as).toBe(404);
+    expect((await req('GET', `/v1/documents/${doc}/content`, SUB)).status).toBe(404);
+    // Out of use.
+    expect((await req('POST', `/v1/field/instruments/${id}/retire`, T1, { reason: 'SYNTHETIC lost' })).status).toBe(404);
+    expect((await req('POST', `/v1/field/instruments/${id}/retire`, SUP, { reason: 'x' })).status).toBe(400);
+    expect((await req('POST', `/v1/field/instruments/${id}/retire`, SUP, { reason: 'SYNTHETIC lost' })).json.retiredAt).not.toBeNull();
+    expect((await req('POST', `/v1/field/instruments/${id}/retire`, SUP, { reason: 'SYNTHETIC lost' })).status).toBe(409);
+    expect((await req('GET', '/v1/field/instruments', T1)).json.data.find((i: any) => i.id === id)).toMatchObject({ retiredAt: expect.any(String), calibrationState: 'calibrated' }); // its record stays
+  });
 });
 
 describe('database guards', () => {
