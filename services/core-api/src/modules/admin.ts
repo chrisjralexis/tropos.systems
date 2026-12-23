@@ -12,15 +12,24 @@ import { redactString } from '../obs/log';
 
 type Row = Record<string, unknown>;
 
+const AuditQuery = z.object({ category: z.enum(['auth', 'money', 'charger', 'data_access', 'config', 'consent', 'energy', 'support']).optional(),
+  before: z.string().regex(/^\d{1,18}$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(200) });
+
 export function registerAdmin(app: Hono<Env>, deps: Deps) {
   app.get('/v1/audit-events', async (c) => {
     const p = requireAuth(c);
     if (!hasPerm(p, 'audit.read')) throw new ApiError('forbidden', 'audit.read required');
-    const category = c.req.query('category');
+    // C.10.6: filter and page here. Operations filtered the newest 200 entries in the browser, so "Money" could look empty while there
+    // were entries. `before` is the id of the last entry seen; the order is by time, then id, so pages neither overlap nor skip.
+    const f = AuditQuery.safeParse({ category: c.req.query('category'), before: c.req.query('before'), limit: c.req.query('limit') });
+    if (!f.success) throw new ApiError('bad_request', 'category, before or limit is not valid', f.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    const { category, before, limit } = f.data;
     const rows = (await deps.db.tx(ctxFor(p, 'audit.read'), (q) => q.query<Row>(
       `SELECT id, tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail, occurred_at FROM audit_events
-       WHERE ($1::text IS NULL OR category=$1) ORDER BY occurred_at DESC, id DESC LIMIT 200`, [category ?? null]))).rows;
-    return c.json({ data: rows.map((r) => ({ ...r, id: num(r.id), occurred_at: iso(r.occurred_at) })) });
+       WHERE ($1::text IS NULL OR category=$1) AND ($2::bigint IS NULL OR (occurred_at, id) < (SELECT b.occurred_at, b.id FROM audit_events b WHERE b.id=$2::bigint))
+       ORDER BY occurred_at DESC, id DESC LIMIT $3`, [category ?? null, before ?? null, limit + 1]))).rows;
+    const data = rows.slice(0, limit).map((r) => ({ ...r, id: num(r.id), occurred_at: iso(r.occurred_at) }));
+    return c.json({ data, nextBefore: rows.length > limit ? String(data.at(-1)!.id) : null });
   });
 
   app.get('/v1/tenants', async (c) => {
