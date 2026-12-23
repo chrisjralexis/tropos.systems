@@ -66,6 +66,7 @@ The full file → endpoint list is generated in [reference/client-api-map.md](..
   - a session that is still finalising says so.
 - **Money:** minor units, shown with the tax basis; one currency at a time.
 - **Offline:** last-known data is labelled with its age; a connector whose charger stopped reporting is never "available" ([docs/55](../../55-driver-maps-offline.md)).
+- **What others type is text:** names, addresses and hours of a station come from its operator. The map is a page of its own (`mapHtml.ts`): escape them there, and use `inScript` for data in its script.
 - **Secrets:** none in `EXPO_PUBLIC_*`; tokens in the secure store.
 
 ## Permissions and boundaries

@@ -2,12 +2,12 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 23 December 2026. **C.10.6, functional completeness, experience and the corporate website, is complete** ([report](qa/phase-c10.6-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
+**Last updated:** 23 December 2026. **C.10.7, quality assurance and hardening of everything built before, is complete** ([report](qa/phase-c10.7-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
 
 **Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
 2. **Release candidate `v1.0.0-rc.2`** — immutable tag at `609fed3` on `main`, made by the owner on 22 December 2026 after every check passed on that commit ([release readiness §11](qa/c10.2-release-readiness.md#11-nomination-22-december-2026), OA-C102-02). For private staging only. No image is published and nothing is deployed.
-3. **`main`** — the candidate plus Energy charts (#51), the newer test browser (#52), C.10.3C, C.10.4, C.10.5, C.10.6 and C.10.7 ([CHANGELOG](../CHANGELOG.md), "Unreleased"). Schema head `0095_field_instrument_certificates.sql` (80 migrations; `rc.2` has 74 and can run on it, tried up to `0093` on 23 December 2026). A third candidate is recommended instead of deploying rc.2 ([readiness §13](qa/c10.2-release-readiness.md#13-nomination-package-for-100-rc3), OA-C105-02). **No image can be published at present:** one high finding in Debian's `libc6` has no correction (OA-C105-01). Every pull request was merged with all eight checks passing. [What each merge since `rc.1` contained, and how `main`'s own runs went](#merges-since-rc1).
+3. **`main`** — the candidate plus Energy charts (#51), the newer test browser (#52), C.10.3C, C.10.4, C.10.5, C.10.6 and C.10.7 ([CHANGELOG](../CHANGELOG.md), "Unreleased"). Schema head `0095_field_instrument_certificates.sql` (80 migrations; `rc.2` has 74 and can run on it, tried on 23 December 2026). A third candidate is recommended instead of deploying rc.2 ([readiness §13 and §14](qa/c10.2-release-readiness.md#13-nomination-package-for-100-rc3), OA-C105-02). **No image can be published at present:** one high finding in Debian's `libc6` has no correction (OA-C105-01). Every pull request was merged with all eight checks passing. [What each merge since `rc.1` contained, and how `main`'s own runs went](#merges-since-rc1).
 4. **Staging and commercial releases** — none exist. Staging needs the owner decisions in the [staging checklist](qa/c9i-staging-preparation.md).
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
@@ -26,6 +26,15 @@
 | **Tropos Edge** (C.9E.1, C.9EF; laboratory alpha) | Gateway identity (Ed25519, typed-fingerprint approval, signed requests, replay protection); read-only agent (writes refused in code); bounded store-and-forward with reported data loss, forgotten only when Tropos Core's receipt names it (C.10.2); telemetry protocol 1 (idempotent); Edge & connectivity in Energy; descriptive before/after diagnostics; controlled "Edge diagnostic summary" report; **C.10.6:** an alert when a gateway's health reports are refused or stop arriving | Equipment is the **synthetic simulator** only; one synthetic profile | Any real equipment profile or physical interoperability (bench tests docs/100); signed packages and updates (C.9E.4); merge into energy intervals |
 | **Corporate website** | **C.10.6:** ten kinds of page for seven products and what they share, with a status for every capability; real pictures of the demonstration with [recorded origin](../apps/website/assets/PROVENANCE.md); no script, cookie or form. A preview build that search engines must not list, and a publication build for `tropos.systems` ([106](106-website-publication-runbook.md)) | — | Publication, contact details, legal texts (OA-09, OA-15, OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.10.7 in one paragraph
+
+No new product. What C.10.5 and C.10.6 built was tried again with the intention to break it: 41 defects, 13 of them serious, each
+corrected with a test. Figures and records now keep their meaning when a facility closes, equipment is replaced or a gateway was
+silent; open work is never cut from a list; the evidence for invoices measures whole days; only the customer can say that the customer
+accepted a job, and of two decisions at the same moment one is kept; what an operator types about a station is text on a driver's map. The slowest answers for a large organisation are up
+to 90 times faster with the same figures. Every operation of the API is tested without a sign-in, by a driver, and with broken input ([report](qa/phase-c10.7-report.md)).
+Developer-verified; nobody else has validated it.
 
 ## C.10.6 in one paragraph
 
@@ -320,9 +329,10 @@ Use this page, the remaining-work register and the owner action register instead
 | #57 | Operations totals over the whole period (B47) |
 | #58 to #61 | C.10.4: handbook and guides; maintainability; integrations, pathway, ownership; cold-start rehearsal, report and B57 |
 | #62 to #65 | C.10.5: Edge; advisories of 22 December; Transition and the API document; Windows and macOS, staging assessment, report |
-| #66 to #69, and the last one of the phase | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
+| #66 to #70 | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
+| #71 to #74, and the last one of the phase | C.10.7: life of a facility, Field, Edge; open work, top-ups, usage evidence; keyboard, map, website; the customer's word, two people at once, speed, the API document; report |
 
 **`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
 #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
-after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`), #63 (`853db2b`), #62 (`fe0d3a4`), #64 (`18ee99a`), #65 (`e55f107`), #66 (`bb9b4fd`), #67 (`6181e0c`) and #68 (`9078b0a`). For #69 and the last one see the [report](qa/phase-c10.6-report.md#9-checks). The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
+after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`), #63 (`853db2b`), #62 (`fe0d3a4`), #64 (`18ee99a`), #65 (`e55f107`), #66 (`bb9b4fd`), #67 (`6181e0c`), #68 (`9078b0a`), #69 (`944f9cb`), #70 (`2ea1e58`), #71 (`ef87892`), #72 (`753872f`), #73 (`5550d1e`) and #74 (`cfd743d`). The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
 one Firefox page load failed and passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)); no product defect was found.

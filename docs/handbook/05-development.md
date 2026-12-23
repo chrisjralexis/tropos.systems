@@ -40,10 +40,12 @@
 | Validation | zod at every API boundary (`body`, `queryParams`). Errors use the JSON envelope (`http/errors.ts`) with a correlation id |
 | Authorisation | `requireAuth`, then `hasPerm`/`siteAllowed`, then `db.tx(ctxFor(p, perm))`. Return 404, not 403, when the object belongs to someone else, so existence does not leak |
 | Idempotency | Money and equipment mutations take an `idempotencyKey` and run through `idempotent()`. An ambiguous external outcome is `outcome_unknown` and is never retried automatically |
+| Two people at once | What was judged before the change is looked at again inside it, with the row locked: `stillIs` (`modules/common.ts`), or `UPDATE … WHERE <state as judged> RETURNING`. The second person gets 409 `changed_meanwhile`, never a thank-you. Test it on PostgreSQL: the embedded database has one connection and hides the race (`c107-at-once.test.ts`) |
+| Who decides | A change asks for a role or a permission to write, never for one to read. What the customer says asks for a role of the customer |
 | Audit | `audit()` in the same transaction as the change, with a category |
 | Synthetic data | Labelled SYNTHETIC. Excluded from official reports outside demo. Fixture e-mail addresses use `example.invalid` |
 | Comments | Explain **why**: invariants, units, failure behaviour, security assumptions. No comments that restate the code |
-| UI | Preserve the established Tropos design system. Do not redesign established Driver or Operations visuals. Accessibility: axe has no serious or critical issues; labels on every control |
+| UI | Preserve the established Tropos design system. A bar that stays in view leaves room above a focused control with `scroll-margin` on the controls (`ui.css`), not with a padding on the page: WebKit then loses the place of Back. Do not redesign established Driver or Operations visuals. Accessibility: axe has no serious or critical issues; labels on every control |
 | Driver | Read the versioned Expo SDK 57 documentation before changing native or Expo code (AGENTS.md) |
 
 ## 3 · Debugging

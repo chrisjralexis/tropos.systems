@@ -267,7 +267,7 @@ Edge facts shown as present while a gateway is out of contact, work lost when a 
 | B57 | Currency of support cases and disputes in the API (`GET /v1/support/cases`), for an operator that charges in more than one | **Closed** in C.10.4: a case answers with the currency of its payment | — |
 | B58 | Transition: an emission factor for heavy fuel oil and other fuels, so that a country that burns them has power-sector CO₂ | Not built. An institution has to choose the factor; until then the figure is unavailable, with the reason | 0.5 after the decision |
 | B27 | Design System 2.0 on remaining screens | Partial. Every React file 28 % → 30 % (Transition 0 % → 34 %, Driver 7 % → 12 %) | 15–25 |
-| B42 | Firefox first page | 45 cross-browser jobs with the newer Playwright (23 December 2026, from the logs of every run since #52), no hang; before it 9 of 200. To be closed at 50 | — |
+| B42 | Firefox first page | 51 completed cross-browser jobs with the newer Playwright (23 December 2026, from the logs of every run since #52), no hang; before it 9 of 200. At the old rate, 51 jobs without a hang would still happen once in ten times, so it is counted again at 100 | — |
 
 ## C.10.4 changes
 
@@ -298,6 +298,16 @@ advisories of 22 December.
 | N23 | Screen for a manufacturer connection | API only | 2, with the first pilot account |
 | N24 | Accounting journal and billing statements | API only | 1, with the payment provider |
 | — | Answers of the remaining 281 operations in the API document | 87 of 368 described; next are the reports, commissioning and connections of `/v1/energy` ([steps](../handbook/05-development.md#describing-the-answers-of-an-area)) | Not estimated in days: small for each area |
+
+## C.10.7 changes
+
+[Report](phase-c10.7-report.md). 41 defects found and corrected, none of them from this register. No new product.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B27 | Design System 2.0 on remaining screens | Partial. Priority screens 74 % → 77 %; every React file 35 % → 37 % (Energy 71 %, Transition 35 %, Operations 19 %, Driver 12 %) | 15–25 |
+| B60 | Energy: daily totals kept beside the 15-minute readings. The portfolio of 120 facilities takes half a second and grows with the readings of the period ([measured](../50-performance.md#5--one-large-organisation-through-the-api-c107)) | Not needed for a pilot | 3, beyond a few hundred facilities |
+| N10, N13 | Left out on purpose: a screen that erases a person's data needs REAP's rule first (OA-C963-02); N13 is not a small correction | As above | As above |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
