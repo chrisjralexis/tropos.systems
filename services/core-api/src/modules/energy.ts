@@ -226,12 +226,15 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
           sum(generation_kwh) gen, sum(consumption_kwh) cons, sum(grid_import_kwh) imp, sum(grid_export_kwh) exp, avg(battery_soc_pct) soc,
           count(*) FILTER (WHERE quality='missing') missing, count(*) n
         FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, per.from.toISOString(), per.to.toISOString(), String(s.timezone ?? 'UTC')])).rows;
-      const alarms = (await q.query<Row>('SELECT * FROM alarms WHERE energy_site_id=$1 ORDER BY (cleared_at IS NOT NULL), raised_at DESC, id LIMIT 201', [s.id])).rows;
+      const alarms = (await q.query<Row>(`SELECT a.*, w.id AS wo_id, w.title AS wo_title FROM alarms a
+        LEFT JOIN LATERAL (SELECT id, title FROM work_orders WHERE alarm_id=a.id AND state NOT IN ('done','cancelled') ORDER BY created_at LIMIT 1) w ON true
+        WHERE a.energy_site_id=$1 ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`, [s.id])).rows;
       const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
       return { summary, series, alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
     if (!canSeeMoney(p)) out.summary!.estimatedSavings = null;
+    const assigns = siteAllowed(p, 'workorders.write', out.summary!.tenantId, out.summary!.id); // who does the job is said to those who may assign it
     return c.json({
       ...out.summary,
       bucket: ((b) => (b === 'hour' || b === 'month' || b === 'year' ? b : 'day'))(c.req.query('bucket')),
@@ -241,8 +244,9 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         // A bucket is complete only if every expected 15-min interval arrived (partial first/last days are flagged).
         complete: num(r.missing) === 0 && num(r.n) === expectedIntervalsIn(String(r.t instanceof Date ? r.t.toISOString() : r.t), c.req.query('bucket')) })),
       alarmsTruncated: out.alarms.truncated, workOrdersTruncated: out.workOrders.truncated,
-      alarms: out.alarms.rows.map((a) => ({ id: a.id, deviceId: a.device_id, severity: a.severity, message: a.message, source: a.source, raisedAt: iso(a.raised_at), clearedAt: iso(a.cleared_at) })),
-      workOrders: out.workOrders.rows.map((w) => ({ id: w.id, kind: w.kind, title: w.title, state: w.state, dueOn: w.due_on instanceof Date ? w.due_on.toISOString().slice(0, 10) : w.due_on, alarmId: w.alarm_id, deviceId: w.device_id ?? null, findings: w.findings ?? null, completedAt: iso(w.completed_at),
+      alarms: out.alarms.rows.map((a) => ({ id: a.id, deviceId: a.device_id, severity: a.severity, message: a.message, source: a.source, raisedAt: iso(a.raised_at), clearedAt: iso(a.cleared_at),
+        acknowledgedAt: iso(a.acknowledged_at), workOrder: a.wo_id ? { id: a.wo_id as string, title: a.wo_title as string } : null })),
+      workOrders: out.workOrders.rows.map((w) => ({ id: w.id, kind: w.kind, title: w.title, state: w.state, dueOn: w.due_on instanceof Date ? w.due_on.toISOString().slice(0, 10) : w.due_on, alarmId: w.alarm_id, deviceId: w.device_id ?? null, assigneeUserId: assigns ? (w.assignee_user_id as string) ?? null : null, findings: w.findings ?? null, completedAt: iso(w.completed_at),
         customerAck: w.customer_ack_status ? { status: w.customer_ack_status as 'accepted' | 'disputed', at: iso(w.customer_ack_at), note: (w.customer_ack_note as string | null) ?? null } : null })),
       integrations: out.summary!.devices.map((d) => ({ deviceId: d.id, adapter: d.adapter, assessment: vendor(d.adapter) ?? null })),
     });
@@ -378,6 +382,12 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     }
     const id = newId('wo');
     await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, async (q) => {
+      // One open job for an alarm (C.10.7): two people who answer the same alarm do not send two technicians. Locked, so that both cannot be first.
+      if (req.alarmId) {
+        await q.query('SELECT 1 FROM alarms WHERE id=$1 FOR UPDATE', [req.alarmId]);
+        const open = (await q.query<Row>(`SELECT id, title FROM work_orders WHERE alarm_id=$1 AND state NOT IN ('done','cancelled') LIMIT 1`, [req.alarmId])).rows[0];
+        if (open) throw new ApiError('conflict', `this alarm already has an open work order: ${open.title as string}`, { reason: 'alarm_has_work_order', workOrderId: open.id });
+      }
       await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,charger_id,device_id,alarm_id,kind,title,due_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [id, tenantId, energySiteId, siteId, req.chargerId ?? null, req.deviceId ?? null, req.alarmId ?? null, req.kind, req.title, req.dueOn ?? null, p.userId]);
       await audit(q, c, { tenantId, action: 'workorder.created', category: req.chargerId ? 'charger' : 'energy', targetType: 'work_order', targetId: id, detail: { chargerId: req.chargerId ?? null, deviceId: req.deviceId ?? null } });

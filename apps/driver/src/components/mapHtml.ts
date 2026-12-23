@@ -15,8 +15,11 @@ export interface Props {
   onRoute?: (id: string, route: RouteResult) => void;
 }
 
+/** A value as JSON inside a <script>: "</script>" in a station's address would end the script and leave every driver without a map (C.10.7). */
+const inScript = (v: unknown) => JSON.stringify(v).replace(/[<\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export function buildHtml() {
-  const payload = JSON.stringify(
+  const payload = inScript(
     ALL_SITES.map((s) => ({
       id: s.id,
       name: s.name,
@@ -83,9 +86,9 @@ export function buildHtml() {
 <script>${CLUSTER_JS}</script>
 <script>
   var SITES = ${payload};
-  var NETWORKS = ${JSON.stringify(NETWORKS)};
-  var DRIVER = ${JSON.stringify(DRIVER)};
-  var PROVIDERS = ${JSON.stringify(MAP_PROVIDERS)};
+  var NETWORKS = ${inScript(NETWORKS)};
+  var DRIVER = ${inScript(DRIVER)};
+  var PROVIDERS = ${inScript(MAP_PROVIDERS)};
   var map, markers = {}, routeLayer = null, mounted = false, cluster = null;
 
   // 15 of the 22 sites sit within ~6 km of St George's and 16 pairs are under
@@ -98,6 +101,9 @@ export function buildHtml() {
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(msg);
     else if (window.parent !== window) window.parent.postMessage(msg, '*');
   }
+
+  // Names, addresses and hours are typed by the operators of the stations: they are text here, never HTML (C.10.7).
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
   function pinHtml(s, selected) {
     var net = NETWORKS[s.network] || NETWORKS.other;
@@ -112,7 +118,7 @@ export function buildHtml() {
     if (s.state === 'unknown') { bg = '#fff'; fg = '#54576A'; border = '#D8D5CF'; dot = '#666A77'; dashed = 'dashed'; }
     return '<div class="tpin' + (selected ? ' sel' : '') + '" style="background:' + bg +
       ';border:1px ' + dashed + ' ' + border + ';color:' + fg + '">' +
-      '<span class="tdot" style="background:' + dot + ';' + pulse + '"></span>' + s.pill + '</div>';
+      '<span class="tdot" style="background:' + dot + ';' + pulse + '"></span>' + esc(s.pill) + '</div>';
   }
 
   function popupHtml(s) {
@@ -130,15 +136,15 @@ export function buildHtml() {
       '<div class="pop-h"><span class="tdot" style="background:' + net.color + '"></span>' +
         '<span style="font:600 9px \\'JetBrains Mono\\',monospace;letter-spacing:.1em;color:' + net.deep + '">' + net.name.toUpperCase() + '</span>' +
         accessChip + '</div>' +
-      '<div class="pop-name">' + s.name + '</div>' +
-      '<div class="pop-sub">' + s.address + ' · ' + s.parish + '<br>' + s.crow.toFixed(1) + ' km from ' + DRIVER.label + ' (straight line)</div>' +
+      '<div class="pop-name">' + esc(s.name) + '</div>' +
+      '<div class="pop-sub">' + esc(s.address) + ' · ' + esc(s.parish) + '<br>' + s.crow.toFixed(1) + ' km from ' + DRIVER.label + ' (straight line)</div>' +
       '<div class="pop-rule"></div>' +
-      '<div class="pop-row"><span>' + s.maxKw + ' kW · ' + s.types.join(' / ') + '</span><span style="white-space:nowrap">' + priceLine + '</span></div>' +
-      '<div class="pop-row" style="margin-top:5px"><span>' + s.hours + '</span></div>' +
+      '<div class="pop-row"><span>' + s.maxKw + ' kW · ' + esc(s.types.join(' / ')) + '</span><span style="white-space:nowrap">' + esc(priceLine) + '</span></div>' +
+      '<div class="pop-row" style="margin-top:5px"><span>' + esc(s.hours) + '</span></div>' +
       '<div class="pop-status" style="color:' + statusColor + '">' + statusText + '</div>' +
       '<div class="pop-btns">' +
-        '<button class="pop-btn" style="background:#174C4F;color:#fff" onclick="details(\\'' + s.id + '\\')">Details</button>' +
-        '<button class="pop-btn" style="background:#fff;color:#14151A;border:1px solid #D8D5CF" onclick="directions(\\'' + s.id + '\\')">Directions</button>' +
+        '<button class="pop-btn" style="background:#174C4F;color:#fff" data-id="' + esc(s.id) + '" onclick="details(this.dataset.id)">Details</button>' +
+        '<button class="pop-btn" style="background:#fff;color:#14151A;border:1px solid #D8D5CF" data-id="' + esc(s.id) + '" onclick="directions(this.dataset.id)">Directions</button>' +
       '</div></div>';
   }
 
@@ -171,7 +177,14 @@ export function buildHtml() {
       // a pin is 24 px high (30 px when chosen), so two anchors closer than about 38 px can leave less than the 24 px of a
       // pin that WCAG 2.2 (2.5.8) asks for. It was 20 px: with Hillsborough chosen, 19 px of its neighbour was left (C.10.6).
       maxClusterRadius: function (z) { return z >= CLUSTER_OFF_ZOOM ? 40 : 48; },
-      spiderfyOnMaxZoom: false,
+      // Stations at one place (two operators in one car park) never come apart by zooming: a tap spreads them in a column, one pin below
+      // the other. Without this they stayed one count that did nothing when tapped (C.10.7).
+      spiderfyOnMaxZoom: true,
+      spiderfyShapePositions: function (n, at) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(L.point(at.x, at.y + (i - (n - 1) / 2) * 40));
+        return out;
+      },
       showCoverageOnHover: false,
       // C.7 (C7-11): no cluster animation. While it ran, a pin was briefly drawn on both the old and new zoom layers,
       // so two copies of one station overlapped (an intermittent target-size finding in the WebKit sweep); it also
@@ -295,6 +308,14 @@ export function buildHtml() {
     if (!still && size.x > 0 && size.y > 0) map.flyTo([lat, lng], zoom, { duration: 0.6 });
     else map.setView([lat, lng], zoom, { animate: false });
   }
+  // The card of the chosen station. The view may have ended with the station still under a count: then the count is spread first. The
+  // library does that itself, but without animation it closes the spread again at the end of the same zoom, card included (C.10.7).
+  function openCard(m) {
+    var seen = cluster.getVisibleParent(m);
+    if (!seen || seen === m) return m.openPopup();
+    cluster.once('spiderfied', function () { m.openPopup(); });
+    seen.spiderfy();
+  }
   window.__apply = function (opts) {
     var shown = render(opts.ids, opts.selectedId);
     if (!mounted) { mounted = true; fit(shown); }
@@ -306,7 +327,7 @@ export function buildHtml() {
         if (!m) return;
         // Past CLUSTER_OFF_ZOOM the marker is uncollapsed, but if the fly was
         // interrupted it may still be inside a cluster — expand it first.
-        if (cluster && !map.hasLayer(m)) cluster.zoomToShowLayer(m, function () { m.openPopup(); });
+        if (cluster && !map.hasLayer(m)) cluster.zoomToShowLayer(m, function () { setTimeout(function () { if (markers[opts.selectedId] === m) openCard(m); }, 0); });
         else m.openPopup();
       }, still ? 0 : 640);
     } else if (!opts.selectedId) { fit(shown); }

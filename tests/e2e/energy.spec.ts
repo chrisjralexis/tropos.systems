@@ -318,7 +318,14 @@ test('C.9R Journeys 5–6: a correction keeps the original, states its status, a
   await expect(page.locator('body')).not.toContainText('Export figures look low'); // another person's dispute note
 });
 
-test('Journey D (C.9.6.3 B34): portfolio maintenance → overdue work → facility → closure → maintenance report draft', async ({ page }) => {
+test('Journey D (C.9.6.3 B34): portfolio maintenance → overdue work → facility → closure → maintenance report draft', async ({ page, request }) => {
+  // Its own job, overdue since yesterday. It closed the one overdue job of the demonstration data, and every test that looks for that job
+  // then passed or failed by the order of the files (found by running them in the opposite order, C.10.7).
+  const title = 'Restore the logger of the second array (synthetic)', day = new Date(Date.now() - 36 * 3_600_000).toISOString().slice(0, 10);
+  const { token } = await (await request.post('http://127.0.0.1:4000/v1/auth/dev-login', { data: { email: 'energy.manager@example.invalid' } })).json();
+  const core = async (path: string, data: object) => { const r = await request.post(`http://127.0.0.1:4000/v1/work-orders${path}`, { data, headers: { authorization: `Bearer ${token}` } }); expect(r.ok(), path).toBe(true); return r.json(); };
+  const { id } = await core('', { energySiteId: 'esite_res_morne', kind: 'corrective', title, dueOn: day });
+  await core(`/${id}/state`, { state: 'scheduled' }); await core(`/${id}/state`, { state: 'in_progress' });
   await signIn(page, 'REAP asset manager');
   await page.getByRole('navigation', { name: 'Portfolio views' }).getByRole('link', { name: 'Maintenance' }).click();
   await expect(page.getByRole('heading', { name: 'Maintenance', level: 1 })).toBeVisible();
@@ -331,10 +338,9 @@ test('Journey D (C.9.6.3 B34): portfolio maintenance → overdue work → facili
   await expect(page).toHaveURL(/#\/maintenance\?due=overdue/);
   const work = page.getByRole('table', { name: 'Work orders' });
   await expect(work.getByText('Overdue').first()).toBeVisible();
-  const title = 'Restore monitoring gateway; confirm data backfill (synthetic)';
   await work.getByRole('link', { name: title }).click();
   await expect(page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: /^Alarms & maintenance/ })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'Close with findings' }).first().click();
+  await page.getByRole('button', { name: `Close with findings: ${title}` }).click();
   await page.getByLabel(/Findings for/).fill('Gateway power supply replaced; backfill confirmed for the outage window (synthetic).');
   await page.getByRole('button', { name: 'Close work order' }).click();
   await expect(page.getByText(/Findings: Gateway power supply replaced/)).toBeVisible();

@@ -142,7 +142,7 @@ ${crumbs}${p.eyebrow ? `<p class="eyebrow rise">${product ? productIcon(p.slug) 
   const menus = `<div popover id="menu-products" class="menu"><nav aria-label="Products" class="wrap groups">${groups}<p class="all"><a href="${href('products')}">All products and how they fit together&nbsp;${arrow}</a></p></nav></div>
 <div popover id="menu-site" class="menu phone"><nav aria-label="Menu" class="groups">${groups}<div class="plain"><a href="${href('products')}"${here_('products')}>All products</a>${main.map((n) => `<a href="${href(n.slug)}"${here_(n.slug)}>${esc(n.nav)}</a>`).join('')}</div></nav></div>`;
 
-  const title = p.slug === 'index' ? `${SITE.name}: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}` : `${p.title} · ${SITE.name}`;
+  const title = p.slug === 'index' ? `${SITE.name}: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}` : p.title.includes(SITE.name) ? p.title : `${p.title} · ${SITE.name}`;
   const indexed = publish && !p.hidden;
   const url = `${siteUrl}/${address(p.slug)}`;
   const og = publish ? `<meta property="og:url" content="${esc(url)}">
@@ -156,10 +156,10 @@ ${crumbs}${p.eyebrow ? `<p class="eyebrow rise">${product ? productIcon(p.slug) 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(p.lede)}">
+<meta name="description" content="${esc(p.summary ?? p.lede)}">
 ${indexed ? `<link rel="canonical" href="${esc(url)}">` : '<meta name="robots" content="noindex, nofollow">'}
 <meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(p.lede)}">
+<meta property="og:description" content="${esc(p.summary ?? p.lede)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(SITE.name)}">
 <meta property="og:locale" content="en_GB">

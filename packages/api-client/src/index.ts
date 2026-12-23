@@ -107,8 +107,8 @@ export interface EnergySiteDetail extends EnergySiteSummaryDto {
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */
   series: { t: string; generationKwh: number | null; consumptionKwh: number | null; gridImportKwh: number | null; gridExportKwh: number | null; batterySocPct: number | null; complete: boolean }[];
   /** What is open comes first; `…Truncated`: older finished ones are not listed. */ alarmsTruncated: boolean; workOrdersTruncated: boolean;
-  alarms: { id: string; deviceId: string | null; severity: string; message: string; source: string; raisedAt: string; clearedAt: string | null }[];
-  workOrders: { id: string; kind: string; title: string; state: string; dueOn: string | null; alarmId: string | null; deviceId: string | null; findings: string | null; completedAt: string | null;
+  alarms: { id: string; deviceId: string | null; severity: string; message: string; source: string; raisedAt: string; clearedAt: string | null; acknowledgedAt: string | null; /** Its open job. */ workOrder: { id: string; title: string } | null }[];
+  workOrders: { id: string; kind: string; title: string; state: string; dueOn: string | null; alarmId: string | null; deviceId: string | null; assigneeUserId: string | null; findings: string | null; completedAt: string | null;
     customerAck?: { status: 'accepted' | 'disputed'; at: string | null; note: string | null } | null }[];
   integrations: { deviceId: string; adapter: string; assessment: { vendor: string; status: string; paths: string[]; limitations: string[] } | null }[];
 }

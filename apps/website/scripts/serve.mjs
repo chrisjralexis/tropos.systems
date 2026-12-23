@@ -5,7 +5,7 @@ import http from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { headersFor } from '../deploy/headers.mjs';
+import { CACHE, headersFor } from '../deploy/headers.mjs';
 
 export const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
@@ -23,7 +23,7 @@ export function createSiteServer(dir = DIST) {
     const hit = malformed || name === '/_headers' || path.basename(wanted).startsWith('.') || !inside(wanted) ? null : wanted;
     const f = hit ?? path.join(dir, '404.html');
     const { 'Strict-Transport-Security': _s, 'Content-Security-Policy': csp, ...h } = headersFor(name, { publish }); // plain http on this computer
-    res.writeHead(hit ? 200 : 404, { ...h, 'Content-Security-Policy': csp.replace('; upgrade-insecure-requests', ''), 'Content-Type': TYPES[path.extname(f)] ?? 'application/octet-stream' });
+    res.writeHead(hit ? 200 : 404, { ...h, ...(hit ? {} : { 'Cache-Control': CACHE.lost }), 'Content-Security-Policy': csp.replace('; upgrade-insecure-requests', ''), 'Content-Type': TYPES[path.extname(f)] ?? 'application/octet-stream' });
     res.end(req.method === 'HEAD' ? undefined : readFileSync(f));
   });
 }

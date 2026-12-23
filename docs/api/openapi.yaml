@@ -1049,7 +1049,7 @@ paths:
     post: { summary: 'Always 403 — equipment control is disabled platform-wide', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '403': { description: disabled } } }
   /v1/work-orders:
     get: { summary: 'Work orders (workorders.read; site grants honoured). Filters: energySiteId, chargerId, assignedTo=me', responses: { '200': { description: ok } } }
-    post: { summary: 'Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404)', responses: { '201': { description: created }, '404': { description: asset or alarm not found } } }
+    post: { summary: 'Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404) that has no open work order', responses: { '201': { description: created }, '404': { description: asset or alarm not found }, '409': { description: 'the alarm has an open work order already (alarm_has_work_order, with its id and title)' } } }
   /v1/reports/national:
     get: { summary: 'Cross-tenant AGGREGATES only (reports.aggregate); small-cell suppression; no personal identifiers', responses: { '200': { description: ok } } }
   /v1/reports/operator:

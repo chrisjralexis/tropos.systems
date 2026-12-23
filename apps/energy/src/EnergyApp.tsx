@@ -13,7 +13,7 @@ import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
 import { SiteVisits } from './FieldDispatch';
 import { EdgeWorkspace } from './EdgeConnectivity';
-import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
+import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { SiteStatus, workToDo } from './SiteStatus';
@@ -26,6 +26,8 @@ import { SetupSummary } from './SetupSummary';
 import { endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
+import { answeredBy } from './unanswered';
+import { SiteAlarms, SiteJobs, type AlarmRow, type JobRow } from './SiteWork';
 import { ReportingConsentCard } from './Reporting';
 import { Template } from './Template';
 import { onDay, chartPeriod, periodStart, periodWords } from './dates';
@@ -221,7 +223,7 @@ export function EnergyApp() {
     store.set(null); setToken(null); location.hash = '';
   };
   const authHeader = async () => ({ authorization: `Bearer ${auth.mode === 'oidc' ? await holder.accessToken() : token}` });
-  const fetcher = async (path: string, init: RequestInit = {}) => fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...(await authHeader()) } });
+  const fetcher = answeredBy(async (path, init = {}) => fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...(await authHeader()) } }));
   const uploadFile = async (ownerType: string, ownerId: string, file: File, kind: string) => {
     setUi((u) => ({ ...u, busy: 'upload' }));
     try {
@@ -332,38 +334,53 @@ export function EnergyApp() {
     };
   });
   /** On the overview the first of them; all in Alarms & maintenance. What is open stands first. */
-  const listed = <T,>(name: 'alarms' | 'workOrders', rows: T[], open: number, truncated?: boolean) => {
+  const listed = <T,>(rows: T[], open: number, truncated?: boolean) => {
     const first = tab === 'overview' ? 8 : rows.length;
-    return { [name]: rows.slice(0, first), [`${name}More`]: rows.length > first ? `${rows.length - first}${truncated ? ' or more' : ''} others are in Alarms & maintenance.` : endOfList({ truncated }, rows.length, open) };
+    return { rows: rows.slice(0, first), more: rows.length > first ? `${rows.length - first}${truncated ? ' or more' : ''} others are in Alarms & maintenance.` : endOfList({ truncated }, rows.length, open) };
   };
-  const alarms = (d?.alarms ?? []).map((a) => ({ severity: a.severity, message: a.message, meta: `${onDay(a.raisedAt, d?.timezone)} · ${a.clearedAt ? 'cleared ' + onDay(a.clearedAt, d?.timezone) : 'open'} · ${a.source}`, open: !a.clearedAt, dot: a.clearedAt ? '#9A9DA8' : '#C13B2E' }));
-  const woStyle: Record<string, [string, string]> = { done: ['#E6F4F0', '#0A6E55'], scheduled: ['#EEF1FE', '#2B54D8'], in_progress: ['#FDF6E7', '#7A4E06'], cancelled: ['#F3F1EC', '#5F6270'], open: ['#F3F1EC', '#54576A'] };
-  const workOrders = (d?.workOrders ?? []).map((w) => {
+  // On the overview they are read; they are worked on in Alarms & maintenance.
+  const alarms: AlarmRow[] = (d?.alarms ?? []).map((a) => {
+    const works = !a.clearedAt && writeWo && tab === 'maintenance';
+    return { id: a.id, severity: a.severity, message: a.message, open: !a.clearedAt, job: a.workOrder, acknowledged: a.acknowledgedAt ? onDay(a.acknowledgedAt, d?.timezone) : null, busy: ui.busy === 'ack-' + a.id || ui.busy === 'wo-' + a.id,
+      meta: `${onDay(a.raisedAt, d?.timezone)} · ${a.clearedAt ? 'cleared ' + onDay(a.clearedAt, d?.timezone) : 'open'} · ${a.source}`,
+      acknowledge: works && !a.acknowledgedAt ? () => void act('ack-' + a.id, () => client.request('POST', `/v1/alarms/${a.id}/acknowledge`, {}), 'Alarm acknowledged.') : undefined,
+      raise: works && !a.workOrder ? () => void act('wo-' + a.id, () => client.request('POST', '/v1/work-orders', { energySiteId: d!.id, kind: 'corrective', title: `Investigate: ${a.message}`.slice(0, 200), alarmId: a.id, ...(a.deviceId ? { deviceId: a.deviceId } : {}) }), 'Work order raised from the alarm.') : undefined };
+  });
+  const workOrders: JobRow[] = (d?.workOrders ?? []).map((w) => {
+    const mayAnswer = !writeWo && w.state === 'done' && !w.customerAck;
     const dev = devList.find((x) => x.id === w.deviceId);
     const next = w.state === 'open' ? 'scheduled' : w.state === 'scheduled' ? 'in_progress' : w.state === 'in_progress' ? 'done' : null;
-    const st = woStyle[w.state] ?? woStyle.open!;
     return {
-      id: w.id, title: w.title, state: w.state.replace('_', ' ').toUpperCase(), bg: st[0], fg: st[1],
+      id: w.id, title: w.title, state: w.state, busy: ui.busy === 'wo-' + w.id,
       meta: `${WO_KIND[w.kind] ?? w.kind}${dev ? ' · ' + dev.make + ' ' + dev.model : ''}${w.dueOn ? ' · due ' + onDay(w.dueOn) : ''}${w.completedAt ? ' · closed ' + onDay(w.completedAt, d?.timezone) : ''}`,
       findings: w.findings ?? '',
       // Customer acknowledgement (energy owner): confirm or dispute completed work. REAP sees the result.
       ack: w.customerAck ? `Customer ${w.customerAck.status}${w.customerAck.at ? ' ' + onDay(w.customerAck.at, d?.timezone) : ''}${w.customerAck.note ? ': ' + w.customerAck.note : ''}`
         : w.state === 'done' ? 'Awaiting customer confirmation' : '',
-      canAck: !writeWo && w.state === 'done' && !w.customerAck,
-      accept: () => act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'accepted' }), 'Thank you. The work is confirmed.'),
+      accept: mayAnswer ? () => void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'accepted' }), 'Thank you. The work is confirmed.') : undefined,
       dispute: async () => {
         const note = await ask({ title: `Dispute “${w.title}”?`, consequence: 'REAP is told what is wrong and follows up. The work stays on record.', confirmLabel: 'Send dispute', reason: { label: 'What is wrong with this work?' } });
         if (note != null) void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'disputed', note }), 'Dispute sent to REAP.');
       },
       // C.10.1: send a technician to this job (Field work); the API decides whether this person may.
       planHref: next && (writeWo || (me?.permissions ?? []).includes('field.dispatch')) ? `#/field?job=${w.id}` : '',
-      canAdvance: writeWo && !!next, nextLabel: next === 'done' ? 'Close with findings' : next === 'in_progress' ? 'Start work' : 'Schedule',
-      advance: () => {
+      nextLabel: next === 'done' ? 'Close with findings' : next === 'in_progress' ? 'Start work' : 'Schedule',
+      advance: !writeWo || !next ? undefined : () => {
         if (next === 'done') { setDraft({ findingsFor: w.id, findings: '' }); setUi((u) => ({ ...u, form: 'findings' })); return; }
         if (next) act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/state`, { state: next }), `Work order moved to ${next.replace('_', ' ')}.`);
       },
     };
   });
+  const closeForm = () => setUi((u) => ({ ...u, form: null }));
+  const jobs = <SiteJobs {...listed(workOrders, workOrders.filter((w) => !['done', 'cancelled'].includes(w.state)).length, d?.workOrdersTruncated)} forms={{
+    form: ui.form, draft, canWrite: writeWo && !!d, busy: ui.busy === 'wo' || ui.busy === 'wo-' + draft.findingsFor, closing: workOrders.find((w) => w.id === draft.findingsFor)?.title ?? '',
+    set: (k) => (e) => setDraft((x) => ({ ...x, [k]: e.target.value })), open: () => { setDraft({ woKind: 'inspection' }); setUi((u) => ({ ...u, form: 'wo' })); }, close: closeForm,
+    kinds: Object.entries(WO_KIND).map(([value, label]) => ({ value, label })), devices: devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` })),
+    submit: onSite(() => act('wo', () => client.request('POST', '/v1/work-orders', {
+      energySiteId: d!.id, kind: draft.woKind ?? 'inspection', title: (draft.woTitle ?? '').trim(), ...(draft.woDue ? { dueOn: draft.woDue } : {}), ...(draft.woDevice ? { deviceId: draft.woDevice } : {}),
+    }), 'Work order raised.')),
+    submitFindings: () => act('wo-' + draft.findingsFor, () => client.request('POST', `/v1/work-orders/${draft.findingsFor}/state`, { state: 'done', findings: (draft.findings ?? '').trim() }), 'Work order closed with findings. Linked alarm cleared and equipment returned to service.'),
+  }} />;
   const recData = rec.data && rec.data.recommendations.length ? rec.data : null;
   const r0 = recData?.recommendations[0];
 
@@ -439,7 +456,7 @@ export function EnergyApp() {
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),
-    devices: devList, ...listed('alarms', alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated), ...listed('workOrders', workOrders, workOrders.filter((w) => !['DONE', 'CANCELLED'].includes(w.state)).length, d?.workOrdersTruncated), noAlarms: alarms.length === 0, noWorkOrders: workOrders.length === 0,
+    devices: devList, siteAlarms: <SiteAlarms {...listed(alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated)} />, siteJobs: jobs,
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
@@ -454,13 +471,12 @@ export function EnergyApp() {
     retry: me && !me.permissions.includes('energy.read') ? null : () => { account.reload(); portfolio.reload(); site.reload(); siteWork.reload(); }, // retrying cannot grant access
     toast: ui.toast, toastDot: ui.toast?.tone === 'warn' ? '#E8A93B' : '#3FC59A',
     busy: ui.busy,
-    canWriteEnergy: writeEnergy && !!d, canWriteWo: writeWo && !!d,
+    canWriteEnergy: writeEnergy && !!d,
     form: ui.form, draft,
-    openForm: (f: string) => () => { setDraft(f === 'device' ? { kind: 'inverter', adapter: 'none' } : f === 'wo' ? { woKind: 'inspection' } : {}); setUi((u) => ({ ...u, form: u.form === f ? null : f })); },
-    closeForm: () => setUi((u) => ({ ...u, form: null })),
+    openForm: (f: string) => () => { setDraft(f === 'device' ? { kind: 'inverter', adapter: 'none' } : {}); setUi((u) => ({ ...u, form: u.form === f ? null : f })); },
+    closeForm,
     set,
     deviceKinds: Object.entries(KIND).map(([value, label]) => ({ value, label })),
-    woKinds: Object.entries(WO_KIND).map(([value, label]) => ({ value, label })),
     adapterOptions: [{ key: 'none', label: 'No telemetry (nameplate only)' }, ...ingestAdapters],
     ingestAdapters,
     ingestDetail: (ingestAdapters.find((a) => a.key === (draft.ingestAdapter ?? ingestAdapters[0]?.key)) ?? ingestAdapters[0])?.detail ?? '',
@@ -468,11 +484,6 @@ export function EnergyApp() {
       kind: draft.kind ?? 'inverter', manufacturer: (draft.manufacturer ?? '').trim(), model: (draft.model ?? '').trim(), serial: (draft.serial ?? '').trim(),
       adapter: isPlanned ? 'none' : draft.adapter ?? 'none', ...(draft.ratedKw ? { ratedKw: Number(draft.ratedKw) } : {}), ...(draft.kind === 'battery' && draft.capacityKwh ? { capacityKwh: Number(draft.capacityKwh) } : {}), ...(draft.warrantyUntil ? { warrantyUntil: draft.warrantyUntil } : {}),
     }), 'Equipment added to the asset register.')),
-    submitWo: onSite(() => act('wo', () => client.request('POST', '/v1/work-orders', {
-      energySiteId: d!.id, kind: draft.woKind ?? 'inspection', title: (draft.woTitle ?? '').trim(), ...(draft.woDue ? { dueOn: draft.woDue } : {}), ...(draft.woDevice ? { deviceId: draft.woDevice } : {}),
-    }), 'Work order raised.')),
-    submitFindings: () => act('wo-' + draft.findingsFor, () => client.request('POST', `/v1/work-orders/${draft.findingsFor}/state`, { state: 'done', findings: (draft.findings ?? '').trim() }), 'Work order closed with findings. Linked alarm cleared and equipment returned to service.'),
-    findingsTitle: workOrders.find((w) => w.id === draft.findingsFor)?.title ?? '',
     downloadHtml: () => download('html'), downloadCsv: () => download('csv'),
     simulate: onSite(() => act('ingest', async () => {
       const r: any = await client.request('POST', `/v1/integrations/${draft.ingestAdapter ?? ingestAdapters[0]?.key}/simulate`, { energySiteId: d!.id, date: draft.ingestDate || yesterday });
@@ -513,14 +524,13 @@ export function EnergyApp() {
         {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}
         {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} backHref={`#/site/${d.id}/overview`} /> : null}
         {tab === 'documents' ? <DocumentsCard client={client} siteId={d.id} canWrite={writeEnergy || writeWo} act={act} download={downloadDoc} upload={(file, kind) => uploadFile('energy_site', d.id, file, kind)} /> : null}
-        {tab === 'maintenance' ? <MaintenanceCard client={client} siteId={d.id} canWrite={writeWo} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} workOrders={workOrders.map((w) => ({ id: w.id, title: w.title, state: w.state }))} /> : null}
+        {tab === 'maintenance' ? <MaintenanceCard client={client} siteId={d.id} canWrite={writeWo} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} jobs={(d.workOrders ?? []).filter((w) => !['done', 'cancelled'].includes(w.state))} /> : null}
         {tab === 'maintenance' && (me?.permissions ?? []).includes('workorders.read') ? <SiteVisits siteId={d.id} fetcher={fetcher} /> : null}
-        {tab === 'maintenance' ? <AlarmActions client={client} siteId={d.id} canWrite={writeWo} act={act} alarms={(d.alarms ?? []).map((a) => ({ id: a.id, message: a.message, severity: a.severity, open: !a.clearedAt, deviceId: a.deviceId }))} /> : null}
         {tab === 'inspections' ? <InspectionsCard client={client} siteId={d.id} canRecord={writeWo} canDecide={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} upload={(findingId, file) => uploadFile('finding', findingId, file, 'closure_evidence')} /> : null}
         {tab === 'documents' ? (devList.length ? <WarrantyCard client={client} siteId={d.id} canWrite={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} /> : null) : null}
         {tab === 'equipment' ? (devList.length ? <HistoryCard client={client} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} /> : null) : null}
       </Stack>
-      {tab === 'reports' ? <ScheduleReport client={client} siteId={d.id} canWrite={writeEnergy} act={act} /> : null}
+      {tab === 'reports' ? <ScheduleReport client={client} siteId={d.id} canWrite={writeEnergy} act={act} toast={toast} /> : null}
     </>) : null,
   };
   return <Template v={v} />;

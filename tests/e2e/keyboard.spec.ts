@@ -56,3 +56,28 @@ test('keyboard: a wide Transition table can be reached and scrolled without a mo
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   await expect.poll(() => region.evaluate((e) => e.scrollLeft)).toBeGreaterThan(before);
 });
+
+// C.10.7 (WCAG 2.2, 2.4.11): moving backwards, the browser scrolled the focused control to the top edge, under the bar that stays there.
+for (const [name, url, ready] of [
+  ['Operations', 'http://127.0.0.1:3000/?role=operator&view=tariffs', (p) => expect(p.getByTestId('data-notice')).toContainText(/Tropos Core/, { timeout: 20_000 })],
+  ['Energy', 'http://127.0.0.1:5174/?as=energy.manager%40example.invalid#/site/esite_coral_resort/performance', (p) => expect(p.getByRole('button', { name: 'Ask', exact: true })).toBeVisible({ timeout: 20_000 })],
+  ['Transition', 'http://127.0.0.1:5176/?as=transition.viewer%40example.invalid#/submissions/GD', (p) => expect(p.getByRole('button', { name: 'History' }).first()).toBeVisible({ timeout: 20_000 })],
+] as [string, string, (p: Page) => Promise<unknown>][]) {
+  test(`keyboard: ${name} on a phone: nothing that Shift+Tab reaches is covered by the bar at the top`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(url); await ready(page); await page.waitForLoadState('networkidle');
+    // From the last control of the page upwards.
+    await page.evaluate(() => { const all = [...document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary')].filter((e) => e.offsetParent); all.at(-1)!.focus(); });
+    const covered: string[] = []; let stops = 0;
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Shift+Tab');
+      const f = await page.evaluate(() => {
+        const e = document.activeElement as HTMLElement | null; if (!e || e === document.body) return null;
+        const r = e.getBoundingClientRect(), bars = [...document.querySelectorAll<HTMLElement>('nav, header')].filter((b) => getComputedStyle(b).position === 'sticky' && !b.contains(e) && b.getBoundingClientRect().width > innerWidth * 0.6);
+        return { name: `${e.tagName.toLowerCase()} "${(e.getAttribute('aria-label') || e.textContent || (e as HTMLInputElement).name || '').trim().slice(0, 40)}"`, under: bars.some((b) => { const x = b.getBoundingClientRect(); return x.top <= 1 && r.top < x.bottom - 1 && r.bottom > x.top; }) };
+      });
+      if (!f) break; stops += 1; if (f.under) covered.push(f.name);
+    }
+    expect(stops).toBeGreaterThan(8); expect(covered).toEqual([]);
+  });
+}

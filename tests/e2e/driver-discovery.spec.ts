@@ -155,3 +155,33 @@ test('no pin on the map covers another, whichever station is chosen', async ({ p
   }
   expect(covered).toEqual([]);
 });
+
+// C.10.7: two or more stations can stand in one place (one car park, two operators). They were one count that did nothing when tapped, and
+// the first of them that was chosen showed no card. And what an operator types is text: an address with "</script>" left no map at all.
+test('stations in one place come apart when tapped, and what their operators typed is shown as text', async ({ page }) => {
+  const typed = '<b>Bakery</b> & "Café"', address = '1 Main St </script><script>window.owned = 1</script>';
+  let three: string[] = [];
+  await page.route('**/v1/sites', async (r) => {
+    const body = await (await r.fetch()).json();
+    three = body.data.slice(0, 3).map((s: { id: string }) => s.id);
+    body.data = body.data.slice(0, 3).map((s: object, i: number) => ({ ...s, lat: 12.05, lng: -61.75, name: `${typed} ${i}`, address }));
+    await r.fulfill({ json: body });
+  });
+  await signIn(page);
+  await page.getByText('Map', { exact: true }).last().click();
+  await page.getByText('MAP', { exact: true }).click(); // from the list to the map
+  const map = page.frameLocator('iframe');
+  await map.locator('.tcluster').click();
+  await expect(map.locator('.tpin')).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    await map.locator(`.leaflet-marker-icon[title$="Café\\" ${i}"]`).click();
+    await expect(map.locator('.pop-name')).toHaveText(`${typed} ${i}`);
+    await expect(map.locator('.pop-sub')).toContainText(address);
+    await map.locator('.leaflet-popup-close-button').click();
+  }
+  const frame = page.frames().find((f) => f !== page.mainFrame())!;
+  expect(await frame.evaluate(() => (window as unknown as { owned?: number }).owned)).toBeUndefined();
+  // Chosen from outside the map (the list, a search), the first time as well.
+  await frame.evaluate((id) => { const w = window as unknown as { __apply(o: object): void }; w.__apply({ ids: [], selectedId: '' }); w.__apply({ ids: [], selectedId: id }); }, three[1]);
+  await expect(map.locator('.pop-name')).toHaveText(`${typed} 1`);
+});
