@@ -1,0 +1,234 @@
+# 111 · Takeover package for a professional developer (C.10.9)
+
+23 December 2026. For REAP, to appoint somebody; for that person, to begin. It brings the pieces together and links to the one place where each is kept.
+
+> **What this is not.** Nothing is deployed, nobody has been asked, nothing was bought. Hours are planning figures of the developer, not offers. Parts [8](#8-what-a-contract-can-ask-for) and [11](#11-who-maintains-what) are **DRAFT — NOT APPROVED**: the owner and counsel decide.
+> Prices, budgets and proposals are not here, because the repository is public.
+
+| I am… | Read |
+|---|---|
+| the owner | [1](#1-tropos-in-one-page), [6](#6-the-way-to-private-staging-in-order), [7](#7-remaining-work-in-engineer-hours), [8](#8-what-a-contract-can-ask-for), [9](#9-who-can-do-this), [11](#11-who-maintains-what) |
+| the new developer | [2](#2-architecture-and-map), [3](#3-how-far-each-product-is), [4](#4-known-limits), [5](#5-procedures-one-table), [10](#10-the-first-30-days) |
+| an assessor | [3](#3-how-far-each-product-is), [12](#12-security-who-is-responsible-for-what), [109](109-independent-assessment-packages.md) |
+
+## 1. Tropos in one page
+
+**What it is.** One platform by REAP (Renewable Energy Asset Performance Ltd., Grenada) for solar and storage assets, work on site, electric charging and national energy data. One API and one PostgreSQL database, five web applications, one mobile application, one gateway program.
+
+**What REAP can offer first.** Tropos Energy and Tropos Field for one to three solar systems that are already running: readings from a file of the manufacturer's portal, performance with the source of every figure, visits and checklists, and monthly reports that a second person approves.
+
+**State.** `v1.0.0-rc.4` is tagged for a **private staging**. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
+
+**What stands in the way** is not code: an account for each service, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
+
+**Technology.** TypeScript everywhere. Node.js 22 with Hono and zod; PostgreSQL 16 with row-level security; React 19 with Vite; Expo 57 for iOS and Android; one container image without a shell; GitHub Actions. Why each: [handbook 1 §1.3](handbook/01-overview.md#13--technology-stack), decisions in [ADRs](adr/).
+
+## 2. Architecture and map
+
+| Question | Page |
+|---|---|
+| How the parts fit, and why | [Architecture](handbook/02-architecture.md), [diagrams](handbook/03-diagrams.md) |
+| Which folder holds what | [Overview §1.2](handbook/01-overview.md#12--repository-structure) |
+| What each source file is for, with the routes of each module | [Codebase map](handbook/reference/codebase-map.md), generated and checked |
+| Which screen calls which path | [Client → API map](handbook/reference/client-api-map.md) |
+| Every table and column; every setting, role and capability | [Data dictionary](handbook/reference/schema.md), [reference](57-reference.md) |
+| What the API answers | [`openapi.yaml`](api/openapi.yaml): 218 of 369 operations with a described answer that every test checks |
+| One guide for each product | [Handbook, products](handbook/README.md#products) |
+
+Three ideas explain most of the code: **the database refuses what the API should have refused** (row-level security, triggers); **a missing value is missing** and is never shown as zero; **one person prepares, another decides** (reports, commissioning, closing, refunds, support access).
+
+## 3. How far each product is
+
+*Tested* means automatic tests and synthetic data, by the people who wrote it. It is not a test by others.
+
+| Product | What works | Never tried | Level |
+|---|---|---|---|
+| **Core** | Isolation of organisations, sign-in, documents with malware scan, jobs, audit log with seal | Real identity provider, real storage and database provider, real load | Release candidate |
+| **Energy** | Import, performance, alarms, work, inspections, commissioning, controlled reports, closing | A customer's real file; an engineer's check of the figures; a live connection | Release candidate |
+| **Field** | Visits offline and online, evidence, measurements, review, working time | A technician on a roof, a real telephone | Alpha |
+| **Edge** | Enrolment by fingerprint, signed readings, losses that are counted | Any real device or gateway | Laboratory alpha |
+| **Operations** | Sessions, refunds, disputes, reconciliation, fleet, administration | A real charger, a real payment | Simulated |
+| **Driver** | Every journey in the web version; both native builds compile | A real telephone, a store | Simulated |
+| **Transition** | Submission, review by three people, publication, comparison of countries | An institution, an approved method | Demonstration |
+| **Intelligence** | Explains figures with sentences that Tropos wrote | A real model: external AI is off | Off |
+| **Website** | Built and rehearsed on one computer | Publication, domain | Ready for a decision |
+
+**Evidence on every pull request:** eight required checks ([inventory](../release/required-checks.json)): about 1,460 tests of the API on PostgreSQL 16 and nearly as many on the embedded database, about 400 browser tests in Chromium, 86 across Firefox, WebKit and emulated telephones, the image started and attacked with a test virus, a whole staging stack taken down, restored and compared.
+**Numbers are not quality:** the last outside review ([C.10.8A](qa/phase-c10.8a-report.md)) found eight errors, although every test had passed. C.10.9 found more of the same kind ([report](qa/phase-c10.9-report.md#3-defects-found-and-corrected)).
+
+## 4. Known limits
+
+| Limit | Consequence | Where |
+|---|---|---|
+| `CVE-2026-146838` in Debian's `libc6`, no correction for Debian 13 | The image cannot be published until Debian corrects it or the owner accepts it in writing | [Review](security/c10.8-container-review.md), OA-C105-01 |
+| BusyBox in HAProxy and ClamAV | Images of our own are prepared; the owner decides | OA-42 |
+| Firefox sometimes never answers in the CI browser test | A repeat of that one job | B42 |
+| Older screens of Operations repeat styles in place | Slower changes there | B27 |
+| One class holds most of Operations, one context most of the Driver | The same | [Technical debt](handbook/11-technical-debt.md) |
+| No single export of everything a customer has; an organisation cannot be removed | Work before the first contract ends | B61 |
+| Energy and Field show no privacy notice; Tropos Driver does | Needs the text that counsel approves | B65, [108 §6](108-first-pilot-review-package.md#6--privacy-notice-statement-by-statement) |
+| The web servers run once each | About five seconds of interruption at an update | B62 |
+| Periods of retention, approval of reports, support hours are not decided | The software does the strictest thing, or nothing | [Owner register](qa/owner-action-register.md) |
+
+All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-register.md).
+
+## 5. Procedures, one table
+
+| To do this | Command or page |
+|---|---|
+| Begin on macOS, Windows or Linux | `node scripts/preflight.mjs`, `npm ci`, `npm run demo` · [setup](handbook/04-local-setup.md), what was tried where: [table](handbook/04-local-setup.md#what-has-been-tried-on-which-system) |
+| It does not start | [Setup, table of messages](handbook/04-local-setup.md#if-tropos-does-not-start), then [troubleshooting](handbook/10-troubleshooting.md) |
+| Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npx playwright test --trace off` · [workflow](handbook/05-development.md) |
+| Change the database | A new file in `database/migrations`, never an applied one · [§7.6](handbook/07-database.md#76--migrations) |
+| Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
+| See a whole staging on one computer | `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `faults`, `down` |
+| Deploy the first time, update, go back | [110](110-private-staging-one-page.md); limits of going back: [42](42-deployment.md) |
+| Back up and restore | `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
+| Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |
+| Work with people and access | [Technical ownership](handbook/16-technical-ownership.md) |
+
+**A local rehearsal is not an acceptance.** `staging-rehearsal.mjs` uses stand-ins for the identity provider, the storage and the certificates. It shows that the software and the instructions are right. That the hosted system is right is shown only there, with the same S1 to S19 against the real address.
+
+## 6. The way to private staging, in order
+
+**O** owner · **D** developer · **I** somebody independent. A line can start when everything in *Needs* is done. Lines with the same *Needs* can go in parallel.
+
+| # | Step | Who | Needs | Done when | Reference |
+|---|---|---|---|---|---|
+| 1 | Name a second administrator of GitHub; confirm secret scanning | O | — | Two people can get in | OA-C9V-02, OA-03 |
+| 2 | Decide who hosts, and approve the budget | O | — | Written approval | OA-14, [93](93-infrastructure-schedule-and-budget.md) |
+| 3 | Appoint the developer; contract with confidentiality and rights in the work | O | 2 | Signed; access as contributor | [16 §3](handbook/16-technical-ownership.md#3--when-a-developer-starts) |
+| 4 | First day and first small change, without help | D | 3 | [109 §1](109-independent-assessment-packages.md#1--a-new-developer) passed | [Onboarding](handbook/12-onboarding.md) |
+| 5 | Register the domain; DNS under a company account | O | 2 | The company can change a name | OA-09, [90](90-owner-domain-and-hosting-guide.md) |
+| 6 | Open the accounts: server, PostgreSQL 16, storage, second storage, identity provider, alerts | O | 2 | Two administrators each, second factor on | OA-10 to OA-13, OA-27 |
+| 7 | Decide on `libc6`: wait, or accept with an end date in the source | O | — | Entry in the register; if accepted, in `deploy/trivyignore.yaml` of a **new** candidate | OA-C105-01 |
+| 8 | Decide on HAProxy and ClamAV | O | — | The same | OA-42, OA-C9R-01 |
+| 9 | Scan every image again on the day; name the candidate | D | 7, 8 | Record of the scan; if anything changed, a new candidate with the owner's tag | [96](96-release-governance-and-procedure.md) |
+| 10 | GitHub environments `release` and `staging` with approvers; publish the image, private | O, D | 9 | Digest in the record of the release | OA-24, OA-40, OA-08 |
+| 11 | Server: updates, keys only, ports 80 and 443; access limited to named people | D | 6 | From outside only 80 and 443 answer | [110 §1](110-private-staging-one-page.md#1-infrastructure), OA-39 |
+| 12 | PostgreSQL: owner and runtime logins, `verify-full` | D | 6 | `scripts/db-tls-assurance.mjs` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
+| 13 | Storage: private, versions kept, encryption accepted; second storage | D | 6 | The four conditions of [78 §1](78-staging-setup-guide.md#1-infrastructure-requirements) shown | OA-C961-02 |
+| 14 | Identity provider: one application, exact addresses, `email_verified`, second factor in `amr` | D | 5, 6 | Administrator without a second factor is refused | [94](94-identity-and-email-activation.md) |
+| 15 | Names lead to the server; certificates | D | 5, 11 | The browser shows a valid certificate | [110](110-private-staging-one-page.md) |
+| 16 | Settings and secrets on the server only | D | 10 to 14 | `check-deploy.mjs` has no refusal | [110 §3](110-private-staging-one-page.md#3-configuration) |
+| 17 | Migration, grant, start, first administrator | D | 15, 16 | `/api/readyz` "ready"; `verify` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
+| 18 | Alerts reach a person; a missed backup is noticed | D, O | 17 | The named person confirms a test alert | OA-27 |
+| 19 | Daily copies to the second storage; **restore into a new database and bucket** | D | 17 | `cli.mjs verify` and `documents-verify` on the restored copy; time written down | [58 §3](58-operations-runbook.md#3--restore-procedure) |
+| 20 | Acceptance S1 to S19 with invented organisations | D | 17 to 19 | Record of `staging-acceptance.mjs`, no failure | [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
+| 21 | Accept private staging | O | 20 | Signed | OA-37 |
+| 22 | Penetration test, accessibility, real telephones | I | 21 | [109](109-independent-assessment-packages.md) §2 to §4 | OA-21, OA-28, OA-35 |
+
+Without waiting for staging, today: the engineer's check of the calculations (**I**, [109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports)), the review of the drafts by counsel ([108](108-first-pilot-review-package.md)), and lines 1 to 8.
+
+## 7. Remaining work, in engineer-hours
+
+Eight hours are one engineer-day of the [register](qa/remaining-developer-work.md). For an experienced engineer who knows TypeScript, PostgreSQL and containers. Waiting for accounts, decisions, stores and assessors is not in it.
+
+| | Work | Hours |
+|---|---|---:|
+| **T** | **Take over:** first week, one change released, one rehearsal and one restore | 32–40 |
+| **S1** | Server, containers, names, certificates, access (lines 11, 15 to 17) | 20–36 |
+| **S2** | PostgreSQL, storage, second copy, restore (12, 13, 19) | 20–40 |
+| **S3** | Sign-in with the real provider, second factor, invitations, removal of a person (14) | 16–32 |
+| **S4** | Release and publication of the image, scans (9, 10) | 6–12 |
+| **S5** | Watching, alerts, acceptance S1 to S19, corrections (18, 20) | 18–32 |
+| | *Private staging, S1 to S5* | ***80–152*** |
+| **P1** | E-mail for invitations: provider, records in DNS, returned messages (A4) | 8–24 |
+| **P2** | First customer: organisation, facilities, files of the portal, fourteen days beside it, two reports, help | 24–48 |
+| **P3** | What engineer, counsel and owner decide: sentences, periods, who approves (B36 to B38, N10) | 8–40 |
+| | *First Energy pilot, P1 to P3* | ***40–112*** |
+| **A1** | Corrections after the penetration test (A7) | 40–80 |
+| **A2** | Corrections after the accessibility review (A11, A20) | 24–40 |
+| **A3** | Field on real telephones, corrections | 16–24 |
+| **A4** | One export of everything, removal of an organisation (B61) | 24–40 |
+| | *Before customers pay* | ***104–184*** |
+| | **All together, without charging, Driver in stores, live connections and Edge** | **256–488** |
+
+Later and separate: Driver on telephones and in stores 40–80 plus accounts (A8, A21, B22); one manufacturer connection 40–80 each (B18); payments 80–120 (A2); real chargers 80–160 plus hardware (A3); older screens on the design system 120–200 (B27); Edge on a bench 40–80 plus hardware.
+
+These figures are judgements. The first four weeks will show whether they hold; after line 20 they should be made again from what was needed.
+
+## 8. What a contract can ask for
+
+**DRAFT — NOT APPROVED.** For the owner and counsel. Each result can be checked without trusting anybody's word.
+
+| # | Result | Accepted when |
+|---|---|---|
+| R1 | **Takeover** | [109 §1](109-independent-assessment-packages.md#1--a-new-developer) passed from the repository alone; one correction merged with eight green checks; a written list of what the documents did not answer, and those documents corrected |
+| R2 | **Private staging** | Lines 11 to 20 of part 6 done; record of S1 to S19 without a failure on the published digest; nothing that is secret in the repository, a ticket or a message |
+| R3 | **Recovery shown** | Database and files restored into new places from the second storage; every table and file compared equal; the time needed is written down and within the target the owner set (D10) |
+| R4 | **Watching** | A stopped worker, a stopped database and a missed backup each reached the named person within ten minutes, shown once |
+| R5 | **Handover of access** | Every account belongs to REAP, two administrators each; the private list of [16 §2](handbook/16-technical-ownership.md#2--for-every-account-record-privately) is filled in; the developer's own rights are listed |
+| R6 | **First pilot facility** | Fourteen days compared with the portal: at least twelve days within 2 %, each other day explained in writing ([synthetic run](qa/c10.8-synthetic-pilot.md)); one report prepared, approved by REAP's engineer, issued and answered |
+| R7 | **Corrections after assessments** | No critical or high finding open; each has a test that failed before; the assessor has tried again |
+| R8 | **Each month** | Part 11, with dates and results on one page |
+
+**To write into it:** rights in the work belong to REAP; the rules of [`AGENTS.md`](../AGENTS.md) and [CONTRIBUTING](../CONTRIBUTING.md) hold; no check is weakened and no finding accepted without the owner; no real data in the repository; no purchase in the developer's name; access ends on the last day.
+
+## 9. Who can do this
+
+**One experienced full-stack engineer.** Until staging is accepted, one month of full-time work or two months at half time; then one to two days a month plus projects. Somebody else must be able to step in: a deputy who has done R1.
+
+| | Needed | Helpful |
+|---|---|---|
+| Must | TypeScript and Node.js in production, three years or more; PostgreSQL, including roles, row-level security and restoring; Linux, Docker, TLS, DNS; OpenID Connect; tests as a habit | GitHub Actions; S3; React |
+| For Energy | Reads a performance ratio and a load curve, and asks an engineer when in doubt | Solar monitoring portals |
+| Later | Expo and store releases (Driver); Modbus and industrial networks (Edge); OCPP (chargers) | — |
+
+**To ask in the interview:** "Show us a restore you did, and what went wrong." "How does a query see one customer only, if the programmer forgets the condition?" "This day has 40 of 96 readings. What do you show?" The answers Tropos gives: [58 §3](58-operations-runbook.md#3--restore-procedure), [security](handbook/06-security.md), [data standard](standards/DATA-STANDARDS.md).
+
+**Not the developer's work, and not to be asked of them:** legal texts, approval of engineering reports, the penetration test, the accessibility review, accepting a risk.
+
+## 10. The first 30 days
+
+This plan is for full time, and only if every account exists by day 10. At half time it is a plan for 60 days.
+
+| Days | Developer | Owner, at the same time |
+|---|---|---|
+| 1–5 | [First day and first week](handbook/12-onboarding.md): everything runs, a request followed to its SQL, one small change merged, one rehearsal of staging, one restore. **R1** | Lines 1, 2, 5 and 6. The accounts take longest |
+| 6–10 | Scan of all images. A written view on `libc6`, HAProxy and ClamAV with a recommendation. The questions the documents left open, corrected there | Lines 7 and 8 |
+| 11–15 | Server, database, storage, names (lines 11 to 13, 15) | Environments and approvers (line 10) |
+| 16–20 | Identity provider, settings, first start (14, 16, 17) | Names the person who gets alerts, and a deputy |
+| 21–25 | Alerts, copies, restore, S1 to S19 (18 to 20). **R2 to R4** | Tries the [twelve things](qa/c10.6-owner-testing-guide.md) on staging |
+| 26–30 | List of what was found, hours needed against part 7, plan of the next month. **R5** | Accepts or sends back (line 21); orders the assessments (22) |
+
+If an account is missing on day 11, the developer goes on with [work that waits for nobody](handbook/15-developer-pathway.md#priority-1--can-start-today-small-useful), not with a substitute account of their own.
+
+## 11. Who maintains what
+
+**DRAFT — NOT APPROVED.** What has to happen when it runs, whoever does it.
+
+| How often | What | Who | Hours |
+|---|---|---|---:|
+| Every working day | Look at alerts and failed jobs | Developer; REAP looks at the figures of the customers | 0.1 |
+| Every week | Security messages of GitHub, Node.js, Debian, the providers; seal of the audit log | Developer | 0.5–1 |
+| Every month | Update of dependencies and images with a small release; restore into a new database; test alert | Developer | 8–16 |
+| Every three months | Who has access; change of secrets that are due ([register](qa/c9r-staging-runbook.md#9-secrets-and-access-register-c6)); versions near their end | Owner and developer | 2–4 |
+| Every year | Penetration test; contracts; the way back to a restore with another person at the keyboard | Owner, independent | — |
+| When it happens | An incident: [58 §7](58-operations-runbook.md#7--when-a-part-fails), and the owner speaks with customers | Both | — |
+
+Dates to know: Node.js 22 is maintained until April 2027 and PostgreSQL 16 until November 2028, according to their projects; Expo 57 is one version behind.
+
+## 12. Security: who is responsible for what
+
+| Area | In the software, tested | Developer | Owner | Independent |
+|---|---|---|---|---|
+| Isolation of customers | Row-level security and checks in the API; a test for every new path | Keeps the tests, reviews `db.sys()` ([list](security/privileged-paths.json)) | — | Penetration test |
+| Sign-in | Second factor required for privileged roles; sessions end at once | Configures the provider | Chooses it; owns it; emergency account | Penetration test |
+| Rights inside an organisation | 18 roles ([matrix](57-reference.md)); two persons for what matters | Gives none by himself | Decides who holds which | — |
+| Support access to customer data | At most eight hours, second person, visible to the customer | Uses it only for a case | Approves, or names who does | — |
+| Uploads | Locked until the scanner has answered | Watches the scanner | — | Penetration test |
+| Secrets | Refused if weak or missing; never written to logs | Server's store; changes them | Knows who holds what | — |
+| Images and packages | Scanned in CI; publication refused with an open finding | Updates; proposes | **Alone accepts a risk**, in writing, with an end date | — |
+| Copies and recovery | Tools that compare every table and file | Runs and proves them | Sets what may be lost and how long it may take | Watches one restore |
+| Audit log | Append only, sealed | Checks the seal | Keeps the period | — |
+| Personal data | Copy for the person; erasing is off | Applies the rule | Rule, notice, contact (with counsel) | Counsel |
+| Equipment | Read only; no function to write exists | Keeps it so | — | Bench test of Edge |
+
+More: [security model](handbook/06-security.md), [what to do with a finding](../SECURITY.md).
+
+## 13. What must be examined by others
+
+Seven packages are ready in [109](109-independent-assessment-packages.md), each with scope, who can do it, what to hand over and when it is passed: takeover, penetration test, accessibility, real telephones, energy calculations, Edge on a bench, acceptance by a customer. **None has taken place.** Three can start today without staging: takeover, accessibility, energy calculations.
+
+This software and these documents were written with much help from AI. An AI can prepare every one of these packages. It cannot be the independent person in any of them.

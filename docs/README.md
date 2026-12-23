@@ -58,7 +58,8 @@
 | Topic | Documents |
 |---|---|
 | Order of the remaining phases | [89](89-roadmap-c9-to-e.md) |
-| **First pilot: scope, decisions, agreement, forms** (draft, not approved) | [108](108-first-pilot-review-package.md) |
+| **Takeover by a professional developer:** the job, the way to staging in order, hours, contract results, first 30 days (parts 8 and 11: draft) | [111](111-developer-takeover-package.md) |
+| **First pilot: scope, decisions, agreement, forms** (draft, not approved) | [108](108-first-pilot-review-package.md), [first steps for a customer and a technician](pilot/first-steps.md) |
 | **Independent assessments: what to hand over** (none has taken place) | [109](109-independent-assessment-packages.md) |
 | Pilots | [91](91-pilot-packages.md) all products, [87](87-live-energy-pilot-package.md), [68](68-energy-pilot-programme.md) and [74](74-energy-pilot-acceptance.md) Energy, [76](76-pilot-pathways.md) pathways, [60](60-beta-programme.md) beta programme |
 | Hosting and cost | [59](59-hosting-architecture.md), [43](43-infrastructure-costs.md), [93](93-infrastructure-schedule-and-budget.md), [90](90-owner-domain-and-hosting-guide.md) guide for the owner |

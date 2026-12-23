@@ -36,7 +36,7 @@ Financial and audit classes are `keep` and cannot be swept. Values are proposals
 
 | Right | How | Notes |
 |---|---|---|
-| Access / portability | `POST /v1/me/export` → JSON bundle (Driver: Privacy › Download my data) | Only the requester's data. Since C.10.9 also visits, working times, notes (when and where, not the words about a customer's installation) and uploads of Tropos Field; no more than five times a day |
+| Access / portability | `POST /v1/me/export` → JSON bundle: *Download my data* in Driver (Privacy), and since C.10.9 in Energy (top of the page) and Field (foot of the page) | Only the requester's data. Since C.10.9 also visits, working times, notes (when and where, not the words about a customer's installation) and uploads of Tropos Field; no more than five times a day |
 | Rectification | `POST /v1/me/profile` | Name, phone, locale |
 | Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`). **Off since C.10.8** (`PRIVACY_ERASURE=off`): an approval is refused until REAP has decided who approves and when (§3a) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
 | Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry |

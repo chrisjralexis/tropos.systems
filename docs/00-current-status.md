@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 23 December 2026. **C.10.8A corrected the findings of an independent assessment and prepared the next candidate** ([report](qa/phase-c10.8a-report.md)); C.10.8 rehearsed the private staging and prepared the first pilot ([report](qa/phase-c10.8-report.md)); C.10.7 tried everything built before again ([report](qa/phase-c10.7-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
+**Last updated:** 23 December 2026. **C.10.9 refined what was built and prepared the handover to a professional developer** ([report](qa/phase-c10.9-report.md), [takeover package](111-developer-takeover-package.md)); C.10.8A corrected the findings of an independent assessment and prepared the next candidate ([report](qa/phase-c10.8a-report.md)); C.10.8 rehearsed the private staging and prepared the first pilot ([report](qa/phase-c10.8-report.md)); C.10.7 tried everything built before again ([report](qa/phase-c10.7-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
 
 **Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
@@ -27,6 +27,14 @@
 | **Tropos Edge** (C.9E.1, C.9EF; laboratory alpha) | Gateway identity (Ed25519, typed-fingerprint approval, signed requests, replay protection); read-only agent (writes refused in code); bounded store-and-forward with reported data loss, forgotten only when Tropos Core's receipt names it (C.10.2); telemetry protocol 1 (idempotent); Edge & connectivity in Energy; descriptive before/after diagnostics; controlled "Edge diagnostic summary" report; **C.10.6:** an alert when a gateway's health reports are refused or stop arriving | Equipment is the **synthetic simulator** only; one synthetic profile | Any real equipment profile or physical interoperability (bench tests docs/100); signed packages and updates (C.9E.4); merge into energy intervals |
 | **Corporate website** | **C.10.6:** ten kinds of page for seven products and what they share, with a status for every capability; real pictures of the demonstration with [recorded origin](../apps/website/assets/PROVENANCE.md); no script, cookie or form. A preview build that search engines must not list, and a publication build for `tropos.systems` ([106](106-website-publication-runbook.md)) | — | Publication, contact details, legal texts (OA-09, OA-15, OA-26) |
 | **Cross-product reporting** | Consent, aggregation with disclosure control (C.6.0; revisions frozen by default, consent revalidation and response metadata controls in C.7.1), review, interfaces (C.6.3, Energy C.7.4) | **Disabled by default; production refuses it** | An approved disclosure policy; a revision policy; legal agreements |
+
+## C.10.9 in one paragraph
+
+No new product. Of the four small findings left open, three are corrected; requests about personal data stay to read only until REAP has decided. 27 more defects
+were found and corrected. The most important one was in the first offering: a report for a customer whose data comes from a file called the readings "received telemetry" and "measured".
+A person can download the copy of their own data in Energy and Field too. 218 of 369 operations of the API describe their answer. For a professional developer there is
+[one package](111-developer-takeover-package.md): the job, the way to private staging in order, hours, results that can be checked, the first 30 days. **Recommended: go for the preparation of a
+private staging, no-go for a deployment today** ([report](qa/phase-c10.9-report.md)). These corrections are on `main`, after the tag of rc.4. Developer-verified; nobody else has validated it.
 
 ## C.10.8A in one paragraph
 

@@ -39,6 +39,8 @@ Prefer a mix: one commercial rooftop with a battery, one without.
 
 ## 3 · Acceptance criteria (all must hold to call the pilot successful)
 
+**Older. For the first pilot the criteria of [108 §11](108-first-pilot-review-package.md#11--acceptance) count** (C.10.9).
+
 1. **Data honesty:**
    - no figure shown as measured that is not;
    - missing data shown as "—", never as zero;

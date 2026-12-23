@@ -42,6 +42,8 @@ public:** never write names, account numbers, addresses or passwords here. Keep 
 
 ## 3 · When a developer starts
 
+The whole job, with hours, contract results and the first 30 days: [111](../111-developer-takeover-package.md).
+
 - [ ] A contract with confidentiality and with the rights in the work, signed **before** access
 - [ ] Added to GitHub with their own account and second factor, as a contributor (*Write*), not an administrator
 - [ ] Told the rules: [`AGENTS.md`](../../AGENTS.md), [CONTRIBUTING](../../CONTRIBUTING.md), [6 · Security](06-security.md), and that the repository is public
