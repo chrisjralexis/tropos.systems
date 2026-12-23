@@ -1,7 +1,7 @@
 # 107 · What stands between 1.0.0-rc.3 and a private staging system
 
 23 December 2026. One list, from the [owner register](qa/owner-action-register.md), the [staging runbook](qa/c9r-staging-runbook.md#5-private-staging-deployment-procedure-c3) and the
-[Dokploy package](80-dokploy-staging-package.md). Those pages say how; this one says what is done and what is missing. **Nothing is provisioned, published or deployed.**
+[Dokploy package](80-dokploy-staging-package.md). Those pages say how; this one says what is done and what is missing. **Nothing is provisioned, published or deployed.** `main` is ahead of rc.3 since C.10.8 ([what and why](qa/phase-c10.8-report.md#6-the-next-candidate)); the evidence below is for `main`.
 
 | Part | Done | Open |
 |---|---:|---:|
@@ -110,13 +110,13 @@ Not needed to start a private staging with synthetic data. Needed before custome
 
 | | What | Reference |
 |---|---|---|
-| ☐ | A developer who has never seen Tropos does the first day | OA-C104-01 |
-| ☐ | Independent review and penetration test | OA-21 |
-| ☐ | Screen reader and keyboard, by a person | OA-28 |
+| ☐ | A developer who has never seen Tropos does the first day | OA-C104-01, [109 §1](109-independent-assessment-packages.md#1--a-new-developer) |
+| ☐ | Independent review and penetration test | OA-21, [109 §2](109-independent-assessment-packages.md#2--penetration-test) |
+| ☐ | Screen reader and keyboard, by a person | OA-28, [109 §3](109-independent-assessment-packages.md#3--accessibility-review) |
 | ☐ | Driver and Field on real phones | OA-35, [104](104-mobile-readiness.md) |
 | ☐ | Engineering review of what the Energy Copilot may say | OA-C10-01 |
 | ☐ | Gateway with real equipment on a bench | OA-C9H-02 |
-| ☐ | Contracts, privacy notice, retention periods | OA-15, OA-C963-02 |
+| ☐ | Contracts, privacy notice, retention periods | OA-15, OA-C963-02, [108](108-first-pilot-review-package.md) |
 
 ## 7. Order
 

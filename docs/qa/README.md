@@ -23,7 +23,7 @@
 |---|---|
 | Checks without GitHub Actions | [local procedure](c9i-local-qa-procedure.md) |
 | Staging | [preparation and gaps](c9i-staging-preparation.md), [execution plan](c9.3-deployment-execution-plan.md), [runbook](c9r-staging-runbook.md) |
-| First live Energy pilot | [plan](c9a-live-energy-pilot-plan.md), [pack](c9r-energy-pilot-pack.md), [rehearsal with synthetic customers](c10.8-synthetic-pilot.md) |
+| First live Energy pilot | **[package for the decision](../108-first-pilot-review-package.md)**, [plan](c9a-live-energy-pilot-plan.md), [pack](c9r-energy-pilot-pack.md), [rehearsal with synthetic customers](c10.8-synthetic-pilot.md) |
 | Policies (proposed, not approved) | [drafts](c9r-owner-policies-draft.md) |
 | Engineering review of the Copilot (not done) | [worksheet](c10-engineering-review-worksheet.md) |
 | Bringing in a country | [checklist](c4-jurisdiction-onboarding-checklist.md) |
@@ -37,7 +37,7 @@ What was found, changed and tested in each phase. Numbers and states belong to t
 
 | Phase | Documents |
 |---|---|
-| C.10 | **[C.10.7: quality assurance and hardening](phase-c10.7-report.md)**, [C.10.6: functions, navigation and website](phase-c10.6-report.md), [C.10.5: reliability and staging preparation](phase-c10.5-report.md), [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |
+| C.10 | **[C.10.8: private staging assurance and the first pilot](phase-c10.8-report.md)**, [C.10.7: quality assurance and hardening](phase-c10.7-report.md), [C.10.6: functions, navigation and website](phase-c10.6-report.md), [C.10.5: reliability and staging preparation](phase-c10.5-report.md), [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |
 | C.9 (Field, Edge, Experience Centre) | [C.9I](c9i-ecosystem-experience-report.md), [assurance](c9i-assurance-reconciliation.md), [description of #35](c9i-pr-description.md), [C.9EF](c9ef-field-edge-integration-report.md), [C.9E.1](c9e1-edge-foundation-report.md), [C.9F.1](c9f1-field-foundation-report.md) |
 | C.9V, C.9R (release) | [governance](c9v-release-governance-report.md), [protection](c9v-repository-protection.md), [approval package](c9v-owner-approval-package.md), [branches](c9v-branch-inventory.md), [exposure](c9v-exposure-assessment.md), [release acceptance](c9r-release-acceptance.md) |
 | C.9.6 | [report](phase-c9.6-report.md), [assurance](c9.6-assurance.md), [comparison with competitors](c9.6-competitive-benchmark.md), [C.9.6.1](c9.6.1-report.md), [its checklist](c9.6.1-owner-checklist.md), [migration 0060](c9.6.1-migration-0060-amendment.md), [C.9.6.3](c9.6.3-report.md) |
