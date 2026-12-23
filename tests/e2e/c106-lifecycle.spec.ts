@@ -20,7 +20,7 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   await call(request, 'energy.manager', 'POST', '/v1/maintenance/plans', { energySiteId: id, kind: 'inspection', title: plan, everyDays: 365, firstDueOn: '2027-12-01' });
   await as(page, 'energy.manager', `/site/${id}/commissioning`);
   const card = page.getByRole('region', { name: 'Closing the facility' });
-  await expect(card).toContainText('1 maintenance plans that still create work', { timeout: 20_000 });
+  await expect(card).toContainText('Maintenance plans that still create work: 1', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Ask to close this facility…' })).toBeDisabled();
   // Stop the plan where it lives (N11).
   await page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: /^Alarms & maintenance/ }).click();

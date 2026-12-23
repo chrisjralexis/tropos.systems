@@ -103,7 +103,7 @@ export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
     const last = await lastReadingOn(q, cur);
     if (last && closedOn < last) throw new ApiError('unprocessable', `this facility has readings up to ${last}; its last day of operation cannot be earlier`);
     const open = await openWork(q, s(cur.id));
-    if (open.length) throw new ApiError('conflict', `finish this first: ${open.map((o) => `${o.count} ${o.label}`).join('; ')}`);
+    if (open.length) throw new ApiError('conflict', `finish this first: ${open.map((o) => `${o.label} (${o.count})`).join('; ')}`);
   }
   app.post('/v1/energy/sites/:id/closures', async (c) => {
     const p = requireAuth(c);
