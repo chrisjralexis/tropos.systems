@@ -175,6 +175,8 @@ test('stations in one place come apart when tapped, and what their operators typ
   await expect(map.locator('.tpin')).toHaveCount(3);
   for (let i = 0; i < 3; i++) {
     await map.locator(`.leaflet-marker-icon[title$="Café\\" ${i}"]`).click();
+    // The application answers the tap: it chooses this station, and the map is drawn again with it. Only then does the next step begin.
+    await expect(map.locator('.leaflet-marker-icon').filter({ has: page.locator('.tpin.sel') })).toHaveAttribute('title', `${typed} ${i}`);
     await expect(map.locator('.pop-name')).toHaveText(`${typed} ${i}`);
     await expect(map.locator('.pop-sub')).toContainText(address);
     await map.locator('.leaflet-popup-close-button').click();
@@ -184,4 +186,10 @@ test('stations in one place come apart when tapped, and what their operators typ
   // Chosen from outside the map (the list, a search), the first time as well.
   await frame.evaluate((id) => { const w = window as unknown as { __apply(o: object): void }; w.__apply({ ids: [], selectedId: '' }); w.__apply({ ids: [], selectedId: id }); }, three[1]);
   await expect(map.locator('.pop-name')).toHaveText(`${typed} 1`);
+  // The chosen one stands on top, so that its card covers none of the others by half (WCAG 2.2, 2.5.8); the count is away while its pins are out.
+  for (const id of three) {
+    await frame.evaluate((x) => (window as unknown as { __apply(o: object): void }).__apply({ ids: [], selectedId: x }), id);
+    await expect(map.locator('.pop-name')).toHaveText(`${typed} ${three.indexOf(id)}`); await expect(map.locator('.tcluster')).toBeHidden();
+    expect((await new AxeBuilder({ page }).include('iframe').withRules(['target-size']).analyze()).violations).toEqual([]);
+  }
 });

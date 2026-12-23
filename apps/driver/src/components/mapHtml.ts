@@ -178,11 +178,12 @@ export function buildHtml() {
       // pin that WCAG 2.2 (2.5.8) asks for. It was 20 px: with Hillsborough chosen, 19 px of its neighbour was left (C.10.6).
       maxClusterRadius: function (z) { return z >= CLUSTER_OFF_ZOOM ? 40 : 48; },
       // Stations at one place (two operators in one car park) never come apart by zooming: a tap spreads them in a column, one pin below
-      // the other. Without this they stayed one count that did nothing when tapped (C.10.7).
+      // the other. Without this they stayed one count that did nothing when tapped (C.10.7). The chosen one stands on top: its card opens
+      // upwards, and nothing is left half hidden under it.
       spiderfyOnMaxZoom: true,
       spiderfyShapePositions: function (n, at) {
-        var out = [];
-        for (var i = 0; i < n; i++) out.push(L.point(at.x, at.y + (i - (n - 1) / 2) * 40));
+        var m = markers[selectedId], all = m && m.__parent ? m.__parent.getAllChildMarkers(null, true) : [], first = all.length === n ? all.indexOf(m) : -1, out = [];
+        for (var i = 0; i < n; i++) out.push(L.point(at.x, at.y + 40 * (i === first ? 0 : i < first ? i + 1 : i)));
         return out;
       },
       showCoverageOnHover: false,
@@ -194,6 +195,8 @@ export function buildHtml() {
       zoomToBoundsOnClick: true,
       iconCreateFunction: clusterIcon,
     });
+    // While its stations are spread, the count would be a second, half hidden thing to tap in the same place.
+    cluster.on('spiderfied unspiderfied', function (e) { if (e.cluster._icon) e.cluster._icon.style.display = e.type === 'spiderfied' ? 'none' : ''; });
     var shown = SITES.filter(function (s) { return !ids || !ids.length || ids.indexOf(s.id) >= 0; });
     shown.forEach(function (s) {
       var selected = s.id === selectedId;
