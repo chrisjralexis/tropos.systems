@@ -11,7 +11,7 @@ Beside them a load balancer and a malware scanner. A browser reaches only the we
 Needs Docker, openssl, Node.js 22 and about 6 GB of memory. Everything from outside is a stand-in; the settings are the real ones.
 
 ```bash
-git clone https://github.com/chrisjralexis/troposEVapp.git && cd troposEVapp && git checkout <the release tag> && npm ci
+git clone https://github.com/chrisjralexis/troposEVapp.git && cd troposEVapp && git checkout v1.0.0-rc.4 && npm ci
 docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12 HEAD) -t tropos:rehearsal .
 node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge
 node scripts/staging-rehearsal.mjs accept    # the acceptance tests of part 5, as far as one machine can

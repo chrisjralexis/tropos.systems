@@ -23,7 +23,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 |---:|---|---|
 | 5 | **OA-14** the budget | Nothing can be ordered without it |
 | 6 | **OA-09** domain and DNS · **OA-10, OA-33** server · **OA-11** PostgreSQL · **OA-12** storage · **OA-13** identity provider | They take the longest |
-| 7 | **OA-C108A-02** the tag `v1.0.0-rc.4` · **OA-C105-01** `libc6` | Both stop the image. Decide on `libc6` when the server is ready, after a new scan |
+| 7 | **OA-C105-01** `libc6` | Stops the image. Decide when the server is ready, after a new scan |
 | 8 | **OA-42, OA-C9R-01** HAProxy, ClamAV, Traefik | The same scan |
 | 9 | **OA-24, OA-40** publish the image, privately · **OA-08** GitHub environments | Needs 7 |
 | 10 | **OA-39** who may reach staging · **OA-27** who answers an incident · **OA-C9V-06** database login · **OA-C961-02** storage check · **OA-C96-02, OA-C106-03** the daily look for forgotten files | While it is set up |
@@ -50,7 +50,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 | 21 | **OA-C9H-01, 02, 03** employee trial, Edge laboratory, gateways to buy |
 | 22 | **OA-16, OA-17, OA-31** external AI · **OA-22** statistics authority · **OA-23** drones · **OA-C96-03** competitor pages |
 
-**Done:** merge to `main`, branch protection with eight checks, the tags of rc.1, rc.2 and rc.3 (OA-01, 02, 06, 07, 25, 41, OA-C9V-01, 03, 04, 05, OA-C102-01, 02, OA-C105-02, OA-C107-01, OA-C108-01 and the entries marked so below).
+**Done:** merge to `main`, branch protection with eight checks, the tags of rc.1 to rc.4 (OA-01, 02, 06, 07, 25, 41, OA-C9V-01, 03, 04, 05, OA-C102-01, 02, OA-C105-02, OA-C107-01, OA-C108-01, OA-C108A-02 and the entries marked so below).
 
 ## Every entry
 
@@ -141,4 +141,4 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 | OA-C9I-03 | **Engineering done 21 Dec 2026** ([docs/103](../103-field-edge-staging-package.md)); deployment stays reserved. Approve the staging amendments for Field Mobile and Edge ingestion ([staging preparation](c9i-staging-preparation.md) ST-01 to ST-06) as a separate infrastructure PR | Staging package predates Field and Edge | Staging with Field and Edge | With Gate C |
 | OA-C108-02 | Decide who approves that a person's data is erased for good, when it may be declined, and within which time the person gets an answer ([19 §3a](../19-privacy.md#3a--requests-and-who-sees-them-c108)). Until then erasing is off (`PRIVACY_ERASURE=off`); people can ask, and administrators see the requests | An erasure cannot be undone. Before C.10.8 one administrator could approve it, a rule that nobody at REAP had made | Real personal data | With OA-15 |
 | OA-C108A-01 | Ask the engineering lead to confirm how a partly recorded day counts in the expected generation: by its intervals between 06:00 and 18:00 on the facility's clock ÷ 48, the same daylight as for availability ([definition](../standards/DATA-STANDARDS.md)). Before C.10.8A it was ÷ 96 over 24 hours | A portal without rows at night halved the expectation and hid a weak plant. Complete days are the same either way. It belongs to the check of the calculations ([109 §5](../109-independent-assessment-packages.md#5--energy-calculations-and-reports)) | A report that carries REAP's name | Before the pilot |
-| OA-C108A-02 | Approve the annotated tag `v1.0.0-rc.4` on the exact commit named in [readiness §16](c10.2-release-readiness.md#16-nomination-of-100-rc4), or wait until a server exists. Publishing an image (OA-C105-01, then OA-24) and deploying are separate | A tag can never be moved. Waiting costs nothing; a `libc6` exception, if REAP wants one, has to be in the tagged source and would then need another candidate | A published image | When you want a fixed state for staging |
+| OA-C108A-02 | **Done 23 Dec 2026.** The annotated tag `v1.0.0-rc.4` names `a1ce372`, after all eight checks, both native builds, the start on Windows and the developer commands on Windows and macOS passed on that `main` commit ([evidence](c10.2-release-readiness.md#16-nomination-of-100-rc4)). Publishing an image (OA-C105-01, then OA-24) and deploying are separate | A tag can never be moved | — | Done |
