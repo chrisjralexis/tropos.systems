@@ -1,56 +1,18 @@
 // Phase 6.4 §9 (G): the OpenAPI request/response schemas for charging sessions, wallet, payment initiation,
 // provider callbacks, refunds and reconciliation cases are checked against REAL responses from the API, so the
-// contract cannot drift silently. A small validator (type, nullable types, enum, required, properties, items, $ref,
-// allOf, oneOf) avoids a new dependency.
+// contract cannot drift silently. The validator is in openapi.ts.
 //
 // C.10.5 added every operation of Tropos Edge, and for those also the reverse: an answer holds nothing that the document
-// does not describe. To cover another area, describe its answers in components/schemas, then add a test like the last one.
+// does not describe. C.10.6 added Tropos Field in its own test files, through `describedAnswers`. To cover another area,
+// describe its answers in components/schemas, then call `describedAnswers` at the start of the tests of that area.
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
 import { harness, U } from './helpers';
+import { check, resolve, responseSchema, schema, spec, undescribed, type S } from './openapi';
 import { simulatorHeartbeat } from '../src/modules/sites';
 import { signWebhook } from '../src/integrations/payments/sandbox';
 import { canonicalRequest, keyFingerprint, SIGNATURE_HEADERS as H } from '@tropos/edge-protocol';
 import { runEdgeMonitor } from '../src/services/edge-monitor';
-
-type S = Record<string, any>;
-const spec = parse(readFileSync(new URL('../../../docs/api/openapi.yaml', import.meta.url), 'utf8')) as S;
-const resolve = (ref: string): S => ref.replace(/^#\//, '').split('/').reduce((o: S, k) => o?.[k], spec);
-
-/** Returns a list of problems (empty when the value conforms). */
-function check(v: unknown, s: S, at = '$'): string[] {
-  if (s.$ref) { const r = resolve(s.$ref); return r ? check(v, r, at) : [`${at}: unresolved ${s.$ref}`]; }
-  if (s.allOf) return s.allOf.flatMap((x: S) => check(v, x, at));
-  if (s.oneOf) { const ok = s.oneOf.filter((x: S) => !check(v, x, at).length).length; return ok === 1 ? [] : [`${at}: matches ${ok} of oneOf`]; }
-  const out: string[] = [];
-  if (s.type) {
-    const types: string[] = Array.isArray(s.type) ? s.type : [s.type];
-    const actual = v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v;
-    const fits = types.some((t) => t === actual || (t === 'number' && actual === 'integer'));
-    if (!fits) return [`${at}: expected ${types.join('|')}, got ${actual}`];
-  }
-  if (s.enum && !s.enum.includes(v)) out.push(`${at}: ${JSON.stringify(v)} not in enum`);
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    for (const k of s.required ?? []) if (!(k in (v as S))) out.push(`${at}.${k}: required`);
-    for (const [k, ps] of Object.entries(s.properties ?? {})) if (k in (v as S)) out.push(...check((v as S)[k], ps as S, `${at}.${k}`));
-  }
-  if (Array.isArray(v) && s.items) v.forEach((x, i) => out.push(...check(x, s.items, `${at}[${i}]`)));
-  return out;
-}
-/** Every field of an answer that its schema does not describe, so that a field cannot be added without the document. */
-function undescribed(v: unknown, s: S, at = '$'): string[] {
-  if (s.$ref) return undescribed(v, resolve(s.$ref), at);
-  if (s.oneOf) return undescribed(v, s.oneOf.find((x: S) => !check(v, x, at).length) ?? {}, at);
-  if (Array.isArray(v)) return v.flatMap((x, i) => undescribed(x, s.items ?? {}, `${at}[${i}]`));
-  if (!v || typeof v !== 'object') return [];
-  const flat = (x: S): S[] => (x.$ref ? flat(resolve(x.$ref)) : x.allOf ? x.allOf.flatMap(flat) : [x]);
-  const known: S = Object.assign({}, ...flat(s).map((x) => x.properties ?? {})), other = flat(s).map((x) => x.additionalProperties).find(Boolean);
-  return Object.entries(v).flatMap(([k, x]) => (known[k] ? undescribed(x, known[k], `${at}.${k}`) : other === true ? [] : other ? undescribed(x, other, `${at}.${k}`) : [`${at}.${k}: not in the document`]));
-}
-const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` });
-const responseSchema = (path: string, method: string, status: string) => spec.paths[path][method].responses[status].content['application/json'].schema as S;
 
 let h: Awaited<ReturnType<typeof harness>>;
 beforeAll(async () => { h = await harness(); });

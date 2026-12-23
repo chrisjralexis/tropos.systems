@@ -323,6 +323,342 @@ components:
         canAsk: { type: boolean }
         canDecide: { type: boolean }
         userId: { type: string }
+    # Tropos Field (/v1/field). Every answer in the tests of this area is checked, with no field left undescribed:
+    # test/openapi.ts, used by c9f1-field-visits, c101-field-dispatch and c9ef-diagnostics.
+    FieldTime: { type: string, format: date-time }
+    FieldTimeOrNull: { type: [string, 'null'], format: date-time, description: 'null: it has not happened' }
+    FieldActivity: { type: string, enum: [service_visit, preventive_maintenance, corrective_maintenance, inspection, commissioning_support, measurement, uav_inspection, energy_audit, diagnostic_session] }
+    FieldVisitState: { type: string, enum: [planned, assigned, accepted, in_progress, paused, submitted, changes_requested, verified, closed, cancelled] }
+    FieldPeople: { type: object, description: 'Names by user id, for the colleagues of the caller only. An id that is missing belongs to another organisation', additionalProperties: { type: string } }
+    FieldVisit:
+      type: object
+      required: [id, tenantId, organisation, energySiteId, siteName, workOrderId, workOrder, providerTenantId, provider, delegationId, delegationInForce, activity, title, instructions, form, state, assigneeUserId, scheduledStart, scheduledEnd, version, createdBy, createdAt, updatedAt, submittedAt, verifiedBy, verifiedAt, reviewNote, cancelReason, verificationMeaning, can]
+      properties:
+        id: { type: string }
+        tenantId: { type: string, description: the owner of the installation }
+        organisation: { type: [string, 'null'] }
+        energySiteId: { type: string }
+        siteName: { type: [string, 'null'] }
+        workOrderId: { type: string }
+        workOrder: { type: object, required: [title, kind, state], properties: { title: { type: [string, 'null'] }, kind: { type: [string, 'null'] }, state: { type: [string, 'null'] } } }
+        providerTenantId: { type: [string, 'null'], description: 'null: the owner sends its own staff' }
+        provider: { type: [string, 'null'] }
+        delegationId: { type: [string, 'null'] }
+        delegationInForce: { type: [boolean, 'null'], description: 'null: own staff, no delegation is needed' }
+        activity: { $ref: '#/components/schemas/FieldActivity' }
+        title: { type: string }
+        instructions: { type: [string, 'null'] }
+        form: { type: [object, 'null'], required: [key, version], properties: { key: { type: string }, version: { type: integer } } }
+        state: { $ref: '#/components/schemas/FieldVisitState' }
+        assigneeUserId: { type: [string, 'null'] }
+        scheduledStart: { $ref: '#/components/schemas/FieldTimeOrNull' }
+        scheduledEnd: { $ref: '#/components/schemas/FieldTimeOrNull' }
+        version: { type: integer, description: 'rises with every change; send it as baseVersion' }
+        createdBy: { type: string }
+        createdAt: { $ref: '#/components/schemas/FieldTime' }
+        updatedAt: { $ref: '#/components/schemas/FieldTime' }
+        submittedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+        verifiedBy: { type: [string, 'null'] }
+        verifiedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+        reviewNote: { type: [string, 'null'] }
+        cancelReason: { type: [string, 'null'] }
+        verificationMeaning: { type: string, description: 'what "verified" is, in words to show; never commissioning acceptance' }
+        can:
+          type: object
+          description: what the caller may do with this visit now
+          required: [work, dispatch, cancel, review]
+          properties: { work: { type: boolean }, dispatch: { type: boolean, description: choose or change the person }, cancel: { type: boolean }, review: { type: boolean, description: never for a visit of one's own } }
+    FieldVisitList: { type: object, required: [data, people], properties: { data: { type: array, items: { $ref: '#/components/schemas/FieldVisit' } }, people: { $ref: '#/components/schemas/FieldPeople' } } }
+    FieldVisitCreated: { type: object, required: [id, state, version], properties: { id: { type: string }, state: { type: string, enum: [planned, assigned] }, version: { type: integer } } }
+    FieldVisitChanged: { type: object, required: [id, state, version], properties: { id: { type: string }, state: { $ref: '#/components/schemas/FieldVisitState' }, version: { type: integer } } }
+    FieldVisitDetail:
+      type: object
+      required: [visit, recordsVisible, people, equipment, events, observations, measurements, forms]
+      properties:
+        visit: { $ref: '#/components/schemas/FieldVisit' }
+        recordsVisible: { type: boolean, description: 'false: the delegation has ended. The lists are then empty because they are hidden, not because nothing was recorded' }
+        people: { $ref: '#/components/schemas/FieldPeople' }
+        equipment: { type: object, description: 'name by device id, for the equipment the records are about', additionalProperties: { type: string } }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, action, from, to, assigneeUserId, actorUserId, actorTenantId, note, offline, at]
+            properties:
+              id: { type: string }
+              action: { type: string }
+              from: { type: [string, 'null'] }
+              to: { $ref: '#/components/schemas/FieldVisitState' }
+              assigneeUserId: { type: [string, 'null'] }
+              actorUserId: { type: string }
+              actorTenantId: { type: string }
+              note: { type: [string, 'null'] }
+              offline: { type: boolean, description: done without a connection and sent later }
+              at: { $ref: '#/components/schemas/FieldTime' }
+        observations:
+          type: array
+          items:
+            type: object
+            required: [id, kind, severity, text, deviceId, documentId, location, authorUserId, authorTenantId, recordedAt, receivedAt]
+            properties:
+              id: { type: string }
+              kind: { type: string, enum: [note, defect, check, safety] }
+              severity: { type: [string, 'null'], enum: [low, medium, high, critical, null] }
+              text: { type: string }
+              deviceId: { type: [string, 'null'] }
+              documentId: { type: [string, 'null'], description: the photograph or file that belongs to it }
+              location: { type: [object, 'null'], description: 'only where the person gave one; never tracked', required: [lat, lng, source], properties: { lat: { type: number }, lng: { type: number }, source: { type: string, enum: [surveyed, device, manual] } } }
+              authorUserId: { type: string }
+              authorTenantId: { type: string }
+              recordedAt: { $ref: '#/components/schemas/FieldTime' }
+              receivedAt: { $ref: '#/components/schemas/FieldTime' }
+        measurements:
+          type: array
+          items:
+            type: object
+            required: [id, parameter, value, unit, provenance, method, deviceId, instrumentId, instrument, supersedesId, correctionReason, superseded, observerUserId, observedAt, receivedAt]
+            properties:
+              id: { type: string }
+              parameter: { type: string }
+              value: { type: number }
+              unit: { type: string }
+              provenance: { type: string, enum: [manual, instrument, imported, calculated, edge, synthetic] }
+              method: { type: [string, 'null'] }
+              deviceId: { type: [string, 'null'] }
+              instrumentId: { type: [string, 'null'] }
+              instrument: { type: [string, 'null'], description: 'the instrument and its calibration state at the time of the reading' }
+              supersedesId: { type: [string, 'null'], description: the measurement it corrects }
+              correctionReason: { type: [string, 'null'] }
+              superseded: { type: boolean, description: 'a later correction replaces it; it is kept' }
+              observerUserId: { type: string }
+              observedAt: { $ref: '#/components/schemas/FieldTime' }
+              receivedAt: { $ref: '#/components/schemas/FieldTime' }
+        forms:
+          type: array
+          items:
+            type: object
+            required: [key, version, answers, responseVersion, updatedBy, updatedAt]
+            properties: { key: { type: string }, version: { type: integer }, answers: { $ref: '#/components/schemas/FieldAnswers' }, responseVersion: { type: integer }, updatedBy: { type: string }, updatedAt: { $ref: '#/components/schemas/FieldTime' } }
+    FieldAnswers: { type: object, description: by the id of the form field, additionalProperties: { type: [string, number, boolean, 'null'] } }
+    FieldForm:
+      type: object
+      required: [key, version, title, activities, approvalStatus, fields]
+      properties:
+        key: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        activities: { type: array, items: { $ref: '#/components/schemas/FieldActivity' } }
+        approvalStatus: { type: string, enum: [draft_not_approved], description: not approved by REAP engineering }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [id, label, type]
+            properties: { id: { type: string }, label: { type: string }, type: { type: string, enum: [check, text, number, choice] }, required: { type: boolean }, maxLength: { type: integer }, unit: { type: string }, options: { type: array, items: { type: string } } }
+    FieldFormList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/FieldForm' } } } }
+    FieldCalibrationState: { type: string, enum: [calibrated, calibration_expired, no_calibration_evidence], description: '"calibrated" needs a stored document and a date that has not passed' }
+    FieldInstrument:
+      type: object
+      required: [id, tenantId, name, manufacturer, model, serial, calibrationDocumentId, calibrationDueOn, retiredAt, calibrationState]
+      properties:
+        id: { type: string }
+        tenantId: { type: string }
+        name: { type: string }
+        manufacturer: { type: [string, 'null'] }
+        model: { type: [string, 'null'] }
+        serial: { type: [string, 'null'] }
+        calibrationDocumentId: { type: [string, 'null'] }
+        calibrationDueOn: { type: [string, 'null'], format: date }
+        retiredAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+        calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' }
+    FieldInstrumentList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/FieldInstrument' } } } }
+    FieldInstrumentCreated: { type: object, required: [id, calibrationState], properties: { id: { type: string }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } }
+    FieldWorkPackage:
+      type: object
+      required: [protocol, generatedAt, expiresAt, visit, installation, equipment, form, formResponse, instruments, notIncluded]
+      properties:
+        protocol: { type: integer, enum: [1] }
+        generatedAt: { $ref: '#/components/schemas/FieldTime' }
+        expiresAt: { type: string, format: date-time, description: '72 hours at most, and never after the delegation' }
+        visit: { $ref: '#/components/schemas/FieldVisit' }
+        installation: { type: object, required: [id, name, parish, lat, lng], properties: { id: { type: string }, name: { type: string }, parish: { type: [string, 'null'] }, lat: { type: [number, 'null'] }, lng: { type: [number, 'null'] } } }
+        equipment:
+          type: array
+          items: { type: object, required: [id, assetRef, kind, manufacturer, model, serial, status], properties: { id: { type: string }, assetRef: { type: string, description: the label on the equipment }, kind: { type: string }, manufacturer: { type: [string, 'null'] }, model: { type: [string, 'null'] }, serial: { type: [string, 'null'] }, status: { type: [string, 'null'] } } }
+        form: { oneOf: [{ $ref: '#/components/schemas/FieldForm' }, { type: 'null' }] }
+        formResponse: { type: [object, 'null'], required: [answers, version], properties: { answers: { $ref: '#/components/schemas/FieldAnswers' }, version: { type: integer } } }
+        instruments: { type: array, items: { type: object, required: [id, name, serial, calibrationDueOn, calibrationState], properties: { id: { type: string }, name: { type: string }, serial: { type: [string, 'null'] }, calibrationDueOn: { type: [string, 'null'], format: date }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } } }
+        notIncluded: { type: array, items: { type: string }, description: what the package leaves out on purpose }
+    FieldDispatchJobList:
+      type: object
+      required: [data, truncated]
+      properties:
+        truncated: { type: boolean, description: 'true: there are more than 500 open jobs and not all are listed' }
+        data:
+          type: array
+          description: a job appears once for each organisation that may do it
+          items:
+            type: object
+            required: [workOrderId, title, kind, state, dueOn, energySiteId, siteName, organisation, openVisits, provider, activities]
+            properties:
+              workOrderId: { type: string }
+              title: { type: string }
+              kind: { type: string }
+              state: { type: string }
+              dueOn: { type: [string, 'null'], format: date }
+              energySiteId: { type: string }
+              siteName: { type: string }
+              organisation: { type: string }
+              openVisits: { type: integer }
+              provider: { type: [object, 'null'], description: 'null: the owner sends its own staff', required: [tenantId, name], properties: { tenantId: { type: string }, name: { type: string } } }
+              activities: { type: array, description: the usual one first, items: { $ref: '#/components/schemas/FieldActivity' } }
+    FieldDispatchPeople: { type: object, required: [data], properties: { data: { type: array, items: { type: object, required: [userId, name, role], properties: { userId: { type: string }, name: { type: string }, role: { type: string } } } } } }
+    FieldSyncOutcome:
+      type: object
+      required: [opId, result]
+      properties:
+        opId: { type: string }
+        result: { type: string, enum: [applied, duplicate, conflict, rejected, quarantined] }
+        reason: { type: string, description: 'for conflict, rejected and quarantined' }
+        entityId: { type: string, description: the record that was made }
+        version: { type: integer }
+        original: { $ref: '#/components/schemas/FieldSyncOutcome' }
+    FieldSyncAnswer: { type: object, required: [protocol, results], properties: { protocol: { type: integer, enum: [1] }, results: { type: array, description: in the order of the request, items: { $ref: '#/components/schemas/FieldSyncOutcome' } } } }
+    FieldSyncExceptionList:
+      type: object
+      required: [people, data]
+      properties:
+        people: { $ref: '#/components/schemas/FieldPeople' }
+        data:
+          type: array
+          items:
+            type: object
+            required: [opId, tenantId, userId, visitId, visit, kind, result, reason, payload, clientCreatedAt, receivedAt, resolution, resolvedBy, resolvedAt, resolutionNote]
+            properties:
+              opId: { type: string }
+              tenantId: { type: string }
+              userId: { type: string }
+              visitId: { type: [string, 'null'] }
+              visit: { type: [object, 'null'], required: [title, siteName], properties: { title: { type: string }, siteName: { type: string } } }
+              kind: { type: string, enum: [observation.create, measurement.create, form.save, visit.transition, time.record] }
+              result: { type: string, enum: [conflict, quarantined] }
+              reason: { type: string }
+              payload: { type: object, description: 'what the person typed, as the phone sent it', additionalProperties: true }
+              clientCreatedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+              receivedAt: { $ref: '#/components/schemas/FieldTime' }
+              resolution: { type: [string, 'null'], enum: [discarded, reentered, null] }
+              resolvedBy: { type: [string, 'null'] }
+              resolvedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+              resolutionNote: { type: [string, 'null'] }
+    FieldSyncResolved: { type: object, required: [opId, resolution, applied], properties: { opId: { type: string }, resolution: { type: string, enum: [discarded, reentered] }, applied: { type: boolean, enum: [false], description: a decision never applies the operation } } }
+    FieldTimeEntryList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          description: hours only; no rate, cost or pay
+          items:
+            type: object
+            required: [id, tenantId, visitId, userId, kind, startedAt, endedAt, minutes, note, status, decidedBy, decidedAt, decisionNote]
+            properties:
+              id: { type: string }
+              tenantId: { type: string, description: the organisation the person works for }
+              visitId: { type: string }
+              userId: { type: string }
+              kind: { type: string, enum: [travel, work, standby] }
+              startedAt: { $ref: '#/components/schemas/FieldTime' }
+              endedAt: { $ref: '#/components/schemas/FieldTime' }
+              minutes: { type: integer }
+              note: { type: [string, 'null'] }
+              status: { type: string, enum: [recorded, approved, rejected] }
+              decidedBy: { type: [string, 'null'] }
+              decidedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+              decisionNote: { type: [string, 'null'] }
+    FieldTimeDecided: { type: object, required: [id, status], properties: { id: { type: string }, status: { type: string, enum: [approved, rejected] } } }
+    FieldDiagnosticGateways:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, name, lastSeenAt, devices]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              lastSeenAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+              devices: { type: array, items: { type: object, required: [id, kind, label, lastObservedAt], properties: { id: { type: string }, kind: { type: [string, 'null'] }, label: { type: string }, lastObservedAt: { $ref: '#/components/schemas/FieldTimeOrNull' } } } }
+    FieldDiagnosticStarted: { type: object, required: [id, startedAt, deviceIds], properties: { id: { type: string }, startedAt: { $ref: '#/components/schemas/FieldTime' }, deviceIds: { type: array, items: { type: string } } } }
+    FieldDiagnosticMarked: { type: object, required: [id, intervention], properties: { id: { type: string }, intervention: { $ref: '#/components/schemas/FieldIntervention' } } }
+    FieldDiagnosticEnded: { type: object, required: [id, endedAt], properties: { id: { type: string }, endedAt: { $ref: '#/components/schemas/FieldTime' } } }
+    FieldIntervention: { type: object, required: [at, note], properties: { at: { $ref: '#/components/schemas/FieldTime' }, note: { type: string } } }
+    FieldReadingWindow:
+      type: object
+      description: 'Readings of one parameter in one window. Nothing is filled in: a window without good readings has null figures'
+      required: [from, to, readings, good, invalid, uncertain, commError, mean, min, max, first, last, energyKwh, resets, gaps, states]
+      properties:
+        from: { $ref: '#/components/schemas/FieldTime' }
+        to: { $ref: '#/components/schemas/FieldTime' }
+        readings: { type: integer }
+        good: { type: integer }
+        invalid: { type: integer }
+        uncertain: { type: integer }
+        commError: { type: integer }
+        mean: { type: [number, 'null'], description: for instantaneous values, over good readings }
+        min: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        first: { type: [object, 'null'], required: [at, value], properties: { at: { type: string, format: date-time }, value: { type: number } } }
+        last: { type: [object, 'null'], required: [at, value], properties: { at: { type: string, format: date-time }, value: { type: number } } }
+        energyKwh: { type: [number, 'null'], description: 'for counters, over intervals without a reset or a gap' }
+        resets: { type: integer }
+        gaps: { type: integer }
+        states: { type: array, items: { type: number }, description: 'for states, in the order they appeared' }
+    FieldDiagnostics:
+      type: object
+      required: [recordsVisible, sessions, basis]
+      properties:
+        recordsVisible: { type: boolean, description: 'false: the delegation has ended and the sessions are hidden' }
+        canRun: { type: boolean, description: 'only when the records are visible: the caller may start or end a session now' }
+        basis: { type: string, description: 'how the figures were made and what they are not, in words to show' }
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, gateway, devices, startedBy, startedAt, endedBy, endedAt, endNote, open, intervention, window, parameters, dataLoss, truncated, source]
+            properties:
+              id: { type: string }
+              gateway: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: [string, 'null'] } } }
+              devices: { type: array, items: { type: object, required: [id, kind, label], properties: { id: { type: string }, kind: { type: [string, 'null'] }, label: { type: string } } } }
+              startedBy: { type: string }
+              startedAt: { $ref: '#/components/schemas/FieldTime' }
+              endedBy: { type: [string, 'null'] }
+              endedAt: { $ref: '#/components/schemas/FieldTimeOrNull' }
+              endNote: { type: [string, 'null'] }
+              open: { type: boolean }
+              intervention: { oneOf: [{ $ref: '#/components/schemas/FieldIntervention' }, { type: 'null' }] }
+              window: { type: object, required: [from, to], properties: { from: { $ref: '#/components/schemas/FieldTime' }, to: { $ref: '#/components/schemas/FieldTime' } } }
+              parameters:
+                type: array
+                items:
+                  type: object
+                  required: [deviceId, parameter, unit, kind, whole, prePost]
+                  properties:
+                    deviceId: { type: string }
+                    parameter: { type: string }
+                    unit: { type: string }
+                    kind: { $ref: '#/components/schemas/FieldParameterKind' }
+                    whole: { $ref: '#/components/schemas/FieldReadingWindow' }
+                    prePost:
+                      type: [object, 'null']
+                      description: 'null: no intervention was marked'
+                      required: [kind, before, after, meanChange, note]
+                      properties: { kind: { $ref: '#/components/schemas/FieldParameterKind' }, before: { $ref: '#/components/schemas/FieldReadingWindow' }, after: { $ref: '#/components/schemas/FieldReadingWindow' }, meanChange: { type: [number, 'null'] }, note: { type: [string, 'null'], description: why there is no change to state } }
+              dataLoss: { type: array, description: what the gateway reported lost in this window, items: { type: object, required: [from, to, observations, reason], properties: { from: { $ref: '#/components/schemas/FieldTime' }, to: { $ref: '#/components/schemas/FieldTime' }, observations: { type: integer }, reason: { type: string } } } }
+              truncated: { type: boolean, description: 'true: more readings than one answer covers; the figures are of the first part' }
+              source: { type: string, enum: [edge] }
+    FieldParameterKind: { type: string, enum: [instantaneous, cumulative, state] }
     # Tropos Edge (/v1/edge). Checked against real answers, with no field left undescribed: openapi-schemas.test.ts.
     EdgeTime: { type: string, format: date-time }
     EdgeTimeOrNull: { type: [string, 'null'], format: date-time, description: 'null: it has not happened, or is not known' }
@@ -1011,52 +1347,52 @@ paths:
     post: { summary: 'Set the source order for one parameter, for the organisation or one installation (energy.write; audited)', responses: { '200': { description: saved }, '400': { description: invalid body }, '403': { description: energy.write required }, '404': { description: organisation or installation not visible }, '422': { description: duplicate source } } }
   # ── C.9F.1 Tropos Field (0071) ───────────────────────────────────────────
   /v1/field/dispatch/work-orders:
-    get: { summary: 'C.10.1 Open jobs the caller may send a visit to, with the activities to choose from: those of the caller''s own organisations (field.dispatch or workorders.write at the installation) and, for a provider''s dispatcher, those of customers at installations and of kinds covered by a delegation in force. Title, kind, due date and installation only', responses: { '200': { description: ok }, '401': { description: not signed in }, '403': { description: field.dispatch or workorders.write required } } }
+    get: { summary: 'C.10.1 Open jobs the caller may send a visit to, with the activities to choose from: those of the caller''s own organisations (field.dispatch or workorders.write at the installation) and, for a provider''s dispatcher, those of customers at installations and of kinds covered by a delegation in force. Title, kind, due date and installation only', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDispatchJobList' } } } }, '401': { description: not signed in }, '403': { description: field.dispatch or workorders.write required } } }
   /v1/field/dispatch/people:
-    get: { summary: 'C.10.1 People who may be sent to a job (workOrderId, and providerTenantId when a provider does the work) or given an existing visit (visitId): active members of the performing organisation with field.work, by name', responses: { '200': { description: ok }, '404': { description: 'job or visit not found, or the caller may not send a visit there' } } }
+    get: { summary: 'C.10.1 People who may be sent to a job (workOrderId, and providerTenantId when a provider does the work) or given an existing visit (visitId): active members of the performing organisation with field.work, by name', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDispatchPeople' } } } }, '404': { description: 'job or visit not found, or the caller may not send a visit there' } } }
   /v1/field/visits:
-    get: { summary: 'Field visits: scope=mine (assigned to the caller) or team (the caller''s organisations and delegated installations), filtered by role; energySiteId and state narrow the list. people maps user ids to names, for the caller''s own colleagues only', responses: { '200': { description: ok }, '403': { description: no field or work-order permission } } }
-    post: { summary: 'Create a visit under a work order: own staff (field.dispatch or workorders.write at the installation) or a provider (field.dispatch in providerTenantId with a delegation in force for the installation and activity). Never changes the work order', responses: { '201': { description: created }, '404': { description: work order not found or not covered }, '409': { description: work order done or cancelled }, '422': { description: assignee or form not allowed } } }
+    get: { summary: 'Field visits: scope=mine (assigned to the caller) or team (the caller''s organisations and delegated installations), filtered by role; energySiteId and state narrow the list. people maps user ids to names, for the caller''s own colleagues only', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldVisitList' } } } }, '403': { description: no field or work-order permission } } }
+    post: { summary: 'Create a visit under a work order: own staff (field.dispatch or workorders.write at the installation) or a provider (field.dispatch in providerTenantId with a delegation in force for the installation and activity). Never changes the work order', responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/FieldVisitCreated' } } } }, '400': { $ref: '#/components/responses/Error' }, '404': { description: work order not found or not covered }, '409': { description: work order done or cancelled }, '422': { description: assignee or form not allowed } } }
   /v1/field/visits/{id}:
-    get: { summary: 'Visit with events, observations, measurements and form responses, names of the caller''s colleagues and the equipment the records are about (customer records are hidden from a provider whose delegation is no longer in force)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: not visible } } }
+    get: { summary: 'Visit with events, observations, measurements and form responses, names of the caller''s colleagues and the equipment the records are about (customer records are hidden from a provider whose delegation is no longer in force)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldVisitDetail' } } } }, '404': { description: not visible } } }
   /v1/field/visits/{id}/transition:
-    post: { summary: 'assign, unassign, accept, decline, start, pause, resume, submit (assignee), verify, request_changes, close (field.review; never one''s own visit), cancel. Verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: changed }, '403': { description: not allowed }, '404': { description: not visible }, '409': { description: wrong state or stale version }, '422': { description: reason missing or form incomplete } } }
+    post: { summary: 'assign, unassign, accept, decline, start, pause, resume, submit (assignee), verify, request_changes, close (field.review; never one''s own visit), cancel. Verified = supervisor verification of recorded activity, not commissioning acceptance or professional approval', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: changed, content: { application/json: { schema: { $ref: '#/components/schemas/FieldVisitChanged' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: not allowed }, '404': { description: not visible }, '409': { description: wrong state or stale version }, '422': { description: reason missing or form incomplete } } }
   /v1/field/work-packages/{visitId}:
-    get: { summary: 'Minimum offline package for the assignee with authority: visit, installation, equipment with label references, form, instruments, expiresAt (72 h at most, never beyond the delegation). No prices or other installations', parameters: [{ name: visitId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: not the assignee or no authority }, '409': { description: visit not active } } }
+    get: { summary: 'Minimum offline package for the assignee with authority: visit, installation, equipment with label references, form, instruments, expiresAt (72 h at most, never beyond the delegation). No prices or other installations', parameters: [{ name: visitId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldWorkPackage' } } } }, '404': { description: not the assignee or no authority }, '409': { description: visit not active } } }
   /v1/field/forms:
-    get: { summary: 'Form templates (draft, not approved by REAP engineering; no acceptance limits encoded)', responses: { '200': { description: ok } } }
+    get: { summary: 'Form templates (draft, not approved by REAP engineering; no acceptance limits encoded)', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldFormList' } } } } } }
   /v1/field/sync:
-    post: { summary: 'Field sync protocol 1: ordered operations, each applied, duplicate (original result), conflict (stale version or the visit moved on), rejected (validation) or quarantined (authority lost); conflicts and quarantine are never applied automatically', responses: { '200': { description: per-operation results }, '400': { description: invalid request }, '403': { description: field.work required } } }
+    post: { summary: 'Field sync protocol 1: ordered operations, each applied, duplicate (original result), conflict (stale version or the visit moved on), rejected (validation) or quarantined (authority lost); conflicts and quarantine are never applied automatically', responses: { '200': { description: per-operation results, content: { application/json: { schema: { $ref: '#/components/schemas/FieldSyncAnswer' } } } }, '400': { description: invalid request }, '403': { description: field.work required } } }
   /v1/field/sync/exceptions:
-    get: { summary: 'Conflicts and quarantined operations of the caller''s organisations (field.review), with the visit''s title and installation and the names of the caller''s colleagues', responses: { '200': { description: ok }, '403': { description: field.review required } } }
+    get: { summary: 'Conflicts and quarantined operations of the caller''s organisations (field.review), with the visit''s title and installation and the names of the caller''s colleagues', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldSyncExceptionList' } } } }, '403': { description: field.review required } } }
   /v1/field/sync/exceptions/{opId}/resolve:
-    post: { summary: 'Record a supervisor decision (discarded or re-entered) on a conflict or quarantined operation; applies nothing; not by the sender', parameters: [{ name: opId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: resolved }, '403': { description: own operation }, '404': { description: not visible }, '409': { description: already resolved } } }
+    post: { summary: 'Record a supervisor decision (discarded or re-entered) on a conflict or quarantined operation; applies nothing; not by the sender', parameters: [{ name: opId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: resolved, content: { application/json: { schema: { $ref: '#/components/schemas/FieldSyncResolved' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: own operation }, '404': { description: not visible }, '409': { description: already resolved } } }
   /v1/field/instruments:
-    get: { summary: 'Instruments of the caller''s organisations with calibration state (calibrated only with a stored calibration document and an in-date due date)', responses: { '200': { description: ok }, '403': { description: no field permission } } }
-    post: { summary: 'Register an instrument (field.review in that organisation)', responses: { '201': { description: registered }, '403': { description: field.review required }, '409': { description: duplicate serial } } }
+    get: { summary: 'Instruments of the caller''s organisations with calibration state (calibrated only with a stored calibration document and an in-date due date)', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldInstrumentList' } } } }, '403': { description: no field permission } } }
+    post: { summary: 'Register an instrument (field.review in that organisation)', responses: { '201': { description: registered, content: { application/json: { schema: { $ref: '#/components/schemas/FieldInstrumentCreated' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: field.review required }, '409': { description: duplicate serial } } }
   /v1/field/instruments/{id}/calibration:
-    post: { summary: 'Record calibration evidence: a stored document of the same organisation and a due date', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded }, '404': { description: not visible }, '422': { description: document not acceptable } } }
+    post: { summary: 'Record calibration evidence: a stored document of the same organisation and a due date', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: recorded, content: { application/json: { schema: { $ref: '#/components/schemas/FieldInstrument' } } } }, '400': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '422': { description: document not acceptable } } }
   /v1/field/instruments/{id}/retire:
     post:
       summary: 'C.10.6: take an instrument out of use (lost, broken, replaced), with a reason. It can no longer be chosen for a reading; earlier readings and its certificates stay. field.review in its organisation. Audited.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { type: string, minLength: 5, maxLength: 500 } } } } } }
-      responses: { '200': { description: retired }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '409': { description: already retired } }
+      responses: { '200': { description: retired, content: { application/json: { schema: { $ref: '#/components/schemas/FieldInstrument' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: not visible }, '409': { description: already retired } }
   /v1/field/time-entries:
-    get: { summary: 'Time entries: the caller''s own, or scope=team (field.review). No rates, costs or pay', responses: { '200': { description: ok }, '403': { description: permission required } } }
+    get: { summary: 'Time entries: the caller''s own, or scope=team (field.review). No rates, costs or pay', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldTimeEntryList' } } } }, '403': { description: permission required } } }
   /v1/field/time-entries/{id}/decision:
-    post: { summary: 'Approve or reject a recorded time entry (field.review in its organisation; never one''s own)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: decided }, '403': { description: own entry }, '404': { description: not visible }, '409': { description: already decided }, '422': { description: reason missing } } }
+    post: { summary: 'Approve or reject a recorded time entry (field.review in its organisation; never one''s own)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: decided, content: { application/json: { schema: { $ref: '#/components/schemas/FieldTimeDecided' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: own entry }, '404': { description: not visible }, '409': { description: already decided }, '422': { description: reason missing } } }
   # ── C.9EF Edge diagnostic sessions in Field visits (0081) ──────────────
   /v1/field/visits/{id}/diagnostic-gateways:
-    get: { summary: 'For the assignee of a visit in progress: active gateways at the visit''s installation with mapped equipment (a provider needs a delegation covering diagnostic_session)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '403': { description: not the assignee or delegation does not cover diagnostics }, '404': { description: not visible }, '409': { description: visit not in progress } } }
+    get: { summary: 'For the assignee of a visit in progress: active gateways at the visit''s installation with mapped equipment (a provider needs a delegation covering diagnostic_session)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDiagnosticGateways' } } } }, '403': { description: not the assignee or delegation does not cover diagnostics }, '404': { description: not visible }, '409': { description: visit not in progress } } }
   /v1/field/visits/{id}/diagnostic-sessions:
-    post: { summary: 'Start a diagnostic session on an active gateway at the installation (assignee, visit in progress; one open session per visit). Marks a window of the gateway''s existing read-only telemetry; sends nothing to the gateway or equipment', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: started }, '403': { description: not the assignee or delegation does not cover diagnostics }, '404': { description: not visible }, '409': { description: session already open or visit not in progress }, '422': { description: no active gateway with mapped equipment by that id here } } }
+    post: { summary: 'Start a diagnostic session on an active gateway at the installation (assignee, visit in progress; one open session per visit). Marks a window of the gateway''s existing read-only telemetry; sends nothing to the gateway or equipment', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: started, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDiagnosticStarted' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: not the assignee or delegation does not cover diagnostics }, '404': { description: not visible }, '409': { description: session already open or visit not in progress }, '422': { description: no active gateway with mapped equipment by that id here } } }
   /v1/field/visits/{id}/diagnostic-sessions/{sid}/intervention:
-    post: { summary: 'Mark the one intervention time (now or a given past time after the start) with a note; splits the window into before and after', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: sid, in: path, required: true, schema: { type: string } }], responses: { '200': { description: marked }, '403': { description: not the assignee }, '404': { description: not visible }, '409': { description: already marked or session ended }, '422': { description: time in the future or before the start } } }
+    post: { summary: 'Mark the one intervention time (now or a given past time after the start) with a note; splits the window into before and after', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: sid, in: path, required: true, schema: { type: string } }], responses: { '200': { description: marked, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDiagnosticMarked' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: not the assignee }, '404': { description: not visible }, '409': { description: already marked or session ended }, '422': { description: time in the future or before the start } } }
   /v1/field/visits/{id}/diagnostic-sessions/{sid}/end:
-    post: { summary: 'End the open session (assignee). A visit cannot be submitted while a session is open; cancelling a visit ends it', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: sid, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ended }, '403': { description: not the assignee }, '404': { description: not visible }, '409': { description: already ended } } }
+    post: { summary: 'End the open session (assignee). A visit cannot be submitted while a session is open; cancelling a visit ends it', parameters: [{ name: id, in: path, required: true, schema: { type: string } }, { name: sid, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ended, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDiagnosticEnded' } } } }, '400': { $ref: '#/components/responses/Error' }, '403': { description: not the assignee }, '404': { description: not visible }, '409': { description: already ended } } }
   /v1/field/visits/{id}/diagnostics:
-    get: { summary: 'The visit''s diagnostic sessions with the gateway''s telemetry for each window only, summarised per device and parameter (source edge, quality counts, data loss) and a descriptive before/after comparison. Not a diagnosis or acceptance result. A provider whose delegation ended receives recordsVisible false', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok }, '404': { description: not visible } } }
+    get: { summary: 'The visit''s diagnostic sessions with the gateway''s telemetry for each window only, summarised per device and parameter (source edge, quality counts, data loss) and a descriptive before/after comparison. Not a diagnosis or acceptance result. A provider whose delegation ended receives recordsVisible false', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FieldDiagnostics' } } } }, '404': { description: not visible } } }
   # ── C.9E.1 Tropos Edge (0080) ───────────────────────────────────────────
   /v1/edge/gateways:
     get: { summary: 'Edge gateways of the installations the caller can read (energy.read), with gateway connectivity as its own fact, and healthReport { acceptedAt, refusedAt, refusedReason }: the last health report Core accepted and the last signed one it refused (unsupported_protocol, invalid_report, conflicting_loss; the later of the two holds)', parameters: [{ name: energySiteId, in: query, required: false, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EdgeGatewayList' } } } }, '403': { description: energy.read required } } }
