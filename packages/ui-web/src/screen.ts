@@ -14,20 +14,39 @@ type Entry = { tpEntry?: string } | null;
 const entryOf = (): string | undefined => (history.state as Entry)?.tpEntry;
 /** Where each entry of the browser history was scrolled to. Kept for this page only: a reload starts at the browser's own place. */
 const places = new Map<string, number>();
+/** The entry whose place is being returned to: until the page is long enough again, a scroll says nothing about the reader. */
+let returningTo: string | null = null;
+/** The entry whose screen is drawn. On Back the address changes first, and the browser may scroll the page before (as far as it goes)
+ *  while it still shows the screen that is being left: that is not where the person was (Firefox, C.10.6). */
+let drawn: string | null = null;
 let watching = false;
 function watch() {
   if (watching) return;
   watching = true;
-  // The entry in the address bar is the one being read. Once it has changed, a scroll belongs to the change, not to the reader.
-  addEventListener('scroll', () => { const id = entryOf(); if (id) places.set(id, scrollY); }, { passive: true });
+  addEventListener('scroll', () => { const id = entryOf(); if (id && id === drawn && id !== returningTo) places.set(id, scrollY); }, { passive: true });
 }
 /** Give the present entry of the history a name. It has one already when the person came back to it. */
 function visit(): { id: string; returning: boolean } {
   const known = entryOf();
-  if (known) return { id: known, returning: true };
+  if (known) { drawn = known; return { id: known, returning: true }; }
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   history.replaceState({ ...(history.state ?? {}), tpEntry: id }, '');
+  drawn = id;
   return { id, returning: false };
+}
+/** Return to a place on a page whose content may still be on its way: once it is long enough, and never against the person. It waits
+ *  ten seconds for a slow connection. It was one second, and then the person was left at the top (found in Firefox, C.10.6). */
+function returnTo(id: string, y: number): () => void {
+  const there = () => { scrollTo({ top: y, behavior: 'instant' }); return Math.abs(scrollY - y) < 2; };
+  if (there()) return () => { /* nothing is waiting */ };
+  const signs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+  const size = new ResizeObserver(() => { if (there()) stop(); });
+  const timer = setTimeout(() => stop(), 10_000);
+  const stop = () => { if (returningTo === id) returningTo = null; clearTimeout(timer); size.disconnect(); for (const e of signs) removeEventListener(e, stop); };
+  returningTo = id;
+  for (const e of signs) addEventListener(e, stop, { passive: true });
+  for (const e of [document.body, document.querySelector('main')]) if (e) size.observe(e);
+  return stop;
 }
 /** Change the address without a new entry in the history and without forgetting where the reader was. */
 export const replaceAddress = (url: string): void => history.replaceState(history.state, '', url);
@@ -36,10 +55,12 @@ export const replaceAddress = (url: string): void => history.replaceState(histor
 let shown: { screen: string | null; part?: string } = { screen: null };
 
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** The short movement of new content. Does nothing where the browser cannot, or the person prefers none. */
+/** The short movement of new content. Does nothing where the browser cannot, or the person prefers none. Content rises only at the top of
+ *  a page: further down, Firefox keeps the text in its place by scrolling along, and the reader ended 6 px away. */
 export function enter(el: Element | null | undefined): void {
   if (!el || still() || typeof el.animate !== 'function') return;
-  el.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+  const rise = scrollY > 0 ? ['0 0', '0 0'] : ['0 6px', '0 0'];
+  el.animate([{ opacity: 0, translate: rise[0] }, { opacity: 1, translate: rise[1] }], { duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
 }
 
 /** A row of navigation that scrolls (`data-nav-row`) shows the chosen item: it could be past the edge of a phone. Only when the choice
@@ -79,17 +100,10 @@ export function useScreen({ title, product, screen, part, content, partContent }
     if (before.screen === screen) { if (before.part !== part) enter((partContent ?? content ?? (() => document.querySelector('main')))()); return undefined; }
     const heading = document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main h2') ?? document.querySelector<HTMLElement>('main');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
-    enter((content ?? (() => document.querySelector('main')))());
     const y = returning ? places.get(id) ?? 0 : 0;
-    scrollTo({ top: y, behavior: 'instant' });
-    if (!y) return undefined;
-    // Coming back to a long page: its content may need a moment. Wait for it, at most a second, unless the person moves.
-    const until = performance.now() + 1000;
-    let on = true, frame = 0;
-    const stop = () => { on = false; };
-    const again = () => { if (!on || Math.abs(scrollY - y) < 2 || performance.now() > until) return; scrollTo({ top: y, behavior: 'instant' }); frame = requestAnimationFrame(again); };
-    frame = requestAnimationFrame(again);
-    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) addEventListener(e, stop, { once: true, passive: true });
-    return () => { on = false; cancelAnimationFrame(frame); };
+    if (!y) scrollTo({ top: 0, behavior: 'instant' });
+    const stop = y ? returnTo(id, y) : undefined;
+    enter((content ?? (() => document.querySelector('main')))());
+    return stop;
   }, [screen, part]); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -49,6 +49,47 @@ for (const j of JOURNEYS) {
   });
 }
 
+test('Back on a slow connection: the place returns when the content does, and never against the person', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto(`${TRANSITION}/${as('transition.viewer')}#/dashboard/GD`);
+  await expect(page.getByText('Renewable generation share').first()).toBeVisible({ timeout: 20_000 });
+  const visitAndReturn = async () => {
+    await page.evaluate(() => scrollTo(0, 700)); await expect.poll(() => scrolled(page)).toBe(700);
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'NDC tracker' }).click();
+    await expect(page).toHaveTitle(/^NDC tracker/);
+    const release = await hold(page, /\/v1\/transition\/.*dashboard/);
+    await page.goBack();
+    await expect(page).toHaveTitle(/^Country dashboard/);
+    return release;
+  };
+  let release = await visitAndReturn();
+  await page.waitForTimeout(1600); // longer than the second it used to wait
+  expect(await scrolled(page), 'the page is still short').toBeLessThan(700);
+  release();
+  await expect.poll(() => scrolled(page)).toBe(700);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  release = await visitAndReturn();
+  await page.keyboard.press('Home'); // the person has taken over
+  release();
+  await expect(page.getByText('Renewable generation share').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await scrolled(page)).toBeLessThan(100);
+});
+
+test('Back: a scroll of the browser before the screen is drawn does not count as the place of the person', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto(`${ENERGY}/${as('energy.manager')}#/`);
+  await expect(page.getByText('1 job overdue')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 400)); await expect.poll(() => scrolled(page)).toBe(400);
+  await page.getByRole('link', { name: 'Maintenance', exact: true }).click();
+  await expect(page).toHaveTitle('Maintenance · Tropos Energy');
+  // What Firefox did in CI: on the way back it scrolled as far as the page being left allowed, and said so at once.
+  await page.evaluate(() => addEventListener('popstate', () => { scrollTo(0, 5); dispatchEvent(new Event('scroll')); }, { capture: true, once: true }));
+  await page.goBack();
+  await expect(page).toHaveTitle('Portfolio · Tropos Energy');
+  await expect.poll(() => scrolled(page)).toBe(400);
+});
+
 test('Field: the tab, the heading and Back follow the visit that is open', async ({ page }) => {
   await page.goto(`${FIELD}/${as('field.technician')}#/`);
   await expect(page).toHaveTitle('My visits · Tropos Field', { timeout: 20_000 });
