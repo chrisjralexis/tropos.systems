@@ -44,3 +44,21 @@ test('Transition: a corrected submission is read again', async ({ page }) => {
   f.write(`${head}GD-MAIN,2031,generation_mwh,diesel,100,simulated,"late"\nGD-MAIN,2031,generation_mwh,wind,5,simulated,\n`);
   await choose(page, input, f.path); await check.click(); await expect(page.getByText(/unclosed CSV quote/)).toHaveCount(0); await expect(page.getByText(/This would be version/)).toBeVisible();
 });
+
+test('Energy: "the last 30 days" are those of the facility, today included, at any hour', async ({ page }) => {
+  const asked: string[] = []; await page.route(/intervals\.csv/, (r) => { asked.push(new URL(r.request().url()).search); return r.fulfill({ body: 'interval_start_utc\r\n', contentType: 'text/csv' }); });
+  for (const now of ['2026-12-23T15:00:00Z', '2026-12-24T01:30:00Z']) { // eleven in the morning and half past nine in the evening of 23 December in Grenada
+    await page.clock.setFixedTime(new Date(now)); await page.goto('about:blank'); await page.goto('http://127.0.0.1:5174/?as=energy.manager%40example.invalid#/site/esite_harbour_cold/data');
+    await page.getByRole('button', { name: /^Export last 30 days/ }).click(); await expect.poll(() => asked.length).toBeGreaterThan(0);
+    expect(asked.pop(), now).toBe('?from=2026-11-24&to=2026-12-24'); // the end is not part of the period
+  }
+});
+
+test('Operations: a number that cannot be read is named beside the form of a new vehicle', async ({ page }) => {
+  await page.goto('http://127.0.0.1:3000/?role=fleet'); await page.getByRole('link', { name: /^Vehicles/ }).first().click({ timeout: 20_000 });
+  const form = page.getByRole('region', { name: 'Register a vehicle' }), go = form.getByRole('button', { name: 'Register vehicle' });
+  await form.getByLabel('Plate').fill('E2E C108A'); await form.getByLabel('Make').fill('Synthetic'); await form.getByLabel('Model').fill('Van'); await form.getByLabel('Battery (kWh)').fill('60,5');
+  await expect(form.getByRole('alert')).toHaveText('Battery: a number from 5 to 250, with a point for decimals.'); await expect(go).toBeDisabled();
+  await form.getByLabel('Battery (kWh)').fill('60.5'); await expect(form.getByRole('alert')).toHaveCount(0); await expect(go).toBeEnabled();
+  await form.getByLabel(/^Efficiency/).fill('5,5'); await expect(form.getByRole('alert')).toHaveText('Efficiency: a number from 2 to 12, with a point for decimals.'); await expect(go).toBeDisabled();
+});

@@ -1,7 +1,7 @@
 # 107 · What stands between 1.0.0-rc.3 and a private staging system
 
 23 December 2026. One list, from the [owner register](qa/owner-action-register.md), the [staging runbook](qa/c9r-staging-runbook.md#5-private-staging-deployment-procedure-c3) and the
-[Dokploy package](80-dokploy-staging-package.md). Those pages say how; this one says what is done and what is missing. **Nothing is provisioned, published or deployed.** `main` is ahead of rc.3 since C.10.8 ([what and why](qa/phase-c10.8-report.md#6-the-next-candidate)); the evidence below is for `main`.
+[Dokploy package](80-dokploy-staging-package.md). **The way itself, on one page for a developer who does not know Tropos: [110](110-private-staging-one-page.md).** This page says what is done and what is missing. **Nothing is provisioned, published or deployed.** `main` is ahead of rc.3 since C.10.8 ([what and why](qa/phase-c10.8-report.md#6-the-next-candidate)); the evidence below is for `main`.
 
 | Part | Done | Open |
 |---|---:|---:|

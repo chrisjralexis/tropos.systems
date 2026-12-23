@@ -4,6 +4,8 @@
 publication, account, purchase, DNS change or deployment. Commands use placeholders (`<…>`); never put real secrets
 in the repository, an issue, a pull request or a document.
 
+**New here?** [110](../110-private-staging-one-page.md) has the whole way on one page, with the commands. This page keeps the evidence, the registers and the owner's steps.
+
 Related, more detailed references: [42 deployment](../42-deployment.md), [80 Dokploy staging package](../80-dokploy-staging-package.md)
 (acceptance tests S1–S19), [78 staging setup](../78-staging-setup-guide.md), [C.9.3 execution plan](c9.3-deployment-execution-plan.md),
 [93 budget](../93-infrastructure-schedule-and-budget.md), [79 release manifest](../79-release-manifest-and-consolidation.md).
@@ -80,7 +82,7 @@ the run. Add its exact name to the required checks and to `REQUIRED_CHECKS`.
 | 13 | Secrets entered in Dokploy's secret store (inventory §9) | Dokploy | List of names |
 | 14 | ClamAV: compose default is the rehearsed digest `clamav/clamav:stable@sha256:46eb6eaa…ddd` | `deploy/compose.staging.yml` | Scanner acceptance (Gate C) |
 | 15 | Application: `TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest>` (release workflow output); `node scripts/check-deploy.mjs` with the env file and the resolved configuration ([80 §3](../80-dokploy-staging-package.md#3-dokploy-instructions)) | Dokploy env | Validator output |
-| 16 | Migrations | `docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate` | All 80 migrations applied (rc.3; head `0095`) |
+| 16 | Migrations | `docker compose -p <project> --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate` | All 80 migrations applied (rc.3; head `0095`) |
 | 16b | After the **first** migration only: the runtime login gets its two roles; without them the API does not start | As the provider's administrator, in the database `tropos`: the two `GRANT` lines of block E in `deploy/managed-db-setup.sql` | `cli.mjs verify`: "runtime identity" passes |
 | 17 | Health | `curl -fsS https://<operations host>/api/readyz` (the API has no public address; expects the build and, for rc.3, schema `0095`), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<operations host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
 | 18 | First administrator | Through the IdP; bootstrap as in [78](../78-staging-setup-guide.md) | Audit entry |
@@ -129,8 +131,9 @@ Unit prices were last verified from official pages on **9 Dec 2026** ([93 §3](.
 
 ## 8. Identity redirect URIs (for step 12)
 
-`https://energy.<staging host>/auth/callback`, `https://operations.<staging host>/auth/callback`,
-`https://transition.<staging host>/auth/callback` (PKCE; no implicit flow). Sign-out redirect to each app's root.
+`https://operations.<staging host>/auth/callback`; `https://energy.<staging host>/`, `https://transition.<staging host>/` and `https://field.<staging host>/`
+(PKCE; no implicit flow). Sign-out redirect to each app's root. Only Operations has a path of its own; until C.10.8A this page named it for all of them, and the web
+servers refuse any other address.
 
 ## 9. Secrets and access register (C6)
 

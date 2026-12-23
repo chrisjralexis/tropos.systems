@@ -56,7 +56,7 @@ Tropos Driver ships through the app stores (Phase 6C), not this topology.
 
 | Service | Setting(s) | How it fails safely | Verified by |
 |---|---|---|---|
-| Managed PostgreSQL 16 | `DATABASE_URL` (non-superuser owner, `sslmode=require`), PITR on | Staging/production refuse to start without `DATABASE_URL` | `verify`: role is not superuser or BYPASSRLS, TLS, RLS, migrations |
+| Managed PostgreSQL 16 | `DATABASE_URL` (the running login, which owns nothing), `MIGRATION_DATABASE_URL` (the owner of the schema, no superuser; the migration only), both with `sslmode=verify-full`; PITR on | Staging/production refuse to start without `DATABASE_URL` | `verify`: role is not superuser or BYPASSRLS, TLS, RLS, migrations |
 | OIDC IdP with MFA | `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`, `OIDC_CLIENT_ID` | Dev sign-in refused outside demo; privileged roles refused without an MFA `amr` claim | `verify`: discovery issuer match, JWKS keys. MFA enrolment confirmed in the IdP (manual) |
 | S3-compatible storage | `OBJECT_STORAGE=s3`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Missing keys → the API throws at first use | `verify`: probe write, read, delete |
 | ClamAV | `UPLOAD_SCANNER=clamav`, `CLAMAV_HOST`, `CLAMAV_PORT` | Production refuses `none`; an unreachable scanner keeps uploads quarantined | `verify`: EICAR detected, clean data passes |
@@ -75,7 +75,7 @@ Put the values in the provider's secret manager; never in a file in the reposito
 
 ## 4 · First deployment (staging first, then the Energy pilot)
 
-1. **REAP:** open the accounts; create the PostgreSQL database and a **non-superuser** owner role (`deploy/db-init.sh` shows the grants); create the bucket (private, encrypted, versioned), the IdP tenant with MFA, and the alert and error destinations.
+1. **REAP:** open the accounts; create the PostgreSQL database and its two logins (`deploy/managed-db-setup.sql`; its two `GRANT` lines again after the first migration); create the bucket (private, encrypted, versioned), the IdP tenant with MFA, and the alert and error destinations.
 2. Load the secrets into the provider's secret manager from the template.
 3. Run the CI-built image once as a one-off task: `node services/core-api/dist/cli.mjs migrate`.
 4. Start 2 API replicas (`ENGINE=off`), **exactly one** worker (`ENGINE=on`), and the Operations and Energy web servers. Start ClamAV on the private network.

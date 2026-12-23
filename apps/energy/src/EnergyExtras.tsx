@@ -246,7 +246,7 @@ type ImportReport = { rows: number; intervals: number; firstInterval: string | n
   errorCount?: number; warnings?: { code: string; message: string }[]; days?: { covered: number; complete: number }; firstLocal?: string | null; lastLocal?: string | null; timezone?: string };
 
 /** CSV import: check first (the check is bound to this exact file, settings and site), confirm, then import. */
-export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported }: { siteId: string; siteName: string; canWrite: boolean; fetcher: Fetcher; onImported: () => void }) {
+export function EnergyDataCard({ siteId, siteName, timeZone, canWrite, fetcher, onImported }: { siteId: string; siteName: string; timeZone: string; canWrite: boolean; fetcher: Fetcher; onImported: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [interval, setInterval] = useState<'15' | '60'>('15');
   const [mode, setMode] = useState<'interval' | 'cumulative'>('interval');
@@ -273,7 +273,9 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
   const exportCsv = async () => {
     setBusy('export'); setErr('');
     try {
-      const to = new Date().toISOString().slice(0, 10), from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+      // The last thirty days of the facility's own calendar, today included (the end is not part of the period). By the date in London, today was
+      // in the file only in the evening (C.10.8A).
+      const at = (days: number) => localDate(new Date(Date.now() + days * 86_400_000), timeZone), to = at(1), from = at(-29);
       const r = await fetcher(`/v1/energy/sites/${siteId}/intervals.csv?from=${from}&to=${to}`);
       if (!r.ok) throw new Error(`Export failed (${r.status})`);
       const url = URL.createObjectURL(await r.blob());

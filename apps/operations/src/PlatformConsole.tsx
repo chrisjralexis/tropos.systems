@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureText } from '@tropos/api-client';
 import { chooseAgain, fileText, useAsk } from '@tropos/ui-web';
-import { endOfList } from '@tropos/shared';
+import { decimal, endOfList } from '@tropos/shared';
 import { caseEventText, reconExceptions, resolutionHint, type CaseEvent, type ReconReport } from './model/finance';
 
 export interface ConsoleProps { client: { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> }; toast: (m: string, tone?: string) => void; userId: string; tenants?: { id: string; name: string }[]; /** The organisation selected in the header (Phase C.2.2). */ tenantId?: string | null }
@@ -517,8 +517,8 @@ export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps
   const register = async () => {
     setBusy(true);
     try {
-      await client.request('POST', '/v1/fleet/vehicles', { tenantId, plate: f.plate, make: f.make, model: f.model, batteryKwh: Number(f.batteryKwh), inlet: f.inlet,
-        ...(f.kmPerKwh ? { kmPerKwh: Number(f.kmPerKwh) } : {}), ...(f.vin ? { vin: f.vin } : {}), ...(f.departmentId ? { departmentId: f.departmentId } : {}) });
+      await client.request('POST', '/v1/fleet/vehicles', { tenantId, plate: f.plate, make: f.make, model: f.model, batteryKwh: decimal(f.batteryKwh), inlet: f.inlet,
+        ...(f.kmPerKwh ? { kmPerKwh: decimal(f.kmPerKwh) } : {}), ...(f.vin ? { vin: f.vin } : {}), ...(f.departmentId ? { departmentId: f.departmentId } : {}) });
       toast(`${f.plate.toUpperCase()} registered. No telematics connected yet: battery level and range show as unavailable.`);
       setF(empty);
     } catch (e) { toast(errText(e), 'warn'); } finally { setBusy(false); }
@@ -534,7 +534,8 @@ export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps
       if (b && Array.isArray(b.errors)) setReport(b); else toast(errText(e), 'warn');
     } finally { setBusy(false); }
   };
-  const ok = f.plate.trim() && f.make.trim() && f.model.trim() && Number(f.batteryKwh) >= 5 && Number(f.batteryKwh) <= 250;
+  const battery = decimal(f.batteryKwh), kmPerKwh = decimal(f.kmPerKwh), badBattery = f.batteryKwh.trim() !== '' && !(battery != null && battery >= 5 && battery <= 250), badKm = f.kmPerKwh.trim() !== '' && !(kmPerKwh != null && kmPerKwh >= 2 && kmPerKwh <= 12);
+  const ok = f.plate.trim() && f.make.trim() && f.model.trim() && battery != null && !badBattery && !badKm;
   return (
     <Wrap>
       <div style={card} role="region" aria-labelledby="fleet-reg-h">
@@ -550,6 +551,7 @@ export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps
           <label style={lbl}>VIN (optional)<input style={input} value={f.vin} onChange={set('vin')} maxLength={17} /></label>
           <label style={lbl}>Department<select style={input} value={f.departmentId} onChange={set('departmentId')}><option value="">None</option>{(depts?.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         </div>
+        {badBattery || badKm ? <div role="alert" style={{ ...sub, color: 'var(--tp-color-danger-text)', marginTop: '10px' }}>{badBattery ? 'Battery: a number from 5 to 250, with a point for decimals. ' : ''}{badKm ? 'Efficiency: a number from 2 to 12, with a point for decimals.' : ''}</div> : null}
         <div style={{ marginTop: '12px' }}><button style={dark} disabled={!ok || busy} onClick={register}>Register vehicle</button></div>
       </div>
       <div style={card} role="region" aria-labelledby="fleet-csv-h">
