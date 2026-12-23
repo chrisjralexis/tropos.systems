@@ -6,14 +6,14 @@
 # C.9.2.1 (SEC-C91-01 option B): the runtime is Google's distroless Node.js 22 image on Debian 13. It contains glibc,
 # libssl, CA certificates, tzdata and the Node.js binary, and NO shell, package manager, perl, gzip, ncurses or systemd
 # libraries: the packages behind the nine C.9.1 findings are simply absent. Both base images are pinned by digest, so a
-# build is reproducible and a base update is a reviewed change (refresh with scripts/base-image-digests.mjs).
+# build is reproducible and a base update is a reviewed change (what is newer upstream: scripts/base-image-digests.mjs).
 # Without a shell: health checks and the CLI run `node` directly (exec form); diagnostics use `node -e`.
-ARG BUILD_IMAGE=node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian13:nonroot@sha256:df9874dc88ade797f8d64afe03815591fc71eb3d8d4a86bf2bda04275b21dab1
+ARG BUILD_IMAGE=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian13:nonroot@sha256:985b7a195968208e02e7af9713e0941b395b71a0cc861f218991076a73a28533
 # C.9.3.1 (A14): Debian 13 image used ONLY to fetch Debian security updates for the packages the distroless base ships
 # (deploy/os-patch.sh). Same Debian release as the runtime; pinned by digest. OS_PATCH=skip only where the Debian archive
 # is unreachable (sandboxed development); such an image is marked "skipped" and the release dry run refuses it.
-ARG PATCH_IMAGE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG PATCH_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 ARG OS_PATCH=apply
 
 FROM ${RUNTIME_IMAGE} AS runtime-base

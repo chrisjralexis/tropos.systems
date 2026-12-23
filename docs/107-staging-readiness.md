@@ -6,7 +6,7 @@
 | Part | Done | Open |
 |---|---:|---:|
 | [1. Software](#1-software-done) | 14 | 0 |
-| [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 6 |
+| [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
@@ -43,7 +43,8 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 |---|---|---|
 | ☑ | `1.0.0-rc.3` instead of rc.2 | OA-C105-02 |
 | ☑ | The tag, on `12a39fd` | OA-C107-01 |
-| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source:** with rc.3 tagged, it needs an rc.4 | OA-C105-01 |
+| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source** | OA-C105-01 |
+| ☐ | The next candidate, `1.0.0-rc.4`: the Node.js of rc.3 is behind a security release ([review](security/c10.8-container-review.md)) | OA-C108-01 |
 | ☐ | HAProxy, ClamAV, Traefik: wait, or images of our own with Alpine's correction | OA-42, OA-C9R-01 |
 | ☐ | Publish the image, in a private package | OA-24, OA-40 |
 | ☐ | The staging budget | OA-14 |

@@ -145,6 +145,10 @@ jobs:
         run: docker build -f deploy/Dockerfile --build-arg GIT_SHA=${GITHUB_SHA::12} -t tropos:ci . && docker image ls tropos:ci
       - name: Runtime image is minimal, pinned and unprivileged (C.9.2.1; distroless, no shell)
         run: node scripts/verify-image.mjs --release tropos:ci ${GITHUB_SHA::12}   # C.9.4.10: CI builds apply the OS patch; hold them to the release rule (marker and provenance manifest)
+      - name: Pinned images and the Node.js in our image compared with upstream (C.10.8; report only here, the release BLOCKS)
+        # Trivy reads package databases, and the Node.js of the distroless base is in none: a missed security release of
+        # Node.js would never appear in the scan below.
+        run: node scripts/base-image-digests.mjs --image tropos:ci
       - name: Vulnerability report for the built image (report only here; the release workflow BLOCKS HIGH/CRITICAL)
         # C.9.1.2: evidence from a runner with full network access (Debian security updates applied in the build).
         run: |
@@ -203,6 +207,13 @@ jobs:
         run: |
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5177/healthz >/dev/null && curl -sf http://127.0.0.1:5178/healthz >/dev/null && break; sleep 2; done
           node scripts/staging-acceptance-field-edge.mjs
+      - name: Option for OA-42 - HAProxy with Alpine's BusyBox correction (built and tried here, published nowhere)
+        run: |
+          BASE=$(sed -n 's/.*API_LB_IMAGE:-\([^}]*\)}.*/\1/p' deploy/compose.staging.yml); test -n "$BASE"
+          scripts/patched-third-party.sh "$BASE" tropos-haproxy:patched "$RUNNER_TEMP/haproxy" | tee -a "$GITHUB_STEP_SUMMARY"
+          API_LB_IMAGE=tropos-haproxy:patched $COMPOSE up -d --no-deps api-lb
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:4010/readyz >/dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:4010/readyz && docker ps --format '{{.Image}} {{.Status}}' | grep tropos-haproxy:patched
       - name: Container logs on failure
         if: failure()
         run: $COMPOSE logs --no-color --tail=200
@@ -248,6 +259,17 @@ jobs:
           docker start clamav
           node scripts/clamd-wait.mjs 127.0.0.1 3310 600 | tee -a "$GITHUB_STEP_SUMMARY"
           cd services/core-api && CLAMAV_LIVE_HOST=127.0.0.1 CLAMAV_LIVE_PORT=3310 npx vitest run test/c9r-clamav-live.test.ts -t "scanner client" --reporter verbose
+      - name: Option for OA-42 - the scanner with Alpine's BusyBox correction (built and tried here, published nowhere)
+        run: |
+          scripts/patched-third-party.sh "$CANDIDATE" tropos-clamav:patched "$RUNNER_TEMP/clamav" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker stop clamav
+          docker run -d --name clamav-patched -p 127.0.0.1:3310:3310 --memory 3g --security-opt no-new-privileges:true tropos-clamav:patched
+          node scripts/clamd-wait.mjs 127.0.0.1 3310 900 | tee -a "$GITHUB_STEP_SUMMARY"
+          cd services/core-api
+          CLAMAV_LIVE_HOST=127.0.0.1 CLAMAV_LIVE_PORT=3310 npx vitest run test/c9r-clamav-live.test.ts --reporter verbose
+          docker stop clamav-patched
+          CLAMAV_LIVE_HOST=127.0.0.1 CLAMAV_LIVE_PORT=3310 CLAMAV_LIVE_EXPECT=down npx vitest run test/c9r-clamav-live.test.ts --reporter verbose
+          docker rm clamav-patched && docker start clamav
       - name: Health status and scanner log
         if: always()
         run: |

@@ -1,0 +1,13 @@
+# C.10.8, option for OA-42: a third-party Alpine image with Alpine's own corrections for BusyBox, and nothing else changed.
+# Built and tested in CI; published and deployed by nobody. Adopting it is REAP's decision, because Tropos would then keep
+# an image that upstream has not made. Built by scripts/patched-third-party.sh, which checks what really changed.
+#
+#   BASE       the pinned upstream image, by digest
+#   BASE_USER  its user, set again at the end (installing packages needs root)
+# apk checks the signature of Alpine's index and of each package with the keys that the base image already carries.
+ARG BASE
+FROM ${BASE}
+USER root
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+ARG BASE_USER=root
+USER ${BASE_USER}

@@ -7,6 +7,7 @@ REAP's approval (see the [owner action register](../docs/qa/owner-action-registe
 | File | Purpose |
 |---|---|
 | `Dockerfile` | One minimal image (non-root, Node 22, no shell) for the Core API, the worker, the migration, the web servers of Operations, Energy, Transition and Field, and the Edge ingress. |
+| `Dockerfile.alpine-update` | Option, adopted by nobody yet (OA-42): HAProxy or ClamAV with Alpine's correction for BusyBox. Built only by `../scripts/patched-third-party.sh`, which checks what changed. |
 | `compose.staging.yml` | Reference topology (C.8.4): no host ports, managed PostgreSQL via `DATABASE_URL`, private API/worker/ClamAV, web servers on the proxy network; Transition behind the opt-in `transition` profile; integrations, reporting and AI pinned off. |
 | `compose.dokploy.yml` | Dokploy/Traefik routing for the web hosts only ([docs/80](../docs/80-dokploy-staging-package.md)). |
 | `compose.staging.local.yml` | Local rehearsal and CI smoke only: PostgreSQL stand-in and loopback ports. |
