@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 146. **Migrations:** 76.
+**Tables:** 146. **Migrations:** 77.
 
 ## Contents
 
@@ -2349,7 +2349,7 @@ Created in `0083_edge_gateway_signals` · RLS: system_access (ALL), tenant_isola
 
 **Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (gateway_id) REFERENCES edge_gateways(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique index edge_gateway_signals_one_open (partial: (resolved_at IS NULL))
 
-**Checks:** (((last_observed_at >= opened_at) AND ((resolved_at IS NULL) OR (resolved_at >= opened_at)))); ((signal = ANY (ARRAY['offline'::text, 'telemetry_stale'::text, 'equipment_unreachable'::text, 'deliveries_rejected'::text, 'queue_backlog'::text, 'data_loss'::text])))
+**Checks:** (((last_observed_at >= opened_at) AND ((resolved_at IS NULL) OR (resolved_at >= opened_at)))); ((signal = ANY (ARRAY['offline'::text, 'telemetry_stale'::text, 'equipment_unreachable'::text, 'deliveries_rejected'::text, 'queue_backlog'::text, 'data_loss'::text, 'health_refused'::text, 'health_missing'::text])))
 
 ### edge_gateways
 

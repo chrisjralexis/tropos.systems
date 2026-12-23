@@ -17,7 +17,7 @@ type Gateway = { id: string; tenantId: string; energySiteId: string; siteName: s
 type Detail = { gateway: Gateway; keys: { fingerprint: string; status: string; submittedAt: string }[]; enrolmentCodes: { state: string; expiresAt: string }[];
   mappings: { id: string; deviceId: string; device: string; profile: string; host: string; port: number; unitId: number; communication: { ok: boolean; at: string; error: string | null } | null; lastObservedAt: string | null; lastGoodAt: string | null }[];
   dataLoss: { from: string; to: string; observations: number; reason: string }[]; queueDamage?: { at: string; recovered: number; reportedAt: string }[]; batches: { count: number; lastReceivedAt: string | null };
-  signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number; damagedQueues?: number }; openedAt: string; resolvedAt: string | null }[] };
+  signals: { signal: string; detail: { observations?: number; reasons?: string[]; equipment?: string[]; count?: number; queueDepth?: number | null; refusedObservations?: number; damagedQueues?: number; reason?: string | null }; openedAt: string; resolvedAt: string | null }[] };
 /** What each communication problem means and what to look at. Never a statement about the condition of the equipment. */
 const SIGNAL: Record<string, { title: string; look: string }> = {
   offline: { title: 'No contact with the gateway', look: 'Check its power and internet connection. A gateway that still runs keeps readings in its own storage and sends them when it is back. That storage is limited: in a long outage the oldest readings are lost, and a storage failure can lose more. The gateway reports the losses it could count.' },
@@ -25,6 +25,8 @@ const SIGNAL: Record<string, { title: string; look: string }> = {
   equipment_unreachable: { title: 'Some equipment does not answer', look: 'Check the local address, unit id and cabling of the equipment marked below.' },
   deliveries_rejected: { title: 'Readings were rejected', look: 'Usually the mapping, the profile or the gateway clock.' },
   queue_backlog: { title: 'Readings are waiting on the gateway', look: 'It is in contact but is not clearing its backlog.' },
+  health_refused: { title: 'Its health reports are refused', look: 'What is known about its queue and equipment is no longer current.' },
+  health_missing: { title: 'No health report arrives', look: 'What is known about its queue and equipment is no longer current. Look at the output of the agent on the gateway.' },
   data_loss: { title: 'The gateway reported lost readings', look: 'What is known is listed under reported data loss. It is never filled in.' },
 };
 type Obs = { data: { deviceId: string; parameter: string; value: number | null; unit: string; quality: string; observedAt: string; stale: boolean }[];
@@ -168,7 +170,8 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
           {hr?.acceptedAt ? <p style={{ marginBottom: 0 }}>What is shown below about its queue and equipment is from the last accepted report.</p> : null}
         </Notice>
       ) : null}
-      {d.signals.filter((x) => !x.resolvedAt && x.signal !== 'offline').map((x) => (
+      {/* Contact and the health reports are judged on this page (above), at once; their signals are in the list below. */}
+      {d.signals.filter((x) => !x.resolvedAt && !['offline', 'health_refused', 'health_missing'].includes(x.signal)).map((x) => (
         <Notice key={x.signal} tone={x.signal === 'data_loss' ? 'danger' : 'warn'} title={`${SIGNAL[x.signal]?.title ?? words(x.signal)} · since ${fmtDate(x.openedAt, { time: true })}`}>
           {x.detail.observations != null ? `${x.detail.observations} readings. ` : ''}{x.detail.damagedQueues ? 'Its storage failed, and an unknown number of readings was lost. ' : ''}{x.detail.reasons?.length ? `Reason: ${x.detail.reasons.join('; ')}. ` : ''}{SIGNAL[x.signal]?.look ?? ''}
         </Notice>
@@ -206,6 +209,17 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
           <Button disabled={!m.deviceId || !m.profile || !m.host} onClick={() => void act('mappings', { deviceId: m.deviceId, profile: m.profile, host: m.host.trim(), port: Number(m.port), unitId: Number(m.unitId) }, 'Equipment mapped; the gateway picks it up at its next configuration pull.')}>Map equipment</Button>
           <span style={{ gridColumn: '1 / -1' }}><Then>The local address is one of the private network at the installation.</Then></span>
         </div>
+      ) : null}
+      {d.signals.length ? (
+        <>
+          <h3 style={{ margin: '12px 0 4px' }}>Problems noticed</h3>
+          <DataTable rows={d.signals} rowKey={(x) => `${x.signal}-${x.openedAt}`} caption="The latest 20. Tropos looks every five minutes, and the operator is alerted once when a problem begins and once when it is over"
+            columns={[
+              { id: 'what', header: 'Problem', cell: (x) => <>{SIGNAL[x.signal]?.title ?? words(x.signal)}{x.signal === 'health_refused' ? <><br /><Then>Because {refusal(x.detail.reason ?? null).why}</Then></> : null}</> },
+              { id: 'from', header: 'Noticed', cell: (x) => fmtDate(x.openedAt, { time: true }) },
+              { id: 'to', header: 'Over', cell: (x) => (x.resolvedAt ? fmtDate(x.resolvedAt, { time: true }) : <Badge tone="warn">Not over</Badge>) },
+            ]} />
+        </>
       ) : null}
       {d.dataLoss.length || damages.length ? <><h3 style={{ margin: '12px 0 4px' }}>Reported data loss</h3><ul>
         {damages.map((x) => <li key={x.at}>An unknown number of observations: the gateway’s storage was damaged. Noticed {fmtDate(x.at, { time: true })}; {x.recovered === 0 ? 'none of the waiting ones' : `${x.recovered} of the waiting ones`} could be saved.</li>)}

@@ -350,7 +350,7 @@ components:
             type: object
             required: [signal, detail, openedAt, lastObservedAt, resolvedAt]
             properties:
-              signal: { type: string, enum: [offline, telemetry_stale, equipment_unreachable, deliveries_rejected, queue_backlog, data_loss] }
+              signal: { type: string, enum: [offline, telemetry_stale, equipment_unreachable, deliveries_rejected, queue_backlog, data_loss, health_refused, health_missing] }
               detail: { type: object, additionalProperties: true, description: the facts behind the signal; they differ by signal }
               openedAt: { $ref: '#/components/schemas/EdgeTime' }
               lastObservedAt: { $ref: '#/components/schemas/EdgeTime' }

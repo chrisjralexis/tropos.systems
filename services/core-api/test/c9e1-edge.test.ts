@@ -336,6 +336,25 @@ describe('a refused health report, and damages of unknown size (C.10.5: B49, B50
     expect(signal.detail).toMatchObject({ damagedQueues: 2 });
     expect((await h.req('GET', `/v1/edge/gateways/${g.id}`, { as: U.host })).status).toBe(404);
   });
+
+  it('B59: an operator is told when a gateway\'s own reports are refused; anything not signed by it changes nothing', async () => {
+    const signals = async () => (await detail()).signals.filter((x: any) => x.signal.startsWith('health_') && !x.resolvedAt).map((x: any) => x.signal);
+    expect((await report()).status).toBe(200); await runEdgeMonitor(h.deps); expect(await signals()).toEqual([]);
+    // Unsigned or wrongly signed "refusals", and a wrongly signed good report: neither a problem nor its end can be faked.
+    for (let i = 0; i < 6; i++) { h.advance(MIN); expect((await signed(g, 'GET', '/v1/edge/config')).status).toBe(200); expect((await report({ protocol: 9 }, { key: newKey().key })).status).toBe(401); }
+    await runEdgeMonitor(h.deps); expect(await signals()).toEqual([]);
+    for (let i = 0; i < 2; i++) { h.advance(MIN); await signed(g, 'GET', '/v1/edge/config'); expect((await report({ protocol: 9 })).status).toBe(409); }
+    await runEdgeMonitor(h.deps); await runEdgeMonitor(h.deps); expect(await signals()).toEqual(['health_refused']);
+    expect((await report({}, { key: newKey().key })).status).toBe(401);
+    await runEdgeMonitor(h.deps); expect(await signals()).toEqual(['health_refused']);
+    // It stops reporting altogether, but still fetches its configuration.
+    for (let i = 0; i < 4; i++) { h.advance(5 * MIN); await signed(g, 'GET', '/v1/edge/config'); }
+    await runEdgeMonitor(h.deps); expect((await signals()).sort()).toEqual(['health_missing', 'health_refused']);
+    h.advance(MIN); expect((await report()).status).toBe(200);
+    await runEdgeMonitor(h.deps); expect(await signals()).toEqual([]);
+    const past = (await detail()).signals.filter((x: any) => x.signal.startsWith('health_'));
+    expect(past).toHaveLength(2); expect(past.every((x: any) => x.resolvedAt > x.openedAt)).toBe(true); // each problem is one line of the history
+  });
 });
 
 describe('revocation, rotation and isolation', () => {

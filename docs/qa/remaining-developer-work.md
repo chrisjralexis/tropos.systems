@@ -284,7 +284,7 @@ advisories of 22 December.
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|
-| B59 | Edge monitor: a signal when health reports are refused or stop arriving. Energy shows it; nobody is alerted | Not built | 1 |
+| B59 | Edge monitor: a signal when health reports are refused or stop arriving | **Done in C.10.6** (`0092`, [monitoring](../103-field-edge-staging-package.md#5-monitoring)) | — |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
