@@ -388,6 +388,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: scripts/ci-browsers.sh chromium firefox webkit
+        env: { CI_FETCH_LIMIT: '3' }
         timeout-minutes: 10
       - run: npm run e2e:prepare
         env: { CI: '1' }
