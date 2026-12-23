@@ -22,11 +22,11 @@
 //      before the store is called and the outcome after, so an interruption never loses what happened. The executor
 //      renews a lease; when it lapses the review shows as interrupted, and a platform administrator runs recovery,
 //      which only inspects the store and records what it finds — it never resumes or retries a deletion.
-// Every step is audited. Nothing runs on a schedule.
+// Every step is audited. Nothing is deleted on a schedule. A nightly look that only reports can be switched on (nightlyStorageLook, B29).
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, requireAuth } from './common';
+import { audit, body, iso, newId, requireAuth, systemActor } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 
@@ -76,6 +76,46 @@ const reviewDto = (r: Row, full: boolean, now: Date) => {
   };
 };
 
+/** Looks at the store and the records. Reads only: what it finds decides nothing. */
+async function inspectStorage(deps: Deps, minAgeHours: number) {
+  const now = deps.now();
+  const objects = await deps.objects.list();
+  const { refs, claims } = await deps.db.sys(async (q) => ({
+    refs: new Set((await q.query<Row>('SELECT storage_ref FROM documents')).rows.map((r) => keyOf(String(r.storage_ref)))),
+    claims: new Map((await q.query<Row>('SELECT object_key, created_at FROM storage_upload_intents')).rows.map((r) => [r.object_key as string, new Date(r.created_at as string)])),
+  }));
+  const unrecognised: string[] = []; const referenced: string[] = []; const tooRecent: string[] = []; const inProgress: string[] = []; const interrupted: string[] = [];
+  const orphans: Candidate[] = [];
+  for (const o of objects) {
+    if (!DOC_KEY.test(o.key)) { unrecognised.push(o.key); continue; }
+    if (refs.has(o.key)) { referenced.push(o.key); continue; }
+    const claim = claims.get(o.key);
+    if (claim) { (Date.now() - claim.getTime() > 3_600_000 ? interrupted : inProgress).push(o.key); continue; }
+    const ageHours = Math.floor((now.getTime() - o.lastModified.getTime()) / 3_600_000);
+    if (ageHours < minAgeHours) { tooRecent.push(o.key); continue; }
+    orphans.push({ key: o.key, lastModified: o.lastModified.toISOString(), ageHours, etag: o.etag, size: o.size });
+  }
+  orphans.sort((a, b) => a.key.localeCompare(b.key));
+  return { orphans, unrecognised, interrupted,
+    counts: { scanned: objects.length, referenced: referenced.length, unrecognised: unrecognised.length, tooRecent: tooRecent.length, uploadInProgress: inProgress.length, interruptedUploads: interrupted.length, orphans: orphans.length } };
+}
+
+const NIGHTLY = 'storage.orphans.nightly_look';
+/**
+ * C.10.6 (B29): the nightly look, off unless STORAGE_RECONCILE_SCHEDULE=dry-run. It writes one line of the audit log and, when a file
+ * without a record or an interrupted upload was found, one alert. It creates NO review: a review can be approved and executed, and
+ * that has to begin with a person's own dry run, seen by that person. It never deletes, and has no way to.
+ */
+export async function nightlyStorageLook(deps: Deps): Promise<Record<string, number>> {
+  const { counts } = await inspectStorage(deps, APPROVABLE_MIN_AGE);
+  const day = deps.now().toISOString().slice(0, 10);
+  await deps.db.sys((q) => audit(q, systemActor(`storage-look-${day}`), { tenantId: null, action: NIGHTLY, category: 'config', targetType: 'object_storage', targetId: deps.objects.kind, detail: { ...counts, minAgeHours: APPROVABLE_MIN_AGE } }));
+  if (counts.orphans || counts.interruptedUploads) {
+    deps.alerts.alert(`storage.orphans.${day}`, `Stored files need a look: ${counts.orphans} without a record, ${counts.interruptedUploads} interrupted upload(s). Nothing was deleted; run a dry run in Operations → Integrations & jobs`, { orphans: counts.orphans, interruptedUploads: counts.interruptedUploads });
+  }
+  return counts;
+}
+
 export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
   const admin = (p: Principal) => { if (!p.memberships.some((m) => m.role === 'platform_admin')) throw new ApiError('forbidden', 'platform admin only'); };
   // Reviewed privileged access (inventory): platform-wide object references, upload claims and reviews, always after
@@ -92,25 +132,9 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
     const req = await body(c, Req);
     if (!req.dryRun) throw new ApiError('bad_request', 'deletion is not done in one step: review this dry run, have a second platform administrator approve it (POST /v1/admin/storage/orphan-reviews/{id}/approve), then execute it');
     const now = deps.now();
-    const objects = await deps.objects.list();
-    const { refs, claims } = await deps.db.sys(async (q) => ({
-      refs: new Set((await q.query<Row>('SELECT storage_ref FROM documents')).rows.map((r) => keyOf(String(r.storage_ref)))),
-      claims: new Map((await q.query<Row>('SELECT object_key, created_at FROM storage_upload_intents')).rows.map((r) => [r.object_key as string, new Date(r.created_at as string)])),
-    }));
-    const unrecognised: string[] = []; const referenced: string[] = []; const tooRecent: string[] = []; const inProgress: string[] = []; const interrupted: string[] = [];
-    const orphans: Candidate[] = [];
-    for (const o of objects) {
-      if (!DOC_KEY.test(o.key)) { unrecognised.push(o.key); continue; }
-      if (refs.has(o.key)) { referenced.push(o.key); continue; }
-      const claim = claims.get(o.key);
-      if (claim) { (Date.now() - claim.getTime() > 3_600_000 ? interrupted : inProgress).push(o.key); continue; }
-      const ageHours = Math.floor((now.getTime() - o.lastModified.getTime()) / 3_600_000);
-      if (ageHours < req.minAgeHours) { tooRecent.push(o.key); continue; }
-      orphans.push({ key: o.key, lastModified: o.lastModified.toISOString(), ageHours, etag: o.etag, size: o.size });
-    }
-    orphans.sort((a, b) => a.key.localeCompare(b.key));
+    const { orphans, unrecognised, interrupted, counts } = await inspectStorage(deps, req.minAgeHours);
     const selected = orphans.slice(0, req.limit);
-    const summary = { scanned: objects.length, referenced: referenced.length, unrecognised: unrecognised.length, tooRecent: tooRecent.length, uploadInProgress: inProgress.length, interruptedUploads: interrupted.length, orphans: orphans.length, truncated: orphans.length > selected.length };
+    const summary = { ...counts, truncated: orphans.length > selected.length };
     const id = newId('sor');
     const expiresAt = new Date(now.getTime() + REVIEW_TTL_MS).toISOString();
     await deps.db.sys(async (q) => {
@@ -129,7 +153,9 @@ export function registerStorageReconcile(app: Hono<Env>, deps: Deps) {
   app.get('/v1/admin/storage/orphan-reviews', async (c) => {
     admin(requireAuth(c));
     const rows = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM storage_orphan_reviews ORDER BY created_at DESC LIMIT 20'))).rows;
-    return c.json({ data: rows.map((r) => reviewDto(r, false, deps.now())) });
+    const last = (await deps.db.sys((q) => q.query<Row>('SELECT occurred_at, detail FROM audit_events WHERE action=$1 AND tenant_id IS NULL ORDER BY occurred_at DESC LIMIT 1', [NIGHTLY]))).rows[0];
+    return c.json({ data: rows.map((r) => reviewDto(r, false, deps.now())), nightly: { scheduled: deps.cfg.STORAGE_RECONCILE_SCHEDULE === 'dry-run',
+      last: last ? { at: iso(last.occurred_at), orphans: Number((last.detail as Row).orphans), interruptedUploads: Number((last.detail as Row).interruptedUploads), scanned: Number((last.detail as Row).scanned) } : null } });
   });
 
   app.get('/v1/admin/storage/orphan-reviews/:id', async (c) => {

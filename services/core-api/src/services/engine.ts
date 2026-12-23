@@ -23,6 +23,7 @@ export function startEngine(deps: Deps, svc: ChargingService, opts: { sessionMs?
     await deps.jobs.enqueue('monitor.check', {}, { dedupeKey: `monitor:${minute}`, maxAttempts: 1 });
     if (handlers['edge.monitor'] && deps.cfg.CAPS.energy_monitoring !== 'off') await deps.jobs.enqueue('edge.monitor', {}, { dedupeKey: `edge-monitor:${Math.floor(t.getTime() / 300_000)}`, maxAttempts: 1 });
     if (handlers['retention.sweep']) await deps.jobs.enqueue('retention.sweep', {}, { dedupeKey: `retention:${day}` });
+    if (handlers['storage.look'] && deps.cfg.STORAGE_RECONCILE_SCHEDULE === 'dry-run') await deps.jobs.enqueue('storage.look', {}, { dedupeKey: `storage-look:${day}` });
     if (handlers['maintenance.generate'] && deps.cfg.CAPS.energy_services !== 'off') await deps.jobs.enqueue('maintenance.generate', {}, { dedupeKey: `maintenance:${day}` });
     if (handlers['energy.poll'] && deps.cfg.ENERGY_CONNECTORS === 'on' && deps.cfg.CAPS.energy_monitoring !== 'off') await deps.jobs.enqueue('energy.poll', {}, { dedupeKey: `energy-poll:${minute}`, maxAttempts: 1 });
     if (handlers['audit.seal']) await deps.jobs.enqueue('audit.seal', {}, { dedupeKey: `audit-seal:${t.toISOString().slice(0, 13)}` });

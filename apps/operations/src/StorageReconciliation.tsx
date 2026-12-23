@@ -4,7 +4,7 @@
 // per-key outcomes (deleted, kept after re-validation, excluded, already absent, ambiguous) are shown with the audit
 // trail. C.9.6.1: candidates carry the object's identity (ETag or SHA-256, size); execution is refused on a store that
 // cannot delete conditionally; an interrupted execution (lapsed lease) is recovered by inspection only, never resumed.
-// Nothing here runs on a schedule; the console never shows file contents or names, only object keys.
+// Nothing is deleted on a schedule. A daily look that only counts and alerts can be switched on (C.10.6, B29). The console never shows file contents or names, only object keys.
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, MetricCard, MetricGrid, Notice, Skeleton, fmtDate, type Tone } from '@tropos/ui-web';
 import type { ConsoleProps } from './PlatformConsole';
@@ -16,6 +16,14 @@ type Review = { id: string; store: string; minAgeHours: number; status: string; 
   createdBy: string; createdAt: string | null; expiresAt: string | null; approvedBy: string | null; approvedAt: string | null; executedBy: string | null; executedAt: string | null;
   approvable: boolean; resultSummary: Record<string, number> | null; candidates?: Candidate[]; result?: Outcome[] | null;
   recoveredBy?: string | null; recoveredAt?: string | null; leaseUntil?: string | null; ledger?: LedgerRow[] };
+
+type Nightly = { scheduled: boolean; last: { at: string; orphans: number; interruptedUploads: number; scanned: number } | null };
+/** What the daily look says. It never deletes, and what it found is not a review. */
+export function nightlyText(n: Nightly): string {
+  const found = n.last && (n.last.orphans || n.last.interruptedUploads);
+  const last = n.last ? ` Last look ${when(n.last.at)}: ${n.last.scanned} files, ${found ? `${n.last.orphans} without a record and ${n.last.interruptedUploads} interrupted upload(s). Run a dry run to see them` : 'each with its record'}.` : n.scheduled ? ' It has not run yet.' : '';
+  return `${n.scheduled ? 'A daily look counts files without a record and alerts. It deletes nothing.' : 'The daily look is switched off: files without a record are found only by a dry run.'}${last}`;
+}
 
 const STATUS: Record<string, { tone: Tone; label: string }> = {
   open: { tone: 'info', label: 'Awaiting second approval' }, approved: { tone: 'pending', label: 'Approved · not executed' }, executing: { tone: 'pending', label: 'Executing' },
@@ -31,6 +39,7 @@ const err = (e: unknown) => (e as any)?.body?.error?.message ?? (e as any)?.mess
 
 export function StorageReconciliation({ client, toast, userId }: ConsoleProps) {
   const [list, setList] = useState<Review[] | null>(null);
+  const [nightly, setNightly] = useState<Nightly | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [sel, setSel] = useState<Review | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,8 +50,8 @@ export function StorageReconciliation({ client, toast, userId }: ConsoleProps) {
 
   const refresh = useCallback(async (keep?: string) => {
     try {
-      const r = await client.request<{ data: Review[] }>('GET', '/v1/admin/storage/orphan-reviews');
-      setList(r.data); setLoadErr('');
+      const r = await client.request<{ data: Review[]; nightly?: Nightly }>('GET', '/v1/admin/storage/orphan-reviews');
+      setList(r.data); setNightly(r.nightly ?? null); setLoadErr('');
       const id = keep ?? sel?.id;
       if (id) setSel(await client.request<Review>('GET', `/v1/admin/storage/orphan-reviews/${id}`));
     } catch (e) { setLoadErr(err(e)); }
@@ -71,7 +80,8 @@ export function StorageReconciliation({ client, toast, userId }: ConsoleProps) {
             <div style={{ width: 200 }}><Field label="Minimum age (hours)" hint="24 or more to be approvable.">{(f) => <Input id={f.id} type="number" min={1} value={minAge} onChange={(e) => setMinAge(e.target.value)} />}</Field></div>
             <Button variant="primary" loading={busy} onClick={() => void dryRun()}>Run dry run</Button>
           </div>
-          <Notice tone="info">Never candidates: files referenced by any document (including deleted ones kept for audit), files claimed by an upload in progress, files younger than the minimum age, and keys that are not Tropos document keys. Nothing runs automatically.</Notice>
+          <Notice tone="info">Never candidates: files referenced by any document (including deleted ones kept for audit), files claimed by an upload in progress, files younger than the minimum age, and keys that are not Tropos document keys. Nothing is deleted automatically.</Notice>
+          {nightly ? <Notice tone={nightly.last && (nightly.last.orphans || nightly.last.interruptedUploads) ? 'warn' : 'info'}>{nightlyText(nightly)}</Notice> : null}
         </div>
       </Card>
 

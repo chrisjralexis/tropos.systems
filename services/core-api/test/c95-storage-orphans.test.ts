@@ -6,6 +6,7 @@ import { utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { createApp } from '../src/http/app';
 import { harness, U } from './helpers';
+import { nightlyStorageLook } from '../src/modules/storage-reconcile';
 
 let h: Awaited<ReturnType<typeof harness>>;
 const sys = <T = any>(sql: string, args: unknown[] = []) => h.deps.db.sys((q) => q.query<any>(sql, args)).then((r) => r.rows as T[]);
@@ -132,5 +133,36 @@ describe('object storage orphan reconciliation (C.9.5, C.9.6 §15.5)', () => {
       const [d] = await sys(`SELECT storage_ref FROM documents WHERE id=$1`, [id]);
       expect(await sys(`SELECT 1 FROM storage_upload_intents WHERE object_key=$1`, [String(d.storage_ref).replace(/^(local|s3):\/\//, '')])).toHaveLength(0);
     } finally { h.deps.objects.put = orig; }
+  });
+});
+
+describe('the nightly look (C.10.6, B29)', () => {
+  it('counts the same files as a dry run, alerts once, creates nothing that could be approved, and deletes nothing', async () => {
+    await put('ten_c95/doc_nightly'); await age('ten_c95/doc_nightly', 48);
+    const before = (await h.deps.objects.list()).map((o) => o.key).sort(), reviews = (await sys('SELECT count(*)::int AS n FROM storage_orphan_reviews'))[0]!.n;
+    const alerts: string[] = [], sink = h.deps.alerts.alert;
+    h.deps.alerts.alert = ((key: string, message: string) => { alerts.push(`${key} ${message}`); }) as typeof sink;
+    let counts: Record<string, number>;
+    try { counts = await nightlyStorageLook(h.deps); } finally { h.deps.alerts.alert = sink; }
+    expect(counts.orphans).toBeGreaterThan(0);
+    expect((await sys('SELECT count(*)::int AS n FROM storage_orphan_reviews'))[0]!.n).toBe(reviews);
+    expect((await h.deps.objects.list()).map((o) => o.key).sort()).toEqual(before);
+    expect(alerts).toHaveLength(1); expect(alerts[0]).toMatch(/Nothing was deleted/); expect(alerts[0]).not.toContain('doc_nightly');
+    const seen = (await h.req('GET', '/v1/admin/storage/orphan-reviews', { as: U.admin })).json.nightly;
+    expect(seen).toMatchObject({ scheduled: false, last: { orphans: counts.orphans } });
+    expect((await dry(U.admin)).json.orphans).toBe(counts.orphans);
+  });
+
+  it('is off unless it is switched on; then it is queued once a day, however many workers there are', async () => {
+    const { startEngine } = await import('../src/services/engine');
+    const queued = async (schedule: 'off' | 'dry-run') => {
+      h.deps.cfg.STORAGE_RECONCILE_SCHEDULE = schedule;
+      const stops = [1, 2].map(() => startEngine(h.deps, h.svc, { sessionMs: 1e8, outboxMs: 1e8, heartbeatMs: 1e8, jobsMs: 30, handlers: { 'storage.look': async () => { /* counted, not run */ } } }));
+      await new Promise((r) => setTimeout(r, 400)); stops.forEach((s) => s()); await new Promise((r) => setTimeout(r, 100));
+      return (await sys(`SELECT count(*)::int AS n FROM jobs WHERE kind='storage.look'`))[0]!.n;
+    };
+    expect(await queued('off')).toBe(0);
+    expect(await queued('dry-run')).toBe(1);
+    h.deps.cfg.STORAGE_RECONCILE_SCHEDULE = 'off';
   });
 });

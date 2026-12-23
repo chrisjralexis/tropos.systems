@@ -8,9 +8,12 @@
 //   • the AI never acts: there is nothing here that changes equipment, money or records.
 // With AI switched off, over budget or not entitled, the same evidence is shown without an AI answer; the rest of
 // Tropos Energy never depends on this card.
-import { useState } from 'react';
+//
+// C.10.6: an answer belongs to its question. It is shown under the question it answers, and goes away when another is asked. Each
+// statement shows the figures it rests on, with their basis; what Tropos does not know is named, not left out.
+import { useRef, useState } from 'react';
 import { COPILOT_QUESTIONS } from '@tropos/shared';
-import { btn, card, h2, input, lbl, meta, note, pill, row } from './EnergyExtras';
+import { Badge, Button, Card, DataTable, ErrorState, Field, Input, Notice, Skeleton, fmtDate, type Tone } from '@tropos/ui-web';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Evidence = { ref: string; label: string; value: number | string | null; unit: string | null; quality: string; estimate?: boolean };
@@ -23,9 +26,7 @@ type Result = {
   notice: string;
 };
 
-const BASIS: Record<string, [string, string, string]> = {
-  measured: ['#E6F4F0', '#0A6E55', 'MEASURED'], mixed: ['#FDF6E7', '#7A4E06', 'MIXED'], synthetic: ['#F0EDFB', '#5B3FB0', 'SYNTHETIC'], none: ['#F3F1EC', '#5F6270', 'NO DATA'],
-};
+const BASIS: Record<string, { tone: Tone; label: string }> = { measured: { tone: 'ok', label: 'Measured' }, mixed: { tone: 'warn', label: 'Mixed' }, synthetic: { tone: 'pending', label: 'Synthetic' }, none: { tone: 'neutral', label: 'No data' } };
 const REASON: Record<string, string> = {
   ai_off: 'AI is switched off in this environment.', emergency_off: 'AI has been switched off by the platform administrator.',
   not_entitled: 'Your organisation does not have the Energy Copilot enabled.', budget_exhausted: 'This month\'s AI allowance has been used.',
@@ -35,87 +36,95 @@ const REASON: Record<string, string> = {
   provider_error: 'The AI service refused the request.', timeout: 'The AI request did not complete; whether it was processed is unknown and is being reconciled.', invalid_output: 'The AI answer did not meet Tropos\'s checks, so it is not shown.',
   access_revoked: 'Your access to this site changed while the question was being answered.', evidence_inconsistent: 'The calculated indicators contradict each other, so they were not sent for an explanation. Tell your administrator.',
 };
-const KIND: Record<Finding['kind'], [string, string, string]> = { observation: ['#E6F4F0', '#0A6E55', 'OBSERVATION'], hypothesis: ['#FDF6E7', '#7A4E06', 'HYPOTHESIS'], check: ['#EEF1FE', '#2B54D8', 'TO CHECK'] };
+/** What a statement is worth. The words stand on the page, so that nobody has to know what "hypothesis" means here. */
+const KINDS: { kind: Finding['kind']; tone: Tone; label: string; title: string; means: string }[] = [
+  { kind: 'observation', tone: 'ok', label: 'Observation', title: 'What the figures say', means: 'Follows from the indicators below.' },
+  { kind: 'hypothesis', tone: 'warn', label: 'Hypothesis', title: 'Possible causes', means: 'Nobody has confirmed these. They need a look on site.' },
+  { kind: 'check', tone: 'info', label: 'To check', title: 'What to check', means: 'Suggestions for the next visit. Tropos orders and changes nothing.' }];
 /** An estimate stays an estimate when its inputs were simulated, so both are said. */
 const basisOf = (e: Evidence) => (e.value == null ? 'No data' : [e.estimate ? 'Estimated' : '', e.quality === 'estimated' && e.estimate ? '' : e.quality].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()));
 const SUGGESTED = COPILOT_QUESTIONS; // shared with the server (C.9.1: only these may go to an external provider)
 const fmt = (e: Evidence) => (e.value == null ? '—' : `${typeof e.value === 'number' ? e.value.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : e.value}${e.unit && e.unit !== 'count' ? ` ${e.unit}` : ''}`);
+const indicators = (evidence: Evidence[]) => evidence.filter((e) => !e.ref.startsWith('context:'));
+/** The indicators without a value: a person has to see what an answer could not use. */
+export const unknownOf = (evidence: Evidence[]): string[] => indicators(evidence).filter((e) => e.value == null).map((e) => e.label);
+export const grouped = (findings: Finding[]) => KINDS.map((k) => ({ ...k, items: findings.filter((f) => f.kind === k.kind) })).filter((g) => g.items.length);
+const small = { margin: 0, font: '400 12.5px/1.55 var(--tp-font-sans)', color: 'var(--tp-color-text-muted)' } as const;
+const h3 = { font: '600 14px/1.4 var(--tp-font-sans)', margin: '0 0 2px' } as const;
 
+/** Give it `key={siteId}`: an answer about one facility must not stand under another. */
 export function CopilotCard({ client, siteId }: { client: Client; siteId: string }) {
-  const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<Result | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  const [hint, setHint] = useState<string | null>(null);
+  const [st, setSt] = useState<{ asked: string; busy: boolean; res: Result | null; err: string | null } | null>(null);
+  const field = useRef<HTMLFormElement>(null);
   const ask = async (q: string) => {
-    const text = q.trim();
-    if (text.length < 3) { setErr('Type a question of at least three characters.'); return; }
-    setBusy(true); setErr(null);
-    try { setRes(await client.request<Result>('POST', `/v1/energy/sites/${siteId}/copilot`, { question: text })); }
-    catch (e) { setErr((e as Error)?.message || 'Tropos Core could not be reached. Nothing was sent to an AI service.'); }
-    finally { setBusy(false); }
+    const asked = q.trim();
+    if (asked.length < 3) { setHint('Type a question of at least three characters.'); field.current?.querySelector('input')?.focus(); return; }
+    setHint(null); setSt({ asked, busy: true, res: null, err: null });
+    try { const res = await client.request<Result>('POST', `/v1/energy/sites/${siteId}/copilot`, { question: asked }); setSt({ asked, busy: false, res, err: null }); }
+    catch (e) { setSt({ asked, busy: false, res: null, err: (e as Error)?.message || 'Tropos Core could not be reached. Nothing was sent to an AI service.' }); }
   };
-  const byRef = new Map((res?.evidence ?? []).map((e) => [e.ref, e]));
-  const basis = BASIS[res?.dataBasis ?? ''] ?? BASIS.none!;
+  const busy = !!st?.busy, res = st?.res ?? null;
   return (
-    <section style={card} aria-labelledby="copilot-h">
-      <h2 id="copilot-h" style={h2}>Energy Copilot <span style={{ ...pill('#EEF1FE', '#2B54D8'), marginLeft: '6px', verticalAlign: 'middle' }}>ADVISORY</span></h2>
-      <p style={note}>Ask about this site's last 30 days. The AI chooses which of Tropos's own statements answer your question; it cannot write figures or text itself. Possible causes are marked as hypotheses to check on site. The Copilot never changes equipment, settings or records.</p>
-      <form onSubmit={(e) => { e.preventDefault(); void ask(question); }} style={{ display: 'grid', gap: '8px' }}>
-        <label style={lbl}>Your question
-          <input style={input} value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} placeholder="For example: why is generation below expected?" />
-        </label>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="submit" disabled={busy} style={{ ...btn, background: '#174C4F', color: '#F1F5F3', border: '1px solid #174C4F' }}>{busy ? 'Asking…' : 'Ask'}</button>
-          {SUGGESTED.map((s) => <button key={s} type="button" disabled={busy} style={btn} onClick={() => { setQuestion(s); void ask(s); }}>{s}</button>)}
-        </div>
-      </form>
-      <div aria-live="polite">
-        {err ? <p role="alert" style={{ ...note, color: '#8E2B20', marginTop: '10px' }}>{err}</p> : null}
-        {res ? (
-          <div style={{ marginTop: '14px', display: 'grid', gap: '12px' }}>
-            {res.ai.status === 'ok' && res.answer ? (
-              <div>
-                <div style={{ font: '600 13px Archivo,sans-serif', margin: '0 0 6px' }}>Answer</div>
-                <p style={{ ...note, color: '#14151A', margin: '0 0 8px' }}>{res.answer.summary}</p>
-                <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-                  {res.answer.findings.map((f, i) => (
-                    <li key={i} style={row}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ font: '400 13px/1.5 Archivo,sans-serif' }}>{f.statement}</div>
-                        <div style={meta}>Based on: {f.evidence.map((r) => byRef.get(r)?.label ?? r).join(', ')}</div>
-                      </div>
-                      <span style={pill(KIND[f.kind][0], KIND[f.kind][1])}>{KIND[f.kind][2]}</span>
-                    </li>
-                  ))}
-                </ul>
-                {res.answer.limitations.length ? <div style={{ ...meta, marginTop: '6px' }}>{res.answer.limitations.join(' ')}</div> : null}
-                <div style={{ ...meta, marginTop: '6px' }}>Model: {res.ai.provider === 'mock' ? 'Tropos test model (no AI service connected)' : `${res.ai.provider} · ${res.ai.model}`}{res.ai.cached ? ' · repeated answer' : ''}</div>
-              </div>
-            ) : (
-              <p style={{ ...note, margin: 0 }}><strong>No AI explanation.</strong> {REASON[(res.ai as { reason: string }).reason] ?? 'AI is not available for this request.'} The calculated indicators are below.</p>
-            )}
-            {res.cautions.length ? (
-              <div>
-                <h3 style={{ font: '600 13px Archivo,sans-serif', margin: '0 0 4px' }}>Before you rely on these figures</h3>
-                <ul style={{ ...note, color: '#14151A', margin: 0, paddingLeft: '18px', display: 'grid', gap: '4px', overflowWrap: 'anywhere' }}>{res.cautions.map((c) => <li key={c.kind}>{c.text}</li>)}</ul>
-              </div>
-            ) : null}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 4px' }}>
-                <span style={{ font: '600 13px Archivo,sans-serif' }}>Evidence: calculated indicators</span>
-                <span style={pill(basis[0], basis[1])}>{basis[2]}</span>
-              </div>
-              <div style={meta}>{byRef.get('context:period')?.value ?? ''}. Latest reading: {res.latestReading ? `${new Date(res.latestReading).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: res.timezone })} (site time)` : '—'}. Values with "—" have no data for the period; they are not zero.</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '6px', font: '400 12.5px Archivo,sans-serif' }}>
-                <caption style={{ textAlign: 'left', position: 'absolute', left: '-9999px' }}>Indicators given to the Copilot as evidence</caption>
-                <thead><tr><th scope="col" style={{ textAlign: 'left', padding: '4px 6px', color: '#5F6270', fontWeight: 500 }}>Indicator</th><th scope="col" style={{ textAlign: 'left', padding: '4px 6px', color: '#5F6270', fontWeight: 500 }}>Basis</th><th scope="col" style={{ textAlign: 'right', padding: '4px 6px', color: '#5F6270', fontWeight: 500 }}>Value</th></tr></thead>
-                <tbody>{res.evidence.filter((e) => !e.ref.startsWith('context:')).map((e) => <tr key={e.ref} style={{ borderTop: '1px solid #F3F1EC' }}><td style={{ padding: '4px 6px' }}>{e.label}</td><td style={{ padding: '4px 6px', color: '#5F6270' }}>{basisOf(e)}</td><td style={{ padding: '4px 6px', textAlign: 'right', fontFamily: "'JetBrains Mono',monospace" }}>{fmt(e)}</td></tr>)}</tbody>
-              </table>
-            </div>
-            <div style={{ ...meta, background: '#FDF6E7', border: '1px solid #F1DDB0', borderRadius: '10px', padding: '8px 10px', color: '#7A4E06' }}>{res.notice}</div>
+    <section className="tp-root" aria-labelledby="copilot-h">
+      <Card title={<span id="copilot-h">Energy Copilot <Badge tone="info">Advisory</Badge></span>}
+        subtitle="Ask about this site's last 30 days. The AI chooses which of Tropos's own statements answer your question; it cannot write figures or text itself, and it never changes equipment, settings or records.">
+        <form ref={field} className="tp-stack" onSubmit={(e) => { e.preventDefault(); void ask(typed); }}>
+          <Field label="Your question" error={hint ?? undefined}>{(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid || undefined} value={typed} maxLength={500} onChange={(e) => setTyped(e.target.value)} placeholder="For example: why is generation below expected?" />}</Field>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Button type="submit" variant="primary" loading={busy}>Ask</Button>
+            {SUGGESTED.map((q) => <Button key={q} type="button" size="sm" disabled={busy} onClick={() => { setTyped(q); void ask(q); }}>{q}</Button>)}
+          </div>
+        </form>
+        {st ? (
+          <div className="tp-stack" style={{ marginTop: 16 }} aria-busy={busy}>
+            <p style={{ margin: 0 }}><span style={small}>You asked</span><br /><strong>{st.asked}</strong></p>
+            {busy ? <div role="status"><p style={small}>Tropos works out the indicators, then asks which statements answer this…</p><Skeleton height={18} /><div style={{ height: 8 }} /><Skeleton height={120} /></div> : null}
+            {st.err ? <ErrorState title="This question could not be answered" detail={st.err} onRetry={() => void ask(st.asked)} /> : null}
+            {res ? <Answer res={res} /> : null}
           </div>
         ) : null}
-      </div>
+      </Card>
     </section>
+  );
+}
+
+function Answer({ res }: { res: Result }) {
+  const byRef = new Map(res.evidence.map((e) => [e.ref, e])), basis = BASIS[res.dataBasis] ?? BASIS.none!, unknown = unknownOf(res.evidence);
+  const answered = res.ai.status === 'ok' && res.answer ? res.answer : null;
+  return (
+    <div className="tp-stack">
+      <p role="status" className="tp-sr">The answer is below.</p>
+      {answered ? (
+        <>
+          <p style={{ margin: 0 }}>{answered.summary}</p>
+          {grouped(answered.findings).map((g) => (
+            <div key={g.kind}>
+              <h3 style={h3}>{g.title} <Badge tone={g.tone}>{g.label}</Badge></h3>
+              <p style={small}>{g.means}</p>
+              <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
+                {g.items.map((f, i) => (
+                  <li key={i} style={{ borderLeft: '3px solid var(--tp-color-line-strong)', paddingLeft: 10 }}>
+                    {f.statement}
+                    <div style={small}>Based on {f.evidence.map((r) => byRef.get(r)).filter((e): e is Evidence => !!e).map((e) => `${e.label}: ${fmt(e)}${e.ref.startsWith('context:') ? '' : ` (${basisOf(e).toLowerCase()})`}`).join(' · ') || 'no single indicator'}</div>
+                  </li>))}
+              </ul>
+            </div>))}
+          <p style={small}>{answered.limitations.join(' ')} Model: {res.ai.status === 'ok' ? (res.ai.provider === 'mock' ? 'Tropos test model (no AI service connected)' : `${res.ai.provider} · ${res.ai.model}`) : ''}{res.ai.status === 'ok' && res.ai.cached ? ' · repeated answer' : ''}.</p>
+        </>
+      ) : <Notice tone="info"><strong>No AI explanation.</strong> <span>{REASON[(res.ai as { reason: string }).reason] ?? 'AI is not available for this request.'}</span> The calculated indicators are below; they do not depend on AI.</Notice>}
+      {res.cautions.length ? (
+        <div><h3 style={h3}>Before you rely on these figures</h3>
+          <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4, overflowWrap: 'anywhere' }}>{res.cautions.map((c) => <li key={c.kind}>{c.text}</li>)}</ul></div>) : null}
+      {unknown.length ? <div><h3 style={h3}>What Tropos does not know</h3><p style={{ margin: 0 }}>{unknown.join(', ')}. There is no value for {unknown.length === 1 ? 'it' : 'them'} in this period, and no statement rests on {unknown.length === 1 ? 'it' : 'them'}.</p></div> : null}
+      <div>
+        <h3 style={h3}>Evidence: calculated indicators <Badge tone={basis.tone}>{basis.label}</Badge></h3>
+        <p style={small}>{byRef.get('context:period')?.value ?? ''}. Latest reading: {res.latestReading ? `${fmtDate(res.latestReading, { time: true, timeZone: res.timezone })} (site time)` : '—'}. "—" means Tropos has no value: it is not zero.</p>
+        <DataTable caption="Indicators given to the Copilot as evidence" rows={indicators(res.evidence)} rowKey={(e) => e.ref}
+          columns={[{ id: 'l', header: 'Indicator', cell: (e) => e.label }, { id: 'b', header: 'Basis', cell: (e) => basisOf(e) }, { id: 'v', header: 'Value', numeric: true, cell: (e) => fmt(e) }]} />
+      </div>
+      <Notice tone="warn">{res.notice}</Notice>
+    </div>
   );
 }
