@@ -56,9 +56,14 @@ export function requireAuth(c: Context<Env>): Principal {
   return p;
 }
 
+/** Half of an emoji, where a page, a phone or `slice` cut a text in the middle of one, is no character: a JSON column refuses the whole record. It becomes "\uFFFD". */
+export const wellFormed = (s: string) => Buffer.from(s, 'utf8').toString('utf8');
 export async function body<S extends z.ZodType>(c: Context<Env>, schema: S): Promise<z.infer<S>> {
   let raw: unknown;
-  try { raw = await c.req.json(); } catch { throw new ApiError('bad_request', 'body must be JSON'); }
+  try {
+    const text = await c.req.text();
+    raw = JSON.parse(text, /\\u[dD][89a-fA-F]/.test(text) ? (_k, v: unknown) => (typeof v === 'string' ? wellFormed(v) : v) : undefined);
+  } catch { throw new ApiError('bad_request', 'body must be JSON'); }
   const r = schema.safeParse(raw);
   if (!r.success) throw new ApiError('bad_request', 'validation failed', r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
   return r.data;
