@@ -13,7 +13,7 @@ and must be checked before any approval. This document supersedes the price anch
 | DNS, TLS at the edge, WAF | Cloudflare: **DNS only** for private staging; **proxied** with Full (strict) TLS only for production, using `compose.edge-cloudflare.yml` ([C.9.2 §1](qa/c9.2-deployment-and-recovery-evidence.md)) | Registrar DNS + Caddy/Let's Encrypt only | DNS changes need REAP's approval ([81](81-domains-dns-and-website.md)) |
 | Application host | One VM running **Dokploy** ([80](80-dokploy-staging-package.md)) | DigitalOcean App Platform, Render | Runs api, worker, three web servers, ClamAV. Never the database |
 | Database | **Managed PostgreSQL 16** with point-in-time recovery, TLS `verify-full` | Lightsail PostgreSQL, RDS | Non-superuser roles per `deploy/managed-db-setup.sql`; `scripts/db-tls-assurance.mjs` must pass |
-| Object storage | S3-compatible private bucket with versioning (e.g. DigitalOcean Spaces) | AWS S3, Cloudflare R2 | `OBJECT_STORAGE=s3` is mandatory outside rehearsal |
+| Object storage | S3-compatible private bucket with versioning (e.g. DigitalOcean Spaces) | AWS S3; Cloudflare R2 only with `S3_SERVER_SIDE_ENCRYPTION=provider-default` | `OBJECT_STORAGE=s3` is mandatory outside rehearsal. [What to ask the provider](78-staging-setup-guide.md#1-infrastructure-requirements) |
 | Identity | OIDC provider with MFA ([94](94-identity-and-email-activation.md)) | — | Authorization code + PKCE |
 | E-mail | Transactional provider over SMTP (STARTTLS) | HTTP API adapter, only once justified ([94 §4](94-identity-and-email-activation.md)) | `MAIL_PROVIDER=off` until approved |
 | Monitoring | Uptime checks on `/healthz` and `/readyz`, alert webhook, error reporting | Provider monitoring | Incident owner: OA-27 |

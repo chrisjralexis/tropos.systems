@@ -106,6 +106,7 @@ async function main() {
     const clean = await drain.idle(deps.cfg.SHUTDOWN_GRACE_MS);
     if (!clean) deps.log.warn('shutdown grace elapsed with requests still in flight', { inflight: drain.inflight() });
     (server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.();
+    if (deps.alerts.settled) await Promise.race([deps.alerts.settled(), new Promise((r) => setTimeout(r, 5_000))]); // an alert raised just now still leaves
     await deps.db.close().catch(() => {});
     deps.log.info('stopped');
     process.exit(0);

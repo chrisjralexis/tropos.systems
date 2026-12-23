@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ST-06: staging acceptance for Tropos Field and Tropos Edge, from the outside: people go through the web servers, the
 // gateway through the Edge ingress, exactly as deployed. Synthetic organisations, a mock identity provider and the
-// synthetic Modbus simulator only. It refuses to run against anything but loopback addresses.
+// synthetic Modbus simulator only. It refuses to run against anything but loopback addresses and the names of the local
+// rehearsal, which can never exist (`node scripts/staging-rehearsal.mjs gateway`: through TLS and the reverse proxy).
 //
 // Needs the stack from CI's container job with profiles `field` and `edge`, AFTER scripts/container-smoke.mjs (which
 // creates the administrator).
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const E = process.env;
 const FIELD = E.FIELD_URL ?? 'http://127.0.0.1:5177', ENERGY = E.ENERGY_URL ?? 'http://127.0.0.1:5174', OPS = E.OPS_URL ?? 'http://127.0.0.1:3000', EDGE = E.EDGE_URL ?? 'http://127.0.0.1:5178', IDP = E.IDP_URL ?? 'http://127.0.0.1:4210';
-for (const u of [FIELD, ENERGY, OPS, EDGE, IDP]) if (!['127.0.0.1', 'localhost'].includes(new URL(u).hostname)) { console.error(`refusing ${u}: this script creates synthetic organisations and runs against a loopback rehearsal only`); process.exit(2); }
+for (const u of [FIELD, ENERGY, OPS, EDGE, IDP]) if (!['127.0.0.1', 'localhost'].includes(new URL(u).hostname) && !/\.(staging|rehearsal)\.example\.invalid$/.test(new URL(u).hostname)) { console.error(`refusing ${u}: this script creates synthetic organisations and runs against a loopback rehearsal only`); process.exit(2); }
 
 let failures = 0;
 const check = (ok, msg, extra) => { console.log(`${ok ? '✓' : '✗'} ${msg}${ok || extra === undefined ? '' : ` — ${JSON.stringify(extra).slice(0, 400)}`}`); if (!ok) failures++; return ok; };
@@ -55,7 +56,7 @@ async function accept(token, email, base) {
 
 // ── The gateway: the real agent and the synthetic simulator, behind a link this script can cut ──
 const TSX = path.join(ROOT, 'node_modules/.bin/tsx'), CLI = path.join(ROOT, 'services/edge-agent/src/cli.ts');
-const run = promisify(execFile), childEnv = { PATH: E.PATH, HOME: E.HOME, NODE_NO_WARNINGS: '1' };
+const run = promisify(execFile), childEnv = { PATH: E.PATH, HOME: E.HOME, NODE_NO_WARNINGS: '1', ...Object.fromEntries(['NODE_EXTRA_CA_CERTS', 'NODE_OPTIONS'].filter((k) => E[k]).map((k) => [k, E[k]])) };
 const agent = async (...args) => JSON.parse((await run(TSX, [CLI, ...args], { cwd: ROOT, env: childEnv, timeout: 60_000 })).stdout.trim().split('\n').filter((l) => l.startsWith('{')).at(-1));
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 function link(port, target) {
@@ -86,7 +87,7 @@ try {
   check((await fetch(`${EDGE}/v1/edge/telemetry`, { method: 'POST', body: Buffer.alloc(256 * 1024 + 1) }).then((r) => r.status, () => 413)) === 413, 'a body above the protocol limit is refused at the ingress');
 
   console.log('── Organisations and people');
-  const admin = await signIn(OPS, 'container.admin@example.invalid', 'idp|container-admin');
+  const admin = await signIn(OPS, E.ACCEPT_ADMIN_EMAIL ?? 'container.admin@example.invalid', E.ACCEPT_ADMIN_SUB ?? 'idp|container-admin');
   const org = async (id, name, who, planId, products) => {
     const t = await must(admin, 'POST', '/v1/tenants', { id, name, kind: 'energy_client', territory: 'GD', planId, products, adminEmail: mail(who) }, 201, `organisation ${name}`);
     await must(admin, 'POST', '/v1/platform/subscriptions', { tenantId: id, planId, billingPeriod: 'agreement', trialDays: 30, limits: { user: 10, site: 2, asset: 10 }, reason: 'SYNTHETIC staging acceptance' }, 201, 'with a trial subscription (entitlements are enforced)');
@@ -110,13 +111,15 @@ try {
   const simPort = await freePort(), linkPort = await freePort();
   sim = spawn(TSX, [CLI, 'simulate', '--port', String(simPort)], { cwd: ROOT, env: childEnv, stdio: 'ignore' });
   wire = link(linkPort, new URL(EDGE)); await wire.up();
+  // The agent dials the link, by the name it would really use: with https it checks the certificate of that name.
+  const dial = new URL(EDGE); dial.port = String(linkPort);
   const g = await must(manager, 'POST', '/v1/edge/gateways', { tenantId: CUST, energySiteId: SITE, name: 'SYNTHETIC acceptance gateway', pollSeconds: 5 }, 201, 'gateway created');
   const gw = g.gateway.id;
   // Everyone in this test shares one address, and enrolment counts towards the same per-address limit as sign-in. An
   // installer would wait and repeat the command with the same code, so this does too; any other failure ends the test.
   let e;
   for (let i = 0; !e; i++) {
-    try { e = await agent('enrol', '--api', `http://127.0.0.1:${linkPort}`, '--code', g.enrolmentCode, '--data', data); }
+    try { e = await agent('enrol', '--api', dial.origin, '--code', g.enrolmentCode, '--data', data); }
     catch (err) { if (i >= 8 || !/the code has not been used/.test(String(err.stderr ?? err.message))) throw err; await sleep(10_000); }
   }
   check(e.gatewayId === gw, 'the gateway enrols through the Edge host');

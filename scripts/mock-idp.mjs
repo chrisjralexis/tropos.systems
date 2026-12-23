@@ -7,7 +7,9 @@
 //    exchanges it. redirect_uri must be on the REDIRECT_URIS allow-list (exact match), as a real provider enforces.
 // Usage: PORT=4210 ISSUER=http://idp:4210 AUDIENCE=tropos-staging-api CLIENT_ID=tropos-web \
 //        REDIRECT_URIS=http://127.0.0.1:5276/ node scripts/mock-idp.mjs
-import { createServer } from 'node:http';
+import { createServer as createHttp } from 'node:http';
+import { createServer as createHttps } from 'node:https';
+import { readFileSync } from 'node:fs';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
 const port = Number(process.env.PORT || 4210);
@@ -33,7 +35,7 @@ function token(sub, amr, email, verified = true, extra = {}) {
 /** code → { clientId, redirectUri, challenge, email, verified, amr, nonce, exp } (single use, 60 s). */
 const codes = new Map();
 
-createServer(async (req, res) => {
+const handler = async (req, res) => {
   const u = new URL(req.url, issuer);
   const json = (status, o) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
   if (u.pathname === '/.well-known/openid-configuration') return json(200, { issuer, jwks_uri: `${issuer}/jwks`, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/token`, code_challenge_methods_supported: ['S256'] });
@@ -86,4 +88,7 @@ createServer(async (req, res) => {
     return json(200, { token_type: 'Bearer', expires_in: 600, id_token: t, access_token: t });
   }
   json(404, {});
-}).listen(port, '0.0.0.0', () => console.log(`mock IdP on ${port} (issuer ${issuer}) — TEST ONLY`));
+};
+// C.10.8: https when it is given a certificate, for the rehearsal with the real staging settings (scripts/staging-rehearsal.mjs).
+const tls = process.env.TLS_CERT_FILE && process.env.TLS_KEY_FILE ? { cert: readFileSync(process.env.TLS_CERT_FILE), key: readFileSync(process.env.TLS_KEY_FILE) } : null;
+(tls ? createHttps(tls, handler) : createHttp(handler)).listen(port, '0.0.0.0', () => console.log(`mock IdP on ${port} (issuer ${issuer}) — TEST ONLY`));

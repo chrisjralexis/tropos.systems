@@ -5,7 +5,7 @@ publication, account, purchase, DNS change or deployment. Commands use placehold
 in the repository, an issue, a pull request or a document.
 
 Related, more detailed references: [42 deployment](../42-deployment.md), [80 Dokploy staging package](../80-dokploy-staging-package.md)
-(acceptance tests S1–S12), [78 staging setup](../78-staging-setup-guide.md), [C.9.3 execution plan](c9.3-deployment-execution-plan.md),
+(acceptance tests S1–S19), [78 staging setup](../78-staging-setup-guide.md), [C.9.3 execution plan](c9.3-deployment-execution-plan.md),
 [93 budget](../93-infrastructure-schedule-and-budget.md), [79 release manifest](../79-release-manifest-and-consolidation.md).
 
 ## 1. Main-branch consolidation options (B1)
@@ -72,23 +72,24 @@ the run. Add its exact name to the required checks and to `REQUIRED_CHECKS`.
 | 5 | Firewall: 80/443 public; SSH from named addresses; nothing else | Provider firewall + `ufw status verbose` | Rule export |
 | 6 | Dokploy installed; project and private `backend` network | [80 §3](../80-dokploy-staging-package.md#3-dokploy-instructions) | Version, network list |
 | 7 | Managed PostgreSQL 16 (OA-11) | Provider console | Plan, region, PITR window |
-| 8 | Restricted roles | `psql "<admin url>" -v owner_password=<from secret store> -f deploy/managed-db-setup.sql` (blocks A–C; **B** also pre-creates `tropos_evidence_custodian` if the provider forbids CREATEROLE) | Role check query output (no passwords) |
+| 8 | Restricted roles | `psql "<admin url>" -v owner_password=<from secret store> -v runtime_password=<another one> -f deploy/managed-db-setup.sql` (blocks A, C and E; **B** also pre-creates `tropos_evidence_custodian` if the provider forbids CREATEROLE) | Role check query output (no passwords) |
 | 9 | Verified database TLS | `PG_CA_CERT` from the provider; `node scripts/db-tls-assurance.mjs "<DATABASE_URL>"` | Output |
 | 10 | Object storage (OA-12): private bucket, versioning on | Provider console | Bucket policy |
 | 11 | Credentials scoped to that bucket only | Provider console | Policy JSON (no keys) |
 | 12 | IdP application (OA-13): redirect URIs per §8, MFA for administrators, `email_verified` required | IdP console | Client id (not secret) |
 | 13 | Secrets entered in Dokploy's secret store (inventory §9) | Dokploy | List of names |
 | 14 | ClamAV: compose default is the rehearsed digest `clamav/clamav:stable@sha256:46eb6eaa…ddd` | `deploy/compose.staging.yml` | Scanner acceptance (Gate C) |
-| 15 | Application: `TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest>` (release workflow output); `node scripts/check-deploy.mjs` | Dokploy env | Validator output |
+| 15 | Application: `TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest>` (release workflow output); `node scripts/check-deploy.mjs` with the env file and the resolved configuration ([80 §3](../80-dokploy-staging-package.md#3-dokploy-instructions)) | Dokploy env | Validator output |
 | 16 | Migrations | `docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate` | All 80 migrations applied (rc.3; head `0095`) |
-| 17 | Health | `curl -fsS https://<api host>/readyz` (expects build SHA; rc.3: schema `0095`), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<api host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
+| 16b | After the **first** migration only: the runtime login gets its two roles; without them the API does not start | As the provider's administrator, in the database `tropos`: the two `GRANT` lines of block E in `deploy/managed-db-setup.sql` | `cli.mjs verify`: "runtime identity" passes |
+| 17 | Health | `curl -fsS https://<operations host>/api/readyz` (the API has no public address; expects the build and, for rc.3, schema `0095`), then in the API container `node services/core-api/dist/cli.mjs verify --url https://<operations host> --send-test-alert` (database, storage, ClamAV EICAR, TLS/HSTS, alerts) | Output |
 | 18 | First administrator | Through the IdP; bootstrap as in [78](../78-staging-setup-guide.md) | Audit entry |
 | 19 | Monitoring (§11) | Uptime checker, alert webhook | Test alert received |
 | 20 | Backup: provider PITR + nightly `scripts/db-backup.sh` + bucket versioning | Cron in Dokploy | First backup listed |
 | 21 | Restore test into a **separate** database and bucket | `scripts/db-restore.sh` then `scripts/db-verify.sh` | VERIFIED output |
 | 22 | Access acceptance: IP allow-list or IdP group restriction (OA-39) | IdP / proxy | Denied-access screenshot |
 | 23 | Incident escalation tested (§12) | — | Test call/log |
-| 24 | Formal staging sign-off (OA-37): S1–S12, drills, open findings | Owner | Signed record |
+| 24 | Formal staging sign-off (OA-37): S1–S19, drills, open findings | `scripts/staging-acceptance.mjs --class hosted` ([80 §10](../80-dokploy-staging-package.md#10-staging-acceptance-tests)); owner | Its evidence and the signed record |
 
 ## 6. Domain and service topology (C5, placeholder `example-reap.invalid`)
 
@@ -175,7 +176,7 @@ its documented assumption (never applied to a persistent approved environment).
 
 | Signal | Source | Alert when | Not to confuse with |
 |---|---|---|---|
-| API / app availability | External uptime check on `/healthz` and each app | 2 consecutive failures | — |
+| API / app availability | External uptime check on `https://<operations host>/api/readyz` for the API, expecting `"status":"ready"` in the answer, and `/healthz` on each web host. `/readyz` without `/api` is a page of the web app and says nothing | 2 consecutive failures | — |
 | Database connectivity | `/readyz` | not ready > 2 min | — |
 | Background job failures, queue age | Jobs view; `jobs.failed` alerts | failure or oldest job > 15 min | — |
 | Malware scanner | `cli.mjs verify` scanning check; quarantined documents with `scan_status=error` | scanner unreachable > 10 min | — |

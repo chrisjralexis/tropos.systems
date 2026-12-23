@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Private staging, rehearsed with its real settings (C.10.8)
+
+- **Added:** `scripts/staging-rehearsal.mjs` runs the unchanged staging files on one machine, with TLS to the database, the storage and the identity provider, and the reverse proxy. CI does it for every pull request.
+- **Added:** `scripts/staging-acceptance.mjs` runs the acceptance tests, now S1 to S19, and writes the evidence. A rehearsal can never count as an acceptance of the hosted system ([80 §10](docs/80-dokploy-staging-package.md#10-staging-acceptance-tests)).
+- **Fixed (alerts):** an alert that could not be delivered was lost without a word, and `verify --send-test-alert` said "sent" before the message had left. A delivery is tried three times, a loss is an error in the log, and the test passes only when the destination has accepted it.
+- **Fixed (storage):** a provider that refuses the request for encryption, such as Cloudflare R2, made every upload fail. `S3_SERVER_SIDE_ENCRYPTION` makes this a decision, and `verify` looks at encryption, privacy, earlier versions and deletion of the bucket.
+- **Fixed (checks):** `verify --url` took the page of a web host for the readiness of the API. The preflight now refuses missing settings, placeholders, contradictions, and a variable of the shell that would replace the reviewed one.
+
 ### Images and their programs (C.10.8)
 
 - **Security (image):** the base image had Node.js 22.23.5; it is 22.24.0 now, which corrects 15 flaws, four of them high. No scanner had reported it, and **1.0.0-rc.3 has the older one**. HAProxy 3.2.28 → 3.2.29.

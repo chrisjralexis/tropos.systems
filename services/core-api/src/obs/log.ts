@@ -60,36 +60,70 @@ export function createLogger(level: Level = 'info', sink: (line: string) => void
   return { debug: (m, f) => emit('debug', m, f), info: (m, f) => emit('info', m, f), warn: (m, f) => emit('warn', m, f), error: (m, f) => emit('error', m, f) };
 }
 
-async function postJson(url: string, body: unknown) {
-  try { await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) }); } catch { /* best effort */ }
+/** null when it arrived, otherwise why not. The reason never contains the address: a webhook address is itself a secret. */
+async function postJson(url: string, body: unknown, f: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
+    return r.ok ? null : `HTTP ${r.status}`;
+  } catch (e) { const x = e as Error & { cause?: { code?: string } }; return x.cause?.code ?? x.name; }
 }
+/** Worth another try: no answer, too busy, or a fault on the other side. A wrong address (404) or key (403) is not. */
+const mayRecover = (reason: string) => !/^HTTP 4/.test(reason) || /^HTTP (408|429)$/.test(reason);
 
 export interface ErrorReporter { capture(err: unknown, ctx?: Record<string, unknown>): void }
-export interface AlertSink { alert(key: string, summary: string, detail?: Record<string, unknown>): void }
+export interface AlertSink {
+  alert(key: string, summary: string, detail?: Record<string, unknown>): void;
+  /** Resolves when every alert raised so far has arrived or was given up: before a program ends, and in tests. Says what was lost. */
+  settled?(): Promise<{ key: string; reason: string }[]>;
+}
 
 export function createErrorReporter(cfg: Pick<Config, 'ERROR_REPORT_URL' | 'TROPOS_ENV'>, log: Logger): ErrorReporter {
   return {
     capture(err, ctx = {}) {
       const e = err instanceof Error ? err : new Error(String(err));
       log.error(e.message, { ...ctx, stack: e.stack?.split('\n').slice(0, 6).join(' | ') });
-      if (cfg.ERROR_REPORT_URL) void postJson(cfg.ERROR_REPORT_URL, redact({ environment: cfg.TROPOS_ENV, error: { name: e.name, message: e.message }, ...ctx }));
+      if (cfg.ERROR_REPORT_URL) void postJson(cfg.ERROR_REPORT_URL, redact({ environment: cfg.TROPOS_ENV, error: { name: e.name, message: e.message }, ...ctx }))
+        .then((lost) => { if (lost) log.warn('an error report did not arrive', { reason: lost }); });
     },
   };
 }
 
-/** Alerts are de-duplicated per key for 15 minutes so a flapping check does not page repeatedly. */
-export function createAlertSink(cfg: Pick<Config, 'ALERT_WEBHOOK_URL' | 'TROPOS_ENV'>, log: Logger, now: () => Date = () => new Date()): AlertSink & { sent: { key: string; summary: string }[] } {
+/**
+ * Alerts are de-duplicated per key for 15 minutes so a flapping check does not page repeatedly. C.10.8: an alert that did not
+ * arrive is tried again twice, then written to the log as an error with the reason, and its key is free again, so that the next
+ * occurrence is not held back. Before, a refused or unreachable address was ignored without a word.
+ */
+export function createAlertSink(cfg: Pick<Config, 'ALERT_WEBHOOK_URL' | 'TROPOS_ENV'>, log: Logger, now: () => Date = () => new Date(),
+  o: { fetch?: typeof fetch; retryAfterMs?: number[] } = {}): AlertSink & { sent: { key: string; summary: string }[]; settled(): Promise<{ key: string; reason: string }[]> } {
   const last = new Map<string, number>();
   const sent: { key: string; summary: string }[] = [];
+  const underway = new Set<Promise<void>>();
+  const lost: { key: string; reason: string }[] = [];
+  const deliver = async (key: string, body: unknown) => {
+    const waits = [0, ...(o.retryAfterMs ?? [2_000, 10_000])];
+    for (const [i, wait] of waits.entries()) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const reason = await postJson(cfg.ALERT_WEBHOOK_URL!, body, o.fetch);
+      if (!reason) return;
+      if (i === waits.length - 1 || !mayRecover(reason)) {
+        lost.push({ key, reason }); last.delete(key);
+        log.error(`ALERT NOT DELIVERED ${key}`, { reason });
+        return;
+      }
+    }
+  };
   return {
     sent,
+    async settled() { while (underway.size) await Promise.all(underway); return lost.splice(0); },
     alert(key, summary, detail = {}) {
       const t = now().getTime();
       if ((last.get(key) ?? -Infinity) > t - 15 * 60_000) return;
       last.set(key, t);
       sent.push({ key, summary });
       log.warn(`ALERT ${key}: ${summary}`, detail);
-      if (cfg.ALERT_WEBHOOK_URL) void postJson(cfg.ALERT_WEBHOOK_URL, redact({ environment: cfg.TROPOS_ENV, key, summary, detail, at: new Date(t).toISOString() }));
+      if (!cfg.ALERT_WEBHOOK_URL) return;
+      const p: Promise<void> = deliver(key, redact({ environment: cfg.TROPOS_ENV, key, summary, detail, at: new Date(t).toISOString() })).finally(() => underway.delete(p));
+      underway.add(p);
     },
   };
 }

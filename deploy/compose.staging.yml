@@ -69,6 +69,7 @@ x-api-env: &api-env
   S3_BUCKET: ${S3_BUCKET:-}
   S3_REGION: ${S3_REGION:-}
   S3_CONDITIONAL_DELETE: ${S3_CONDITIONAL_DELETE:-unverified}  # C.9.6.1: orphan deletion refused until verified
+  S3_SERVER_SIDE_ENCRYPTION: ${S3_SERVER_SIDE_ENCRYPTION:-AES256}   # C.10.8: provider-default only where a person confirmed that the provider always encrypts
   STORAGE_RECONCILE_DESTRUCTIVE: ${STORAGE_RECONCILE_DESTRUCTIVE:-disabled}  # C.9R RC-08: deleting orphans is off; dry runs and reviews work
   STORAGE_RECONCILE_SCHEDULE: ${STORAGE_RECONCILE_SCHEDULE:-off}  # C.10.6 (B29): dry-run = a daily look that reports and deletes nothing
   AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}          # C.8.4: same name as staging.env.example and the API (was S3_ACCESS_KEY_ID)

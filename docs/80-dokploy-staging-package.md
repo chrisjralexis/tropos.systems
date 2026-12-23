@@ -1,6 +1,6 @@
 # Dokploy staging package (C.8.4)
 
-Status: **template, not provisioned.** Choosing a host, buying a server or managed database, pointing DNS and deploying all need REAP approval (owner actions OA-10 to OA-14). Validate the configuration offline first with `node scripts/check-deploy.mjs` (topology) and `node scripts/check-deploy.mjs --env <file>` (an operator's env file; values are never printed).
+Status: **template, not provisioned.** Choosing a host, buying a server or managed database, pointing DNS and deploying all need REAP approval (owner actions OA-10 to OA-14). Validate the configuration offline first with `node scripts/check-deploy.mjs` (topology) and `node scripts/check-deploy.mjs --env <file>` (an operator's env file; values are never printed). The whole package is rehearsed with its real settings in CI (§10).
 
 ## 1. Topology
 
@@ -50,9 +50,15 @@ flowchart LR
    - Branch: the release branch, or a pinned commit.
    - Compose path: `deploy/compose.staging.yml`.
    - Additional compose file: `deploy/compose.dokploy.yml`.
-3. **Environment.** Enter the variables from §4 in Dokploy's Environment tab (secrets there, never in git). Set `TROPOS_IMAGE` to a CI-built image digest or SHA tag. Never build on the server from an unreviewed branch.
-4. **Database.** Run `deploy/managed-db-setup.sql` once as the provider's administrator. Allow-list the server's egress address on the database firewall.
-5. **Validate.** Run `node scripts/check-deploy.mjs --env staging.env` on an administrator's machine, against the same values.
+3. **Environment.** Enter the variables from §4 in Dokploy's Environment tab (secrets there, never in git). Set `TROPOS_IMAGE` to the digest of the published image; a tag is refused. Never build on the server.
+4. **Database.** Run `deploy/managed-db-setup.sql` once as the provider's administrator, with both passwords. **After the first migration run the two `GRANT` lines of its block E**; until then the API cannot start, because the roles do not exist before. Allow-list the server's egress address on the database firewall.
+5. **Validate.** On an administrator's machine, against the same values. The second form also compares the file with what Docker would run: a variable left in the shell silently wins over the file.
+
+   ```bash
+   node scripts/check-deploy.mjs --env staging.env
+   docker compose --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json > resolved.json   # contains secrets: delete it afterwards
+   node scripts/check-deploy.mjs --env staging.env --resolved resolved.json && rm resolved.json
+   ```
 6. **Deploy manually.** No automatic deploy on push: disable Dokploy auto-deploy and webhooks for this service. Run the migration preflight (§6), then deploy.
 7. **Verify.** Run the acceptance tests in §10.
 
@@ -70,6 +76,7 @@ flowchart LR
 | `TRUSTED_PROXY_HOPS` | 0 | 2 | 2 | 1 only for a directly routed API |
 | `RATE_LIMIT_STORE` | memory | postgres | postgres | |
 | `OBJECT_STORAGE`, `S3_*`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | local | s3 (private bucket) | s3 | keys are secrets |
+| `S3_SERVER_SIDE_ENCRYPTION` | — | `AES256` | `AES256` | `provider-default` only for a provider that refuses the request and documents that it always encrypts, such as Cloudflare R2 ([78 §1](78-staging-setup-guide.md#1-infrastructure-requirements)) |
 | `UPLOAD_SCANNER` | none | clamav | clamav (required) | |
 | `DEPLOYMENT_PROFILE` | demo | beta_staging | energy_production etc. | |
 | `CAP_TRANSITION_MRV` | live (demo) | off | off | on only with institutional authorisation |
@@ -99,9 +106,11 @@ docker build -f deploy/Dockerfile --build-arg GIT_SHA=<sha12> -t <registry>/trop
 npm run db:preflight -- "$DATABASE_URL"
 # Backup before migrating
 scripts/db-backup.sh ./backups
-# Migrate with the SAME image the app will run, then roll services
-docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml run --rm migrate
-docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml up -d api worker operations energy clamav
+export COMPOSE="docker compose -p <project> --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml"
+# First deployment: migrate, the two GRANT lines of managed-db-setup.sql block E, start
+$COMPOSE run --rm migrate && $COMPOSE up -d
+# Every later update: migrate with the SAME image the app will run; the two API copies one after the other; then the rest
+$COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d
 ```
 
 ## 7. Observability
@@ -110,7 +119,7 @@ docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml up -d
 - **Logs:** structured JSON to stdout. Use Dokploy's log viewer, or ship to a log service (owner choice).
 - **Errors and alerts:** `ERROR_REPORT_URL` and `ALERT_WEBHOOK_URL`. These alerts fire: dead jobs, AI budget thresholds, the AI emergency switch, and security events.
 - **Platform console:** jobs, messages (including `unknown` outcomes), integrations, AI budgets and usage.
-- **External uptime:** a status check on each public host (C.8.3 `status.` host, when published).
+- **External uptime:** `/healthz` on each public host, and `https://<operations host>/api/readyz` for the API and its database, expecting `"status":"ready"` in the answer. Without `/api` the web server answers with its own page and 200, whatever the API does.
 
 ## 8. Backup, restore and rollback
 
@@ -118,7 +127,7 @@ docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml up -d
 |---|---|---|
 | Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | `node scripts/backup-drill.mjs`, then `scripts/db-verify.sh` on the restored copy |
 | Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket |
-| Rollback (code) | Set `TROPOS_IMAGE` to the previous SHA and redeploy. **Not from rc.3 to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
+| Rollback (code) | Set `TROPOS_IMAGE` to the previous digest and update as in §6, without the migration. **Not from rc.3 to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
 | Rollback (data) | Restore the pre-deploy backup only if a migration damaged data ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)) | |
 
 ## 9. Cost estimate (illustrative, to verify before purchase)
@@ -138,17 +147,61 @@ These are assumptions, not quotes. Prices vary by provider and region and change
 
 ## 10. Staging acceptance tests
 
-| # | Test | Pass condition |
-|---|---|---|
-| S1 | `node scripts/check-deploy.mjs --env <staging env>` | ok |
-| S2 | Port scan of the host | only 22 (restricted), 80 and 443 open |
-| S3 | `https://operations.staging.<domain>/healthz`, `https://energy.staging.<domain>/healthz` | 200, valid certificate, HSTS header |
-| S4 | API not publicly reachable | no route for the API; `/v1/...` works only through the web hosts |
-| S5 | OIDC sign-in through each web app | session cookie set; MFA enforced per IdP policy |
-| S6 | `node scripts/staging-smoke.mjs` | passes (Transition off) |
-| S7 | Upgrade rehearsal: a backup of the version before, migrated with the new image, smoke. For the first deployment (rc.3): an empty database migrated to `0095` | passes |
-| S8 | The way back: for the first deployment, restore the backup into a second database and verify it. Later: the previous image on the migrated database, if [42](42-deployment.md#versions-and-rollback) allows it | API healthy; no errors in logs; figures and states as before |
-| S9 | Backup drill (§8) | restored copy verifies |
-| S10 | AI switch: `/v1/platform/ai` shows provider `off`; the copilot returns evidence with `ai_off` | as described |
-| S11 | Upload of the EICAR test file | rejected by ClamAV |
-| S12 | Cross-tenant check with two invited test organisations | no cross-organisation data visible |
+One command runs them and writes the evidence: `scripts/staging-acceptance.mjs`. For each test it records the environment, the commit and the digest of the image, the profile, the time, what was expected, what was seen,
+and who has still to look. **A hosted result and a rehearsal are kept apart:** in a rehearsal every hosted result is `BLOCKED`, whatever the substitute did.
+
+| # | Test | Passes when | Also needs |
+|---|---|---|---|
+| S1 | Settings | Nothing is missing, contradictory or unsafe, and Docker would run what the file says | — |
+| S2 | What can be reached | From outside only 80, 443 and the restricted 22 | Engineer |
+| S3 | HTTPS on every web host | Trusted certificate for more than 14 days, http leads to https, security headers | — |
+| S4 | The Core API has no public address | No host leads to it; through a web host an unsigned request is refused | — |
+| S5 | Sign-in and the session after it | Protected cookie; refresh and sign-out work; no second factor, no privileged role | Engineer, with the real identity provider |
+| S6 | The deployed version | Staging profile, expected build and schema, no synthetic charging sites, Transition only if chosen | — |
+| S7 | Database | Every migration applied; the running login owns nothing; verified encryption; separation of customers on | — |
+| S8 | The way back | The copy made before the change is restored into a second database and verified; an earlier image only where [42](42-deployment.md#versions-and-rollback) allows it | Engineer |
+| S9 | Copies of database and files (§8) | The same rows, and every file matches its recorded hash | Engineer |
+| S10 | External AI | Off; the Energy Copilot answers with evidence and says so | — |
+| S11 | A malicious file (EICAR) | Refused with 422, never stored, a security event; a clean file is stored | — |
+| S12 | Two customers | The same role in another organisation gets nothing of the first one | — |
+| S13 | Payments, manufacturers, equipment | Simulated or off | — |
+| S14 | The platform administrator | Cannot read or change a customer's energy data without that customer's approval | — |
+| S15 | The scanner stops | An upload is available to nobody until it answers again; nothing else stops | Engineer |
+| S16 | One API copy after the other is restarted | No failed request while people work | Engineer |
+| S17 | Field and gateways | The gateway host answers four signed paths and nothing else; without the profiles neither exists | — |
+| S18 | An alert | Arrives where the incident owner reads it | Incident owner |
+| S19 | The audit chain | No break, also after a restore | — |
+
+### On the staging system
+
+```bash
+# 1. The inside: settings, exposure, the API's own verification, one test alert. From a checkout of the release, with access to
+#    the server's Docker (on the server, or with DOCKER_HOST=ssh://…). Values of settings are never written.
+COMPOSE="docker compose -p <project> --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml" \
+  node scripts/staging-acceptance.mjs --collect --env staging.env --out inside.json
+# 2. The outside, from another place than the server.
+node scripts/staging-acceptance.mjs --class hosted --domain staging.<domain> --profiles field,edge \
+  --commit <commit> --image sha256:<digest> --build <first 12 characters of the commit> --inside inside.json --manual manual.json --out evidence/
+```
+
+- **Two synthetic customers** are needed for S10 to S14: each with an energy manager and one facility. Sign in as each of them and as the administrator, and give the tokens as environment variables for this one call:
+  `ACCEPT_ADMIN_TOKEN`, `ACCEPT_MANAGER_A_TOKEN`, `ACCEPT_MANAGER_B_TOKEN`, `ACCEPT_SITE_A`. They end after minutes, are never written, and the evidence is searched for them before it is saved. Without them the tests say "not executed".
+- **What a person has seen** goes into `manual.json`: `[{ "id": "S5", "status": "pass", "actual": "…", "reviewer": "<role>", "at": "<time>" }]`. Such a result never replaces a failure of the program.
+- **S8, S9, S15 and S16** are done by hand on the server ([runbook](58-operations-runbook.md)) and entered the same way.
+- The evidence names no person and holds no secret. It belongs in the private record of the deployment, not in this public repository.
+- The owner decides on acceptance (OA-37). The command only says whether all nineteen passed.
+
+### The rehearsal on one machine
+
+`scripts/staging-rehearsal.mjs` runs the same files with the **real staging settings**: managed-style PostgreSQL over verified TLS, S3 storage over TLS, an https identity provider, Traefik with the labels of `compose.dokploy.yml`, ClamAV. Only the outside is a stand-in (`deploy/rehearsal/`). It needs Docker, openssl and about 6 GB of memory.
+
+```bash
+docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12 HEAD) -t tropos:rehearsal .
+node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge,transition
+node scripts/staging-rehearsal.mjs accept     # S1 to S19, as far as one machine can
+node scripts/staging-rehearsal.mjs gateway    # the real gateway agent and a field visit, through TLS
+node scripts/staging-rehearsal.mjs roll       # both API copies restarted while six people work; --image <next> for an update
+node scripts/staging-rehearsal.mjs down       # removes containers, data, passwords and keys
+```
+
+CI does this for every pull request. **It is never an acceptance:** no public certificate, no provider, no real identity provider, no server.

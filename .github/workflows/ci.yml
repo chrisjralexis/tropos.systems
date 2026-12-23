@@ -214,6 +214,25 @@ jobs:
           API_LB_IMAGE=tropos-haproxy:patched $COMPOSE up -d --no-deps api-lb
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:4010/readyz >/dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:4010/readyz && docker ps --format '{{.Image}} {{.Status}}' | grep tropos-haproxy:patched
+      - name: Private staging rehearsal (C.10.8 - the real staging settings, TLS everywhere, the reverse proxy; never an acceptance)
+        # Unlike the smoke test above nothing is relaxed: PostgreSQL over verified TLS, S3 over TLS, https sign-in, Traefik with the
+        # labels of compose.dokploy.yml, ClamAV. Only the outside is a stand-in (deploy/rehearsal). Then the API copies are
+        # restarted one by one while people work, and every test of docs/80 §10 that one machine can do is run.
+        env: { REHEARSAL_COMMIT: "${{ github.sha }}" }
+        run: |
+          $COMPOSE down -v
+          node scripts/staging-rehearsal.mjs up --image tropos:ci --profiles field,edge,transition
+          node scripts/staging-rehearsal.mjs accept
+          node scripts/staging-rehearsal.mjs gateway
+          node scripts/staging-rehearsal.mjs roll
+          node scripts/staging-rehearsal.mjs accept
+          cat /tmp/tropos-staging-rehearsal/evidence/acceptance-rehearsal.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Rehearsal logs on failure
+        if: failure()
+        run: docker ps -a --filter name=tropos-rehearsal --format '{{.Names}} {{.Status}}'; for c in api-1 api-b-1 worker-1 operations-1; do echo "── $c"; docker logs --tail 60 "tropos-rehearsal-$c" 2>&1 || true; done
+      - name: Rehearsal removed, with its passwords and keys
+        if: always()
+        run: node scripts/staging-rehearsal.mjs down
       - name: Container logs on failure
         if: failure()
         run: $COMPOSE logs --no-color --tail=200

@@ -114,6 +114,7 @@ From the configuration schema (`services/core-api/src/config.ts`). Production re
 | `S3_BUCKET` | `z.string().optional()` |
 | `S3_REGION` | `z.string().optional()` |
 | `S3_CONDITIONAL_DELETE` | `z.enum(['unverified', 'if-match']).default('unverified')` |
+| `S3_SERVER_SIDE_ENCRYPTION` | `z.enum(['AES256', 'provider-default']).default('AES256')` |
 | `STORAGE_RECONCILE_DESTRUCTIVE` | `z.enum(['enabled', 'disabled']).optional()` |
 | `STORAGE_RECONCILE_SCHEDULE` | `z.enum(['off', 'dry-run']).default('off')` |
 | `PAYMENT_WEBHOOK_SECRET` | `z.string().default(<development only>)` |

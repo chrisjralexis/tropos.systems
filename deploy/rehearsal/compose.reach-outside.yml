@@ -1,0 +1,18 @@
+# C.10.8: the ONLY difference between a rehearsal and compose.staging.yml + compose.dokploy.yml (docs/107). On a server the
+# rented services are reached over the internet and their certificates are signed by public authorities. Here they are
+# containers on a network of their own, signed by a throwaway authority, so each Tropos container that calls one of them
+# joins that network and trusts that authority. No Tropos setting is changed. scripts/staging-rehearsal.mjs checks that this
+# file adds nothing else.
+x-reach: &reach
+  NODE_EXTRA_CA_CERTS: /run/secrets/pg-ca.crt
+services:
+  migrate: { networks: [outside], environment: { <<: *reach } }
+  api: { networks: [outside], environment: { <<: *reach } }
+  api-b: { networks: [outside], environment: { <<: *reach } }
+  worker: { networks: [outside], environment: { <<: *reach } }
+  operations: { networks: [outside], environment: { <<: *reach }, secrets: [{ source: pg_ca, target: pg-ca.crt }] }
+  energy: { networks: [outside], environment: { <<: *reach }, secrets: [{ source: pg_ca, target: pg-ca.crt }] }
+  transition: { networks: [outside], environment: { <<: *reach }, secrets: [{ source: pg_ca, target: pg-ca.crt }] }
+  field: { networks: [outside], environment: { <<: *reach }, secrets: [{ source: pg_ca, target: pg-ca.crt }] }
+networks:
+  outside: { name: tropos-rehearsal-outside, external: true }

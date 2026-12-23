@@ -222,7 +222,47 @@ export function checkEnv(env) {
   if (env.TROPOS_IMAGE && !isPlaceholder(env.TROPOS_IMAGE) && !DIGEST.test(env.TROPOS_IMAGE)) out.push('TROPOS_IMAGE: must reference the approved image by digest (…@sha256:<64 hex>), never a mutable tag');
   for (const [k, v] of Object.entries({ UPLOAD_SCANNER: 'none', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report' })) if (env[k] === v) out.push(`${k}: ${v} is refused in staging`);
   if (env.AI_PROVIDER && env.AI_PROVIDER !== 'off' && env.AI_PROVIDER !== 'mock') out.push('AI_PROVIDER: external AI providers need REAP approval (docs/83); use off or mock');
+  out.push(...checkEnvComplete(env));
   return out;
+}
+
+/** C.10.8: what is missing, still a placeholder of the template, or said twice in two ways. Every one of these was accepted before, and
+ *  would have come to light after the start: no files, no alerts, a sign-in that leads nowhere, links in e-mails to another host. */
+const NEEDED = ['TROPOS_IMAGE', 'OIDC_ISSUER', 'OIDC_JWKS_URL', 'OIDC_AUDIENCE', 'OIDC_CLIENT_ID', 'S3_ENDPOINT', 'S3_BUCKET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'ALERT_WEBHOOK_URL', 'HOST_OPERATIONS', 'HOST_ENERGY'];
+function checkEnvComplete(env) {
+  const out = [], own = ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PG_CA_CERT', 'SESSION_SECRET', 'PAYMENT_WEBHOOK_SECRET']; // reported above with their own words
+  const open = (v) => /<[^<>]*>|REPLACE_WITH/.test(v ?? '') && !/^[^<]*<[^\s<>@]+@[^\s<>@]+>$/.test(v), has = (k) => !!env[k] && !open(env[k]);
+  for (const [k, v] of Object.entries(env)) if (open(v) && !own.includes(k)) out.push(`${k}: still a placeholder of the template; fill it in or remove the line`);
+  for (const k of NEEDED) if (!env[k]) out.push(`${k}: missing`);
+  for (const k of ['S3_ENDPOINT', 'ALERT_WEBHOOK_URL', 'ERROR_REPORT_URL', 'WEB_URL_OPERATIONS', 'WEB_URL_ENERGY', 'WEB_URL_TRANSITION']) if (has(k) && !env[k].startsWith('https://')) out.push(`${k}: must be https`);
+  const products = ['OPERATIONS', 'ENERGY', 'TRANSITION', 'FIELD', 'EDGE'], hosts = products.filter((p) => has(`HOST_${p}`));
+  for (const p of hosts) {
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(env[`HOST_${p}`])) out.push(`HOST_${p}: must be a host name only, without https:// and without a path`);
+    if (has(`WEB_URL_${p}`) && env[`WEB_URL_${p}`].replace(/\/$/, '') !== `https://${env[`HOST_${p}`]}`) out.push(`WEB_URL_${p}: is not https:// and HOST_${p}; links in e-mails would lead to another place`);
+    const twin = hosts.find((q) => q < p && env[`HOST_${q}`] === env[`HOST_${p}`]); if (twin) out.push(`HOST_${p}: the same host as HOST_${twin}`);
+  }
+  if (env.SESSION_SECRET && env.SESSION_SECRET === env.PAYMENT_WEBHOOK_SECRET && !open(env.SESSION_SECRET)) out.push('SESSION_SECRET and PAYMENT_WEBHOOK_SECRET: the same value; each needs its own');
+  const password = (k) => { try { return new URL(env[k]).password; } catch { return ''; } };
+  if (password('DATABASE_URL') && password('DATABASE_URL') === password('MIGRATION_DATABASE_URL')) out.push('DATABASE_URL: the same password as MIGRATION_DATABASE_URL; two logins with one password are not two');
+  if (env.MAIL_PROVIDER === 'smtp') for (const k of ['SMTP_HOST', 'MAIL_FROM', 'WEB_URL_OPERATIONS', 'WEB_URL_ENERGY']) if (!env[k]) out.push(`${k}: missing, and MAIL_PROVIDER is smtp`);
+  if (['live', 'on'].includes(env.CAP_TRANSITION_MRV) && !env.HOST_TRANSITION) out.push('HOST_TRANSITION: missing, and Transition is switched on (CAP_TRANSITION_MRV)');
+  if (env.S3_SERVER_SIDE_ENCRYPTION && !['AES256', 'provider-default'].includes(env.S3_SERVER_SIDE_ENCRYPTION)) out.push('S3_SERVER_SIDE_ENCRYPTION: must be AES256, or provider-default when the provider confirms that it always encrypts');
+  return out;
+}
+
+/** C.10.8: is what Docker would run what the env file says? Compose lets a variable of the operator's shell win over the file, so a
+ *  forgotten AWS_ACCESS_KEY_ID or TROPOS_IMAGE silently replaces the reviewed value. Names the variable, never a value. */
+export function checkEnvReached(env, cfg) {
+  const out = new Set(), plain = (v) => String(v).replace(/\\n/g, '\n').trim();
+  const from = { TROPOS_IMAGE: (s) => s.image, MIGRATION_DATABASE_URL: (s, n) => (n === 'migrate' ? s.environment?.DATABASE_URL : undefined), DATABASE_URL: (s, n) => (n === 'migrate' ? undefined : s.environment?.DATABASE_URL) };
+  for (const [name, s] of Object.entries(cfg.services ?? {})) {
+    if (!TROPOS.includes(name)) continue;
+    for (const [k, v] of Object.entries(env)) {
+      const got = from[k] ? from[k](s, name) : s.environment?.[k];
+      if (got !== undefined && got !== null && plain(got) !== plain(v)) out.add(k);
+    }
+  }
+  return [...out].sort().map((k) => `${k}: the resolved configuration does not have the value of the env file; a variable of the same name in the shell wins over the file (unset it)`);
 }
 
 if (startedDirectly(import.meta.url)) {
@@ -234,7 +274,11 @@ if (startedDirectly(import.meta.url)) {
     ? checkResolved(JSON.parse(readFileSync(process.argv[r + 1], 'utf8')), process.argv.includes('--rehearsal') ? 'rehearsal' : 'staging')
     : checkCompose(read('deploy/compose.staging.yml'), read('deploy/compose.dokploy.yml'));
   const i = process.argv.indexOf('--env');
-  if (i > 0) problems.push(...checkEnv(parseEnv(readFileSync(process.argv[i + 1], 'utf8'))).map((p) => `env: ${p}`));
+  if (i > 0) {
+    const env = parseEnv(readFileSync(process.argv[i + 1], 'utf8'));
+    problems.push(...checkEnv(env).map((p) => `env: ${p}`));
+    if (r > 0) problems.push(...checkEnvReached(env, JSON.parse(readFileSync(process.argv[r + 1], 'utf8'))).map((p) => `env: ${p}`));
+  }
   if (problems.length) { console.error(`deployment configuration: ${problems.length} problem(s)\n  - ${problems.join('\n  - ')}`); process.exit(1); }
   console.log('deployment configuration: ok');
 }

@@ -5,7 +5,7 @@
 
 | Part | Done | Open |
 |---|---:|---:|
-| [1. Software](#1-software-done) | 14 | 0 |
+| [1. Software](#1-software-done) | 16 | 0 |
 | [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
@@ -30,10 +30,12 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 8 | Sign-in through an identity provider (a simulated one), invitations | CI, container and browser jobs |
 | 9 | Uploads stay locked until the scanner answers; the scanner stopped | CI, scanner job |
 | 10 | Separate database roles; encrypted connection to the database is required | CI; `deploy/managed-db-setup.sql` |
-| 11 | A check of the staging settings before the start | `scripts/check-deploy.mjs` |
+| 11 | A check of the staging settings before the start: missing, contradictory, unsafe, or replaced by a variable of the shell | `scripts/check-deploy.mjs` |
 | 12 | Field and the way in for gateways, off unless chosen | [103](103-field-edge-staging-package.md) |
 | 13 | The way back, with its limits | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
-| 14 | Two API copies, restarted one after the other without an error | Rehearsed on a developer's machine in [C.9.3](qa/phase-c9.3-report.md) and [C.9.4](qa/c9.4-security-and-infrastructure.md#3-operational-reliability-haproxy-aware-rolling-restart). **Not part of CI, not repeated with rc.3** |
+| 14 | Two API copies, restarted one after the other without a failed request | Repeated with the exact rc.3 on 23 December 2026: 1,314 requests, none failed. Since C.10.8 part of CI |
+| 15 | The staging files with their **real settings** on one machine: encrypted database, storage and sign-in, reverse proxy, scanner, gateway | `scripts/staging-rehearsal.mjs`, in CI since C.10.8 |
+| 16 | One command for the acceptance tests S1 to S19 and their evidence | `scripts/staging-acceptance.mjs`, [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
 
 **Off on purpose:** payments, external AI, manufacturer connections, equipment control, reports across customers, deletion of stored files.
 
@@ -77,7 +79,7 @@ Prepared by engineering with the accounts of part 3; the steps are in the [runbo
 | ☐ | Server of its own, updated, sign-in with keys only, 80 and 443 open | Server |
 | ☐ | Dokploy, private network | Server |
 | ☐ | Database roles, encrypted connection checked | PostgreSQL |
-| ☐ | Private bucket with versions; whether it refuses a deletion with an old mark (OA-C961-02) | Storage |
+| ☐ | Private bucket with versions that accepts the request for encryption ([78 §1](78-staging-setup-guide.md#1-infrastructure-requirements)); whether it refuses a deletion with an old mark (OA-C961-02) | Storage |
 | ☐ | Application at the identity provider, addresses to return to | Identity provider, domain |
 | ☐ | Names and certificates for Operations, Energy, Transition; Field and gateways only if chosen | Domain |
 | ☐ | Secrets in the server's store, never in the repository | All |
@@ -91,7 +93,7 @@ These can only be done there. Most of them were rehearsed with containers and si
 
 | | Check | Reference |
 |---|---|---|
-| ☐ | Acceptance tests S1 to S12, with synthetic organisations | [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
+| ☐ | Acceptance tests S1 to S19, with synthetic organisations | [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
 | ☐ | Restore the provider's copy into a second database and verify it | [80 §8](80-dokploy-staging-package.md#8-backup-restore-and-rollback) |
 | ☐ | The way back: a restore. There is no earlier deployed version, and rc.2 is not one to go back to | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
 | ☐ | Sign-in and two-step sign-in with the real identity provider | [94](94-identity-and-email-activation.md) |
