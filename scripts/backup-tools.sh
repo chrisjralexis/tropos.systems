@@ -8,8 +8,9 @@ tool() { # tool <image or ""> <command> <args…>
   local image="$1"; shift
   if [ -z "$image" ]; then "$@"; return; fi
   local net="--network host"; case " ${TOOL_DOCKER_ARGS:-} " in *" --network "*) net="" ;; esac
+  # As the person who runs the script, not as root: what the tools write has to belong to that person.
   # shellcheck disable=SC2086
-  docker run --rm -i $net ${TOOL_DOCKER_ARGS:-} -v "${TMPDIR:-/tmp}":"${TMPDIR:-/tmp}" -v "$PWD":"$PWD" ${FILE:+-v "$(dirname "$FILE")":"$(dirname "$FILE")"} -v "$HERE":"$HERE":ro -w "$PWD" -e DATABASE_URL -e FILE -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION -e AWS_REQUEST_CHECKSUM_CALCULATION -e AWS_RESPONSE_CHECKSUM_VALIDATION --entrypoint "$1" "$image" "${@:2}"
+  docker run --rm -i $net --user "$(id -u):$(id -g)" -e HOME=/tmp ${TOOL_DOCKER_ARGS:-} -v "${TMPDIR:-/tmp}":"${TMPDIR:-/tmp}" -v "$PWD":"$PWD" ${FILE:+-v "$(dirname "$FILE")":"$(dirname "$FILE")"} -v "$HERE":"$HERE":ro -w "$PWD" -e DATABASE_URL -e FILE -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION -e AWS_REQUEST_CHECKSUM_CALCULATION -e AWS_RESPONSE_CHECKSUM_VALIDATION --entrypoint "$1" "$image" "${@:2}"
 }
 pgtool() { tool "${PG_DOCKER_IMAGE:-}" "$@"; }
 # Since version 2.23 the aws program adds checksums that several S3-compatible providers refuse; ours are SHA-256, in the manifest.
