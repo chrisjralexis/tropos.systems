@@ -6,7 +6,7 @@
 // use the same card, pill and type styles as the design. See docs/14-energy.md.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
-import { ErrorState, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
+import { ErrorState, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
@@ -242,6 +242,12 @@ export function EnergyApp() {
       return ((await r.json()) as { id: string }).id;
     } catch (e) { toast(errText(e), 'warn'); return null; } finally { setUi((u) => ({ ...u, busy: '' })); }
   };
+  // C.10.9: the copy of one's own data was offered in Tropos Driver only; the people of a pilot use Energy and Field. Not `act`: an open form keeps its text.
+  const myData = async () => {
+    setUi((u) => ({ ...u, busy: 'my-data' }));
+    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await client.request('POST', '/v1/me/export', {}), null, 2)); toast('A copy of what Tropos holds about you was saved as a file.'); }
+    catch (e) { toast(errText(e), 'warn'); } finally { setUi((u) => ({ ...u, busy: '' })); }
+  };
   const downloadDoc = async (id: string, name: string) => {
     try {
       const r = await fetch(`${API}/v1/documents/${id}/content`, { headers: await authHeader() });
@@ -426,7 +432,7 @@ export function EnergyApp() {
       : auth.mode === null ? (auth.error ? [{ email: '', label: 'Tropos Core cannot be reached', note: auth.error, scope: 'Retry', pick: () => { setAuth((a) => ({ ...a, error: '' })); setMetaTry((n) => n + 1); } }] : [])
       : ACCOUNTS.map((a) => ({ ...a, pick: () => signIn(a.email) })),
     userLine: me ? `${me.name} · ${me.roles.split(', ').map((r) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ')).join(', ')}` : '',
-    signOut,
+    signOut, myData, myDataBusy: ui.busy === 'my-data',
     // The four parts of the application (C.10.6): beside every page, a facility included, so nobody has to go back first.
     question,
     sections: !token ? null : [

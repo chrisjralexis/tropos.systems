@@ -328,6 +328,18 @@ advisories of 22 December.
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
 first Energy pilot about 15–30 after Gates C and P.
 
+## C.10.9 changes
+
+[Report](phase-c10.9-report.md). Of the four small findings that C.10.8A left open, three are corrected; requests about personal data stay to read only, as the owner asked. 27 more defects were found and corrected.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B42 | Firefox first page | 82 completed cross-browser jobs with the newer Playwright, no hang; before it 9 of 200. Counted again at 100 | — |
+| B65 | Energy and Field show no privacy notice; Tropos Driver does. The version and the acknowledgement exist in the API (`/v1/me/privacy`) | Not built: it waits for a text that counsel has approved (D7) | 0.5–1, before the first customer |
+| B66 | No file of a real portal has ever been imported | Cannot be done before a customer allows it ([108 §14](../108-first-pilot-review-package.md#14--what-was-still-missing-review-of-23-december-2026-c109)) | 0.5 for each kind of portal |
+| B67 | Short instructions for a customer and for a technician | [Draft](../pilot/first-steps.md); names and telephone numbers are REAP's | — |
+| — | The same work in engineer-hours, for a contract: private staging 80–152, first Energy pilot 40–112, before customers pay 104–184, takeover 32–40 | [111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | — |
+
 ## D · Technical debt (known)
 
 Kept in one place since C.10.4: [handbook 11 · Technical debt](../handbook/11-technical-debt.md), with evidence, a way out and

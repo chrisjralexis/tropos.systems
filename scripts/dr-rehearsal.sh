@@ -49,7 +49,7 @@ restore)
     for(const [n,e] of Object.entries(m.files)){const h=c.createHash('sha256').update(f.readFileSync('$out/'+n)).digest('hex');if(h!==e.sha256){console.error('backup file changed: '+n);process.exit(1)}}
     console.log('backup set intact ('+Object.keys(m.files).length+' files)')"
   docker compose -p "$dst" "${FILES[@]}" up -d --no-build db
-  for i in $(seq 1 60); do docker exec "$dst-db-1" pg_isready -U postgres -d tropos >/dev/null 2>&1 && break; sleep 2; done
+  for i in $(seq 1 60); do docker exec "$dst-db-1" pg_isready -h 127.0.0.1 -U postgres -d tropos >/dev/null 2>&1 && break; sleep 2; done
   # Roles are cluster-wide, not in the dump: the request role must exist before grants are restored (as db-restore.sh
   # and deploy/managed-db-setup.sql do for managed PostgreSQL). The target database must be EMPTY.
   test "$(docker exec "$dst-db-1" psql -U postgres -d tropos -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")" = 0 \

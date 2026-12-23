@@ -150,7 +150,7 @@ async function up({ image, profiles }) {
   say('2 · the outside: database, storage, identity provider, alert receiver, Traefik');
   docker(['network', 'create', 'dokploy-network'], { allowFail: true });
   outside(['up', '-d', '--quiet-pull']);
-  await until('the database', 60, () => outside(['exec', '-T', 'postgres', 'pg_isready', '-U', 'provider_admin'], { allowFail: true }).status === 0);
+  await until('the database', 60, () => outside(['exec', '-T', 'postgres', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_admin'], { allowFail: true }).status === 0);
 
   // The bucket, private and with versions, as the provider's console would make it.
   await until('the storage', 60, () => bucket(s).status === 0);

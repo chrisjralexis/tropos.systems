@@ -15,7 +15,7 @@ This page brings together what was spread over several documents. Where they say
 
 ## 1 · Scope
 
-One to three customers whose solar systems are running, for a time to be decided. Tropos **reads** and shows; it controls nothing.
+One to three solar facilities that are already running, of one or more customers, for a time to be decided. Tropos **reads** and shows; it controls nothing.
 
 | Included | Excluded |
 |---|---|
@@ -93,6 +93,7 @@ REAP checks before the first import: the power matches the documents; the time z
 | Facility, equipment, documents, photographs | Customer, technicians | Maintenance, evidence | The same | No |
 | Tariff and estimated savings | Customer | Estimates | Only roles with the permission for money figures: the customer's owner and administrator, REAP's energy managers | No |
 | Names and e-mail addresses of users | Customer | Sign-in, who did what | The person; administrators | To the identity provider |
+| Visits, notes, photographs and working times of technicians | REAP's technicians | Maintenance, evidence, REAP's own records | Records: the customer and REAP. Working times: the technician and the supervisor, never the customer | No |
 | Actions of users | Tropos | Security, evidence | People with audit permission | No |
 
 Other companies that process data: **none is chosen yet.** To enter before signing: server, database, storage, identity provider, monitoring, e-mail; each with its country. Exchange with Transition (figures for institutions) and external AI are off.
@@ -101,7 +102,7 @@ A comparison with an average of other customers would be a new use. It does not 
 
 ## 6 · Privacy notice, statement by statement
 
-For counsel. The notice in the applications is version `tropos-privacy-2026-11-draft` and says that it is a draft.
+For counsel. The notice is version `tropos-privacy-2026-11-draft` and says that it is a draft. **Tropos Driver shows it; Energy and Field show none yet** (B65): it is added when the text is approved, and until then REAP hands the notice out on paper.
 
 | The notice has to say | What Tropos does today | Open |
 |---|---|---|
@@ -110,7 +111,7 @@ For counsel. The notice in the applications is version `tropos-privacy-2026-11-d
 | On which legal ground | The inventory has **proposals** only | Counsel |
 | Who receives it, in which country | No provider is chosen | After the provider |
 | How long | Proposed periods | D1 |
-| How to see one's data | A person downloads a copy at once | — |
+| How to see one's data | A person downloads a copy at once: *Download my data*, in Energy and Field since C.10.9 | — |
 | How to correct it | Name, telephone and language by the person; the rest by an administrator | — |
 | How to have it erased | A person asks; an administrator sees it. Nothing is erased until D8 is decided | D8 |
 | What stays after erasure | Payments, issued reports, evidence and the audit log, without the name where possible | Counsel: is this the right line? |
@@ -195,3 +196,22 @@ REAP adds: hours spent per customer and month (import, checks, reports, support)
 3. Engineering lead: D2, D9, and the sentences in reports.
 4. Owner: D5, D10, names for part 9.
 5. After staging is accepted: first customer, part 3.
+
+## 14 · What was still missing (review of 23 December 2026, C.10.9)
+
+The package was read again as if a customer came next week. **Corrected in the software:** a report of a customer with file imports called the readings "received telemetry"; it says now that a file or a portal supplied them. People in Energy and Field could not get the copy of their own data.
+**Written:** [first steps for a customer and for a technician](pilot/first-steps.md), a draft.
+
+What is left needs REAP. No answer is suggested where the matter is a policy.
+
+| # | Gap | Who | Until when |
+|---|---|---|---|
+| G1 | **No file of a real portal has ever been imported.** The two sample formats are our own. Expect half a day for each kind of portal, before the fourteen days begin | REAP: which portals. Developer: a trial with the first authorised file, on the accepted staging or production, never in the repository | Before the first import |
+| G2 | **Nobody has confirmed the calculations.** Three points are listed for the engineer: the daytime rule for incomplete days (OA-C108A-01), the sentences in reports (OA-C106-01), the reference yield ([109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports)) | Responsible engineer | Before the first report to a customer |
+| G3 | **Order of the two trials.** Is Field tried with REAP's own people ([99](99-c9h-field-employee-trial.md)) before a technician uses it at a customer's facility? Criterion A5 needs a technician on site | Owner (OA-C9H-01) | Before the first visit |
+| G4 | **Field has no criterion of its own.** Proposal: *A8, every visit recorded without a connection arrives complete and once* (scenarios S1 to S5 of [99 §6](99-c9h-field-employee-trial.md#6-scenarios-each-run-at-least-once-per-technician)) | Owner (OA-C9R-03) | With D12 |
+| G5 | **How long working times and notes of employees are kept.** They have no period, so they are kept | Counsel (D1) | Before an employee uses Field with their real name |
+| G6 | **Who exports the file, and on which day.** Without a file, a facility simply stops at a date. Tropos asks for the next file; nobody is named to bring it | REAP and customer, in the agreement | Before week 1 |
+| G7 | **Two different sets of criteria.** [68 §3](68-energy-pilot-programme.md#3--acceptance-criteria-all-must-hold-to-call-the-pilot-successful) is older. [Part 11](#11--acceptance) counts | — | Settled here |
+
+**What REAP's people can do today, without staging and without a decision:** two or three colleagues follow the [owner's guide](qa/c10.6-owner-testing-guide.md) on their own computers, with invented data, and write down where they stopped. That is no employee trial: it says something about the screens, nothing about work on site.

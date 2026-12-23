@@ -46,7 +46,7 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 |---|---|---|
 | ☑ | A next candidate, `1.0.0-rc.4`: the Node.js of rc.3 is behind a security release ([review](security/c10.8-container-review.md)), and rc.3 has errors in figures and imports ([notes](../release/notes/v1.0.0-rc.4.md#why-not-rc3)) | OA-C108-01 |
 | ☑ | The tag `v1.0.0-rc.4`, on `a1ce372` | OA-C108A-02 |
-| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source** | OA-C105-01 |
+| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source.** Debian plans no update of its own for it, so waiting can take weeks ([review §5](security/c10.8-container-review.md#5-looked-at-again-23-december-2026-evening-c109)) | OA-C105-01 |
 | ☐ | HAProxy, ClamAV, Traefik: wait, or images of our own with Alpine's correction | OA-42, OA-C9R-01 |
 | ☐ | Publish the image, in a private package | OA-24, OA-40 |
 | ☐ | The staging budget | OA-14 |
@@ -118,6 +118,8 @@ Not needed to start a private staging with synthetic data. Needed before custome
 | ☐ | Contracts, privacy notice, retention periods | OA-15, OA-C963-02, [108](108-first-pilot-review-package.md) |
 
 ## 7. Order
+
+Every step with who does it, what it needs first and when it is done: [111 §6](111-developer-takeover-package.md#6-the-way-to-private-staging-in-order). In short:
 
 1. The tag (part 2): done.
 2. Accounts and the budget (parts 2 and 3). They take the longest and need no software.

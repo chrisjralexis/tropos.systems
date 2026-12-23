@@ -11,6 +11,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 
 export { enter, replaceAddress, screenTitle, useScreen, type ScreenOptions } from './screen';
 
+/** Gives the reader a file that the page made, for example a copy of their own data (C.10.9). */
+export function saveFile(name: string, text: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 // ───────────────────────────── Formatting (one convention everywhere) ─────────────────────────────
