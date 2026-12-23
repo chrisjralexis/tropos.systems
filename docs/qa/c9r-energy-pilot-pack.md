@@ -68,9 +68,9 @@ Built: a read-only adapter tested against contract fixtures only. **Never tested
 Tested (`services/core-api/test/energy-import.test.ts`): valid 15-minute and hourly files; **duplicate intervals**
 rejected; **missing** cells stored as missing, not zero; **invalid timestamps** and misaligned rows rejected with line
 numbers; **negative** interval values rejected; cumulative registers differenced, a drop treated as a reset (missing);
-**unexpected or unit-suffixed headers** (e.g. `generation_wh`) reported as ignored, never converted; site timezone or
-explicit offsets honoured; **a file with any bad row writes nothing**; **repeated uploads** recorded as corrections,
-never duplicates; connector-measured intervals never overwritten; provenance `csv_import`, `reported`
+**unexpected or unit-suffixed headers** (e.g. `generation_wh`) reported as ignored, never converted; since C.10.8 also refused: a comma that can be read in two ways, a day or hour that does not exist, a time in the future, more than the panels can produce; site timezone or
+explicit offsets honoured; **a file with any bad row writes nothing**; **repeated uploads** change nothing;
+changed values are recorded as corrections, never duplicates; connector-measured intervals never overwritten; provenance `csv_import`, `reported`
 (15-minute) or `calculated` (hourly split). Other organisations cannot import; technicians cannot import.
 
 **Owner instructions:** export daily or 15-minute energy (kWh) from the vendor portal; keep the header
@@ -87,6 +87,7 @@ distinguished from zero; correct local calendar; provenance shown; engineering r
 security incident. Record: [fourteen-day-reconciliation-template.csv](../pilot/fourteen-day-reconciliation-template.csv)
 (site, date, Tropos kWh, portal kWh, absolute and percentage difference, completeness, exceptions, explanation,
 reviewer, resolution). The template contains no results.
+`scripts/pilot-reconcile.mjs` fills it from two files; the whole procedure was [rehearsed with synthetic customers](c10.8-synthetic-pilot.md) (C.10.8).
 
 ## 7. Pilot deliverables (F7)
 

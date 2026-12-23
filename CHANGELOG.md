@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### The first pilot, rehearsed with synthetic customers (C.10.8)
+
+- **Fixed (import):** `"1,5"` was stored as 15 kWh, 31 February as 3 March, and a reading of the year 2036 made a facility look current. What cannot be true is refused now with its line and the reason: also more than the panels can produce (Wh as kWh). Hours after a change of the clocks were one hour wrong.
+- **Changed (import):** the check says before the import what is lost or does not count: gaps between register readings, days before the date of service, a planned facility. The same file twice changes nothing and says so.
+- **Fixed (Energy):** a planned facility showed generation and avoided CO₂ on the portfolio after an import. Readings from before the date of service count in no figure.
+- **Added (reports):** the people who prepare reports see when readings of its period have changed since. The issued document stays what it was.
+- **Fixed (export):** the interval export can be imported again, as documented; simulated readings are refused.
+- **Added:** `scripts/pilot-reconcile.mjs`, fourteen days against an independent reference; a pilot with two synthetic customers in CI ([results](docs/qa/c10.8-synthetic-pilot.md)).
+
 ### Failures and recovery (C.10.8)
 
 - **Fixed (sessions):** a moment without the database, or the request limit of a shared office address, signed people out of the web apps. Only a refusal ends a session now. Two tabs that renewed at the same moment ended every session of that person; the same browser shares the renewal now for five seconds, and a copied cookie is still refused.

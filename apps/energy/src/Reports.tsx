@@ -20,7 +20,7 @@ type Revision = { id: string; revision: number; state: State; replacedBy?: strin
 type Report = { id: string; reference: string; kind: string; siteId: string; from: string | null; to: string | null; commissioningRecordId: string | null; legacyAttestationId: string | null; revisions: Revision[] };
 type Authority = { canPrepare: boolean; canApprove: boolean; canIssue: boolean; canAcknowledge: boolean; financialVisible: boolean };
 type List = { data: Report[] } & Authority;
-type Detail = Report & Authority & { viewerId: string; currentIssuedRevisionId: string | null };
+type Detail = Report & Authority & { viewerId: string; currentIssuedRevisionId: string | null; /** Readings of the period arrived or were corrected after the newest revision was prepared (report staff only). */ readingsChangedAt?: string | null };
 
 export const STATE: Record<State, { label: string; tone: Tone }> = {
   draft: { label: 'Draft', tone: 'info' }, in_review: { label: 'In review', tone: 'pending' }, changes_requested: { label: 'Changes requested', tone: 'warn' },
@@ -215,6 +215,8 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         {cur.state === 'superseded' ? <Notice tone="warn" title={`Revision ${cur.revision} has been superseded.`} role="alert">{cur.statusNotice ?? 'Use the current issued revision.'}</Notice> : null}
         {(cur.customerNotices ?? []).filter((n) => n.kind === 'correction').map((n, i) => <Notice key={i} tone="info" title="Notice from REAP about this correction">{n.body}</Notice>)}
         {!staff && d.revisions.some((v) => v.state === 'superseded') && issued ? <Notice tone="info" title={`Revision ${issued.revision} is the current issued revision.`}>Earlier revisions were replaced; they stay available as history, marked superseded.</Notice> : null}
+        {/* C.10.8: a late file or a gateway that came back. The issued document stays as it is; only the people who prepare reports see this. */}
+        {d.readingsChangedAt && !['withdrawn'].includes(cur.state) ? <Notice tone="warn" title={`Readings of this period changed on ${when(d.readingsChangedAt)}, after this revision was prepared.`}>{canEdit ? 'Regenerate the draft to include them.' : 'The document still shows the earlier figures. Compare it with the facility page; if the difference matters to the customer, start a corrected revision and say why.'}</Notice> : null}
         {cur.state === 'changes_requested' ? <Notice tone="warn" title="Returned by the reviewer.">{cur.events?.filter((e) => e.action === 'changes_requested').at(-1)?.note ?? 'See the history below.'}</Notice> : null}
         {cur.state === 'in_review' && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
         {cur.state === 'in_review' && d.canApprove && !own ? <Notice tone="info" title="Review.">{reviewedThis ? 'You have opened this revision. Approve or return it.' : 'Open the revision first; the approval names exactly the rendering you opened.'}</Notice> : null}

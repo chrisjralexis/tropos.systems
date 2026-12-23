@@ -11,6 +11,9 @@
 //   and stored as "calculated" — never presented as measured 15-minute data.
 // • Existing intervals from a live connector ("measured") are never overwritten; earlier imports may be
 //   corrected (counted and audited). A dry run returns the validation report without writing.
+// • C.10.8, before the first pilot: what cannot be true is refused with the line and the reason, never repaired by a guess: a comma as
+//   decimal sign ("1,5" used to be stored as 15), a day or an hour that does not exist, a time in the future, a value that the panels
+//   cannot produce (Wh written as kWh). What is true but does not count, or is lost, is said as a warning before anything is written.
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
@@ -27,6 +30,9 @@ export const MAX_IMPORT_ROWS = 100_000;
 
 export interface ParsedInterval { start: number; values: Partial<Record<Metric, number | null>>; poa: number | null; source: 'reported' | 'calculated'; quality: 'good' | 'missing' }
 export interface ImportReport { rows: number; intervals: number; firstInterval: string | null; lastInterval: string | null; errors: { line: number; message: string }[]; resets: number; missingCells: number; hourly: boolean;
+  /** All problems found; `errors` lists the first 200. */ errorCount: number;
+  /** Nothing is wrong with the file, but a person should know this before importing it. */ warnings: { code: 'register_gaps' | 'before_service' | 'not_in_service'; message: string }[];
+  /** Local days with at least one interval, and those with all 96. */ days: { covered: number; complete: number }; /** First and last interval on the facility's own clock. */ firstLocal: string | null; lastLocal: string | null; timezone: string;
   /** Energy channels found in the header (only these are written). */ columns: string[]; /** Header columns that were not recognised and are ignored. */ ignoredColumns: string[] }
 
 /** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
@@ -42,52 +48,89 @@ export function parseCsv(text: string): string[][] {
   return out.filter((r) => r.some((x) => x.trim() !== ''));
 }
 
-export function parseTimestamp(s: string, zone: string): number | null {
-  const v = s.trim();
-  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(v)) { const t = Date.parse(v); return Number.isFinite(t) ? t : null; }
-  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (!m) return null;
-  const naive = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +(m[6] ?? 0));
-  return naive - zoneOffsetMinutes(zone, new Date(naive)) * 60_000; // local wall time in the site's zone → UTC
+/** The offset of a zone, asked once for each day: a file has up to 100,000 rows, and only on two days of a year the answer changes within the day. */
+const offsets = new Map<string, number | null>();
+function offsetAt(zone: string, t: number): number {
+  const day = Math.floor(t / 86_400_000), key = `${zone} ${day}`; let o = offsets.get(key);
+  if (o === undefined) {
+    const a = zoneOffsetMinutes(zone, new Date(day * 86_400_000)), b = zoneOffsetMinutes(zone, new Date((day + 1) * 86_400_000));
+    if (offsets.size > 20_000) offsets.clear();
+    offsets.set(key, o = a === b ? a : null);
+  }
+  return o ?? zoneOffsetMinutes(zone, new Date(t));
+}
+const wall = (t: number, zone: string) => t + offsetAt(zone, t) * 60_000; // the clock on the wall, as if it were UTC
+export function parseTimestamp(s: string, zone: string): number | null { const r = readTimestamp(s, zone); return typeof r === 'number' ? r : null; }
+/** The instant, or what is wrong with it. */
+function readTimestamp(s: string, zone: string): number | string {
+  const v = s.trim(), m = v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*(Z|z|[+-]\d{2}:?\d{2})?$/);
+  if (!m) return `unreadable timestamp "${v.slice(0, 40)}": write 2026-11-01 08:00 (year, month, day), or 2026-11-01T08:00:00-04:00`;
+  const naive = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +(m[6] ?? 0)), back = new Date(naive).toISOString();
+  if (back.slice(0, 16) !== `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`) return `"${v}" does not exist: no such day or hour`;
+  if (m[7]) return /z/i.test(m[7]) ? naive : naive - (m[7][0] === '-' ? -1 : 1) * (+m[7].slice(1, 3) * 60 + +m[7].slice(-2)) * 60_000;
+  // Local wall time in the site's zone → UTC. The second pass settles the hours around a change of the clocks (as localMidnightUtc does).
+  let t = naive - offsetAt(zone, naive) * 60_000; t = naive - offsetAt(zone, t) * 60_000;
+  return wall(t, zone) === naive ? t : `"${v}" does not exist in ${zone}: the clocks were set forward`;
 }
 
-export function parseEnergyCsv(text: string, opts: { zone: string; intervalMinutes: 15 | 60; mode: 'interval' | 'cumulative' }): { intervals: ParsedInterval[]; report: ImportReport } {
+/** A number, or null, or 'comma' when a comma in it can be read in two ways. "1,5" is one and a half for half of the world. */
+export function parseNumber(cell: string): number | null | 'comma' {
+  const v = cell.trim();
+  if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)) return Number(v);
+  if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(v) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(v)) return Number(v.replace(/,/g, '')); // 1,234.5 and 1,234,567: only one reading
+  return v.includes(',') ? 'comma' : null;
+}
+
+export interface ImportOptions { zone: string; intervalMinutes: 15 | 60; mode: 'interval' | 'cumulative'; /** Nothing later than this. */ now?: number;
+  /** Installed DC power: a yardstick for a wrong unit. */ dcKwp?: number | null; /** First day of service (YYYY-MM-DD); null: not in service; undefined: not looked at. */ inServiceOn?: string | null }
+export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: ParsedInterval[]; report: ImportReport } {
   const rows = parseCsv(text);
-  const report: ImportReport = { rows: Math.max(0, rows.length - 1), intervals: 0, firstInterval: null, lastInterval: null, errors: [], resets: 0, missingCells: 0, hourly: opts.intervalMinutes === 60, columns: [], ignoredColumns: [] };
-  const err = (line: number, message: string) => { if (report.errors.length < 200) report.errors.push({ line, message }); };
+  const report: ImportReport = { rows: Math.max(0, rows.length - 1), intervals: 0, firstInterval: null, lastInterval: null, errors: [], resets: 0, missingCells: 0, hourly: opts.intervalMinutes === 60, columns: [], ignoredColumns: [], errorCount: 0, warnings: [], days: { covered: 0, complete: 0 }, firstLocal: null, lastLocal: null, timezone: opts.zone };
+  const err = (line: number, message: string) => { report.errorCount++; if (report.errors.length < 200) report.errors.push({ line, message }); };
   if (!rows.length) { err(1, 'empty file'); return { intervals: [], report }; }
-  const header = rows[0]!.map((h) => h.trim().toLowerCase().replace(/\s+/g, '_').replace(/_kwh(_m2)?$|\(kwh\)$/, ''));
-  const tsCol = header.findIndex((h) => ['timestamp', 'interval_start', 'time', 'datetime'].includes(h));
-  if (tsCol < 0) err(1, 'missing timestamp column (timestamp | interval_start)');
+  const header = rows[0]!.map((h) => h.trim().toLowerCase().replace(/\s+/g, '_').replace(/_?[([]?kwh(\/m2|_m2)?[)\]]?$/, ''));
+  const tsCol = header.findIndex((h) => ['timestamp', 'interval_start', 'interval_start_utc', 'time', 'datetime'].includes(h));
+  // Tropos's own export (GET …/intervals.csv). What it calls simulated must not come back as a reading of a portal.
+  const qualityCol = header[tsCol] === 'interval_start_utc' ? header.indexOf('quality') : -1, zone = header[tsCol] === 'interval_start_utc' ? 'UTC' : opts.zone;
+  if (tsCol < 0) err(1, rows[0]!.length === 1 && rows[0]![0]!.includes(';') ? 'the columns are separated by semicolons; save the file with commas' : 'missing timestamp column (timestamp | interval_start)');
   const cols = METRICS.map((m) => [m, header.indexOf(m)] as const).filter(([, i]) => i >= 0);
   const poaCol = header.findIndex((h) => h === 'poa_irradiation' || h === 'poa');
   report.columns = [...cols.map(([m]) => m as string), ...(poaCol >= 0 ? ['poa_irradiation'] : [])];
   report.ignoredColumns = rows[0]!.filter((_, i) => i !== tsCol && i !== poaCol && !cols.some(([, c]) => c === i)).map((h) => h.trim()).filter(Boolean).slice(0, 20);
-  if (!cols.length) err(1, `no energy columns; expected any of ${METRICS.join(', ')} (kWh)`);
+  for (const [m, i] of cols) if (header.indexOf(m, i + 1) >= 0) err(1, `two columns for ${m}: "${rows[0]![i]!.trim()}" and "${rows[0]![header.indexOf(m, i + 1)]!.trim()}"; keep one`);
+  const otherUnit = rows[0]!.filter((h) => METRICS.some((m) => h.trim().toLowerCase().replace(/\s+/g, '_').startsWith(m)) && /[_\s([](wh|mwh|gwh|w|kw|mw)[)\]]?$/i.test(h.trim()));
+  if (!cols.length && tsCol >= 0) err(1, `no energy columns; expected any of ${METRICS.join(', ')} (kWh)${otherUnit.length ? `. "${otherUnit[0]!.trim()}" is not in kWh: convert the values first` : ''}`);
   if (report.errors.length) return { intervals: [], report };
   if (rows.length - 1 > MAX_IMPORT_ROWS) { err(1, `more than ${MAX_IMPORT_ROWS} rows; split the file`); return { intervals: [], report }; }
   const step = opts.intervalMinutes * 60_000;
   const parsed: { line: number; t: number; vals: Partial<Record<Metric, number | null>>; poa: number | null }[] = [];
-  const seen = new Set<number>();
+  const seen = new Map<number, number>();
+  const generationLimit = opts.dcKwp ? 2 * opts.dcKwp * (opts.intervalMinutes / 60) : Infinity; // twice the installed power: more is not weather
+  const tooMuch = (v: number | null | undefined) => (v != null && v > generationLimit ? `generation: ${v} kWh in ${opts.intervalMinutes} minutes is more than twice what ${opts.dcKwp} kWp can produce. Are the values in Wh, or is the facility's capacity wrong?` : null);
   rows.slice(1).forEach((r, i) => {
     const line = i + 2;
-    const t = parseTimestamp(r[tsCol!] ?? '', opts.zone);
-    if (t == null) return err(line, `unreadable timestamp "${r[tsCol!] ?? ''}"`);
+    const quality = qualityCol >= 0 ? (r[qualityCol] ?? '').trim() : '';
+    if (quality === 'simulated') return err(line, 'this reading is simulated; it cannot be imported as a real one');
+    const t = readTimestamp(r[tsCol!] ?? '', zone);
+    if (typeof t === 'string') return err(line, t);
     if (t % step !== 0) return err(line, `timestamp is not on a ${opts.intervalMinutes}-minute boundary`);
-    if (seen.has(t)) return err(line, 'duplicate timestamp in file');
-    seen.add(t);
+    if (opts.now != null && t > opts.now) return err(line, `${(r[tsCol!] ?? '').trim()} is in the future`);
+    if (seen.has(t)) return err(line, `duplicate timestamp in file: the same time as line ${seen.get(t)}${wall(t, opts.zone) === wall(t + 3_600_000, opts.zone) || wall(t, opts.zone) === wall(t - 3_600_000, opts.zone) ? '. The clocks were set back in this hour: write its times with their offset, e.g. 2026-11-01T01:00:00-05:00' : ''}`);
+    seen.set(t, line);
     const vals: Partial<Record<Metric, number | null>> = {};
     for (const [m, ci] of cols) {
-      const cell = (r[ci] ?? '').trim();
+      const cell = quality === 'suspect' ? '' : (r[ci] ?? '').trim(); // marked as doubtful in Tropos: not good because it has travelled
       if (cell === '') { vals[m] = null; report.missingCells++; continue; }
-      const v = Number(cell.replace(/,/g, ''));
-      if (!Number.isFinite(v)) return err(line, `${m}: not a number "${cell}"`);
+      const v = parseNumber(cell);
+      if (v === 'comma') return err(line, `${m}: "${cell.slice(0, 30)}" can be read in two ways. Use a point for decimals and no separator for thousands`);
+      if (v == null || !Number.isFinite(v)) return err(line, `${m}: not a number "${cell.slice(0, 30)}"`);
       if (opts.mode === 'interval' && v < 0) return err(line, `${m}: negative energy (use separate import and export columns)`);
+      const wrong = m === 'generation' && opts.mode === 'interval' ? tooMuch(v) : null; if (wrong) return err(line, wrong);
       vals[m] = v;
     }
     const pc = poaCol >= 0 ? (r[poaCol] ?? '').trim() : '';
-    const poa = pc === '' ? null : Number(pc);
-    if (poa != null && (!Number.isFinite(poa) || poa < 0)) return err(line, 'poa_irradiation: invalid');
+    const poa = pc === '' ? null : parseNumber(pc);
+    if (poa === 'comma' || (pc !== '' && (poa == null || !Number.isFinite(poa) || poa < 0))) return err(line, `poa_irradiation: invalid "${pc.slice(0, 30)}"`);
     parsed.push({ line, t, vals, poa });
   });
   if (report.errors.length) return { intervals: [], report };
@@ -95,18 +138,23 @@ export function parseEnergyCsv(text: string, opts: { zone: string; intervalMinut
   // Cumulative registers → interval energy (difference to the previous row); a decrease is a reset → missing.
   let series = parsed;
   if (opts.mode === 'cumulative') {
-    series = [];
+    series = []; const gaps: { kwh: number | null }[] = [];
     for (let i = 1; i < parsed.length; i++) {
       const a = parsed[i - 1]!, b = parsed[i]!;
-      if (b.t - a.t !== step) continue; // gap: no interval can be derived
+      // A gap: how much is known, but not when. No interval can be derived, and what is lost is said.
+      if (b.t - a.t !== step) { const ga = a.vals.generation, gb = b.vals.generation; gaps.push({ kwh: ga != null && gb != null && gb >= ga ? gb - ga : null }); continue; }
       const vals: Partial<Record<Metric, number | null>> = {};
       for (const [m] of cols) {
         const va = a.vals[m], vb = b.vals[m];
         if (va == null || vb == null) vals[m] = null;
         else if (vb < va) { vals[m] = null; report.resets++; } else vals[m] = Math.round((vb - va) * 10_000) / 10_000;
       }
+      const wrong = tooMuch(vals.generation); if (wrong) { err(b.line, wrong); continue; }
       series.push({ line: b.line, t: a.t, vals, poa: a.poa });
     }
+    if (report.errors.length) return { intervals: [], report };
+    const known = gaps.filter((g) => g.kwh != null).reduce((x, g) => x + g.kwh!, 0);
+    if (gaps.length) report.warnings.push({ code: 'register_gaps', message: `${gaps.length === 1 ? 'One gap' : `${gaps.length} gaps`} between register readings${known > 0 ? `: ${Math.round(known * 10) / 10} kWh were generated in ${gaps.length === 1 ? 'it' : 'them'}, but not known when` : ''}. These intervals stay missing and no day total contains them.` });
   }
   const intervals: ParsedInterval[] = [];
   for (const s of series) {
@@ -115,12 +163,18 @@ export function parseEnergyCsv(text: string, opts: { zone: string; intervalMinut
     for (let k = 0; k < split; k++) {
       const values: Partial<Record<Metric, number | null>> = {};
       for (const [m] of cols) values[m] = s.vals[m] == null ? null : Math.round((s.vals[m]! / split) * 10_000) / 10_000;
-      intervals.push({ start: s.t + k * 15 * 60_000, values, poa: s.poa == null ? null : s.poa / split, source: split > 1 ? 'calculated' : 'reported', quality: allMissing ? 'missing' : 'good' });
+      intervals.push({ start: s.t + k * 15 * 60_000, values, poa: s.poa == null ? null : Math.round((s.poa / split) * 100_000) / 100_000, source: split > 1 ? 'calculated' : 'reported', quality: allMissing ? 'missing' : 'good' });
     }
   }
   report.intervals = intervals.length;
   report.firstInterval = intervals.length ? new Date(intervals[0]!.start).toISOString() : null;
   report.lastInterval = intervals.length ? new Date(intervals.at(-1)!.start).toISOString() : null;
+  const local = (t: number) => new Date(wall(t, opts.zone)).toISOString().slice(0, 16).replace('T', ' ');
+  if (intervals.length) { report.firstLocal = local(intervals[0]!.start); report.lastLocal = local(intervals.at(-1)!.start); }
+  const perDay = new Map<string, number>(); for (const x of intervals) { const d = local(x.start).slice(0, 10); perDay.set(d, (perDay.get(d) ?? 0) + (x.quality === 'missing' ? 0 : 1)); }
+  report.days = { covered: perDay.size, complete: [...perDay.values()].filter((n) => n === 96).length };
+  if (opts.inServiceOn === null && intervals.length) report.warnings.push({ code: 'not_in_service', message: 'This facility has no date of service, so it counts as planned. The readings are kept, but no figure and no report contains them until the date is recorded (Setup & commissioning).' });
+  else if (opts.inServiceOn) { const early = [...perDay.keys()].filter((d) => d < opts.inServiceOn!).length; if (early) report.warnings.push({ code: 'before_service', message: `${early === 1 ? 'One day is' : `${early} days are`} before the date of service (${opts.inServiceOn}). ${early === 1 ? 'Its' : 'Their'} readings are kept, but no figure contains them. Is the date right?` }); }
   return { intervals, report };
 }
 
@@ -132,7 +186,7 @@ const ExportQ = z.object({ from: z.iso.date(), to: z.iso.date() });
 
 export function registerEnergyImport(app: Hono<Env>, deps: Deps) {
   const siteFor = async (p: ReturnType<typeof requireAuth>, id: string, perm: 'energy.read' | 'energy.write') => {
-    const s = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>('SELECT id, tenant_id, timezone, commissioned_on FROM energy_sites WHERE id=$1', [id]))).rows[0];
+    const s = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>('SELECT id, tenant_id, timezone, dc_kwp, commissioned_on::text AS commissioned_on FROM energy_sites WHERE id=$1', [id]))).rows[0];
     if (!s || !siteAllowed(p, 'energy.read', s.tenant_id as string, s.id as string)) throw notFound('energy site');
     if (perm === 'energy.write' && !(hasPerm(p, 'energy.write', s.tenant_id as string) && siteAllowed(p, 'energy.write', s.tenant_id as string, s.id as string))) throw new ApiError('forbidden', 'energy.write required to import data');
     return s;
@@ -145,13 +199,13 @@ export function registerEnergyImport(app: Hono<Env>, deps: Deps) {
     const ct = (c.req.header('content-type') ?? '').split(';')[0]!.trim();
     if (ct !== 'text/csv' && ct !== 'text/plain') throw new ApiError('unprocessable', 'send the file as text/csv');
     const text = await c.req.text();
-    const { intervals, report } = parseEnergyCsv(text, { zone: String(s.timezone), intervalMinutes: Number(q.interval) as 15 | 60, mode: q.mode });
+    const { intervals, report } = parseEnergyCsv(text, { zone: String(s.timezone), intervalMinutes: Number(q.interval) as 15 | 60, mode: q.mode, now: deps.now().getTime(), dcKwp: s.dc_kwp == null ? null : num(s.dc_kwp), inServiceOn: (s.commissioned_on as string | null) ?? null });
     const dry = q.dryRun === '1' || q.dryRun === 'true';
     const token = validationToken(text, q.interval, q.mode, s.id as string);
-    if (report.errors.length || dry || !intervals.length) return c.json({ dryRun: dry, written: 0, corrected: 0, keptMeasured: 0, report, validationToken: report.errors.length ? null : token, settings: { interval: Number(q.interval), mode: q.mode } }, report.errors.length ? 422 : 200);
+    if (report.errors.length || dry || !intervals.length) return c.json({ dryRun: dry, written: 0, corrected: 0, unchanged: 0, keptMeasured: 0, report, validationToken: report.errors.length ? null : token, settings: { interval: Number(q.interval), mode: q.mode } }, report.errors.length ? 422 : 200);
     if (q.confirm && q.confirm !== token) throw new ApiError('conflict', 'the file or import settings changed since they were checked; check the file again');
     const sha = createHash('sha256').update(text).digest('hex');
-    let written = 0, corrected = 0, keptMeasured = 0, merged = 0;
+    let written = 0, corrected = 0, unchanged = 0, keptMeasured = 0, merged = 0;
     const present = new Set(report.columns);
     const now = deps.now().toISOString();
     await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (qq) => {
@@ -161,24 +215,31 @@ export function registerEnergyImport(app: Hono<Env>, deps: Deps) {
       for (let i = 0; i < intervals.length; i += 1000) {
         const chunk = intervals.slice(i, i + 1000);
         const col = (m: Metric) => chunk.map((x) => (x.values[m] === undefined ? null : x.values[m]));
-        const keep = (m: string, c: string) => present.has(m) ? `excluded.${c}` : `CASE WHEN energy_intervals.provider='csv_import' THEN energy_intervals.${c} END`;
-        const r = await qq.query<Row>(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,consumption_kwh,grid_import_kwh,grid_export_kwh,battery_charge_kwh,battery_discharge_kwh,poa_irradiation_kwh_m2,source,quality,provider,received_at)
+        // What the row will hold: the file's value, or, for a channel that is not in the file, the value of an earlier import.
+        const FIELDS: [string, string, string][] = [['generation', 'generation_kwh', 'g'], ['consumption', 'consumption_kwh', 'c'], ['grid_import', 'grid_import_kwh', 'i'], ['grid_export', 'grid_export_kwh', 'e'],
+          ['battery_charge', 'battery_charge_kwh', 'bc'], ['battery_discharge', 'battery_discharge_kwh', 'bd'], ['poa_irradiation', 'poa_irradiation_kwh_m2', 'p']];
+        const next = (as: (c: string, u: string) => string) => FIELDS.map(([m, c, u]) => (present.has(m) ? as(c, u) : `CASE WHEN e.provider='csv_import' THEN e.${c} END`));
+        // C.10.8: an interval that is already there exactly so is left alone. The same file twice, or months that overlap, changes nothing: not the
+        // time of arrival, by which a report knows that its readings have changed, and not the count of corrections.
+        const differs = (as: (c: string, u: string) => string, a: (c: string, u: string) => string) => `(${FIELDS.map(([, c]) => `e.${c}`).join(', ')}, e.source, e.quality, e.provider, e.channel_provenance) IS DISTINCT FROM (${next(as).join(', ')}, ${a('source', 'src')}, ${a('quality', 'q')}, 'csv_import', '{}'::jsonb)`;
+        const fresh = (c: string) => `excluded.${c}`, given = (_: string, u: string) => `u.${u}`;
+        const args = [s.tenant_id, s.id, now, chunk.map((x) => new Date(x.start).toISOString()), col('generation'), col('consumption'), col('grid_import'), col('grid_export'), col('battery_charge'), col('battery_discharge'),
+          chunk.map((x) => x.poa), chunk.map((x) => x.source), chunk.map((x) => x.quality)];
+        const same = Number((await qq.query<Row>(`SELECT count(*) AS n FROM energy_intervals e JOIN unnest($2::timestamptz[],$3::numeric[],$4::numeric[],$5::numeric[],$6::numeric[],$7::numeric[],$8::numeric[],$9::numeric[],$10::text[],$11::text[]) AS u(t,g,c,i,e,bc,bd,p,src,q) ON e.interval_start = u.t
+          WHERE e.energy_site_id=$1 AND tropos_interval_rank(e.source, e.quality, e.provider) <= tropos_interval_rank(u.src, u.q, 'csv_import') AND NOT (${differs(given, given)})`, [s.id, ...args.slice(3)])).rows[0]!.n);
+        const r = await qq.query<Row>(`INSERT INTO energy_intervals AS e (tenant_id,energy_site_id,interval_start,generation_kwh,consumption_kwh,grid_import_kwh,grid_export_kwh,battery_charge_kwh,battery_discharge_kwh,poa_irradiation_kwh_m2,source,quality,provider,received_at)
           SELECT $1,$2,u.t,u.g,u.c,u.i,u.e,u.bc,u.bd,u.p,u.src,u.q,'csv_import',$3::timestamptz
           FROM unnest($4::timestamptz[],$5::numeric[],$6::numeric[],$7::numeric[],$8::numeric[],$9::numeric[],$10::numeric[],$11::numeric[],$12::text[],$13::text[]) AS u(t,g,c,i,e,bc,bd,p,src,q)
-          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=${keep('generation', 'generation_kwh')}, consumption_kwh=${keep('consumption', 'consumption_kwh')},
-            grid_import_kwh=${keep('grid_import', 'grid_import_kwh')}, grid_export_kwh=${keep('grid_export', 'grid_export_kwh')}, battery_charge_kwh=${keep('battery_charge', 'battery_charge_kwh')},
-            battery_discharge_kwh=${keep('battery_discharge', 'battery_discharge_kwh')}, poa_irradiation_kwh_m2=${keep('poa_irradiation', 'poa_irradiation_kwh_m2')},
+          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET ${next(fresh).map((v, n) => `${FIELDS[n]![1]}=${v}`).join(', ')},
             source=excluded.source, quality=excluded.quality, provider=excluded.provider, received_at=excluded.received_at, channel_provenance='{}'::jsonb
-          WHERE tropos_interval_rank(energy_intervals.source, energy_intervals.quality, energy_intervals.provider) <= tropos_interval_rank(excluded.source, excluded.quality, excluded.provider)
-          RETURNING (xmax = 0) AS inserted`,
-          [s.tenant_id, s.id, now, chunk.map((x) => new Date(x.start).toISOString()), col('generation'), col('consumption'), col('grid_import'), col('grid_export'), col('battery_charge'), col('battery_discharge'),
-            chunk.map((x) => x.poa), chunk.map((x) => x.source), chunk.map((x) => x.quality)]);
+          WHERE tropos_interval_rank(e.source, e.quality, e.provider) <= tropos_interval_rank(excluded.source, excluded.quality, excluded.provider) AND ${differs(fresh, (c) => `excluded.${c}`)}
+          RETURNING (xmax = 0) AS inserted`, args);
         const ins = r.rows.filter((x) => x.inserted === true).length;
-        written += ins; corrected += r.rows.length - ins; keptMeasured += chunk.length - r.rows.length;
+        written += ins; corrected += r.rows.length - ins; unchanged += same; keptMeasured += chunk.length - r.rows.length - same;
         // Per-channel merge (migration 0024): where the row outranks the import (e.g. vendor-reported generation),
         // channels the row does NOT hold are filled from the import and labelled with the import's own provenance.
         // A channel the row already holds is never touched.
-        if (chunk.length - r.rows.length > 0) {
+        if (chunk.length - r.rows.length - same > 0) {
           const CH: [Metric, string, string][] = [['generation', 'generation_kwh', 'g'], ['consumption', 'consumption_kwh', 'c'], ['grid_import', 'grid_import_kwh', 'i'], ['grid_export', 'grid_export_kwh', 'e']];
           const use = CH.filter(([m]) => present.has(m));
           if (use.length) {
@@ -197,9 +258,9 @@ export function registerEnergyImport(app: Hono<Env>, deps: Deps) {
         }
       }
       await audit(qq, c, { tenantId: s.tenant_id as string, action: 'energy.import.csv', category: 'energy', targetType: 'energy_site', targetId: s.id as string,
-        detail: { sha256: sha, intervals: report.intervals, written, corrected, keptMeasured, merged, resets: report.resets, hourly: report.hourly, first: report.firstInterval, last: report.lastInterval } });
+        detail: { sha256: sha, intervals: report.intervals, written, corrected, unchanged, keptMeasured, merged, resets: report.resets, hourly: report.hourly, first: report.firstInterval, last: report.lastInterval } });
     });
-    return c.json({ dryRun: false, written, corrected, keptMeasured, mergedChannels: merged, report, settings: { interval: Number(q.interval), mode: q.mode } });
+    return c.json({ dryRun: false, written, corrected, unchanged, keptMeasured, mergedChannels: merged, report, settings: { interval: Number(q.interval), mode: q.mode } });
   });
 
   // Interval export with provenance: what Tropos holds, exactly as held (missing stays empty, never zero).

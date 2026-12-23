@@ -278,6 +278,18 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   };
   const reportDto = (e: Row) => ({ id: e.id as string, reference: e.reference as string, kind: e.kind as string, siteId: e.energy_site_id as string,
     from: d10(e.period_from), to: d10(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, serviceVisitId: (e.service_visit_id as string | null) ?? null, createdAt: iso(e.created_at) });
+  /** C.10.8: readings of its period that arrived or were corrected after the newest revision was prepared (a late file, a gateway that was offline). An
+   *  issued report stays what was issued; the people who prepare reports have to know that it no longer says what Tropos holds. */
+  const changedAfter = async (q: Queryable, s: Row, reports: Row[], revs: Row[]) => {
+    const zone = String(s.timezone ?? REPORT_ZONE), of = reports.filter((e) => e.period_from && e.period_to), out = new Map<string, string>(); if (!of.length) return out;
+    const rows = (await q.query<Row>(`SELECT p.id, max(i.received_at) AS at FROM unnest($2::text[],$3::timestamptz[],$4::timestamptz[]) AS p(id, a, b) JOIN energy_intervals i ON i.energy_site_id=$1 AND i.interval_start >= p.a AND i.interval_start < p.b GROUP BY p.id`,
+      [s.id, of.map((e) => e.id), of.map((e) => localStart(d10(e.period_from)!, zone).toISOString()), of.map((e) => localStart(d10(e.period_to)!, zone).toISOString())])).rows;
+    for (const r of rows) {
+      const live = revs.filter((v) => v.report_id === r.id && v.state !== 'withdrawn'), prepared = Math.max(0, ...live.map((v) => new Date(v.prepared_at as string).getTime()));
+      if (prepared && r.at && new Date(r.at as string).getTime() > prepared) out.set(r.id as string, iso(r.at)!);
+    }
+    return out;
+  };
   // The 0064/0065 triggers raise 23514 with a precise message; unique violations mean "already exists / concurrently changed".
   const guarded = async <T,>(fn: () => Promise<T>, dup = 'this report or revision already exists or was changed at the same time; reload it'): Promise<T> => {
     try { return await fn(); } catch (e) {
@@ -295,17 +307,17 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     if (!s) throw notFound('energy site');
     const au = reportAuthority(p, s);
     if (!au.view) throw notFound('energy site');
-    const { reps, revs, acks, notices } = await deps.db.sys(async (q) => {
+    const { reps, revs, acks, notices, late } = await deps.db.sys(async (q) => {
       const reps = (await q.query<Row>('SELECT * FROM energy_reports WHERE energy_site_id=$1 ORDER BY created_at DESC LIMIT 200', [s.id])).rows;
       const revs = reps.length ? (await q.query<Row>(`SELECT id, report_id, revision, state, reason, content_sha256, content_sha256_restricted, contains_financial, renderer_version, prepared_by, prepared_at, submitted_at, reviewed_by, reviewed_at,
         approved_by, approved_at, issued_by, issued_at, superseded_at, withdrawn_by, withdrawn_at, withdrawn_reason FROM energy_report_revisions WHERE report_id = ANY($1) ORDER BY revision`, [reps.map((r) => r.id)])).rows : [];
       const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((r) => r.id)])).rows : [];
       const notices = revs.length ? (await q.query<Row>('SELECT * FROM energy_report_notices WHERE revision_id = ANY($1) ORDER BY created_at, id', [revs.map((r) => r.id)])).rows : [];
-      return { reps, revs, acks, notices };
+      return { reps, revs, acks, notices, late: au.prepare ? await changedAfter(q, s, reps, revs) : new Map<string, string>() };
     });
     const data = reps.map((e) => {
       const rs = revs.filter((v) => v.report_id === e.id && visibleTo(au)(v));
-      return { ...reportDto(e), revisions: rs.map((v) => ({ ...revDto(v, au, notices, rs), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au, p.userId)) })) };
+      return { ...reportDto(e), readingsChangedAt: late.get(e.id as string) ?? null, revisions: rs.map((v) => ({ ...revDto(v, au, notices, rs), acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au, p.userId)) })) };
     }).filter((x) => x.revisions.length);
     return c.json({ data, ...authorityOut(au) });
   });
@@ -350,19 +362,19 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const s = e ? await site(e.energy_site_id as string) : undefined;
     const au = s ? reportAuthority(p, s) : null;
     if (!e || !s || !au?.view) throw notFound('report');
-    const { revs, events, acks, notices, who } = await deps.db.sys(async (q) => {
+    const { revs, events, acks, notices, who, late } = await deps.db.sys(async (q) => {
       const revs = (await q.query<Row>('SELECT * FROM energy_report_revisions WHERE report_id=$1 ORDER BY revision', [e.id])).rows.filter(visibleTo(au));
       // Review history (comments, decisions) is internal: report staff only, all of whom see financial figures.
       const events = au.staff && revs.length ? (await q.query<Row>('SELECT * FROM energy_report_events WHERE revision_id = ANY($1) ORDER BY at, id', [revs.map((v) => v.id)])).rows : [];
       const acks = revs.length ? (await q.query<Row>('SELECT * FROM report_acknowledgements WHERE revision_id = ANY($1) ORDER BY acknowledged_at', [revs.map((v) => v.id)])).rows : [];
       const notices = revs.length ? (await q.query<Row>('SELECT * FROM energy_report_notices WHERE revision_id = ANY($1) ORDER BY created_at, id', [revs.map((v) => v.id)])).rows : [];
       const who = await names(q, [...revs.flatMap((v) => [v.prepared_by, v.approved_by, v.issued_by, v.withdrawn_by]), ...events.map((x) => x.actor), ...acks.map((a) => a.acknowledged_by)] as string[]);
-      return { revs, events, acks, notices, who };
+      return { revs, events, acks, notices, who, late: au.prepare ? (await changedAfter(q, s, [e], revs)).get(e.id as string) ?? null : null };
     });
     if (!revs.length) throw notFound('report');
     const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
     const current = revs.find((v) => v.state === 'issued');
-    return c.json({ ...reportDto(e), viewerId: p.userId, ...authorityOut(au), currentIssuedRevisionId: (current?.id as string | undefined) ?? null,
+    return c.json({ ...reportDto(e), readingsChangedAt: late, viewerId: p.userId, ...authorityOut(au), currentIssuedRevisionId: (current?.id as string | undefined) ?? null,
       revisions: revs.map((v) => ({ ...revDto(v, au, notices, revs), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
         replacedBy: v.state === 'superseded' ? ((revs.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null)?.id as string | undefined) ?? null) : null,
         events: events.filter((x) => x.revision_id === v.id).map((x) => ({ action: x.action, actor: nm(x.actor), note: x.note ?? null, at: iso(x.at) })),

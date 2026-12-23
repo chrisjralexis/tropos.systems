@@ -14,7 +14,7 @@ Tests: `services/core-api/test/energy-import.test.ts`.
 | **Every value has a source** | Each interval carries:<ul><li>`source`: measured / reported / calculated / estimated</li><li>`quality`</li><li>`provider`</li></ul> |
 | **No invented resolution** | Hourly data split into 15-minute rows is marked `calculated`, never `measured` or `reported`. |
 | **Live data wins** | Intervals written by a live connector (`measured`) are never overwritten by an import. They are counted in the result as `keptMeasured`. |
-| **Corrections are visible** | Re-importing over an earlier import counts each replaced interval as `corrected` and writes an audit entry with the file's SHA-256. |
+| **Corrections are visible** | An import that changes an earlier one counts each replaced interval as `corrected` and writes an audit entry with the file's SHA-256. If a report was prepared for that time, the people who prepare reports see that its readings have changed since; the issued document stays what was issued. |
 | **Read-only** | No import, export or connector can change equipment settings (`ENERGY_CONTROL_ENABLED = false`). |
 
 ## 2 · Import: `POST /v1/energy/sites/{id}/import`
@@ -36,17 +36,32 @@ Requires `energy.write` on the site. The body is `text/csv`, at most 100 000 row
 - `battery_discharge_kwh`
 - `poa_irradiation_kwh_m2`
 
-Unknown columns are reported.
+A unit in brackets is understood (`Generation (kWh)`). Another unit is never converted, two columns for one channel are refused, and unknown columns are reported.
 
 **Timestamps.**
-- Use ISO 8601 with an offset, or local time. Local time is read in the site's IANA time zone (Grenada: `America/Grenada`, UTC−4, no DST).
-- Each row must start on an interval boundary.
-- Duplicate timestamps are rejected. Out-of-order rows are accepted.
+- Use ISO 8601 with an offset, or local time as `2026-11-01 08:00`. Local time is read in the site's IANA time zone (Grenada: `America/Grenada`, UTC−4, no DST).
+- Each row must start on an interval boundary. Out-of-order rows are accepted.
+- Where the clocks change: the hour that comes twice needs its times with an offset; an hour that does not exist is refused.
 
-**Rejected rows.** The following are reported with their line number, and nothing is written while any error remains:
-- a misaligned timestamp;
-- an unparseable value;
-- a negative interval value (use separate import and export columns).
+**Refused, with line and reason (C.10.8).** Nothing is written while one remains, and nothing is repaired by a guess:
+
+| | Why it is not guessed |
+|---|---|
+| A comma that can be read in two ways: `1,5`, `12,345` | One and a half for half of the world. It used to be stored as 15 |
+| A day or an hour that does not exist: 31 February, 25:00 | It used to become 3 March |
+| A time in the future | One such row made a facility look current for years |
+| Generation above twice the installed DC power for the interval | The usual reason is Wh written as kWh. If the capacity in Tropos is wrong, correct that first |
+| A misaligned or repeated time, a negative value, a text | The message names the other line |
+| A simulated reading from an export of Tropos | It would come back as a real one |
+
+The report lists the first 200 problems and counts all (`errorCount`).
+
+**Said before the import, not refused (`warnings`):**
+- `register_gaps`: a gap between register readings. How much was generated in it is known, when is not, so no day contains it.
+- `before_service`: days before the facility's date of service. They are kept; no figure contains them.
+- `not_in_service`: the facility has no date of service and counts as planned. The readings are kept; no figure and no report contains them.
+
+The report also gives the first and the last interval on the facility's own clock and how many days are complete (96 of 96 intervals).
 
 **Cumulative registers.** A register that decreases is treated as a reset or a meter replacement. That interval is stored as missing, and `report.resets` counts it.
 
@@ -57,13 +72,13 @@ Unknown columns are reported.
 | 15-minute rows | `reported` | `csv_import` |
 | Hourly rows | Four `calculated` quarters, each a quarter of the hourly value | `csv_import` |
 
-The response holds the validation report, plus the counts `written`, `corrected` and `keptMeasured`.
+The response holds the validation report, plus the counts `written`, `corrected`, `unchanged` and `keptMeasured`. An interval that is already there exactly so is left alone: the same file twice, or months that overlap, change nothing.
 
 ## 3 · Export: `GET /v1/energy/sites/{id}/intervals.csv`
 
 Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`
-and `provider`. Missing values are empty cells, never zero. The export round-trips through the import
-for 15-minute data.
+and `provider`. Missing values are empty cells, never zero. The export can be imported again
+for 15-minute data (since C.10.8): gaps stay gaps, doubtful values become gaps, simulated ones are refused.
 
 ## 4 · Reports
 
