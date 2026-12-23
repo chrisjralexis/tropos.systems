@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
 import { DEFAULT_TIMEZONE, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, calibrationState, diagnosticLine, localDate, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
-import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, useScreen, type Tone } from '@tropos/ui-web';
+import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, saveFile, useScreen, type Tone } from '@tropos/ui-web';
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
 import { flipSign, NUMBER_HINT, readNumber } from './number';
@@ -170,6 +170,10 @@ export function FieldApp() {
     void signIn(as);
   }, [auth.mode, token]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmOut, setConfirmOut] = useState<number | null>(null);
+  const myData = async () => { // C.10.9: also here, not in Tropos Driver only
+    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await client.request('POST', '/v1/me/export', {}), null, 2)); setToast({ msg: 'A copy of what Tropos holds about you was saved as a file.', tone: 'ok' }); }
+    catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
+  };
   const signOut = async (force = false) => {
     if (store && !force) {
       const unsent = await store.unsent();
@@ -223,6 +227,7 @@ export function FieldApp() {
           : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={() => void syncNow()} online={online && !!me} changed={() => setTick((t) => t + 1)} />
           : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
         <p className="fd-foot">Data on this device is protected by the device lock and this browser profile only. Offline copies expire; signing out removes what has been sent.</p>
+        {online && me ? <p><Button onClick={() => void myData()} title="Everything Tropos holds about you, as a file">Download my data</Button></p> : null}
       </div>
     </AppShell>
   );
