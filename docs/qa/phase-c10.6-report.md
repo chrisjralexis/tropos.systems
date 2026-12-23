@@ -109,7 +109,7 @@ No equipment control, payment, AI provider or manufacturer was connected. No ima
 
 ## 9. Checks
 
-@@CHECKS@@
+To be completed with the results of the final commit.
 
 **Not tested:** real phones, real equipment, a real host or certificate, many users at once, a person with a screen reader.
 

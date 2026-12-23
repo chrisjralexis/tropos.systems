@@ -320,7 +320,7 @@ Use this page, the remaining-work register and the owner action register instead
 | #57 | Operations totals over the whole period (B47) |
 | #58 to #61 | C.10.4: handbook and guides; maintainability; integrations, pathway, ownership; cold-start rehearsal, report and B57 |
 | #62 to #65 | C.10.5: Edge; advisories of 22 December; Transition and the API document; Windows and macOS, staging assessment, report |
-| #66 to @@LAST@@ | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
+| from #66 | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
 
 **`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
 #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
