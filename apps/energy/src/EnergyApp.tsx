@@ -193,6 +193,9 @@ export function EnergyApp() {
 
   const rec = useLoad<Recommendations | null>(token && siteId ? () => client.recommendations(siteId).catch(() => null) : null, [token, siteId]);
   const devices = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/energy/devices?energySiteId=${siteId}`) : null, [token, siteId]);
+  // What this deployment is, asked and not assumed (C.10.8): the header said "synthetic data" everywhere, also above a customer's own readings.
+  const deployment = useLoad<{ capabilities: Record<string, { mode: string }> }>(() => client.request('GET', '/v1/capabilities'), []);
+  const monitoring = deployment.data?.capabilities?.energy_monitoring?.mode ?? null; // null: not known (yet), and then nothing is claimed
   const adapters = useLoad<{ data: any[] }>(token ? () => client.request('GET', '/v1/integrations/adapters') : null, [token]);
   const raw = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`).catch(() => ({ data: [] })) : null, [token, siteId]);
 
@@ -450,7 +453,7 @@ export function EnergyApp() {
       equipment: tab === 'equipment', alarms: tab === 'overview' || tab === 'maintenance', workOrders: tab === 'overview' || tab === 'maintenance',
       clientReport: tab === 'reports', ingestion: tab === 'data',
     },
-    site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
+    site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · ${(d as any).dataByFile ? `readings by file, up to ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local` : `telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}`}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
     closed: isClosed ? { on: onDay(d!.closedOn), href: `#/site/${d!.id}/commissioning` } : null,
     siteTiles, days, ticks, readout, chartLabel,
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
@@ -471,7 +474,7 @@ export function EnergyApp() {
     retry: me && !me.permissions.includes('energy.read') ? null : () => { account.reload(); portfolio.reload(); site.reload(); siteWork.reload(); }, // retrying cannot grant access
     toast: ui.toast, toastDot: ui.toast?.tone === 'warn' ? '#E8A93B' : '#3FC59A',
     busy: ui.busy,
-    canWriteEnergy: writeEnergy && !!d,
+    canWriteEnergy: writeEnergy && !!d, simulatedData: monitoring === 'simulated',
     form: ui.form, draft,
     openForm: (f: string) => () => { setDraft(f === 'device' ? { kind: 'inverter', adapter: 'none' } : {}); setUi((u) => ({ ...u, form: u.form === f ? null : f })); },
     closeForm,

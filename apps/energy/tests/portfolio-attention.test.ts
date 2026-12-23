@@ -15,6 +15,13 @@ test('open alarms and a large shortfall mean investigate, with the evidence name
   assert.equal(a.level, 'investigate');
   assert.deepEqual(a.reasons, ['2 open alarms', 'generation 71 % of the expected-yield estimate']);
 });
+test('C.10.8: where readings come by file, the days after the last file are not a gap; a gap inside the files is', () => {
+  const file = { ...base, dataByFile: true, latestIntervalAt: '2026-11-11T03:45:00Z', commissionedOn: '2024-01-01', period: { from: '2026-10-22T04:00:00Z', to: '2026-11-21T04:00:00Z' } };
+  assert.equal(attentionOf({ ...file, dataCompleteness: 20 / 30 }), null);
+  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 15 / 30 }), { level: 'watch', reasons: ['data completeness 75 % up to the last file'] });
+  assert.equal(attentionOf({ ...file, commissionedOn: '2026-11-01', dataCompleteness: 10 / 20 }), null); // in service for the last twenty days
+  assert.deepEqual(attentionOf({ ...file, dataByFile: false, dataCompleteness: 20 / 30 })!.reasons, ['data completeness 67 %']);
+});
 test('data gaps and missing data are watch items, not inferred faults', () => {
   assert.deepEqual(attentionOf({ ...base, dataCompleteness: 0.82 }), { level: 'watch', reasons: ['data completeness 82 %'] });
   assert.deepEqual(attentionOf({ ...base, generationKwh: null, underperformance: null }), { level: 'watch', reasons: ['no generation data in the period'] });

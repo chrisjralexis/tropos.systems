@@ -105,6 +105,8 @@ export interface EnergySiteSummaryDto {
   dataCompleteness: number | null;
   /** C.9.6.3: latest received interval (any period), how fresh it is, and its generation value (null = channel not reported; 0 = measured zero). */
   latestIntervalAt?: string | null; telemetryFreshness?: 'live' | 'stale' | 'unavailable'; latestGenerationKwh?: number | null; latestProvenance?: string | null;
+  /** The latest reading came with an imported file: nothing connects this facility to Tropos, so nothing can be said about this moment (C.10.8). */
+  dataByFile?: boolean;
   openAlarms: number;
   devices: { id: string; kind: string; manufacturer: string; model: string; adapter: string; integrationStatus: string }[];
   source: ValueSource;

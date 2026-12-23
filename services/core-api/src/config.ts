@@ -109,6 +109,9 @@ const Env = z.object({
   // C.9.0.9B: set ONLY by deploy/compose.staging.local.yml and the CI smoke (a disposable local database without TLS).
   // A real staging deployment must not set it; production refuses it.
   TROPOS_REHEARSAL: z.enum(['local']).optional(),
+  /** Erasing a person's data for good (docs/19). `off` until REAP has decided who approves it and when (OA-C963-02): people can ask,
+   *  administrators see every request and can decline it, and an approval is refused. */
+  PRIVACY_ERASURE: z.enum(['off', 'on']).default('off'),
   // C.8.6 Tropos Intelligence (docs/83). `off` everywhere by default; `mock` is the in-process test provider (no network,
   // no cost) for development and staging rehearsal. External providers are NOT implemented in this phase: adding one
   // needs REAP approval, a data-processing review and a budget (docs/84 AI governance).

@@ -135,6 +135,7 @@ From the configuration schema (`services/core-api/src/config.ts`). Production re
 | `CROSS_PRODUCT_REPORTING` | `z.enum(['off', 'on']).default('off')` |
 | `CONTRIBUTION_REVISIONS` | `z.enum(['frozen', 'assessed']).default('frozen')` |
 | `TROPOS_REHEARSAL` | `z.enum(['local']).optional()` |
+| `PRIVACY_ERASURE` | `z.enum(['off', 'on']).default('off')` |
 | `AI_PROVIDER` | `z.enum(['off', 'mock', 'anthropic']).default('off')` |
 | `AI_EXTERNAL_APPROVED` | `z.enum(['no', 'yes']).default('no')` |
 | `ANTHROPIC_API_KEY` | `z.string().optional()` |

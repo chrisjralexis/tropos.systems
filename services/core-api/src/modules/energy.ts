@@ -95,7 +95,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
   // "no recent data" are told apart (historical generation in the period is not evidence of current operation).
   // One step back along the index for each site; not a sort of every interval that was ever received (C.10.7).
   const latest = (await q.query<Row>(`SELECT l.* FROM unnest($1::text[]) AS wanted(id) CROSS JOIN LATERAL (
-    SELECT energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p FROM energy_intervals
+    SELECT energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p, provider='csv_import' f FROM energy_intervals
     WHERE energy_site_id = wanted.id AND quality <> 'missing' AND interval_start <= $2 ORDER BY interval_start DESC LIMIT 1) l`, [ids, now.toISOString()])).rows; // a reading dated in the future says nothing about today
   const alarms = (await q.query<Row>('SELECT energy_site_id, count(*) n FROM alarms WHERE energy_site_id = ANY($1) AND cleared_at IS NULL GROUP BY 1', [ids])).rows;
   const integ = (await q.query<Row>('SELECT adapter, status FROM integration_connections WHERE tenant_id = ANY($1)', [[...new Set(sites.map((s) => s.tenant_id))]])).rows;
@@ -138,7 +138,8 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       // Telemetry freshness: latest complete 15-min interval. live ≤ 2 h, stale beyond, unavailable if none.
       ...(() => { const l = latest.find((x) => x.energy_site_id === s.id); const at = l?.t ? new Date(l.t as string) : null;
         const ageH = at ? (Math.min(to.getTime(), now.getTime()) - at.getTime()) / 3_600_000 : null;
-        return { latestIntervalAt: at ? at.toISOString() : null, telemetryFreshness: ageH == null ? 'unavailable' : ageH <= 2.25 ? 'live' : 'stale', latestGenerationKwh: l?.g == null ? null : num(l.g), latestProvenance: (l?.p as string | undefined) ?? null }; })(),
+        return { latestIntervalAt: at ? at.toISOString() : null, telemetryFreshness: ageH == null ? 'unavailable' : ageH <= 2.25 ? 'live' : 'stale', latestGenerationKwh: l?.g == null ? null : num(l.g), latestProvenance: (l?.p as string | undefined) ?? null,
+          dataByFile: l?.f === true }; })(),
       openAlarms: num(alarms.find((x) => x.energy_site_id === s.id)?.n),
       devices: devices.filter((d) => d.energy_site_id === s.id).map((d) => ({
         id: d.id as string, kind: d.kind as string, manufacturer: d.manufacturer as string, model: d.model as string, adapter: d.adapter as string,

@@ -18,9 +18,9 @@
 
 ## Operations (role/screen, `?role=&view=`)
 
-34 screens, each at 390 px and 1440 px: 
+35 screens, each at 390 px and 1440 px: 
 
-`operator/op-overview`, `operator/chargers`, `operator/sessions`, `operator/disputes`, `operator/support`, `operator/tariffs`, `operator/revenue`, `operator/reconciliation`, `operator/csms-review`, `fleet/fleet-overview`, `fleet/vehicles`, `fleet/readiness`, `fleet/schedule`, `fleet/fleet-access`, `fleet/depot`, `fleet/costs`, `orgrole/portfolio`, `orgrole/departments`, `orgrole/access`, `ministry/national`, `ministry/emissions`, `ministry/grid`, `host/host-site`, `admin/admin`, `admin/approvals`, `admin/incidents`, `admin/integrations`, `admin/subscriptions`, `admin/territories`, `admin/health`, `admin/audit`, `driver/driver`, `driver/notice`, `energy/energy`
+`operator/op-overview`, `operator/chargers`, `operator/sessions`, `operator/disputes`, `operator/support`, `operator/tariffs`, `operator/revenue`, `operator/reconciliation`, `operator/csms-review`, `fleet/fleet-overview`, `fleet/vehicles`, `fleet/readiness`, `fleet/schedule`, `fleet/fleet-access`, `fleet/depot`, `fleet/costs`, `orgrole/portfolio`, `orgrole/departments`, `orgrole/access`, `ministry/national`, `ministry/emissions`, `ministry/grid`, `host/host-site`, `admin/admin`, `admin/approvals`, `admin/incidents`, `admin/integrations`, `admin/subscriptions`, `admin/territories`, `admin/health`, `admin/privacy`, `admin/audit`, `driver/driver`, `driver/notice`, `energy/energy`
 
 ## Experience Centre (`/start.html`)
 

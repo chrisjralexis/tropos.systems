@@ -3,7 +3,7 @@ import { harness, U } from './helpers';
 import { PRIVACY_NOTICE_VERSION, retentionSweep } from '../src/modules/privacy';
 
 let h: Awaited<ReturnType<typeof harness>>;
-beforeAll(async () => { h = await harness(); });
+beforeAll(async () => { h = await harness({ PRIVACY_ERASURE: 'on' }); });
 afterAll(async () => { await h.close(); });
 
 describe('privacy preferences and notice', () => {
