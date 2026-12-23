@@ -1,6 +1,6 @@
 // Object storage for documents and images.
 //   local — files under OBJECT_STORAGE_DIR (demo/development; not for multi-instance staging)
-//   s3    — any S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2, MinIO) via SigV4.
+//   s3    — an S3-compatible bucket via SigV4. "Compatible" differs: `cli.mjs verify` checks what Tropos needs (docs/78 §1).
 //           Credentials come from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY in the host's secret
 //           store. The bucket must be PRIVATE: objects are only ever served through the API after
 //           an authorisation check (never via public URLs).
@@ -30,6 +30,18 @@ export interface ObjectStore {
   conditionalDelete: boolean;
   /** Deletes the object only if its current ETag equals `etag`; 'changed' leaves it in place. Throws when ambiguous. */
   deleteIfMatch(key: string, etag: string): Promise<ConditionalDeleteResult>;
+  /** C.10.8: what this provider really does, tried with one object of our own. Used by `cli.mjs verify` before anybody relies on it. */
+  examine?(key: string): Promise<StoreFindings>;
+}
+export interface StoreFindings {
+  /** The provider accepted the request for encryption at rest; null when Tropos was told not to ask. */
+  encryptionAccepted: boolean | null;
+  /** Without a signature the object cannot be read. */
+  privateRead: boolean;
+  /** Earlier versions are kept; null when our key may not ask (then a person looks). */
+  versioning: 'on' | 'off' | null;
+  /** A deletion that names another version is refused (412) and the object stays. */
+  conditionalDelete: boolean;
 }
 
 const SAFE_KEY = /^[a-z0-9][a-z0-9_/-]{2,200}$/;
@@ -98,28 +110,41 @@ async function identity(f: string, st: { mtime: Date; size: number }): Promise<O
   return { lastModified: st.mtime, etag: sha256(await readFile(f)), size: st.size };
 }
 
-export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S3_REGION'> & Partial<Pick<Config, 'S3_CONDITIONAL_DELETE'>>, env: NodeJS.ProcessEnv = process.env, f: typeof fetch = fetch): ObjectStore {
+export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S3_REGION'> & Partial<Pick<Config, 'S3_CONDITIONAL_DELETE' | 'S3_SERVER_SIDE_ENCRYPTION'>>, env: NodeJS.ProcessEnv = process.env, f: typeof fetch = fetch): ObjectStore {
   if (!cfg.S3_BUCKET) throw new Error('S3_BUCKET is required');
   if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY) throw new Error('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must be provided by the secret store');
   const region = cfg.S3_REGION ?? 'us-east-1';
   const endpoint = (cfg.S3_ENDPOINT ?? `https://s3.${region}.amazonaws.com`).replace(/\/$/, '');
   const aws = new AwsClient({ accessKeyId: env.AWS_ACCESS_KEY_ID, secretAccessKey: env.AWS_SECRET_ACCESS_KEY, region, service: 's3' });
   const url = (key: string) => { checkKey(key); return `${endpoint}/${cfg.S3_BUCKET}/${key}`; }; // path-style works across S3-compatible providers
+  const encryption: Record<string, string> = cfg.S3_SERVER_SIDE_ENCRYPTION === 'provider-default' ? {} : { 'x-amz-server-side-encryption': 'AES256' };
+  /** The provider's own error code (NotImplemented, AccessDenied, …). Nothing else of its answer: that can repeat the key id. */
+  const why = async (r: Response) => { const c = /<Code>([A-Za-z0-9]{1,60})<\/Code>/.exec(await r.text().catch(() => ''))?.[1]; return `${r.status}${c ? ` ${c}` : ''}`; };
   return {
     kind: 's3',
     async put(key, bytes, contentType) {
-      const r = await f((await aws.sign(url(key), { method: 'PUT', body: bytes, headers: { 'content-type': contentType, 'x-amz-server-side-encryption': 'AES256' } })) as Request);
-      if (!r.ok) throw new Error(`object store PUT failed (${r.status})`);
+      const r = await f((await aws.sign(url(key), { method: 'PUT', body: bytes, headers: { 'content-type': contentType, ...encryption } })) as Request);
+      if (!r.ok) throw new Error(`object store PUT failed (${await why(r)})`);
+    },
+    async examine(key) {
+      const send = async (u: string, init: RequestInit) => f((await aws.sign(u, init as Parameters<typeof aws.sign>[1])) as Request);
+      await this.put(key, new TextEncoder().encode('tropos storage check'), 'text/plain');
+      try {
+        const open = await f(new Request(url(key))), v = await send(`${endpoint}/${cfg.S3_BUCKET}?versioning`, { method: 'GET' });
+        const other = await send(url(key), { method: 'DELETE', headers: { 'if-match': '"00000000000000000000000000000000"' } }), stays = (await this.get(key)) != null;
+        return { encryptionAccepted: cfg.S3_SERVER_SIDE_ENCRYPTION === 'provider-default' ? null : true, privateRead: [401, 403].includes(open.status),
+          versioning: v.ok ? (/<Status>Enabled<\/Status>/.test(await v.text()) ? 'on' : 'off') : null, conditionalDelete: other.status === 412 && stays };
+      } finally { await this.delete(key).catch(() => {}); }
     },
     async get(key) {
       const r = await f((await aws.sign(url(key), { method: 'GET' })) as Request);
       if (r.status === 404) return null;
-      if (!r.ok) throw new Error(`object store GET failed (${r.status})`);
+      if (!r.ok) throw new Error(`object store GET failed (${await why(r)})`);
       return { bytes: new Uint8Array(await r.arrayBuffer()), contentType: r.headers.get('content-type') ?? 'application/octet-stream' };
     },
     async delete(key) {
       const r = await f((await aws.sign(url(key), { method: 'DELETE' })) as Request);
-      if (!r.ok && r.status !== 404) throw new Error(`object store DELETE failed (${r.status})`);
+      if (!r.ok && r.status !== 404) throw new Error(`object store DELETE failed (${await why(r)})`);
     },
     async list() {
       const out: ({ key: string } & ObjectIdentity)[] = [];
@@ -127,7 +152,7 @@ export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S
       for (let page = 0; page < 1000; page++) {
         const q = new URLSearchParams({ 'list-type': '2', 'max-keys': '1000', ...(token ? { 'continuation-token': token } : {}) });
         const r = await f((await aws.sign(`${endpoint}/${cfg.S3_BUCKET}?${q}`, { method: 'GET' })) as Request);
-        if (!r.ok) throw new Error(`object store LIST failed (${r.status})`);
+        if (!r.ok) throw new Error(`object store LIST failed (${await why(r)})`);
         const xml = await r.text();
         for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
           const key = /<Key>([^<]+)<\/Key>/.exec(m[1]!)?.[1]; const lm = /<LastModified>([^<]+)<\/LastModified>/.exec(m[1]!)?.[1];

@@ -1,0 +1,97 @@
+# C.10.8: stand-ins for what REAP will rent, so that the REAL staging files can be rehearsed with their real settings.
+# Used by scripts/staging-rehearsal.mjs on one machine only. Never deployed: everything here is disposable and synthetic.
+#
+#   compose.staging.yml + compose.dokploy.yml run UNCHANGED, without TROPOS_REHEARSAL: PostgreSQL over verified TLS, S3
+#   storage over TLS, an https identity provider, and Traefik with the routing labels, as Dokploy would run it.
+#   (compose.staging.local.yml, used by CI's smoke test, relaxes all of these.)
+#
+# Certificates come from a throwaway authority that the script makes for each run. A rehearsal therefore proves nothing about
+# REAP's real certificate, provider, network or identity provider (docs/107 §5).
+name: tropos-rehearsal-outside
+x-quiet: &quiet
+  restart: "no"
+  security_opt: ["no-new-privileges:true"]
+services:
+  postgres:                                 # stands in for managed PostgreSQL 16
+    <<: *quiet
+    image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}
+    environment: { POSTGRES_USER: provider_admin, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
+    # hostssl only: the stand-in refuses a connection without TLS, as a managed provider is asked to.
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/secrets/db.crt", "-c", "ssl_key_file=/run/secrets/db.key", "-c", "hba_file=/run/secrets/pg_hba.conf", "-c", "max_connections=60"]
+    secrets:
+      - { source: db_crt, target: db.crt }
+      - { source: db_key, target: db.key, uid: "70", gid: "70", mode: 0400 }
+      - { source: pg_hba, target: pg_hba.conf }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U provider_admin -d postgres"], interval: 2s, retries: 30 }
+    mem_limit: 1g
+    networks: { outside: { aliases: ["pg.rehearsal.example.invalid"] } }
+  storage:                                  # stands in for the private, versioned bucket (SeaweedFS, Apache-2.0)
+    # Chosen because it implements the header with which Tropos asks for encryption at rest. Not every S3 service does:
+    # Cloudflare R2 marks it as unsupported (S3_SERVER_SIDE_ENCRYPTION in deploy/staging.env.example).
+    <<: *quiet
+    image: ${S3_REHEARSAL_IMAGE:-chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168}
+    entrypoint: ["weed"]
+    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-volume.max=8", "-master.volumeSizeLimitMB=64", "-s3", "-s3.port=443", "-s3.cert.file=/run/secrets/s3.crt", "-s3.key.file=/run/secrets/s3.key", "-s3.config=/run/secrets/s3.json", "-s3.iam=false"]
+    environment: { WEED_S3_SSE_KEY: "${REHEARSAL_S3_ENCRYPTION_KEY:?}" }
+    secrets: [{ source: s3_crt, target: s3.crt }, { source: s3_key, target: s3.key }, { source: s3_json, target: s3.json }]
+    mem_limit: 768m
+    networks: { outside: { aliases: ["s3.rehearsal.example.invalid"] } }
+  identity:                                 # stands in for the identity provider: a mock that signs anybody in. TEST ONLY.
+    <<: *quiet
+    image: &node ${TROPOS_IMAGE:?}
+    command: ["node", "/rehearsal/mock-idp.mjs"]
+    environment: { PORT: "443", ISSUER: "https://idp.rehearsal.example.invalid", AUDIENCE: tropos-staging-api, CLIENT_ID: tropos-web, REDIRECT_URIS: "${REHEARSAL_REDIRECT_URIS:?}", TLS_CERT_FILE: /run/secrets/idp.crt, TLS_KEY_FILE: /run/secrets/idp.key }
+    volumes: ["../../scripts/mock-idp.mjs:/rehearsal/mock-idp.mjs:ro"]
+    secrets: [{ source: idp_crt, target: idp.crt }, { source: idp_key, target: idp.key }]
+    ports: ["127.0.0.1:${REHEARSAL_IDP_PORT:-8444}:443"]
+    mem_limit: 256m
+    networks: { outside: { aliases: ["idp.rehearsal.example.invalid"] } }
+  receiver:                                 # stands in for the place where alerts and error reports arrive
+    <<: *quiet
+    image: *node
+    command: ["node", "/rehearsal/receiver.mjs"]
+    environment: { PORT: "443", TLS_CERT_FILE: /run/secrets/alerts.crt, TLS_KEY_FILE: /run/secrets/alerts.key }
+    volumes: ["./receiver.mjs:/rehearsal/receiver.mjs:ro"]
+    secrets: [{ source: alerts_crt, target: alerts.crt }, { source: alerts_key, target: alerts.key }]
+    ports: ["127.0.0.1:${REHEARSAL_ALERTS_PORT:-8445}:443"]
+    mem_limit: 128m
+    networks: { outside: { aliases: ["alerts.rehearsal.example.invalid"] } }
+  traefik:                                  # stands in for the reverse proxy that Dokploy runs (its routing labels are the real ones)
+    <<: *quiet
+    image: ${TRAEFIK_REHEARSAL_IMAGE:-traefik:v3.8@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09}
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.constraints=Label(`com.docker.compose.project`,`${REHEARSAL_PROJECT:?}`)
+      - --providers.file.filename=/run/secrets/traefik.yml
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.websecure.address=:443
+      # The labels ask for this resolver. It gets an address that does not exist: no real certificate is ever requested, and the
+      # throwaway certificate below is served instead.
+      - --certificatesresolvers.letsencrypt.acme.caserver=https://acme.rehearsal.example.invalid/directory
+      - --certificatesresolvers.letsencrypt.acme.storage=/tmp/acme.json
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --log.level=WARN
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    secrets: [{ source: web_crt, target: web.crt }, { source: web_key, target: web.key }, { source: traefik_yml, target: traefik.yml }]
+    ports: ["127.0.0.1:${REHEARSAL_HTTPS_PORT:-8443}:443", "127.0.0.1:${REHEARSAL_HTTP_PORT:-8080}:80"]
+    mem_limit: 256m
+    networks: { proxy: { aliases: [operations.staging.example.invalid, energy.staging.example.invalid, transition.staging.example.invalid, field.staging.example.invalid, edge.staging.example.invalid, api.staging.example.invalid] } }
+networks:
+  outside: { name: tropos-rehearsal-outside }
+  proxy: { name: dokploy-network, external: true }
+secrets:
+  db_crt: { environment: REHEARSAL_DB_CRT }
+  db_key: { environment: REHEARSAL_DB_KEY }
+  pg_hba: { environment: REHEARSAL_PG_HBA }
+  s3_crt: { environment: REHEARSAL_S3_CRT }
+  s3_key: { environment: REHEARSAL_S3_KEY }
+  s3_json: { environment: REHEARSAL_S3_JSON }
+  idp_crt: { environment: REHEARSAL_IDP_CRT }
+  idp_key: { environment: REHEARSAL_IDP_KEY }
+  alerts_crt: { environment: REHEARSAL_ALERTS_CRT }
+  alerts_key: { environment: REHEARSAL_ALERTS_KEY }
+  web_crt: { environment: REHEARSAL_WEB_CRT }
+  web_key: { environment: REHEARSAL_WEB_KEY }
+  traefik_yml: { environment: REHEARSAL_TRAEFIK_YML }

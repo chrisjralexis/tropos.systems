@@ -4,9 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { checkCompose, checkEnv, parseEnv } from '../check-deploy.mjs';
+import { checkCompose, checkEnv, checkEnvReached, parseEnv } from '../check-deploy.mjs';
 
 const PEM = '-----BEGIN CERTIFICATE-----\\nMIIBplaceholder\\n-----END CERTIFICATE-----';
+/** The rest of a complete env file (C.10.8: an incomplete one is refused). Each secret is its own; a test looks for all of them in the messages. */
+const REST = { TROPOS_IMAGE: `ghcr.io/example/tropos@sha256:${'a'.repeat(64)}`, PAYMENT_WEBHOOK_SECRET: 'w'.repeat(40), OIDC_ISSUER: 'https://idp.example.invalid/', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos', OIDC_CLIENT_ID: 'tropos-web',
+  S3_ENDPOINT: 'https://objects.example.invalid', S3_BUCKET: 'staging', AWS_ACCESS_KEY_ID: 'k'.repeat(20), AWS_SECRET_ACCESS_KEY: 'z'.repeat(40), ALERT_WEBHOOK_URL: `https://alerts.example.invalid/${'h'.repeat(20)}`, HOST_OPERATIONS: 'operations.staging.example.invalid', HOST_ENERGY: 'energy.staging.example.invalid' };
 const base = () => parse(readFileSync('deploy/compose.staging.yml', 'utf8'), { merge: true });
 const routing = () => parse(readFileSync('deploy/compose.dokploy.yml', 'utf8'), { merge: true });
 
@@ -47,7 +50,7 @@ test('routing the API directly with two trusted hops fails (spoofable X-Forwarde
 test('managed database URL: administrator role, local host or no TLS fail; messages never include values', () => {
   const secret = 'q'.repeat(40);
   const ok = { DATABASE_URL: `postgres://tropos_runtime:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`,
-    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, OIDC_ISSUER: 'https://idp.example.invalid/', PG_CA_CERT: PEM };
+    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}o@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PG_CA_CERT: PEM, ...REST };
   assert.deepEqual(checkEnv(ok), []);
   const bad = checkEnv({ ...ok, DATABASE_URL: `postgres://postgres:${secret}@localhost:5432/tropos`, SESSION_SECRET: 'short', MAIL_PROVIDER: 'log', CROSS_PRODUCT_REPORTING: 'on', AI_PROVIDER: 'openai' });
   const p = bad.join('\n');
@@ -57,8 +60,8 @@ test('managed database URL: administrator role, local host or no TLS fail; messa
 
 test('C.9V VG-04: the API and the migrate job use different logins on the same database', () => {
   const secret = 'q'.repeat(40);
-  const url = (user, host = 'pg.provider.example.invalid', db = 'tropos', q = 'sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt') => `postgres://${user}:${secret}@${host}:5432/${db}?${q}`;
-  const base = { DATABASE_URL: url('tropos_runtime'), SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, OIDC_ISSUER: 'https://idp.example.invalid/', PG_CA_CERT: PEM };
+  const url = (user, host = 'pg.provider.example.invalid', db = 'tropos', q = 'sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt') => `postgres://${user}:${secret}${user}@${host}:5432/${db}?${q}`;
+  const base = { DATABASE_URL: url('tropos_runtime'), SESSION_SECRET: secret, PG_CA_CERT: PEM, ...REST };
   assert.match(checkEnv(base).join('\n'), /MIGRATION_DATABASE_URL: missing/);
   assert.match(checkEnv({ ...base, DATABASE_URL: url('tropos_owner'), MIGRATION_DATABASE_URL: url('tropos_owner') }).join('\n'), /same login as MIGRATION_DATABASE_URL/);
   assert.match(checkEnv({ ...base, MIGRATION_DATABASE_URL: url('tropos_owner', 'other.example.invalid') }).join('\n'), /same host and database/);
@@ -169,7 +172,7 @@ test('resolved (C.9.1): database TLS must be verify-full; require, verify-ca and
 test('env file (C.9.1): a mutable image tag and unsafe overrides are refused; values never printed', () => {
   const secret = 'q'.repeat(40);
   const ok = { DATABASE_URL: `postgres://tropos_runtime:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`,
-    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PAYMENT_WEBHOOK_SECRET: secret, PG_CA_CERT: PEM };
+    MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}o@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: secret, PG_CA_CERT: PEM, ...REST };
   assert.deepEqual(checkEnv({ ...ok, TROPOS_IMAGE: IMG }), []);
   const p = checkEnv({ ...ok, TROPOS_IMAGE: 'ghcr.io/example/tropos:v1.0.0-rc.1', UPLOAD_SCANNER: 'none', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report',
     DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?sslmode=require` }).join('\n');
@@ -242,4 +245,34 @@ test('base: Field Mobile and the gateway ingress are opt-in', () => {
   assert.deepEqual(b.services['edge-ingress'].profiles, ['edge']);
   delete b.services['edge-ingress'].profiles;
   assert.match(checkCompose(b).join('\n'), /edge-ingress must be opt-in/);
+});
+
+// C.10.8: incomplete and contradictory settings, each accepted before.
+const complete = () => ({ DATABASE_URL: `postgres://tropos_runtime:${'r'.repeat(30)}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`,
+  MIGRATION_DATABASE_URL: `postgres://tropos_owner:${'o'.repeat(30)}@pg.provider.example.invalid:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`, SESSION_SECRET: 's'.repeat(40), PG_CA_CERT: PEM, ...REST });
+test('env file (C.10.8): every setting staging needs is asked for by name, and an untouched template passes for nothing', () => {
+  assert.deepEqual(checkEnv(complete()), []);
+  for (const k of Object.keys(REST).filter((k) => k !== 'PAYMENT_WEBHOOK_SECRET')) { const e = complete(); delete e[k]; assert.deepEqual(checkEnv(e), [`${k}: missing`], k); }
+  const text = readFileSync('deploy/staging.env.example', 'utf8'), names = [...text.matchAll(/^([A-Z0-9_]+)=.*(<[^\n]*>|REPLACE_WITH)/gm)].map((m) => m[1]), p = checkEnv(parseEnv(text)).join('\n');
+  assert.ok(names.length > 20); for (const k of names) assert.match(p, new RegExp(`^${k}: `, 'm'));
+  for (const k of [...Object.keys(REST), 'HOST_TRANSITION']) assert.ok(new RegExp(`^${k}=`, 'm').test(text), `${k} is missing in deploy/staging.env.example`);
+});
+test('env file (C.10.8): contradictions are refused, and no value is printed', () => {
+  const bad = (patch) => checkEnv({ ...complete(), ...patch }), one = (patch, re) => { const p = bad(patch); assert.equal(p.length, 1, p.join(' | ')); assert.match(p[0], re); };
+  one({ WEB_URL_ENERGY: 'https://energy.example.invalid' }, /^WEB_URL_ENERGY: .*HOST_ENERGY/); one({ HOST_FIELD: 'energy.staging.example.invalid' }, /^HOST_FIELD: the same host as HOST_ENERGY/);
+  one({ HOST_ENERGY: 'https://energy.staging.example.invalid' }, /^HOST_ENERGY: must be a host name only/); one({ PAYMENT_WEBHOOK_SECRET: 's'.repeat(40) }, /each needs its own/);
+  one({ S3_ENDPOINT: 'http://objects.example.invalid' }, /^S3_ENDPOINT: must be https/); one({ ALERT_WEBHOOK_URL: 'http://alerts.example.invalid/x' }, /^ALERT_WEBHOOK_URL: must be https/);
+  one({ CAP_TRANSITION_MRV: 'live' }, /^HOST_TRANSITION: missing/); one({ S3_SERVER_SIDE_ENCRYPTION: 'none' }, /^S3_SERVER_SIDE_ENCRYPTION/); one({ OIDC_CLIENT_SECRET: '<secret, only if confidential>' }, /^OIDC_CLIENT_SECRET: still a placeholder/);
+  one({ MIGRATION_DATABASE_URL: complete().MIGRATION_DATABASE_URL.replace('o'.repeat(30), 'r'.repeat(30)) }, /two logins with one password/);
+  assert.equal(bad({ MAIL_PROVIDER: 'smtp' }).length, 4); assert.deepEqual(bad({ MAIL_FROM: 'Tropos Systems <no-reply@mail.example.invalid>', WEB_URL_ENERGY: 'https://energy.staging.example.invalid/' }), []);
+  const all = bad({ WEB_URL_ENERGY: 'https://x.example.invalid', PAYMENT_WEBHOOK_SECRET: 's'.repeat(40), S3_ENDPOINT: 'http://user:pass@objects.example.invalid', ALERT_WEBHOOK_URL: `http://a.example.invalid/${'h'.repeat(20)}` }).join('\n');
+  for (const v of ['s'.repeat(40), 'user:pass', 'h'.repeat(20), 'r'.repeat(30)]) assert.ok(!all.includes(v));
+});
+test('env file and resolved configuration (C.10.8): a variable left in the shell cannot replace the reviewed one unnoticed', () => {
+  const env = { ...complete(), PG_CA_CERT: PEM }, cfg = resolved(), set = (o) => Object.assign(cfg.services.api.environment, o);
+  for (const [n, s] of Object.entries(cfg.services)) if (['api', 'worker', 'migrate'].includes(n)) { s.image = env.TROPOS_IMAGE; Object.assign(s.environment, { AWS_ACCESS_KEY_ID: env.AWS_ACCESS_KEY_ID, DATABASE_URL: n === 'migrate' ? env.MIGRATION_DATABASE_URL : env.DATABASE_URL }); } else if (n === 'operations') s.image = env.TROPOS_IMAGE;
+  assert.deepEqual(checkEnvReached(env, cfg), []);
+  set({ AWS_ACCESS_KEY_ID: 'left-over-of-another-project' }); cfg.services.worker.image = 'ghcr.io/example/tropos@sha256:' + 'b'.repeat(64); cfg.services.migrate.environment.DATABASE_URL = 'postgres://somewhere-else';
+  const p = checkEnvReached(env, cfg); assert.deepEqual(p.map((x) => x.split(':')[0]), ['AWS_ACCESS_KEY_ID', 'MIGRATION_DATABASE_URL', 'TROPOS_IMAGE']);
+  assert.ok(!/left-over|somewhere-else|bbbb/.test(p.join())); assert.match(p[0], /in the shell wins over the file/);
 });

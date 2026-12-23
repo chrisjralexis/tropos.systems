@@ -67,6 +67,10 @@ const Env = z.object({
   // C.9.6.1 (C961-05): set to if-match only after verifying the provider refuses a DELETE whose If-Match ETag does not
   // match (HTTP 412). Until then, destructive orphan reconciliation is refused on S3.
   S3_CONDITIONAL_DELETE: z.enum(['unverified', 'if-match']).default('unverified'),
+  /** C.10.8: how files are encrypted at rest. AES256 asks for it with every file, and a provider that does not know the request
+   *  refuses the file (Cloudflare R2). provider-default does not ask: only for a provider whose documentation says that it encrypts
+   *  everything without being asked, checked by a person (docs/78 §1). */
+  S3_SERVER_SIDE_ENCRYPTION: z.enum(['AES256', 'provider-default']).default('AES256'),
   // C.9R RC-08: destructive orphan reconciliation (deleting objects) is a separate, explicit operator decision. A store
   // request already sent cannot be recalled, so a frozen executor could still delete late; outside development and
   // test it is therefore OFF unless set to enabled. Dry runs, reviews and inspection-only recovery stay available.

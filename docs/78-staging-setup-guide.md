@@ -23,17 +23,26 @@ This guide takes REAP from no infrastructure to a running, owner-controlled **st
 
 | Item | Minimum for staging | Notes |
 |---|---|---|
-| Container host | 1 VM, 4 vCPU, 8 GB RAM, 80 GB SSD (Ubuntu 24.04 LTS), or a managed container platform | ClamAV needs about 1.5 GB RAM; without it, set `UPLOAD_SCANNER=none` in staging only (production refuses it) |
+| Container host | 1 VM, 4 vCPU, 8 GB RAM, 80 GB SSD (Ubuntu 24.04 LTS), or a managed container platform | ClamAV needs about 1.5 GB RAM, and staging refuses to run without it |
 | PostgreSQL 16 | Managed, with point-in-time recovery and TLS; 1 vCPU, 2 GB | A **non-superuser** owner role so row-level security applies (`deploy/db-init.sh`) |
-| Object storage | S3-compatible private bucket, encryption at rest, versioning | For uploaded documents and reports |
+| Object storage | S3-compatible private bucket, encryption at rest, versioning | For uploaded documents and reports. Tropos asks for encryption with every file, and **not every provider accepts that request**: Cloudflare R2 marks the header as [unsupported](https://developers.cloudflare.com/r2/api/s3/api/). See below |
 | Identity provider | OIDC with MFA, authorization code + PKCE | See §5 |
 | DNS | A domain REAP controls | See §7 |
 | Backups | A **second** location (another provider or account) for logical copies | See §13 |
 
+**Choosing the object storage.** Four things, all looked at by `cli.mjs verify` with a file it writes and removes:
+
+| | Needed for staging | If the provider cannot |
+|---|---|---|
+| Accepts `x-amz-server-side-encryption: AES256` | Yes | Only when its documentation says that it always encrypts: `S3_SERVER_SIDE_ENCRYPTION=provider-default`. A person confirms that; the program cannot see it |
+| Refuses to read without a signature | Yes | Do not use it |
+| Keeps earlier versions of a file | Yes | Do not use it: a deletion or an overwrite could not be taken back |
+| Honours a deletion that is bound to a version (HTTP 412) | No | `S3_CONDITIONAL_DELETE=unverified` stays; the clean-up of files without a record only reports (OA-C961-02) |
+
 **With Dokploy** (self-hosted PaaS on the VM):
 1. Install it on the VM (`curl -sSL https://dokploy.com/install.sh | sh`, as its documentation says; review the script first).
 2. Create a project named `tropos-staging` with a **Docker Compose** application.
-3. Point it at this repository's `deploy/compose.staging.yml`, or at a copy that pulls the CI image `TROPOS_IMAGE=<registry>/tropos:<git-sha>`.
+3. Point it at this repository's `deploy/compose.staging.yml`, with `TROPOS_IMAGE=<registry>/tropos@sha256:<digest>` of the published image.
 4. Dokploy's Traefik terminates TLS: add a domain per web service in its UI. Otherwise use `deploy/Caddyfile.example`.
 5. Do **not** use Dokploy's bundled database for anything but a throwaway rehearsal. Use managed PostgreSQL with PITR.
 
@@ -44,7 +53,8 @@ Start from `deploy/staging.env.example`; every variable is described there and i
 | Group | Variables |
 |---|---|
 | Profile | `TROPOS_ENV=staging`, `DEPLOYMENT_PROFILE=beta_staging`, `AUTO_SEED=off`, `REPORTS_INCLUDE_SYNTHETIC=off` |
-| Database | `DATABASE_URL` (`?sslmode=require`) |
+| Database | `DATABASE_URL` and `MIGRATION_DATABASE_URL` (`?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt`), `PG_CA_CERT` |
+| Image and host names | `TROPOS_IMAGE` (by digest), `HOST_OPERATIONS`, `HOST_ENERGY`, and `HOST_TRANSITION`, `HOST_FIELD`, `HOST_EDGE` when chosen |
 | Identity | `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_JWKS_URL`, `OIDC_AUDIENCE`, `OIDC_CLIENT_ID`; `OIDC_CLIENT_SECRET` on the **web servers only**, if the client is confidential; `OIDC_EMAIL_VERIFIED` (keep `required` unless REAP approves otherwise) |
 | Sessions | `SESSION_SECRET`, `SESSION_SECRET_PREVIOUS` (rotation) |
 | Network | `TRUSTED_PROXY_HOPS` (proxy + web server = 2), `CORS_ORIGINS` (only if the Driver web build calls the API cross-origin), `HSTS=on` on web servers |

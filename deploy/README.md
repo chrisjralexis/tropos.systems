@@ -12,7 +12,10 @@ REAP's approval (see the [owner action register](../docs/qa/owner-action-registe
 | `compose.dokploy.yml` | Dokploy/Traefik routing for the web hosts only ([docs/80](../docs/80-dokploy-staging-package.md)). |
 | `compose.staging.local.yml` | Local rehearsal and CI smoke only: PostgreSQL stand-in and loopback ports. |
 | `managed-db-setup.sql` | Database, owner login (migrations only) and runtime login (owns nothing) on managed PostgreSQL. |
+| `rehearsal/` | Stand-ins for the database, storage, identity provider, alert receiver and Traefik, used only by `../scripts/staging-rehearsal.mjs`. Never deployed. |
 | `../scripts/check-deploy.mjs` | Offline validator for the topology and an operator env file. |
+| `../scripts/staging-rehearsal.mjs` | The staging files with their real settings on one machine ([docs/80 §10](../docs/80-dokploy-staging-package.md#10-staging-acceptance-tests)). |
+| `../scripts/staging-acceptance.mjs` | Acceptance tests S1 to S19 with evidence, for the hosted system and for the rehearsal. |
 
 The API refuses unsafe settings at start-up:
 

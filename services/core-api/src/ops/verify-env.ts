@@ -1,10 +1,10 @@
 // Deployment verification (Phase 6 WS2): proves that a real environment on REAP's accounts is wired correctly,
 // without changing business data. Run inside the deployed image with the environment's own settings:
-//   node services/core-api/dist/cli.mjs verify [--url https://api.example] [--send-test-alert]
+//   node services/core-api/dist/cli.mjs verify [--url https://<a web host>] [--send-test-alert]
 // What it touches:
 //  • database: read-only queries (role, TLS, RLS, migrations);
 //  • identity provider: GET discovery document and JWKS;
-//  • object storage: writes, reads back and deletes ONE probe object under probe/ (no customer data);
+//  • object storage: writes, reads back and deletes probe objects of its own under probe/ (no customer data);
 //  • ClamAV: scans the standard EICAR test string (harmless by design) and a clean buffer;
 //  • alerts: sends one test alert only with --send-test-alert;
 //  • public URL: GET /healthz and /readyz, TLS certificate expiry, HSTS header.
@@ -98,6 +98,15 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
     await d.objects.delete(key);
     const gone = (await d.objects.get(key)) == null;
     add('storage', 'write, read back, delete', back && Buffer.from(back.bytes).equals(Buffer.from(bytes)) && gone ? 'pass' : 'fail', `${d.objects.kind} store: one probe object (${key})${gone ? '' : ' was NOT deleted'}`);
+    // C.10.8: "S3-compatible" says little. What Tropos relies on is tried before anybody relies on it.
+    if (d.objects.examine) {
+      const s = await d.objects.examine(`probe/verify-${randomUUID().slice(0, 8)}`);
+      add('storage', 'encryption at rest', s.encryptionAccepted === null ? 'warn' : 'pass', s.encryptionAccepted === null ? 'not asked for (S3_SERVER_SIDE_ENCRYPTION=provider-default): confirm in the provider\'s documentation that everything is encrypted without being asked' : 'the provider accepts the request for AES256 with each file');
+      add('storage', 'private bucket', s.privateRead ? 'pass' : 'fail', s.privateRead ? 'without a signature a file cannot be read' : 'a file can be read WITHOUT a signature: make the bucket private before anything is stored in it');
+      add('storage', 'earlier versions are kept', s.versioning === 'on' ? 'pass' : s.versioning === 'off' && strict ? 'fail' : 'warn', s.versioning === 'on' ? 'versioning is on' : s.versioning === 'off' ? 'versioning is OFF: an overwritten or deleted file cannot be brought back' : 'our key may not ask: look in the provider\'s console');
+      const set = d.cfg.S3_CONDITIONAL_DELETE === 'if-match';
+      add('storage', 'deletion bound to a version', s.conditionalDelete ? 'pass' : set ? 'fail' : 'warn', s.conditionalDelete ? `a deletion that names another version is refused${set ? '' : ' (S3_CONDITIONAL_DELETE=if-match may be set, OA-C961-02)'}` : 'the provider deletes whatever version is there: S3_CONDITIONAL_DELETE has to stay unverified');
+    }
   } catch (e) { add('storage', 'write, read back, delete', 'fail', (e as Error).message); }
 
   // ── upload scanning ──
@@ -112,18 +121,25 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
   // ── error reporting and alerts ──
   add('monitoring', 'error reporting', d.cfg.ERROR_REPORT_URL ? 'pass' : strict ? 'fail' : 'skip', d.cfg.ERROR_REPORT_URL ? 'ERROR_REPORT_URL configured' : 'ERROR_REPORT_URL not set: errors are only logged');
   add('monitoring', 'alerts', d.cfg.ALERT_WEBHOOK_URL ? 'pass' : strict ? 'fail' : 'skip', d.cfg.ALERT_WEBHOOK_URL ? 'ALERT_WEBHOOK_URL configured' : 'ALERT_WEBHOOK_URL not set: alerts are only logged');
-  if (o.sendTestAlert && d.alerts) { d.alerts.alert('deployment.verify', `Tropos deployment verification test alert (${d.cfg.TROPOS_ENV}, ${now.toISOString()})`); add('monitoring', 'test alert sent', 'pass', 'confirm it arrived in the alert channel'); }
+  if (o.sendTestAlert && d.alerts) {
+    d.alerts.alert('deployment.verify', `Tropos deployment verification test alert (${d.cfg.TROPOS_ENV}, ${now.toISOString()})`);
+    const lost = (await d.alerts.settled?.()) ?? []; // until C.10.8 the program ended before the message had left
+    if (d.cfg.ALERT_WEBHOOK_URL) add('monitoring', 'test alert', lost.length ? 'fail' : 'pass', lost.length ? `not accepted by the destination (${lost[0]!.reason})` : 'accepted by the destination: confirm that a person saw it');
+  }
 
   // ── public endpoint ──
-  if (!o.url) add('endpoint', 'public URL', strict ? 'warn' : 'skip', 'pass --url https://<api host> to check health, readiness, TLS and HSTS');
+  if (!o.url) add('endpoint', 'public URL', strict ? 'warn' : 'skip', 'pass --url https://<a web host, e.g. Operations> to check health, readiness through it, TLS and HSTS');
   else {
     try {
       const u = new URL(o.url);
       if (u.protocol !== 'https:') add('endpoint', 'HTTPS', strict ? 'fail' : 'warn', `${u.origin} is not HTTPS`);
       const hz = await f(new URL('/healthz', u).toString());
       add('endpoint', '/healthz', hz.ok ? 'pass' : 'fail', `HTTP ${hz.status}`);
-      const rz = await f(new URL('/readyz', u).toString());
-      add('endpoint', '/readyz', rz.ok ? 'pass' : 'fail', `HTTP ${rz.status}`);
+      // C.10.8: the API has no public address, so the URL is a web host. That answers /readyz with its own page and 200,
+      // which says nothing about the API: only the API's own answer counts, and it comes through /api.
+      const answer = async (path: string) => { const r = await f(new URL(path, u).toString()); return { code: r.status, state: await r.json().then((j) => (j as { status?: string } | null)?.status, () => undefined) }; };
+      let path = '/api/readyz', rz = await answer(path); if (rz.state === undefined) { const direct = await answer('/readyz'); if (direct.state !== undefined) { path = '/readyz'; rz = direct; } }
+      add('endpoint', 'readiness of the API', rz.code === 200 && rz.state === 'ready' ? 'pass' : 'fail', `${path}: HTTP ${rz.code}, ${rz.state ?? 'not an answer of the API'}`);
       if (u.protocol === 'https:') {
         add('endpoint', 'HSTS', hz.headers.get('strict-transport-security') ? 'pass' : 'warn', hz.headers.get('strict-transport-security') ?? 'no Strict-Transport-Security header (set it at the load balancer)');
         const exp = await (d.certExpiry ?? certExpiry)(u.hostname, Number(u.port || 443));
