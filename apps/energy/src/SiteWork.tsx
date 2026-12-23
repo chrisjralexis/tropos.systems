@@ -5,7 +5,9 @@ import { Badge, Button, Card, Field, Input, Select, TextArea, type Tone } from '
 
 const small = { margin: '3px 0 0', font: '400 12px/1.5 var(--tp-font-sans)', color: 'var(--tp-color-text-muted)', overflowWrap: 'anywhere' } as const;
 const list = { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 0 } as const;
-const item = { display: 'flex', gap: '6px 12px', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid var(--tp-color-line)' } as const;
+const item = { display: 'flex', gap: '6px 12px', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 0' } as const;
+/** A line between two rows, and none under the heading. */
+const row = (i: number) => (i ? { ...item, borderTop: '1px solid var(--tp-color-line)' } : { ...item, paddingTop: 0 });
 const wide = { flex: '1 1 260px', minWidth: 0 } as const;
 const actions = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } as const;
 
@@ -16,8 +18,8 @@ export function SiteAlarms({ rows, more }: { rows: AlarmRow[]; more: string | nu
   return (
     <div className="tp-root"><Card title="Alarms">
       {!rows.length ? <p style={{ margin: 0 }}>No alarms have been recorded.</p> : (
-        <ul style={list}>{rows.map((a) => (
-          <li key={a.id} style={item}>
+        <ul style={list}>{rows.map((a, i) => (
+          <li key={a.id} style={row(i)}>
             <div style={wide}>
               <Badge tone={a.open ? SEVERITY[a.severity] ?? 'warn' : 'neutral'}>{a.severity}</Badge> <span>{a.message}</span>
               <p style={small}>{a.meta}{a.open && a.acknowledged ? ` · seen ${a.acknowledged}` : ''}{a.job ? ` · job: ${a.job.title}` : ''}</p>
@@ -45,10 +47,10 @@ export function SiteJobs({ rows, more, forms: f }: { rows: JobRow[]; more: strin
   return (
     <div className="tp-root"><Card title="Work orders">
       {!rows.length ? <p style={{ margin: 0 }}>None.</p> : (
-        <ul style={list}>{rows.map((w) => (
-          <li key={w.id} style={item}>
+        <ul style={list}>{rows.map((w, i) => (
+          <li key={w.id} style={row(i)}>
             <div style={wide}>
-              <span style={{ fontWeight: 500 }}>{w.title}</span>
+              <Badge tone={STATE[w.state] ?? 'neutral'}>{w.state.replace('_', ' ')}</Badge> <span style={{ fontWeight: 500 }}>{w.title}</span>
               <p style={small}>{w.meta}</p>
               {w.findings ? <p style={{ ...small, padding: '8px 10px', background: 'var(--tp-color-card-muted)', borderRadius: 8 }}>Findings: {w.findings}</p> : null}
               {w.ack ? <p style={small}>{w.ack}</p> : null}
@@ -58,7 +60,6 @@ export function SiteJobs({ rows, more, forms: f }: { rows: JobRow[]; more: strin
                 {w.planHref ? <a className="tp-link" href={w.planHref} aria-label={`Plan a visit for ${w.title}`}>Plan a visit</a> : null}
               </div> : null}
             </div>
-            <Badge tone={STATE[w.state] ?? 'neutral'}>{w.state.replace('_', ' ')}</Badge>
           </li>))}</ul>)}
       {more ? <p style={{ ...small, marginTop: 12 }}>{more}</p> : null}
       {f.form === 'findings' ? (
