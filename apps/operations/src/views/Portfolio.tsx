@@ -1,89 +1,49 @@
-// View: Portfolio
-// Ported from the original Tropos design prototype (design/claude-design-2026-11-30/Tropos Operations.dc.html)
-// with tools/dc-to-react, then maintained by hand. Visual structure and inline styles are
-// deliberately kept 1:1 with the design; see docs/13-operations-parity.md.
-/* eslint-disable */
-import { Fragment } from 'react';
+// View: Portfolio — the sites of one organisation (C.10.6, B33: rebuilt on Design System 2.0, as OpOverview and FleetOverview).
+//
+// In order: the sites that need a person, the state of all sites, this month, then every site. The table starts with the sites in
+// trouble and can be sorted by any column. Before, the sites stood in the order Core sent them, and a site whose
+// chargers had been silent for days, or were only planned, was "ONLINE".
+import { Badge, Card, DataTable, type Tone } from '@tropos/ui-web';
 import type { V } from '../types';
-import { Kpis } from './Kpis';
+import { SITE_STATES, portfolioAlerts, type PortfolioRow } from '../model/portfolio';
+import { Attention } from './Attention';
+import { Kpis, type Kpi } from './Kpis';
+
+const TONE: Record<string, Tone> = { ONLINE: 'ok', DEGRADED: 'warn', OFFLINE: 'danger', FAULTED: 'danger', 'NO CURRENT DATA': 'warn', PLANNED: 'neutral', 'NO CHARGERS': 'neutral' };
+const BOARD: Record<string, { tone: string; note: string }> = {
+  OFFLINE: { tone: 'danger', note: 'no charger can be used' }, FAULTED: { tone: 'danger', note: 'a charger is faulted' }, DEGRADED: { tone: 'warn', note: 'part of the chargers can be used' },
+  'NO CURRENT DATA': { tone: 'neutral', note: 'nothing heard recently' }, ONLINE: { tone: 'ok', note: 'every charger in order' }, PLANNED: { tone: 'neutral', note: 'not in service yet' }, 'NO CHARGERS': { tone: 'neutral', note: 'nothing registered' } };
+const ORDER = ['OFFLINE', 'FAULTED', ...SITE_STATES.slice(1)] as string[];
+const words = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+/** The prototype gives texts ("6 210 kWh"); live rows bring their numbers. */
+const figure = (text: string, value?: number | null) => (value !== undefined ? value : /^\d/.test(text) ? parseFloat(text.replace(/[\s,]/g, '')) : null);
 
 export function Portfolio({ v }: { v: V }) {
+  const rows = (v.portfolio ?? []) as PortfolioRow[];
+  const states = ORDER.filter((s) => s === 'ONLINE' || rows.some((r) => r.status === s));
   return (
-    <>
-      <Kpis items={v.portKpis} label="Portfolio" />
-      <div style={{ "marginTop": "20px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
-        <div style={{ "display": "flex", "alignItems": "center", "gap": "10px", "padding": "14px 16px", "borderBottom": "1px solid #EFEDE8", "flexWrap": "wrap" }}>
-          <div style={{ "font": "600 15px Archivo,sans-serif" }}>
-            Sites by parish
-          </div>
-          <div style={{ "marginLeft": "auto", "font": "500 11px 'JetBrains Mono',monospace", "color": "#5F6270" }}>
-            {v.portCount ?? ""}
-          </div>
-        </div>
-        <div className="ops-scroll" tabIndex={0} role="region" aria-label="Table (scrolls sideways)" style={{ "overflowX": "auto" }}>
-          <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "880px" }}>
-            <thead>
-              <tr>
-                <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  SITE
-                </th>
-                <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  PARISH
-                </th>
-                <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  {v.isPrototype ? 'DEPARTMENT' : 'ACCESS'}
-                </th>
-                <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  CHARGERS
-                </th>
-                <th style={{ "textAlign": "left", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  STATUS
-                </th>
-                <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  ENERGY MTD
-                </th>
-                <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  UTILISATION MTD
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(v.portfolio ?? []).map((p: any, p$i: number) => (
-                <Fragment key={p$i}>
-                  <tr>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "font": "600 13.5px Archivo,sans-serif", "whiteSpace": "nowrap" }}>
-                      {p.site}
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "font": "400 13px Archivo,sans-serif", "color": "#54576A", "whiteSpace": "nowrap" }}>
-                      {p.parish}
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "font": "400 13px Archivo,sans-serif", "color": "#54576A", "whiteSpace": "nowrap" }}>
-                      {p.dept}
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "textAlign": "right", "font": "500 12.5px 'JetBrains Mono',monospace" }}>
-                      {p.chargers}
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "whiteSpace": "nowrap" }}>
-                      <span style={{ "display": "inline-flex", "alignItems": "center", "gap": "6px", "padding": "4px 9px", "borderRadius": "7px", "background": `${p.stBg}` }}>
-                        <span style={{ "width": "7px", "height": "7px", "borderRadius": "4px", "background": `${p.stDot}` }}></span>
-                        <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "color": `${p.stFg}` }}>
-                          {p.status}
-                        </span>
-                      </span>
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "textAlign": "right", "font": "500 12.5px 'JetBrains Mono',monospace", "whiteSpace": "nowrap" }}>
-                      {p.energy}
-                    </td>
-                    <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "textAlign": "right", "font": "500 12.5px 'JetBrains Mono',monospace", "color": `${p.upColor}`, "whiteSpace": "nowrap" }}>
-                      {p.uptime}
-                    </td>
-                  </tr>
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </>
+    <div className="tp-root tp-stack">
+      <Attention v={v} items={portfolioAlerts(rows)} empty="Every charger in service has reported recently, and none is faulted or offline." />
+      <Card title="Sites" subtitle={v.portCount ?? undefined}>
+        <ul className="ops-board" aria-label="Sites by state">
+          {states.map((s) => { const count = rows.filter((r) => r.status === s).length; return (
+            <li key={s} className={`ops-board__item ops-board__item--${count ? BOARD[s]!.tone : 'none'}`}>
+              <span className="ops-board__label">{s}</span><span className="ops-board__count">{count}</span><span className="ops-board__note">{BOARD[s]!.note}</span>
+            </li>); })}
+        </ul>
+      </Card>
+      <Kpis items={(v.portKpis ?? []) as Kpi[]} label="Portfolio" />
+      <Card title="Every site" subtitle="Energy and use are of this month, from completed and priced sessions.">
+        <DataTable caption="Sites of this organisation" rows={rows} rowKey={(r) => r.id ?? r.site} pageSize={20} initialSort={{ id: 'status', dir: 'asc' }}
+          empty="No site belongs to this organisation yet."
+          columns={[
+            { id: 'site', header: 'Site', sort: (r) => r.site, cell: (r) => <><strong>{r.site}</strong><br /><span className="ops-sub">{r.parish} · {r.dept}</span></> },
+            { id: 'status', header: 'State', sort: (r) => ORDER.indexOf(r.status), cell: (r) => <><Badge tone={TONE[r.status] ?? 'neutral'} dot>{words(r.status)}</Badge>{r.why ? <><br /><span className="ops-sub">{r.why}</span></> : null}</> },
+            { id: 'chargers', header: 'Chargers', numeric: true, sort: (r) => Number(r.chargers), cell: (r) => r.chargers },
+            { id: 'energy', header: 'Energy', numeric: true, sort: (r) => figure(r.energy, r.energyKwh), cell: (r) => r.energy },
+            { id: 'use', header: v.isPrototype ? 'Uptime' : 'Utilisation', numeric: true, sort: (r) => figure(r.uptime, r.utilisation), cell: (r) => r.uptime },
+          ]} />
+      </Card>
+    </div>
   );
 }

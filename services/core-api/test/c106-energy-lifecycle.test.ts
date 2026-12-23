@@ -89,7 +89,7 @@ describe('B25: closing a facility', () => {
   it('names what is still open and closes nothing that people are working on', async () => {
     const open = (await life()).openWork.map((o: any) => o.key);
     expect(open).toContain('work_orders');
-    const r = await ask(U.energyMgr); expect(r.status).toBe(409); expect(r.json.error.message).toMatch(/^finish this first: \d+ work orders/);
+    const r = await ask(U.energyMgr); expect(r.status).toBe(409); expect(r.json.error.message).toMatch(/^finish this first: work orders that are not done or cancelled \(\d+\)/);
     await sys(`UPDATE work_orders SET state='cancelled' WHERE energy_site_id=$1 AND state NOT IN ('done','cancelled')`, [SITE]);
     const plan = (await post(U.energyMgr, '/v1/maintenance/plans', { energySiteId: SITE, kind: 'preventive', title: 'SYNTHETIC yearly check', everyDays: 365, firstDueOn: '2026-11-22' })).json.id;
     const r2 = await ask(U.energyMgr); expect(r2.status).toBe(409); expect(r2.json.error.message).toContain('maintenance plans');

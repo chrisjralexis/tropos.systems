@@ -5,8 +5,10 @@
 /* eslint-disable */
 import { Fragment } from 'react';
 import type { V } from '../types';
+import { AuditLog } from './AuditLog';
 
 export function Audit({ v }: { v: V }) {
+  if (!v.isPrototype) return v.console ? <AuditLog client={v.console.client} tenants={v.console.tenants} policy={v.auditPolicy ?? ''} onShown={v.console.auditShown} /> : null;
   return (
     <>
       <div style={{ "display": "flex", "flexWrap": "wrap", "gap": "7px" }}>

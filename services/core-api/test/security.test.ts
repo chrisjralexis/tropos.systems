@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness, U } from './helpers';
+import { describedAnswers } from './openapi';
 import { loadConfig } from '../src/config';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -48,6 +49,28 @@ describe('multi-tenant isolation (API layer)', () => {
     await h.req('POST', '/v1/chargers/chg_reap_grand_anse/commands', { as: U.operator, body: { command: 'soft_reset', idempotencyKey: 'audit-0001' } });
     const g = await h.req('GET', '/v1/audit-events', { as: U.greenOp });
     expect(g.json.data.every((e: any) => e.tenant_id === 'ten_green')).toBe(true);
+  });
+  // C.10.6: Operations filtered the newest 200 entries in the browser; "Money" looked empty while there were entries.
+  it('audit log: filter and pages are made over all entries, without overlap or gap, and never show another organisation', async () => {
+    const add = (tenant: string, n: number, category: string, at: string) => h.deps.db.sys((q) => q.query(`INSERT INTO audit_events (tenant_id, action, category, correlation_id, occurred_at)
+      SELECT $1, 'synthetic.' || g, $3, 'c106', $4 FROM generate_series(1, $2::int) g`, [tenant, n, category, at]));
+    await add('ten_reap', 3, 'money', '2020-01-01T00:00:00Z'); await add('ten_reap', 250, 'config', '2020-01-02T00:00:00Z'); await add('ten_green', 5, 'money', '2020-01-01T00:00:00Z'); // the same moment for many
+    const seen = describedAnswers(h, '/v1/audit-events'), page = (as: string, q: string) => h.req('GET', `/v1/audit-events?${q}`, { as });
+    const newest = (await page(U.operator, '')).json;
+    expect(newest.data.length).toBe(200); expect(newest.nextBefore).not.toBeNull();
+    const all = async (as: string, category: string) => { const out: any[] = []; let before = ''; do { const r = await page(as, `category=${category}&limit=100${before && `&before=${before}`}`); expect(r.status).toBe(200); out.push(...r.json.data); before = r.json.nextBefore ?? ''; } while (before); return out; };
+    const config = await all(U.operator, 'config'), money = await all(U.operator, 'money');
+    expect(config.filter((e) => e.correlation_id === 'c106').length).toBe(250);
+    expect(new Set(config.map((e) => e.id)).size).toBe(config.length);
+    expect(config.every((e, i) => !i || e.occurred_at <= config[i - 1].occurred_at)).toBe(true);
+    expect(money.filter((e) => e.correlation_id === 'c106').length).toBe(3);                            // older than the newest 200
+    expect([...config, ...money].every((e) => e.tenant_id === 'ten_reap')).toBe(true);
+    // An entry of another organisation as the starting point answers nothing, as if it did not exist.
+    const foreign = (await h.deps.db.sys((q) => q.query<{ id: string }>(`SELECT max(id) AS id FROM audit_events WHERE tenant_id='ten_green'`))).rows[0]!.id;
+    expect((await page(U.operator, `before=${foreign}`)).json).toEqual({ data: [], nextBefore: null });
+    for (const bad of ['category=everything', 'before=abc', 'limit=0', 'limit=201']) expect((await page(U.operator, bad)).status, bad).toBe(400);
+    expect((await page(U.driver, '')).status).toBe(403);
+    expect([...seen]).toEqual(['get /v1/audit-events']);
   });
   it('fleet manager sees GoG fleet only; drivers see only own/assigned vehicles', async () => {
     const fm = await h.req('GET', '/v1/vehicles?scope=tenant', { as: U.fleetMgr });

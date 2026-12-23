@@ -70,12 +70,12 @@
 
 ### Describing the answers of an area
 
-Few operations in the API document say what they answer ([11](11-technical-debt.md#113--behaviour-contracts-and-tools)). Tropos Edge is the example to follow:
+Few operations in the API document say what they answer ([11](11-technical-debt.md#113--behaviour-contracts-and-tools)). Tropos Field is the example to follow:
 
 1. Choose one path prefix, such as `/v1/field`. Read what the module really sends; do not describe what it ought to send.
 2. Describe it in `components/schemas` with every field in `required`. A value that can be missing is `[string, 'null']`, with what null means. State units and closed lists.
 3. Refer to it from each operation's success answer.
-4. Copy the last test of `services/core-api/test/openapi-schemas.test.ts`. It calls every operation once empty and once full, checks each answer against its description, refuses any field that is not described, and fails when an operation of the area is missing.
+4. In the tests that the area already has, call `describedAnswers(h, '/v1/field')` (`services/core-api/test/openapi.ts`) right after the harness is made. From there on every answer they receive must have a described status and shape, and no field that is not described. End with a test that every operation of the area answered (`operationsOf`), as in `c9f1-field-visits.test.ts`.
 5. Run `npm run docs:generate` and update `openapiSha256`. If an answer looks wrong, correct it in a change of its own.
 
 ## 4 · Where the rules are tested

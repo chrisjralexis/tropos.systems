@@ -13,6 +13,7 @@ import { sealAudit } from './security';
 import { scanDocument } from '../modules/assets';
 import { flagStaleCsmsTransactions, timeOutCommands } from './csms';
 import { measureUsage } from '../modules/saas';
+import { nightlyStorageLook } from '../modules/storage-reconcile';
 
 export function jobHandlers(deps: Deps, extra: Record<string, JobHandler> = {}): Record<string, JobHandler> {
   return {
@@ -28,6 +29,7 @@ export function jobHandlers(deps: Deps, extra: Record<string, JobHandler> = {}):
       if (!r.balanced) deps.alerts.alert(`payments.reconcile.${date}`, `Payment reconciliation for ${date} is unbalanced`, { missingAtProvider: r.missingAtProvider.length, missingInTropos: r.missingInTropos.length, amountMismatches: r.amountMismatches.length, refundMismatches: r.refundMismatches.length });
     },
     'energy.poll': async () => { await pollConnections(deps); },
+    'storage.look': async () => { await nightlyStorageLook(deps); }, // B29: reports, never deletes
     'audit.seal': async () => { await sealAudit(deps); },
     'saas.usage': async () => { await measureUsage(deps); },
     'commands.timeout': async () => { const n = await timeOutCommands(deps); if (n) deps.alerts.alert('commands.timeout', `${n} charger command(s) timed out without acknowledgement (not retried)`, { count: n }); },

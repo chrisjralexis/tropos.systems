@@ -42,6 +42,27 @@ describe('four-country comparison', () => {
     expect(of(y, 'JM')).toEqual({ jurisdiction: 'JM', name: 'Jamaica', included: false, reason: 'No published data for 2023.' });
   });
 
+  // C.10.6: every choice of two, three and four of the four countries (6 + 4 + 1). What a country published does not depend on who stands
+  // beside it, and what can be compared is judged for exactly the countries chosen.
+  it('all eleven choices of two, three and four countries', async () => {
+    const codes = ['BB', 'GD', 'JM', 'LC'], choices = [...Array(16).keys()].map((n) => codes.filter((_, i) => n & (1 << i))).filter((c) => c.length >= 2);
+    expect(choices).toHaveLength(11);
+    const four = (await regional(T.four)).json;
+    for (const chosen of choices) {
+      const r = await regional(T.four, `?period=2025&jurisdictions=${chosen.join(',')}`), what = chosen.join('+');
+      expect(r.status, what).toBe(200);
+      expect(r.json.jurisdictions.map((j: any) => j.jurisdiction).sort(), what).toEqual(chosen);
+      for (const j of r.json.jurisdictions) expect(j, `${j.jurisdiction} in ${what}`).toEqual(of({ json: four }, j.jurisdiction));
+      for (const [key, c] of Object.entries<any>(r.json.comparability)) {
+        const usable = r.json.jurisdictions.filter((j: any) => j.measures[key].value != null).length;
+        expect(c.usable, `${key} in ${what}`).toBe(usable);
+        if (usable < 2) expect(c, `${key} in ${what}`).toMatchObject({ comparable: false, assessment: 'insufficient_information' });
+        // A caveat is about a country that is on the page.
+        for (const other of codes.filter((x) => !chosen.includes(x))) expect(JSON.stringify(c.caveats ?? []), `${key} in ${what}`).not.toMatch(new RegExp(`\\b${other}\\b`));
+      }
+    }
+  });
+
   it('without a period it opens with the latest year two countries share, and lists the periods to choose from', async () => {
     const r = await regional(T.four, '');
     expect(r.status).toBe(200);

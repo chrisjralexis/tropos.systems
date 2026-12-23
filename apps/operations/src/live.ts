@@ -33,6 +33,7 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
 
 import { ago, dayHm, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
+import { portfolioKpis, portfolioRows } from './model/portfolio';
 import { hostView, type HostSite } from './model/host';
 import { noticeRetention, noticeStates } from './model/notice';
 import { amountByDay, sessionRow, todayTotals, type DailySessions, type OperatorSession } from './model/sessions';
@@ -178,8 +179,8 @@ export async function loadLive(role: Role, tenantId: string | null = null, opts:
     Object.assign(d, { statement: await c.hostStatement({ from: monthStart }) });
   }
   if (role === 'admin') {
-    const [tenantsL, health, audit, plans] = await Promise.all([c.tenants(), c.health(), c.audit(), settle('plans', c.request('GET', '/v1/plans'))]);
-    Object.assign(d, { tenants: tenantsL.data, health, audit: audit.data, plans: plans?.data ?? null });
+    const [tenantsL, health, plans] = await Promise.all([c.tenants(), c.health(), settle('plans', c.request('GET', '/v1/plans'))]);
+    Object.assign(d, { tenants: tenantsL.data, health, plans: plans?.data ?? null });
   }
   if (role === 'driver') {
     const [veh, sessions, privacy] = await Promise.all([c.vehicles(), c.sessions(), settle('privacy', c.request('GET', '/v1/me/privacy'))]);
@@ -196,7 +197,6 @@ export async function loadLive(role: Role, tenantId: string | null = null, opts:
     const rec = energySiteId ? await settle('rec', c.recommendations(energySiteId)) : null;
     Object.assign(d, { site, rec });
   }
-  if ((me.permissions ?? []).includes('audit.read')) d.audit = d.audit ?? (await settle('audit', c.audit()))?.data ?? null;
   return { role, email, me, tenantId, tenants, data: d, loadedAt: new Date().toISOString(), availability: av, energySites, energySiteId };
 }
 
@@ -605,16 +605,9 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.usersLastLabel = 'TWO-STEP SIGN-IN'; // the prototype's column said when a person was last active; Core does not say that (C.10.6)
     o.orgUsers = users.map((u) => ({ name: u.display_name, email: '', role: String(u.role).replace(/_/g, ' '), scope: u.site_ids ? `${u.site_ids.length} sites` : 'Whole organisation', spend: u.role === 'org_admin' ? 'TO BUDGET' : u.role === 'fleet_driver' ? 'FLEET ACCOUNT' : '—', last: u.mfa_enrolled ? 'Set up' : 'Not set up', pBg: u.role === 'org_admin' ? '#E7F0EE' : '#EEF1FE', pFg: u.role === 'org_admin' ? '#0E3336' : '#2B54D8' }));
     const sites = d.sites as any[];
-    o.portfolio = sites.map((x) => { const conns = x.chargers.flatMap((c: any) => c.connectors); const bad = conns.filter((k: any) => k.status === 'faulted' || k.status === 'offline').length; const k = !conns.length ? ST.waiting : bad === conns.length ? ST.offline : bad ? ST.attention : ST.ready; return {
-      site: x.name.replace(/^GoG · /, ''), parish: x.parish, dept: x.access === 'restricted' ? 'Fleet only' : 'Public + fleet', chargers: String(x.chargers.length), status: !conns.length ? 'NO CHARGERS' : bad === conns.length ? 'OFFLINE' : bad ? 'DEGRADED' : 'ONLINE',
-      // Month-to-date energy and utilisation from priced, completed sessions (operator report, RLS-scoped). — when none.
-      ...(() => { const r = ((d.report?.sites ?? []) as any[]).find((y) => y.siteId === x.id); return { energy: r ? kwhS(r.energyKwh) : '—', uptime: r?.utilisation == null ? '—' : pct(r.utilisation) }; })(),
-      stBg: k[0], stDot: k[1], stFg: k[2], upColor: '#5F6270' }; });
-    const conns = sites.flatMap((x) => x.chargers.flatMap((c: any) => c.connectors));
-    o.portKpis = held(out.portKpis.map((k: any) => ({ ...k, ...({ SITES: { value: String(sites.length), note: `${new Set(sites.map((x) => x.parish)).size} parishes` }, CHARGERS: { value: String(sites.reduce((a, x) => a + x.chargers.length, 0)), note: 'registered' }, 'AVAILABLE NOW': { value: String(conns.filter((c: any) => c.status === 'available').length), note: `of ${conns.length} connectors` }, 'NEEDS ATTENTION': { value: String(conns.filter((c: any) => c.status === 'faulted' || c.status === 'offline').length), note: 'connectors' },
-      // From the operator report (priced, completed sessions this month). Gross revenue is not "spend" for an operator, so SPEND stays unavailable here.
-      'ENERGY MTD': d.report ? { value: Math.round(((d.report.sites ?? []) as any[]).reduce((a, r) => a + (r.energyKwh ?? 0), 0)).toLocaleString('en-GB'), note: 'kWh · completed sessions' } : undefined,
-      } as any)[k.label] ?? { value: '—', note: 'not yet calculated from records' } })));
+    const rows = portfolioRows(sites, d.report ?? null, { energy: kwhS, percent: pct });
+    o.portfolio = rows;
+    o.portKpis = portfolioKpis(sites, rows, d.report ?? null);
   }
 
   // ── Ministry ──
@@ -668,15 +661,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       ...(hl.integrations as any[]).map((i) => row(`Adapter · ${i.adapter}`, true, `${i.count} connection(s) · ${i.status}`)),
     ];
   }
-  // ── Audit (any role with audit.read) ──
-  if (Array.isArray(d.audit) && d.audit.length) {
-    const cat = (c: string) => c === 'data_access' ? 'data access' : c;
-    const col: any = { money: ['#FDF1EF', '#8E2B20'], consent: ['#F1F3FE', '#2B54D8'], 'data access': ['#F1F3FE', '#2B54D8'], support: ['#FDF6E7', '#7A4E06'], auth: ['#E7F0EE', '#0E3336'], energy: ['#E6F4F0', '#0A6E55'] };
-    const all = (d.audit as any[]).map((a) => { const c = cat(a.category); const [bg, fg] = col[c] ?? ['#F2F0EB', '#54576A']; return { time: dayHm(a.occurred_at), actor: a.actor_user_id ?? 'system', action: a.action, object: [a.target_type, a.target_id].filter(Boolean).join(' '), orgName: a.tenant_id ?? '—', cat: c.toUpperCase(), catKey: c, bg, fg, corr: a.correlation_id, corrShort: String(a.correlation_id).slice(0, 8) }; });
-    const af = s.auditFilter || 'ALL';
-    o.auditRows = af === 'ALL' ? all : all.filter((a) => a.catKey === af);
-    o.auditCount = o.auditRows.length + (o.auditRows.length === 1 ? ' ENTRY' : ' ENTRIES');
-  } else blank(o, ['auditRows', 'auditCount'], why('audit', 'audit events'), cannot('Audit log'));
+  // The audit log reads its own pages from Core (views/AuditLog.tsx); the prototype's entries never stay.
+  o.auditRows = []; o.auditCount = null; o.auditChips = [];
 
   // ── Energy flow (the organisation's selected energy site, last day, hourly) ──
   if (live.role === 'energy') {
@@ -858,7 +844,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // One currency per chart, with real day keys, as on the operator's overview (C.10.1).
     o.fleetCost = d.daily && { ...amountByDay(d.daily as DailySessions, code), currency: cur };
   }
-  if (live.role === 'orgrole') o.portCount = `${(d.sites as any[]).length} SITES · ${(d.sites as any[]).reduce((a, x) => a + x.chargers.length, 0)} CHARGERS`;
+  if (live.role === 'orgrole') o.portCount = `${(d.sites as any[]).length} ${(d.sites as any[]).length === 1 ? 'site' : 'sites'} of this organisation`;
   if (live.role === 'operator') o.failedPayments = countOf(d.payments == null ? null : (d.payments as any[]).filter((p) => p.status === 'failed' || p.status === 'declined'));
   if (live.role === 'admin') o.healthChecked = `CHECKED ${hm(new Date().toISOString())} · ${String(d.health?.status ?? '').toUpperCase()}`;
   if (live.role === 'ministry' && d.national) o.natPeriodNote = 'Year to date · groups under 5 sessions are suppressed';

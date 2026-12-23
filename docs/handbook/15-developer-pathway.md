@@ -20,7 +20,6 @@ Good first tasks. Nothing here waits for anybody.
 
 | Item | Problem → done when | Where | Tests | Who |
 |---|---|---|---|---|
-| **B29** | Files without a record are found only when somebody looks → a nightly **dry run** that alerts and deletes nothing | `modules/storage-reconcile.ts`, `services/engine.ts` | Runs once a night with two workers; deletes nothing | Dev; the owner agrees to the alert |
 | **B51** | On Windows and macOS, the rest of the Core and browser tests and Ctrl+C on Windows were not tried ([table](04-local-setup.md#what-has-been-tried-on-which-system)) → tried, differences corrected, table updated | `scripts/`, `.github/workflows/developer-tasks.yml` | The workflow itself, by hand | Dev with that computer |
 
 ## Priority 2 · Can start today, larger
@@ -29,9 +28,9 @@ Do these in slices that can each be merged.
 
 | Item | Problem → done when | Where | Tests | Who |
 |---|---|---|---|---|
-| **B27, B33** | Older screens repeat colours and tables in place; the organisation dashboard is unchanged since the prototype → each reworked screen uses `@tropos/ui-web` | `apps/operations/src/views`, `apps/energy/src/Template.tsx` | A view model with tests; sweep at eight widths; compare screenshots by eye | Dev |
+| **B27** | Older screens repeat colours and tables in place → each reworked screen uses `@tropos/ui-web` | `apps/operations/src/views`, `apps/energy/src/Template.tsx` | A view model with tests; sweep at eight widths; compare screenshots by eye | Dev |
 | **[11 §11.2](11-technical-debt.md#112--code-structure)** | One class and one context hold most of Operations and the Driver → screens can be changed independently | `OpsApp.tsx`, `live.ts`, `AppState.tsx` | Behaviour unchanged; more view models with tests | Dev |
-| **[11 §11.3](11-technical-debt.md#113--behaviour-contracts-and-tools)** | 333 of 361 operations have no described answer → described and checked, area by area, as done for Tropos Edge ([steps](05-development.md#describing-the-answers-of-an-area)) | `docs/api/openapi.yaml`, `openapi-schemas.test.ts` | Real answers against the schema, and nothing undescribed | Dev |
+| **[11 §11.3](11-technical-debt.md#113--behaviour-contracts-and-tools)** | 311 of 368 operations have no described answer → described and checked, area by area, as done for Tropos Edge and Tropos Field ([steps](05-development.md#describing-the-answers-of-an-area)) | `docs/api/openapi.yaml`, `openapi-schemas.test.ts` | Real answers against the schema, and nothing undescribed | Dev |
 | **Expo 58** | The Driver is one version behind → updated and built | `apps/driver` | Unit and browser tests, both native builds, then a phone (A21) | Dev, then Expert |
 | **B24** | Expected yield uses a fixed value → expected from measured or satellite irradiation, with its source | `domain/energy.ts`, `modules/energy-services.ts`, `public-data/nasa-power.ts` | Worked examples from the standard | Dev, checked by a solar **Expert**; a licence for satellite data is an **Owner** matter (B4) |
 | **B41** | The maintenance view adds up in memory → in the database, with pages | `modules/portfolio-maintenance.ts` | 100,000 work orders; same figures as before | Dev, when a customer comes near 50,000 |

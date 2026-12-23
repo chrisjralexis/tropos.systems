@@ -130,6 +130,9 @@ export class OpsApp extends Component<OpsProps, any> {
     catch (e) { return '08:36'; }
   }
 
+  /** The entries of the audit log that are on screen: what "Export CSV" writes. */
+  auditShown: string[][] = [];
+  keepAudit = (rows: string[][]) => { this.auditShown = rows; };
   toast(msg, tone?) {
     this._tid = (this._tid || 0) + 1;
     const id = this._tid;
@@ -221,7 +224,7 @@ export class OpsApp extends Component<OpsProps, any> {
       costKpis: { 'ENERGY MTD': 'measured', 'COST MTD': 'calculated', 'COST / VEHICLE': 'calculated', 'COST / KM': 'calculated' },
       opKpis: { 'CHARGERS ONLINE': 'measured', 'CHARGERS OFFLINE': 'measured', 'ACTIVE SESSIONS': 'measured', 'ENERGY TODAY': 'measured', 'REVENUE TODAY': 'calculated', 'REVENUE MTD': 'calculated', UTILISATION: 'calculated', 'UPTIME 30D': 'calculated' },
       hostKpis: { 'ENERGY DELIVERED': 'measured', SESSIONS: 'measured', UTILISATION: 'calculated', UPTIME: 'calculated', 'YOUR SHARE': 'calculated' },
-      portKpis: { SITES: 'reported', CHARGERS: 'reported', 'AVAILABLE NOW': 'measured', 'NEEDS ATTENTION': 'measured', 'ENERGY MTD': 'measured', 'SPEND MTD': 'calculated', 'UPTIME 30D': 'calculated', 'CO₂ AVOIDED': 'estimated' },
+      portKpis: { SITES: 'reported', CHARGERS: 'reported', 'AVAILABLE NOW': 'measured', 'SESSIONS MTD': 'measured', 'NEEDS ATTENTION': 'measured', 'ENERGY MTD': 'measured', 'SPEND MTD': 'calculated', 'UPTIME 30D': 'calculated', 'CO₂ AVOIDED': 'estimated' },
       readyKpis: { 'IN THIS WINDOW': 'reported', 'READY TO GO': 'calculated', CHARGING: 'measured', 'WAITING BY PLAN': 'calculated', 'ACTION REQUIRED': 'calculated', 'STALE TELEMETRY': 'calculated' },
       disputeKpis: { 'OPEN CASES': 'reported', 'REFUNDED MTD': 'calculated', 'REFUND RATE': 'calculated', 'MEDIAN RESOLUTION': 'calculated', 'BREACHING SLA': 'calculated' },
       natKpis: { 'EVS REGISTERED': 'reported', 'PUBLIC SITES': 'reported', 'ENERGY YTD': 'measured', 'CO₂ AVOIDED YTD': 'estimated', 'NETWORK UPTIME': 'unavailable', 'PARISHES BELOW RATIO': 'calculated' },
@@ -1001,7 +1004,7 @@ export class OpsApp extends Component<OpsProps, any> {
       depotTitle: 'Grand Anse depot · bay layout', depotLoad: '184', depotCap: 'kW of 250 kW', depotLoadW: '74%', depotHeadroom: 'Headroom 66 kW · load cap enforced by the scheduler',
       depotEnergyLabel: 'ENERGY TODAY', depotEnergy: '612 kWh', depotCostLabel: 'COST TODAY', depotAvailLabel: 'AVAILABLE', depotAvail: '2 / 6', depotFaultsLabel: 'FAULTS', depotFaults: '1',
       drvClock: '06:12', drvState: 'READY TO DEPART', drvName: 'Van 04', drvMeta: 'G 7712 · e-Transit', drvSoc: '94', drvRange: '312 km', drvDeparts: '06:30', drvBay: 'GA-B4', drvNextLabel: "Tonight's bay", drvNext: 'GA-B2',
-      energySiteName: 'Grand Anse site', energyLive: 'LIVE · 13:42', healthChecked: 'CHECKED 14:12 AST', periodLabel: 'September', failedPayments: '4', portCount: '14 SITES · 41 CHARGERS',
+      energySiteName: 'Grand Anse site', energyLive: 'LIVE · 13:42', healthChecked: 'CHECKED 14:12 AST', periodLabel: 'September', failedPayments: '4', portCount: '14 sites, 41 chargers',
       natPeriodShort: 'MTD', natPeriodNote: 'September · groups under 5 sessions are suppressed', modalAbout: ' · OCPP 1.6J · firmware 4.2.11', modalMeter: '18 442 kWh', tariffSiteName: 'Public DC — Grand Anse',
       auditPolicy: "Entries are append-only and retained for 12 months. A customer administrator sees their own organisation's entries; Tropos staff actions inside a tenant appear in that tenant's log, not only in ours.",
       disputePolicy: "A refund over 150.00 EC$ or a second refund to the same driver in 30 days needs a second approver. Tariff GD-PUB-01 governs what is billable: energy at the meter, idle time after 15 minutes, nothing for vehicle-side losses.",
@@ -1507,13 +1510,14 @@ export class OpsApp extends Component<OpsProps, any> {
       costs: ['cost-by-vehicle', ['Vehicle', 'Cost', 'Cost per km'], out.costRows.map((r) => [r.name, r.value, r.perKm])],
       departments: ['departments', ['Department', 'Spend', 'Budget', 'kWh', 'Vehicles'], out.departments.map((d) => [d.name, d.spend, d.budget, d.kwh, d.vehicles])],
       access: ['users-and-access', ['Name', 'Role', 'Scope', 'Two-step sign-in'], out.orgUsers.map((u) => [u.name, u.role, u.scope, u.last])],
-      portfolio: ['portfolio', ['Site', 'Parish', 'Access', 'Chargers', 'Status'], out.portfolio.map((r) => [r.site, r.parish, r.dept, r.chargers, r.status])],
+      portfolio: ['portfolio', ['Site', 'Parish', 'Access', 'Chargers', 'State', 'Reason', 'Energy this month (kWh)', 'Sessions this month', 'Utilisation this month'], (out.portfolio as any[]).map((r) => [r.site, r.parish, r.dept, r.chargers, r.status, r.why ?? '', r.energyKwh ?? '', r.sessions ?? '', r.utilisation ?? ''])],
       national: ['parish-coverage', ['Parish', 'Sites', 'Connectors', 'Sessions', 'Energy'], out.parishes.map((r) => [r.name, r.sites, r.connectors, r.sessionsLabel, r.energyLabel])],
       'host-site': ['host-revenue', ['Site', 'Agreement', 'Utilisation', 'Net', 'VAT', 'Gross'], out.hostSites.map((h) => [h.name, h.meta, h.util, h.net, h.vat, h.gross])],
-      audit: ['audit-log', ['Time', 'Actor', 'Action', 'Object', 'Tenant', 'Category', 'Correlation id'], out.auditRows.map((a) => [a.time, a.actor, a.action, a.object, a.orgName, a.catKey, a.corr])],
+      audit: ['audit-log', ['Time', 'Actor', 'Action', 'Object', 'Organisation', 'Category', 'Correlation id'], []], // the entries on screen: see exportCsv
       health: ['system-health', ['Service', 'State', 'Note'], out.services.map((v) => [v.name, v.state, v.note])],
       admin: ['organisations', ['Organisation', 'Type', 'Market', 'Access'], out.orgs.map((o) => [o.name, o.type, o.market, o.access])],
     };
+    if (out.console) out.console = { ...out.console, auditShown: this.keepAudit };
     // Phase 6.5: more connected screens export the live values on screen (never the design samples).
     Object.assign(csv, {
       'op-overview': ['operator-overview', ['Measure', 'Value', 'Note'], (out.opKpis ?? []).map((k: any) => [k.label, k.value, k.note])],
@@ -1533,7 +1537,7 @@ export class OpsApp extends Component<OpsProps, any> {
     // Phase 6.5: in live mode a screen WITHOUT a live table refuses to export. It used to fall back to the design
     // export, which downloaded the design's sample figures as a file that looked like Tropos Core data.
     out.exportCsv = () => {
-      const c = csv[s.view];
+      const c = csv[s.view] && s.view === 'audit' ? [...csv.audit!.slice(0, 2), this.auditShown] as typeof csv[string] : csv[s.view]; // the log loads after this was drawn
       if (!c) { this.toast('This screen has no export from Tropos Core data yet. Nothing was downloaded.', 'info'); return; }
       if (!c[2].length) { this.toast('Nothing to export: this data could not be loaded from Tropos Core, or there is none. Nothing was downloaded.', 'warn'); return; }
       // Provenance travels with the file: source, organisation, account and load time (ADR-0008).
