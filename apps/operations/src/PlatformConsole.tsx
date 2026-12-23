@@ -3,7 +3,7 @@
 // Every action goes through the API, which enforces least privilege, the two-person rule and audit.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureText } from '@tropos/api-client';
-import { useAsk } from '@tropos/ui-web';
+import { chooseAgain, fileText, useAsk } from '@tropos/ui-web';
 import { endOfList } from '@tropos/shared';
 import { caseEventText, reconExceptions, resolutionHint, type CaseEvent, type ReconReport } from './model/finance';
 
@@ -555,7 +555,7 @@ export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps
       <div style={card} role="region" aria-labelledby="fleet-csv-h">
         <div id="fleet-csv-h" style={h}>Import vehicles from CSV</div>
         <div style={sub}>Columns: plate, make, model, battery_kwh, inlet; optional km_per_kwh, vin, department (name), depot. Check the file first: every problem is listed with its line. Import writes all rows or none.</div>
-        <label style={{ ...lbl, marginTop: '10px' }}>CSV file<input type="file" accept=".csv,text/csv" onChange={async (e) => { const file = e.target.files?.[0]; if (file) { setCsv(await file.text()); setReport(null); } }} /></label>
+        <label style={{ ...lbl, marginTop: '10px' }}>CSV file<input type="file" {...chooseAgain} accept=".csv,text/csv" onChange={async (e) => { const file = e.target.files?.[0]; if (file) { setCsv(await fileText(file)); setReport(null); } }} /></label>
         <label style={{ ...lbl, marginTop: '8px' }}>Or paste<textarea style={{ ...input, height: '90px', padding: '8px', fontFamily: "'JetBrains Mono',monospace" }} value={csv} onChange={(e) => { setCsv(e.target.value); setReport(null); }} /></label>
         <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
           <button style={btn} disabled={!csv.trim() || busy} onClick={() => runImport(true)}>Check file</button>

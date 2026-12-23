@@ -61,13 +61,16 @@ export interface CsvRow extends CsvRecord { /** Why this row cannot be trusted; 
  * an empty one. A row with MORE cells than the header is refused, also when the last ones are empty: `08:00,1,5,` is a decimal comma as often as a
  * comma too many, and the two readings are different numbers. So is a last line that ends early without a line break: the file was cut off.
  * `needed`: how many columns every row of this format must have, when it has optional ones at the end; without it, all of them.
+ * `names`: the cells are names and remarks that will be shown again, so a character that could not be read is refused. Excel's plain "CSV" is not
+ * UTF-8: "Citroën" arrives as "Citro\uFFFDn".
  */
-export function readCsvTable(text: string, needed?: number): { header: string[]; headerLine: number; rows: CsvRow[] } {
+export function readCsvTable(text: string, { needed, names = false }: { needed?: number; names?: boolean } = {}): { header: string[]; headerLine: number; rows: CsvRow[] } {
   const [head, ...rows] = parseCsvRecords(text);
   if (!head) return { header: [], headerLine: 1, rows: [] };
   const named = head.cells.reduce((n, h, i) => (h.trim() ? i + 1 : n), 0), ended = /[\r\n]\s*$/.test(text);
   const problem = ({ cells }: CsvRecord, last: boolean) => {
     const filled = cells.reduce((n, x, i) => (x.trim() ? i + 1 : n), 0);
+    if (names && cells.some((x) => x.includes('\uFFFD'))) return 'a letter in this row could not be read: save the file as "CSV UTF-8 (Comma delimited)", not as plain CSV';
     if (cells.length > head.cells.length || filled > named) return `expected ${named} CSV columns, found ${Math.max(filled, cells.length)}: is there a comma inside a number or a text? Use a point for decimals, and quotes around a text with a comma`;
     return last && !ended && cells.length < Math.min(needed ?? named, named) ? `expected ${needed ?? named} CSV columns, found ${cells.length}, and the file ends here without a line break: was it cut off?` : null;
   };

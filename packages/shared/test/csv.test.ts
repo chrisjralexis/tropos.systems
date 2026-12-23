@@ -36,7 +36,7 @@ describe('readCsvTable (C.10.8A): what cannot be read with certainty is refused 
     expect(table('t,kwh,note\r\n08:00,1.5\r\n08:15,,late\r\n08:30\r\n')).toEqual([['08:00', '1.5'], ['08:15', '', 'late'], ['08:30']]);
     expect(String(table('t,kwh,note\n08:00,1.5,\n08:15,1.'))).toMatch(/found 2, and the file ends here without a line break: was it cut off\?/);
     expect(table('t,kwh,note\n08:00,1.5,ok')).toEqual([['08:00', '1.5', 'ok']]); // complete: a last line needs no line break
-    expect(readCsvTable('t,kwh,note\n08:00,1.5', 2).rows[0]!.problem).toBeNull(); // a format with optional columns at the end
+    expect(readCsvTable('t,kwh,note\n08:00,1.5', { needed: 2 }).rows[0]!.problem).toBeNull(); // a format with optional columns at the end
   });
   it('a quote that does not belong there never changes a number or swallows a row', () => {
     expect(table('t,kwh\n08:00,1"2"\n')).toMatch(/^line 2: a CSV quote inside a cell/);
@@ -47,6 +47,11 @@ describe('readCsvTable (C.10.8A): what cannot be read with certainty is refused 
   it('gives the line that an editor shows, across blank lines and texts of more than one line', () => {
     expect(parseCsvRecords('\uFEFFt,note\r\n\r\n1,"a\r\nb"\r\n,\r\n2,c\r3,d').map((r) => r.line)).toEqual([1, 3, 6, 7]);
     expect(parseCsvRecords('')).toEqual([]); expect(readCsvTable(' \n\n')).toEqual({ header: [], headerLine: 1, rows: [] });
+  });
+  it('a name with a letter that could not be read is refused where names are kept, and only there', () => {
+    const excel = new TextDecoder().decode(Uint8Array.from('plate,make\nGD 1,Citro\u00EBn\n', (c) => c.charCodeAt(0))); // plain "CSV" of Excel: one byte for each letter
+    expect(readCsvTable(excel, { names: true }).rows[0]!.problem).toMatch(/could not be read: save the file as "CSV UTF-8/); expect(readCsvTable(excel).rows[0]!.problem).toBeNull();
+    expect(readCsvTable('plate,make\nGD 1,Citroën\n', { names: true }).rows[0]!.problem).toBeNull();
   });
   it('a decimal number has a point and nothing else', () => {
     expect(['1', '-1.5', '.5', '1.', ' 2 ', '1e3'].map(decimal)).toEqual([1, -1.5, 0.5, 1, 2, 1000]);

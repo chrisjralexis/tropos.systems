@@ -133,7 +133,7 @@ export function registerFleetOnboarding(app: Hono<Env>, deps: Deps) {
     requireFleetWrite(p, req.tenantId);
     const errors: { line: number; message: string }[] = [];
     let table: ReturnType<typeof readCsvTable> = { header: [], headerLine: 1, rows: [] };
-    try { table = readCsvTable(req.csv); } catch (e) {
+    try { table = readCsvTable(req.csv, { names: true }); } catch (e) {
       if (!(e instanceof CsvParseError)) throw e;
       errors.push({ line: e.line, message: e.message });
     }

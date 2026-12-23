@@ -1,7 +1,7 @@
 // Tropos Energy — REAP technical services: structured inspections, findings, follow-up work orders,
 // closure evidence, risk acceptance and warranty claims. Same card/pill/type system as the design.
 import { useState } from 'react';
-import { Button, Dialog, Field, Input, useAsk } from '@tropos/ui-web';
+import { Button, chooseAgain, Dialog, Field, Input, useAsk } from '@tropos/ui-web';
 import { btn, card, dark, DataState, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
 import { todayHere } from '@tropos/shared';
 
@@ -69,7 +69,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
                     <P k={x.status} m={STATE} />
                     {canRecord && x.status === 'open' ? <button style={btn} onClick={() => void act('wo-' + x.id, () => client.request('POST', `/v1/findings/${x.id}/work-order`), 'Corrective work order created.').then(refresh)}>Raise work order</button> : null}
                     {canRecord && (x.status === 'open' || x.status === 'work_ordered') ? (
-                      <label style={{ ...btn, display: 'inline-flex', alignItems: 'center' }}>Close with evidence<input type="file" accept="image/jpeg,image/png,application/pdf" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} aria-label={`Upload closure evidence for ${x.defectClass.replace(/_/g, ' ')}`} onChange={(e) => void resolve(x.id, e.target.files?.[0])} /></label>
+                      <label style={{ ...btn, display: 'inline-flex', alignItems: 'center' }}>Close with evidence<input type="file" {...chooseAgain} accept="image/jpeg,image/png,application/pdf" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} aria-label={`Upload closure evidence for ${x.defectClass.replace(/_/g, ' ')}`} onChange={(e) => void resolve(x.id, e.target.files?.[0])} /></label>
                     ) : null}
                     {canDecide && x.status === 'open' && x.severity !== 'critical' ? <button style={btn} onClick={async () => { const r = await ask({ title: 'Accept this risk?', consequence: 'The finding stays on record as accepted. This is the asset manager’s decision and is kept in the audit log.', confirmLabel: 'Accept risk', reason: { label: 'Why is this risk acceptable?', min: 10 } }); if (r != null) void act('acc-' + x.id, () => client.request('POST', `/v1/findings/${x.id}/accept-risk`, { reason: r }), 'Risk accepted.').then(refresh); }}>Accept risk</button> : null}
                   </div>

@@ -549,7 +549,7 @@ export function validateSubmission(kind: DatasetKind, csv: string, ctx: { system
   const issues: ValidationIssue[] = [];
   const want = CSV_HEADERS[kind], required = want.length - OPTIONAL_TRAILING[kind];
   let table: ReturnType<typeof readCsvTable>;
-  try { table = readCsvTable(csv, required); } catch (e) {
+  try { table = readCsvTable(csv, { needed: required, names: true }); } catch (e) {
     if (!(e instanceof CsvParseError)) throw e;
     return { ok: false, issues: [{ line: e.line, message: e.message }], parsed: null, rowCount: 0, blankStatus: 0 };
   }

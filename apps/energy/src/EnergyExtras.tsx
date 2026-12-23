@@ -1,7 +1,7 @@
 // Tropos Energy — asset-management panels added in Phase 3 (documents, maintenance, alarms,
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, ConfirmDialog, Field, Input, Select } from '@tropos/ui-web';
+import { Badge, Button, Card, chooseAgain, ConfirmDialog, Field, fileText, Input, Select } from '@tropos/ui-web';
 import { DEFAULT_TIMEZONE, localDate } from '@tropos/shared';
 import { onDay } from './dates';
 import { failureText } from '@tropos/api-client';
@@ -263,7 +263,7 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
     setBusy(dry ? 'check' : 'import'); setErr('');
     try {
       const confirm = !dry && out?.token ? `&confirm=${out.token}` : '';
-      const r = await fetcher(`/v1/energy/sites/${siteId}/import?interval=${interval}&mode=${mode}${dry ? '&dryRun=1' : ''}${confirm}`, { method: 'POST', headers: { 'content-type': 'text/csv' }, body: await file.text() });
+      const r = await fetcher(`/v1/energy/sites/${siteId}/import?interval=${interval}&mode=${mode}${dry ? '&dryRun=1' : ''}${confirm}`, { method: 'POST', headers: { 'content-type': 'text/csv' }, body: await fileText(file) });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok && !j.report) throw new Error(j?.error?.message ?? `Import failed (${r.status})`);
       setOut({ dry, written: j.written, corrected: j.corrected, unchanged: j.unchanged, keptMeasured: j.keptMeasured, report: j.report, token: j.validationToken });
@@ -289,7 +289,7 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
       <p style={{ ...meta, margin: '0 0 10px' }}>Bring in data from any manufacturer's portal export. Empty cells stay missing, never zero. Readings from a live connector or a manufacturer's platform are never overwritten by an import.</p>
       {canWrite ? (
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={lbl}>CSV file (up to 8 MB)<input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label style={lbl}>CSV file (up to 8 MB)<input type="file" accept=".csv,text/csv" onClick={(e) => { chooseAgain.onClick(e); setFile(null); }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: '8px' }}>
             <label style={lbl}>Interval<select value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
             <label style={lbl}>Values are<select value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
