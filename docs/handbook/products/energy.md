@@ -88,7 +88,7 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 - An issued report is never changed. The customer accepts a stored document with its checksum.
 - An issued report states its status today beside the unchanged original.
 - Dates are days at the facility (`onDay`), not of the browser.
-- **Closing is not deleting.** A facility is closed and reopened by two people (`modules/energy-lifecycle.ts`). The database refuses new work, equipment, inspections, visits, gateways and later readings for a closed facility, whoever writes them (migration 0093). It is in no total; its history stays readable.
+- **Closing is not deleting.** A facility is closed and reopened by two people (`modules/energy-lifecycle.ts`). The database refuses new work, equipment, inspections, visits, gateways and later readings for a closed facility, whoever writes them (migration 0093). It is in no total; its history stays readable. It still counts as one of the customer's licensed sites (`modules/saas.ts`): a decision of the owner, OA-C106-01 (d).
 - **Replaced equipment is accepted on its own.** The checklist and the two people are those of commissioning. The facility's commissioning date and records are never touched.
 
 ## Configuration
