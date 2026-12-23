@@ -217,8 +217,10 @@ export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
       if (d.decision === 'accepted') {
         const failed = merged(r.checklist).filter((i) => i.result === 'fail').map((i) => i.key);
         if (failed.length) throw new ApiError('unprocessable', `a record with failed items cannot be accepted: ${failed.join(', ')}`);
-        if (d.acceptedOn! > localDate(deps.now(), s(cur.timezone))) throw new ApiError('unprocessable', 'the acceptance date cannot be in the future');
-        if (r.replaced_on && d.acceptedOn! < s(r.replaced_on)) throw new ApiError('unprocessable', `the acceptance date cannot be before the replacement (${s(r.replaced_on)})`);
+        const today = localDate(deps.now(), s(cur.timezone));
+        if (d.acceptedOn! > today) throw new ApiError('unprocessable', 'the acceptance date cannot be in the future');
+        // Replacements recorded before C.10.6 carry the UTC day, which can be the day after: then the present day is early enough.
+        if (r.replaced_on && s(r.replaced_on) <= today && d.acceptedOn! < s(r.replaced_on)) throw new ApiError('unprocessable', `the acceptance date cannot be before the replacement (${s(r.replaced_on)})`);
       }
       const done = (await q.query<Row>('UPDATE energy_recommissioning_records SET status=$2, decided_by=$3, decided_at=$4, decision_note=$5, accepted_on=$6 WHERE id=$1 RETURNING *',
         [r.id, d.decision, p.userId, deps.now().toISOString(), d.note ?? null, d.decision === 'accepted' ? d.acceptedOn : null])).rows[0]!;

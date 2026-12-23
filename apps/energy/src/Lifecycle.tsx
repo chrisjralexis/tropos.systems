@@ -96,7 +96,7 @@ function ReplacementRow({ x, d, docs, busy, post, siteClosed }: { x: Replacement
             <div className="tp-stack">
               {failed ? <Notice tone="danger" title={`${failed} failed check(s).`}>A record with a failed check cannot be accepted. Reject it with the correction that is needed.</Notice> : null}
               <div className="tp-form-grid">
-                <Field label="Date of acceptance" hint="From the day of the replacement to today.">{(f) => <Input id={f.id} type="date" min={x.replacedOn ?? undefined} max={d.today} value={decision.date} onChange={(e) => setDecision({ ...decision, date: e.target.value })} />}</Field>
+                <Field label="Date of acceptance" hint="From the day of the replacement to today.">{(f) => <Input id={f.id} type="date" min={x.replacedOn && x.replacedOn <= d.today ? x.replacedOn : undefined} max={d.today} value={decision.date} onChange={(e) => setDecision({ ...decision, date: e.target.value })} />}</Field>
                 <Field label="Note" hint="Needed to reject.">{(f) => <TextArea id={f.id} value={decision.note} onChange={(e) => setDecision({ ...decision, note: e.target.value })} />}</Field>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

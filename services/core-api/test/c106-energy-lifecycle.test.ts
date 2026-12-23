@@ -35,6 +35,14 @@ describe('B39: equipment that replaced other equipment', () => {
     expect(l.replacements).toEqual([expect.objectContaining({ deviceId: device, replacedDeviceId: DEV, replacedOn: TODAY, records: [] })]);
     expect(l).toMatchObject({ state: 'operating', closedOn: null, canDecide: true });
   });
+  it('the day of a replacement is the facility\'s own day: an evening in Grenada is not tomorrow', async () => {
+    const at = h.deps.now().getTime(); h.advance(Date.parse('2026-11-21T01:30:00Z') - at); // 21:30 on the 20th there
+    const claim = (await post(U.energyMgr, '/v1/warranty-claims', { deviceId: 'edev_harbour_inv2', faultDescription: 'SYNTHETIC evening exchange' })).json.id;
+    for (const status of ['submitted', 'approved']) await post(U.energyMgr, `/v1/warranty-claims/${claim}/status`, { status, note: 'SYNTHETIC step' });
+    await post(U.energyMgr, `/v1/warranty-claims/${claim}/status`, { status: 'replaced', note: 'SYNTHETIC exchange', replacement: { manufacturer: 'SYNTHETIC', model: 'INV-3', serial: 'SYN-0003' } });
+    const l = await life(); expect(l.today).toBe(TODAY); expect(l.replacements.find((x: any) => x.replacedDeviceId === 'edev_harbour_inv2').replacedOn).toBe(TODAY);
+    h.advance(at - h.deps.now().getTime());
+  });
   it('only a recorded replacement can get a record, and only from people who work on this facility', async () => {
     expect((await post(U.energyMgr, '/v1/energy/devices/edev_harbour_inv1/recommissioning', { items: items() })).status).toBe(409);
     expect((await post(U.host, `/v1/energy/devices/${device}/recommissioning`, { items: items() })).status).toBe(404); // another customer
@@ -67,7 +75,7 @@ describe('B39: equipment that replaced other equipment', () => {
     for (const [acceptedOn, status] of [['2026-11-19', 422], ['2026-11-21', 422], [undefined, 400]] as const) expect((await post(U.harbour, `/v1/energy/recommissioning/${r.json.id}/decision`, { decision: 'accepted', acceptedOn })).status).toBe(status);
     const twice = await Promise.all([1, 2].map(() => post(U.harbour, `/v1/energy/recommissioning/${r.json.id}/decision`, { decision: 'accepted', acceptedOn: TODAY })));
     expect(twice.map((x) => x.status).sort()).toEqual([200, 409]);
-    expect((await life()).replacements[0].records.map((x: any) => x.status)).toEqual(['accepted', 'rejected']);
+    expect((await life()).replacements.find((x: any) => x.deviceId === device).records.map((x: any) => x.status)).toEqual(['accepted', 'rejected']);
     expect((await sys('SELECT commissioned_on::text AS d, commissioning_basis AS b FROM energy_sites WHERE id=$1', [SITE]))[0]).toEqual(before);
     expect((await post(U.tech, `/v1/energy/devices/${device}/recommissioning`, { items: items() })).status).toBe(409);
     await expect(sys('UPDATE documents SET deleted_at=now() WHERE id=$1', [doc])).rejects.toThrow(/evidence/);

@@ -10,7 +10,7 @@
 // accepting a risk and warranty decisions need energy.write. Everything is tenant-isolated (RLS) and audited.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion } from '@tropos/shared';
+import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
@@ -354,11 +354,11 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     let newDevice: string | null = null;
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {
       if (req.status === 'replaced' && req.replacement) {
-        const old = (await q.query<Row>('SELECT * FROM energy_devices WHERE id=$1', [w.device_id])).rows[0]!;
+        const old = (await q.query<Row>(`SELECT d.*, coalesce(e.timezone, 'UTC') AS site_tz FROM energy_devices d JOIN energy_sites e ON e.id=d.energy_site_id WHERE d.id=$1`, [w.device_id])).rows[0]!;
         newDevice = newId('edev').toLowerCase();
         await q.query(`INSERT INTO energy_devices (id,tenant_id,energy_site_id,kind,manufacturer,model,adapter,serial,rated_kw,capacity_kwh) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [newDevice, old.tenant_id, old.energy_site_id, old.kind, req.replacement.manufacturer, req.replacement.model, old.adapter, req.replacement.serial, old.rated_kw ?? null, old.capacity_kwh ?? null]);
-        await q.query('UPDATE energy_devices SET decommissioned_on=$2, replaced_by=$3 WHERE id=$1', [old.id, now.slice(0, 10), newDevice]);
+        await q.query('UPDATE energy_devices SET decommissioned_on=$2, replaced_by=$3 WHERE id=$1', [old.id, localDate(new Date(now), old.site_tz as string), newDevice]); // the facility's own day: in UTC, an evening in the Caribbean is already tomorrow
       }
       const history = [...((w.history as unknown[]) ?? []), { at: now, status: req.status, by: p.userId, note: req.note }];
       await q.query('UPDATE warranty_claims SET status=$2, history=$3, manufacturer_ref=coalesce($4, manufacturer_ref), replacement_device_id=coalesce($5, replacement_device_id), updated_at=$6 WHERE id=$1',

@@ -19,7 +19,7 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   const plan = 'SYNTHETIC yearly look';
   await call(request, 'energy.manager', 'POST', '/v1/maintenance/plans', { energySiteId: id, kind: 'inspection', title: plan, everyDays: 365, firstDueOn: '2027-12-01' });
   await as(page, 'energy.manager', `/site/${id}/commissioning`);
-  const card = page.getByRole('region', { name: /Closing the facility/ }).or(page.locator('section,div').filter({ has: page.getByRole('heading', { name: 'Closing the facility' }) }).last());
+  const card = page.getByRole('region', { name: 'Closing the facility' });
   await expect(card).toContainText('1 maintenance plans that still create work', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Ask to close this facility…' })).toBeDisabled();
   // Stop the plan where it lives (N11).
@@ -31,7 +31,7 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   await page.getByRole('button', { name: 'Ask to close this facility…' }).click();
   await page.getByLabel(/^Reason/).fill('SYNTHETIC: the roof is being rebuilt and the array was sold.');
   await page.getByRole('button', { name: 'Ask to close it' }).click();
-  await expect(page.getByText(/Another person decides it/)).toBeVisible();
+  await expect(page.getByText(/^Another person decides it:/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close the facility…' })).toHaveCount(0); // not their own request
   // The owner decides.
   await as(page, 'facilities', `/site/${id}/commissioning`);
@@ -52,7 +52,7 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   await page.getByRole('button', { name: 'Closed by mistake? Ask to reopen it…' }).click();
   await page.getByLabel(/^Reason/).fill('SYNTHETIC: the sale did not happen; the array stays in use.');
   await page.getByRole('button', { name: 'Ask to reopen it' }).click();
-  await expect(page.getByText(/Another person decides it/)).toBeVisible();
+  await expect(page.getByText(/^Another person decides it:/)).toBeVisible();
   await as(page, 'facilities', `/site/${id}/commissioning`);
   await page.getByRole('button', { name: 'Reopen the facility…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Reopen facility' }).click();
@@ -98,7 +98,7 @@ test('a technician records hours without a connection; they are sent once, and t
   await page.goto(`${FIELD}/?as=${mail('field.technician')}#/visit/${v.id}`);
   await page.getByRole('button', { name: 'Download for offline use' }).click();
   await expect(page.getByText(/^Offline copy until/)).toBeVisible();
-  const card = page.locator('section,div').filter({ has: page.getByRole('heading', { name: 'Your time' }) }).last();
+  const card = page.getByRole('region', { name: 'Your time' });
   await expect(card.getByRole('button', { name: 'Record time' })).toBeDisabled();
   const day = new Date(now - 2 * 86_400_000).toISOString().slice(0, 10); // the day before yesterday: never in the future
   await page.getByLabel('Day').fill(day);
@@ -124,8 +124,8 @@ test('a technician records hours without a connection; they are sent once, and t
   // The supervisor confirms, in Energy.
   await as(page, 'field.supervisor', '/field'); await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('tab', { name: 'Review queue' }).click();
-  await page.getByText(title).first().click().catch(() => { /* already open */ });
-  await page.getByRole('button', { name: 'Confirm time' }).first().click({ timeout: 20_000 });
+  await page.getByRole('region', { name: /^Visits to review/ }).locator('div').filter({ hasText: title }).getByRole('button', { name: 'Review' }).last().click();
+  await page.getByRole('button', { name: 'Confirm time' }).click();
   await expect(page.getByText('Time confirmed.')).toBeVisible();
   expect((await mine())[0]!.status).toBe('approved');
 });
