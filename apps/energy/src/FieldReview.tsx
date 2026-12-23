@@ -11,7 +11,7 @@ type Measurement = { id: string; parameter: string; value: number; unit: string;
 type Detail = { observations: Observation[]; measurements: Measurement[]; forms: { key: string; answers: Record<string, unknown> }[]; people: People; equipment: Record<string, string>;
   events: { id: string; action: string; actorUserId: string; note: string | null; offline: boolean; at: string }[] };
 type Doc = { id: string; kind: string; filename: string | null; contentType: string | null; sizeBytes: number | null; state: string };
-type Time = { id: string; visitId: string | null; userId: string; kind: string; startedAt: string; endedAt: string; minutes: number; note: string | null; status: string };
+type Time = { id: string; visitId: string | null; userId: string; kind: string; startedAt: string; endedAt: string; minutes: number; note: string | null; status: string; overlaps: boolean };
 const SEVERITY: Record<string, Tone> = { critical: 'danger', high: 'danger', medium: 'warn', low: 'info' };
 const duration = (m: number) => `${Math.floor(m / 60) ? `${Math.floor(m / 60)} h ` : ''}${m % 60} min`;
 const list = { margin: '4px 0 0', paddingLeft: 18, display: 'grid', gap: 4 } as const;
@@ -125,7 +125,7 @@ function Evidence({ fetcher, doc }: { fetcher: Fetcher; doc: Doc | null }) {
 function TimeEntries({ fetcher, visitId, people, toast }: { fetcher: Fetcher; visitId: string; people: People; toast: Toast }) {
   const [rows, setRows] = useState<Time[] | null | 'failed'>(null);
   const [reject, setReject] = useState<{ id: string; note: string } | null>(null);
-  const load = useCallback(() => api<{ data: Time[] }>(fetcher, 'GET', '/v1/field/time-entries?scope=team').then((r) => setRows(r.data.filter((t) => t.visitId === visitId))).catch(() => setRows('failed')), [fetcher, visitId]);
+  const load = useCallback(() => api<{ data: Time[] }>(fetcher, 'GET', `/v1/field/time-entries?scope=team&visitId=${encodeURIComponent(visitId)}`).then((r) => setRows(r.data)).catch(() => setRows('failed')), [fetcher, visitId]);
   useEffect(() => { void load(); }, [load]);
   const decide = async (id: string, decision: 'approve' | 'reject', note?: string) => {
     try { await api(fetcher, 'POST', `/v1/field/time-entries/${id}/decision`, { decision, note }); toast(decision === 'approve' ? 'Time confirmed.' : 'Time not accepted; the technician sees your reason.'); setReject(null); } catch (e) { toast(failure(e), 'warn'); }
@@ -135,7 +135,7 @@ function TimeEntries({ fetcher, visitId, people, toast }: { fetcher: Fetcher; vi
   if (!rows?.length) return null;
   return (
     <div><strong>Time on this visit</strong><ul style={list}>{rows.map((t) => (
-      <li key={t.id}>{Words(t.kind)}: {duration(t.minutes)} · {people[t.userId] ?? '—'} · {fmtDate(t.startedAt, { time: true })}{t.note ? ` · ${t.note}` : ''} {t.status === 'recorded' ? (
+      <li key={t.id}>{Words(t.kind)}: {duration(t.minutes)} · {people[t.userId] ?? '—'} · {fmtDate(t.startedAt, { time: true })}{t.note ? ` · ${t.note}` : ''} {t.overlaps ? <Badge tone="warn">overlaps other hours of this person</Badge> : null} {t.status === 'recorded' ? (
         reject?.id === t.id ? <span style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <Field label="Why not (at least 5 characters)">{(i) => <input id={i.id} className="tp-input" value={reject.note} onChange={(e) => setReject({ id: t.id, note: e.target.value })} />}</Field>
           <Button size="sm" disabled={reject.note.trim().length < 5} onClick={() => void decide(t.id, 'reject', reject.note)}>Do not accept</Button><Button size="sm" onClick={() => setReject(null)}>Back</Button></span>

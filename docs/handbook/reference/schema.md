@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 148. **Migrations:** 78.
+**Tables:** 149. **Migrations:** 80.
 
 ## Contents
 
@@ -15,7 +15,7 @@
 - **Payments, wallet and money:** [`ledger_entries`](#ledger_entries), [`payment_disputes`](#payment_disputes), [`payment_operations`](#payment_operations), [`payment_recon_cases`](#payment_recon_cases), [`payment_recon_events`](#payment_recon_events), [`payment_webhooks`](#payment_webhooks), [`payments`](#payments), [`receipt_sequences`](#receipt_sequences), [`refunds`](#refunds), [`site_agreements`](#site_agreements), [`subscription_limits`](#subscription_limits), [`subscriptions`](#subscriptions), [`tariff_versions`](#tariff_versions), [`usage_snapshots`](#usage_snapshots), [`wallets`](#wallets)
 - **Charging and vehicles:** [`charger_commands`](#charger_commands), [`chargers`](#chargers), [`charging_plans`](#charging_plans), [`charging_sessions`](#charging_sessions), [`connectors`](#connectors), [`consents`](#consents), [`csms_messages`](#csms_messages), [`csms_transactions`](#csms_transactions), [`depots`](#depots), [`driver_favourites`](#driver_favourites), [`fleet_plan_items`](#fleet_plan_items), [`fleet_plans`](#fleet_plans), [`home_charging_entries`](#home_charging_entries), [`session_meter_values`](#session_meter_values), [`sites`](#sites), [`vehicle_assignments`](#vehicle_assignments), [`vehicle_telemetry`](#vehicle_telemetry), [`vehicles`](#vehicles)
 - **Energy and maintenance:** [`alarms`](#alarms), [`device_readings`](#device_readings), [`documents`](#documents), [`energy_commissioning_checklist_items`](#energy_commissioning_checklist_items), [`energy_commissioning_corrections`](#energy_commissioning_corrections), [`energy_commissioning_records`](#energy_commissioning_records), [`energy_devices`](#energy_devices), [`energy_intervals`](#energy_intervals), [`energy_legacy_commissioning`](#energy_legacy_commissioning), [`energy_recommissioning_records`](#energy_recommissioning_records), [`energy_report_artifacts`](#energy_report_artifacts), [`energy_report_events`](#energy_report_events), [`energy_report_notices`](#energy_report_notices), [`energy_report_revisions`](#energy_report_revisions), [`energy_reports`](#energy_reports), [`energy_site_closures`](#energy_site_closures), [`energy_sites`](#energy_sites), [`energy_source_precedence`](#energy_source_precedence), [`inspection_findings`](#inspection_findings), [`inspections`](#inspections), [`integration_connections`](#integration_connections), [`maintenance_plans`](#maintenance_plans), [`portfolios`](#portfolios), [`report_acknowledgements`](#report_acknowledgements), [`report_schedules`](#report_schedules), [`telemetry_raw`](#telemetry_raw), [`warranty_claims`](#warranty_claims), [`work_orders`](#work_orders)
-- **Tropos Field:** [`field_form_responses`](#field_form_responses), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits)
+- **Tropos Field:** [`field_form_responses`](#field_form_responses), [`field_instrument_certificates`](#field_instrument_certificates), [`field_instruments`](#field_instruments), [`field_measurements`](#field_measurements), [`field_observations`](#field_observations), [`field_sync_operations`](#field_sync_operations), [`field_time_entries`](#field_time_entries), [`service_delegations`](#service_delegations), [`service_visit_events`](#service_visit_events), [`service_visits`](#service_visits)
 - **Tropos Edge:** [`edge_batches`](#edge_batches), [`edge_data_loss`](#edge_data_loss), [`edge_diagnostic_sessions`](#edge_diagnostic_sessions), [`edge_enrolments`](#edge_enrolments), [`edge_equipment_mappings`](#edge_equipment_mappings), [`edge_gateway_keys`](#edge_gateway_keys), [`edge_gateway_signals`](#edge_gateway_signals), [`edge_gateways`](#edge_gateways), [`edge_observations`](#edge_observations), [`edge_profiles`](#edge_profiles), [`edge_request_nonces`](#edge_request_nonces)
 - **Tropos Intelligence:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage)
 - **Public data and cross-product reporting:** [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations)
@@ -1327,7 +1327,7 @@ Created in `0064_energy_report_lifecycle` · RLS: off
 
 C.9.6 §15.1: two-person correction that clears a recorded commissioning date; never moves one.
 
-Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_corrections_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_corrections_guard → energy_commissioning_corrections_guard()
+Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_corrections_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_corrections_guard → energy_commissioning_corrections_guard(), energy_site_must_be_open → energy_site_must_be_open()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1354,7 +1354,7 @@ Created in `0060_energy_commissioning_integrity` · RLS: energy_commissioning_co
 
 C.9.4.4: commissioning checklist and operational acceptance (preparer and acceptor differ); never deleted.
 
-Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_acceptance_results → energy_commissioning_acceptance_results(), energy_commissioning_checklist_guard → energy_commissioning_checklist_guard(), energy_commissioning_records_guard → energy_commissioning_records_guard()
+Created in `0058_energy_commissioning` · RLS: energy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_commissioning_acceptance_results → energy_commissioning_acceptance_results(), energy_commissioning_checklist_guard → energy_commissioning_checklist_guard(), energy_commissioning_records_guard → energy_commissioning_records_guard(), energy_site_must_be_open → energy_site_must_be_open()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1411,7 +1411,7 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · 
 
 15-minute energy per site (kWh; poa_irradiation in kWh/m²), the source of truth for every Energy KPI. source/quality and per-channel provenance; missing intervals stay missing.
 
-Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_intervals_not_after_closing → energy_intervals_not_after_closing()
+Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_intervals_not_after_closing → energy_intervals_not_after_closing(), energy_intervals_not_after_closing_update → energy_intervals_not_after_closing()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1440,7 +1440,7 @@ Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL) 
 
 C.9.5 F1: audited in-service attestation for facilities commissioned before Tropos; never a commissioning record.
 
-Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_legacy_commissioning_guard → energy_legacy_commissioning_guard()
+Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning_tenant (ALL), system_access (ALL) · Triggers: energy_legacy_commissioning_guard → energy_legacy_commissioning_guard(), energy_site_must_be_open → energy_site_must_be_open()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1469,7 +1469,7 @@ Created in `0059_energy_commissioning_basis` · RLS: energy_legacy_commissioning
 
 B39: checklist and two-person acceptance of equipment that replaced other equipment. Separate from the commissioning of the facility.
 
-Created in `0093_energy_site_closing_and_recommissioning` · RLS: energy_recommissioning_tenant (ALL), system_access (ALL) · Triggers: energy_recommissioning_guard → energy_recommissioning_guard()
+Created in `0093_energy_site_closing_and_recommissioning` · RLS: energy_recommissioning_tenant (ALL), system_access (ALL) · Triggers: energy_recommissioning_guard → energy_recommissioning_guard(), energy_site_must_be_open → energy_site_must_be_open()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1647,7 +1647,7 @@ Created in `0093_energy_site_closing_and_recommissioning` · RLS: energy_site_cl
 
 Solar / storage facilities: dc_kwp, ac_kw, time zone, reference yield and tariffs (minor units per kWh). lifecycle planned = no telemetry expected.
 
-Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_closed_guard → energy_sites_closed_guard(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_sites_a_planned_provenance → energy_sites_planned_provenance(), energy_sites_closed_guard → energy_sites_closed_guard(), energy_sites_closed_history_guard → energy_sites_closed_history_guard(), energy_sites_commissioning_guard → energy_sites_commissioning_guard()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -1772,7 +1772,7 @@ Created in `0011_energy_services` · RLS: system_access (ALL), tenant_isolation 
 
 Vendor connections (read-only polling). Credentials are never stored here, only a secret-manager reference.
 
-Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL)
+Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: energy_site_must_be_open_new → energy_site_must_be_open(), energy_site_must_be_open_on → energy_site_must_be_open()
 
 | Column | Type | Null | Default | Description |
 |---|---|:-:|---|---|
@@ -2003,6 +2003,24 @@ Created in `0071_field_visits` · RLS: field_form_responses_access (ALL), system
 **Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); FK FOREIGN KEY (visit_id) REFERENCES service_visits(id); PK PRIMARY KEY (id); unique UNIQUE (visit_id, form_key); unique index field_form_responses_visit_id_form_key_key
 
 **Checks:** ((jsonb_typeof(answers) = 'object'::text))
+
+### field_instrument_certificates
+
+Every calibration certificate recorded for an instrument, append-only. A reading is described by the latest one on record when it was taken.
+
+Created in `0095_field_instrument_certificates` · RLS: system_access (ALL), tenant_isolation (ALL) · Triggers: field_instrument_certificates_append_only → field_append_only()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `instrument_id` | text |  |  |  |
+| `document_id` | text |  |  |  |
+| `due_on` | date |  |  |  |
+| `recorded_by` | text | yes |  |  |
+| `recorded_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (document_id) REFERENCES documents(id); FK FOREIGN KEY (instrument_id) REFERENCES field_instruments(id); FK FOREIGN KEY (recorded_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
 ### field_instruments
 

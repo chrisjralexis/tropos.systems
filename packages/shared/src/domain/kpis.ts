@@ -36,12 +36,17 @@ export const KPI_METHODS: readonly KpiMethod[] = [
 export interface KpiValue { id: string; value: number | null; unit: string; provenance: Provenance; note?: string }
 
 export interface PerformanceInput {
-  dcKwp: number; days: number; refYieldPerDay: number;
+  dcKwp: number; refYieldPerDay: number;
+  /** Days in which readings are expected: those of the period, or of `service` when only part of the period counts. */
+  days: number;
+  /** The part of the period in which the facility was in service (serviceWindow). Coverage and availability are judged on it alone. */
+  service?: { from: number; to: number };
   /** IANA time zone of the site (daylight hours, local days). Never a fixed offset. */
   timeZone: string;
   /** Each channel is independent: null = not provided for that interval (never treated as zero).
    *  `missing` excludes the whole interval (explicit gap or suspect data). `source` is the row's provenance. */
   intervals: { t: number; gen: number | null; cons: number | null; imp: number | null; exp: number | null; bch: number | null; bdis: number | null; poa: number | null; missing: boolean; source?: 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' }[];
+  /** Inverters in service, weighted by time: one that was replaced half-way and its successor count as one. */
   inverterCount: number; batteryUsableKwh: number | null;
   inverterFaults: { raisedAt: number; clearedAt: number | null }[];
   alarms: { severity: string; raisedAt: number; clearedAt: number | null }[];
@@ -78,7 +83,8 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const valid = (x: Iv, c: Ch) => x[c] != null && (x[c] as number) >= 0;
   const ch = (c: Ch) => ok.filter((x) => valid(x, c));
   const val = (rows: Iv[], c: Ch) => total(rows.map((x) => x[c] as number));
-  const cover = (rows: Iv[]) => rows.length / expectedIntervals;
+  const inService = (rows: Iv[]) => (i.service ? rows.filter((x) => x.t >= i.service!.from && x.t < i.service!.to) : rows);
+  const cover = (rows: Iv[]) => inService(rows).length / expectedIntervals;
   const coverNote = (rows: Iv[]) => (rows.length && cover(rows) < MIN_COVERAGE ? `covers ${Math.round(cover(rows) * 100)} % of the period; missing intervals are not counted as zero` : undefined);
   const both = (a: Ch, b: Ch) => ok.filter((x) => valid(x, a) && valid(x, b));
 
@@ -99,20 +105,20 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   // C.9.0 (KPI-01): a result derived from simulated inputs is simulated, whatever the method (weakest input wins).
   add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, 'estimated'));
   add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, 'estimated'));
-  const dayData = G.filter((x) => { const h = localHour(x.t, i.timeZone); return h >= 6 && h < 18; });
+  const dayData = inService(G).filter((x) => { const h = localHour(x.t, i.timeZone); return h >= 6 && h < 18; });
   // Phase 6.5: availability needs telemetry for (nearly) the whole daylight period. Dividing by REPORTED intervals
   // only made half a day of data look like 100 %; alarms alone (no telemetry) made inverters look 100 % available.
   const daylightExpected = Math.max(1, Math.round(i.days * 48));        // 06:00–18:00 local, 15-minute intervals
   const daylightCovered = dayData.length / daylightExpected >= MIN_COVERAGE;
   const daylightNote = dayData.length ? `needs reporting for at least ${MIN_COVERAGE * 100} % of daylight intervals (has ${Math.round((dayData.length / daylightExpected) * 100)} %)` : 'no telemetry in daylight hours';
   add('plant_availability', daylightCovered ? pct(dayData.filter((x) => (x.gen ?? 0) > 0).length / dayData.length) : null, weakest(dayData, 'calculated'), daylightCovered ? undefined : daylightNote);
-  const periodStart = i.periodEnd - i.days * 86_400_000;
+  const periodEnd = i.service?.to ?? i.periodEnd, periodStart = i.service?.from ?? i.periodEnd - i.days * 86_400_000;
   const daylightHours = i.days * 12;
   if (i.inverterCount > 0 && !daylightCovered) add('inverter_availability', null, 'calculated', dayData.length ? daylightNote : 'no telemetry: fault alarms alone cannot show availability');
   else if (i.inverterCount > 0) {
     let faultH = 0;
     for (const f of i.inverterFaults) {
-      const a = Math.max(f.raisedAt, periodStart), b = Math.min(f.clearedAt ?? i.periodEnd, i.periodEnd);
+      const a = Math.max(f.raisedAt, periodStart), b = Math.min(f.clearedAt ?? periodEnd, periodEnd);
       for (let t = Math.floor(a / 3_600_000) * 3_600_000; t < b; t += 3_600_000) { const h = localHour(t, i.timeZone); if (h >= 6 && h < 18) faultH += (Math.min(b, t + 3_600_000) - Math.max(a, t)) / 3_600_000; }
     }
     add('inverter_availability', pct(Math.max(0, 1 - faultH / (i.inverterCount * daylightHours))), i.alarmSource === 'simulated' ? 'simulated' : weakest(dayData, 'calculated'));
@@ -138,7 +144,7 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   add('estimated_savings', savings, weakest(GE, 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
   add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, 'estimated'));
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
-  add('data_completeness', i.days > 0 ? pct(Math.min(1, anyData.length / expectedIntervals)) : null, 'calculated');
+  add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated');
   add('fault_history', i.alarms.length, i.alarmSource === 'simulated' ? 'simulated' : 'measured', (() => {
     const cleared = i.alarms.filter((a) => a.clearedAt != null);
     const mttc = cleared.length ? cleared.reduce((s, a) => s + (a.clearedAt! - a.raisedAt), 0) / cleared.length / 3_600_000 : null;

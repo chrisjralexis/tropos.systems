@@ -11,6 +11,20 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Figures and records that keep their meaning (C.10.7)
+
+Functions of C.10.5 and C.10.6 were tried again with the intention to break them. Each defect was reproduced by a test before it was corrected.
+
+- **Fixed (Energy, integrity):** closing a facility removed it from the totals of the periods in which it operated. In the demonstration, October fell from 32,100 to 14,193 kWh when one facility was closed in November. It stays in those totals, and is in none after its last day.
+- **Fixed (Energy, integrity):** the report of the month in which a facility began or ended called the other days missing data ("52 % complete", "restore data completeness"). Figures are judged over the days in service, and the report says which part of the period that is and when the facility was closed. The report renderer is `tropos.energy.report/2.4`: a report approved and not yet issued goes back for review.
+- **Fixed (Energy, integrity):** after an inverter was replaced, the availability of the months before rose, because the faults of the old one were no longer counted.
+- **Fixed (Energy, integrity):** the capacity, tariffs and commissioning of a closed facility could be changed, a new commissioning could begin there, and a reading after the last day was accepted in the place of one marked missing. The database refuses all of them.
+- **Fixed (Energy):** a report could be prepared for a period in which the facility was already closed. It is refused with the reason.
+- **Fixed (Field, integrity):** a reading sent later was described by the calibration certificate of the day it arrived. It is described by the one on record when it was taken, by the day in Grenada. Certificates that were replaced are kept. A reading made before an instrument was taken out of use is accepted when it arrives after that.
+- **Fixed (Field):** hours in the future were accepted. The review of an older visit could show no hours, because only the newest 500 of the team were loaded. **Added:** a supervisor sees when hours of one person overlap, and a list that is not complete says so.
+- **Fixed (Edge monitor):** in the first minutes after an outage or a renewed key, and after a stop of Tropos Core, gateways were reported as silent, without readings or behind, although nothing could have arrived yet. A loss reported while the monitor was stopped was never announced. "Data loss is over" is no longer said. The limits themselves are unchanged and still wait for REAP.
+- **Migrations:** `0094_closed_facility_history.sql` (additive: guards), `0095_field_instrument_certificates.sql` (additive: one table). **API:** `inServiceDays` and `lifecycle` in the performance of a facility, `closedInPeriod` in the portfolio, `overlaps` and `truncated` in the lists of Field; `dataCompleteness` can be `null`.
+
 ### Functional audit of every product (C.10.6)
 
 Every screen, role and control was used, also with Tropos Core failing: [capabilities, journeys and defects](docs/qa/c10.6-capability-and-defects.md).

@@ -55,9 +55,9 @@ Endpoints: [API reference](../reference/api.md) (`/v1/field/…`, `/v1/service-d
 - **An operation leaves the phone only** when Core has answered for exactly that operation. A busy server or an expired sign-in decides nothing.
 - **Authority is checked when the work arrives,** not when it was typed: membership, delegation, assignment, installation. Work from someone who lost access is quarantined, never applied and never dropped.
 - **Records belong to the customer;** time belongs to the provider. The customer sees the provider organisation, not the employee's name.
-- **Measurements carry their origin** (`manual`, `instrument`, `imported`, `calculated`, `edge`, `synthetic`). "Calibrated" needs a stored document and a date that has not passed.
+- **Measurements carry their origin** (`manual`, `instrument`, `imported`, `calculated`, `edge`, `synthetic`). "Calibrated" needs a stored document and a date that has not passed, both judged on the day the reading was taken, however late it arrives (`field_instrument_certificates`). An instrument taken out of use keeps the readings made before that.
 - **No acceptance limits.** Forms record what was seen. All templates are drafts until REAP engineering approves them.
-- **Hours are recorded, not measured.** The technician types from and to; a supervisor who did not work on the visit confirms or returns them. They belong to the provider and are never shown to the customer. No pay, no rates, no comparison between people.
+- **Hours are recorded, not measured.** The technician types from and to; a supervisor who did not work on the visit confirms or returns them. Hours that lie in the future are refused; hours of one person that overlap are pointed out to the supervisor, and nothing is deducted. They belong to the provider and are never shown to the customer. No pay, no rates, no comparison between people.
 - **Not built, by decision:** location tracking, productivity scores, pay or labour rates.
 
 ## Permissions and boundaries

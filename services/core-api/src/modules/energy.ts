@@ -15,7 +15,7 @@ import {
   isCurrency,
   avoidedSolarKg, estimatedSavingsMinor, expectedGenerationKwh, money, performanceRatio, selfConsumption, selfSufficiency,
   specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
-  MIN_COVERAGE, DEFAULT_TIMEZONE } from '@tropos/shared';
+  MIN_COVERAGE, DEFAULT_TIMEZONE, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { localRange, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
@@ -43,9 +43,22 @@ export function visibleSite(p: Principal, s: Row) {
   return siteAllowed(p, 'energy.read', s.tenant_id as string, s.id as string);
 }
 
-export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date, days: number): Promise<EnergySiteSummaryDto[]> {
+const dayOf = (v: unknown) => (v == null ? null : String(v instanceof Date ? v.toISOString() : v).slice(0, 10));
+/** When a facility was in service within [from, to), in its own calendar. */
+export const serviceOf = (s: Row, from: Date, to: Date) => serviceWindow(from, to, String(s.timezone ?? DEFAULT_TIMEZONE), dayOf(s.commissioned_on), dayOf(s.closed_on));
+/**
+ * What a facility was at the end of a period, on its own calendar. A period that reaches today shows its present state. A period that
+ * ended before the last day of operation still finds it operating: closing a facility does not rewrite the years before (C.10.7).
+ */
+export function lifecycleAt(s: Row, to: Date, now: Date): 'planned' | 'operating' | 'closed' {
+  const last = localDate(new Date(Math.min(to.getTime() - 1, now.getTime())), String(s.timezone ?? DEFAULT_TIMEZONE)), commissioned = dayOf(s.commissioned_on), closed = dayOf(s.closed_on);
+  if (closed && (closed < last || to > now)) return 'closed';
+  return commissioned && commissioned <= last ? 'operating' : 'planned';
+}
+
+export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date, now: Date): Promise<EnergySiteSummaryDto[]> {
   if (!sites.length) return [];
-  const ids = sites.map((s) => s.id);
+  const ids = sites.map((s) => s.id), service = sites.map((s) => serviceOf(s, from, to));
   // Each channel is summed independently over usable intervals; a channel with no data stays NULL (never 0).
   // Ratios use paired sums: only intervals where both inputs exist (docs/53 §1).
   const ok = `quality NOT IN ('missing','suspect')`;
@@ -67,8 +80,10 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       sum(consumption_kwh) FILTER (WHERE ${ok} AND grid_import_kwh IS NOT NULL) cons_pi, sum(grid_import_kwh) FILTER (WHERE ${ok} AND consumption_kwh IS NOT NULL) imp_pc, count(*) FILTER (WHERE ${ok} AND consumption_kwh IS NOT NULL AND grid_import_kwh IS NOT NULL) n_ci,
       ${src('generation_kwh')} src_gen, ${src('consumption_kwh')} src_cons, ${src('grid_import_kwh')} src_imp, ${src('grid_export_kwh')} src_exp,
       CASE WHEN bool_and(poa_irradiation_kwh_m2 IS NOT NULL OR quality='missing') AND count(poa_irradiation_kwh_m2) > 0 THEN sum(poa_irradiation_kwh_m2) END poa,
-      count(*) n, count(*) FILTER (WHERE quality='missing') missing
-    FROM energy_intervals WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY energy_site_id`, [ids, from.toISOString(), to.toISOString()])).rows;
+      count(*) n, count(*) FILTER (WHERE quality='missing') missing, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
+    FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[]) AS w(service_site, service_from, service_to) ON w.service_site = energy_site_id
+    WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY energy_site_id`,
+    [ids, from.toISOString(), to.toISOString(), ids, service.map((w) => w.from.toISOString()), service.map((w) => w.to.toISOString())])).rows;
   const devices = (await q.query<Row>('SELECT * FROM energy_devices WHERE energy_site_id = ANY($1) ORDER BY id', [ids])).rows;
   // C.9.6.3 (C963-11): the latest received interval and its generation value, so "generating now", "zero output" and
   // "no recent data" are told apart (historical generation in the period is not evidence of current operation).
@@ -76,12 +91,12 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     WHERE energy_site_id = ANY($1) AND quality <> 'missing' ORDER BY energy_site_id, interval_start DESC`, [ids])).rows;
   const alarms = (await q.query<Row>('SELECT energy_site_id, count(*) n FROM alarms WHERE energy_site_id = ANY($1) AND cleared_at IS NULL GROUP BY 1', [ids])).rows;
   const integ = (await q.query<Row>('SELECT adapter, status FROM integration_connections WHERE tenant_id = ANY($1)', [[...new Set(sites.map((s) => s.tenant_id))]])).rows;
-  return sites.map((s) => {
+  return sites.map((s, at) => {
     // Territory configuration decides currency and grid factor (A-17); unknown territory → GD defaults are NOT assumed for money.
     const factor = territoryFactor(s.territory_factor as string | null); // never another territory's factor (Phase 6 WS3)
     const currency = isCurrency(s.territory_currency) ? s.territory_currency : null;
     const a = agg.find((x) => x.energy_site_id === s.id);
-    const expectedIntervals = Math.round(days * 96);
+    const expectedIntervals = Math.round(service[at]!.days * 96); // only while it was in service
     const t: EnergyTotals = { generationKwh: num(a?.gen), consumptionKwh: num(a?.cons), gridImportKwh: num(a?.imp), gridExportKwh: num(a?.exp),
       batteryChargeKwh: num(a?.bch), batteryDischargeKwh: num(a?.bdis), poaIrradiationKwhM2: a?.poa == null ? null : num(a.poa), intervals: num(a?.n), incompleteIntervals: num(a?.missing) };
     const orNull = (v: unknown) => (v == null ? null : num(v));
@@ -98,10 +113,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     const prov = { generation: (a?.src_gen ?? 'unavailable') as Provenance, consumption: (a?.src_cons ?? 'unavailable') as Provenance, gridImport: (a?.src_imp ?? 'unavailable') as Provenance, gridExport: (a?.src_exp ?? 'unavailable') as Provenance };
     return {
       id: s.id as string, tenantId: s.tenant_id as string, name: s.name as string, portfolio: s.portfolio as string, segment: s.segment as string, dcKwp: kwp, parish: s.parish as string,
-      commissionedOn: s.commissioned_on ? (s.commissioned_on instanceof Date ? s.commissioned_on.toISOString().slice(0, 10) : String(s.commissioned_on).slice(0, 10)) : null,
-      closedOn: s.closed_on ? (s.closed_on instanceof Date ? s.closed_on.toISOString().slice(0, 10) : String(s.closed_on).slice(0, 10)) : null,
-      // Planned until commissioned on or before the end of the reporting period.
-      lifecycle: s.closed_on ? 'closed' : s.commissioned_on && (s.commissioned_on instanceof Date ? s.commissioned_on.getTime() : Date.parse(String(s.commissioned_on))) <= to.getTime() ? 'operating' : 'planned',
+      commissionedOn: dayOf(s.commissioned_on), closedOn: dayOf(s.closed_on), lifecycle: lifecycleAt(s, to, now),
       chargingSiteId: (s.charging_site_id as string) ?? null,
       recordKind: (s.record_kind as 'client' | 'project' | 'synthetic') ?? 'client', acKw: s.ac_kw == null ? null : num(s.ac_kw), locationPrecision: (s.location_precision as 'surveyed' | 'approximate') ?? 'surveyed',
       period: { from: from.toISOString(), to: to.toISOString() },
@@ -113,10 +125,10 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       avoidedKgCo2: hasGen && factor ? avoidedSolarKg(t.generationKwh, factor) : null, emissionFactorId: factor?.id ?? null,
       estimatedSavings: currency && pairedGE ? money(estimatedSavingsMinor(pairedGE, num(s.import_tariff_minor_per_kwh), num(s.export_credit_minor_per_kwh)), currency) : null,
       tariffsConfirmed: !!s.tariffs_confirmed,
-      dataCompleteness: expectedIntervals ? Math.min(1, (t.intervals - t.incompleteIntervals) / expectedIntervals) : 0,
+      dataCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service) / expectedIntervals) : null,
       // Telemetry freshness: latest complete 15-min interval. live ≤ 2 h, stale beyond, unavailable if none.
       ...(() => { const l = latest.find((x) => x.energy_site_id === s.id); const at = l?.t ? new Date(l.t as string) : null;
-        const ageH = at ? (to.getTime() > Date.now() ? Date.now() - at.getTime() : to.getTime() - at.getTime()) / 3_600_000 : null;
+        const ageH = at ? (Math.min(to.getTime(), now.getTime()) - at.getTime()) / 3_600_000 : null;
         return { latestIntervalAt: at ? at.toISOString() : null, telemetryFreshness: ageH == null ? 'unavailable' : ageH <= 2.25 ? 'live' : 'stale', latestGenerationKwh: l?.g == null ? null : num(l.g), latestProvenance: (l?.p as string | undefined) ?? null }; })(),
       openAlarms: num(alarms.find((x) => x.energy_site_id === s.id)?.n),
       devices: devices.filter((d) => d.energy_site_id === s.id).map((d) => ({
@@ -165,7 +177,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       const out: EnergySiteSummaryDto[] = [];
       for (const [zone, group] of byZone) {
         const zp = period(deps, { from: per.fromDate, to: per.toDate }, false, zone);
-        out.push(...await summarise(q, group, zp.from, zp.to, zp.days));
+        out.push(...await summarise(q, group, zp.from, zp.to, deps.now()));
       }
       return out.sort((x, y) => x.id.localeCompare(y.id));
     });
@@ -173,17 +185,19 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     if (!money0) for (const d of data) d.estimatedSavings = null;
     // Outside demo/test, synthetic (fictional) facilities are listed but never added to a real portfolio's totals
     // (Phase 6.1 §11, the same rule as institutional reports); the exclusion is counted.
-    // A closed facility is listed (its history stays readable) and belongs to no total (B25); how many there are is said.
-    const open = data.filter((s) => s.lifecycle !== 'closed');
-    const totalled = deps.cfg.REPORTS_INCLUDE_SYNTHETIC === 'on' ? open : open.filter((s) => s.recordKind !== 'synthetic');
+    // A facility that was closed by the end of the period (B25) is no capacity, no site and no open alarm any more. What it generated
+    // while it was in service stays in the totals of that time, and how many such facilities there are is said (C.10.7).
+    const open = data.filter((s) => s.lifecycle !== 'closed'), counted = data.filter((s) => s.lifecycle !== 'closed' || s.closedOn! >= per.fromDate);
+    const real = (list: EnergySiteSummaryDto[]) => (deps.cfg.REPORTS_INCLUDE_SYNTHETIC === 'on' ? list : list.filter((s) => s.recordKind !== 'synthetic'));
+    const totalled = real(counted), operatingNow = real(open);
     const portfolio = {
       sites: open.length, dcKwp: open.reduce((a, s) => a + s.dcKwp, 0), closedSites: data.length - open.length,
-      excludedSyntheticSites: open.length - totalled.length,
+      closedInPeriod: totalled.length - operatingNow.length, excludedSyntheticSites: open.length - operatingNow.length,
       // Totals cover only sites with data, and say how many: a site without data is never counted as zero.
       generationKwh: totalled.some((s) => s.generationKwh != null) ? totalled.reduce((a, s) => a + (s.generationKwh ?? 0), 0) : null,
-      generationSitesReporting: totalled.filter((s) => s.generationKwh != null).length,
+      generationSitesReporting: operatingNow.filter((s) => s.generationKwh != null).length,
       avoidedKgCo2: totalled.some((s) => s.avoidedKgCo2 != null) ? totalled.reduce((a, s) => a + (s.avoidedKgCo2 ?? 0), 0) : null,
-      avoidedSitesReporting: totalled.filter((s) => s.avoidedKgCo2 != null).length,
+      avoidedSitesReporting: operatingNow.filter((s) => s.avoidedKgCo2 != null).length,
       openAlarms: open.reduce((a, s) => a + s.openAlarms, 0),
       // Portfolio total only when every site reports in one currency — never sum across currencies.
       estimatedSavings: (() => {
@@ -204,7 +218,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       const s = (await q.query<Row>(`${SITE_SQL} WHERE e.id=$1`, [c.req.param('id')])).rows[0];
       if (!s || !visibleSite(p, s)) return null;
       per = period(deps, pq, long, String(s.timezone ?? DEFAULT_REPORT_ZONE)); // the site's own calendar
-      const [summary] = await summarise(q, [s], per.from, per.to, per.days);
+      const [summary] = await summarise(q, [s], per.from, per.to, deps.now());
       const bq = c.req.query('bucket');
       const bucket = bq === 'hour' || bq === 'month' || bq === 'year' ? bq : 'day'; // whitelisted before interpolation
       // Buckets follow the site's own time zone (parameter, never interpolated).

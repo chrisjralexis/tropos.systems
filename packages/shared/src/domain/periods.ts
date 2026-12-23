@@ -69,5 +69,17 @@ export function localPeriod(label: string, timeZone: string): LocalPeriod | null
   return null;
 }
 
+/**
+ * The part of [from, to) in which something was in service: from its first day to its last day, both included, in its own calendar.
+ * Before and after, no readings are expected, so none are missing (C.10.7). A side without a date is not cut. `days` is 0 when it was
+ * never in service in the period.
+ */
+export function serviceWindow(from: Date, to: Date, timeZone: string, firstDay: string | null, lastDay: string | null): { from: Date; to: Date; days: number } {
+  const first = firstDay ? localPeriod(firstDay, timeZone) : null, last = lastDay ? localPeriod(lastDay, timeZone) : null;
+  const a = Math.min(Math.max(from.getTime(), first ? Date.parse(first.from) : -Infinity), to.getTime());
+  const b = Math.max(Math.min(to.getTime(), last ? Date.parse(last.to) : Infinity), a);
+  return { from: new Date(a), to: new Date(b), days: (b - a) / 86_400_000 };
+}
+
 /** The current local month label (YYYY-MM) in a zone. */
 export const localMonthOf = (at: Date, timeZone: string) => localDate(at, timeZone).slice(0, 7);

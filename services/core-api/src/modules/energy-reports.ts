@@ -97,7 +97,7 @@ async function commissioningSnapshot(deps: Deps, siteId: string, ref: { recordId
     const snap: CommissioningReportInput = {
       kind: 'commissioning', clientName: (s.tenant_name as string) ?? null, generatedAt: deps.now().toISOString(), basis,
       site: { id: s.id as string, name: s.name as string, portfolio: s.portfolio_name as string, parish: s.parish as string, dcKwp: Number(s.dc_kwp), acKw: s.ac_kw == null ? null : Number(s.ac_kw),
-        recordKind: s.record_kind as string, lifecycle: s.commissioned_on ? 'operating' : 'planned', commissionedOn: d10(s.commissioned_on), commissioningBasis: (s.commissioning_basis as string) ?? null,
+        recordKind: s.record_kind as string, lifecycle: s.closed_on ? 'closed' : s.commissioned_on ? 'operating' : 'planned', commissionedOn: d10(s.commissioned_on), commissioningBasis: (s.commissioning_basis as string) ?? null,
         targetCommissioningOn: d10(s.target_commissioning_on), devices: devices.map((d) => ({ kind: d.kind as string, manufacturer: d.manufacturer as string, model: d.model as string, serial: (d.serial as string) ?? null })) },
       record: rec ? { id: rec.id as string, status: rec.status as string, standardReference: (rec.standard_reference as string) ?? STANDARD_REFERENCE, preparedBy: n(rec.prepared_by)!, preparedAt: iso(rec.prepared_at)!,
         submittedAt: iso(rec.submitted_at), decidedBy: n(rec.decided_by), decidedAt: iso(rec.decided_at), decisionNote: (rec.decision_note as string) ?? null, operationalAcceptanceDate: d10(rec.operational_acceptance_date),
@@ -216,7 +216,7 @@ const event = (q: Queryable, revisionId: string, tenantId: string, action: strin
   q.query('INSERT INTO energy_report_events (id, revision_id, tenant_id, action, actor, note, at) VALUES ($1,$2,$3,$4,$5,$6,now())', [newId('rev'), revisionId, tenantId, action, actor, note]);
 
 export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
-  const site = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, record_kind, timezone FROM energy_sites WHERE id=$1', [id]))).rows[0];
+  const site = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, record_kind, timezone, closed_on::text AS closed_on FROM energy_sites WHERE id=$1', [id]))).rows[0];
   // C963-08: what a customer may see. Drafts and reviews are internal; an issued revision stays visible after it is
   // superseded or withdrawn, with that status, so nobody unknowingly relies on a replaced or withdrawn report.
   const customerVisible = (v: Row) => v.state === 'issued' || v.state === 'superseded' || (v.state === 'withdrawn' && v.issued_at != null);
@@ -327,6 +327,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     } else {
       if (!req.from || !req.to || !(req.from < req.to)) throw new ApiError('bad_request', 'from and to (from before to) are required; to is the day after the last day reported');
       if (localStart(req.to).getTime() - localStart(req.from).getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
+      if (s.closed_on && req.from > (s.closed_on as string)) throw new ApiError('unprocessable', `this facility was closed after ${s.closed_on as string}; there is no operation to report in a period after that`);
       from = req.from; to = req.to;
     }
     const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND (

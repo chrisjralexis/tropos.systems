@@ -11,7 +11,7 @@ import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, type SiteWork } from './attention';
 import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
-type Pf = { sites: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
+type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
  *  sensor, so the same heading meant two different things (C.10.1). null = nothing to compare. */
 export function vsExpected(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'generationKwh' | 'expectedKwh'>): number | null {
@@ -77,7 +77,7 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
           note={`${operating.length} operating site${operating.length === 1 ? '' : 's'}${acKnown.length ? ` · ${fmtNumber(sum(acKnown, (s) => s.acKw), 0)} kW AC on ${acKnown.length}` : ''}`} />
         <MetricCard label="Planned capacity" value={fmtNumber(sum(planned, (s) => s.dcKwp), 1)} unit="kWp DC" note={`${planned.length} planned · no generation is attributed`} />
         <MetricCard label={`Generation, ${periodLabel}`} value={pf ? kwh(pf.generationKwh) : '—'}
-          source={SRC[weakest(operating.map((s) => s.provenance?.generation))] ?? 'none'} note={pf ? `${pf.generationSitesReporting} of ${operating.length} operating sites reporting; gaps are not filled` : undefined} />
+          source={SRC[weakest([...operating, ...closed].map((s) => s.provenance?.generation))] ?? 'none'} note={pf ? `${pf.generationSitesReporting} of ${operating.length} operating sites reporting${pf.closedInPeriod ? `, and ${pf.closedInPeriod} until ${pf.closedInPeriod === 1 ? 'it was' : 'they were'} closed` : ''}; gaps are not filled` : undefined} />
         <MetricCard label="Sites needing attention" value={queue.length} note={queue.length ? `${queue.filter((r) => r.attention.level === 'investigate').length} to investigate` : 'None'} />
         <MetricCard label="Open alarms" value={pf?.openAlarms ?? '—'} source="reported" />
         <MetricCard label="Mean data completeness" value={pct(completeness)} source="calculated" note="Share of expected 15-minute intervals, operating sites" />
@@ -118,7 +118,7 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
         </div>
       </Card>
       {closed.length ? (
-        <Card title={`Closed facilities (${closed.length})`} subtitle="Out of service for good. Their history stays readable; they are in none of the figures above.">
+        <Card title={`Closed facilities (${closed.length})`} subtitle="Out of service for good. Their history stays readable, and what they generated before their last day stays in the totals of that time.">
           <DataTable rows={closed} rowKey={(s) => s.id} caption="Closed facilities" columns={[
             { id: 'name', header: 'Site', sort: (s) => s.name, cell: (s) => <><a className="tp-link" href={`#/site/${s.id}`}>{s.name}</a><div style={{ fontSize: 12, color: 'var(--tp-color-text-secondary)' }}>{s.portfolio} · {s.parish}</div></> },
             { id: 'on', header: 'Last day of operation', sort: (s) => s.closedOn ?? null, cell: (s) => (s.closedOn ? new Date(`${s.closedOn}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—') },

@@ -101,6 +101,12 @@ queue while no health report is accepted, and for `health_refused` when the gate
 request without the signature of the gateway's approved key opens and closes nothing. Energy lists the latest 20
 problems of a gateway with their beginning and end. The limits are proposals of engineering, not agreed response times.
 
+Nothing is late before it could have arrived (C.10.7). The limits count from the return of the gateway after an outage, from
+the approval of a renewed key, and from the first look after a pause of more than seven minutes, which means that Tropos Core
+itself was stopped. A queue that is still old 15 minutes after the return is reported. Losses and rejected readings are those
+since the previous look, also when that was long ago. When they end, the message says that no more were reported: what was lost
+stays lost. A pause of five to seven minutes can still raise `offline` for gateways that were due in it; it ends at the next look.
+
 Alerts go to the operator's alert channel of the deployment (`ALERT_WEBHOOK_URL`); no e-mail or message is sent to a
 customer. They carry identifiers only. A
 signal describes communication, never the condition of equipment.

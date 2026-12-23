@@ -83,8 +83,9 @@ export interface VehicleDto {
 export interface EnergySiteSummaryDto {
   id: string; tenantId: string; name: string; portfolio: string; segment: string; dcKwp: number; parish: string;
   chargingSiteId: string | null;
-  /** 'planned' until commissioned (commissionedOn on or before the period end); planned sites have no telemetry. commissionedOn may be a target date.
-   *  'closed' (B25): out of service since the end of closedOn. It keeps its history and is in no total of a portfolio. */
+  /** What the facility was at the end of the period. 'planned' until commissioned (commissionedOn on or before the period end); planned sites have
+   *  no telemetry. commissionedOn may be a target date. 'closed' (B25): out of service since the end of closedOn. It keeps its history; what it
+   *  generated before stays in the totals of that time. */
   lifecycle: 'operating' | 'planned' | 'closed'; commissionedOn: string | null; closedOn?: string | null;
   /** synthetic = fictional demo asset; project = real REAP project record; client = real client asset (Phase 6). */
   recordKind: 'client' | 'project' | 'synthetic'; acKw: number | null; locationPrecision: 'surveyed' | 'approximate';
@@ -100,7 +101,8 @@ export interface EnergySiteSummaryDto {
   avoidedKgCo2: number | null; emissionFactorId: string | null;
   /** null when the caller's role may not see financial figures (e.g. O&M technician). */
   estimatedSavings: Money | null;
-  dataCompleteness: number;
+  /** Share of the readings expected while the facility was in service; null when it was not in service in the period. */
+  dataCompleteness: number | null;
   /** C.9.6.3: latest received interval (any period), how fresh it is, and its generation value (null = channel not reported; 0 = measured zero). */
   latestIntervalAt?: string | null; telemetryFreshness?: 'live' | 'stale' | 'unavailable'; latestGenerationKwh?: number | null; latestProvenance?: string | null;
   openAlarms: number;

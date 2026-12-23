@@ -160,7 +160,7 @@ function ClosingCard({ d, docs, siteId, busy, post }: { d: Data; docs: Doc[]; si
             { id: 'when', header: 'Decided', cell: (r) => when(r.decidedAt) },
           ]} />) : null}
         {waiting ? <ConfirmDialog open={sure} danger={waiting.kind === 'close'} busy={busy} title={waiting.kind === 'close' ? 'Close this facility?' : 'Reopen this facility?'}
-          consequence={waiting.kind === 'close' ? `Its last day of operation is ${when(waiting.closedOn)}. After that it takes no new work, equipment or data and leaves the figures of the portfolio. Everything recorded stays. Two people can reopen it.` : 'It is part of the portfolio again and accepts work and data. Connections to data sources stay off until a person enables them.'}
+          consequence={waiting.kind === 'close' ? `Its last day of operation is ${when(waiting.closedOn)}. After that it takes no new work, equipment or data and is no longer one of the operating facilities. Its capacity, tariffs and commissioning are kept as they are. Everything recorded stays. Two people can reopen it.` : 'It is part of the portfolio again and accepts work and data. Connections to data sources stay off until a person enables them.'}
           confirmLabel={waiting.kind === 'close' ? 'Close facility' : 'Reopen facility'} onCancel={() => setSure(false)} onConfirm={() => void decide('applied', 'Done.').then(() => setSure(false))} /> : null}
       </div>
     </Card>

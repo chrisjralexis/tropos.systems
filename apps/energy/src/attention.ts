@@ -22,7 +22,7 @@ export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | n
     const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
     if (u?.severity === 'investigate') serious.push(why); else if (u?.severity === 'watch') rest.push(why);
     if (s.generationKwh == null) rest.push('no generation data in the period');
-    else if (s.dataCompleteness < 0.9) rest.push(`data completeness ${Math.round(s.dataCompleteness * 100)} %`);
+    else if (s.dataCompleteness != null && s.dataCompleteness < 0.9) rest.push(`data completeness ${Math.round(s.dataCompleteness * 100)} %`);
   }
   if (w?.dueSoon) rest.push(`${many(w.dueSoon, 'job')} due within 7 days`);
   return serious.length || rest.length ? { level: serious.length ? 'investigate' : 'watch', reasons: [...serious, ...rest] } : null;

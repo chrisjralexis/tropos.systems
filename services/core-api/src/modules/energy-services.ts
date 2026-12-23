@@ -10,7 +10,7 @@
 // accepting a risk and warranty decisions need energy.write. Everything is tenant-isolated (RLS) and audited.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate } from '@tropos/shared';
+import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
@@ -19,6 +19,7 @@ import type { Queryable } from '../db/db';
 import { deriveRecommendations } from '../services/energy-report';
 import { copilotCautions, copilotEvidence } from '../services/copilot-evidence';
 import { ApiError, notFound } from '../http/errors';
+import { lifecycleAt, serviceOf } from './energy';
 
 type Row = Record<string, unknown>;
 const Period = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
@@ -50,26 +51,37 @@ export function intervalProvenance(r: Row): (typeof PROV_ORDER)[number] {
 }
 
 /** Performance indicators for one site row (joined with its territory) over [from, to). Used by the API and client reports. */
-export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date) {
-  const days = (to.getTime() - from.getTime()) / 86_400_000;
+export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date, now: Date) {
+  const service = serviceOf(s, from, to), days = service.days; // readings are expected only while the facility was in service
   const data = {
     iv: (await q.query<Row>(`SELECT interval_start, generation_kwh, consumption_kwh, grid_import_kwh, grid_export_kwh, battery_charge_kwh, battery_discharge_kwh, poa_irradiation_kwh_m2, source, quality, channel_provenance
       FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`, [s.id, from.toISOString(), to.toISOString()])).rows,
-    devices: (await q.query<Row>(`SELECT id, kind, capacity_kwh FROM energy_devices WHERE energy_site_id=$1 AND decommissioned_on IS NULL`, [s.id])).rows,
+    // With the days each was in service: a replacement begins on the day of the exchange, and what it replaced ends there (C.10.7).
+    devices: (await q.query<Row>(`SELECT d.id, d.kind, d.capacity_kwh, d.decommissioned_on::text AS last_day, (SELECT max(o.decommissioned_on)::text FROM energy_devices o WHERE o.replaced_by = d.id) AS replaced_on
+      FROM energy_devices d WHERE d.energy_site_id=$1`, [s.id])).rows,
     alarms: (await q.query<Row>(`SELECT device_id, severity, raised_at, cleared_at FROM alarms WHERE energy_site_id=$1 AND raised_at < $3 AND (cleared_at IS NULL OR cleared_at >= $2)`, [s.id, from.toISOString(), to.toISOString()])).rows,
   };
-  const inverters = new Set(data.devices.filter((d) => d.kind === 'inverter').map((d) => d.id));
-  const battery = data.devices.filter((d) => d.kind === 'battery').reduce((a, d) => a + num(d.capacity_kwh), 0);
-  const planned = !s.commissioned_on || new Date(s.commissioned_on as string).getTime() > to.getTime();
+  // C.10.7: the equipment of the period, not that of today. An inverter that failed and was replaced later still failed then: counting
+  // only the present ones made a past month look better after an exchange. The day of an exchange belongs to the new device.
+  const zone = String(s.timezone ?? s.territory_timezone ?? 'UTC');
+  const dayBefore = (d: string) => new Date(Date.parse(d) - 86_400_000).toISOString().slice(0, 10);
+  const equipment = data.devices.map((d) => {
+    const w = serviceWindow(service.from, service.to, zone, (d.replaced_on as string | null) ?? null, d.last_day ? dayBefore(d.last_day as string) : null);
+    return { id: d.id as string, kind: d.kind as string, capacityKwh: num(d.capacity_kwh), until: w.to.getTime(), share: days ? w.days / days : 0 };
+  }).filter((d) => d.share > 0);
+  const inverters = equipment.filter((d) => d.kind === 'inverter'), inverterOf = new Map(inverters.map((d) => [d.id, d]));
+  const battery = equipment.filter((d) => d.kind === 'battery').reduce((a, d) => a + d.capacityKwh * d.share, 0);
+  const lifecycle = lifecycleAt(s, to, now), planned = lifecycle === 'planned';
   const factor = (() => { try { return emissionFactor((s.emission_factor_id as string) ?? undefined); } catch { return null; } })();
   const n = (v: unknown) => (v == null ? null : Number(v));
   const kpis = planned ? [] : computePerformance({
-    dcKwp: num(s.dc_kwp), days, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), timeZone: String(s.timezone ?? s.territory_timezone ?? 'UTC'),
+    dcKwp: num(s.dc_kwp), days, service: { from: service.from.getTime(), to: service.to.getTime() }, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), timeZone: zone,
     intervals: data.iv.map((r) => ({ t: new Date(r.interval_start as string).getTime(), gen: n(r.generation_kwh), cons: n(r.consumption_kwh), imp: n(r.grid_import_kwh), exp: n(r.grid_export_kwh),
       bch: n(r.battery_charge_kwh), bdis: n(r.battery_discharge_kwh), poa: n(r.poa_irradiation_kwh_m2), source: intervalProvenance(r), missing: r.quality === 'missing' || r.quality === 'suspect' })),
-    inverterCount: inverters.size, batteryUsableKwh: battery || null,
-    inverterFaults: data.alarms.filter((a) => inverters.has(a.device_id as string) && (a.severity === 'major' || a.severity === 'critical'))
-      .map((a) => ({ raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: a.cleared_at ? new Date(a.cleared_at as string).getTime() : null })),
+    inverterCount: inverters.reduce((a, d) => a + d.share, 0), batteryUsableKwh: battery || null,
+    // A fault of a device that was taken out ends with its service, also when nobody cleared the alarm.
+    inverterFaults: data.alarms.filter((a) => inverterOf.has(a.device_id as string) && (a.severity === 'major' || a.severity === 'critical'))
+      .map((a) => ({ raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: Math.min(a.cleared_at ? new Date(a.cleared_at as string).getTime() : Infinity, inverterOf.get(a.device_id as string)!.until) })),
     alarmSource: s.record_kind === 'synthetic' ? 'simulated' : 'measured',
     alarms: data.alarms.map((a) => ({ severity: a.severity as string, raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: a.cleared_at ? new Date(a.cleared_at as string).getTime() : null })),
     tariffs: { importMinorPerKwh: n(s.import_tariff_minor_per_kwh), exportMinorPerKwh: n(s.export_credit_minor_per_kwh), confirmed: !!s.tariffs_confirmed },
@@ -79,7 +91,15 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed' : 'measured';
   // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
   const newest = data.iv.reduce((t, r) => (r.quality === 'missing' || r.quality === 'suspect' ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
-  return { days, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
+  return { days, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
+}
+
+/** The same fact for a reader of an AI answer: the facility was in service on only some of the days asked about. */
+function partOfPeriod(s: Row, perf: { days: number; lifecycle: string }, from: Date, to: Date, timeZone: string): string | null {
+  const all = Math.round((to.getTime() - from.getTime()) / 86_400_000), days = Math.round(perf.days);
+  if (days >= all) return null;
+  const w = serviceOf(s, from, to), last = localDate(new Date(w.to.getTime() - 1), timeZone);
+  return `The facility was in service on ${days} of these ${all} days${perf.lifecycle === 'closed' ? ` and was closed after ${last}` : ''}. The figures are about the days in service.`;
 }
 
 export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
@@ -100,11 +120,11 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const to = q0.to ? localStart(q0.to, String(s.timezone ?? DEFAULT_TIMEZONE)) : localEndOfToday(deps.now(), String(s.timezone ?? DEFAULT_TIMEZONE));
     const from = q0.from ? localStart(q0.from, String(s.timezone ?? DEFAULT_TIMEZONE)) : new Date(to.getTime() - 30 * 86_400_000);
     if (!(from < to) || to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'invalid period (max 400 days)');
-    const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to));
+    const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
     // Financial indicators only for roles with tenant reporting (technicians see energy, not money).
     const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
     return c.json({
-      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString(), days: perf.days }, lifecycle: perf.planned ? 'planned' : 'operating',
+      energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString(), days: (to.getTime() - from.getTime()) / 86_400_000, inServiceDays: perf.days }, lifecycle: perf.lifecycle,
       currency: (s.currency as string) ?? null, timezone: s.timezone, emissionFactor: perf.factor ? { id: perf.factor.id, kgPerKwh: perf.factor.gridKgCo2PerKwh, status: perf.factor.status } : null,
       dataBasis: perf.dataBasis,
       kpis: perf.kpis.filter((k) => money || k.id !== 'estimated_savings').map((k) => ({ ...k, method: KPI_METHODS.find((m) => m.id === k.id) })),
@@ -139,9 +159,9 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const req = await body(c, CopilotIn);
     const tz = String(s.timezone ?? DEFAULT_TIMEZONE);
     const to = localEndOfToday(deps.now(), tz), from = new Date(to.getTime() - 30 * 86_400_000);
-    const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to));
+    const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
     const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
-    const evidence = perf.planned ? [] : copilotEvidence(perf.kpis, { from, to, days: perf.days, timeZone: tz, money, currency: (s.currency as string | null) ?? null });
+    const evidence = perf.planned ? [] : copilotEvidence(perf.kpis, { from, to, days: (to.getTime() - from.getTime()) / 86_400_000, timeZone: tz, money, currency: (s.currency as string | null) ?? null });
     const r = perf.planned || !evidence.length
       ? { status: 'unavailable' as const, reason: 'no_indicators', detail: 'this site has no calculated indicators for the period (planned facility or no data)' }
       : await deps.ai.ask({ feature: 'energy.copilot', tenantId: s.tenant_id as string, userId: p.userId, dataClass: perf.dataBasis === 'synthetic' ? 'synthetic' : 'customer',
@@ -149,7 +169,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
         stillAuthorised: () => copilotStillAuthorised(p.userId, s.tenant_id as string, s.id as string) });
     return c.json({
       energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString() }, timezone: tz, dataBasis: perf.dataBasis, latestReading: perf.latestReading, evidence,
-      cautions: perf.planned ? [] : copilotCautions(evidence, perf.dataBasis),
+      cautions: perf.planned ? [] : copilotCautions(evidence, perf.dataBasis, partOfPeriod(s, perf, from, to, tz)),
       answer: r.status === 'ok' ? r.output : null,
       ai: r.status === 'ok' ? { status: 'ok', provider: r.usage.provider, model: r.usage.model, costUsd: r.usage.costUsd, cached: r.cached } : { status: r.status, reason: r.reason, detail: r.detail },
       notice: 'Advisory explanation of calculated indicators. It does not control equipment and is not an engineering assessment; hypotheses need checking on site.',

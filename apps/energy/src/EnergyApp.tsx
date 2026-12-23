@@ -23,7 +23,7 @@ import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { LifecycleCards } from './Lifecycle';
 import { SetupSummary } from './SetupSummary';
-import { formatMoney, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
+import { localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { ReportingConsentCard } from './Reporting';
@@ -116,7 +116,6 @@ const parseRoute = (): Route => {
 // hash, and "Back to portfolio" restores it, so filters survive portfolio → facility → back. Kept for the tab only
 // (sessionStorage, best effort); a facility opened from a deep link returns to the unfiltered portfolio.
 const RETURN_KEY = 'tropos.energy.portfolioReturn';
-const openSite = (id: string) => { location.hash = `#/site/${id}`; };
 const portfolioReturn = () => {
   let h = '';
   try { h = sessionStorage.getItem(RETURN_KEY) ?? ''; } catch { /* storage unavailable */ }
@@ -247,30 +246,10 @@ export function EnergyApp() {
   };
 
   // ── portfolio ──
-  // A closed facility (B25) keeps its page and its history; it is in no figure, no list of work and no choice for new work.
+  // A closed facility (B25) keeps its page and its history; it is in no list of work and no choice for new work.
   const everySite = portfolio.data?.data ?? [], sites = everySite.filter((s) => s.lifecycle !== 'closed'), closedSites = everySite.filter((s) => s.lifecycle === 'closed');
   const pf = portfolio.data?.portfolio;
   const operating = sites.filter((s) => s.lifecycle !== 'planned');
-  const money = sites.some((s) => s.estimatedSavings != null) || sites.length === 0;
-  const portfolioTiles = pf ? [
-    tile('GENERATION', fmtKwh(pf.generationKwh), weakestSrc(operating.map((x) => x.provenance?.generation)), `${pf.generationSitesReporting} of ${pf.sites} sites reporting${pf.excludedSyntheticSites ? ` (${pf.excludedSyntheticSites} synthetic excluded)` : ""}; missing intervals are not counted as zero`),
-    tile('AVOIDED CO₂', pf.avoidedKgCo2 == null ? '—' : (pf.avoidedKgCo2 / 1000).toFixed(1) + ' t', pf.avoidedKgCo2 == null ? 'unavailable' : 'estimated',
-      pf.avoidedKgCo2 == null ? 'No site has generation data and a configured emission factor for this period'
-        : `${pf.avoidedSitesReporting} of ${pf.sites} sites; territory grid factor ${[...new Set(operating.map((x) => x.emissionFactorId).filter(Boolean))].join(', ') || '—'}, to verify`),
-    money && pf.estimatedSavings ? tile('EST. SAVINGS', formatMoney(pf.estimatedSavings), 'estimated', 'Placeholder tariffs')
-      : tile('EST. SAVINGS', '—', 'unavailable', 'Financial figures are not shared with your role'),
-    tile('OPEN ALARMS', String(pf.openAlarms), 'reported', pf.openAlarms ? 'Across your sites' : 'None open'),
-  ] : [];
-  const siteRows = sites.map((s) => {
-    const planned = s.lifecycle === 'planned';
-    return {
-      name: s.name, meta: `${s.portfolio} · ${s.segment}${s.chargingSiteId ? ' · EV charging on site' : ''}${planned ? ' · planned, not yet commissioned' : ''}`,
-      kwp: s.dcKwp.toFixed(1), gen: planned ? '—' : fmtKwh(s.generationKwh), yield: planned || s.specificYield == null ? '—' : s.specificYield.toFixed(1),
-      pr: pct(s.performanceRatio), selfSuff: planned ? '—' : pct(s.selfSufficiency), data: planned ? '—' : pct(s.dataCompleteness),
-      alarms: s.openAlarms ? `${s.openAlarms} alarm${s.openAlarms === 1 ? '' : 's'}` : '0', alBg: s.openAlarms ? '#FDF1EF' : '#F3F1EC', alFg: s.openAlarms ? '#8E2B20' : '#5F6270',
-      open: () => openSite(s.id), ...status(s),
-    };
-  });
 
   // ── site detail ──
   // Another period of the SAME site and account is being read: the page keeps its place, its name and what does not depend
@@ -281,7 +260,7 @@ export function EnergyApp() {
   const d = site.data ?? (siteKey && kept.current?.key === siteKey ? kept.current.site : undefined);
   const waiting = !!d && !site.data;
   // The site's name is known from the portfolio before its own data arrives, so the page can open at once.
-  const known = siteId ? sites.find((s) => s.id === siteId) : undefined;
+  const known = siteId ? everySite.find((s) => s.id === siteId) : undefined;
   // C.9.1 (A11Y-C91-01, WCAG 2.4.3) and C.10.6: the browser tab, the scroll position and the keyboard follow the screen. A
   // period or a section of the same site is not another screen: the page stays where it is.
   const [ask, question] = useAsk();
@@ -442,7 +421,6 @@ export function EnergyApp() {
         : <PortfolioWorkspace sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
     </>) : token && !siteId && route.name === 'portfolio' && !account.error ? <PortfolioLoading /> : null,
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
-    portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: siteId ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${siteId}/${id}`, current: id === tab, count: id === 'maintenance' ? (d?.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
     show: {
