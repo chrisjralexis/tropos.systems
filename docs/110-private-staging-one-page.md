@@ -88,7 +88,7 @@ Without Dokploy: leave out `compose.dokploy.yml` and put a server for certificat
 | 4 | **Once, after the first migration,** as the administrator in the database `tropos`: `GRANT tropos_system TO tropos_runtime; GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE;` | `GRANT ROLE` twice. Without it the API does not start |
 | 5 | `$COMPOSE up -d` with `--profile field --profile edge` before `up` if chosen | After about five minutes, most of them for the scanner, all "healthy" in `$COMPOSE ps` |
 | 6 | `$COMPOSE exec api node services/core-api/dist/cli.mjs verify --url https://operations.staging.<domain> --send-test-alert` | Every line PASS; "MFA" is a WARN until a person has confirmed it. The alert arrives |
-| 7 | `$COMPOSE exec api node services/core-api/dist/cli.mjs bootstrap-admin <e-mail>` | An invitation, shown once. The person opens Operations with it and signs in with two steps |
+| 7 | `$COMPOSE exec api node services/core-api/dist/cli.mjs bootstrap-admin <e-mail>` | A link, shown once and valid for two days. Hand it over in person. The person opens it and signs in with two steps |
 
 **Later updates:** a copy of the database (part 6), the new digest in `staging.env`, then `$COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d`. Nobody notices the change of the API; each web server is away for about five seconds.
 

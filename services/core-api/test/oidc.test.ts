@@ -5,7 +5,7 @@ import { createApp } from '../src/http/app';
 import { buildDeps } from '../src/server';
 import { migrate } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
-import { bootstrapAdmin, lockSyntheticAccounts } from '../src/db/bootstrap';
+import { bootstrapAdmin, bootstrapMessage, lockSyntheticAccounts } from '../src/db/bootstrap';
 
 // Local mock identity provider (JWKS endpoint) — stands in for Supabase Auth / Auth0 / Entra.
 let server: http.Server; let jwksUrl = ''; let sign: (claims: Record<string, unknown>, sub: string) => Promise<string>;
@@ -112,6 +112,9 @@ describe('Tropos sessions (access + rotating refresh tokens)', () => {
 describe('staging bootstrap', () => {
   it('first platform admin: CLI invitation → IdP sign-in → accept → MFA session; synthetic accounts are locked', async () => {
     const inv = await bootstrapAdmin(db, 'ops.lead@reap.example.invalid');
+    // C.10.8A: the link that the web application understands, and the token where the rehearsals read it.
+    const said = bootstrapMessage(inv, 'ops.lead@reap.example.invalid', 'https://operations.staging.example.invalid/');
+    expect(said).toContain(` https://operations.staging.example.invalid/?invite=${inv.token}\n`); expect(said.match(/: ([A-Za-z0-9_-]{20,})\s*$/m)?.[1]).toBe(inv.token);
     expect((await post('/v1/invitations/accept', { token: inv.token, displayName: 'REAP Ops Lead' }, await sign({ email: 'ops.lead@reap.example.invalid', email_verified: true }, 'idp|reap-lead'))).status).toBe(201);
     expect((await post('/v1/auth/session', { idToken: await sign({ amr: ['pwd'] }, 'idp|reap-lead') })).status).toBe(403); // MFA required
     const s = (await (await post('/v1/auth/session', { idToken: await sign({ amr: ['pwd', 'otp'] }, 'idp|reap-lead') })).json()) as any;

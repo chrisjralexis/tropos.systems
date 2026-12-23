@@ -39,3 +39,11 @@ export async function bootstrapAdmin(db: Db, email: string, now = new Date()): P
   });
   return { invitationId: id, token, expiresAt };
 }
+
+/** What the person at the server sees. The guides spoke of a link, and there was only a token: nothing said where it goes (C.10.8A).
+ *  The line of the token ends with it: the rehearsals read it there. */
+export const bootstrapMessage = (r: { invitationId: string; token: string; expiresAt: string }, email: string, webUrl: string) => [
+  `Platform-admin invitation ${r.invitationId} for ${email} (expires ${r.expiresAt}).`,
+  `Link for this person, once, to open in a browser. Hand it over in person or over a trusted way, never by e-mail: ${webUrl.replace(/\/+$/, '')}/?invite=${r.token}`,
+  `Single-use token (the same, for programs): ${r.token}`,
+].join('\n');
