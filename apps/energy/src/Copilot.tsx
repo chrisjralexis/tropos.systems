@@ -67,8 +67,8 @@ export function CopilotCard({ client, siteId }: { client: Client; siteId: string
   };
   const busy = !!st?.busy, res = st?.res ?? null;
   return (
-    <section className="tp-root" aria-labelledby="copilot-h">
-      <Card title={<span id="copilot-h">Energy Copilot <Badge tone="info">Advisory</Badge></span>}
+    <div className="tp-root">
+      <Card id="copilot" title={<span>Energy Copilot <Badge tone="info">Advisory</Badge></span>}
         subtitle="Ask about this site's last 30 days. The AI chooses which of Tropos's own statements answer your question; it cannot write figures or text itself, and it never changes equipment, settings or records.">
         <form ref={field} className="tp-stack" onSubmit={(e) => { e.preventDefault(); void ask(typed); }}>
           <Field label="Your question" error={hint ?? undefined}>{(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid || undefined} value={typed} maxLength={500} onChange={(e) => setTyped(e.target.value)} placeholder="For example: why is generation below expected?" />}</Field>
@@ -86,7 +86,7 @@ export function CopilotCard({ client, siteId }: { client: Client; siteId: string
           </div>
         ) : null}
       </Card>
-    </section>
+    </div>
   );
 }
 

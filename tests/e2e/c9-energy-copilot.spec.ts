@@ -10,7 +10,7 @@ test('Energy Copilot with AI off: evidence shown, no answer, reason given, acces
   await page.goto(`${ENERGY}/?as=energy.manager%40example.invalid`);
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   await page.goto(`${ENERGY}/#/site/esite_coral_resort/performance`);
-  const card = page.locator('section[aria-labelledby="copilot-h"]');
+  const card = page.getByRole('region', { name: /Energy Copilot/ });
   await expect(card.getByRole('heading', { name: /Energy Copilot/ })).toBeVisible();
   await card.getByRole('button', { name: 'Ask' }).click();
   const typed = card.getByLabel('Your question');
@@ -30,7 +30,7 @@ test('Energy Copilot with AI off: evidence shown, no answer, reason given, acces
   await expect(card.getByText(/Latest reading: \d{1,2} \w+ \d{4}/)).toBeVisible();
   // The rest of the Energy site page keeps working alongside it.
   await expect(page.getByText(/Daily generation and consumption|Hourly generation and consumption/)).toBeVisible();
-  const axe = await new AxeBuilder({ page }).include('section[aria-labelledby="copilot-h"]').withTags(['wcag2a', 'wcag2aa']).analyze();
+  const axe = await new AxeBuilder({ page }).include('#copilot').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
   await page.setViewportSize({ width: 375, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -52,14 +52,14 @@ test('Energy Copilot: an answer belongs to its question, shows its evidence, and
     return route.fulfill({ json: answer });
   });
   await page.goto(`${ENERGY}/?as=energy.manager%40example.invalid#/site/esite_coral_resort/performance`);
-  const card = page.locator('section[aria-labelledby="copilot-h"]');
+  const card = page.getByRole('region', { name: /Energy Copilot/ });
   await card.getByRole('button', { name: 'How did this site perform over the last 30 days?' }).click();
   await expect(card.getByRole('heading', { name: /What the figures say/ })).toBeVisible();
   await expect(card.getByText('Based on Generation: 23,373.4 kWh (simulated) · Expected generation: 24,700 kWh (estimated, simulated)')).toBeVisible();
   await expect(card.getByText('Nobody has confirmed these. They need a look on site.')).toBeVisible();
   await expect(card.getByRole('heading', { name: /What to check/ })).toBeVisible();
   await expect(card.getByText(/^Measured irradiation\. There is no value for it in this period/)).toBeVisible();
-  const axe = await new AxeBuilder({ page }).include('section[aria-labelledby="copilot-h"]').withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+  const axe = await new AxeBuilder({ page }).include('#copilot').withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
   // The next question: nothing of the answer before while it is on its way, nor when it fails.
   await card.getByLabel('Your question').fill('Why was generation low?');
@@ -80,5 +80,5 @@ test('Energy Copilot is not offered on a planned facility (no indicators until c
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   await page.goto(`${ENERGY}/#/site/esite_reap_200kwac/performance`);
   await expect(page.getByRole('heading', { name: /REAP Conference/ })).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="copilot-h"]')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /Energy Copilot/ })).toHaveCount(0);
 });
