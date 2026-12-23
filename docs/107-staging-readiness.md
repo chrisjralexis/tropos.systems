@@ -6,7 +6,7 @@
 | Part | Done | Open |
 |---|---:|---:|
 | [1. Software](#1-software-done) | 14 | 0 |
-| [2. Decisions of the owner](#2-decisions-of-the-owner) | 1 | 7 |
+| [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 6 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
@@ -42,8 +42,8 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | | Decision | Reference |
 |---|---|---|
 | ☑ | `1.0.0-rc.3` instead of rc.2 | OA-C105-02 |
-| ☐ | The tag on the exact commit | OA-C107-01 |
-| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source;** after the tag it needs an rc.4 | OA-C105-01 |
+| ☑ | The tag, on `12a39fd` | OA-C107-01 |
+| ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source:** with rc.3 tagged, it needs an rc.4 | OA-C105-01 |
 | ☐ | HAProxy, ClamAV, Traefik: wait, or images of our own with Alpine's correction | OA-42, OA-C9R-01 |
 | ☐ | Publish the image, in a private package | OA-24, OA-40 |
 | ☐ | The staging budget | OA-14 |
@@ -80,7 +80,7 @@ Prepared by engineering with the accounts of part 3; the steps are in the [runbo
 | ☐ | Application at the identity provider, addresses to return to | Identity provider, domain |
 | ☐ | Names and certificates for Operations, Energy, Transition; Field and gateways only if chosen | Domain |
 | ☐ | Secrets in the server's store, never in the repository | All |
-| ☐ | Published image, named by its digest | The tag, `libc6`, the publication (part 2) |
+| ☐ | Published image, named by its digest | `libc6`, the publication (part 2) |
 | ☐ | Migration, start, first administrator | All above |
 | ☐ | Watch from outside, alerts, daily copies to a second place | OA-27 |
 
@@ -116,7 +116,7 @@ Not needed to start a private staging with synthetic data. Needed before custome
 
 ## 7. Order
 
-1. The tag (part 2).
+1. The tag (part 2): done.
 2. Accounts and the budget (parts 2 and 3). They take the longest and need no software.
 3. When the server is ready: scan all images again. If Debian has not corrected `libc6` by then, decide on it.
 4. Publish the image.
