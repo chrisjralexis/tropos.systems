@@ -4,7 +4,7 @@
 // facilities this person may read.
 import { useEffect, useRef, useState } from 'react';
 import { responseText } from './load';
-import { Badge, Card, DataTable, EmptyState, ErrorState, MetricCard, MetricGrid, Notice, Select, Skeleton, type Tone } from '@tropos/ui-web';
+import { Badge, Card, DataTable, EmptyState, ErrorState, MetricCard, MetricGrid, Notice, replaceAddress, Select, Skeleton, type Tone } from '@tropos/ui-web';
 
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { AttentionCard } from './AttentionCard';
@@ -46,7 +46,7 @@ const readFilters = (): Filters => {
 };
 const writeFilters = (f: Filters) => {
   const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v !== '' && !(k === 'page' && v === 0) && !(k === 'state' && v === 'active') && !(k === 'sort' && v === 'due')).map(([k, v]) => [k, String(v)]));
-  history.replaceState(null, '', `#/maintenance${qs.size ? `?${qs}` : ''}`);
+  replaceAddress(`#/maintenance${qs.size ? `?${qs}` : ''}`);
 };
 
 /** `sites`: the portfolio as already loaded, for low output and data gaps in the attention list. */
@@ -104,7 +104,7 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
           <DataTable rows={d.workOrders} rowKey={(w) => w.id} caption="Work orders"
             columns={[
               { id: 'due', header: 'Due', cell: (w) => <><Badge tone={DUE[w.dueStatus].tone}>{DUE[w.dueStatus].label}</Badge><div className="tp-mono" style={{ fontSize: 11 }}>{when(w.dueOn)}{w.daysOverdue ? ` · ${w.daysOverdue} d late` : ''}</div></> },
-              { id: 'title', header: 'Work', cell: (w) => <><a href={`#/site/${w.siteId}/maintenance`}>{w.title}</a><div style={{ fontSize: 12 }}>{KIND[w.kind] ?? w.kind}{w.device ? ` · ${w.device}` : ''}{w.alarm ? ` · from alarm: ${w.alarm.message}` : ''}</div></> },
+              { id: 'title', header: 'Work', cell: (w) => <><a className="tp-link" href={`#/site/${w.siteId}/maintenance`}>{w.title}</a><div style={{ fontSize: 12 }}>{KIND[w.kind] ?? w.kind}{w.device ? ` · ${w.device}` : ''}{w.alarm ? ` · from alarm: ${w.alarm.message}` : ''}</div></> },
               { id: 'site', header: 'Facility', cell: (w) => <>{w.siteName}<div style={{ fontSize: 12 }}>{w.organisation}</div></> },
               { id: 'state', header: 'Status', cell: (w) => STATE[w.state] ?? w.state },
               { id: 'sev', header: 'Severity', cell: (w) => (w.severity ? <><Badge tone={SEV_TONE[w.severity] ?? 'neutral'}>{w.severity}</Badge><div style={{ fontSize: 11 }}>from {w.severitySource}</div></> : <span title="Work orders carry no priority; severity is shown only when a linked alarm or inspection finding records one">—</span>) },
@@ -123,7 +123,7 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
 
       {d.recurring.length ? (
         <Card title="Recurring corrective work" subtitle={`The same physical unit (by its equipment record and serial) with two or more corrective jobs created in the last ${d.recurringWindowDays} days. Identical models are not merged.`}>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.recurring.map((r) => <li key={r.deviceId}><a href={`#/site/${r.siteId}/maintenance`}>{r.siteName}</a> · {r.device} · {r.count} jobs ({r.firstCreatedOn} – {r.lastCreatedOn})</li>)}</ul>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{d.recurring.map((r) => <li key={r.deviceId}><a className="tp-link" href={`#/site/${r.siteId}/maintenance`}>{r.siteName}</a> · {r.device} · {r.count} jobs ({r.firstCreatedOn} – {r.lastCreatedOn})</li>)}</ul>
         </Card>
       ) : null}
       {d.modelFamilies?.length ? (

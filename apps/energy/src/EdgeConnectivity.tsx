@@ -93,7 +93,7 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
             <Field label="Installation">{(i) => <Select id={i.id} value={f.siteId} onChange={(e) => setF({ ...f, siteId: e.target.value })}><option value="">—</option>{writable.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}</Field>
             <Field label="Gateway name">{(i) => <Input id={i.id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
           </div>
-          <Button variant="primary" disabled={!f.siteId || !f.name.trim()} onClick={() => void create()}>Create gateway and enrolment code</Button>
+          <Button variant="primary" style={{ marginTop: 12 }} disabled={!f.siteId || !f.name.trim()} onClick={() => void create()}>Create gateway and enrolment code</Button>
         </Card>
       ) : null}
     </div>

@@ -2,19 +2,32 @@
 :root{--ink:#14151A;--muted:#5F6270;--line:#E4E2DD;--surface:#F6F5F2;--card:#fff;--accent:#2A6467;--renewable:#00b894;--fossil:#6a4ce2;--warn-fg:#7C2D12;--warn-bg:#FFEDD5;--ok-fg:#14532D;--ok-bg:#DCFCE7}
 body{margin:0;background:var(--surface);font-family:Archivo,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
+#root{min-height:100vh;display:flex;flex-direction:column}
 input,button,select,textarea{font-family:inherit;font-size:14px}
 button{cursor:pointer;min-height:36px;padding:0 14px;border:1px solid #D8D5CF;border-radius:8px;background:#fff;color:var(--ink)}
+button:not(.tp-btn,.tp-chip,.tp-tab){transition:background-color var(--tp-duration-fast) var(--tp-easing),border-color var(--tp-duration-fast) var(--tp-easing)}
+button:not(.tp-btn,.tp-chip,.tp-tab,.primary,[disabled]):hover{background:var(--surface)}
 button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.primary:not([disabled]):hover{background:#2B2D36}
 button[disabled]{opacity:.55;cursor:not-allowed}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tt-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line)}
 .tt-brand{display:flex;flex-direction:column}
 .tt-brand b,.tt-brand-title{font-size:17px;letter-spacing:.2px;font-weight:700;margin:0}
 .tt-brand span{font-size:12px;color:var(--muted)}
-.tt-nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 24px;background:#fff;border-bottom:1px solid var(--line)}
-.tt-nav a{padding:8px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px}
-.tt-nav a[aria-current="page"]{background:var(--surface);color:var(--ink);font-weight:600}
-.tt-main{max-width:1180px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+/* C.10.6: the sections stand beside the page, in groups; below 1024 px they are one row that scrolls and stays in reach. */
+.tt-body{flex:1;display:grid;grid-template-columns:224px minmax(0,1fr);align-items:start}
+.tt-nav{position:sticky;top:0;align-self:stretch;max-height:100vh;overflow-y:auto;padding:18px 12px;background:#fff;border-right:1px solid var(--line);scrollbar-width:thin}
+.tt-nav__group{display:grid;gap:2px;margin-bottom:18px}
+.tt-nav__label{font:500 11px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 10px 6px}
+.tt-nav a{display:flex;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;color:#45485a;text-decoration:none;font-size:14px;font-weight:500;transition:color var(--tp-duration-fast) var(--tp-easing),background-color var(--tp-duration-fast) var(--tp-easing)}
+.tt-nav a:hover{background:var(--surface);color:var(--ink)}
+.tt-nav a:active{background:#EFEDE8}
+.tt-nav a[aria-current="page"]{background:var(--tp-teal100);color:var(--tp-color-brand);font-weight:600}
+@media (max-width:1023px){.tt-body{grid-template-columns:minmax(0,1fr)}
+  .tt-nav{z-index:15;display:flex;gap:4px;padding:6px 24px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.tt-nav::-webkit-scrollbar{display:none}
+  .tt-nav__group{display:flex;gap:4px;margin:0;flex:none}.tt-nav__label{display:none}.tt-nav a{white-space:nowrap;min-height:40px;padding:0 12px}}
+.tt-main{max-width:1180px;width:100%;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card h2{margin:0 0 4px;font-size:16px}
 .sub{color:var(--muted);font-size:13px}
@@ -35,7 +48,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 label{font-size:13px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
-select,input,textarea{border:1px solid #D8D5CF;border-radius:8px;padding:8px;background:#fff;color:var(--ink);max-width:100%}
+select,input,textarea{border:1px solid #D8D5CF;border-radius:8px;padding:8px;background:#fff;color:var(--ink);max-width:100%;transition:border-color var(--tp-duration-fast) var(--tp-easing)}
 .chart-bar{transition:opacity .12s}
 .chart-bar:hover{opacity:.8}
 @media (max-width:600px){.tt-main{padding:16px 12px 40px}.tt-bar,.tt-nav{padding-left:12px;padding-right:12px}}
@@ -123,5 +136,4 @@ select,input,textarea{border:1px solid #D8D5CF;border-radius:8px;padding:8px;bac
 .tt-accounts__row>div{display:flex;flex-wrap:wrap;gap:8px}
 .tt-account{display:grid;gap:2px;text-align:left;padding:10px 12px;min-height:56px;align-content:center}
 @media (max-width:600px){.tt-bar{gap:10px}.tt-bar>.row{width:100%}.tt-bar>.row label{flex:1}.tt-bar>.row label select{flex:1}.tt-who{order:3;width:100%}
-  .tt-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tt-nav::-webkit-scrollbar{display:none}.tt-nav a{white-space:nowrap}
   .tt-mix__row{grid-template-columns:minmax(0,1fr);gap:4px}.tt-period{width:100%}}

@@ -27,21 +27,25 @@ test('C.9.1 console: suspend and re-activate an account with a reason; a cancell
   await expect(row).toContainText('ACTIVE');
 
   // Cancelled prompt: nothing changes.
-  page.once('dialog', (d) => d.dismiss());
+  const ask = page.getByRole('dialog'), reason = ask.getByLabel('Reason');
   await row.getByRole('button', { name: `Suspend ${email}` }).click();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
   await expect(row).toContainText('ACTIVE');
   // Too short a reason: refused in the browser.
-  page.once('dialog', (d) => d.accept('short'));
   await row.getByRole('button', { name: `Suspend ${email}` }).click();
-  await expect(page.getByText('Give a reason of at least 10 characters; nothing was changed.')).toBeVisible();
+  await reason.fill('short');
+  await ask.getByRole('button', { name: 'Suspend account' }).click();
+  await expect(ask.getByText('Write at least 10 characters.')).toBeVisible();
   await expect(row).toContainText('ACTIVE');
   // Suspend, then re-activate.
-  page.once('dialog', (d) => d.accept('C.9.1 test: suspected compromise'));
-  await row.getByRole('button', { name: `Suspend ${email}` }).click();
+  await reason.fill('C.9.1 test: suspected compromise');
+  await ask.getByRole('button', { name: 'Suspend account' }).click();
   await expect(row).toContainText('SUSPENDED');
   const signIn = await fetch(`${API}/v1/auth/dev-login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) });
   expect(signIn.ok).toBe(false); // a suspended account cannot sign in
-  page.once('dialog', (d) => d.accept('C.9.1 test: verified with the person'));
   await row.getByRole('button', { name: `Re-activate ${email}` }).click();
+  await reason.fill('C.9.1 test: verified with the person');
+  await ask.getByRole('button', { name: 'Re-activate account' }).click();
   await expect(row).toContainText('ACTIVE');
 });

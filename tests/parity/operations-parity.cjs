@@ -29,7 +29,7 @@ const ROLES = [
     for (const [role, views] of ROLES) {
       await p.getByRole('button', { name: role, exact: true }).click();
       for (const view of views) {
-        await p.locator('.ops-side').getByRole('button', { name: new RegExp('^' + view.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')) }).first().click();
+        await p.locator('.ops-side :is(a, button)').filter({ hasText: new RegExp('^\\s*' + view.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')) }).first().click(); // links since C.10.6
         await p.waitForTimeout(150);
         const f = path.join(out, `${role}__${view}__${kind}.png`.replace(/[^\w.-]+/g, '_'));
         await p.screenshot({ path: f, fullPage: true });

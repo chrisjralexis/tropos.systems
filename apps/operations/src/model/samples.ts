@@ -46,7 +46,7 @@ export const PRETENDED_ACTIONS = ['commitRefund', 'askDriver', 'confirmSend', 'a
 
 /** State of the screen: navigation, colours, open panels, form fields, and texts that are true in every mode. */
 export const SCREEN_STATE = new Set([
-  'currency', 'toggleCurrency', 'cycleOrg', 'nav', 'navTitle', 'navFooter', 'title', 'subtitle', 'phase', 'phaseBg', 'phaseColor', 'provKey', 'calculatedFromSynthetic',
+  'currency', 'toggleCurrency', 'tenants', 'tenantId', 'pickOrg', 'nav', 'navTitle', 'navFooter', 'title', 'subtitle', 'phase', 'phaseBg', 'phaseColor', 'provKey', 'calculatedFromSynthetic',
   'setFleet', 'setOperator', 'setOrgRole', 'setAdmin', 'setDriver', 'setEnergy', 'setHost', 'setMinistry',
   ...['Fleet', 'Operator', 'OrgRole', 'Admin', 'Driver', 'Energy', 'Host', 'Ministry'].flatMap((r) => ['b', 'g', 'c', 'p'].map((k) => k + r)),
   'vFleetOverview', 'vVehicles', 'vSchedule', 'vDepot', 'vCosts', 'vOpOverview', 'vChargers', 'vSessions', 'vTariffs', 'vRevenue', 'vAdmin', 'vDriver', 'vEnergy', 'vPortfolio', 'vDepartments', 'vAccess', 'vHostSite', 'vHealth',

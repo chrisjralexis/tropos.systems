@@ -1,5 +1,6 @@
 // Phase 5.4 regression tests: finding a charger without the map, filters, freshness and offline behaviour.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const API = 'http://127.0.0.1:4000';
 const LIVE = 'http://127.0.0.1:8081/';
@@ -131,4 +132,26 @@ test('Phase 6.7.3: listings show provider, licence, reported (not live) status a
   await expect(page.getByRole('button', { name: 'CHAdeMO', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('No third-party listings to show for CHAdeMO.')).toBeVisible();
   await expect(page.getByText(/3 listings are held back until their data provider's licence is confirmed/)).toBeVisible();
+});
+
+// C.10.6: with Hillsborough chosen, its pin and the one next to it covered each other down to 19 px. Every station is chosen once, as the
+// list does it, and no pin may leave less of another than the 24 px of WCAG 2.2 (2.5.8).
+test('no pin on the map covers another, whichever station is chosen', async ({ page, request }) => {
+  await endOpenSessions(request);
+  await signIn(page);
+  await page.getByText('Map', { exact: true }).last().click();
+  const pins = page.frameLocator('iframe').locator('.leaflet-marker-icon');
+  await expect(pins.first()).toBeVisible();
+  const frame = page.frames().find((f) => f !== page.mainFrame())!;
+  type MapFrame = { SITES: { id: string; name: string }[]; __apply: (o: { ids: string[]; selectedId: string }) => void };
+  const sites = await frame.evaluate(() => (window as unknown as MapFrame).SITES.map((s) => ({ id: s.id, name: s.name })));
+  expect(sites.length).toBeGreaterThan(10);
+  const covered: string[] = [];
+  for (const { id, name } of sites) {
+    await frame.evaluate((selectedId) => (window as unknown as MapFrame).__apply({ ids: [], selectedId }), id);
+    await expect(page.frameLocator('iframe').locator('.pop-name')).toHaveText(name); // the view and its card are there at once: this suite asks for less motion
+    const { violations } = await new AxeBuilder({ page }).include('iframe').withRules(['target-size']).analyze();
+    covered.push(...violations.flatMap((v) => v.nodes.map((n) => `${name}: ${n.target.join(' ')}`)));
+  }
+  expect(covered).toEqual([]);
 });

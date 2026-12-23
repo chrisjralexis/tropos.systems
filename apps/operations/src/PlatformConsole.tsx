@@ -3,6 +3,7 @@
 // Every action goes through the API, which enforces least privilege, the two-person rule and audit.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureText } from '@tropos/api-client';
+import { useAsk } from '@tropos/ui-web';
 import { caseEventText, reconExceptions, resolutionHint, type CaseEvent, type ReconReport } from './model/finance';
 
 export interface ConsoleProps { client: { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> }; toast: (m: string, tone?: string) => void; userId: string; tenants?: { id: string; name: string }[]; /** The organisation selected in the header (Phase C.2.2). */ tenantId?: string | null }
@@ -75,6 +76,7 @@ const Wrap = ({ children }: { children: ReactNode }) => <div data-testid="consol
 const GRANTABLE = ['sites.read', 'chargers.read', 'sessions.read', 'vehicles.read', 'energy.read', 'workorders.read', 'reports.tenant', 'support.manage', 'payments.refund'];
 
 export function PlatformApprovals({ client, toast, userId, tenants = [] }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [ap, reloadAp, apErr] = useLoad<{ data: any[] }>(client, '/v1/platform/approvals');
   const [gr, reloadGr, grErr] = useLoad<{ data: any[] }>(client, '/v1/platform/access-grants');
   const [f, setF] = useState({ tenantId: tenants.find((t) => !t.id.startsWith('ten_platform'))?.id ?? '', reason: '', minutes: 60, perms: ['sites.read'] as string[] });
@@ -83,15 +85,18 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
     setBusy(key);
     try { await fn(); toast(ok); reloadAp(); reloadGr(); } catch (e) { toast(errText(e), 'warn'); } finally { setBusy(''); }
   };
-  const decide = (id: string, decision: 'approve' | 'reject') => {
-    const note = window.prompt(decision === 'approve' ? 'Approval note (what you checked):' : 'Reason for rejection:');
-    if (!note || note.trim().length < 3) return;
+  const decide = async (id: string, decision: 'approve' | 'reject') => {
+    const note = await ask(decision === 'approve'
+      ? { title: 'Approve this request?', consequence: 'It takes effect at once. Your name and note are kept in the audit log.', confirmLabel: 'Approve', reason: { label: 'What you checked' } }
+      : { title: 'Reject this request?', consequence: 'Nothing changes. The person who asked sees your reason.', confirmLabel: 'Reject', reason: { label: 'Reason for rejecting' } });
+    if (note == null) return;
     void run(id, () => client.request('POST', `/v1/platform/approvals/${id}/decide`, { decision, note }), decision === 'approve' ? 'Approved.' : 'Rejected.');
   };
   const describe = (a: any) => a.kind === 'support_access' ? `${(a.payload?.permissions ?? []).join(', ')} for ${a.payload?.durationMinutes ?? '—'} min`
     : a.kind === 'retention_shorten' ? `${a.payload?.dataClass} → ${a.payload?.retainDays} days` : a.kind === 'territory_activate' ? `activate ${a.payload?.territoryCode}` : '';
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={h}>Pending decisions</div>
         <div style={sub}>Two-person rule: you cannot decide a request you raised. Support access is time-boxed (max 8 h), limited to the listed permissions, and visible to the customer's administrator.</div>
@@ -130,18 +135,20 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
 
 // ── Incidents, security events and audit integrity ─────────────────────────────────────────
 export function PlatformIncidents({ client, toast }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [inc, reloadInc, incErr] = useLoad<{ data: any[] }>(client, '/v1/platform/incidents');
   const [sev, reloadSev, sevErr] = useLoad<{ data: any[] }>(client, '/v1/platform/security-events');
   const [f, setF] = useState({ title: '', severity: 'S3', note: '' });
   const [verify, setVerify] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); reloadInc(); } catch (e) { toast(errText(e), 'warn'); } };
-  const update = (id: string, status: string) => {
-    const note = window.prompt(`Note for moving the incident to "${status}":`);
-    if (note && note.trim().length >= 3) void run(() => client.request('POST', `/v1/platform/incidents/${id}/update`, { status, note }), 'Incident updated.');
+  const update = async (id: string, status: string) => {
+    const note = await ask({ title: `Mark the incident as ${status}?`, consequence: 'The note is added to the incident’s history.', confirmLabel: `Mark as ${status}`, reason: { label: 'What was done' } });
+    if (note != null) void run(() => client.request('POST', `/v1/platform/incidents/${id}/update`, { status, note }), 'Incident updated.');
   };
   const NEXT: Record<string, string> = { open: 'mitigated', mitigated: 'resolved' };
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '10px', alignItems: 'baseline' }}>
           <div style={h}>Incidents</div>
@@ -174,19 +181,20 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
 // Before C.9.1 suspension existed only in the API and re-activation not at all (a database edit). Both need a reason,
 // are audited and recorded as security events; a suspended person's sessions are revoked and they sign in again later.
 export function PlatformAccounts({ client, toast, userId }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [users, reload, err] = useLoad<{ data: any[] }>(client, '/v1/platform/users');
   const [q, setQ] = useState('');
   const act = async (u: any, verb: 'suspend' | 'reactivate') => {
-    const what = verb === 'suspend' ? `Suspend ${u.email}? Every session ends immediately.` : `Re-activate ${u.email}? They will sign in again.`;
-    const reason = window.prompt(`${what}\nReason (at least 10 characters, kept in the audit log):`);
+    const reason = await ask({ title: `${verb === 'suspend' ? 'Suspend' : 'Re-activate'} ${u.email}?`, danger: verb === 'suspend', confirmLabel: verb === 'suspend' ? 'Suspend account' : 'Re-activate account',
+      consequence: verb === 'suspend' ? 'Every session of this person ends immediately.' : 'The person can sign in again.', reason: { label: 'Reason', hint: 'Kept in the audit log.', min: 10 } });
     if (reason == null) return;
-    if (reason.trim().length < 10) { toast('Give a reason of at least 10 characters; nothing was changed.', 'warn'); return; }
-    try { await client.request('POST', `/v1/platform/users/${u.id}/${verb}`, { reason: reason.trim() }); toast(verb === 'suspend' ? `${u.email} suspended; sessions revoked.` : `${u.email} re-activated.`); reload(); }
+    try { await client.request('POST', `/v1/platform/users/${u.id}/${verb}`, { reason }); toast(verb === 'suspend' ? `${u.email} suspended; sessions revoked.` : `${u.email} re-activated.`); reload(); }
     catch (e) { toast(errText(e), 'warn'); }
   };
   const rows = (users?.data ?? []).filter((u) => !q || `${u.email} ${u.displayName ?? ''} ${(u.roles ?? []).join(' ')}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={h}>Accounts</div>
         <div style={sub}>Suspend a compromised account at once, or re-activate one after checking with the person. Both need a reason and are audited.</div>
@@ -203,17 +211,19 @@ export function PlatformAccounts({ client, toast, userId }: ConsoleProps) {
 
 // ── Territories (versioned regional configuration) ─────────────────────────────────────────
 export function PlatformTerritories({ client, toast }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [list, reload, err] = useLoad<{ data: any[] }>(client, '/v1/territories');
   const [code, setCode] = useState<string | null>(null);
   const [hist, reloadHist, histErr] = useLoad<any>(client, code ? `/v1/platform/territories/${code}/history` : null);
   const activate = async (c: string) => {
-    const reason = window.prompt(`Why should ${c} go live? (A second administrator must approve.)`);
-    if (!reason || reason.trim().length < 10) return;
+    const reason = await ask({ title: `Ask for ${c} to go live?`, consequence: 'A second administrator must approve it before anything changes.', confirmLabel: 'Request activation', reason: { label: 'Why should this territory go live?', min: 10 } });
+    if (reason == null) return;
     try { await client.request('POST', '/v1/platform/approvals', { kind: 'territory_activate', territoryCode: c, reason }); toast('Activation requested. A second administrator must approve it under Approvals.'); reload(); reloadHist(); }
     catch (e) { toast(errText(e), 'warn'); }
   };
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={h}>Territories</div>
         <div style={sub}>Currency, time zone, tax and emission factor per territory. Every change is a version with a reason. Values come from cited sources and are not legal or tax advice.</div>
@@ -304,6 +314,7 @@ export function PaymentReconciliation({ client, tenants = [], toast }: ConsolePr
 /** Payments whose provider outcome is unknown, and their reconciliation cases (Phase 6.2 §11). The API enforces every
  *  rule (provider evidence only, matching amount and currency, four eyes, applied once); this screen explains them. */
 function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client']; tenantId: string; toast: ConsoleProps['toast'] }) {
+  const [ask, question] = useAsk();
   const [u, reloadU, errU] = useLoad<{ data: any[]; note: string }>(client, `/v1/payments/unconfirmed?tenantId=${tenantId}`);
   const [cases, reloadC] = useLoad<{ data: any[] }>(client, `/v1/payments/recon-cases?tenantId=${tenantId}`);
   const [open, setOpen] = useState<string | null>(null);
@@ -314,6 +325,7 @@ function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client'
   const hint = k ? resolutionHint(k.state, k.events as CaseEvent[]) : null;
   return (
     <div style={card}>
+      {question}
       <div style={h}>Unknown payment outcomes</div>
       <div style={sub}>{u?.note ?? 'The provider may or may not have taken the money. Never retried; no receipt until provider evidence resolves it.'}</div>
       {!u ? <Loading err={errU} retry={reloadU} /> : <Table label="Payments with an unknown outcome" cols={['Payment', 'What', 'Amount', 'Since', '']} empty="No payment with an unknown outcome."
@@ -328,8 +340,8 @@ function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client'
           {k.state !== 'resolved' ? (<>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
               <button style={btn} onClick={() => void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/lookup`), 'Provider searched; the result is recorded as evidence.')}>Search provider by our references</button>
-              {k.state === 'open' ? <button style={btn} onClick={() => { const reason = window.prompt('Why escalate to the provider? (at least 10 characters)'); if (reason) void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/escalate`, { reason }), 'Escalated.'); }}>Escalate</button> : null}
-              <button style={hint?.canResolve ? dark : btn} disabled={!hint?.canResolve} onClick={() => { const note = window.prompt(`Resolve as ${hint!.resolution!.replace(/_/g, ' ')}. Note for the record (at least 10 characters):`); if (note) void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/resolve`, { resolution: hint!.resolution, note }), 'Case resolved.'); }}>Resolve</button>
+              {k.state === 'open' ? <button style={btn} onClick={async () => { const reason = await ask({ title: 'Escalate this case to the provider?', confirmLabel: 'Escalate', reason: { label: 'Why it needs the provider', min: 10 } }); if (reason != null) void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/escalate`, { reason }), 'Escalated.'); }}>Escalate</button> : null}
+              <button style={hint?.canResolve ? dark : btn} disabled={!hint?.canResolve} onClick={async () => { const note = await ask({ title: `Resolve this case as ${hint!.resolution!.replace(/_/g, ' ')}?`, consequence: hint!.reason, confirmLabel: 'Resolve case', reason: { label: 'Note for the record', min: 10 } }); if (note != null) void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/resolve`, { resolution: hint!.resolution, note }), 'Case resolved.'); }}>Resolve</button>
             </div>
             <div style={{ ...sub, marginTop: '6px' }}>{hint?.reason}</div>
             <form onSubmit={(e) => { e.preventDefault(); void act(() => client.request('POST', `/v1/payments/recon-cases/${k.id}/evidence`, { source: ev.source, providerStatus: ev.providerStatus, documentRef: ev.documentRef,
@@ -352,6 +364,7 @@ function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client'
 // ── Subscriptions and licensed quantities (platform admin) ─────────────────────────────────
 const UNITS = ['site', 'charger', 'vehicle', 'asset', 'user'] as const;
 export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [list, reload, err] = useLoad<{ data: any[] }>(client, '/v1/platform/subscriptions');
   const [plans] = useLoad<{ data: any[] }>(client, '/v1/plans/catalogue');
   const [edit, setEdit] = useState<string | null>(null);
@@ -365,19 +378,20 @@ export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
   const save = async () => {
     const limits = Object.fromEntries(Object.entries(lim).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, v.trim() === 'unlimited' ? 'unlimited' : Number(v)]));
     if (Object.values(limits).some((v) => v !== 'unlimited' && (!Number.isInteger(v) || (v as number) < 0))) { toast('Licensed quantities must be whole numbers or "unlimited".', 'warn'); return; }
-    if (!window.confirm(`Replace the current subscription of ${edit}? The previous one is kept as history.`)) return;
+    if (await ask({ title: `Replace the subscription of ${list?.data.find((r) => r.tenantId === edit)?.name ?? edit}?`, consequence: 'The previous subscription is kept as history.', confirmLabel: 'Replace subscription' }) == null) return;
     try {
       await client.request('POST', '/v1/platform/subscriptions', { tenantId: edit, planId: f.planId, billingPeriod: f.billingPeriod, ...(f.trialDays ? { trialDays: Number(f.trialDays) } : {}), ...(f.agreementRef ? { agreementRef: f.agreementRef } : {}), limits, reason: f.reason });
       toast('Subscription saved.'); setEdit(null); reload();
     } catch (e) { toast(errText(e), 'warn'); }
   };
   const status = async (id: string, to: string) => {
-    const reason = window.prompt(`Reason for setting the subscription to "${to}":`);
-    if (!reason || reason.trim().length < 10) return;
+    const reason = await ask({ title: to === 'active' ? 'Activate this subscription?' : 'Mark this subscription as past due?', consequence: 'Existing operations and records are never suspended by this.', confirmLabel: to === 'active' ? 'Activate' : 'Mark past due', reason: { label: 'Reason', min: 10 } });
+    if (reason == null) return;
     try { await client.request('POST', `/v1/platform/subscriptions/${id}/status`, { status: to, reason }); toast('Subscription updated.'); reload(); } catch (e) { toast(errText(e), 'warn'); }
   };
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={h}>Subscriptions and licensed quantities</div>
         <div style={sub}>No prices are held in Tropos; commercial terms live in REAP agreements. New sites and chargers beyond a licence are refused in production; existing operations and records are never suspended by this screen.</div>
@@ -410,16 +424,18 @@ export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
 
 // ── Charger transactions needing review (operator) ─────────────────────────────────────────
 export function CsmsReview({ client, toast }: ConsoleProps) {
+  const [ask, question] = useAsk();
   const [all, setAll] = useState(false);
   const [list, reload, err] = useLoad<{ data: any[] }>(client, `/v1/csms/transactions?status=${all ? 'all' : 'review'}`);
   const resolve = async (id: string) => {
-    const note = window.prompt('Resolution (what was checked and decided — audited):');
-    if (!note || note.trim().length < 10) return;
+    const note = await ask({ title: 'Resolve this transaction?', confirmLabel: 'Resolve', reason: { label: 'What was checked and decided', hint: 'Kept in the audit log.', min: 10 } });
+    if (note == null) return;
     try { await client.request('POST', `/v1/csms/transactions/${id}/resolve`, { note }); toast('Resolved.'); reload(); } catch (e) { toast(errText(e), 'warn'); }
   };
   const REASON: Record<string, string> = { unmatched: 'No Tropos session (local start or missed start) — not billed', energy_mismatch: 'Billed energy differs from the charger meter', stale: 'Open transaction silent for 6 h', recovered: 'Completed from charger meter values after reconnecting', matched: 'Matched', resolved: 'Resolved', pending: 'Pending' };
   return (
     <Wrap>
+      {question}
       <div style={card}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '10px', alignItems: 'baseline' }}>
           <div style={h}>Charger transactions</div>

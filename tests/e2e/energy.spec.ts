@@ -174,8 +174,9 @@ test('asset manager records an inspection with a finding and accepts a minor ris
   await fnd.getByRole('textbox', { name: 'Observation' }).fill('Bird soiling on the lower module edge');
   await page.getByRole('button', { name: 'Save finding' }).click();
   await expect(page.getByText('Bird soiling on the lower module edge')).toBeVisible();
-  page.once('dialog', (d) => d.accept('Included in the quarterly wash schedule'));
   await page.getByRole('button', { name: 'Accept risk' }).first().click();
+  await page.getByRole('dialog').getByLabel('Why is this risk acceptable?').fill('Included in the quarterly wash schedule');
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept risk' }).click();
   await expect(page.getByText('RISK ACCEPTED', { exact: true })).toBeVisible();
   await expect(page.getByText(/Risk accepted: Included in the quarterly wash/)).toBeVisible();
 });
@@ -481,9 +482,9 @@ test("Phase 6.6 (C.9.6.2): a late reports answer for the previous site is not sh
       revisions: [{ id: 'rrev_x', revision: 1, state: 'issued', reason: null, contentSha256: 'a'.repeat(64), variant: 'full', containsFinancial: true, preparedBy: 'u', preparedAt: null, submittedAt: null, approvedBy: null, approvedAt: null, issuedBy: null, issuedAt: null, supersededAt: null, withdrawnAt: null, withdrawnReason: null, acknowledgements: [] }] }] }) }); });
   await page.evaluate(() => { location.hash = '#/site/esite_harbour_cold/reports'; });
   await expect(page.getByRole('heading', { name: /Harbour Foods/ }).first()).toBeVisible();
+  await expect.poll(() => asked).toBe(true); // on its way before the person moves on: the page now shows its name before it asks
   await page.evaluate(() => { location.hash = '#/site/esite_coral_resort/reports'; });
   await expect(page.getByRole('heading', { name: /Coral Cove/ }).first()).toBeVisible();
-  expect(asked).toBe(true);
   release();
   await page.waitForTimeout(1000);
   await expect(page.getByText(/TRP-PERF-202001-HARBOUR/)).toHaveCount(0);

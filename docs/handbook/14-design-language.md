@@ -136,3 +136,15 @@ the tokens remain valid until then. Driver (React Native) shares tokens, not com
 * **A gap is drawn, not left out.** A chart or count over a period starts from the days of the period, not from the days that have data. In reports: a band marked "no data".
 * **"No action needed" is a claim.** It appears only when nothing waits for the person who reads it (`siteAnswers` in `SiteStatus.tsx`).
 * **A figure over a period names its days,** and one period is counted in one place: Tropos Core.
+
+### 5.z · C.10.6: moving between screens
+
+One set of rules for Operations, Energy, Transition and Field, in `packages/ui-web/src/screen.ts` and `ui.css`. Driver follows the same rules with its own parts (`ScreenFrame.tsx`, `state/browser.web.ts`).
+
+* **A screen has a name and an address.** `useScreen({ title, product, screen, part })` names the browser tab ("Chargers · Tropos Operations"). It moves the keyboard to the heading and a new screen to its top. Back returns to the place where the person was. Until a screen knows what it shows, it passes `undefined` and nothing moves.
+* **Places are links, choices are buttons.** An entry of a navigation is a real link with `aria-current="page"`: it opens in a new tab and has a pressed, hovered, focused and current state. A period, a filter or a tab in the page is a button or a tab.
+* **The frame stays.** Header, navigation and the name of a facility remain while the next screen loads. Only the content changes. A chosen entry is brought into view when the row scrolls.
+* **Nothing of the choice before is shown under the new one.** When the organisation, facility, country or person changes, its content is removed at once and a skeleton stands in its place. A choice that names itself (a facility from a list) shows its name immediately. A late answer to an earlier choice is dropped. `tests/e2e/c106-navigation.spec.ts` holds requests back and checks this.
+* **Movement is short, and only of what is new:** a fade of 180 ms with a rise of 6 px, the "base" step of the motion tokens (`--tp-duration-*`, `--tp-easing`). Numbers and charts do not move, and nothing waits for a movement to end. With "reduce motion" there is none, also on the Driver map.
+* **A question stands in the page.** `useAsk()` replaces the browser's own `prompt` and `confirm`: a named dialog, the consequence in words, a reason with its shortest length, Escape for no, and the keyboard back where it was.
+* **Pins on the map never cover each other** down to less than 24 px (WCAG 2.2, 2.5.8). Pins closer than that stand as one group.

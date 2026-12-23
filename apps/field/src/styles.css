@@ -36,3 +36,9 @@ body { margin: 0; background: var(--tp-color-surface); }
 .tp-shell__header { padding: env(safe-area-inset-top) max(var(--tp-space-4), env(safe-area-inset-right)) 0 max(var(--tp-space-4), env(safe-area-inset-left)); }
 @media (max-width: 1023px) { .tp-shell__main { padding-left: max(var(--tp-space-6), env(safe-area-inset-left)); padding-right: max(var(--tp-space-6), env(safe-area-inset-right)); padding-bottom: calc(var(--tp-space-10) + env(safe-area-inset-bottom)); } }
 @media (max-width: 767px) { .tp-shell__main { padding-left: max(var(--tp-space-4), env(safe-area-inset-left)); padding-right: max(var(--tp-space-4), env(safe-area-inset-right)); } }
+/* C.10.6: hover, pressed and selected answer at once, as in the other applications (tokens: 120 ms, none with reduced motion). */
+.fd-visit { transition: border-color var(--tp-duration-fast) var(--tp-easing), background-color var(--tp-duration-fast) var(--tp-easing); }
+.fd-visit:hover { border-color: var(--tp-slate400); }
+.fd-visit:active { background: var(--tp-stone75); }
+.fd-back:hover, .fd-headlink:hover:not(.fd-headbtn) { text-decoration: underline; }
+.fd-headlink[aria-current] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }

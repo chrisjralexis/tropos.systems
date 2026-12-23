@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, type SiteWork } from './attention';
-import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
+import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
 type Pf = { sites: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
@@ -31,7 +31,7 @@ function useHashFilter<T extends string>(key: string, initial: T): [T, (v: T) =>
     setV(x);
     const q = readQ(); if (x === initial || !x) q.delete(key); else q.set(key, x);
     const base = location.hash.split('?')[0] || '#/';
-    history.replaceState(null, '', `${base}${q.toString() ? `?${q}` : ''}`);
+    replaceAddress(`${base}${q.toString() ? `?${q}` : ''}`);
   };
   return [v, set];
 }

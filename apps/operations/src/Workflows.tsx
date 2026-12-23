@@ -3,6 +3,7 @@
 // screens present the rules and the outcomes. A 409 means someone else changed the record: the screen reloads and
 // says so instead of overwriting.
 import { useState, type ReactNode } from 'react';
+import { useAsk } from '@tropos/ui-web';
 import { btn, card, dark, errText, h, input, lbl, Loading, mono, Pill, sub, t16, Table, useLoad, type ConsoleProps } from './PlatformConsole';
 
 const isConflict = (e: unknown) => (e as any)?.status === 409 || (e as any)?.body?.error?.code === 'conflict';
@@ -172,10 +173,12 @@ function WorkOrderStep({ wo, client, busy, run }: { wo: WO | undefined; client: 
   const [people] = useLoad<{ data: { userId: string; displayName?: string; name?: string }[] }>(client, wo ? `/v1/work-orders/${wo.id}/assignees` : null);
   const [who, setWho] = useState('');
   const [findings, setFindings] = useState('');
+  const [ask, question] = useAsk();
   if (!wo) return null;
   const next = NEXT[wo.state];
   return (
     <div style={{ marginTop: '12px', padding: '12px', border: '1px solid #EFEDE8', borderRadius: '10px', display: 'grid', gap: '10px' }} aria-label={`Manage ${wo.title}`} role="group">
+      {question}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={lbl}>Technician
           <select style={input} value={who} onChange={(e) => setWho(e.target.value)}>
@@ -193,7 +196,7 @@ function WorkOrderStep({ wo, client, busy, run }: { wo: WO | undefined; client: 
           <button type="button" style={dark} disabled={busy || findings.trim().length < 3} onClick={() => void run(() => client.request('POST', `/v1/work-orders/${wo.id}/state`, { state: 'done', findings: findings.trim() }), 'Work order closed; its alarm is cleared.')}>Close with findings</button>
         </div>
       ) : next ? <div><button type="button" style={dark} disabled={busy} onClick={() => void run(() => client.request('POST', `/v1/work-orders/${wo.id}/state`, { state: next.to }), `Work order: ${next.label.toLowerCase()}.`)}>{next.label}</button></div> : null}
-      <div><button type="button" style={btn} disabled={busy} onClick={() => { if (window.confirm('Cancel this work order? A cancelled work order cannot be reopened.')) void run(() => client.request('POST', `/v1/work-orders/${wo.id}/state`, { state: 'cancelled' }), 'Work order cancelled.'); }}>Cancel work order…</button></div>
+      <div><button type="button" style={btn} disabled={busy} onClick={async () => { if (await ask({ title: 'Cancel this work order?', consequence: 'A cancelled work order cannot be reopened.', confirmLabel: 'Cancel work order', danger: true }) != null) void run(() => client.request('POST', `/v1/work-orders/${wo.id}/state`, { state: 'cancelled' }), 'Work order cancelled.'); }}>Cancel work order…</button></div>
     </div>
   );
 }
@@ -207,11 +210,13 @@ export function ReportingConsent({ client, toast, tenantId }: ConsoleProps) {
   const [own, setOwn] = useState<{ indicator: string; rows: { period: string; value: number | null; records: number | null }[]; note: string } | null>(null);
   const [expiry, setExpiry] = useState('');
   const { busy, run } = useRun(toast, reload);
+  const [ask, question] = useAsk();
   if (!tenantId) return null;
   if (err && /not enabled/i.test(err)) return <section style={card} aria-labelledby="rep-h"><div id="rep-h" style={h}>Reporting to institutions</div><div style={sub}>Sharing aggregates with government institutions is not enabled in this deployment.</div></section>;
   const active = (ind: string) => data?.consents.find((x) => x.indicator === ind && x.active) ?? null;
   return (
     <section style={card} aria-labelledby="rep-h">
+      {question}
       <div id="rep-h" style={h}>Reporting to institutions</div>
       <div style={sub}>You may choose to share <b>aggregates</b> of your data with the energy-transition institutions of your jurisdiction, one indicator at a time. They never see your organisation, sites, sessions, vehicles, drivers, customers or money: only one combined figure for all consenting organisations, withheld when fewer than 3 organisations or 5 records are involved or one organisation dominates. Figures are inputs to the institution's own work, never published by Tropos and never presented as official statistics. You can withdraw at any time; contributions still under review are then withdrawn.</div>
       {!data ? <Loading err={err} retry={reload} /> : !data.jurisdiction ? <div style={sub}>Tropos Transition has no jurisdiction for your organisation's territory, so there is nothing to share.</div> : (
@@ -220,7 +225,7 @@ export function ReportingConsent({ client, toast, tenantId }: ConsoleProps) {
             rows={data.indicators.map((i) => { const a = active(i.id); return [<b>{i.name}</b>, <span style={{ ...sub, marginTop: 0 }}>{i.definition} <b>Not for:</b> {i.notFor}</span>,
               a ? <Pill k="active">{a.expiresAt ? `UNTIL ${a.expiresAt.slice(0, 10)}` : 'SHARING'}</Pill> : <Pill k="ended">NOT SHARED</Pill>,
               <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
-                {a ? <button type="button" style={btn} disabled={busy} onClick={() => { if (window.confirm(`Stop sharing “${i.name}”? Contributions under review that use your data are withdrawn.`)) void run(() => client.request('POST', '/v1/ecosystem/consents/revoke', { tenantId, jurisdiction: a.jurisdiction, indicator: i.id }), 'Sharing stopped.'); }}>Stop sharing…</button>
+                {a ? <button type="button" style={btn} disabled={busy} onClick={async () => { if (await ask({ title: `Stop sharing “${i.name}”?`, consequence: 'Contributions under review that use your data are withdrawn.', confirmLabel: 'Stop sharing', danger: true }) != null) void run(() => client.request('POST', '/v1/ecosystem/consents/revoke', { tenantId, jurisdiction: a.jurisdiction, indicator: i.id }), 'Sharing stopped.'); }}>Stop sharing…</button>
                   : <button type="button" style={dark} disabled={busy} onClick={() => void run(() => client.request('POST', '/v1/ecosystem/consents', { tenantId, jurisdiction: data.jurisdiction, indicator: i.id, ...(expiry ? { expiresOn: expiry } : {}) }), `Sharing “${i.name}”.`)}>Share</button>}
                 <button type="button" style={btn} onClick={() => void client.request<any>('GET', `/v1/ecosystem/own-preview?tenantId=${tenantId}&indicator=${i.id}&period=${year}`).then((r) => setOwn({ indicator: i.name, rows: r.ownFigures, note: r.note }), (e) => toast(errText(e), 'warn'))}>Your figures</button>
               </span>]; })} />

@@ -4,6 +4,7 @@
 // duties, history protection); this screen only presents them. No institutional approval is implied by any of it.
 import { useState } from 'react';
 import type { createTroposClient } from '@tropos/api-client';
+import { useAsk } from '@tropos/ui-web';
 
 type Client = ReturnType<typeof createTroposClient>;
 type Result = { tone: 'ok' | 'warn'; text: string } | null;
@@ -49,8 +50,9 @@ export function Onboarding({ client, load }: { client: Client; load: <T>(path: s
   const [vf, setVf] = useState({ email: '', agencyId: '', role: 'viewer' });
   // C.9.0 (TRN-01): failures are shown on the page next to the invitations (they used to open a browser alert box).
   const [invErr, setInvErr] = useState<string | null>(null);
+  const [ask, question] = useAsk();
   const revoke = async (id: string) => {
-    if (!window.confirm('Revoke this invitation? The link stops working immediately.')) return;
+    if (await ask({ title: 'Revoke this invitation?', consequence: 'Its link stops working immediately.', confirmLabel: 'Revoke invitation', danger: true }) == null) return;
     setInvErr(null);
     try { await client.request('POST', `/v1/transition/admin/invitations/${id}/revoke`, {}); setRenewed('Invitation revoked. Its link no longer works.'); refresh(); }
     catch (e) { setInvErr(`The invitation was not revoked: ${(e as Error).message}`); }
@@ -58,7 +60,7 @@ export function Onboarding({ client, load }: { client: Client; load: <T>(path: s
   // C.7.2 (C7-04): a new link replaces a pending or expired invitation; the old one is kept as history and stops working.
   const [renewed, setRenewed] = useState<string | null>(null);
   const renew = async (id: string) => {
-    if (!window.confirm('Send a new link? The current link stops working immediately; the new one is valid for 7 days.')) return;
+    if (await ask({ title: 'Send a new link?', consequence: 'The current link stops working immediately. The new one is valid for 7 days.', confirmLabel: 'Send new link' }) == null) return;
     setInvErr(null);
     try {
       const r = await client.request<{ token?: string; expiresAt: string }>('POST', `/v1/transition/admin/invitations/${id}/renew`, {});
@@ -73,6 +75,7 @@ export function Onboarding({ client, load }: { client: Client; load: <T>(path: s
 
   return (
     <>
+      {question}
       <section className="card" aria-labelledby="onb-h">
         <h2 id="onb-h">Jurisdiction onboarding</h2>
         <p className="sub">Platform administrators only. Software configuration of a jurisdiction for Tropos Transition. It records no agreement, mandate or methodology approval: those remain institutional requirements (onboarding checklist).</p>

@@ -1,12 +1,12 @@
 // Tropos Transition — Energy Transition & Climate Intelligence (Phase 6 WS8 MVP).
 // Every figure comes from /v1/transition and is computed from PUBLISHED data with its numerator, denominator,
 // method and input status. Unavailable values show "—" with the reason. Synthetic data is labelled on every page.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, type KeyValueStore } from '@tropos/api-client';
 import { experienceCentreUrl } from '@tropos/shared';
 import { AcceptInvitation, Onboarding } from './onboarding';
 import { Contributions } from './contributions';
-import { Button, Select } from '@tropos/ui-web';
+import { Button, Select, useScreen } from '@tropos/ui-web';
 import { authUnreachable, HOME_COUNTRY, resolveAuth, type AuthState } from './state';
 import { API, errText, useLoad } from './ui';
 import { Analytics, Dashboard } from './dashboard';
@@ -53,8 +53,14 @@ export const ACCOUNTS = [
 const ACCOUNT_GROUPS: [string, string][] = [['GD', 'Grenada'], ['BB', 'Barbados'], ['LC', 'Saint Lucia'], ['JM', 'Jamaica'], ['XA', 'Synthetic Island A']];
 
 type Section = 'dashboard' | 'public' | 'analytics' | 'quality' | 'register' | 'ndc' | 'submissions' | 'review' | 'contributions' | 'methodology' | 'reports' | 'regional' | 'onboarding';
-const SECTIONS: [Section, string][] = [['dashboard', 'Country dashboard'], ['public', 'Public data'], ['analytics', 'Monthly analytics'], ['quality', 'Data quality'], ['register', 'Project register'], ['ndc', 'NDC tracker'], ['submissions', 'Data submissions'], ['review', 'Review queue'], ['contributions', 'Commercial contributions'],
-  ['methodology', 'Methodology'], ['reports', 'Reports'], ['regional', 'Regional comparison'], ['onboarding', 'Onboarding']];
+/** The sections by what they are for. Thirteen links in one row wrapped onto two lines and had no order (C.10.6). */
+const GROUPS: [string, [Section, string][]][] = [
+  ['Country', [['dashboard', 'Country dashboard'], ['public', 'Public data'], ['analytics', 'Monthly analytics'], ['quality', 'Data quality'], ['register', 'Project register'], ['ndc', 'NDC tracker']]],
+  ['Data supply', [['submissions', 'Data submissions'], ['review', 'Review queue'], ['contributions', 'Commercial contributions']]],
+  ['Reporting', [['reports', 'Reports'], ['methodology', 'Methodology']]],
+  ['Region', [['regional', 'Regional comparison']]],
+  ['Administration', [['onboarding', 'Onboarding']]]];
+const SECTIONS = GROUPS.flatMap(([, items]) => items);
 const parse = (): { section: Section; code: string | null } => {
   const m = /^#\/(\w+)(?:\/([A-Z]{2}))?/.exec(location.hash);
   const s = (m?.[1] ?? 'dashboard') as Section;
@@ -63,6 +69,21 @@ const parse = (): { section: Section; code: string | null } => {
 
 type Me = { jurisdictions: { code: string; name: string; agency: string; agencyId: string; roles: string[]; regionalOptIn: boolean }[]; regional: boolean; platformAdmin?: boolean; contributionsEnabled?: boolean; methods: any[]; synthetic: boolean; disclaimer: string };
 
+/** The country and the section to show: what the address asks for, as far as this account may see it. */
+function placeOf(route: { section: Section; code: string | null }, me: Me) {
+  const js = me.jurisdictions;
+  const code = route.code && js.some((j) => j.code === route.code) ? route.code : (js.find((j) => j.code === HOME_COUNTRY) ?? js[0])?.code ?? null;
+  const j = js.find((x) => x.code === code) ?? null;
+  const roles = new Set(j?.roles ?? []);
+  // C.5.2: onboarding only for platform administrators; the regional view for people with Transition access (a
+  // platform administrator has none: Core refuses them every data route).
+  const visible = SECTIONS.filter(([k]) => (k === 'onboarding' ? !!me.platformAdmin : k === 'regional' ? (me.regional || !!j) : !!j)
+    && (k !== 'review' || roles.has('reviewer') || roles.has('publisher')) && (k !== 'submissions' || roles.size > 0)
+    // C.6.3: contributions for contributors, reviewers and publishers (never viewers); shown only where the feature is on.
+    && (k !== 'contributions' || (!!me.contributionsEnabled && ['contributor', 'reviewer', 'publisher'].some((r) => roles.has(r)))));
+  const [section, label] = visible.find(([k]) => k === route.section) ?? visible[0]!;
+  return { js, code, j, roles, visible, section, label };
+}
 
 export function TransitionApp() {
   const [token, setToken] = useState<string | null>(store.get());
@@ -71,9 +92,6 @@ export function TransitionApp() {
   const [route, setRoute] = useState(parse());
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'warn' } | null>(null);
   const [welcome, setWelcome] = useState<string | null>(null);
-  // On a phone the sections are one row that scrolls: keep the open section in view. The page itself never moves.
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => { const nav = navRef.current, on = nav?.querySelector<HTMLElement>('[aria-current="page"]'); if (nav && on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2; });
   useEffect(() => { const f = () => setRoute(parse()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => {
     (async () => {
@@ -120,6 +138,10 @@ export function TransitionApp() {
   const loadFor = <T,>(path: string) => useLoad<T>(path ? () => client.request<T>('GET', path) : null, [path, client]); // eslint-disable-line react-hooks/rules-of-hooks
   const notify = (msg: string, tone: 'ok' | 'warn' = 'ok') => { setToast({ msg, tone }); setTimeout(() => setToast((t) => (t?.msg === msg ? null : t)), 6000); };
 
+  // Which screen this is (C.10.6). Worked out before the early returns below, because a hook runs on every render.
+  const here = token && auth.mode && me.data ? placeOf(route, me.data) : null;
+  useScreen({ title: here ? `${here.label}${here.j && here.section !== 'regional' ? `, ${here.j.name}` : ''}` : null, product: 'Tropos Transition', screen: here ? here.section : null, part: here?.code ?? '' });
+
   if (auth.checking) return <main className="tt-main"><p className="sub" role="status">Checking sign-in…</p></main>;
   // C.6.2 / C.7.2: invitation links. Development: accepted directly (the API signs the person in). Identity provider:
   // the person gives their name, signs in (fresh), and the web server accepts the invitation for exactly that identity
@@ -142,17 +164,7 @@ export function TransitionApp() {
       <div className="row">{me.refused ? null : <Button variant="primary" onClick={me.reload}>Try again</Button>}<Button onClick={signOut}>Sign out</Button></div>
     </div></main>);
   if (!me.data) return <main className="tt-main"><p className="sub" role="status">Loading…</p></main>;
-  const js = me.data.jurisdictions;
-  const code = route.code && js.some((j) => j.code === route.code) ? route.code : (js.find((j) => j.code === HOME_COUNTRY) ?? js[0])?.code ?? null;
-  const j = js.find((x) => x.code === code) ?? null;
-  const roles = new Set(j?.roles ?? []);
-  // C.5.2: onboarding only for platform administrators; the regional view for people with Transition access (a
-  // platform administrator has none: Core refuses them every data route).
-  const visible = SECTIONS.filter(([k]) => (k === 'onboarding' ? !!me.data!.platformAdmin : k === 'regional' ? (me.data!.regional || !!j) : !!j)
-    && (k !== 'review' || roles.has('reviewer') || roles.has('publisher')) && (k !== 'submissions' || roles.size > 0)
-    // C.6.3: contributions for contributors, reviewers and publishers (never viewers); shown only where the feature is on.
-    && (k !== 'contributions' || (!!me.data!.contributionsEnabled && ['contributor', 'reviewer', 'publisher'].some((r) => roles.has(r)))));
-  const section = visible.some(([k]) => k === route.section) ? route.section : visible[0]![0];
+  const { js, code, j, roles, visible, section } = here!;
   const go = (s: Section, c = code) => { location.hash = `#/${s}${c ? `/${c}` : ''}`; };
 
   return (
@@ -169,8 +181,15 @@ export function TransitionApp() {
           <Button onClick={signOut}>Sign out</Button>
         </div>
       </header>
-      <nav className="tt-nav" aria-label="Sections" ref={navRef}>
-        {visible.map(([k, label]) => <a key={k} href={`#/${k}${code ? `/${code}` : ''}`} aria-current={k === section ? 'page' : undefined}>{label}</a>)}
+      <div className="tt-body">
+      <nav className="tt-nav" aria-label="Sections" data-nav-row="">
+        {GROUPS.map(([group, items]) => {
+          const shown = items.filter(([k]) => visible.some(([v]) => v === k));
+          return shown.length ? (
+            <div key={group} className="tt-nav__group"><span className="tt-nav__label" aria-hidden>{group}</span>
+              {shown.map(([k, label]) => <a key={k} href={`#/${k}${code ? `/${code}` : ''}`} aria-current={k === section ? 'page' : undefined}>{label}</a>)}
+            </div>) : null;
+        })}
       </nav>
       <main className="tt-main">
         {/* Phase 6.7: the Public data section shows real published statistics, so the synthetic warning names what it
@@ -180,6 +199,9 @@ export function TransitionApp() {
           : <div className="banner" role="note"><b>Synthetic demonstration data.</b> The submitted datasets here were not supplied by a government, utility or regulator. Figures of Grenada, Barbados, Saint Lucia and Jamaica are invented, and no institution there has adopted or endorsed Tropos. Islands A and B are fictional. Real published statistics are under Public data.</div>) : null}
         {welcome ? <div role="status" className="banner" style={{ background: 'var(--ok-bg)', color: 'var(--ok-fg)' }}>{welcome} <button type="button" onClick={() => setWelcome(null)}>Dismiss</button></div> : null}
         {toast ? <div role="status" className={`banner`} style={toast.tone === 'ok' ? { background: 'var(--ok-bg)', color: 'var(--ok-fg)' } : undefined}>{toast.msg}</div> : null}
+        {/* Another country starts every part afresh: an opened history, a checked file or a half-written note of the country before
+            must not stand under the new name (C.10.6). The comparison and the onboarding are not about one country. */}
+        <Fragment key={section === 'regional' || section === 'onboarding' ? section : `${section}/${code}`}>
         {section === 'dashboard' && code ? <Dashboard client={client} code={code} name={j?.name ?? code} /> : null}
         {section === 'public' && code ? <PublicData client={client} code={code} bearer={bearer} /> : null}
         {section === 'analytics' && code ? <Analytics key={code} client={client} code={code} /> : null}
@@ -193,8 +215,10 @@ export function TransitionApp() {
         {section === 'reports' && code ? <Reports client={client} code={code} bearer={bearer} /> : null}
         {section === 'regional' ? <Regional client={client} /> : null}
         {section === 'onboarding' ? <Onboarding client={client} load={loadFor} /> : null}
+        </Fragment>
         <p className="sub" style={{ margin: 0 }}>{me.data.disclaimer}</p>
       </main>
+      </div>
     </>
   );
 }

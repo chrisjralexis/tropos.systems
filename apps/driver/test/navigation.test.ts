@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backTarget, nextStack } from '../src/state/navigation';
+import { backTarget, guardAction, nextStack, SCREEN_NAMES } from '../src/state/navigation';
 
 describe('driver back navigation', () => {
   it('walks back through the path taken', () => {
@@ -24,5 +24,12 @@ describe('driver back navigation', () => {
     expect(s).toEqual(['home']);
     expect(backTarget([], 'wallet')).toEqual({ screen: 'home', stack: [] });
     expect(backTarget([], 'signin')).toEqual({ screen: 'welcome', stack: [] });
+  });
+  it('in a browser, Back has an entry to use up on every screen that has somewhere to go back to, and none at the roots', () => {
+    for (const screen of Object.keys(SCREEN_NAMES) as (keyof typeof SCREEN_NAMES)[]) {
+      const goes = backTarget([], screen) !== null;
+      expect(guardAction(screen, false), screen).toBe(goes ? 'add' : null);
+      expect(guardAction(screen, true), screen).toBe(goes ? null : 'remove');
+    }
   });
 });

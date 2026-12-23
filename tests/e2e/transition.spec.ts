@@ -127,8 +127,8 @@ test('a corrected dataset supersedes the earlier release, which stays readable; 
     await expect(row.locator('.pill').first()).toHaveText('approved');
   }
   if (await row.count() && (await stateOf()) === 'approved') {
-    page.once('dialog', (d) => d.accept());
     await row.getByRole('button', { name: 'Publish' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Publish dataset' }).click();
     await expect(page.getByRole('status')).toContainText('release manifest');
   }
   await page.goto(`${BASE}/#/submissions/GD`);
@@ -405,21 +405,26 @@ test('C.9 invitation revocation is confirmed, and a failed revocation is reporte
   await inv.getByRole('button', { name: 'Apply' }).last().click();
   await expect(inv.getByRole('status').filter({ hasText: 'Sandbox acceptance link' })).toBeVisible();
   const row = page.getByRole('region', { name: 'Invitations' }).getByRole('row').filter({ hasText: email });
-  const dialogs: string[] = [];
-  page.on('dialog', (d) => { dialogs.push(d.type()); void (dialogs.length === 1 ? d.dismiss() : d.accept()); });
+  const ask = page.getByRole('dialog', { name: 'Revoke this invitation?' });
+  // The question is part of the page (C.10.6); the browser's own box, which this would leave open, is never used.
+  const boxes: string[] = []; page.on('dialog', (d) => { boxes.push(d.type()); void d.dismiss(); });
   // 1. Cancelled confirmation: nothing happens.
   await row.getByRole('button', { name: 'Revoke' }).click();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
   await expect(row).toContainText('pending');
   // 2. The server fails: the reason appears on the page.
   await page.route('**/invitations/*/revoke', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'internal', message: 'synthetic failure' } }) }));
   await row.getByRole('button', { name: 'Revoke' }).click();
+  await ask.getByRole('button', { name: 'Revoke invitation' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The invitation was not revoked' })).toBeVisible();
   // 3. Confirmed and successful.
   await page.unroute('**/invitations/*/revoke');
   await row.getByRole('button', { name: 'Revoke' }).click();
+  await ask.getByRole('button', { name: 'Revoke invitation' }).click();
   await expect(page.getByText('Invitation revoked. Its link no longer works.')).toBeVisible();
   await expect(row).toContainText('revoked');
-  expect(dialogs).toEqual(['confirm', 'confirm', 'confirm']); // confirmations only; never an alert box
+  expect(boxes).toEqual([]);
 });
 
 test('reporting periods: calendar default, a publisher records the institution\'s fiscal year, views derive from monthly data (C.9.4.7)', async ({ page }) => {

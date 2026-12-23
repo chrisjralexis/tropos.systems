@@ -11,6 +11,7 @@
 // portfolio, departments (budgets), users & access; national overview; site
 // performance (host statement); organisations, system health, audit log; fleet
 // driver's vehicle; energy flow. Others remain design samples and say so.
+import type { ReactNode } from 'react';
 import { ageLabel, caseAmount, caseRef, caseSla, disputeCounts, disputedMinor, evidenceText, queueOrder, refundAmountMinor, refundDecision, slaStyle, supportCasesOf, supportChannel, supportState, supportStateStyle, type SupportCase } from './model/cases';
 import { consolePeriods, lastDayOf } from './model/periods';
 import { tenantForRole } from './model/roles';
@@ -58,6 +59,8 @@ const webStore: KeyValueStore = {
 };
 export interface AuthInfo { profile: 'demo' | 'staging' | 'production'; mode: 'dev' | 'oidc'; oidc: OidcSettings | null; notice: string }
 export let AUTH: AuthInfo = { profile: 'demo', mode: 'dev', oidc: null, notice: '' };
+/** Tropos Core has said which deployment this is. Until then nothing of AUTH may be shown as a fact. */
+export let authKnown = false;
 // Staging/production: refresh token in an HttpOnly cookie (server.mjs /bff), access token in memory only.
 const holder = createBffSessionHolder('');
 
@@ -69,6 +72,7 @@ export async function initAuth(): Promise<{ signInRequired: boolean; error?: str
   const oidc = meta.authMode === 'oidc' && meta.auth?.issuer && meta.auth?.clientId
     ? { issuer: meta.auth.issuer, clientId: meta.auth.clientId, audience: meta.auth.audience, redirectUri: `${location.origin}/auth/callback` } : null;
   AUTH = { profile: meta.profile ?? 'demo', mode: meta.authMode, oidc, notice: meta.notice ?? '' };
+  authKnown = true;
   if (AUTH.mode !== 'oidc') return { signInRequired: false };
   if (!oidc) return { signInRequired: true, error: 'Sign-in is not configured (OIDC_CLIENT_ID missing on the API).' };
   if (location.pathname === '/auth/callback') {
@@ -206,6 +210,8 @@ const ST = {
 export interface LiveExtras {
   /** The design prototype (?mode=demo), not live data. */ isPrototype: boolean; isDemo: boolean; roleVisible: (r: string) => boolean; roleCount: number; signOut: () => void;
   bannerTitle: string; bannerText: string; dataNotice: string; dataNoticeBg: string; sampleNotice: string;
+  /** Organisations this account may look at, the chosen one, and how to choose. */ tenants?: { id: string; name: string }[]; tenantId?: string; pickOrg?: (id: string) => void;
+  /** Shown instead of the content while a role or an organisation is read, or when that failed. */ pending?: ReactNode; /** Role and view: what makes it another screen. */ screenKey?: string;
   tariffLive: boolean; tariffDraft: string; setTariffDraft: (e: any) => void; publishTariff: () => void;
 }
 
