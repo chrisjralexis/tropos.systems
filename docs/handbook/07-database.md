@@ -69,7 +69,7 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
   1. take a backup (`scripts/db-backup.sh`);
   2. run `npm run db:preflight -- <url>` (read-only; exit 1 = stop);
   3. migrate a copy first.
-- **Rollback.** Migrations are additive. Which older application may run on which schema is recorded per migration (`schema_compat`; [matrix](../qa/c9.3-schema-compatibility-matrix.md)). A failed migration rolls back completely.
+- **Rollback.** Migrations are additive. Which older application may run on which schema is recorded per migration (`schema_compat`; [matrix](../qa/c9.3-schema-compatibility-matrix.md)). That an older application runs does not mean that it understands newer records: from rc.3 to rc.2 read [42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision). A failed migration rolls back completely.
 - **Documenting.** Describe a new table or a non-obvious column with `COMMENT ON` in the same migration, then run `npm run docs:generate`.
 
 ## 7.7 · Data retention

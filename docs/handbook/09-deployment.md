@@ -47,7 +47,8 @@ The full table, with how each service fails safely, is in [docs/67 §3](../67-de
 5. **Verify:** `cli.mjs verify --url https://<api-host>`; every check must PASS.
 
 **Rollback:**
-- Redeploy the previous image. Migrations are additive and the previous code runs on the new schema; which application may run on which schema is recorded per migration ([matrix](../qa/c9.3-schema-compatibility-matrix.md)); the readiness check refuses an unknown combination.
+- **From rc.3 to rc.2 only after a decision:** rc.2 runs, and shows a closed facility as operating ([42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)). "Ready" says that a version runs, not that what it says is right.
+- Otherwise redeploy the previous image. Migrations are additive and the previous code runs on the new schema; which application may run on which schema is recorded per migration ([matrix](../qa/c9.3-schema-compatibility-matrix.md)); the readiness check refuses an unknown combination.
 - Restore data only when the data itself must be reverted: restore into a **new** database, run `scripts/db-verify.sh`, then switch `DATABASE_URL`.
 
 ## 9.3 · Backup and recovery

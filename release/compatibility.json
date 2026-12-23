@@ -1,9 +1,9 @@
 {
   "$comment": "C.9V VG-06: authoritative ecosystem-to-component compatibility manifest (docs/97-versioning-and-release-policy.md). Committed values only; build identity (commit, tree hash, timestamp, image digests, CI run) is produced at build time by scripts/release-record.mjs, never committed (no self-referential SHA). scripts/check-versions.mjs keeps this file consistent with package.json files, the lockfile, migrations, the OpenAPI contract and the CHANGELOG.",
   "schema": 1,
-  "ecosystem": { "version": "1.0.0-rc.2", "channel": "release-candidate" },
+  "ecosystem": { "version": "1.0.0-rc.3", "channel": "release-candidate" },
   "components": {
-    "core-api":      { "path": "services/core-api",      "version": "1.0.0-rc.2", "status": "release-candidate", "api": "v1" },
+    "core-api":      { "path": "services/core-api",      "version": "1.0.0-rc.3", "status": "release-candidate", "api": "v1" },
     "energy":        { "path": "apps/energy",            "version": "0.1.0", "status": "release-candidate", "api": "v1" },
     "operations":    { "path": "apps/operations",        "version": "0.1.0", "status": "release-candidate", "api": "v1" },
     "transition":    { "path": "apps/transition",        "version": "0.1.0", "status": "release-candidate", "api": "v1", "note": "opt-in capability; off in default staging" },
@@ -27,9 +27,9 @@
   },
   "api": {
     "major": "v1",
-    "contractVersion": "1.0.0-rc.2",
+    "contractVersion": "1.0.0-rc.3",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "a27906d1f77b829a96e1d263024a45bab242d15bd46721ef3d24dbc6055893ea",
+    "openapiSha256": "7cd6034e85e49804d0162e3950716d34ffdc713121bba245cd0a8361c4a2a275",
     "supportedMajors": ["v1"]
   },
   "protocols": {

@@ -127,6 +127,7 @@ development branch is created. Concretely, the 329-commit unmerged pattern is no
 The illustrative sequence is:
 - `v1.0.0-rc.1`;
 - `v1.0.0-rc.2` (corrections and the work since rc.1, with Field and Edge as alpha; decided 22 Dec 2026, OA-C102-01);
+- `v1.0.0-rc.3` (corrections and C.10.3B to C.10.7; decided 23 Dec 2026, OA-C105-02);
 - `v1.0.0` (after owner and operational acceptance);
 - `v1.0.1`;
 - `v1.1.0`.

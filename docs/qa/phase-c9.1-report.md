@@ -83,7 +83,7 @@ With the rate limits on, 99% of the flood was refused with 429, which is the int
 
 ## 6. Owner execution guide (what REAP does next, in order)
 
-1. **Read** this report, the [checkpoint](phase-c9.1-checkpoint.md) and the [prioritised owner register](owner-action-register.md#prioritised-checklist-c94).
+1. **Read** this report, the [checkpoint](phase-c9.1-checkpoint.md) and the [prioritised owner register](owner-action-register.md#what-is-still-to-decide-in-order-of-importance).
 2. **Gate B:** follow [79 §10](../79-release-manifest-and-consolidation.md) exactly: OA-32, then OA-01, then OA-06 and OA-25, then OA-07, then OA-24 (dry run, then publish), then OA-02. Each step is a separate, explicit approval.
 3. **Gate C accounts:** open them in REAP's name, using [93](../93-infrastructure-schedule-and-budget.md) for the bill of materials and budget scenario 2. Choose a **dedicated** VM for Dokploy, managed PostgreSQL 16 (run `deploy/managed-db-setup.sql`), a private versioned bucket, the identity provider ([94](../94-identity-and-email-activation.md)) and Cloudflare DNS. Enter secrets only in the hosting secret store, never in GitHub or documents.
 4. **Deploy staging** with [78](../78-staging-setup-guide.md) and [80](../80-dokploy-staging-package.md), using the published digest only.

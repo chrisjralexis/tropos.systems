@@ -22,9 +22,9 @@
 
 | Topic | Documents |
 |---|---|
-| Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.2.md) |
+| Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.3.md) |
 | Environments and capabilities | [20](20-environments.md), [52](52-capabilities.md) |
-| Deployment | [67](67-deployment-runbook.md) runbook, [78](78-staging-setup-guide.md) staging step by step, [80](80-dokploy-staging-package.md) Dokploy, [42](42-deployment.md) container and rollback, [103](103-field-edge-staging-package.md) Field and Edge |
+| Deployment | [67](67-deployment-runbook.md) runbook, [78](78-staging-setup-guide.md) staging step by step, [80](80-dokploy-staging-package.md) Dokploy, [42](42-deployment.md) container and rollback, [103](103-field-edge-staging-package.md) Field and Edge, [107](107-staging-readiness.md) what is missing for staging |
 | Operation: backup, recovery, monitoring, incidents | [58](58-operations-runbook.md) |
 | Identity, e-mail, messages | [94](94-identity-and-email-activation.md), [77](77-transactional-communications.md) |
 | Integrations | [82](82-api-guide-and-integration-register.md) register, [95](95-integration-activation-register.md) activation, [06](06-integrations.md) test plan before any live connection; designs: [21](21-payments.md) payments, [22](22-vendor-integrations.md) solar vendors, [23](23-telematics.md) vehicles, [24](24-ocpp-csms.md) and [48](48-csms-integration.md) charging, [45](45-huawei-fusionsolar.md) and [56](56-huawei-pilot-plan.md) Huawei, [46](46-energy-vendor-roadmap.md) other brands |

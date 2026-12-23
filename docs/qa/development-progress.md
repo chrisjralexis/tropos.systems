@@ -10,7 +10,7 @@
 | Based on | `71a0f07` (C.8 head, PR #25) |
 | Last completed | **C.9.3 (engineering)**: see `phase-c9.3-report.md` and `phase-c9.3-checkpoint.md` (C.9.2: `phase-c9.2-report.md`) |
 | Authoritative current status | [`docs/00-current-status.md`](../00-current-status.md) |
-| Next action | Owner: OA-38 (browser acceptance) and OA-03 (make the repository private), then Gate B in the [79 §12–13](../79-release-manifest-and-consolidation.md#13-c93-changes-to-the-release-process) order, then Gate C accounts and the [C.9.3 deployment plan](c9.3-deployment-execution-plan.md). See the [owner register](owner-action-register.md#prioritised-checklist-c94) |
+| Next action | Owner: OA-38 (browser acceptance) and OA-03 (make the repository private), then Gate B in the [79 §12–13](../79-release-manifest-and-consolidation.md#13-c93-changes-to-the-release-process) order, then Gate C accounts and the [C.9.3 deployment plan](c9.3-deployment-execution-plan.md). See the [owner register](owner-action-register.md#what-is-still-to-decide-in-order-of-importance) |
 
 ## Checkpoint C.9.3 (9 December 2026)
 

@@ -50,7 +50,7 @@ Classifications:
 | 14 | External API activation register update | **Implemented** | [95 §4–5](../95-integration-activation-register.md#4-c93-services-for-first-private-staging-exact-requirements) |
 | 15 | Staging acceptance and recovery evidence | **Rehearsed** (local: rehearsal checks, rolling, kill, readiness integrity). Cloud: **Blocked** (accounts) | [evidence](c9.3-redundancy-and-auth-evidence.md); C.9.2 DR evidence still applies |
 | 16 | Infrastructure and commercial cost model | **Implemented** (official prices from 9 Dec 2026; scenarios as cost categories) | [93 §7–9](../93-infrastructure-schedule-and-budget.md#7-c93-revalidation-two-api-replicas-patched-runtime) |
-| 17 | Prioritised owner action register | **Implemented** | [owner actions](owner-action-register.md#prioritised-checklist-c94) |
+| 17 | Prioritised owner action register | **Implemented** | [owner actions](owner-action-register.md#what-is-still-to-decide-in-order-of-importance) |
 | 18 | Readiness and remaining-work estimates | **Implemented** | §5; [remaining work](remaining-developer-work.md) |
 | 19 | Parallel product-development roadmap | **Implemented** | [89](../89-roadmap-c9-to-e.md#c93-update-parallel-product-pathways) |
 | 20 | C.9A live Energy pilot execution plan | **Implemented** | [C.9A plan](c9a-live-energy-pilot-plan.md) |
