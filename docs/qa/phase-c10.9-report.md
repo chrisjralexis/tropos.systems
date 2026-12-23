@@ -29,7 +29,7 @@ It becomes a go when the lines 1 to 10 of [111 §6](../111-developer-takeover-pa
 | Quality review with synthetic scenarios | Every screen of Energy, Operations and Transition with one answer failing at a time; refused saves; double clicks; file imports; the pilot package read as if a customer came next week. [27 more defects](#3-defects-found-and-corrected) |
 | Interface | Older pages of Energy and Operations; every screen at eight widths from 320 to 1920 px |
 | API document | 218 of 369 operations describe their answer (137 before), each checked by a test: sign-in, people, organisations, administration and the whole of Energy and Field |
-| For a new developer | A [map of all 430 source files](../handbook/reference/codebase-map.md), generated and checked; the [takeover package](../111-developer-takeover-package.md) with 13 parts |
+| For a new developer | A [map of every source file, about 430](../handbook/reference/codebase-map.md), generated and checked; the [takeover package](../111-developer-takeover-package.md) with 13 parts |
 | Containers | Asked again for corrections. [None exists](../security/c10.8-container-review.md#5-looked-at-again-23-december-2026-evening-c109). Nothing suppressed |
 | Staging rehearsal | Repeated in CI on every pull request, with one correction of the rehearsal itself ([§4](#4-test-evidence)). Not repeated by hand: no change touches the deployment |
 | Website | Built and rehearsed again with the real server configuration. [Record](../106-website-publication-runbook.md#9--what-was-tried). Not published |
@@ -105,7 +105,7 @@ Levels, not percentages: a percentage would hide what has never been tried.
 ## 6. What stays open in the software
 
 - Older screens of Operations and Energy repeat styles in place (B27), one class holds most of Operations. Slower to change, not wrong.
-- 151 operations of the API do not describe their answer: charging, fleet and Transition. None belongs to the first offering.
+- 151 operations of the API do not describe their answer: charging, fleet, Transition, public data, administration of storage and AI. Of the first offering only three are among them: one answers with a stored file, two only refuse.
 - No export of everything a customer has, no removal of an organisation (B61). No privacy notice in Energy and Field (B65): it waits for an approved text.
 - Web servers run once each (B62): about five seconds without service at an update.
 - Three moderate findings in Expo's build tools, not in what is delivered (C9-SEC-01). Firefox in CI (B42): 82 completed jobs without the fault.
