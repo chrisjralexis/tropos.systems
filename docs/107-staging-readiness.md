@@ -5,7 +5,7 @@
 
 | Part | Done | Open |
 |---|---:|---:|
-| [1. Software](#1-software-done) | 13 | 0 |
+| [1. Software](#1-software-done) | 14 | 0 |
 | [2. Decisions of the owner](#2-decisions-of-the-owner) | 1 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
@@ -23,8 +23,8 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 1 | Version, manifest, API document, `/v1/meta` and notes agree | `scripts/check-versions.mjs`, in every CI run |
 | 2 | Eight required checks | [Inventory](../release/required-checks.json) |
 | 3 | Android and iOS compile, unsigned | Workflow "Native build" |
-| 4 | Start on Windows; developer commands on Windows and macOS | Workflows "Windows start", "Developer tasks on Windows and macOS" |
-| 5 | Image: no shell, no package manager, two API copies, restart without interruption | CI, container jobs |
+| 4 | Start on Windows; developer commands on Windows and macOS | Workflows "Windows start-up", "Developer tasks on Windows and macOS" |
+| 5 | Image: no shell, no package manager, not run as administrator; started with worker, web servers and the way in for gateways | CI, container jobs |
 | 6 | Upgrade from rc.2 with data, 80 migrations | [Readiness §15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
 | 7 | Backup, restore, verification of the copy | CI, PostgreSQL job |
 | 8 | Sign-in through an identity provider (a simulated one), invitations | CI, container and browser jobs |
@@ -33,6 +33,7 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 11 | A check of the staging settings before the start | `scripts/check-deploy.mjs` |
 | 12 | Field and the way in for gateways, off unless chosen | [103](103-field-edge-staging-package.md) |
 | 13 | The way back, with its limits | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
+| 14 | Two API copies, restarted one after the other without an error | Rehearsed on a developer's machine in [C.9.3](qa/phase-c9.3-report.md) and [C.9.4](qa/c9.4-security-and-infrastructure.md#3-operational-reliability-haproxy-aware-rolling-restart). **Not part of CI, not repeated with rc.3** |
 
 **Off on purpose:** payments, external AI, manufacturer connections, equipment control, reports across customers, deletion of stored files.
 
@@ -85,7 +86,7 @@ Prepared by engineering with the accounts of part 3; the steps are in the [runbo
 
 ## 5. Checks on the staging system itself
 
-These can only be done there. CI has done the same with containers.
+These can only be done there. Most of them were rehearsed with containers and simulated services; that does not replace them.
 
 | | Check | Reference |
 |---|---|---|
