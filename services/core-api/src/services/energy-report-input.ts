@@ -24,9 +24,9 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     const perfRow = (await q.query<Row>(PERF_SITE_SQL, [siteId])).rows[0]!;
     const perf = await sitePerformance(q, perfRow, from, to, deps.now());
     const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(generation_kwh) g, sum(consumption_kwh) c, count(*) n, count(*) FILTER (WHERE quality IN ('missing','suspect')) m
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, from.toISOString(), to.toISOString(), tz])).rows;
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), to.toISOString(), tz])).rows;
     const monthly = kind === 'annual' ? (await q.query<Row>(`SELECT to_char(interval_start AT TIME ZONE $4, 'YYYY-MM') AS m, sum(generation_kwh) g, count(*) FILTER (WHERE quality NOT IN ('missing','suspect')) ok
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, from.toISOString(), to.toISOString(), tz])).rows : [];
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), to.toISOString(), tz])).rows : [];
     const alarms = (await q.query<Row>('SELECT * FROM alarms WHERE energy_site_id=$1 AND raised_at < $3 AND (cleared_at IS NULL OR cleared_at >= $2) ORDER BY raised_at', [s.id, from.toISOString(), to.toISOString()])).rows;
     const wos = (await q.query<Row>('SELECT * FROM work_orders WHERE energy_site_id=$1 AND created_at < $3 AND (state NOT IN (\'done\',\'cancelled\') OR updated_at >= $2) ORDER BY created_at', [s.id, from.toISOString(), to.toISOString()])).rows;
     const insp = (await q.query<Row>(`SELECT * FROM inspections WHERE energy_site_id=$1 AND performed_on < $3::date AND (performed_on >= $2::date OR status <> 'closed') ORDER BY performed_on`, [s.id, from.toISOString().slice(0, 10), to.toISOString().slice(0, 10)])).rows;

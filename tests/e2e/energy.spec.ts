@@ -208,7 +208,7 @@ test('asset manager checks and imports a CSV energy file; changing settings inva
   await page.getByRole('combobox', { name: 'Interval', exact: true }).selectOption('15');
   await page.getByRole('button', { name: 'Check file' }).click();
   await page.getByRole('button', { name: 'Import 3 intervals' }).click();
-  await expect(page.getByText(/Imported 3 new intervals|Imported 0 new intervals, 3 updated/)).toBeVisible();
+  await expect(page.getByText(/Imported 3 new intervals|Imported 0 new intervals, 3 (corrected|already there)/)).toBeVisible();
 });
 
 test('invalid CSV: line-numbered problems and nothing is written', async ({ page }) => {

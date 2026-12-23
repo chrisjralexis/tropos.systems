@@ -242,7 +242,8 @@ export function Stack({ children }: { children: ReactNode }) { return <div style
 
 // ── Energy data and customer acknowledgement (Phase 5 endpoints, docs/53) ──
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
-type ImportReport = { rows: number; intervals: number; firstInterval: string | null; lastInterval: string | null; errors: { line: number; message: string }[]; resets: number; missingCells: number; hourly: boolean; columns?: string[]; ignoredColumns?: string[] };
+type ImportReport = { rows: number; intervals: number; firstInterval: string | null; lastInterval: string | null; errors: { line: number; message: string }[]; resets: number; missingCells: number; hourly: boolean; columns?: string[]; ignoredColumns?: string[];
+  errorCount?: number; warnings?: { code: string; message: string }[]; days?: { covered: number; complete: number }; firstLocal?: string | null; lastLocal?: string | null; timezone?: string };
 
 /** CSV import: check first (the check is bound to this exact file, settings and site), confirm, then import. */
 export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported }: { siteId: string; siteName: string; canWrite: boolean; fetcher: Fetcher; onImported: () => void }) {
@@ -250,7 +251,7 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
   const [interval, setInterval] = useState<'15' | '60'>('15');
   const [mode, setMode] = useState<'interval' | 'cumulative'>('interval');
   const [busy, setBusy] = useState('');
-  type Result = { dry: boolean; written?: number; corrected?: number; keptMeasured?: number; report: ImportReport; token?: string | null };
+  type Result = { dry: boolean; written?: number; corrected?: number; unchanged?: number; keptMeasured?: number; report: ImportReport; token?: string | null };
   const [out, setOut] = useState<Result | null>(null);
   const [err, setErr] = useState('');
   // Any change to what would be imported invalidates the previous check.
@@ -265,7 +266,7 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
       const r = await fetcher(`/v1/energy/sites/${siteId}/import?interval=${interval}&mode=${mode}${dry ? '&dryRun=1' : ''}${confirm}`, { method: 'POST', headers: { 'content-type': 'text/csv' }, body: await file.text() });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok && !j.report) throw new Error(j?.error?.message ?? `Import failed (${r.status})`);
-      setOut({ dry, written: j.written, corrected: j.corrected, keptMeasured: j.keptMeasured, report: j.report, token: j.validationToken });
+      setOut({ dry, written: j.written, corrected: j.corrected, unchanged: j.unchanged, keptMeasured: j.keptMeasured, report: j.report, token: j.validationToken });
       if (!dry && r.ok) onImported();
     } catch (e) { setErr(e instanceof Error ? e.message : 'Import failed'); setOut(null); } finally { setBusy(''); }
   };
@@ -289,28 +290,29 @@ export function EnergyDataCard({ siteId, siteName, canWrite, fetcher, onImported
       {canWrite ? (
         <div style={{ display: 'grid', gap: '8px' }}>
           <label style={lbl}>CSV file (up to 8 MB)<input type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: '8px' }}>
             <label style={lbl}>Interval<select value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
             <label style={lbl}>Values are<select value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button onClick={() => void send(true)} disabled={!file || !!busy} style={btn}>{busy === 'check' ? 'Checking…' : 'Check file'}</button>
           </div>
-          <p style={{ ...meta, margin: 0 }}>Columns: <code>timestamp</code> plus any of <code>generation_kwh</code>, <code>consumption_kwh</code>, <code>grid_import_kwh</code>, <code>grid_export_kwh</code>, <code>battery_charge_kwh</code>, <code>battery_discharge_kwh</code>. Local times use the site's time zone.</p>
+          <p style={{ ...meta, margin: 0 }}>Columns: <code>timestamp</code> plus any of <code>generation_kwh</code>, <code>consumption_kwh</code>, <code>grid_import_kwh</code>, <code>grid_export_kwh</code>, <code>battery_charge_kwh</code>, <code>battery_discharge_kwh</code>, in kWh with a point for decimals. Local times (2026-11-01 08:00) use the facility's time zone.</p>
         </div>
       ) : <p style={{ ...meta, margin: 0 }}>Your role can export data but not import it.</p>}
       {rep ? (
         <div role="status" aria-live="polite" style={{ marginTop: '10px', padding: '10px 12px', borderRadius: '10px', background: rep.errors.length ? '#FDF1EF' : '#E6F4F0', color: rep.errors.length ? '#8E2B20' : '#0A6E55', font: '500 12.5px/1.5 Archivo,sans-serif' }}>
           {rep.errors.length
-            ? <>{rep.errors.length} problem{rep.errors.length === 1 ? '' : 's'} found; nothing was written. Fix the file and check it again.<ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>{rep.errors.slice(0, 8).map((e) => <li key={e.line + e.message}>Line {e.line}: {e.message}</li>)}</ul>{rep.errors.length > 8 ? <div>…and {rep.errors.length - 8} more.</div> : null}</>
+            ? <>{plural(rep.errorCount ?? rep.errors.length, 'problem')} found; nothing was written. Fix the file and check it again.<ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>{rep.errors.slice(0, 8).map((e) => <li key={e.line + e.message}>Line {e.line}: {e.message}</li>)}</ul>{(rep.errorCount ?? rep.errors.length) > 8 ? <div>…and {((rep.errorCount ?? rep.errors.length) - 8).toLocaleString('en-GB')} more.</div> : null}</>
             : out!.dry
               ? <>
-                  <div><b>Ready to import into {siteName}.</b> {plural(rep.rows, 'row')} → {plural(rep.intervals, 'interval')}{rep.firstInterval ? `, ${rep.firstInterval.slice(0, 16).replace('T', ' ')} to ${rep.lastInterval?.slice(0, 16).replace('T', ' ')} UTC` : ''}.</div>
+                  <div><b>Ready to import into {siteName}.</b> {plural(rep.rows, 'row')} → {plural(rep.intervals, 'interval')}{rep.firstLocal ? `, ${rep.firstLocal} to ${rep.lastLocal} on the facility's clock (${rep.timezone})` : ''}{rep.days?.covered ? `. ${rep.days.complete} of ${plural(rep.days.covered, 'day')} complete` : ''}.</div>
+                  {(rep.warnings ?? []).map((w) => <div key={w.code} style={{ margin: '6px 0', padding: '6px 10px', borderRadius: '8px', background: '#FFF6E5', color: '#7A4B00' }}><b>Before you import:</b> {w.message}</div>)}
                   <div>Channels: {(rep.columns ?? []).join(', ') || '—'}{rep.ignoredColumns?.length ? `. Ignored columns: ${rep.ignoredColumns.join(', ')}` : ''}.</div>
                   <div>{rep.missingCells ? `${plural(rep.missingCells, 'empty cell')} kept as missing. ` : ''}{rep.resets ? `${plural(rep.resets, 'meter reset')} recorded as missing. ` : ''}{rep.hourly ? 'Hourly values will be stored as calculated quarter-hours, not measured 15-minute data. ' : ''}Existing intervals from a connector or manufacturer platform will be kept.</div>
                   <button onClick={() => void send(false)} disabled={!checked || !!busy} style={{ ...dark, marginTop: '8px' }}>{busy === 'import' ? 'Importing…' : `Import ${plural(rep.intervals, 'interval')}`}</button>
                 </>
-              : <>Imported {out!.written} new intervals{out!.corrected ? `, ${out!.corrected} updated` : ''}{out!.keptMeasured ? `, ${out!.keptMeasured} kept from a connector or manufacturer platform` : ''}.</>}
+              : <>Imported {plural(out!.written ?? 0, 'new interval')}{out!.corrected ? `, ${out!.corrected.toLocaleString('en-GB')} corrected` : ''}{out!.unchanged ? `, ${out!.unchanged.toLocaleString('en-GB')} already there and unchanged` : ''}{out!.keptMeasured ? `, ${out!.keptMeasured} kept from a connector or manufacturer platform` : ''}.</>}
         </div>
       ) : null}
       {err ? <p role="alert" style={{ ...meta, color: '#8E2B20' }}>{err}</p> : null}

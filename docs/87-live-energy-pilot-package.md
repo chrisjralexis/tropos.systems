@@ -20,6 +20,7 @@ Builds on [73](73-energy-pilot-onboarding.md) and [74](74-energy-pilot-acceptanc
 - Compare Tropos daily energy with FusionSolar's portal and the revenue meter, where one exists.
 - Acceptance: daily difference within ±2 % for at least 12 of 14 days. Every larger difference is explained (gaps, time zone, meter).
 - The gap report shows missing intervals as gaps, never as zeros.
+- Record: `scripts/pilot-reconcile.mjs` ([how](qa/c10.8-synthetic-pilot.md#4-the-comparison-in-a-real-pilot)).
 
 ## 4. 90-day backfill
 

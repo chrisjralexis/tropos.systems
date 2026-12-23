@@ -61,7 +61,7 @@ describe('import API → data appears in client reports (workflow 5)', () => {
     const done = await post(U.energyMgr, 'esite_harbour_csv', csv);
     expect(done.json).toMatchObject({ written: 48, corrected: 0 });
     const again = await post(U.energyMgr, 'esite_harbour_csv', csv);
-    expect(again.json).toMatchObject({ written: 0, corrected: 48 }); // re-import = correction, not duplication
+    expect(again.json).toMatchObject({ written: 0, corrected: 0, unchanged: 48 }); // the same file again changes nothing, and says so (C.10.8)
     const exp = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-11-10&to=2026-11-11', { as: U.harbour })).json);
     const rows = exp.split('\r\n').filter((l) => /^\d{4}/.test(l));
     expect(rows).toHaveLength(48);
@@ -76,7 +76,7 @@ describe('import API → data appears in client reports (workflow 5)', () => {
   it('never overwrites connector-measured intervals', async () => {
     // A genuinely measured row (the synthetic seed is quality "simulated", which real data may replace — docs/53 §1).
     await h.deps.db.sys((q) => q.query(`UPDATE energy_intervals SET source='measured', quality='good', provider='edge.gateway' WHERE energy_site_id='esite_harbour_cold' AND interval_start='2026-11-10T14:00:00Z'`));
-    const r = await post(U.energyMgr, 'esite_harbour_cold', 'timestamp,generation\n2026-11-10 10:00,999\n');
+    const r = await post(U.energyMgr, 'esite_harbour_cold', 'timestamp,generation\n2026-11-10 10:00,9.99\n');
     expect(r.json).toMatchObject({ written: 0, keptMeasured: 1 });
   });
   it('rejects bad files with line-numbered errors and nothing written', async () => {
@@ -112,3 +112,88 @@ describe('C.9R F5 · CSV fallback edge cases', () => {
     expect(exp.split('\r\n').filter((l) => /^\d{4}/.test(l))).toHaveLength(0);
   });
 });
+
+// C.10.8, before the first pilot. Files as portals and spreadsheets write them; each of these was accepted and stored wrongly before, unless the
+// comment says otherwise. Nothing is repaired by a guess: the person gets the line and the reason.
+describe('what cannot be true is refused with its line and the reason', () => {
+  const read = (rows: string, o: Partial<Parameters<typeof parseEnergyCsv>[1]> = {}, header = 'timestamp,generation_kwh') => parseEnergyCsv(`${header}\n${rows}\n`, { zone: Z, intervalMinutes: 15, mode: 'interval', ...o });
+  const why = (rows: string, o = {}, header?: string) => read(rows, o, header).report.errors.map((e) => `${e.line}: ${e.message}`);
+  it('a comma that can be read in two ways: "1,5" was stored as 15', () => {
+    expect(why('2026-11-01 08:00,"1,5"\n2026-11-01 08:15,"0,25"\n2026-11-01 08:30,"12,345"')).toEqual([2, 3, 4].map((n, i) => `${n}: generation: "${['1,5', '0,25', '12,345'][i]}" can be read in two ways. Use a point for decimals and no separator for thousands`));
+    expect(read('2026-11-01 08:00,"1,234.5"\n2026-11-01 08:15,"1,234,567"\n2026-11-01 08:30,1.2E-1').intervals.map((x) => x.values.generation)).toEqual([1234.5, 1234567, 0.12]);
+    expect(why('2026-11-01 08:00,0x10')).toEqual(['2: generation: not a number "0x10"']);
+    expect(read('2026-11-01 08:00,1,"0,8"', {}, 'timestamp,generation_kwh,poa_irradiation').report.errors[0]!.message).toMatch(/poa_irradiation: invalid "0,8"/);
+  });
+  it('a day or an hour that does not exist: 31 February was stored as 3 March', () => {
+    for (const t of ['2026-02-31 08:00', '2026-11-01 25:00', '2026-11-01 08:75', '2026-13-01 08:00', '2026-02-31T08:00:00-04:00']) expect(why(`${t},1`), t).toEqual([`2: "${t}" does not exist: no such day or hour`]);
+    expect(why('01/11/2026 08:00,1')[0]).toMatch(/unreadable timestamp.*write 2026-11-01 08:00/); // refused before as well, without saying how
+  });
+  it('a time in the future: it made a facility look current for years', () => {
+    const now = Date.parse('2026-11-01T12:07:00Z'); expect(why('2036-11-01 08:00,1\n2026-11-01 08:15,1', { now })).toEqual(['2: 2036-11-01 08:00 is in the future', '3: 2026-11-01 08:15 is in the future']);
+    expect(read('2026-11-01 08:00,1', { now }).report.errors).toEqual([]);
+  });
+  it('more than the panels can produce: Wh written as kWh', () => {
+    expect(why('2026-06-01 12:00,12500', { dcKwp: 50 })[0]).toMatch(/^2: generation: 12500 kWh in 15 minutes is more than twice what 50 kWp can produce\. Are the values in Wh/);
+    expect(why('2026-06-01 12:00,25\n2026-06-01 12:15,25.1', { dcKwp: 50 })).toHaveLength(1); // the limit itself passes
+    expect(why('2026-06-01 12:00,101', { dcKwp: 50, intervalMinutes: 60 })).toHaveLength(1);
+    expect(why('2026-06-01 12:00,1000\n2026-06-01 12:15,14000', { dcKwp: 50, mode: 'cumulative' })[0]).toMatch(/^3: generation: 13000 kWh/);
+    expect(why('2026-06-01 12:00,12500')).toEqual([]); // without a capacity there is no yardstick
+  });
+  it('the header: units in brackets are understood, another unit or two columns for one channel are not guessed at', () => {
+    for (const header of ['Timestamp,Generation (kWh)', 'timestamp,generation [kWh]', 'TIME,Generation_kWh']) expect(read('2026-11-01 08:00,2', {}, header).intervals[0]!.values.generation, header).toBe(2);
+    expect(why('2026-11-01 08:00,1500', {}, 'timestamp,Generation (Wh)')[0]).toMatch(/"Generation \(Wh\)" is not in kWh: convert the values first/);
+    expect(why('2026-11-01 08:00,1,2', {}, 'timestamp,generation,generation_kwh')[0]).toMatch(/two columns for generation: "generation" and "generation_kwh"; keep one/);
+    expect(why('2026-11-01 08:00;1', {}, 'timestamp;generation_kwh')[0]).toMatch(/separated by semicolons/);
+  });
+  it('every problem is counted, also those that are not listed', () => {
+    const r = read(Array.from({ length: 300 }, (_, i) => `2026-11-01 08:0${1 + (i % 9)},1`).join('\n')).report; expect(r.errors).toHaveLength(200); expect(r.errorCount).toBe(300);
+  });
+});
+
+describe('the export of Tropos can be imported again', () => {
+  const read = (rows: string) => parseEnergyCsv(`interval_start_utc,generation_kwh,source,quality,provider\n${rows}\n`, { zone: Z, intervalMinutes: 15, mode: 'interval' });
+  it('with its times in UTC and its gaps; a doubtful value does not become a good one', () => {
+    const r = read('2026-11-10T12:00:00.000Z,2.5,reported,good,csv_import\n2026-11-10T12:15:00.000Z,,reported,missing,csv_import\n2026-11-10T12:30:00.000Z,99,reported,suspect,csv_import');
+    expect(r.report.errors).toEqual([]); expect(r.intervals.map((x) => [new Date(x.start).toISOString().slice(11, 16), x.values.generation, x.quality])).toEqual([['12:00', 2.5, 'good'], ['12:15', null, 'missing'], ['12:30', null, 'missing']]);
+  });
+  it('simulated readings are refused: they would come back as "reported"', () => { expect(read('2026-11-10T12:00:00.000Z,2.5,measured,simulated,sim').report.errors[0]!.message).toMatch(/simulated; it cannot be imported as a real one/); });
+});
+
+describe('time zones whose clocks change', () => {
+  const read = (rows: string) => parseEnergyCsv(`timestamp,generation\n${rows}\n`, { zone: 'America/New_York', intervalMinutes: 15, mode: 'interval' });
+  it('spring: the hours after the change were one hour late; the hour that does not exist is refused', () => {
+    expect(read('2026-03-08 01:45,1\n2026-03-08 03:00,2\n2026-03-08 06:45,3\n2026-03-08 07:00,4').intervals.map((x) => new Date(x.start).toISOString().slice(11, 16))).toEqual(['06:45', '07:00', '10:45', '11:00']);
+    expect(read('2026-03-08 02:30,1').report.errors[0]!.message).toBe('"2026-03-08 02:30" does not exist in America/New_York: the clocks were set forward');
+  });
+  it('autumn: the hour that comes twice is refused with the way out, and accepted with offsets', () => {
+    expect(read('2026-11-01 01:00,1\n2026-11-01 01:00,2').report.errors[0]!.message).toMatch(/same time as line 2\. The clocks were set back in this hour: write its times with their offset/);
+    expect(read('2026-11-01T01:00:00-04:00,1\n2026-11-01T01:00:00-05:00,2').intervals.map((x) => new Date(x.start).toISOString())).toEqual(['2026-11-01T05:00:00.000Z', '2026-11-01T06:00:00.000Z']);
+    expect(read('2026-07-01 08:00,1\n2026-07-01 08:00,2').report.errors[0]!.message).toBe('duplicate timestamp in file: the same time as line 2');
+  });
+});
+
+describe('what is true but lost or not counted is said before the import', () => {
+  it('a gap between register readings: how much is known, when is not', () => {
+    const r = parseEnergyCsv('timestamp,generation\n2026-11-01 08:00,1000\n2026-11-01 08:15,1002\n2026-11-01 10:00,1030\n2026-11-01 10:15,1033\n', { zone: Z, intervalMinutes: 15, mode: 'cumulative' });
+    expect(r.intervals.map((x) => x.values.generation)).toEqual([2, 3]); expect(r.report.warnings).toEqual([{ code: 'register_gaps', message: 'One gap between register readings: 28 kWh were generated in it, but not known when. These intervals stay missing and no day total contains them.' }]);
+  });
+  it('days, on the facility\'s own clock', () => {
+    const rows = (d: string, n: number) => Array.from({ length: n }, (_, i) => `${d} ${String(i >> 2).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')},1`).join('\n');
+    const { report } = parseEnergyCsv(`timestamp,generation\n${rows('2026-11-01', 96)}\n${rows('2026-11-02', 40)}\n`, { zone: Z, intervalMinutes: 15, mode: 'interval' });
+    expect(report).toMatchObject({ days: { covered: 2, complete: 1 }, firstLocal: '2026-11-01 00:00', lastLocal: '2026-11-02 09:45', timezone: Z });
+  });
+  it('a planned facility keeps the readings and shows no figure; from its date of service on, only later days count', async () => {
+    const id = 'esite_harbour_early', list = async (from: string, to: string) => (await h.req('GET', `/v1/energy/sites?from=${from}&to=${to}`, { as: U.energyMgr })).json, of = (l: any) => l.data.find((s: any) => s.id === id);
+    expect((await h.req('POST', '/v1/energy/sites', { as: U.energyMgr, body: { tenantId: 'ten_harbour', portfolio: 'Harbour Foods', id, name: 'SYNTHETIC roof before its service', segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 50 } })).status).toBe(201);
+    const before = await list('2026-11-01', '2026-11-20'), csv = 'timestamp,generation_kwh\n2026-11-04 12:00,7\n2026-11-10 12:00,9\n', dry = await post(U.energyMgr, id, csv, '?dryRun=1');
+    expect(dry.json.report.warnings.map((w: any) => w.code)).toEqual(['not_in_service']); expect((await post(U.energyMgr, id, csv)).json.written).toBe(2);
+    const planned = await list('2026-11-01', '2026-11-20'); expect(of(planned)).toMatchObject({ lifecycle: 'planned', generationKwh: null, avoidedKgCo2: null, specificYield: null, provenance: { generation: 'unavailable' } });
+    expect(planned.portfolio).toMatchObject({ generationKwh: before.portfolio.generationKwh, avoidedKgCo2: before.portfolio.avoidedKgCo2, generationSitesReporting: before.portfolio.generationSitesReporting });
+    expect((await h.req('GET', `/v1/energy/sites/${id}`, { as: U.energyMgr })).json.generationKwh).toBeNull();
+    await h.req('POST', `/v1/energy/sites/${id}/legacy-commissioning`, { as: U.energyMgr, body: { inServiceOn: '2026-11-05', statement: 'SYNTHETIC roof in service before onboarding to Tropos.' } }); await confirmLegacyForTest(h, id);
+    expect(of(await list('2026-11-01', '2026-11-20'))).toMatchObject({ lifecycle: 'operating', generationKwh: 9 });
+    const perf = (await h.req('GET', `/v1/energy/sites/${id}/performance?from=2026-11-01&to=2026-11-20`, { as: U.energyMgr })).json; expect(perf.kpis.find((k: any) => k.id === 'generation').value).toBe(9);
+    const late = await post(U.energyMgr, id, csv, '?dryRun=1'); expect(late.json.report.warnings[0].message).toMatch(/^One day is before the date of service \(2026-11-05\)/);
+  });
+});
+

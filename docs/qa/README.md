@@ -23,7 +23,7 @@
 |---|---|
 | Checks without GitHub Actions | [local procedure](c9i-local-qa-procedure.md) |
 | Staging | [preparation and gaps](c9i-staging-preparation.md), [execution plan](c9.3-deployment-execution-plan.md), [runbook](c9r-staging-runbook.md) |
-| First live Energy pilot | [plan](c9a-live-energy-pilot-plan.md), [pack](c9r-energy-pilot-pack.md) |
+| First live Energy pilot | [plan](c9a-live-energy-pilot-plan.md), [pack](c9r-energy-pilot-pack.md), [rehearsal with synthetic customers](c10.8-synthetic-pilot.md) |
 | Policies (proposed, not approved) | [drafts](c9r-owner-policies-draft.md) |
 | Engineering review of the Copilot (not done) | [worksheet](c10-engineering-review-worksheet.md) |
 | Bringing in a country | [checklist](c4-jurisdiction-onboarding-checklist.md) |

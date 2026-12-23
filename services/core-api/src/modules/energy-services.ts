@@ -55,7 +55,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const service = serviceOf(s, from, to), days = service.days; // readings are expected only while the facility was in service
   const data = {
     iv: (await q.query<Row>(`SELECT interval_start, generation_kwh, consumption_kwh, grid_import_kwh, grid_export_kwh, battery_charge_kwh, battery_discharge_kwh, poa_irradiation_kwh_m2, source, quality, channel_provenance
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`, [s.id, from.toISOString(), to.toISOString()])).rows,
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`, [s.id, service.from.toISOString(), to.toISOString()])).rows, // from its first day of service on (C.10.8)
     // With the days each was in service: a replacement begins on the day of the exchange, and what it replaced ends there (C.10.7).
     devices: (await q.query<Row>(`SELECT d.id, d.kind, d.capacity_kwh, d.decommissioned_on::text AS last_day, (SELECT max(o.decommissioned_on)::text FROM energy_devices o WHERE o.replaced_by = d.id) AS replaced_on
       FROM energy_devices d WHERE d.energy_site_id=$1`, [s.id])).rows,
@@ -91,7 +91,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed' : 'measured';
   // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
   const newest = data.iv.reduce((t, r) => (r.quality === 'missing' || r.quality === 'suspect' ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
-  return { days, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
+  return { days, since: service.from, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
 }
 
 /** The same fact for a reader of an AI answer: the facility was in service on only some of the days asked about. */

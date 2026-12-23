@@ -87,7 +87,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       sum(poa_irradiation_kwh_m2) poa, count(poa_irradiation_kwh_m2) n_poa,
       count(*) n, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
       FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[]) AS w(service_site, service_from, service_to) ON w.service_site = energy_site_id
-      WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY 1, 2, 3, 4) kinds
+      WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 AND interval_start >= w.service_from GROUP BY 1, 2, 3, 4) kinds
     GROUP BY energy_site_id`,
     [ids, from.toISOString(), to.toISOString(), ids, service.map((w) => w.from.toISOString()), service.map((w) => w.to.toISOString())])).rows;
   const devices = (await q.query<Row>('SELECT * FROM energy_devices WHERE energy_site_id = ANY($1) ORDER BY id', [ids])).rows;
@@ -96,14 +96,15 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
   // One step back along the index for each site; not a sort of every interval that was ever received (C.10.7).
   const latest = (await q.query<Row>(`SELECT l.* FROM unnest($1::text[]) AS wanted(id) CROSS JOIN LATERAL (
     SELECT energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p FROM energy_intervals
-    WHERE energy_site_id = wanted.id AND quality <> 'missing' ORDER BY interval_start DESC LIMIT 1) l`, [ids])).rows;
+    WHERE energy_site_id = wanted.id AND quality <> 'missing' AND interval_start <= $2 ORDER BY interval_start DESC LIMIT 1) l`, [ids, now.toISOString()])).rows; // a reading dated in the future says nothing about today
   const alarms = (await q.query<Row>('SELECT energy_site_id, count(*) n FROM alarms WHERE energy_site_id = ANY($1) AND cleared_at IS NULL GROUP BY 1', [ids])).rows;
   const integ = (await q.query<Row>('SELECT adapter, status FROM integration_connections WHERE tenant_id = ANY($1)', [[...new Set(sites.map((s) => s.tenant_id))]])).rows;
   return sites.map((s, at) => {
     // Territory configuration decides currency and grid factor (A-17); unknown territory → GD defaults are NOT assumed for money.
     const factor = territoryFactor(s.territory_factor as string | null); // never another territory's factor (Phase 6 WS3)
     const currency = isCurrency(s.territory_currency) ? s.territory_currency : null;
-    const a = agg.find((x) => x.energy_site_id === s.id);
+    // C.10.8: a facility that was not in service has no figures, whatever somebody has imported for it: the page and the reports have always said so.
+    const planned = lifecycleAt(s, to, now) === 'planned', a = planned ? undefined : agg.find((x) => x.energy_site_id === s.id);
     const expectedIntervals = Math.round(service[at]!.days * 96); // only while it was in service
     const t: EnergyTotals = { generationKwh: num(a?.gen), consumptionKwh: num(a?.cons), gridImportKwh: num(a?.imp), gridExportKwh: num(a?.exp),
       batteryChargeKwh: num(a?.bch), batteryDischargeKwh: num(a?.bdis), poaIrradiationKwhM2: a?.poa == null ? null : num(a.poa), intervals: num(a?.n), incompleteIntervals: num(a?.missing) };
