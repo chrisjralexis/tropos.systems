@@ -36,6 +36,10 @@ built=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}
 # dependencies). The record keeps the verification output as evidence.
 node scripts/verify-image.mjs --release "$IMAGE:$SHA" "${SHA::12}" | tee "$OUT/image-verification.txt" || { echo 'image verification failed: not releasable'; exit 1; }
 
+# C.10.8: the scan below does not see the Node.js program of the distroless base. A release is refused when that program is
+# behind a security release of its line, or when this cannot be found out.
+node scripts/base-image-digests.mjs --image "$IMAGE:$SHA" --strict | tee "$OUT/runtime-currency.txt" || { echo 'the Node.js in the image is not current: not releasable'; exit 1; }
+
 # C.9.2.2: exceptions must be complete, REAP-approved and unexpired before they may apply to the scan.
 node scripts/check-exceptions.mjs deploy/trivyignore.yaml
 

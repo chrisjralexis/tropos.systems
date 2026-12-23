@@ -75,6 +75,8 @@ done
 # Dependency consistency: the version of each package shipped after patching (patched entry, else the base entry).
 shipped() { f="$OUT/var/lib/dpkg/status.d/$1"; [ -f "$f" ] || f="/base-status/$1"; [ -f "$f" ] && sed -n 's/^Version: //p' "$f" | head -1; }
 for st in "$OUT"/var/lib/dpkg/status.d/*; do
+  # C.10.8: a base that is already up to date leaves this directory empty, and the shell then passes the pattern itself on.
+  [ -e "$st" ] || continue
   case "$st" in *.md5sums) continue ;; esac
   p=$(sed -n 's/^Package: //p' "$st")
   deps=$(sed -n 's/^\(Pre-\)\{0,1\}Depends: //p' "$st" | tr ',' '\n')

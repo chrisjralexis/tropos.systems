@@ -11,7 +11,12 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-Nothing yet.
+### Images and their programs (C.10.8)
+
+- **Security (image):** the base image had Node.js 22.23.5; it is 22.24.0 now, which corrects 15 flaws, four of them high. No scanner had reported it, and **1.0.0-rc.3 has the older one**. HAProxy 3.2.28 → 3.2.29.
+- **Security (release):** a release is refused when the Node.js in the image is behind a security release, or when that cannot be found out. CI compares every pinned image with upstream (`scripts/base-image-digests.mjs`).
+- **Fixed (release):** the image could not be built when its base was already up to date.
+- **Added (option, published nowhere):** HAProxy and ClamAV with Alpine's correction for BusyBox, built and rehearsed in CI ([review](docs/security/c10.8-container-review.md), OA-42).
 
 ## [1.0.0-rc.3] — release candidate for private staging
 

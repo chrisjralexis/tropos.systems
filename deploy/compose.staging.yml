@@ -144,7 +144,7 @@ services:
     # after 2 failures. A request is retried on the other replica ONLY when the connection could not be established
     # (the request never reached a replica), so no write is ever replayed. X-Forwarded-For is passed through unchanged,
     # so TRUSTED_PROXY_HOPS stays as it is. Not a protection against host failure: both replicas share one VM.
-    image: ${API_LB_IMAGE:-haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61}
+    image: ${API_LB_IMAGE:-haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62}
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
