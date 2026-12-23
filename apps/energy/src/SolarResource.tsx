@@ -10,7 +10,7 @@
 //                          Performance tab (site telemetry), which this card never reads or writes.
 import { useEffect, useMemo, useState } from 'react';
 import { estimatePvYield } from '@tropos/shared';
-import { card, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
+import { card, DataState, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
 import { onDay } from './dates';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
@@ -50,8 +50,8 @@ function MonthlyBars({ label, values, unit }: { label: string; values: (number |
 export function SolarResourceCard({ client, kWp, siteName }: { client: Client; kWp: number; siteName: string }) {
   const [pointId, setPointId] = useState('gd-st-georges');
   const [refId, setRefId] = useState('');
-  const [data] = useJson<Res>(client, `/v1/public-data/solar-resource?point=${encodeURIComponent(pointId)}`, []);
-  const [ref] = useJson<Res>(client, refId ? `/v1/public-data/solar-resource?point=${encodeURIComponent(refId)}` : null, []);
+  const [data, again, state] = useJson<Res>(client, `/v1/public-data/solar-resource?point=${encodeURIComponent(pointId)}`, []);
+  const [ref, refAgain, refState] = useJson<Res>(client, refId ? `/v1/public-data/solar-resource?point=${encodeURIComponent(refId)}` : null, []);
   const ghi = data?.parameters.find((p) => p.code === GHI);
   const refGhi = ref?.parameters.find((p) => p.code === GHI);
   const canDerive = !!ghi?.uses.derive && monthly(ghi).every((v) => v != null);
@@ -77,7 +77,8 @@ export function SolarResourceCard({ client, kWp, siteName }: { client: Client; k
         <label style={lbl}>Compare with (optional)
           <select value={refId} onChange={(e) => setRefId(e.target.value)} style={input}><option value="">No comparison</option>{(data?.points ?? []).filter((p) => p.id !== pointId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       </div>
-      {!data ? <p style={meta} role="status">Loading the public resource data…</p> : (
+      {refId ? <DataState state={{ ...refState, loading: false }} label="Comparison location" retry={refAgain} /> : null}
+      {!data ? <DataState state={state} label="Public resource data" retry={again} /> : (
         <>
           <p style={meta}>{data.point.name} · {data.point.latitude.toFixed(2)}°, {data.point.longitude.toFixed(2)}° · {data.point.note}</p>
           {ghi ? (

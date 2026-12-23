@@ -11,6 +11,18 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Small findings closed, and screens that hid a failure (C.10.9)
+
+- **Changed (Energy):** a facility whose source writes nothing at night shows about 50 % complete readings, as before, and says now why: "every reading by day, none at night". The same in the list of facilities, in the controlled report and in Energy Copilot, which no longer suspects an interrupted connection. The figure and its method are unchanged; a new field, `daylightCompleteness`, gives the share between 06:00 and 18:00. The recommendation "Restore data completeness" is replaced by one of low priority that names what is missing: energy used at night (report renderer 2.6; the sentences wait for REAP, OA-C106-01).
+- **Added (Transition):** the people who review, approve and publish a dataset can read its rows, with the note on each observation. Before, the page named only their number.
+- **Fixed (Energy):** the calibration certificate of an instrument can be chosen again after a refusal, also under the same name.
+- **Fixed (Energy, Operations):** one part of a page that could not be loaded looked like "there is none", or loaded for ever: equipment, warranty claims, received payloads, the public solar resource, names of evidence, licence plans, departments, integrations. Each says so and can be asked for again.
+- **Fixed (Energy, Operations):** after a refused save, the forms for an inspection, a finding, a warranty claim and a maintenance plan closed as if they had been saved, and the text of an incident was lost. They stay, with their text. The next finding starts empty instead of with the text of the last one.
+- **Changed (Energy):** the commissioning form has two thirds of the page instead of a third; the list of facilities fits its page, with the column "Attention"; the setup list says "Later" where a step is not needed yet, and gives times on the facility's clock.
+- **Changed (Operations):** the cards of one page are equally wide, "Security events" and "Accounts" no longer touch, and the line under a vehicle in the charging schedule is not cut on a phone.
+
+### Continuous integration
+
 - **Fixed (CI):** a slow Ubuntu package server used up the time limit of the browser jobs, and a required check was cut off although no test had failed. The download has a limit of its own now and goes on at the runner's next mirror; if that is slow too, the job ends early and says that no test has run. No test, limit of a test or check has changed (`scripts/ci-browsers.sh`).
 
 ## [1.0.0-rc.4] — release candidate for private staging

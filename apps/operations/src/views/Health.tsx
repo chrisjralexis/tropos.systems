@@ -9,7 +9,7 @@ import type { V } from '../types';
 export function Health({ v }: { v: V }) {
   return (
     <>
-      <div style={{ "maxWidth": "860px", "display": "flex", "flexDirection": "column", "gap": "14px" }}>
+      <div style={{ "display": "flex", "flexDirection": "column", "gap": "14px" }}>
         <div style={{ "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "padding": "20px" }}>
           <div style={{ "display": "flex", "flexWrap": "wrap", "alignItems": "baseline", "justifyContent": "space-between", "gap": "12px" }}>
             <div style={{ "font": "600 16px Archivo,sans-serif" }}>

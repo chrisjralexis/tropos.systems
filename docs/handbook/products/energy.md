@@ -77,7 +77,7 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
   - expected generation;
   - savings, only with confirmed tariffs;
   - avoided CO₂.
-- **Coverage:** below `MIN_COVERAGE` a value is marked incomplete; gaps are never filled.
+- **Coverage:** below `MIN_COVERAGE` a value is marked incomplete; gaps are never filled. A source without readings at night is recognised (`onlyNightsMissing`) and named, not corrected.
 - **Which source wins** when several supply the same value: `domain/data-precedence.ts`, settable per site.
 - **Importing:** [docs/53](../../53-energy-data.md) and [docs/73](../../73-energy-pilot-onboarding.md) (synthetic samples in `docs/samples/energy`).
 

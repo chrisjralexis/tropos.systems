@@ -5,6 +5,7 @@ import { TroposApiError } from '@tropos/api-client';
 import { endOfList, technologyLabel, todayHere } from '@tropos/shared';
 import { chooseAgain, fileText, useAsk } from '@tropos/ui-web';
 import { PERIOD_RE } from './state';
+import { ROWS_AT_ONCE, submissionColumns } from './submission-rows';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -276,6 +277,20 @@ export function Submissions({ client, j, canSubmit, notify }: { client: Client; 
   );
 }
 
+/** C.10.9: the rows as they were submitted, with the contributor's notes. Whoever decides on a dataset can read it here. */
+function SubmittedRows({ kind, title, rows }: { kind: string; title: string; rows: Record<string, unknown>[] }) {
+  const [shown, setShown] = useState(ROWS_AT_ONCE);
+  const cols = submissionColumns(kind);
+  return (<>
+    <b>Submitted rows</b>
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={`Rows of ${title}`} style={{ maxHeight: 420, overflowY: 'auto', margin: '6px 0' }}>
+      <table><thead><tr>{cols.map((c) => <th key={c.header} className={c.numeric ? 'num' : undefined}>{c.header}</th>)}</tr></thead>
+        <tbody>{rows.slice(0, shown).map((r, i) => <tr key={i}>{cols.map((c) => <td key={c.header} className={c.numeric ? 'num' : undefined}>{c.cell(r)}</td>)}</tr>)}</tbody></table>
+    </div>
+    <p className="sub" aria-live="polite">{rows.length > shown ? <>{shown.toLocaleString('en-GB')} of {rows.length.toLocaleString('en-GB')} rows. <button onClick={() => setShown(rows.length)}>Show all rows</button></> : `${rows.length.toLocaleString('en-GB')} row${rows.length === 1 ? '' : 's'}.`} “—” means that nothing was given; it is never zero.</p>
+  </>);
+}
+
 export function DatasetTable({ client, rows, more, title, actions, loading, error }: { client: Client; rows: any[]; /** When the list is not complete. */ more?: string | null; title: string; actions?: (d: any) => React.ReactNode; loading?: boolean; error?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const detail = useLoad<any>(open ? () => client.request('GET', `/v1/transition/submissions/${open}`) : null, [open]);
@@ -286,12 +301,14 @@ export function DatasetTable({ client, rows, more, title, actions, loading, erro
           <tbody>{rows.map((d) => (
             <tr key={d.id}><td>{d.title}<div className="sub">{d.source}</div></td><td>{d.kind}</td><td>{d.period}</td><td>{d.version}</td><td><span className={`pill ${d.state === 'published' ? 'ok' : ''}`}>{d.state}</span></td>
               <td>{d.synthetic ? <span className="pill warn">SYNTHETIC</span> : 'submitted'}</td>
-              <td className="row" style={{ border: 0 }}><button onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={open === d.id}>{open === d.id ? 'Hide' : 'History'}</button>{actions?.(d)}</td></tr>))}</tbody></table></div>
+              <td className="row" style={{ border: 0 }}><button onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={open === d.id} aria-label={`${open === d.id ? 'Hide' : 'Rows and history of'} ${d.title}, version ${d.version}`}>{open === d.id ? 'Hide' : 'Rows and history'}</button>{actions?.(d)}</td></tr>))}</tbody></table></div>
       )}
       {more ? <p className="sub">{more}</p> : null}
-      {open && !detail.data ? <Pending s={detail} what="the history" /> : null}
-      {open && detail.data ? (
-        <div style={{ marginTop: 12 }}><b>Decision history</b>
+      {open && detail.data?.id !== open ? <Pending s={detail} what="this dataset" /> : null}
+      {open && detail.data?.id === open ? (
+        <div style={{ marginTop: 12 }}>
+          <SubmittedRows key={open} kind={detail.data.kind} title={detail.data.title} rows={detail.data.rows} />
+          <b>Decision history</b>
           <ol className="sub">{detail.data.history.map((h: any, i: number) => <li key={i}>{h.to} · {h.role}{h.actorIsYou ? ' (you)' : ''} · {new Date(h.at).toLocaleString('en-GB')}{h.note ? ` — ${h.note}` : ''}</li>)}</ol>
           <div className="sub">{detail.data.rows.length} row(s) · version {detail.data.version} · methodology register {detail.data.methodologyVersion}{detail.data.supersedesId ? ` · supersedes ${detail.data.supersedesId}` : ''}</div>
         </div>

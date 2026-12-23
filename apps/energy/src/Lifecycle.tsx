@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, ConfirmDialog, DataTable, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 import { responseText } from './load';
-import { ChecklistFields, when, type Doc, type Evidence, type Item } from './Commissioning';
+import { ChecklistFields, DocumentsMissing, when, type Doc, type Evidence, type Item } from './Commissioning';
 import { reason } from './unanswered';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -20,16 +20,20 @@ const NAMES = 'the owner’s representative, the energy manager or the organisat
 
 export function LifecycleCards({ siteId, fetcher, toast, onChanged }: { siteId: string; fetcher: Fetcher; toast: (m: string, t?: 'warn') => void; onChanged: () => void }) {
   const [d, setD] = useState<Data | null>(null);
-  const [docs, setDocs] = useState<Doc[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]), [docsMissing, setDocsMissing] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const loadDocs = useCallback(async () => {
+    const x = await fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).catch(() => null);
+    setDocsMissing(!x?.ok); if (x?.ok) setDocs(((await x.json()) as { data: Doc[] }).data);
+  }, [fetcher, siteId]);
   const load = useCallback(async () => {
     try {
-      const [r, x] = await Promise.all([fetcher(`/v1/energy/sites/${siteId}/lifecycle`), fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).catch(() => null)]);
+      const [r] = await Promise.all([fetcher(`/v1/energy/sites/${siteId}/lifecycle`), loadDocs()]);
       if (!r.ok) { setErr(await responseText(r)); return; }
-      setErr(''); setD(await r.json() as Data); if (x?.ok) setDocs(((await x.json()) as { data: Doc[] }).data);
+      setErr(''); setD(await r.json() as Data);
     } catch { setErr('Tropos Core could not be reached. Check the connection, then try again.'); }
-  }, [fetcher, siteId]);
+  }, [fetcher, siteId, loadDocs]);
   useEffect(() => { setD(null); void load(); }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const post = async (path: string, body: unknown, ok: string, changes = false) => {
     setBusy(true);
@@ -44,10 +48,11 @@ export function LifecycleCards({ siteId, fetcher, toast, onChanged }: { siteId: 
   if (!d) return <div className="tp-root"><Card title="Lifecycle"><Skeleton height={60} /></Card></div>;
   return (
     <div className="tp-root tp-stack">
+      {docsMissing ? <DocumentsMissing retry={loadDocs} /> : null}
       {d.replacements.length ? (
         <Card title="Replaced equipment" subtitle="Equipment that took the place of other equipment is checked and accepted on its own. The commissioning of the facility and its date stay as they are.">
           <div className="tp-stack">
-            {d.replacements.map((x) => <ReplacementRow key={x.deviceId} x={x} d={d} docs={docs} busy={busy} post={post} siteClosed={d.state === 'closed'} />)}
+            {d.replacements.map((x) => <ReplacementRow key={x.deviceId} x={x} d={d} docs={docs} docsMissing={docsMissing} busy={busy} post={post} siteClosed={d.state === 'closed'} />)}
             <p style={{ margin: 0, fontSize: 12, color: 'var(--tp-color-text-muted)' }}>{d.standardReference} Which items apply to the replaced equipment is the engineer’s decision; the others are marked “not applicable”.</p>
           </div>
         </Card>
@@ -59,7 +64,7 @@ export function LifecycleCards({ siteId, fetcher, toast, onChanged }: { siteId: 
 
 type Post = (path: string, body: unknown, ok: string, changes?: boolean) => Promise<boolean>;
 
-function ReplacementRow({ x, d, docs, busy, post, siteClosed }: { x: Replacement; d: Data; docs: Doc[]; busy: boolean; post: Post; siteClosed: boolean }) {
+function ReplacementRow({ x, d, docs, docsMissing, busy, post, siteClosed }: { x: Replacement; d: Data; docs: Doc[]; docsMissing: boolean; busy: boolean; post: Post; siteClosed: boolean }) {
   const current = x.records.find((r) => r.status !== 'rejected') ?? x.records[0], state = current?.status ?? 'none';
   const draft = current?.status === 'draft' ? current : null, mine = !draft || draft.preparedBy === d.userId;
   const [open, setOpen] = useState(false);
@@ -83,7 +88,7 @@ function ReplacementRow({ x, d, docs, busy, post, siteClosed }: { x: Replacement
       {open ? (
         <div className="tp-stack" style={{ marginTop: 12 }}>
           {state === 'draft' && !mine ? <Notice tone="info">Another person is preparing this record.</Notice> : null}
-          <ChecklistFields items={items} edited={edits} editable={editable} docs={docs} evidence={(id) => (id ? d.evidence[id] : undefined)}
+          <ChecklistFields items={items} edited={edits} editable={editable} docs={docs} docsMissing={docsMissing} evidence={(id) => (id ? d.evidence[id] : undefined)}
             set={(key, patch) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...patch } }))} />
           {editable ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

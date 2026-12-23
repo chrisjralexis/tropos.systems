@@ -64,9 +64,9 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
       {err ? <ErrorState detail={err} onRetry={() => void load()} /> : jobs == null ? <Skeleton height={60} /> : !jobs.length ? (
         <EmptyState title="No open jobs to plan">Raise a work order in the facility's Maintenance section first. For a customer's facility, the customer must also have approved a service delegation.</EmptyState>
       ) : (
-        <>
+        <div className="tp-stack" style={{ gap: 12 }}>
           {truncated ? <Notice tone="info">Only the 500 jobs with the earliest due dates are listed.</Notice> : null}
-          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
+          <div style={{ display: 'grid', gap: '12px 8px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
             <Field label="Job" required>{(i) => (
               <Select id={i.id} value={job ? keyOf(job) : ''} onChange={(e) => choose(jobs.find((j) => keyOf(j) === e.target.value) ?? null)}>
                 <option value="">Choose a job…</option>
@@ -86,8 +86,8 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
             <Field label="Form to fill in (optional)" hint="Draft forms, not yet approved by REAP engineering">{(i) => <Select id={i.id} value={f.formKey} disabled={!job || !forms.length} onChange={(e) => setF({ ...f, formKey: e.target.value })}><option value="">{job && !forms.length ? 'No form for this activity' : 'No form'}</option>{forms.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</Select>}</Field>
           </div>
           <Field label="Instructions (optional)" hint="The technician sees this on the phone, also without a connection. The customer can read it too.">{(i) => <TextArea id={i.id} rows={2} maxLength={4000} value={f.instructions} disabled={!job} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
-          <Button variant="primary" loading={busy} disabled={!job} onClick={() => void create()}>Create visit</Button>
-        </>
+          <div><Button variant="primary" loading={busy} disabled={!job} onClick={() => void create()}>Create visit</Button></div>
+        </div>
       )}
     </Card>
   );

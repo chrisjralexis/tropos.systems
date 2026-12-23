@@ -36,7 +36,7 @@ const rowsOf = async (page: Page) => (await listed(page).allInnerTexts()).map((x
 test('attention: the portfolio and Maintenance name the same facilities, for the same reasons, in the same order', async ({ page }) => {
   await page.route((u) => u.pathname === '/api/v1/energy/sites', async (route) => { // one facility with a data gap
     const r = await route.fetch(), body = await r.json();
-    await route.fulfill({ response: r, json: { ...body, data: body.data.map((s: { id: string }) => (s.id === SITE ? { ...s, dataCompleteness: 0.4 } : s)) } });
+    await route.fulfill({ response: r, json: { ...body, data: body.data.map((s: { id: string }) => (s.id === SITE ? { ...s, dataCompleteness: 0.4, daylightCompleteness: 0.4 } : s)) } });
   });
   await page.goto(at('energy.manager', '#/'));
   await expect(listed(page).filter({ hasText: 'overdue' }).first()).toBeVisible(); // overdue work was missing here

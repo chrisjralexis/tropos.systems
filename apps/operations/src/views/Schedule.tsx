@@ -48,7 +48,7 @@ export function Schedule({ v }: { v: V }) {
               {rows.map((r) => {
                 const narrow = parseFloat(String(r.width)) < 12;
                 return (
-                  <div key={r.vehicle} style={{ display: 'flex', alignItems: 'center', height: 44, borderBottom: '1px solid var(--tp-color-border-subtle)' }}>
+                  <div key={r.vehicle} style={{ display: 'flex', alignItems: 'center', minHeight: 44, padding: '6px 0', borderBottom: '1px solid var(--tp-color-border-subtle)' }}>
                     <div style={{ width: 150, flex: 'none', paddingRight: 12 }}>
                       <div style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.vehicle}</div>
                       <div style={{ marginTop: 2, font: "500 11px 'JetBrains Mono',monospace", color: 'var(--tp-color-text-muted)' }}>{r.charger}</div>

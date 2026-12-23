@@ -1,22 +1,24 @@
 // B54 (C.10.3B): one answer to "which facilities need somebody, and why". The portfolio used to know alarms, output and
 // data; Maintenance knew work, findings and serious alarms. On the same day they named different facilities.
 // Only what Tropos Core returned is a reason, and each reason names its evidence. No fault is inferred.
-import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { onlyNightsMissing, type EnergySiteSummaryDto } from '@tropos/shared';
 
 /** A facility in the maintenance overview (GET /v1/energy/maintenance/portfolio, `attention`). */
 export interface SiteWork { siteId: string; siteName: string; organisation: string; overdue: number; dueSoon: number; severeFindings: number; openAlarms: { critical: number; major: number; minor: number } }
 export type Attention = { level: 'investigate' | 'watch'; reasons: string[] };
 type Summary = Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'> & ByFile;
-type ByFile = Partial<Pick<EnergySiteSummaryDto, 'dataByFile' | 'latestIntervalAt' | 'period' | 'commissionedOn'>>;
+type ByFile = Partial<Pick<EnergySiteSummaryDto, 'dataByFile' | 'latestIntervalAt' | 'period' | 'commissionedOn' | 'daylightCompleteness'>>;
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 /** The share of the readings that were expected. Where they come by file, up to the last one that came: the days after it wait for the next
  *  file and are not a gap (C.10.8). */
-export function received(s: Pick<EnergySiteSummaryDto, 'dataCompleteness'> & ByFile): number | null {
-  if (s.dataCompleteness == null || !s.dataByFile || !s.latestIntervalAt || !s.period) return s.dataCompleteness;
+export function received(s: Pick<EnergySiteSummaryDto, 'dataCompleteness'> & ByFile, share = s.dataCompleteness): number | null {
+  if (share == null || !s.dataByFile || !s.latestIntervalAt || !s.period) return share;
   const to = Date.parse(s.period.to), from = Math.max(Date.parse(s.period.from), s.commissionedOn ? Date.parse(s.commissionedOn) : 0), last = Date.parse(s.latestIntervalAt) + 900_000;
-  return last <= from || to <= from ? s.dataCompleteness : Math.min(1, s.dataCompleteness * (to - from) / (Math.min(last, to) - from));
+  return last <= from || to <= from ? share : Math.min(1, share * (to - from) / (Math.min(last, to) - from));
 }
+/** Every reading of the day came and none of the night (C.10.9): the source works like that, and there is nothing to repair. */
+export const nightsOnly = (s: Pick<EnergySiteSummaryDto, 'dataCompleteness'> & ByFile) => onlyNightsMissing(received(s), received(s, s.daylightCompleteness ?? null));
 
 /** Why somebody should look at this facility. null = nothing to act on. A planned facility can have work, never low output. */
 export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | null {
@@ -31,7 +33,7 @@ export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | n
     const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
     if (u?.severity === 'investigate') serious.push(why); else if (u?.severity === 'watch') rest.push(why);
     if (s.generationKwh == null) rest.push('no generation data in the period');
-    else { const share = received(s); if (share != null && share < 0.9) rest.push(`data completeness ${Math.round(share * 100)} %${s.dataByFile ? ' up to the last file' : ''}`); }
+    else { const share = received(s); if (share != null && share < 0.9 && !nightsOnly(s)) rest.push(`data completeness ${Math.round(share * 100)} %${s.dataByFile ? ' up to the last file' : ''}`); }
   }
   if (w?.dueSoon) rest.push(`${many(w.dueSoon, 'job')} due within 7 days`);
   return serious.length || rest.length ? { level: serious.length ? 'investigate' : 'watch', reasons: [...serious, ...rest] } : null;

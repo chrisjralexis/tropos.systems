@@ -2,7 +2,7 @@
 //   performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection.
 // Every figure carries its provenance and method; the data basis (synthetic / mixed / received) is stated
 // on the cover, never assumed. Recommendations are advisory and say why, what data, assumptions and limits.
-import { formatMoney, KPI_METHODS, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
+import { formatMoney, KPI_METHODS, NIGHTS_MISSING, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
 import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, NO_IRRADIANCE, stamp, words } from './report-words';
 import { escapeHtml as esc } from './html';
 
@@ -25,7 +25,7 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.5';
+export const RENDERER_VERSION = 'tropos.energy.report/2.6';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -180,7 +180,11 @@ export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections
     assumptions: 'The reference yield represents typical irradiance for the period.', limitations: 'Expected generation is a model estimate; a cloudy month can explain part of the gap. Confirm with irradiance data or an on-site check.',
     implications: 'If confirmed, lost energy is billed by the utility instead of supplied by the plant; a site visit or thermal inspection is the next step.', control: false });
   const comp = k('data_completeness');
-  if (comp?.value != null && comp.value < 95) out.push({ priority: 'medium', title: 'Restore data completeness',
+  if (comp?.note === NIGHTS_MISSING) out.push({ priority: 'low', title: 'Readings at night, if consumption matters', // C.10.9: nothing is broken, and nothing has to be restored
+    why: 'All readings between 06:00 and 18:00 were received; the source has none at night.', data: 'Count of received versus expected intervals, by hour of the day.',
+    assumptions: 'The plant generates nothing at night.', limitations: 'Consumption and grid energy at night are not in the totals of this report; they are not filled or estimated.',
+    implications: 'Generation, performance and the savings from own use are not affected. For the energy bought at night, export the whole day from the portal.', control: false });
+  else if (comp?.value != null && comp.value < 95) out.push({ priority: 'medium', title: 'Restore data completeness',
     why: `Only ${comp.value.toFixed(1)}% of expected 15-minute intervals were received.`, data: 'Count of received versus expected intervals (96 per day).',
     assumptions: 'Missing intervals are communication gaps, not plant downtime.', limitations: 'Totals in this report exclude gaps; they are not filled or estimated.',
     implications: 'Performance, savings and emissions figures understate the period until the data path is fixed.', control: false });

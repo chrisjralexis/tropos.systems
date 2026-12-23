@@ -198,7 +198,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
       windows: {
         outstanding: 'All active work (open, scheduled, in progress), whatever its age.',
         recurrence: { from: recurrenceFrom, to: localDate(now, REPORT_ZONE), basis: `Corrective work created in the last ${RECURRING_WINDOW_DAYS} days (facility local date), per physical unit; cancelled work excluded. Model families are shown separately and are not the same unit.` },
-        completion: { from: completedFrom, to: q.completedTo ?? null, basis: q.completedFrom ? 'Work completed in the requested period (recorded completion time, facility local date).' : `Work completed in the last ${RECURRING_WINDOW_DAYS} days by default. Older completed work is not included unless an earlier completedFrom is requested; this is not a complete maintenance history.` },
+        completion: { from: completedFrom, to: q.completedTo ?? null, basis: q.completedFrom ? 'Work completed in the requested period (recorded completion time, facility local date).' : `Work completed in the last ${RECURRING_WINDOW_DAYS} days by default. Older completed work is not included; this is not a complete maintenance history.` },
       },
       filters: { organisations: [...new Map(sites.map((s) => [s.tenant_id as string, s.tenant_name as string])).entries()].map(([id, name]) => ({ id, name })),
         portfolios: [...new Set(sites.map((s) => s.portfolio as string))], sites: sites.map((s) => ({ id: s.id as string, name: s.name as string })),

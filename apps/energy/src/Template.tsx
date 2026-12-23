@@ -329,7 +329,8 @@ export function Template({ v }: { v: V }) {
                   <p style={{ "margin": "0 0 12px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
                     CONNECTED appears only after an authorised integration-test plan is signed off.{v.simulatedData ? ' None are connected in this build.' : ''}
                   </p>
-                  <div className="en-scroll" tabIndex={0} role="region" aria-label="Equipment and integrations table (scrolls sideways on small screens)" style={{ "overflowX": "auto" }}>
+                  {v.devicesState === 'loading' ? <Skeleton height={80} /> : v.devicesState === 'none' ? <p style={note}>No equipment is registered for this facility.</p> : v.devicesState ? v.devicesState : null}
+                  <div className="en-scroll" tabIndex={0} role="region" aria-label="Equipment and integrations table (scrolls sideways on small screens)" style={{ "overflowX": "auto", display: v.devicesState ? 'none' : 'block' }}>
                     <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "520px" }}>
                       <thead>
                         <tr>
@@ -425,6 +426,7 @@ export function Template({ v }: { v: V }) {
                       </form>
                       {v.ingestDetail ? <p style={{ ...note, marginTop: '6px' }}>Adapter: {v.ingestDetail}</p> : null}
                       <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {v.rawError ? <p role="alert" style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#8C2F1B' }}>The received payloads could not be loaded. {v.rawError} <button type="button" onClick={v.retryRaw} style={btn}>Retry</button></p> : null}
                         {v.noRaw ? <p style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>No payloads received for this site yet.</p> : null}
                         {(v.rawRows ?? []).map((r: any, i: number) => (
                           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>

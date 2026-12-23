@@ -268,8 +268,7 @@ export function Template({ v }: { v: V }) {
             {v.vAudit ? <Audit v={v} /> : null}
             {v.vPrivacy && v.console ? <PrivacyRequests {...v.console} /> : null}
             {v.vApprovals && v.console ? <PlatformApprovals {...v.console} /> : null}
-            {v.vIncidents && v.console ? <PlatformIncidents {...v.console} /> : null}
-            {v.vIncidents && v.console ? <PlatformAccounts {...v.console} /> : null}
+            {v.vIncidents && v.console ? <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}><PlatformIncidents {...v.console} /><PlatformAccounts {...v.console} /></div> : null}
             {v.vIntegrations && v.console ? <PlatformIntegrations {...v.console} /> : null}
             {v.vTerritories && v.console ? <PlatformTerritories {...v.console} /> : null}
             {v.vReconciliation && v.console ? <PaymentReconciliation {...v.console} /> : null}

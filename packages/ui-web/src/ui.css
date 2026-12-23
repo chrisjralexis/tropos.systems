@@ -170,6 +170,9 @@ a.tp-chip { text-decoration: none; }
 .tp-table tbody tr:hover td { background: var(--tp-color-card-muted); }
 .tp-table tr[aria-selected='true'] td { background: var(--tp-teal50); }
 .tp-table .tp-num { text-align: right; font-family: var(--tp-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A figure never breaks; its heading may, so a table with long headings still fits its page (C.10.9). */
+.tp-table th.tp-num { white-space: normal; }
+.tp-table th.tp-num .tp-sort { text-align: right; }
 .tp-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .tp-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tp-color-line); font-size: var(--tp-type-small-size); color: var(--tp-color-text-muted); }
 

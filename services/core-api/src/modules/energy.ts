@@ -77,7 +77,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
   // judged after that. Judging the provenance of every single interval took more than half of the time of a large portfolio.
   const agg = (await q.query<Row>(`SELECT energy_site_id, ${total('gen cons imp exp bch bdis n_gen n_cons gen_pe exp_pg n_ge cons_pi imp_pc n_ci poa_pg n_gp n_day')},
       ${src('generation_kwh', 'n_gen')} src_gen, ${src('consumption_kwh', 'n_cons')} src_cons, ${src('grid_import_kwh', 'n_imp')} src_imp, ${src('grid_export_kwh', 'n_exp')} src_exp,
-      sum(n) n, sum(n) FILTER (WHERE quality='missing') missing, sum(n_service) n_service
+      sum(n) n, sum(n) FILTER (WHERE quality='missing') missing, sum(n_service) n_service, sum(n_service_day) n_service_day
     FROM (SELECT energy_site_id, quality, source, channel_provenance, (${ok}) ok,
       sum(generation_kwh) gen, sum(consumption_kwh) cons, sum(grid_import_kwh) imp, sum(grid_export_kwh) exp, sum(battery_charge_kwh) bch, sum(battery_discharge_kwh) bdis,
       count(generation_kwh) n_gen, count(consumption_kwh) n_cons, count(grid_import_kwh) n_imp, count(grid_export_kwh) n_exp,
@@ -85,7 +85,8 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       sum(consumption_kwh) FILTER (WHERE grid_import_kwh IS NOT NULL) cons_pi, sum(grid_import_kwh) FILTER (WHERE consumption_kwh IS NOT NULL) imp_pc, count(*) FILTER (WHERE consumption_kwh IS NOT NULL AND grid_import_kwh IS NOT NULL) n_ci,
       sum(poa_irradiation_kwh_m2) FILTER (WHERE generation_kwh IS NOT NULL) poa_pg, count(*) FILTER (WHERE generation_kwh IS NOT NULL AND poa_irradiation_kwh_m2 IS NOT NULL) n_gp,
       count(*) FILTER (WHERE generation_kwh IS NOT NULL AND extract(hour FROM interval_start AT TIME ZONE w.zone) BETWEEN ${DAYLIGHT_HOURS.from} AND ${DAYLIGHT_HOURS.to - 1}) n_day,
-      count(*) n, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
+      count(*) n, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service,
+      count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to AND extract(hour FROM interval_start AT TIME ZONE w.zone) BETWEEN ${DAYLIGHT_HOURS.from} AND ${DAYLIGHT_HOURS.to - 1}) n_service_day
       FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[], $7::text[]) AS w(service_site, service_from, service_to, zone) ON w.service_site = energy_site_id
       WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 AND interval_start >= w.service_from GROUP BY 1, 2, 3, 4) kinds
     GROUP BY energy_site_id`,
@@ -139,6 +140,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       estimatedSavings: currency && pairedGE ? money(estimatedSavingsMinor(pairedGE, num(s.import_tariff_minor_per_kwh), num(s.export_credit_minor_per_kwh)), currency) : null,
       tariffsConfirmed: !!s.tariffs_confirmed,
       dataCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service) / expectedIntervals) : null,
+      daylightCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service_day) / Math.max(1, Math.round(service[at]!.days * DAYLIGHT_INTERVALS))) : null, // C.10.9
       // Telemetry freshness: latest complete 15-min interval. live ≤ 2 h, stale beyond, unavailable if none.
       ...(() => { const l = latest.find((x) => x.energy_site_id === s.id); const at = l?.t ? new Date(l.t as string) : null;
         const ageH = at ? (Math.min(to.getTime(), now.getTime()) - at.getTime()) / 3_600_000 : null;

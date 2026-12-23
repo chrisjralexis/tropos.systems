@@ -65,7 +65,13 @@ const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const MIN_COVERAGE = 0.95;
 /** The daylight of the indicators: 06:00–18:00 on the facility's own clock, and its number of 15-minute intervals. */
 export const DAYLIGHT_HOURS = { from: 6, to: 18 } as const, DAYLIGHT_INTERVALS = 48;
+/** C.10.9: only the nights are missing: (nearly) every reading of the day came and (nearly) none of the night. Many portals export it so. The
+ *  completeness stays what it is; this says why, so that nobody looks for a broken connection. Shares from 0 to 1. */
+export const onlyNightsMissing = (all: number | null | undefined, daylight: number | null | undefined): boolean =>
+  all != null && daylight != null && daylight >= MIN_COVERAGE && all < MIN_COVERAGE && 2 * all - daylight <= 1 - MIN_COVERAGE;
 const ORDER = ['measured', 'reported', 'calculated', 'estimated', 'simulated'] as const;
+/** For the reader of a report or a page, wherever onlyNightsMissing() holds. */
+export const NIGHTS_MISSING = 'the readings between 06:00 and 18:00 are complete; the source has none at night, so consumption and grid energy at night are not in the figures';
 type Iv = PerformanceInput['intervals'][number];
 type Ch = 'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa';
 
@@ -150,7 +156,8 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   add('estimated_savings', savings, weakest(GE, 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
   add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, 'estimated'));
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
-  add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated');
+  const byDay = inService(inDaylight(anyData)).length / daylightExpected;
+  add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated', i.days > 0 && onlyNightsMissing(cover(anyData), byDay) ? NIGHTS_MISSING : undefined);
   add('fault_history', i.alarms.length, i.alarmSource === 'simulated' ? 'simulated' : 'measured', (() => {
     const cleared = i.alarms.filter((a) => a.clearedAt != null);
     const mttc = cleared.length ? cleared.reduce((s, a) => s + (a.clearedAt! - a.raisedAt), 0) / cleared.length / 3_600_000 : null;

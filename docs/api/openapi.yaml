@@ -1186,6 +1186,7 @@ components:
         estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'an estimate, never a bill; null without permission to see money' }
         tariffsConfirmed: { type: boolean }
         dataCompleteness: { type: [number, 'null'], description: 'received share of the expected intervals while the facility was in service, 0 to 1; null: it was not in service' }
+        daylightCompleteness: { type: [number, 'null'], description: 'the same share of the intervals between 06:00 and 18:00 in the calendar of the facility. Near 1 beside a dataCompleteness near 0.5: the source has no readings at night' }
         latestIntervalAt: { type: [string, 'null'], format: date-time }
         telemetryFreshness: { type: string, enum: [live, stale, unavailable] }
         latestGenerationKwh: { type: [number, 'null'] }

@@ -10,6 +10,7 @@
 // situation (output below the expected level, lost availability, missing readings, recorded faults). They are sign or
 // presence tests, with no threshold. REAP's engineering lead still has to review the wording (OA-C10-01).
 import { z } from 'zod';
+import { NIGHTS_MISSING } from '@tropos/shared';
 import type { Evidence } from './intelligence';
 
 export type StatementKind = 'observation' | 'hypothesis' | 'check';
@@ -53,7 +54,7 @@ function situation(e: Evidence): Situation | null {
   if (typeof v !== 'number') return null;
   if (id === 'performance_deviation') return v < 0 ? 'lower_output' : v > 0 ? 'higher_output' : null;
   if (id === 'plant_availability' || id === 'inverter_availability') return v < 100 ? 'lost_availability' : null;
-  if (id === 'data_completeness') return v < 100 ? 'missing_readings' : null;
+  if (id === 'data_completeness') return v < 100 && e.note !== NIGHTS_MISSING ? 'missing_readings' : null; // C.10.9: a source without nights is no interrupted connection
   if (id === 'fault_history') return v > 0 ? 'faults' : null;
   if (id === 'estimated_savings') return /placeholders/.test(e.note ?? '') ? 'unconfirmed_tariffs' : null;
   return null;

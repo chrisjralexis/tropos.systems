@@ -22,6 +22,15 @@ test('C.10.8: where readings come by file, the days after the last file are not 
   assert.equal(attentionOf({ ...file, commissionedOn: '2026-11-01', dataCompleteness: 10 / 20 }), null); // in service for the last twenty days
   assert.deepEqual(attentionOf({ ...file, dataByFile: false, dataCompleteness: 20 / 30 })!.reasons, ['data completeness 67 %']);
 });
+test('C.10.9: a source without readings at night is not a facility to look at; a gap by day is', () => {
+  assert.equal(attentionOf({ ...base, dataCompleteness: 0.5, daylightCompleteness: 1 }), null);
+  assert.equal(attentionOf({ ...base, dataCompleteness: 0.52, daylightCompleteness: 0.99 }), null); // a few readings at dusk
+  for (const [all, day] of [[0.5, 0.5], [0.5, 0.94], [0.8, 1], [0.5, undefined]] as const) assert.deepEqual(attentionOf({ ...base, dataCompleteness: all, daylightCompleteness: day })!.reasons, [`data completeness ${Math.round(all * 100)} %`], `${all} ${day}`);
+  // By file: twenty of thirty days have come, each of them without its night.
+  const file = { ...base, dataByFile: true, latestIntervalAt: '2026-11-11T03:45:00Z', commissionedOn: '2024-01-01', period: { from: '2026-10-22T04:00:00Z', to: '2026-11-21T04:00:00Z' } };
+  assert.equal(attentionOf({ ...file, dataCompleteness: 10 / 30, daylightCompleteness: 20 / 30 }), null);
+  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 8 / 30, daylightCompleteness: 16 / 30 })!.reasons, ['data completeness 40 % up to the last file']);
+});
 test('data gaps and missing data are watch items, not inferred faults', () => {
   assert.deepEqual(attentionOf({ ...base, dataCompleteness: 0.82 }), { level: 'watch', reasons: ['data completeness 82 %'] });
   assert.deepEqual(attentionOf({ ...base, generationKwh: null, underperformance: null }), { level: 'watch', reasons: ['no generation data in the period'] });

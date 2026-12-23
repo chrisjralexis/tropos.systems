@@ -3,6 +3,7 @@
 import type { Hono } from 'hono';
 import type { Deps, Env } from './common';
 import { num, requireAuth } from './common';
+import { DEFAULT_TIMEZONE } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 
@@ -13,6 +14,7 @@ export interface OnboardingItem { key: string; step: number; label: string; stat
 /** Placeholder serials (synthetic demo or not-yet-installed equipment) never count as registered equipment. */
 const PLACEHOLDER = /^(SIM-|PLAN|PLANNED-)/;
 const FRESH_H = 2.25;
+const siteTime = (at: Date, timeZone: string) => at.toLocaleString('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export function registerEnergyOnboarding(app: Hono<Env>, deps: Deps) {
   app.get('/v1/energy/sites/:id/onboarding', async (c) => {
@@ -67,7 +69,7 @@ export function registerEnergyOnboarding(app: Hono<Env>, deps: Deps) {
       { key: 'first_data', label: 'First data received', status: planned ? 'not_applicable' : num(r.data.n) > 0 ? 'done' : 'todo',
         detail: num(r.data.n) > 0 ? `${num(r.data.n)} interval(s)${num(r.data.sim) ? `, of which ${num(r.data.sim)} synthetic` : ''}` : 'none', action: null },
       { key: 'freshness', label: 'Data is current', status: planned || !liveConn ? 'not_applicable' : ageH != null && ageH <= FRESH_H ? 'done' : 'todo',
-        detail: latest ? `latest interval ${latest.toISOString().slice(0, 16).replace('T', ' ')} UTC (${ageH!.toFixed(1)} h ago)` : 'no data', action: liveConn && (ageH == null || ageH > FRESH_H) ? 'Check the connection health in Data sources' : null },
+        detail: `${planned || liveConn ? '' : 'asked only of a live connection; '}${latest ? `latest interval ${siteTime(latest, String(s.timezone ?? DEFAULT_TIMEZONE))}, site time (${ageH!.toFixed(1)} h ago)` : 'no data'}`, action: liveConn && (ageH == null || ageH > FRESH_H) ? 'Check the connection health in Data sources' : null },
       { key: 'tariffs', label: 'Utility tariffs confirmed (for savings estimates)', status: s.tariffs_confirmed ? 'done' : 'todo',
         detail: s.tariffs_confirmed ? 'confirmed' : 'placeholder tariffs: savings are labelled estimates', action: s.tariffs_confirmed ? null : 'Confirm the import tariff and export credit from a recent bill' },
       { key: 'maintenance', label: 'Maintenance plan', status: num(r.plans.n) > 0 ? 'done' : 'todo',

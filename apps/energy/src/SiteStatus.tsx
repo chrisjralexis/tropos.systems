@@ -4,11 +4,11 @@
 // planned facility is "not applicable", never zero (ADR-0008). Each answer links to the tab where it can be acted on.
 import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
-import { received } from './attention';
+import { nightsOnly, received } from './attention';
 import { onDay } from './dates';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
-  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile'> & Partial<Pick<EnergySiteSummaryDto, 'period'>> & { timezone?: string };
+  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile' | 'daylightCompleteness'> & Partial<Pick<EnergySiteSummaryDto, 'period'>> & { timezone?: string };
 /** Work on the site that somebody still has to act on (C.10.3A). `mine`: this person does the work; otherwise a customer. */
 export type Work = { overdue: number; open: number; awaiting: number; mine: boolean };
 export function workToDo(orders: { state: string; dueOn: string | null; customerAck?: unknown }[], today: string, mine: boolean): Work {
@@ -56,7 +56,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   const label = (r: number) => (up?.basis === 'irradiance-adjusted' ? `PR ${Math.round(r * 100)} %` : `${Math.round(r * 100)} % of expected`);
   const flagged = up != null && up.severity !== 'none';
   const now0 = currentOperation(s, now);
-  const fresh = s.telemetryFreshness ?? 'unavailable', byFile = !!s.dataByFile, share = received(s) ?? 0;
+  const fresh = s.telemetryFreshness ?? 'unavailable', byFile = !!s.dataByFile, share = received(s) ?? 0, nights = nightsOnly(s);
   const out: Answer[] = [];
   out.push(planned ? { q: 'Is it in service?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${onDay(s.commissionedOn)} (a plan, not a date of operation)` : 'Not yet commissioned', tab: 'commissioning' }
     : { q: 'Is it in service?', a: 'Commissioned', tone: 'ok', detail: s.commissionedOn ? `In service since ${onDay(s.commissionedOn)}` : 'Commissioning date not recorded', tab: 'commissioning' });
@@ -73,8 +73,8 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   // null: it was not in service in this period (C.10.7), so nothing was expected of it.
   out.push(planned ? na('Is the data reliable?') : s.dataCompleteness == null ? { q: 'Is the data reliable?', a: 'Not applicable', tone: 'neutral', detail: 'Not in service in this period', tab: 'data' } : {
     q: 'Is the data reliable?', a: `${Math.round(share * 100)} % complete${byFile ? '' : fresh === 'stale' ? ' · stale' : fresh === 'unavailable' ? ' · none received' : ''}`, tab: 'data',
-    tone: byFile ? (share >= 0.95 ? 'ok' : 'warn') : fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
-    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received ${byFile && s.latestIntervalAt ? `up to the last file, ${onDay(s.latestIntervalAt, s.timezone)}` : 'in the period'}${s.latestIntervalAt && !byFile ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
+    tone: nights && (byFile || fresh === 'live') ? 'info' : byFile ? (share >= 0.95 ? 'ok' : 'warn') : fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
+    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}${nights ? 'all readings of the day (06:00–18:00), none at night: consumption at night is not known · ' : ''}share of expected 15-minute intervals received ${byFile && s.latestIntervalAt ? `up to the last file, ${onDay(s.latestIntervalAt, s.timezone)}` : 'in the period'}${s.latestIntervalAt && !byFile ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
   });
   // C.10.3A: work that waits for this person counts too. "No action needed" used to stand above an open repair, and above a
   // finished job that only the customer can confirm.
@@ -84,7 +84,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
     : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger', detail: first }
     : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger', detail: first }
     : byFile && s.generationKwh == null ? nextFile
-    : !byFile && (fresh !== 'live' || s.generationKwh == null || (s.dataCompleteness ?? 0) < 0.8) ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
+    : !byFile && (fresh !== 'live' || s.generationKwh == null || ((s.dataCompleteness ?? 0) < 0.8 && !nights)) ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
     : w.mine && w.overdue ? { a: 'See to overdue work', tab: 'maintenance', tone: 'danger', detail: `${jobs(w.overdue)} past the due date` }
     : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn', detail: first }
     : !w.mine && w.awaiting ? { a: 'Confirm finished work', tab: 'maintenance', tone: 'warn', detail: `${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for you to confirm or dispute` }
