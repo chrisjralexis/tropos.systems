@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { computePerformance } from '@tropos/shared';
 import { harness, U } from './helpers';
+import { describedAnswers, operationsOf } from './openapi';
 
-let h: Awaited<ReturnType<typeof harness>>;
+let h: Awaited<ReturnType<typeof harness>>, seen: Set<string>;
+const WORK = /^\/v1\/(inspections|findings|warranty-claims)/;
 let fetchApp: (path: string, init: RequestInit) => Promise<Response>;
 beforeAll(async () => {
-  h = await harness();
+  h = await harness(); seen = describedAnswers(h, WORK);
   const { createApp } = await import('../src/http/app');
   const app = createApp(h.deps, h.svc);
   fetchApp = async (path, init) => app.request(path, init);
@@ -211,4 +213,8 @@ describe('branded client report family', () => {
     expect(reps).toContainEqual({ kind: 'maintenance', state: 'draft' });
     expect((await h.deps.db.sys((q) => q.query<any>(`SELECT 1 FROM documents WHERE owner_id=$1 AND kind='client_report'`, [SITE]))).rows).toHaveLength(0);
   });
+});
+
+it('every operation of inspections, findings and warranty claims was held against docs/api/openapi.yaml', () => {
+  expect(operationsOf(WORK).filter((o) => !seen.has(o))).toEqual([]);
 });

@@ -347,7 +347,7 @@ export function EnergyApp() {
       raise: works && !a.workOrder ? () => void act('wo-' + a.id, () => client.request('POST', '/v1/work-orders', { energySiteId: d!.id, kind: 'corrective', title: `Investigate: ${a.message}`.slice(0, 200), alarmId: a.id, ...(a.deviceId ? { deviceId: a.deviceId } : {}) }), 'Work order raised from the alarm.') : undefined };
   });
   const workOrders: JobRow[] = (d?.workOrders ?? []).map((w) => {
-    const mayAnswer = !writeWo && w.state === 'done' && !w.customerAck;
+    const mayAnswer = can('reports.acknowledge') && w.state === 'done' && !w.customerAck; // the customer; not everybody who only reads
     const dev = devList.find((x) => x.id === w.deviceId);
     const next = w.state === 'open' ? 'scheduled' : w.state === 'scheduled' ? 'in_progress' : w.state === 'in_progress' ? 'done' : null;
     return {
@@ -506,7 +506,7 @@ export function EnergyApp() {
         : null}
     </>),
     // C.9.6.3: the answers an asset manager needs first lead the overview, above the period tiles and chart.
-    siteGlance: isClosed ? null : d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
+    siteGlance: isClosed ? null : d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo || !can('reports.acknowledge'))} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}

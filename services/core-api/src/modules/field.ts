@@ -20,7 +20,7 @@ import {
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, requireAuth } from './common';
+import { stillIs, audit, body, iso, newId, requireAuth } from './common';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
@@ -584,6 +584,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       if (!row) throw notFound('sync exception');
       if (row.user_id === p.userId) throw new ApiError('forbidden', 'a person cannot resolve their own sync exception');
       if (row.resolution) throw new ApiError('conflict', 'already resolved');
+      await stillIs(q, 'field_sync_operations.resolution', row.op_id as string, null, 'op_id');
       await q.query(`UPDATE field_sync_operations SET resolution=$2, resolved_by=$3, resolved_at=$4, resolution_note=$5 WHERE op_id=$1 AND resolution IS NULL`, [row.op_id, req.resolution, p.userId, deps.now(), req.note]);
       await audit(q, c, { tenantId: s(row.tenant_id), action: 'field.sync.resolved', category: 'energy', targetType: 'service_visit', targetId: s(row.visit_id ?? ''), detail: { opId: row.op_id, result: row.result, resolution: req.resolution } });
       return row;

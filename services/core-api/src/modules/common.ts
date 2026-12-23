@@ -93,6 +93,18 @@ export function pageParams(c: Context<Env>, def: number, max: number): { limit: 
 }
 export const encodeCursor = (key: string[]) => Buffer.from(JSON.stringify(key), 'utf8').toString('base64url');
 
+/** What people decide about, with the column that holds its state. */
+type Decided = 'work_orders.state' | 'inspections.status' | 'inspection_findings.status' | 'warranty_claims.status' | 'payment_recon_cases.state' | 'field_sync_operations.resolution';
+/**
+ * Inside the change: locks the row and makes sure that it still is what was judged before the change began. Of two people at the same
+ * moment the first decides, and the second is told what it is now (409); before C.10.7 both were thanked and the later one won.
+ */
+export async function stillIs(q: Queryable, what: Decided, id: string, was: unknown, key = 'id'): Promise<void> {
+  const [table, column] = what.split('.');
+  const now = (await q.query<{ now: unknown }>(`SELECT ${column} AS now FROM ${table} WHERE ${key}=$1 FOR UPDATE`, [id])).rows[0]?.now ?? null;
+  if (now !== (was ?? null)) throw new ApiError('conflict', `Somebody else was faster: this is ${String(now).replace(/_/g, ' ')} now`, { reason: 'changed_meanwhile', now });
+}
+
 /** A list ends at its limit; the query asks for one row more, and `truncated` says that there are others. What is still open is ordered
  *  first, so what is left out is finished (C.10.7). */
 export const cut = <T>(rows: T[], limit = 200) => ({ rows: rows.length > limit ? rows.slice(0, limit) : rows, truncated: rows.length > limit });

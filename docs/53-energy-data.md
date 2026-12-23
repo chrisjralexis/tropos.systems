@@ -78,7 +78,7 @@ changes after review, the acknowledgement is refused.
 
 1. An alarm (from a connector, or raised manually) is linked to a corrective work order, either "Raise work order" on the alarm or `alarmId` on `POST /v1/work-orders`.
 2. The technician schedules the work, starts it and closes it **with findings**, which are required. Closing clears the linked alarm and returns the device to service.
-3. The customer (energy owner) confirms or disputes the completed work once (`POST /v1/work-orders/{id}/customer-acknowledgement`). A dispute needs a reason and alerts REAP. It never alters the technician's record.
+3. The customer (energy owner) confirms or disputes the completed work once (`POST /v1/work-orders/{id}/customer-acknowledgement`, permission `reports.acknowledge`; the staff who did the work cannot). A dispute needs a reason and alerts REAP. It never alters the technician's record.
 
 Evidence:
 - e2e "workflow 6" and "asset manager … runs a work order to closure";

@@ -7,6 +7,7 @@ import { DEFAULT_TIMEZONE } from '../units';
 // The zone set is small (site zones plus the reporting default); invalid zones throw and are never cached.
 const partsFmt = new Map<string, Intl.DateTimeFormat>();
 const dateFmt = new Map<string, Intl.DateTimeFormat>();
+const hourFmt = new Map<string, Intl.DateTimeFormat>();
 function cached(m: Map<string, Intl.DateTimeFormat>, timeZone: string, make: () => Intl.DateTimeFormat): Intl.DateTimeFormat {
   let f = m.get(timeZone);
   if (!f) { f = make(); if (m.size < 500) m.set(timeZone, f); }
@@ -29,12 +30,17 @@ export function localMidnightUtc(year: number, month: number, day: number, timeZ
   return new Date(t);
 }
 
-/** Local calendar date (YYYY-MM-DD) of an instant in a zone. */
 /** Today where Tropos works, for defaults and limits of a form: between 20:00 and midnight in Grenada it is already tomorrow in UTC. */
 export const todayHere = (now = new Date()): string => localDate(now, DEFAULT_TIMEZONE);
 
+/** Local calendar date (YYYY-MM-DD) of an instant in a zone. */
 export function localDate(at: Date, timeZone: string): string {
   return cached(dateFmt, timeZone, () => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })).format(at);
+}
+
+/** Local wall-clock hour of an instant in an IANA zone (no fixed offsets; DST-safe). Asked once for every reading of a period. */
+export function localHour(t: number, timeZone: string): number {
+  return Number(cached(hourFmt, timeZone, () => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' })).format(new Date(t))) % 24;
 }
 
 /** The last `days` local calendar days ending today, oldest first. Steps by calendar date, so it is exact across months,
@@ -46,7 +52,7 @@ export function lastLocalDays(days: number, now: Date, timeZone: string): string
 
 export interface LocalPeriod { kind: 'day' | 'month' | 'year'; label: string; timeZone: string; from: string; to: string }
 
-const isValidZone = (tz: string) => { try { cached(dateFmt, tz, () => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })); return true; } catch { return false; } };
+export const isValidZone = (tz: string) => { try { cached(dateFmt, tz, () => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })); return true; } catch { return false; } };
 
 /** Parse 'YYYY-MM-DD' | 'YYYY-MM' | 'YYYY' into a local period with UTC bounds [from, to). Null when invalid. */
 export function localPeriod(label: string, timeZone: string): LocalPeriod | null {

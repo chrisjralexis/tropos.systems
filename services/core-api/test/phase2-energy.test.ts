@@ -15,7 +15,7 @@ describe('energy assets', () => {
     expect((await h.req('POST', '/v1/energy/sites/esite_harbour_annex/devices', { as: U.energyMgr, body: { kind: 'inverter', manufacturer: 'X', model: 'x', serial: 'SIM-X-1', adapter: 'scrape.portal' } })).status).toBe(400);
     expect((await h.req('POST', '/v1/energy/sites/esite_harbour_annex/devices', { as: U.harbour, body: { kind: 'meter', manufacturer: 'Generic', model: 'CT meter', serial: 'SIM-X-2' } })).status).toBe(404); // owner: read-only
     const list = await h.req('GET', '/v1/energy/devices?energySiteId=esite_harbour_annex', { as: U.harbour });
-    expect(list.json.data[0]).toEqual(expect.objectContaining({ manufacturer: 'Solis', warrantyState: 'valid', integration: 'simulated' }));
+    expect(list.json.data[0]).toEqual(expect.objectContaining({ manufacturer: 'Solis', warrantyState: 'valid', integration: 'not_connected' })); // no connection exists for this vendor here (C.10.7: it said simulated)
   });
   it('technicians never see financial figures (API, not just UI)', async () => {
     const t = await h.req('GET', '/v1/energy/sites', { as: U.tech });

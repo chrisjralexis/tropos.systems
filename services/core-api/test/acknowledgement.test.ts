@@ -28,6 +28,17 @@ describe('customer acknowledgement of completed maintenance', () => {
     expect(list.data.find((w: any) => w.id === 'wo_1').customerAck.status).toBe('accepted');
   });
 
+  it('only the customer speaks for the customer: not the technician, the manager or a reviewer; and of two answers at once one is kept (C.10.7)', async () => {
+    await h.deps.db.sys((q) => q.query(`INSERT INTO work_orders (SELECT (jsonb_populate_record(w, '{"id":"wo_c107_ack","customer_ack_status":null,"customer_ack_by":null,"customer_ack_at":null,"customer_ack_note":null}')).* FROM work_orders w WHERE id='wo_1')`));
+    const path = '/v1/work-orders/wo_c107_ack/customer-acknowledgement';
+    for (const as of [U.tech, U.energyMgr, U.reviewer]) expect((await call(as, 'POST', path, { status: 'accepted' })).status, as).toBe(403);
+    const both = await Promise.all([call(U.harbour, 'POST', path, { status: 'accepted' }), call(U.harbour, 'POST', path, { status: 'disputed', note: 'SYNTHETIC: still loud' })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    const kept = json(await call(U.harbour, 'GET', '/v1/work-orders')).data.find((w: any) => w.id === 'wo_c107_ack').customerAck.status;
+    expect(kept).toBe(json(both.find((r) => r.status === 200)!).customerAck);
+    expect((await h.deps.db.sys((q) => q.query(`SELECT 1 FROM audit_events WHERE target_id='wo_c107_ack'`))).rows).toHaveLength(1);
+  });
+
   it('a dispute needs a reason (cross-tenant: another customer cannot acknowledge)', async () => {
     expect((await call(U.harbour, 'POST', '/v1/work-orders/wo_2/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);
     expect((await call(U.driver, 'POST', '/v1/work-orders/wo_1/customer-acknowledgement', { status: 'accepted' })).status).toBe(404);

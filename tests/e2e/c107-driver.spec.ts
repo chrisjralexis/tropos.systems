@@ -62,3 +62,16 @@ test('"Show earlier sessions" pressed twice adds the page once', async ({ page }
   await page.getByText('SYNTHETIC stop 3').click();
   await expect(page.getByText('Not priced', { exact: true }).last()).toBeVisible(); await expect(page.getByText('0.00', { exact: true })).toHaveCount(0);
 });
+
+test('a vehicle that is full draws nothing more: the screen says 60 kWh and no power, and charging can be ended', async ({ page }) => {
+  await signIn(page);
+  await page.route(/\/v1\/sessions\/ses_[^/]+$/, async (r) => {
+    const res = await r.fetch(), body = await res.json();
+    await r.fulfill({ response: res, json: body.state === 'charging' ? { ...body, energyKwh: { ...body.energyKwh, value: 60 }, powerKw: { ...body.powerKw, value: 0 } } : body });
+  });
+  await page.getByText('Charge', { exact: true }).last().click(); await page.getByText('Start charging', { exact: true }).click();
+  await expect(page.getByText('60.0 kWh')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel(/60(\.0)? kilowatt hours delivered/)).toBeVisible(); await expect(page.getByText(/^0(\.0)? kW$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Stop charging' }).click();
+  await expect(page.getByText(/SESSION COMPLETE/)).toBeVisible({ timeout: 15_000 });
+});

@@ -8,7 +8,7 @@
 // compliance claim.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { EMISSION_FACTORS, isCurrency } from '@tropos/shared';
+import { EMISSION_FACTORS, isCurrency, isValidZone } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, num, requireAuth } from './common';
 import type { Queryable } from '../db/db';
@@ -27,7 +27,7 @@ export const territoryDto = (t: Row) => ({
 export function territoryReadiness(t: Row): string[] {
   const out: string[] = [];
   if (!isCurrency(t.currency)) out.push('currency not supported by the platform money type');
-  if (!t.timezone || !validTimeZone(String(t.timezone))) out.push('time zone missing or not a valid IANA zone');
+  if (!t.timezone || !isValidZone(String(t.timezone))) out.push('time zone missing or not a valid IANA zone');
   if (t.utc_offset_hours == null) out.push('UTC offset not set');
   if (!t.vat_verified) out.push('VAT rate not marked verified');
   if (!t.emission_factor_id || !EMISSION_FACTORS.some((f) => f.id === t.emission_factor_id)) out.push('no registered grid emission factor');
@@ -35,7 +35,6 @@ export function territoryReadiness(t: Row): string[] {
   return out;
 }
 
-function validTimeZone(tz: string) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }
 
 /** Record the current row as a new immutable version (call inside the same transaction as the change). */
 export async function snapshotTerritory(q: Queryable, code: string, reason: string, userId: string | null, at: Date) {
@@ -75,7 +74,7 @@ export function registerRegional(app: Hono<Env>, deps: Deps) {
     if (!isTerritoryAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
     const req = await body(c, TerritoryIn);
     if (!isCurrency(req.currency)) throw new ApiError('unprocessable', `currency ${req.currency} is not supported by the platform money type`);
-    if (!validTimeZone(req.timezone)) throw new ApiError('unprocessable', 'timezone must be a valid IANA zone');
+    if (!isValidZone(req.timezone)) throw new ApiError('unprocessable', 'timezone must be a valid IANA zone');
     if (req.emissionFactorId && !EMISSION_FACTORS.some((f) => f.id === req.emissionFactorId)) throw new ApiError('unprocessable', 'unknown emission factor id (register the factor with its source first)');
     const at = deps.now();
     const t = await deps.db.sys(async (q) => {

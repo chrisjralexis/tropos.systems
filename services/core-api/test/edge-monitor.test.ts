@@ -16,7 +16,10 @@ const sent = () => sink.sent.map((a) => a.key);
 let n = 0;
 const batch = (accepted: number, rejected: { index: number; reason: string }[] = []) => sys(`INSERT INTO edge_batches (gateway_id, batch_id, tenant_id, sequence, agent_version, config_revision, ack, received_at) VALUES ($1,$2,'ten_harbour',$3,'0.1.0',1,$4,$5)`,
   [G, `batch_mon_${++n}`, n, JSON.stringify({ batchId: `batch_mon_${n}`, sequence: n, accepted, duplicates: 0, rejected, stale: 0 }), h.deps.now()]);
-const seen = (health: Record<string, unknown> = {}) => sys('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3 WHERE id=$1', [G, h.deps.now(), JSON.stringify({ receivedAt: h.deps.now().toISOString(), queueDepth: 0, oldestUnacknowledgedAt: null, polls: [{ equipment: DEV, ok: true }], ...health })]);
+/** A report as Tropos Core stores it: complete, or a real gateway could not have sent it. */
+const poll = (ok: boolean) => ({ equipment: DEV, ok, at: h.deps.now().toISOString() });
+const seen = (health: Record<string, unknown> = {}) => sys('UPDATE edge_gateways SET last_seen_at=$2, last_health=$3 WHERE id=$1', [G, h.deps.now(), JSON.stringify({ protocol: 1, agent: { version: '0.1.0' }, configRevision: 1, queueDepth: 0, oldestUnacknowledgedAt: null,
+  diskFreeBytes: null, dataLoss: [], polls: [poll(true)], receivedAt: h.deps.now().toISOString(), ...health })]);
 
 async function gateway(id: string, site = 'esite_harbour_cold', tenant = 'ten_harbour') {
   const user = (await sys('SELECT id FROM users LIMIT 1'))[0].id;
@@ -49,7 +52,7 @@ describe('signals', () => {
     expect((await sys('SELECT count(*)::int AS n FROM edge_gateway_signals WHERE gateway_id=$1', [G]))[0].n).toBe(1); // one episode, one row
   });
   it('in contact but delivering nothing usable is not "online and fine"', async () => {
-    h.advance(20 * 60_000); await seen({ polls: [{ equipment: DEV, ok: false }], queueDepth: 5000, oldestUnacknowledgedAt: ago(90).toISOString() });
+    h.advance(20 * 60_000); await seen({ polls: [poll(false)], queueDepth: 5000, oldestUnacknowledgedAt: ago(90).toISOString() });
     await batch(0, [{ index: 0, reason: 'unit must be kW (values are never converted)' }, { index: 1, reason: 'unit must be kW (values are never converted)' }]);
     await sys(`INSERT INTO edge_data_loss (gateway_id, tenant_id, from_at, to_at, observations, reason, reported_at) VALUES ($1,'ten_harbour',$2,$2,7,'queue_full',$3)`, [G, ago(60), h.deps.now()]);
     await runEdgeMonitor(h.deps);

@@ -235,6 +235,8 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
     if (err instanceof ApiError) return c.json({ error: { code: err.code, message: err.message, correlationId: cid, details: err.details } }, err.status as 400);
     // Unique-violation on active connector → conflict, not 500.
     if ((err as { code?: string }).code === '23505') return c.json({ error: { code: 'conflict', message: 'conflicting state (already in use)', correlationId: cid } }, 409);
+    // A zero byte in what was sent: PostgreSQL stores no such text. Only a request can bring one, so it is no fault of Core (C.10.7).
+    if (['22021', '22P05'].includes((err as { code?: string }).code ?? '')) return c.json({ error: { code: 'bad_request', message: 'the request has characters that cannot be stored', correlationId: cid } }, 400);
     // A rule of Tropos's own database triggers (0093): its text is written for people.
     if ((err as { code?: string }).code === 'TR001') return c.json({ error: { code: 'conflict', message: String((err as Error).message).replace(/^error:\s*/i, ''), correlationId: cid } }, 409);
     deps.errors.capture(err, { cid, path: redactPath(c.req.path), method: c.req.method });

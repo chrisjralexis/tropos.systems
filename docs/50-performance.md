@@ -110,3 +110,33 @@ Each needs the production build (`dist/server.mjs`) on the selected host.
   - `energy_intervals` growth (about 35k rows per site-year): monthly partitioning by `interval_start` beyond roughly 50M rows;
   - `csms_messages` and `audit_events` volume: retention sweep and partitioning;
   - read replicas for reporting.
+
+## 5 · One large organisation, through the API (C.10.7)
+
+`scripts/perf-api.mjs` asks Tropos Core what the screens ask it, and sends what a gateway and a technician's phone send. One synthetic
+organisation has 120 facilities with 35 days of readings (403,200 intervals), 600 devices, 4,000 alarms and as many work orders, 200 chargers,
+20,000 sessions and 300 vehicles. Same container and same limits as above: compare the columns, not the milliseconds.
+
+**What was slow, and why.** Both versions were asked in turn on the same database, and every answer was compared field by field: the figures are the same.
+
+| Answer | Before, ms | After, ms | Cause |
+|---|---:|---:|---|
+| Operations: 200 chargers | 1,509 | 17 | All sessions were read three times for each charger. They are read once |
+| Energy: performance of a facility | 490 | 30 | A new time formatter was made for each of 2,880 readings. One for each time zone is kept |
+| Energy: preview of a report | 487 | 53 | The same |
+| Energy: portfolio of 120 facilities | 1,333 | 497 | The newest reading was found by sorting every reading ever received, so the page became slower each month; and the source of each single reading was judged. It takes one step in the index, and the sources are judged by kind |
+
+**The rest, after the change** (median and 95 % of up to 24 requests, one at a time):
+
+| Answer | Median, ms | 95 %, ms |
+|---|---:|---:|
+| Energy: one facility · equipment · work orders | 42 · 10 · 18 | 54 · 12 · 22 |
+| Energy: maintenance of the whole portfolio | 51 | 62 |
+| Operations: latest sessions · sessions by day · revenue of the month | 9 · 49 · 124 | 11 · 58 · 155 |
+| Fleet: readiness · costs · schedule | 12 · 14 · 12 | 16 · 19 · 14 |
+| Driver: stations · history | 15 · 7 | 21 · 9 |
+| Transition: dashboard | 59 | 69 |
+| Edge: a batch of 873 readings, near the size limit | 57 | 72 |
+| Field: 200 observations of one queue, each stored on its own | 918 | 960 |
+
+The portfolio still grows with the number of readings in the period. Beyond a few hundred facilities, daily totals kept beside the readings are the next step.
