@@ -31,7 +31,7 @@ export function Access({ v }: { v: V }) {
                   CAN SPEND
                 </th>
                 <th style={{ "textAlign": "right", "padding": "11px 16px", "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".1em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
-                  LAST ACTIVE
+                  {v.usersLastLabel ?? 'LAST ACTIVE'}
                 </th>
               </tr>
             </thead>
@@ -43,9 +43,9 @@ export function Access({ v }: { v: V }) {
                       <div style={{ "font": "600 13.5px Archivo,sans-serif" }}>
                         {u.name}
                       </div>
-                      <div style={{ "marginTop": "3px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
+                      {u.email ? <div style={{ "marginTop": "3px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
                         {u.email}
-                      </div>
+                      </div> : null}
                     </td>
                     <td style={{ "padding": "13px 16px", "borderBottom": "1px solid #F3F1EC", "font": "400 13px Archivo,sans-serif", "color": "#54576A", "whiteSpace": "nowrap" }}>
                       {u.role}

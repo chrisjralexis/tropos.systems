@@ -743,7 +743,7 @@ export class OpsApp extends Component<OpsProps, any> {
       periods: [
         ['m', 'Month'], ['q3', 'Quarter'], ['y', 'Year'], ['b', 'Biennial'],
       ].map(([k, label]: any) => ({
-        label,
+        label, chosen: per === k,
         pick: () => this.setState({ period: k }),
         bg: per === k ? '#101116' : '#fff',
         fg: per === k ? '#fff' : '#54576A',
@@ -1505,7 +1505,7 @@ export class OpsApp extends Component<OpsProps, any> {
       readiness: ['vehicle-readiness', ['Vehicle', 'Model', 'SoC', 'Status', 'Source', 'Reading age', 'Departs', 'Needs', 'Charger', 'Ready'], out.fleetVehicles.map((v) => [v.id, v.model, v.soc, v.status, v.source, v.age, v.departs, v.needs, v.charger, v.readyBy])],
       costs: ['cost-by-vehicle', ['Vehicle', 'Cost', 'Cost per km'], out.costRows.map((r) => [r.name, r.value, r.perKm])],
       departments: ['departments', ['Department', 'Spend', 'Budget', 'kWh', 'Vehicles'], out.departments.map((d) => [d.name, d.spend, d.budget, d.kwh, d.vehicles])],
-      access: ['users-and-access', ['Name', 'Role', 'Scope', 'MFA'], out.orgUsers.map((u) => [u.name, u.role, u.scope, u.last])],
+      access: ['users-and-access', ['Name', 'Role', 'Scope', 'Two-step sign-in'], out.orgUsers.map((u) => [u.name, u.role, u.scope, u.last])],
       portfolio: ['portfolio', ['Site', 'Parish', 'Access', 'Chargers', 'Status'], out.portfolio.map((r) => [r.site, r.parish, r.dept, r.chargers, r.status])],
       national: ['parish-coverage', ['Parish', 'Sites', 'Connectors', 'Sessions', 'Energy'], out.parishes.map((r) => [r.name, r.sites, r.connectors, r.sessionsLabel, r.energyLabel])],
       'host-site': ['host-revenue', ['Site', 'Agreement', 'Utilisation', 'Net', 'VAT', 'Gross'], out.hostSites.map((h) => [h.name, h.meta, h.util, h.net, h.vat, h.gross])],

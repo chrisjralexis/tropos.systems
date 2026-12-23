@@ -14,6 +14,7 @@
 | [Methodology of Transition](c4-methodology-verification-matrix.md) | How each indicator is checked |
 | [Disclosure between products](c7-disclosure-assurance-matrix.md) | What each released field may reveal |
 | [Design system adoption](c9.6-design-system-adoption.md) | How it is measured |
+| [Capabilities, journeys and defects, C.10.6](c10.6-capability-and-defects.md) | What each product can do, with evidence; what the audit found; functions without a screen |
 
 ## Current procedures and drafts waiting for a decision
 

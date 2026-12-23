@@ -7,7 +7,7 @@
 //   - after sign-out (no token, no key) or an account switch (new token, new key) nothing from before is shown.
 // Backend authorisation stays authoritative; this only stops the client from displaying the wrong thing.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { failureText } from '@tropos/api-client';
+import { failureText, TroposApiError } from '@tropos/api-client';
 
 /** Latest-request-wins: begin() returns a ticket that is valid until a newer begin() or invalidate(). */
 export class RequestGate {
@@ -40,4 +40,11 @@ export function useLoad<T>(fn: (() => Promise<T>) | null, deps: unknown[]) {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { run(); const g = gate.current; return () => g.invalidate(); }, [run]);
   return { ...visible(st, key), reload: run };
+}
+
+/** A refused answer of a plain fetch in the same words as every other failure, never a bare status number. */
+export async function responseText(r: Response): Promise<string> {
+  const e = ((await r.json().catch(() => null)) as { error?: { code?: string; message?: string; correlationId?: string } } | null)?.error;
+  const wait = Number(r.headers.get('retry-after'));
+  return failureText(new TroposApiError(r.status, (e?.code ?? 'internal') as never, e?.message ?? `status ${r.status}`, e?.correlationId, undefined, Number.isFinite(wait) && wait > 0 ? wait : undefined));
 }

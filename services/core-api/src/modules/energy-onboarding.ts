@@ -67,7 +67,7 @@ export function registerEnergyOnboarding(app: Hono<Env>, deps: Deps) {
       { key: 'first_data', label: 'First data received', status: planned ? 'not_applicable' : num(r.data.n) > 0 ? 'done' : 'todo',
         detail: num(r.data.n) > 0 ? `${num(r.data.n)} interval(s)${num(r.data.sim) ? `, of which ${num(r.data.sim)} synthetic` : ''}` : 'none', action: null },
       { key: 'freshness', label: 'Data is current', status: planned || !liveConn ? 'not_applicable' : ageH != null && ageH <= FRESH_H ? 'done' : 'todo',
-        detail: latest ? `latest interval ${latest.toISOString()} (${ageH!.toFixed(1)} h ago)` : 'no data', action: liveConn && (ageH == null || ageH > FRESH_H) ? 'Check the connection health in Data sources' : null },
+        detail: latest ? `latest interval ${latest.toISOString().slice(0, 16).replace('T', ' ')} UTC (${ageH!.toFixed(1)} h ago)` : 'no data', action: liveConn && (ageH == null || ageH > FRESH_H) ? 'Check the connection health in Data sources' : null },
       { key: 'tariffs', label: 'Utility tariffs confirmed (for savings estimates)', status: s.tariffs_confirmed ? 'done' : 'todo',
         detail: s.tariffs_confirmed ? 'confirmed' : 'placeholder tariffs: savings are labelled estimates', action: s.tariffs_confirmed ? null : 'Confirm the import tariff and export credit from a recent bill' },
       { key: 'maintenance', label: 'Maintenance plan', status: num(r.plans.n) > 0 ? 'done' : 'todo',

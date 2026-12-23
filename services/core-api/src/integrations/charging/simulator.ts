@@ -7,6 +7,9 @@ import type { ChargingAdapter, ChargerRef, ChargingEvent, CommandResult } from '
 import { STALE_AFTER_S } from '@tropos/shared';
 
 export const SIM_TIMING = { handshakeAfterMs: 2_000, chargingAfterMs: 5_000 };
+/** The simulated vehicle is full after this much. It stays plugged in and draws nothing, as a real one does. Without it a
+ *  session left open for a quarter of an hour showed 750 kWh (C.10.6). */
+export const SIM_FULL_WH = 60_000;
 
 export function isOffline(ref: ChargerRef, now = new Date()): boolean {
   if (ref.connectorStatus === 'offline' || ref.connectorStatus === 'planned') return true;
@@ -50,8 +53,8 @@ export function createChargingSimulator(opts: { speed?: number; now?: () => Date
         const startMs = s.startedAt ? Date.parse(s.startedAt) : t0 + SIM_TIMING.chargingAfterMs;
         const endMs = s.stopRequestedAt ? Math.min(now.getTime(), Date.parse(s.stopRequestedAt)) : now.getTime();
         const powerW = Math.round(Math.min(ref.powerKw, ref.mode === 'DC' ? 50 : 7.2) * 1000);
-        const wh = Math.round((powerW * Math.max(0, endMs - startMs) * speed) / 3_600_000);
-        ev.push({ type: 'meter', energyWh: startWh + wh, powerW: s.stopRequestedAt ? 0 : powerW, socPct: null, at: new Date(endMs).toISOString() });
+        const wh = Math.min(SIM_FULL_WH, Math.round((powerW * Math.max(0, endMs - startMs) * speed) / 3_600_000));
+        ev.push({ type: 'meter', energyWh: startWh + wh, powerW: s.stopRequestedAt || wh === SIM_FULL_WH ? 0 : powerW, socPct: null, at: new Date(endMs).toISOString() });
         if (s.stopRequestedAt) ev.push({ type: 'transaction_stopped', meterStopWh: startWh + wh, at: new Date(endMs).toISOString(), reason: 'remote' });
       }
       return ev;

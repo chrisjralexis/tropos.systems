@@ -286,12 +286,19 @@ export function buildHtml() {
       if (d && d.tropos === 'apply' && d.opts && Array.isArray(d.opts.ids)) window.__apply(d.opts);
     } catch (err) { /* ignore */ }
   });
+  // Leaflet cannot fly on a map that has no size yet (the page opened before it was laid out): it computes NaN and throws, and
+  // the chosen charger, its card and the route were then not shown. Without a size the view is set, not flown to (C.10.6).
+  function show(lat, lng) {
+    var size = map.getSize(), zoom = Math.max(map.getZoom(), CLUSTER_OFF_ZOOM);
+    if (size.x > 0 && size.y > 0) map.flyTo([lat, lng], zoom, { duration: 0.6 });
+    else map.setView([lat, lng], zoom, { animate: false });
+  }
   window.__apply = function (opts) {
     var shown = render(opts.ids, opts.selectedId);
     if (!mounted) { mounted = true; fit(shown); }
     else if (opts.selectedId && markers[opts.selectedId]) {
       var s = SITES.filter(function (x) { return x.id === opts.selectedId; })[0];
-      map.flyTo([s.lat, s.lng], Math.max(map.getZoom(), CLUSTER_OFF_ZOOM), { duration: 0.6 });
+      show(s.lat, s.lng);
       setTimeout(function () {
         var m = markers[opts.selectedId];
         if (!m) return;

@@ -69,7 +69,7 @@ export function SupportCasePanel({ client, toast, caseId, caseRef, state, assign
             <button type="button" style={dark} disabled={busy || reply.trim().length < 2}
               onClick={() => void run(() => client.request('POST', `/v1/support/cases/${caseId}/reply`, { body: reply.trim(), state: 'waiting', expectedState: state }), `Reply recorded on ${caseRef}. The case is now waiting on the driver.`).then((ok) => { if (ok) setReply(''); })}>Send reply</button>
             <span style={sub}>Start from:</span>
-            {replyStarts(receipt).map((x) => <button key={x.label} type="button" style={btn} onClick={() => setReply(x.text)}>{x.label}</button>)}
+            {replyStarts(receipt).map((x) => <button key={x.label} type="button" style={btn} onClick={() => setReply((r) => (r.trim() ? `${r.trimEnd()}\n\n${x.text}` : x.text))}>{x.label}</button>)}
           </div>
         </div>
       )}
@@ -83,7 +83,7 @@ export function SupportCasePanel({ client, toast, caseId, caseRef, state, assign
         </button>
       </div>
       <div style={{ ...h, fontSize: '13px', marginTop: '16px' }}>History</div>
-      {!events ? <Loading err={evErr} /> : (
+      {!events ? <Loading err={evErr} retry={reloadEvents} /> : (
         <Table label={`History of ${caseRef}`} cols={['When', 'Kind', 'Detail']} empty="No history yet."
           rows={events.data.map((e) => [<span style={mono}>{t16(e.createdAt)}</span>, e.kind === 'assigned' ? 'Assignment' : e.kind === 'reply' ? (e.byOperator ? 'Reply to driver' : 'From driver') : e.kind,
             e.kind === 'assigned' ? e.body.replace(/usr_[a-z0-9_]+/g, (id) => name(id)) : e.body])} />
@@ -101,7 +101,7 @@ export function JobFailures({ client, toast }: ConsoleProps) {
     <section style={card} aria-labelledby="jobs-h">
       <div id="jobs-h" style={h}>Failed background jobs</div>
       <div style={sub}>Jobs that reached their attempt limit. Fix the cause first, then retry: a retry runs the job once more from the start (attempts reset), and a job that already succeeded can never be retried. Payloads are not shown; error text is redacted.</div>
-      {!jobs ? <Loading err={err} /> : (
+      {!jobs ? <Loading err={err} retry={reload} /> : (
         <Table label="Failed background jobs" cols={['Job', 'Kind', 'Attempts', 'Last error', 'Failed at', '']} empty="No failed jobs."
           rows={jobs.data.map((j) => [<span style={mono}>#{j.id}</span>, j.kind, `${j.attempts} of ${j.maxAttempts}`, j.lastError ?? '—', <span style={mono}>{t16(j.updatedAt)}</span>,
             confirm === j.id
@@ -124,7 +124,7 @@ export function MessageDelivery({ client, toast }: ConsoleProps) {
       <div id="msg-h" style={h}>Messages</div>
       <div style={sub}>E-mails Tropos sends (invitations; operational notifications for people who opted in). Addresses are shortened; message text, links and invitation tokens are never shown here.
         {msgs ? <> Provider: <b>{msgs.provider === 'off' ? 'none configured: nothing is sent' : msgs.provider === 'log' ? 'development log (nothing is sent)' : msgs.provider}</b>.</> : null}</div>
-      {!msgs ? <Loading err={err} /> : (
+      {!msgs ? <Loading err={err} retry={reload} /> : (
         <Table label="Messages" cols={['Created', 'Message', 'To', 'For', 'State', 'Last error', '']} empty="No messages yet."
           rows={msgs.data.map((m) => [<span style={mono}>{t16(m.createdAt)}</span>, MSG_TEXT[m.template] ?? m.template, <span style={mono}>{m.recipient}</span>, m.jurisdiction ?? m.tenantId ?? '—',
             <Pill k={m.state === 'sent' || m.state === 'delivered' ? 'done' : m.state === 'queued' || m.state === 'sending' ? 'queued' : 'failed'}>{m.state.replace(/_/g, ' ').toUpperCase()}</Pill>, m.lastError ?? '—',
@@ -149,7 +149,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
       <div id="maint-h" style={h}>Charger maintenance</div>
       <div style={sub}>From a charger alarm to a work order, a technician and a closed job with findings. Closing a work order clears its alarm. Done and cancelled work orders never change; further work is a new work order.</div>
       <div style={{ ...h, fontSize: '13px', marginTop: '14px' }}>Alarms</div>
-      {!alarms ? <Loading err={aErr} /> : (
+      {!alarms ? <Loading err={aErr} retry={reloadAlarms} /> : (
         <Table label="Charger alarms" cols={['Raised', 'Charger', 'Severity', 'Alarm', 'Work order']} empty="No charger alarms in the last 14 days."
           rows={alarms.data.map((a) => [<span style={mono}>{t16(a.raisedAt)}</span>, a.chargerOcppId, <Pill k={a.severity === 'major' || a.severity === 'critical' ? 'high' : 'warning'}>{a.severity.toUpperCase()}</Pill>,
             <span>{a.message}{a.clearedAt ? <span style={mono}> · cleared</span> : null}</span>,
@@ -157,7 +157,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
               : <button type="button" style={btn} disabled={busy} onClick={() => void run(() => client.request('POST', '/v1/work-orders', { chargerId: a.chargerId, alarmId: a.id, kind: 'corrective', title: a.message.slice(0, 200) }), 'Work order created from the alarm.')}>Create work order</button>])} />
       )}
       <div style={{ ...h, fontSize: '13px', marginTop: '16px' }}>Work orders</div>
-      {!wos ? <Loading err={wErr} /> : (
+      {!wos ? <Loading err={wErr} retry={reloadWos} /> : (
         <Table label="Charger work orders" cols={['Created', 'Charger', 'Work', 'State', 'Next step']} empty="No charger work orders."
           rows={chargerWos.map((w) => [<span style={mono}>{t16(w.createdAt)}</span>, w.chargerOcppId ?? '—', <span>{w.title}{w.findings ? <div style={sub}>Findings: {w.findings}</div> : null}</span>,
             <Pill k={w.state === 'done' ? 'done' : w.state === 'cancelled' ? 'cancelled' : 'open'}>{w.state.replace('_', ' ').toUpperCase()}</Pill>,
@@ -214,7 +214,7 @@ export function ReportingConsent({ client, toast, tenantId }: ConsoleProps) {
     <section style={card} aria-labelledby="rep-h">
       <div id="rep-h" style={h}>Reporting to institutions</div>
       <div style={sub}>You may choose to share <b>aggregates</b> of your data with the energy-transition institutions of your jurisdiction, one indicator at a time. They never see your organisation, sites, sessions, vehicles, drivers, customers or money: only one combined figure for all consenting organisations, withheld when fewer than 3 organisations or 5 records are involved or one organisation dominates. Figures are inputs to the institution's own work, never published by Tropos and never presented as official statistics. You can withdraw at any time; contributions still under review are then withdrawn.</div>
-      {!data ? <Loading err={err} /> : !data.jurisdiction ? <div style={sub}>Tropos Transition has no jurisdiction for your organisation's territory, so there is nothing to share.</div> : (
+      {!data ? <Loading err={err} retry={reload} /> : !data.jurisdiction ? <div style={sub}>Tropos Transition has no jurisdiction for your organisation's territory, so there is nothing to share.</div> : (
         <>
           <Table label="Reporting consent by indicator" cols={['Indicator', 'What it counts', 'Your consent', '']} empty="No indicators."
             rows={data.indicators.map((i) => { const a = active(i.id); return [<b>{i.name}</b>, <span style={{ ...sub, marginTop: 0 }}>{i.definition} <b>Not for:</b> {i.notFor}</span>,
@@ -248,9 +248,9 @@ export function ReportingConsent({ client, toast, tenantId }: ConsoleProps) {
 type Sub = { plan: { name: string; products: string[] } | null; subscription: { status: string; trialDaysLeft: number | null; billingPeriod: string } | null;
   usage: { unit: string; used: number; licensed: number | 'unlimited' | null }[]; note: string };
 export function GettingStarted({ client }: ConsoleProps) {
-  const [subs, , err] = useLoad<Sub>(client, '/v1/subscription');
+  const [subs, reloadSubs, err] = useLoad<Sub>(client, '/v1/subscription');
   const [reg] = useLoad<{ data: { name?: string; key?: string; level?: string; blocker?: string | null }[] }>(client, '/v1/integrations/register');
-  if (!subs) return <section style={card} aria-labelledby="gs-h"><div id="gs-h" style={h}>Getting started</div><Loading err={err} /></section>;
+  if (!subs) return <section style={card} aria-labelledby="gs-h"><div id="gs-h" style={h}>Getting started</div><Loading err={err} retry={reloadSubs} /></section>;
   const u = (unit: string) => subs.usage.find((x) => x.unit === unit);
   const assets = ['vehicle', 'site', 'charger'].map(u).filter((x) => x && (x.used > 0 || x.licensed)) as { unit: string; used: number; licensed: number | 'unlimited' | null }[];
   const steps: [string, boolean, string][] = [

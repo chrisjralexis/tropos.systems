@@ -63,7 +63,13 @@ test('charger status comes only from reported state', () => {
 test('fleet counts: utilisation unavailable is null, never 0', () => {
   assert.equal(fleetCounts([c({ utilisation30d: null })]).utilisation, null);
   const f = fleetCounts([c({}), c({ freshness: 'stale' }), c({ lifecycle: 'planned' })]);
-  assert.deepEqual({ ...f, utilisation: Math.round(f.utilisation! * 1000) / 1000 }, { live: 2, online: 1, offline: 1, faulted: 0, utilisation: 0.2 });
+  assert.deepEqual({ ...f, utilisation: Math.round(f.utilisation! * 1000) / 1000 }, { live: 2, planned: 1, online: 1, offline: 1, faulted: 0, utilisation: 0.2 });
+});
+
+test('a charger that is not installed yet is planned, not offline (C.10.6)', () => {
+  const site = c({ freshness: 'unavailable', connectors: [{ connectorNo: 1, standard: 'CCS2', status: 'planned', powerKw: 60 }] });
+  const f = fleetCounts([c({}), site]);
+  assert.deepEqual([f.live, f.planned, f.online, f.offline], [1, 1, 1, 0]);
 });
 
 test('a refused command is rejected; a timeout or server error is UNKNOWN and never resent', () => {

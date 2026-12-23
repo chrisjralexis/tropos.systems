@@ -8,7 +8,7 @@ export type Tenant = { id: string; name: string; role: string };
 export type People = Record<string, string>;
 export type Visit = { id: string; tenantId: string; organisation: string | null; energySiteId: string; siteName: string | null; workOrderId: string; workOrder: { title: string | null; state: string | null }; providerTenantId: string | null; provider: string | null;
   delegationInForce: boolean | null; activity: DelegationActivity; title: string; instructions: string | null; state: string; assigneeUserId: string | null; scheduledStart: string | null; submittedAt: string | null; reviewNote: string | null; version: number;
-  can: { work: boolean; dispatch: boolean; review: boolean } };
+  can: { work: boolean; dispatch: boolean; cancel: boolean; review: boolean } };
 
 export const words = (s: string) => s.replace(/_/g, ' ');
 export const Words = (s: string) => words(s).replace(/^./, (c) => c.toUpperCase());

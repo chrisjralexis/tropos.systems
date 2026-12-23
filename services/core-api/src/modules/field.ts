@@ -111,7 +111,9 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       verifiedBy: v.verified_by ?? null, verifiedAt: iso(v.verified_at), reviewNote: v.review_note ?? null, cancelReason: v.cancel_reason ?? null,
       // Verified means a supervisor checked the recorded activity; it is never commissioning acceptance or report approval.
       verificationMeaning: 'supervisor verification of recorded activity (not commissioning acceptance or professional approval)',
-      can: { work: isWorker(p, v), dispatch: canDispatch(p, v) || ownerCanCancel(p, v), review: canReview(p, v) && v.assignee_user_id !== p.userId },
+      // `dispatch`: may choose or change the person. `cancel`: also the owner of the installation, who may call the visit off
+      // but does not see the provider's people (C.10.6: they were offered "Change person", which Core then refused).
+      can: { work: isWorker(p, v), dispatch: canDispatch(p, v), cancel: canDispatch(p, v) || ownerCanCancel(p, v), review: canReview(p, v) && v.assignee_user_id !== p.userId },
     };
   }
 

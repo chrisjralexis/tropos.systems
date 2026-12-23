@@ -51,7 +51,9 @@ export function registerAdmin(app: Hono<Env>, deps: Deps) {
     if (!p.memberships.some((m) => m.role === 'platform_admin')) throw new ApiError('forbidden', 'platform admin only');
     const r = await deps.db.sys(async (q) => ({
       integrations: (await q.query<Row>(`SELECT adapter, status, count(*) n FROM integration_connections GROUP BY 1,2 ORDER BY 1`)).rows,
-      chargers: (await q.query<Row>(`SELECT count(*) n, count(*) FILTER (WHERE last_seen_at > now() - interval '15 minutes') online FROM chargers`)).rows[0]!,
+      // C.10.6: a charger that is only planned (every connector is) cannot report, so it does not make the service degraded.
+      chargers: (await q.query<Row>(`SELECT count(*) FILTER (WHERE NOT planned) n, count(*) FILTER (WHERE planned) planned, count(*) FILTER (WHERE NOT planned AND last_seen_at > now() - interval '15 minutes') online
+        FROM (SELECT ch.last_seen_at, EXISTS (SELECT 1 FROM connectors k WHERE k.charger_id=ch.id) AND NOT EXISTS (SELECT 1 FROM connectors k WHERE k.charger_id=ch.id AND k.status<>'planned') planned FROM chargers ch) x`)).rows[0]!,
       lastEnergy: (await q.query<Row>(`SELECT max(interval_start) t FROM energy_intervals`)).rows[0]!,
     }));
     const checks = await healthChecks(deps);
@@ -59,7 +61,7 @@ export function registerAdmin(app: Hono<Env>, deps: Deps) {
       status: checks.every((x) => x.ok) ? 'ok' : 'degraded', checks, jobs: await deps.jobs.stats(),
       rateLimitStore: deps.cfg.RATE_LIMIT_STORE, profile: profileOf(deps.cfg),
       database: deps.db.kind, simulation: deps.charging.simulated,
-      chargers: { total: num(r.chargers.n), online: num(r.chargers.online) },
+      chargers: { total: num(r.chargers.n), online: num(r.chargers.online), planned: num(r.chargers.planned) },
       energyLatestInterval: iso(r.lastEnergy.t),
       integrations: r.integrations.map((i) => ({ adapter: i.adapter, status: i.status, count: num(i.n) })),
     });

@@ -1,6 +1,8 @@
 // Phase 6 WS4: the owner's onboarding checklist for a site. Every status comes from the API, which derives it from
 // records Tropos holds; this card never marks anything done by itself.
 import { useEffect, useState } from 'react';
+import { Button } from '@tropos/ui-web';
+import { responseText } from './load';
 import { card } from './EnergyExtras';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -17,14 +19,15 @@ const KIND: Record<Checklist['recordKind'], string> = { client: 'Client asset', 
 export function OnboardingCard({ siteId, fetcher }: { siteId: string; fetcher: Fetcher }) {
   const [c, setC] = useState<Checklist | null>(null);
   const [err, setErr] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setC(null); setErr('');
-    fetcher(`/v1/energy/sites/${siteId}/onboarding`).then(async (r) => { if (!live) return; if (r.ok) setC(await r.json() as Checklist); else setErr(`Onboarding status is unavailable (${r.status}).`); })
-      .catch(() => { if (live) setErr('Onboarding status is unavailable right now.'); });
+    fetcher(`/v1/energy/sites/${siteId}/onboarding`).then(async (r) => { if (!live) return; if (r.ok) setC(await r.json() as Checklist); else { const why = await responseText(r); if (live) setErr(why); } })
+      .catch(() => { if (live) setErr('Tropos Core could not be reached. Check the connection, then try again.'); });
     return () => { live = false; };
-  }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (err) return <section style={card} aria-label="Onboarding"><p role="status" style={{ margin: 0, color: '#5F6270', fontSize: 13 }}>{err}</p></section>;
+  }, [siteId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (err) return <section style={card} aria-label="Onboarding"><div className="tp-root" role="alert" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}><span>The setup status could not be loaded. {err}</span> <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button></div></section>;
   if (!c) return null;
   return (
     <section style={card} aria-labelledby="onb-h">
