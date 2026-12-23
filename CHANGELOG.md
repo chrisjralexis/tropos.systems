@@ -11,6 +11,8 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+- **Fixed (CI):** a slow Ubuntu package server used up the time limit of the browser jobs, and a required check was cut off although no test had failed. The download has a limit of its own now and goes on at the runner's next mirror; if that is slow too, the job ends early and says that no test has run. No test, limit of a test or check has changed (`scripts/ci-browsers.sh`).
+
 ## [1.0.0-rc.4] — release candidate for private staging
 
 Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.4` exists on `main`, and that needs REAP's
