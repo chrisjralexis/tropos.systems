@@ -11,6 +11,21 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent assessment, and what lay beside them (C.10.8A)
+
+An independent engineering assessment of `c15881a` (Codex) reported eight findings in imports, fleet and the pilot comparison. All eight were reproduced, integrated and extended. Every defect below has a test that failed before.
+
+- **Fixed (Energy, integrity):** a plant could look healthy or ill because of its file. A portal that writes no rows at night halved the expected generation, so a plant that gave 60 % of it stood at +20 %. Rows imported empty counted as days with data. Generation with gaps was divided by the sunlight of the whole period: 48 % performance ratio on the page, 80 % in the report. The page and the report agree now, and days with data are counted in daylight ([definition](docs/standards/DATA-STANDARDS.md), for the engineering lead to confirm: OA-C108A-01). **Figures of a period with partly recorded days change; those of complete days do not. Issued reports stay as they are.**
+- **Fixed (Energy, integrity):** `1,5` was stored as 1, `1"2"` as 12, readings marked missing or doubtful in Tropos came back as good ones, and an hour that comes twice was guessed. All are refused with their line. An export that is imported again keeps the provenance of each channel: simulated is refused, doubtful stays a gap, estimated and calculated stay what they are.
+- **Fixed (Transition, integrity):** one quotation mark in a note that nobody closed swallowed every row after it, and the check said "ok". The note of an observation was never stored.
+- **Changed (all imports):** one strict reader for Energy, fleet and Transition ([rules](docs/53-energy-data.md)). Files as spreadsheets save them are still read: a row may end before its empty cells. A file that was cut off is refused, and so are names with letters that were lost because the file is not UTF-8.
+- **Fixed (Energy, Operations, Transition):** after a refused file, the corrected one could not be chosen again without reloading the page.
+- **Fixed (Core):** 29 operations answered "internal error" to a mistake that a person can correct: an empty choice, a year that does not exist, a capacity that rounds to nothing. They answer 400 and say so. Half of an emoji no longer stops a record.
+- **Fixed (pilot comparison):** `scripts/pilot-reconcile.mjs` accepts no malformed number, unknown quality, repeated interval or unusual setting as evidence, and calls anything but the agreed fourteen days exploratory.
+- **Fixed (Energy, Operations):** "the last 30 days" of the export follow the calendar of the facility; the form of a new vehicle says why its button stays off.
+- **Added (staging):** the whole way to a private staging on [one page](docs/110-private-staging-one-page.md), followed once with real containers. The runbook named wrong addresses for the sign-in of Energy and Transition. The first administrator gets a link.
+- **Security:** `staging.env`, which the guides tell a developer to write with every secret in it, was not ignored by git in this public repository. No such file was ever committed.
+
 ### Requests about personal data, and the API of the first offering (C.10.8)
 
 - **Added (Operations):** Tropos admin → **Privacy requests**: what waits, since when, who can see it, and one request with its reason, what stands in the way and its history. It reads only.
