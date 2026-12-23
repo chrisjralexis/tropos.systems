@@ -297,7 +297,7 @@ advisories of 22 December.
 | N13 | Screens to correct a vehicle, for depots and department budgets, and to register a charger | API only | 3, before a charging pilot |
 | N23 | Screen for a manufacturer connection | API only | 2, with the first pilot account |
 | N24 | Accounting journal and billing statements | API only | 1, with the payment provider |
-| — | Answers of the remaining 311 operations in the API document | 57 of 368 described; next is the rest of `/v1/energy` ([steps](../handbook/05-development.md#describing-the-answers-of-an-area)) | Not estimated in days: small for each area |
+| — | Answers of the remaining 281 operations in the API document | 87 of 368 described; next are the reports, commissioning and connections of `/v1/energy` ([steps](../handbook/05-development.md#describing-the-answers-of-an-area)) | Not estimated in days: small for each area |
 
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);

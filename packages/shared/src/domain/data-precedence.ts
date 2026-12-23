@@ -28,12 +28,6 @@ export const PROVENANCE_LABEL = {
   measured: 'Measured', reported: 'Reported', calculated: 'Calculated', estimated: 'Estimated', simulated: 'Simulated', unavailable: 'No data',
 } as const;
 
-/** Local wall-clock hour of an instant in an IANA zone (no fixed offsets; DST-safe). */
-export function localHour(t: number, timeZone: string): number {
-  const h = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(t));
-  return Number(h) % 24;
-}
-
 /** UTC offset in hours of an IANA zone at an instant (for vendor APIs that take a fixed offset per request). */
 export function zoneOffsetHours(timeZone: string, at: Date = new Date()): number {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })

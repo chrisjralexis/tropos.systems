@@ -1,8 +1,10 @@
 // The check of real answers against docs/api/openapi.yaml, for any API test.
 //
 // A small validator (type, nullable types, enum, required, properties, items, $ref, allOf, oneOf) avoids a new dependency.
-// `describedAnswers` puts a whole test file under the document: every answer of an area that the file receives must have a
-// described status, the described shape, and no field that the document does not name.
+// `problemsOf` is asked by the harness for every answer of every test: where the document says what an operation answers, the answer
+// must have that shape and no field that the document does not name (C.10.7).
+// `describedAnswers` puts a whole test file under the document: every answer of an area that the file receives must also have a
+// described status and a schema.
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { parse } from 'yaml';
@@ -45,24 +47,33 @@ export function undescribed(v: unknown, s: S, at = '$'): string[] {
 export const schema = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 export const responseSchema = (path: string, method: string, status: string) => spec.paths[path][method].responses[status].content['application/json'].schema as S;
 
-/** Every operation of an area of the document, as "get /v1/field/visits". */
-export const operationsOf = (prefix: string) => Object.entries(spec.paths as S).filter(([p]) => p.startsWith(prefix)).flatMap(([p, item]) => Object.keys(item as S).map((m) => `${m} ${p}`)).sort();
+/** An area of the document: a prefix, or an expression over the paths as they stand in the document. */
+type Area = string | RegExp;
+const within = (area: Area) => (p: string) => (typeof area === 'string' ? p.startsWith(area) : area.test(p));
+/** The paths of the document as expressions, a fixed path before one with a variable. */
+const PATHS = Object.keys(spec.paths as S).sort((a, b) => a.split('{').length - b.split('{').length).map((p) => ({ p, re: new RegExp(`^${p.replace(/\{\w+\}/g, '[^/]+')}$`) }));
+const pathOf = (url: string) => PATHS.find((x) => x.re.test(url.split('?')[0]!))?.p;
+const schemaOf = (path: string, method: string, status: number): S | undefined => spec.paths[path][method]?.responses?.[String(status)]?.content?.['application/json']?.schema;
 
-/** From here on every answer of `h.req` under `prefix` is held against the document. Returns the operations that answered with success. */
-export function describedAnswers(h: Awaited<ReturnType<typeof harness>>, prefix: string): Set<string> {
+/** What is wrong with a successful answer, where the document describes it; empty when it does not or when nothing is. */
+export function problemsOf(method: string, url: string, status: number, json: unknown): string[] {
+  const path = status < 300 ? pathOf(url) : undefined, s = path ? schemaOf(path, method.toLowerCase(), status) : undefined;
+  return s ? [...check(json, s), ...undescribed(json, s)] : [];
+}
+
+/** Every operation of an area of the document, as "get /v1/field/visits". */
+export const operationsOf = (area: Area) => Object.entries(spec.paths as S).filter(([p]) => within(area)(p)).flatMap(([p, item]) => Object.keys(item as S).map((m) => `${m} ${p}`)).sort();
+
+/** From here on every answer of `h.req` in this area is held against the document. Returns the operations that answered with success. */
+export function describedAnswers(h: Awaited<ReturnType<typeof harness>>, area: Area): Set<string> {
   const seen = new Set<string>(), ask = h.req;
-  const paths = Object.keys(spec.paths as S).filter((p) => p.startsWith(prefix)).sort((a, b) => a.split('{').length - b.split('{').length) // a fixed path before one with a variable
-    .map((p) => ({ p, re: new RegExp(`^${p.replace(/\{\w+\}/g, '[^/]+')}$`) }));
   h.req = (async (method: string, url: string, opts: never) => {
-    const r = await ask(method, url, opts), path = paths.find((x) => x.re.test(url.split('?')[0]!))?.p, m = method.toLowerCase();
-    if (!path || r.status >= 500) return r; // a fault of Core is no answer of the operation
-    const answer = spec.paths[path][m]?.responses?.[String(r.status)];
-    expect(Boolean(answer), `${m} ${path} answered ${r.status}, which is not in the document: ${JSON.stringify(r.json)}`).toBe(true);
+    const r = await ask(method, url, opts), path = pathOf(url), m = method.toLowerCase();
+    if (!path || !within(area)(path) || r.status >= 500) return r; // a fault of Core is no answer of the operation
+    expect(Boolean(spec.paths[path][m]?.responses?.[String(r.status)]), `${m} ${path} answered ${r.status}, which is not in the document: ${JSON.stringify(r.json)}`).toBe(true);
     if (r.status >= 300) return r;
-    const s = answer.content?.['application/json']?.schema;
-    expect(Boolean(s), `${m} ${path} ${r.status}: the answer has no schema`).toBe(true);
-    expect([...check(r.json, s), ...undescribed(r.json, s)], `${m} ${path}`).toEqual([]);
-    seen.add(`${m} ${path}`);
+    expect(Boolean(schemaOf(path, m, r.status)), `${m} ${path} ${r.status}: the answer has no schema`).toBe(true);
+    seen.add(`${m} ${path}`); // its shape was checked by the harness
     return r;
   }) as typeof h.req;
   return seen;

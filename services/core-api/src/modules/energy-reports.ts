@@ -412,7 +412,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     return 'submitted';
   }));
   const Note = z.object({ note: z.string().trim().min(3).max(4000) }).strict();
-  app.post('/v1/energy/report-revisions/:id/comments', async (c) => { const req = await body(c, Note); return change(c, c.req.param('id'), 'staff', async (q, r, p) => {
+  app.post('/v1/energy/report-revisions/:id/comments', async (c) => { requireAuth(c); const req = await body(c, Note); return change(c, c.req.param('id'), 'staff', async (q, r, p) => {
     need(r, ['draft', 'in_review', 'changes_requested', 'approved'], 'comments are added before issue');
     await event(q, r.id as string, r.tenant_id as string, 'comment', p.userId, req.note);
     return 'comment';
@@ -422,7 +422,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   // after the preview, and the reviewer must look again.
   const Decision = z.object({ decision: z.enum(['approved', 'changes_requested']), note: z.string().trim().max(4000).optional(),
     reviewedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
-  app.post('/v1/energy/report-revisions/:id/decision', async (c) => { const req = await body(c, Decision); return change(c, c.req.param('id'), 'approve', async (q, r, p, s) => {
+  app.post('/v1/energy/report-revisions/:id/decision', async (c) => { requireAuth(c); const req = await body(c, Decision); return change(c, c.req.param('id'), 'approve', async (q, r, p, s) => {
     need(r, ['in_review'], 'only a revision in review is decided');
     if (r.prepared_by === p.userId) throw new ApiError('forbidden', 'a different person reviews and approves a report than the one who prepared it');
     if (req.decision === 'changes_requested' && !req.note) throw new ApiError('unprocessable', 'say what needs to change');
@@ -466,7 +466,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   const Reason = z.object({ reason: z.string().trim().min(10).max(2000), customerNotice: z.string().trim().min(10).max(1000).optional() }).strict();
   const addNotice = (q: Queryable, revisionId: string, tenantId: string, kind: 'withdrawal' | 'correction', text: string | undefined, userId: string) =>
     text ? q.query('INSERT INTO energy_report_notices (id, revision_id, tenant_id, kind, body, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [newId('rnt'), revisionId, tenantId, kind, text, userId]) : Promise.resolve();
-  app.post('/v1/energy/report-revisions/:id/withdraw', async (c) => { const req = await body(c, Reason); return change(c, c.req.param('id'), 'issue', async (q, r, p) => {
+  app.post('/v1/energy/report-revisions/:id/withdraw', async (c) => { requireAuth(c); const req = await body(c, Reason); return change(c, c.req.param('id'), 'issue', async (q, r, p) => {
     need(r, ['draft', 'changes_requested', 'approved', 'issued'], 'this revision cannot be withdrawn');
     await q.query(`UPDATE energy_report_revisions SET state='withdrawn', withdrawn_by=$2, withdrawn_at=$3, withdrawn_reason=$4 WHERE id=$1`, [r.id, p.userId, deps.now().toISOString(), req.reason]);
     await event(q, r.id as string, r.tenant_id as string, 'withdrawn', p.userId, req.reason);

@@ -109,10 +109,13 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
     const rows = (await deps.db.tx(ctxFor(p, 'sites.read'), (q) => q.query<Row>(
       `SELECT t.*, s.name AS site_name FROM tariff_versions t JOIN sites s ON s.id=t.site_id WHERE ($1::text IS NULL OR t.site_id=$1) AND tropos_visible(t.tenant_id) ORDER BY t.site_id, t.effective_from DESC`, [c.req.query('siteId') ?? null]))).rows;
     const now = deps.now().getTime();
+    // The current one is what a session that starts now is priced by: the latest that has begun. There is one for each site (C.10.7).
+    const current = new Map<unknown, unknown>();
+    for (const t of rows) if (!current.has(t.site_id) && Date.parse(iso(t.effective_from)!) <= now) current.set(t.site_id, !t.effective_to || Date.parse(iso(t.effective_to)!) > now ? t.id : null);
     return c.json({ data: rows.map((t) => ({ id: t.id, siteId: t.site_id, siteName: t.site_name, currency: t.currency,
       energyPriceMinorPerKwh: num(t.energy_price_minor_per_kwh), idleFeeMinorPerMin: num(t.idle_fee_minor_per_min), idleGraceMin: num(t.idle_grace_min), sessionFeeMinor: num(t.session_fee_minor),
       taxRate: num(t.tax_rate), effectiveFrom: iso(t.effective_from), effectiveTo: iso(t.effective_to),
-      current: Date.parse(iso(t.effective_from)!) <= now && (!t.effective_to || Date.parse(iso(t.effective_to)!) > now) })) });
+      current: current.get(t.site_id) === t.id })) });
   });
 
   // New tariff version. The previous version is closed, never edited (sessions keep the version that priced them).
@@ -127,7 +130,8 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
     await deps.db.tx({ tenantIds: [site.tenant_id as string], userId: p.userId }, async (q) => {
       const prior = (await q.query<Row>(`SELECT id, energy_price_minor_per_kwh FROM tariff_versions WHERE site_id=$1 AND (effective_to IS NULL OR effective_to > $2) ORDER BY effective_from DESC LIMIT 1`, [site.id, from.toISOString()])).rows[0];
       // effective_to is set via the privileged path: the app role may not UPDATE tariff rows (immutability).
-      await q.query(`INSERT INTO tariff_versions (id,tenant_id,site_id,currency,energy_price_minor_per_kwh,idle_fee_minor_per_min,idle_grace_min,session_fee_minor,tax_rate,effective_from,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      await q.query(`INSERT INTO tariff_versions (id,tenant_id,site_id,currency,energy_price_minor_per_kwh,idle_fee_minor_per_min,idle_grace_min,session_fee_minor,tax_rate,effective_from,created_by,effective_to)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,(SELECT min(effective_from) FROM tariff_versions WHERE site_id=$3 AND effective_from > $10::timestamptz))`, // it ends where a price that is already planned begins (C.10.7)
         [id, site.tenant_id, site.id, site.currency, req.energyPriceMinorPerKwh, req.idleFeeMinorPerMin, req.idleGraceMin, req.sessionFeeMinor, num(site.vat_rate_bps) / 10_000, from.toISOString(), p.userId]);
       await audit(q, c, { tenantId: site.tenant_id as string, action: 'tariff.version.created', category: 'config', targetType: 'site', targetId: site.id as string,
         detail: { tariffId: id, priorId: prior?.id ?? null, priorPrice: prior && isCurrency(site.currency) ? fromMinor({ amountMinor: num(prior.energy_price_minor_per_kwh), currency: site.currency }) : null, newPrice: req.energyPriceMinorPerKwh / 100, reason: req.reason } });

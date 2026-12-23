@@ -12,7 +12,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
+import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
@@ -242,6 +242,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (i.status === 'closed') throw new ApiError('conflict', 'inspection is closed');
     const id = newId('fnd');
     await deps.db.tx({ tenantIds: [i.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspections.status', i.id as string, i.status);
       if (req.deviceId && !(await q.query<Row>('SELECT 1 FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, i.energy_site_id])).rows[0]) throw new ApiError('unprocessable', 'device is not part of this site');
       await q.query(`INSERT INTO inspection_findings (id,inspection_id,tenant_id,energy_site_id,device_id,equipment_ref,location,lat,lng,defect_class,severity,observation,delta_t_c,recommendation,created_by,created_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, [id, i.id, i.tenant_id, i.energy_site_id, req.deviceId ?? null, req.equipmentRef ?? null, req.location ?? null, req.lat ?? null, req.lng ?? null,
@@ -257,6 +258,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!can(p, i, 'workorders.write')) throw new ApiError('forbidden', 'workorders.write required on this site');
     if (i.status !== 'draft') throw new ApiError('conflict', `inspection is ${i.status}`);
     await deps.db.tx({ tenantIds: [i.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspections.status', i.id as string, 'draft');
       await q.query(`UPDATE inspections SET status='submitted', submitted_at=$2 WHERE id=$1`, [i.id, deps.now().toISOString()]);
       await audit(q, c, { tenantId: i.tenant_id as string, action: 'inspection.submitted', category: 'energy', targetType: 'inspection', targetId: i.id as string });
     });
@@ -277,6 +279,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const wo = newId('wo');
     const due = new Date(deps.now().getTime() + ({ critical: 2, major: 14, minor: 45, observation: 90 } as Record<string, number>)[f.severity as string]! * 86_400_000).toISOString().slice(0, 10);
     await deps.db.tx({ tenantIds: [f.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspection_findings.status', f.id as string, 'open'); // one finding, one work order
       await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,device_id,kind,title,state,due_on,created_by,created_at) VALUES ($1,$2,$3,$4,'corrective',$5,'open',$6,$8,$7)`,
         [wo, f.tenant_id, f.energy_site_id, f.device_id ?? null, `${String(f.severity).toUpperCase()}: ${String(f.defect_class).replace(/_/g, ' ')}${f.equipment_ref ? ` at ${f.equipment_ref}` : ''}`.slice(0, 200), due, deps.now().toISOString(), p.userId]);
       await q.query(`UPDATE inspection_findings SET status='work_ordered', work_order_id=$2 WHERE id=$1`, [f.id, wo]);
@@ -294,6 +297,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!can(p, f, 'workorders.write')) throw new ApiError('forbidden', 'workorders.write required on this site');
     if (!['open', 'work_ordered'].includes(f.status as string)) throw new ApiError('conflict', `finding is ${f.status}`);
     await deps.db.tx({ tenantIds: [f.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspection_findings.status', f.id as string, f.status);
       const d = (await q.query<Row>(`SELECT id FROM documents WHERE id=$1 AND owner_type='finding' AND owner_id=$2 AND state='stored' AND deleted_at IS NULL`, [req.evidenceDocumentId, f.id])).rows[0];
       if (!d) throw new ApiError('unprocessable', 'closure evidence must be a stored document attached to this finding');
       if (f.work_order_id) {
@@ -313,7 +317,10 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const f = await loadFinding(p, c.req.param('id'));
     if (!can(p, f, 'energy.write')) throw new ApiError('forbidden', 'energy.write required (asset manager decision)');
     if (f.severity === 'critical') throw new ApiError('unprocessable', 'critical findings cannot be risk-accepted; they must be resolved');
+    // A finding that was resolved with evidence stays resolved: accepting its risk replaced the evidence (C.10.7).
+    if (!['open', 'work_ordered'].includes(f.status as string)) throw new ApiError('conflict', `finding is ${f.status}`);
     await deps.db.tx({ tenantIds: [f.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspection_findings.status', f.id as string, f.status);
       await q.query(`UPDATE inspection_findings SET status='risk_accepted', resolution_note=$2, resolved_at=$3, resolved_by=$4 WHERE id=$1`, [f.id, req.reason, deps.now().toISOString(), p.userId]);
       await audit(q, c, { tenantId: f.tenant_id as string, action: 'inspection.finding.risk_accepted', category: 'energy', targetType: 'finding', targetId: f.id as string });
     });
@@ -325,9 +332,10 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const i = await loadInspection(p, c.req.param('id'));
     if (!can(p, i, 'energy.write')) throw new ApiError('forbidden', 'energy.write required to close an inspection');
     if (i.status !== 'submitted') throw new ApiError('conflict', 'submit the inspection before closing it');
-    const open = num((await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT count(*) n FROM inspection_findings WHERE inspection_id=$1 AND status IN ('open','work_ordered')`, [i.id]))).rows[0]!.n);
-    if (open) throw new ApiError('conflict', `${open} finding(s) still open`);
     await deps.db.tx({ tenantIds: [i.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'inspections.status', i.id as string, 'submitted'); // and nobody adds a finding from here on
+      const open = num((await q.query<Row>(`SELECT count(*) n FROM inspection_findings WHERE inspection_id=$1 AND status IN ('open','work_ordered')`, [i.id])).rows[0]!.n);
+      if (open) throw new ApiError('conflict', `${open} finding(s) still open`);
       await q.query(`UPDATE inspections SET status='closed', closed_at=$2, closed_by=$3 WHERE id=$1`, [i.id, deps.now().toISOString(), p.userId]);
       await audit(q, c, { tenantId: i.tenant_id as string, action: 'inspection.closed', category: 'energy', targetType: 'inspection', targetId: i.id as string });
     });
@@ -373,6 +381,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const now = deps.now().toISOString();
     let newDevice: string | null = null;
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'warranty_claims.status', w.id as string, w.status); // one claim, one new device
       if (req.status === 'replaced' && req.replacement) {
         const old = (await q.query<Row>(`SELECT d.*, coalesce(e.timezone, 'UTC') AS site_tz FROM energy_devices d JOIN energy_sites e ON e.id=d.energy_site_id WHERE d.id=$1`, [w.device_id])).rows[0]!;
         newDevice = newId('edev').toLowerCase();

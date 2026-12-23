@@ -67,28 +67,36 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
   const chOf = (col: string) => col.replace(/_kwh$/, '');
   const eq = (col: string) => `coalesce(channel_provenance->'${chOf(col)}'->>'quality', quality)`;
   const es = (col: string) => `coalesce(channel_provenance->'${chOf(col)}'->>'source', source)`;
-  const src = (col: string) => `CASE WHEN bool_or(${eq(col)}='simulated') FILTER (WHERE ${col} IS NOT NULL AND ${ok}) THEN 'simulated'
-      WHEN bool_or(${es(col)}='estimated') FILTER (WHERE ${col} IS NOT NULL AND ${ok}) THEN 'estimated'
-      WHEN bool_or(${es(col)}='calculated') FILTER (WHERE ${col} IS NOT NULL AND ${ok}) THEN 'calculated'
-      WHEN bool_or(${es(col)}='reported') FILTER (WHERE ${col} IS NOT NULL AND ${ok}) THEN 'reported'
-      WHEN count(${col}) FILTER (WHERE ${ok}) > 0 THEN 'measured' ELSE 'unavailable' END`;
-  const agg = (await q.query<Row>(`SELECT energy_site_id,
-      sum(generation_kwh) FILTER (WHERE ${ok}) gen, sum(consumption_kwh) FILTER (WHERE ${ok}) cons, sum(grid_import_kwh) FILTER (WHERE ${ok}) imp, sum(grid_export_kwh) FILTER (WHERE ${ok}) exp,
-      sum(battery_charge_kwh) FILTER (WHERE ${ok}) bch, sum(battery_discharge_kwh) FILTER (WHERE ${ok}) bdis,
-      count(generation_kwh) FILTER (WHERE ${ok}) n_gen, count(consumption_kwh) FILTER (WHERE ${ok}) n_cons,
-      sum(generation_kwh) FILTER (WHERE ${ok} AND grid_export_kwh IS NOT NULL) gen_pe, sum(grid_export_kwh) FILTER (WHERE ${ok} AND generation_kwh IS NOT NULL) exp_pg, count(*) FILTER (WHERE ${ok} AND generation_kwh IS NOT NULL AND grid_export_kwh IS NOT NULL) n_ge,
-      sum(consumption_kwh) FILTER (WHERE ${ok} AND grid_import_kwh IS NOT NULL) cons_pi, sum(grid_import_kwh) FILTER (WHERE ${ok} AND consumption_kwh IS NOT NULL) imp_pc, count(*) FILTER (WHERE ${ok} AND consumption_kwh IS NOT NULL AND grid_import_kwh IS NOT NULL) n_ci,
-      ${src('generation_kwh')} src_gen, ${src('consumption_kwh')} src_cons, ${src('grid_import_kwh')} src_imp, ${src('grid_export_kwh')} src_exp,
-      CASE WHEN bool_and(poa_irradiation_kwh_m2 IS NOT NULL OR quality='missing') AND count(poa_irradiation_kwh_m2) > 0 THEN sum(poa_irradiation_kwh_m2) END poa,
-      count(*) n, count(*) FILTER (WHERE quality='missing') missing, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
-    FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[]) AS w(service_site, service_from, service_to) ON w.service_site = energy_site_id
-    WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY energy_site_id`,
+  const src = (col: string, n: string) => `CASE WHEN bool_or(${eq(col)}='simulated') FILTER (WHERE ${n} > 0 AND ok) THEN 'simulated'
+      WHEN bool_or(${es(col)}='estimated') FILTER (WHERE ${n} > 0 AND ok) THEN 'estimated'
+      WHEN bool_or(${es(col)}='calculated') FILTER (WHERE ${n} > 0 AND ok) THEN 'calculated'
+      WHEN bool_or(${es(col)}='reported') FILTER (WHERE ${n} > 0 AND ok) THEN 'reported'
+      WHEN sum(${n}) FILTER (WHERE ok) > 0 THEN 'measured' ELSE 'unavailable' END`;
+  const total = (names: string) => names.split(' ').map((x) => `sum(${x}) FILTER (WHERE ok) ${x}`).join(', ');
+  // Two steps (C.10.7): the intervals are added up once per site and kind of row (quality, source, provenance: a handful), and the kinds are
+  // judged after that. Judging the provenance of every single interval took more than half of the time of a large portfolio.
+  const agg = (await q.query<Row>(`SELECT energy_site_id, ${total('gen cons imp exp bch bdis n_gen n_cons gen_pe exp_pg n_ge cons_pi imp_pc n_ci')},
+      ${src('generation_kwh', 'n_gen')} src_gen, ${src('consumption_kwh', 'n_cons')} src_cons, ${src('grid_import_kwh', 'n_imp')} src_imp, ${src('grid_export_kwh', 'n_exp')} src_exp,
+      CASE WHEN bool_and(n_poa = n OR quality='missing') AND sum(n_poa) > 0 THEN sum(poa) END poa,
+      sum(n) n, sum(n) FILTER (WHERE quality='missing') missing, sum(n_service) n_service
+    FROM (SELECT energy_site_id, quality, source, channel_provenance, (${ok}) ok,
+      sum(generation_kwh) gen, sum(consumption_kwh) cons, sum(grid_import_kwh) imp, sum(grid_export_kwh) exp, sum(battery_charge_kwh) bch, sum(battery_discharge_kwh) bdis,
+      count(generation_kwh) n_gen, count(consumption_kwh) n_cons, count(grid_import_kwh) n_imp, count(grid_export_kwh) n_exp,
+      sum(generation_kwh) FILTER (WHERE grid_export_kwh IS NOT NULL) gen_pe, sum(grid_export_kwh) FILTER (WHERE generation_kwh IS NOT NULL) exp_pg, count(*) FILTER (WHERE generation_kwh IS NOT NULL AND grid_export_kwh IS NOT NULL) n_ge,
+      sum(consumption_kwh) FILTER (WHERE grid_import_kwh IS NOT NULL) cons_pi, sum(grid_import_kwh) FILTER (WHERE consumption_kwh IS NOT NULL) imp_pc, count(*) FILTER (WHERE consumption_kwh IS NOT NULL AND grid_import_kwh IS NOT NULL) n_ci,
+      sum(poa_irradiation_kwh_m2) poa, count(poa_irradiation_kwh_m2) n_poa,
+      count(*) n, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
+      FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[]) AS w(service_site, service_from, service_to) ON w.service_site = energy_site_id
+      WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 GROUP BY 1, 2, 3, 4) kinds
+    GROUP BY energy_site_id`,
     [ids, from.toISOString(), to.toISOString(), ids, service.map((w) => w.from.toISOString()), service.map((w) => w.to.toISOString())])).rows;
   const devices = (await q.query<Row>('SELECT * FROM energy_devices WHERE energy_site_id = ANY($1) ORDER BY id', [ids])).rows;
   // C.9.6.3 (C963-11): the latest received interval and its generation value, so "generating now", "zero output" and
   // "no recent data" are told apart (historical generation in the period is not evidence of current operation).
-  const latest = (await q.query<Row>(`SELECT DISTINCT ON (energy_site_id) energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p FROM energy_intervals
-    WHERE energy_site_id = ANY($1) AND quality <> 'missing' ORDER BY energy_site_id, interval_start DESC`, [ids])).rows;
+  // One step back along the index for each site; not a sort of every interval that was ever received (C.10.7).
+  const latest = (await q.query<Row>(`SELECT l.* FROM unnest($1::text[]) AS wanted(id) CROSS JOIN LATERAL (
+    SELECT energy_site_id, interval_start t, received_at r, generation_kwh g, CASE WHEN quality='simulated' THEN 'simulated' ELSE source END p FROM energy_intervals
+    WHERE energy_site_id = wanted.id AND quality <> 'missing' ORDER BY interval_start DESC LIMIT 1) l`, [ids])).rows;
   const alarms = (await q.query<Row>('SELECT energy_site_id, count(*) n FROM alarms WHERE energy_site_id = ANY($1) AND cleared_at IS NULL GROUP BY 1', [ids])).rows;
   const integ = (await q.query<Row>('SELECT adapter, status FROM integration_connections WHERE tenant_id = ANY($1)', [[...new Set(sites.map((s) => s.tenant_id))]])).rows;
   return sites.map((s, at) => {

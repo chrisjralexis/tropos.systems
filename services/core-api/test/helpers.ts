@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { createApp } from '../src/http/app';
 import { createChargingService } from '../src/services/charging';
 import { buildDeps } from '../src/server';
@@ -5,6 +6,7 @@ import { migrate } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
 import { openDb, type Db } from '../src/db/db';
 import type { Deps } from '../src/modules/common';
+import { problemsOf } from './openapi';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,6 +57,7 @@ export async function harness(env: Record<string, string> = {}) {
       const text = await r.text();
       let json: any = null;
       try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+      expect(problemsOf(method, path, r.status, json), `${method} ${path}: the answer and docs/api/openapi.yaml`).toEqual([]);
       return { status: r.status, json, headers: r.headers };
     },
     forget(email: string) { tokens.delete(email); },

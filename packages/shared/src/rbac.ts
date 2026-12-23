@@ -57,7 +57,7 @@ export const PERMISSIONS = [
   'reports.prepare', // prepare, regenerate, submit and comment on a draft revision
   'reports.approve', // technical review: approve, or return with changes requested (never one's own preparation)
   'reports.issue', // issue an approved revision, withdraw a revision, start a corrected revision
-  'reports.acknowledge', // customer acceptance or dispute of an issued revision (not engineering approval)
+  'reports.acknowledge', // customer acceptance or dispute of an issued revision or of finished work (not engineering approval)
   'audit.read',
   // Tropos Field (ADR-0009). Not approval of engineering work: commissioning acceptance and report approval keep their
   // existing controls; verification of a visit is supervisor verification of recorded activity only.

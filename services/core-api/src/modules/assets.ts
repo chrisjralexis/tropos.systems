@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { DEFAULT_TIMEZONE, GRENADA_PARISHES, VENDORS, localDate, zoneOffsetHours, canMoveWorkOrder, type WorkOrderState } from '@tropos/shared';
 import { ENERGY_SITES } from '@tropos/shared/fixtures';
 import type { Deps, Env } from './common';
-import { audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, requireAuth, systemActor, localStart, localStartOfToday } from './common';
+import { stillIs, audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, requireAuth, systemActor, localStart, localStartOfToday } from './common';
 import { recordSecurityEvent } from '../services/security';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -118,18 +118,20 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
     const pg = pageParams(c, 500, 1000);
     const a = pg.after ?? [null, null, null];
-    const raw = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT d.*, e.name AS site_name FROM energy_devices d JOIN energy_sites e ON e.id=d.energy_site_id
+    const raw = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT d.*, e.name AS site_name, (SELECT i.status FROM integration_connections i WHERE i.tenant_id=d.tenant_id AND i.adapter=d.adapter LIMIT 1) AS connection
+      FROM energy_devices d JOIN energy_sites e ON e.id=d.energy_site_id
       WHERE ($1::text IS NULL OR d.energy_site_id=$1) AND ($2::text IS NULL OR (d.energy_site_id, d.kind, d.id) > ($2, $3, $4))
       ORDER BY d.energy_site_id, d.kind, d.id LIMIT $5`, [c.req.query('energySiteId') ?? null, a[0], a[1], a[2], pg.limit]))).rows;
     const rows = raw.filter((d) => siteAllowed(p, 'energy.read', d.tenant_id as string, d.energy_site_id as string));
     const last = raw[raw.length - 1];
     const nextCursor = raw.length === pg.limit && last ? encodeCursor([last.energy_site_id as string, last.kind as string, last.id as string]) : null;
     const today = localDate(deps.now(), DEFAULT_TIMEZONE);
+    // The state of the connection, as on the page of the facility; the list said "simulated" for every device that has an adapter (C.10.7).
     return c.json({ nextCursor, data: rows.map((d) => {
       const w = d.warranty_until instanceof Date ? d.warranty_until.toISOString().slice(0, 10) : (d.warranty_until as string | null);
       return { id: d.id, assetRef: d.asset_ref ?? null, energySiteId: d.energy_site_id, siteName: d.site_name, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status,
         ratedKw: d.rated_kw == null ? null : num(d.rated_kw), capacityKwh: d.capacity_kwh == null ? null : num(d.capacity_kwh), dcKwp: d.dc_kwp == null ? null : num(d.dc_kwp),
-        adapter: d.adapter, integration: d.adapter === 'none' ? 'no_telemetry' : 'simulated', warrantyUntil: w, warrantyState: !w ? 'unknown' : w < today ? 'expired' : w < new Date(Date.parse(today) + 90 * 86_400_000).toISOString().slice(0, 10) ? 'expiring' : 'valid' };
+        adapter: d.adapter, integration: d.adapter === 'none' ? 'no_telemetry' : d.connection ?? 'not_connected', warrantyUntil: w, warrantyState: !w ? 'unknown' : w < today ? 'expired' : w < new Date(Date.parse(today) + 90 * 86_400_000).toISOString().slice(0, 10) ? 'expiring' : 'valid' };
     }) });
   });
 
@@ -148,6 +150,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (req.state === 'done' && !req.findings && !w.findings) throw new ApiError('unprocessable', 'record findings before closing a work order');
     if (req.assigneeUserId && !(await eligibleAssignees(deps, w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string)).some((a) => a.userId === req.assigneeUserId)) throw new ApiError('unprocessable', 'assignee is not allowed to work on this site');
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'work_orders.state', w.id as string, from);
       await q.query(`UPDATE work_orders SET state=$2, findings=coalesce($3,findings), assignee_user_id=coalesce($4,assignee_user_id), completed_at=CASE WHEN $2='done' THEN $5::timestamptz ELSE NULL END, updated_at=$5 WHERE id=$1`,
         [w.id, req.state, req.findings ?? null, req.assigneeUserId ?? null, deps.now().toISOString()]);
       if (req.state === 'done' && w.device_id) await q.query(`UPDATE energy_devices SET status='in_service' WHERE id=$1 AND status IN ('faulted','maintenance')`, [w.device_id]);
@@ -373,20 +376,24 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
       revisionId: (a.revision_id as string | null) ?? null, acknowledgedByUserId: a.acknowledged_by, acknowledgedAt: iso(a.acknowledged_at) })) });
   });
 
-  // Customer acknowledgement of completed maintenance. Read access to the site's work orders is enough:
-  // the customer confirms or disputes; a dispute alerts REAP and does not change the technician's record.
+  // Customer acknowledgement of completed maintenance: the customer confirms or disputes, once; a dispute alerts REAP and does not change
+  // the technician's record. Only a role of the customer may (reports.acknowledge, as for a report). Read access was enough before
+  // (C.10.7): the technician who did the work, or a reviewer, could record the acceptance of the customer.
   const WoAck = z.object({ status: z.enum(['accepted', 'disputed']), note: z.string().max(2000).optional() });
   app.post('/v1/work-orders/:id/customer-acknowledgement', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, WoAck);
     if (req.status === 'disputed' && !req.note?.trim()) throw new ApiError('unprocessable', 'say what is disputed');
     const w = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM work_orders WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!w || !siteAllowed(p, 'workorders.read', w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string)) throw notFound('work order');
+    const allowed = (perm: 'workorders.read' | 'reports.acknowledge') => !!w && siteAllowed(p, perm, w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string);
+    if (!w || !(allowed('workorders.read') || allowed('reports.acknowledge'))) throw notFound('work order');
+    if (!allowed('reports.acknowledge')) throw new ApiError('forbidden', 'only the customer confirms or disputes finished work');
     if (w.state !== 'done') throw new ApiError('conflict', 'only completed work can be acknowledged');
     if (w.customer_ack_status) throw new ApiError('conflict', `already ${w.customer_ack_status}`);
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {
-      await q.query(`UPDATE work_orders SET customer_ack_status=$2, customer_ack_by=$3, customer_ack_at=$4, customer_ack_note=$5 WHERE id=$1 AND customer_ack_status IS NULL`,
-        [w.id, req.status, p.userId, deps.now().toISOString(), req.note ?? null]);
+      const set = (await q.query<Row>(`UPDATE work_orders SET customer_ack_status=$2, customer_ack_by=$3, customer_ack_at=$4, customer_ack_note=$5 WHERE id=$1 AND customer_ack_status IS NULL RETURNING id`,
+        [w.id, req.status, p.userId, deps.now().toISOString(), req.note ?? null])).rows[0];
+      if (!set) throw new ApiError('conflict', 'answered meanwhile'); // two people at once: the second is told, not thanked
       await audit(q, c, { tenantId: w.tenant_id as string, action: `workorder.customer_${req.status}`, category: w.charger_id ? 'charger' : 'energy', targetType: 'work_order', targetId: w.id as string });
     });
     if (req.status === 'disputed') deps.alerts.alert(`workorder.disputed.${w.id}`, `Customer disputed completed work order ${w.id}: ${w.title}`, { workOrder: w.id as string });

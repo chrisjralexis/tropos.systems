@@ -13,7 +13,7 @@
 import { effectivePaymentStatusSql } from '../services/payments';
 import type { Hono, Context } from 'hono';
 import { z } from 'zod';
-import { localMonthOf, localPeriod, ChargerCommandRequest, isCompatible, idempotencyKey, RefundRequest, StartSessionRequest, freshness, STALE_AFTER_S, type SessionState, type CommandDto, formatMoney, money, type CurrencyCode, DEFAULT_TIMEZONE } from '@tropos/shared';
+import { isValidZone, localMonthOf, localPeriod, ChargerCommandRequest, isCompatible, idempotencyKey, RefundRequest, StartSessionRequest, freshness, STALE_AFTER_S, type SessionState, type CommandDto, formatMoney, money, type CurrencyCode, DEFAULT_TIMEZONE } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { actorOf, audit, body, idempotent, iso, lockVehicle, newId, num, requireAuth } from './common';
 import { ctxFor, hasPerm, siteAllowed, tenantsWith } from '../auth/principal';
@@ -227,7 +227,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const q0 = SpendingQuery.safeParse(c.req.query());
     if (!q0.success) throw new ApiError('bad_request', 'invalid query');
     const tz = q0.data.timeZone;
-    const period = localPeriod(q0.data.period ?? localMonthOf(deps.now(), tz), tz);
+    const period = isValidZone(tz) ? localPeriod(q0.data.period ?? localMonthOf(deps.now(), tz), tz) : null;
     if (!period) throw new ApiError('bad_request', 'period must be YYYY, YYYY-MM or YYYY-MM-DD and timeZone a valid IANA zone');
     const rows = (await deps.db.tx(ctxFor(p), (q) => q.query<Row>(
       `SELECT s.currency, (s.payment_method = 'fleet_account') AS fleet, s.vehicle_id, coalesce(pay.status, 'none') AS status,
@@ -278,7 +278,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const q0 = SummaryQuery.safeParse(c.req.query());
     if (!q0.success) throw new ApiError('bad_request', 'months must be 1–24 and timeZone a valid IANA zone');
     const { months, timeZone: tz } = q0.data;
-    try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { throw new ApiError('bad_request', 'timeZone must be a valid IANA zone'); }
+    if (!isValidZone(tz)) throw new ApiError('bad_request', 'timeZone must be a valid IANA zone');
     const now = deps.now();
     // Calendar months counted back from the current LOCAL month (never by day arithmetic, which can skip a month).
     const [cy, cm] = localMonthOf(now, tz).split('-').map(Number) as [number, number];
@@ -297,7 +297,6 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
                 WHERE py.session_id = s.id AND rf.state = 'processed') AS refunds
        FROM charging_sessions s WHERE s.user_id=$1 AND s.state='completed' AND s.ended_at >= $2 AND s.ended_at <= $3 ORDER BY s.ended_at`,
       [p.userId, from, now.toISOString()]))).rows;
-    const monthOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
     const currentMonth = monthsList[monthsList.length - 1]!;
     const monthly = new Map(monthsList.map((m) => [m, { month: m, sessions: 0, wh: 0, measured: 0, spend: new Map<string, number>() }]));
     const spend = new Map<string, { sessions: number; pricedSessions: number; grossMinor: number; refundedMinor: number }>();
@@ -321,7 +320,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
         const s = spend.get(rf.currency);
         if (s) s.refundedMinor += num(rf.minor); else refundsOther.set(rf.currency, (refundsOther.get(rf.currency) ?? 0) + num(rf.minor));
       }
-      const m = monthly.get(monthOf(end));
+      const m = monthly.get(localMonthOf(end, tz));
       if (m) {
         m.sessions++;
         if (hasWh) { m.wh += e; m.measured++; }
@@ -405,10 +404,14 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const rows = (await deps.db.tx(ctxFor(p, 'chargers.read'), (q) => q.query<Row>(
       `SELECT c.*, s.name AS site_name, s.parish, s.network,
         (SELECT json_agg(json_build_object('connectorNo',k.connector_no,'standard',k.standard,'powerKw',k.power_kw,'mode',k.mode,'status',k.status,'note',k.note,'statusObservedAt',k.status_observed_at) ORDER BY k.connector_no) FROM connectors k WHERE k.charger_id=c.id) AS connectors,
-        (SELECT count(*) FROM charging_sessions cs WHERE cs.charger_id=c.id AND cs.state = ANY($3)) AS active_sessions,
-        (SELECT coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0) FROM charging_sessions cs WHERE cs.charger_id=c.id AND cs.state='completed' AND cs.ended_at > $4) AS wh_30d,
-        (SELECT coalesce(sum(extract(epoch FROM cs.ended_at - cs.started_at)),0) FROM charging_sessions cs WHERE cs.charger_id=c.id AND cs.state='completed' AND cs.ended_at > $4) AS secs_30d
-       FROM chargers c JOIN sites s ON s.id=c.site_id WHERE c.tenant_id = ANY($1) OR $2 ORDER BY c.id`,
+        coalesce(u.active, 0) AS active_sessions, coalesce(u.wh, 0) AS wh_30d, coalesce(u.secs, 0) AS secs_30d
+       FROM chargers c JOIN sites s ON s.id=c.site_id
+       -- The sessions are read once and added up per charger; before, all of them were read three times for every charger (C.10.7).
+       LEFT JOIN (SELECT cs.charger_id, count(*) FILTER (WHERE cs.state = ANY($3)) AS active,
+           sum(cs.meter_stop_wh - cs.meter_start_wh) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS wh,
+           sum(extract(epoch FROM cs.ended_at - cs.started_at)) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS secs
+         FROM charging_sessions cs WHERE cs.state = ANY($3) OR (cs.state='completed' AND cs.ended_at > $4) GROUP BY cs.charger_id) u ON u.charger_id=c.id
+       WHERE c.tenant_id = ANY($1) OR $2 ORDER BY c.id`,
       [t === '*' ? [] : t, t === '*', ACTIVE_STATES, new Date(deps.now().getTime() - 30 * 86_400_000).toISOString()]))).rows
       .filter((r) => siteAllowed(p, 'chargers.read', r.tenant_id as string, r.site_id as string));
     const now = deps.now();

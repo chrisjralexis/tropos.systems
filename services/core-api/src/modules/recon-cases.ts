@@ -13,7 +13,7 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { Deps, Env } from './common';
-import { cut, arg, audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, stillIs, arg, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import { hasPerm, type Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
@@ -183,6 +183,7 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
     const req = await body(c, Escalate);
     if (k.state !== 'open') throw new ApiError('conflict', `a case that is ${k.state} cannot be escalated`);
     await deps.db.sys(async (q) => {
+      await stillIs(q, 'payment_recon_cases.state', k.id as string, 'open');
       await q.query(`UPDATE payment_recon_cases SET state='escalated' WHERE id=$1`, [k.id]);
       await event(q, k, 'escalated', p.userId, { reason: req.reason });
       await audit(q, c, { tenantId: k.tenant_id as string, action: 'payment.recon_case.escalated', category: 'money', targetType: 'payment', targetId: k.payment_id as string, detail: { caseId: k.id } });

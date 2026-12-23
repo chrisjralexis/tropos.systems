@@ -8,7 +8,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
+import { cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
 import { localDate } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -172,6 +172,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     if (w.state === 'done' || w.state === 'cancelled') throw new ApiError('conflict', `a ${w.state} work order is not reassigned`); // C.5.4 JRN-B-01
     await assigneeOk(w.tenant_id as string, site, req.assigneeUserId);
     await deps.db.tx({ tenantIds: [w.tenant_id as string], userId: p.userId }, async (q) => {
+      await stillIs(q, 'work_orders.state', w.id as string, w.state);
       await q.query(`UPDATE work_orders SET assignee_user_id=$2, state=CASE WHEN state='open' AND $2::text IS NOT NULL THEN 'scheduled' ELSE state END, updated_at=$3 WHERE id=$1`, [w.id, req.assigneeUserId, deps.now().toISOString()]);
       await audit(q, c, { tenantId: w.tenant_id as string, action: 'workorder.assigned', category: 'energy', targetType: 'work_order', targetId: w.id as string, detail: { assignee: req.assigneeUserId } });
     });

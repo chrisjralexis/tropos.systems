@@ -8,7 +8,7 @@
 // 'simulated' (DATA-01, Phase C.2.2C): produced by a simulator or demo seed. Weaker than every real class, so any
 // indicator that depends on a simulated input is labelled simulated, never measured.
 export type Provenance = 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' | 'unavailable';
-import { localHour } from './data-precedence';
+import { localHour } from './periods';
 
 export interface KpiMethod { id: string; name: string; unit: string; formula: string; period: string; provenance: Exclude<Provenance, 'unavailable'>; requires: string; standard?: string }
 
