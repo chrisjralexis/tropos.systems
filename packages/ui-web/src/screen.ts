@@ -34,17 +34,21 @@ function visit(): { id: string; returning: boolean } {
   drawn = id;
   return { id, returning: false };
 }
-/** Return to a place on a page whose content may still be on its way: once it is long enough, and never against the person. It waits
- *  ten seconds for a slow connection. It was one second, and then the person was left at the top (found in Firefox, C.10.6). */
+/** Return to a place on a page whose content may still be on its way, and hold it until the content has settled: a line above that ends up
+ *  a few pixels higher or lower would move the reader along. Never against the person. It waits ten seconds for a slow connection
+ *  (it was one, and then the person was left at the top), and one second after the last change (Firefox, C.10.6). */
 function returnTo(id: string, y: number): () => void {
-  const there = () => { scrollTo({ top: y, behavior: 'instant' }); return Math.abs(scrollY - y) < 2; };
-  if (there()) return () => { /* nothing is waiting */ };
+  let reached = false, timer: ReturnType<typeof setTimeout>;
   const signs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
-  const size = new ResizeObserver(() => { if (there()) stop(); });
-  const timer = setTimeout(() => stop(), 10_000);
-  const stop = () => { if (returningTo === id) returningTo = null; clearTimeout(timer); size.disconnect(); for (const e of signs) removeEventListener(e, stop); };
+  const stop = () => { if (returningTo === id) returningTo = null; clearTimeout(timer); size.disconnect(); removeEventListener('scroll', moved); for (const e of signs) removeEventListener(e, stop); };
+  // Dragging the scroll bar gives no other sign.
+  const moved = () => { if (reached && Math.abs(scrollY - y) > 40) { stop(); places.set(id, scrollY); } };
+  const go = () => { scrollTo({ top: y, behavior: 'instant' }); if (Math.abs(scrollY - y) < 2) reached = true; clearTimeout(timer); timer = setTimeout(stop, reached ? 1000 : 10_000); };
+  const size = new ResizeObserver(go);
   returningTo = id;
+  go();
   for (const e of signs) addEventListener(e, stop, { passive: true });
+  addEventListener('scroll', moved, { passive: true });
   for (const e of [document.body, document.querySelector('main')]) if (e) size.observe(e);
   return stop;
 }

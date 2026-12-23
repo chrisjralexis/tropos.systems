@@ -90,6 +90,29 @@ test('Back: a scroll of the browser before the screen is drawn does not count as
   await expect.poll(() => scrolled(page)).toBe(400);
 });
 
+test('Back: a line above that settles later does not move the reader, and the reader can still move', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto(`${ENERGY}/${as('energy.manager')}#/`);
+  await expect(page.getByText('1 job overdue')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, 400)); await expect.poll(() => scrolled(page)).toBe(400);
+  await page.getByRole('link', { name: 'Maintenance', exact: true }).click();
+  await expect(page).toHaveTitle('Maintenance · Tropos Energy');
+  // The page is 30 px longer above the reader when it is drawn, and settles a moment later (in Firefox it was 3 px).
+  await page.evaluate(() => addEventListener('popstate', () => { const e = document.createElement('div'); e.id = 'late'; e.style.height = '30px'; document.body.prepend(e); }, { once: true }));
+  await page.goBack();
+  await expect(page).toHaveTitle('Portfolio · Tropos Energy');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('#late')!.remove());
+  await expect.poll(() => scrolled(page)).toBe(400);
+  await page.waitForTimeout(300);
+  expect(await scrolled(page)).toBe(400);
+  await page.evaluate(() => scrollTo(0, 600)); // as with the scroll bar: no key, no wheel
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { document.body.style.paddingBottom = '20px'; });
+  await page.waitForTimeout(200);
+  expect(await scrolled(page)).toBe(600);
+});
+
 test('Field: the tab, the heading and Back follow the visit that is open', async ({ page }) => {
   await page.goto(`${FIELD}/${as('field.technician')}#/`);
   await expect(page).toHaveTitle('My visits · Tropos Field', { timeout: 20_000 });
