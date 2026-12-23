@@ -1,99 +1,196 @@
-// C.9.0.14: the corporate website stays honest, private until approved, and independent of the products.
-import { test } from 'node:test';
+// C.9.0.14, C.10.6: the corporate website stays honest, private until approved, independent of the products, and complete.
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGES } from '../src/content.mjs';
+import { CONTACT, GROUPS, PAGES, PRODUCTS, SCREENS, SEGMENTS } from '../src/content.mjs';
+import { CACHE, NOINDEX, SECURITY } from '../deploy/headers.mjs';
+import { createSiteServer } from '../scripts/serve.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
-const html = () => readdirSync(dist).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(path.join(dist, f), 'utf8')]);
+const DOMAIN = 'https://tropos.systems';
+const build = (env) => execFileSync(process.execPath, ['build.mjs'], { cwd: root, env: { ...process.env, SITE_PUBLISH: '', SITE_URL: '', SITE_APP_URLS: '', ...env }, stdio: 'pipe', encoding: 'utf8' });
+/** Both builds are made once and kept apart; dist/ is left as the preview, for anyone looking at it. */
+const kept = mkdtempSync(path.join(tmpdir(), 'tropos-site-'));
+const said = build({ SITE_PUBLISH: 'yes', SITE_URL: DOMAIN });
+cpSync(dist, path.join(kept, 'pub'), { recursive: true });
+build({});
+const pub = path.join(kept, 'pub');
+after(() => rmSync(kept, { recursive: true, force: true }));
 
-test('every page is built, linked from the navigation, and every internal link resolves', () => {
-  for (const p of PAGES) assert.ok(existsSync(path.join(dist, p.slug === 'index' ? 'index.html' : `${p.slug}.html`)), p.slug);
-  for (const [f, s] of html()) for (const m of s.matchAll(/href="([^"#:]+)"/g)) assert.ok(existsSync(path.join(dist, m[1])), `${f} → ${m[1]}`);
+const walk = (d, at = '') => readdirSync(path.join(d, at), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(d, path.posix.join(at, e.name)) : [path.posix.join(at, e.name)]));
+const pages = (d) => walk(d).filter((f) => f.endsWith('.html')).map((f) => [f, readFileSync(path.join(d, f), 'utf8')]);
+const fileOf = (p) => (p.slug === 'index' ? 'index.html' : p.slug === '404' ? '404.html' : `${p.slug}/index.html`);
+const page = (d, slug) => readFileSync(path.join(d, fileOf({ slug })), 'utf8');
+const words = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/\s+/g, ' ');
+
+test('every page is built, and every internal link, picture and section it names exists, in both builds', () => {
+  for (const d of [dist, pub]) {
+    for (const p of PAGES) assert.ok(existsSync(path.join(d, fileOf(p))), p.slug);
+    for (const [f, s] of pages(d)) for (const m of s.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^(https?:|mailto:|tel:|data:)/.test(m[1])) continue;
+      const [to, hash] = m[1].split('#');
+      const target = path.posix.normalize(to.startsWith('/') ? to.slice(1) || '.' : path.posix.join(path.posix.dirname(f), to || path.posix.basename(f)));
+      const full = path.join(d, target), hit = existsSync(full) && statSync(full).isDirectory() ? path.join(full, 'index.html') : full;
+      assert.ok(existsSync(hit), `${f} → ${m[1]}`);
+      if (hash) assert.match(readFileSync(hit, 'utf8'), new RegExp(`id="${hash}"`), `${f} → ${m[1]}`);
+    }
+  }
 });
 
-test('not published by default: noindex on every page and robots.txt disallows all', () => {
-  for (const [f, s] of html()) assert.match(s, /<meta name="robots" content="noindex, nofollow">/, f);
+test('seven products, each on the portfolio page, in the menus, with a page and a picture; the start page leads to the portfolio', () => {
+  assert.deepEqual(PRODUCTS.map((x) => x.slug).sort(), ['driver', 'edge', 'energy', 'field', 'intelligence', 'operations', 'transition']);
+  for (const x of PRODUCTS) {
+    assert.ok(GROUPS.some((g) => g.id === x.group), x.slug);
+    for (const s of [page(dist, 'products'), page(dist, 'index'), page(dist, 'privacy')]) assert.match(s, new RegExp(`href="[./]*${x.slug}/"`), x.slug);
+    assert.match(page(dist, x.slug), /<figure class="shot[^"]*"><img src="\.\.\/assets\//, x.slug);
+    assert.match(page(dist, x.slug), new RegExp(`<h1[^>]*>${x.name}</h1>`));
+  }
+  assert.match(page(dist, 'index'), /<a class="btn" href="\.\/products\/">Explore the products/);
+  assert.match(words(page(dist, 'products')), /Core is the foundation behind every product, not a product of its own/);
+});
+
+test('the preview is not indexed: meta tag, header, robots.txt; no sitemap, no canonical link', () => {
+  for (const [f, s] of pages(dist)) { assert.match(s, /<meta name="robots" content="noindex, nofollow">/, f); assert.doesNotMatch(s, /rel="canonical"|og:url/, f); }
   assert.equal(readFileSync(path.join(dist, 'robots.txt'), 'utf8'), 'User-agent: *\nDisallow: /\n');
+  assert.match(readFileSync(path.join(dist, '_headers'), 'utf8'), /X-Robots-Tag: noindex, nofollow/);
   assert.ok(!existsSync(path.join(dist, 'sitemap.xml')));
 });
 
-test('independent and private: no scripts, forms, cookies, third-party requests or product APIs', () => {
-  for (const [f, s] of html()) {
-    assert.doesNotMatch(s, /<script|<form|<iframe|document\.cookie/i, f);
-    assert.doesNotMatch(s, /(src|href)="https?:\/\//i, `${f}: no third-party requests (sign-in links appear only when configured)`);
-    assert.doesNotMatch(s, /\/v1\/|localhost|127\.0\.0\.1/, f);
-    assert.match(s, /script-src 'none'; form-action 'none'/, f);
+test('the publication build is indexable at one address: canonical links, sitemap, robots.txt, social picture; the 404 page is not', () => {
+  assert.throws(() => build({ SITE_PUBLISH: 'yes' }));
+  build({});
+  const map = readFileSync(path.join(pub, 'sitemap.xml'), 'utf8');
+  const listed = [...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), PAGES.filter((p) => !p.hidden).map((p) => `${DOMAIN}/${p.slug === 'index' ? '' : `${p.slug}/`}`).sort());
+  assert.equal(readFileSync(path.join(pub, 'robots.txt'), 'utf8'), `User-agent: *\nAllow: /\nSitemap: ${DOMAIN}/sitemap.xml\n`);
+  assert.doesNotMatch(readFileSync(path.join(pub, '_headers'), 'utf8'), /X-Robots-Tag/);
+  for (const p of PAGES) {
+    const s = page(pub, p.slug);
+    if (p.hidden) { assert.match(s, /noindex/); assert.doesNotMatch(s, /rel="canonical"/); continue; }
+    assert.doesNotMatch(s, /name="robots"/, p.slug);
+    assert.equal(/<link rel="canonical" href="([^"]+)">/.exec(s)?.[1], `${DOMAIN}/${p.slug === 'index' ? '' : `${p.slug}/`}`);
+    const image = /property="og:image" content="([^"]+)"/.exec(s)?.[1] ?? '';
+    assert.ok(image.startsWith(`${DOMAIN}/assets/`) && existsSync(path.join(pub, image.slice(DOMAIN.length + 1))), image);
+  }
+  assert.match(said, /before it goes online: .*contact details not approved.*not reviewed by counsel/, 'the build says what is still open');
+});
+
+test('titles and descriptions: each page has its own, none too long for a result list', () => {
+  const seen = new Set();
+  for (const p of PAGES) {
+    const s = page(dist, p.slug), title = words(/<title>([^<]*)<\/title>/.exec(s)[1]), about = words(/name="description" content="([^"]*)"/.exec(s)[1]);
+    assert.ok(title.length <= 75, `${title} (${title.length})`); assert.ok(about.length >= 40 && about.length <= 260, `${p.slug}: ${about.length}`);
+    assert.ok(!seen.has(title) && !seen.has(about), p.slug); seen.add(title); seen.add(about);
   }
 });
 
-test('no invented claims: no testimonials, customers, partners, endorsements, prices or certification', () => {
-  const banned = /testimonial|trusted by|our customers|our clients include|partnered with|in partnership with|endorse|certified|ISO \d|award|\$\s?\d|EC\$\s?\d|XCD\s?\d|per month|guarantee|100% uptime|AI-powered savings|autonomous/i;
-  for (const [f, s] of html()) assert.doesNotMatch(s.replace(/<[^>]+>/g, ' '), banned, f);
+test('independent and private: no scripts, forms, cookies, inline styles, third-party requests or product APIs', () => {
+  for (const d of [dist, pub]) for (const [f, s] of pages(d)) {
+    assert.doesNotMatch(s, /<script|<form|<iframe|<input|document\.cookie|\son\w+="/i, f);
+    assert.doesNotMatch(s, /\sstyle="/, `${f}: the style policy allows no inline style`);
+    assert.doesNotMatch(s.replace(/<(meta|link rel="canonical")[^>]*>/g, ''), /(src|href)="https?:\/\//i, `${f}: no third-party requests (sign-in links appear only when configured)`);
+    assert.doesNotMatch(s, /\/v1\/|localhost|127\.0\.0\.1/, f);
+    assert.match(s, /style-src 'self';.*script-src 'none'; form-action 'none'/, f);
+  }
+  const css = readFileSync(path.join(dist, 'assets', readdirSync(path.join(dist, 'assets')).find((f) => f.endsWith('.css'))), 'utf8');
+  assert.doesNotMatch(css, /url\((?!archivo-)|@import|https?:/, 'the stylesheet asks for nothing but its own fonts');
+  assert.match(readFileSync(path.join(dist, 'assets', 'ARCHIVO-OFL-LICENSE.txt'), 'utf8'), /SIL Open Font License/);
 });
 
-test('every capability carries a status label, and the label meanings are explained on every page', () => {
+test('no invented claims: no testimonials, customers, partners, prices, certification or hardware of our own', () => {
+  const banned = /testimonial|trusted by|our customers|our clients include|partnered with|in partnership with|endorse|certified|ISO \d|award|\$\s?\d|EC\$\s?\d|XCD\s?\d|per month|guarantee|100% uptime|AI-powered savings|autonomous|our gateway|our hardware|we manufacture|\+1[ -(]*473/i;
+  for (const [f, s] of pages(pub)) assert.doesNotMatch(words(s), banned, f);
+  assert.match(words(page(dist, 'edge')), /Tropos does not make or sell gateways/);
+  assert.match(words(page(dist, 'transition')), /Every figure of these countries in Tropos is invented\. No institution has adopted Tropos or supplied data/);
+  assert.match(words(page(dist, 'intelligence')), /External AI providers: switched off/);
+});
+
+test('contact: without approved details the page says so, and invents none', () => {
+  const s = page(dist, 'contact');
+  if (Object.values(CONTACT).some(Boolean)) return assert.doesNotMatch(words(s), /Enquiries are not open yet/);
+  assert.match(words(s), /Enquiries are not open yet/);
+  assert.doesNotMatch(s, /mailto:|tel:|@/);
+});
+
+test('sign-in links appear only for addresses that were given, and only to https', () => {
+  assert.match(words(page(dist, 'contact')), /Sign-in is not available yet/);
+  build({ SITE_APP_URLS: '{"energy":"https://energy.example.invalid/","driver":"http://driver.example.invalid/"}' });
+  const s = page(dist, 'contact');
+  build({});
+  assert.match(s, /href="https:&#47;&#47;energy\.example\.invalid&#47;"|href="https:\/\/energy\.example\.invalid\/"/); assert.doesNotMatch(s, /driver\.example/);
+});
+
+test('every capability stands under a state, and the state is explained where it stands', () => {
   for (const p of PAGES) for (const s of p.sections) if (['items', 'status'].includes(s.type)) for (const [st] of s.items) assert.ok(['live', 'demo', 'verify', 'planned'].includes(st));
-  for (const [f, s] of html()) assert.match(s, /What the labels mean/, f);
-  assert.ok(html().some(([, s]) => /Awaiting external verification/.test(s)));
+  for (const [f, s] of pages(dist)) for (const m of s.matchAll(/<div class="state">([\s\S]*?)<ul>/g)) assert.match(m[1], /<span class="tag t-\w+">[^<]+<\/span><p class="note">[^<]{15,}<\/p>/, f);
+  for (const slug of ['field', 'edge', 'operations', 'energy', 'driver', 'transition', 'intelligence']) assert.match(page(dist, slug), /class="tag t-(demo|verify)"/, `${slug} says what is simulated or not verified`);
 });
 
-test('accessibility basics: language, skip link, one h1, labelled navigation, current page marked', () => {
-  for (const [f, s] of html()) {
+test('accessibility basics: language, a skip link into the page with its heading, one h1, named navigation, current page marked', () => {
+  for (const [f, s] of pages(dist)) {
     assert.match(s, /<html lang="en-GB">/, f);
     assert.match(s, /class="skip" href="#main"/, f);
-    assert.equal((s.match(/<h1>/g) ?? []).length, 1, f);
+    assert.equal((s.match(/<h1[ >]/g) ?? []).length, 1, f);
+    assert.ok(s.indexOf('<h1') > s.indexOf('<main id="main"'), `${f}: the heading is inside the page the skip link leads to`);
     assert.match(s, /<nav aria-label="Main"[ >]/, f);
-    if (f !== 'index.html') assert.match(s, /aria-current="page"/, f);
+    assert.match(s, /<button type="button" class="menu-btn" popovertarget="menu-site">/, f);
+    if (!['index.html', '404.html'].includes(f)) assert.match(s, /aria-current="page"/, f);
+    let level = 1; // no heading level is left out
+    for (const m of s.slice(s.indexOf('<main'), s.indexOf('</main>')).matchAll(/<h([1-6])/g)) { assert.ok(Number(m[1]) <= level + 1, `${f}: h${m[1]} after h${level}`); level = Number(m[1]); }
   }
 });
 
-test('a publication build needs an https site URL, then adds canonical links and a sitemap', () => {
-  assert.throws(() => execFileSync('node', ['build.mjs'], { cwd: root, env: { ...process.env, SITE_PUBLISH: 'yes', SITE_URL: '' }, stdio: 'pipe' }));
-  // Rebuild the default (unpublished) site for the remaining checks and for anyone previewing locally.
-  execFileSync('node', ['build.mjs'], { cwd: root, env: { ...process.env, SITE_PUBLISH: '', SITE_URL: '' }, stdio: 'pipe' });
+test('a privacy statement is linked from every footer and claims nothing it cannot support', () => {
+  for (const [f, s] of pages(dist)) assert.match(s, /<footer[^>]*>[\s\S]*href="[./]*privacy\/"/, f);
+  assert.match(words(page(dist, 'privacy')), /no cookies, runs no scripts, has no forms/);
+  assert.match(words(page(dist, 'privacy')), /reviewed by counsel before the website is published/);
 });
 
-test('C.9.1: a privacy statement is linked from every footer and makes no claim about the products it cannot support', () => {
-  for (const [f, s] of html()) assert.match(s, /<footer[^>]*>[\s\S]*href="privacy(\.html)?"/, f);
-  const p = html().find(([f]) => f === 'privacy.html')?.[1] ?? '';
-  assert.match(p, /no cookies, runs no scripts, has no forms/);
-  assert.match(p, /reviewed by counsel before the website is published/);
-  assert.doesNotMatch(p, /<nav aria-label="Main[^"]*"[^>]*>(?:(?!<\/nav>)[\s\S])*privacy[\s\S]*?<\/nav>/); // footer only, not main navigation
-});
-
-test('C.9.1: the static hosting configuration sends the security headers a meta tag cannot', () => {
-  const caddy = readFileSync(path.join(import.meta.dirname, '..', 'deploy', 'Caddyfile'), 'utf8');
-  for (const h of ['Content-Security-Policy', "frame-ancestors 'none'", 'Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy'])
-    assert.ok(caddy.includes(h), h);
-  assert.match(caddy, /X-Robots-Tag "noindex, nofollow"/); // not for publication unless deliberately changed
-});
-
-// C.9.2.6: the redesigned site stays honest about its imagery and self-contained.
-import { SCREENS, SEGMENTS } from '../src/content.mjs';
-test('C.9.2: every screenshot is our own, captioned as synthetic, has alt text and is listed in the provenance record', () => {
+test('every picture is our own, captioned as synthetic, described, and listed in the provenance record', () => {
   const prov = readFileSync(path.join(root, 'assets', 'PROVENANCE.md'), 'utf8');
-  for (const [f, s] of html()) for (const m of s.matchAll(/<img ([^>]+)>/g)) {
-    const src = /src="([^"]+)"/.exec(m[1])?.[1] ?? '';
-    assert.match(src, /^screens\/[a-z-]+\.jpg$/, `${f}: only own screenshots (${src})`);
-    assert.match(m[1], /alt="/, `${f}: alt attribute on ${src}`);
-    assert.ok(prov.includes(src.replace('screens/', '')), `${src} is in PROVENANCE.md`);
+  for (const [f, s] of pages(dist)) {
+    for (const m of s.matchAll(/<img ([^>]+)>/g)) {
+      const src = /src="([^"]+)"/.exec(m[1])?.[1] ?? '';
+      const name = /assets\/([a-z-]+)\.[0-9a-f]{10}\.jpg$/.exec(src)?.[1];
+      assert.ok(name && prov.includes(`${name}.jpg`), `${f}: ${src}`);
+      assert.match(m[1], /alt="/, `${f}: alt attribute on ${src}`); assert.match(m[1], /width="\d+" height="\d+"/);
+    }
+    for (const fig of s.matchAll(/<figure[\s\S]*?<\/figure>/g)) assert.match(fig[0], /<figcaption><b>[^<]+<\/b>[^<]*synthetic data[^<]*Not a customer installation or a REAP facility/, f);
   }
-  for (const [f, s] of html()) for (const fig of s.matchAll(/<figure[\s\S]*?<\/figure>/g)) assert.match(fig[0], /<figcaption>[^<]*synthetic data[^<]*Not a customer installation or a REAP facility/, f);
-  for (const k of Object.keys(SCREENS)) assert.ok(existsSync(path.join(dist, SCREENS[k].file)), SCREENS[k].file);
+  for (const k of Object.keys(SCREENS)) assert.ok(existsSync(path.join(root, 'assets', 'screens', SCREENS[k].file)), SCREENS[k].file);
 });
-test('C.9.2: every product page shows a real screenshot of that product; the solutions page covers all seven sectors', () => {
-  for (const p of PAGES.filter((x) => x.product)) assert.match(readFileSync(path.join(dist, `${p.slug}.html`), 'utf8'), /<figure class="shot[^"]*"><img src="screens\//, p.slug);
-  const sol = readFileSync(path.join(dist, 'solutions.html'), 'utf8');
+
+test('the solutions page covers all seven sectors', () => {
   assert.equal(SEGMENTS.length, 7);
-  for (const x of SEGMENTS) assert.match(sol, new RegExp(`id="${x.id}"`), x.id);
+  for (const x of SEGMENTS) { assert.match(page(dist, 'solutions'), new RegExp(`id="${x.id}"`), x.id); for (const k of x.products) assert.ok(PRODUCTS.some((y) => y.slug === k)); }
 });
-test('C.9.2: the typeface is self-hosted with its licence; the stylesheet requests nothing external', () => {
-  for (const w of [400, 500, 600, 700]) assert.ok(existsSync(path.join(dist, 'fonts', `archivo-latin-${w}-normal.woff2`)));
-  assert.match(readFileSync(path.join(dist, 'fonts', 'ARCHIVO-OFL-LICENSE.txt'), 'utf8'), /SIL Open Font License/);
-  assert.doesNotMatch(readFileSync(path.join(dist, 'styles.css'), 'utf8'), /url\((?!fonts\/)/);
+
+test('the Caddy configuration sends exactly the headers of deploy/headers.mjs, and stays unindexed unless told otherwise', () => {
+  const caddy = readFileSync(path.join(root, 'deploy', 'Caddyfile'), 'utf8');
+  for (const [k, v] of Object.entries(SECURITY)) assert.ok(caddy.includes(`${k} "${v}"`), k);
+  assert.ok(caddy.includes(`Cache-Control "${CACHE.pages}"`) && caddy.includes(`Cache-Control "${CACHE.assets}"`));
+  assert.ok(caddy.includes(`X-Robots-Tag "{$SITE_ROBOTS:${NOINDEX['X-Robots-Tag']}}"`));
+  assert.match(caddy, /\{\$SITE_WWW:www\.localhost\} \{\s*redir https:\/\/\{\$SITE_HOST:localhost\}\{uri\} permanent/);
+  assert.match(SECURITY['Content-Security-Policy'], /frame-ancestors 'none'/);
+});
+
+test('served as a host would: pages, a real 404 at any depth, long caching only for named files, nothing outside the site', async () => {
+  for (const [dir, indexed] of [[dist, false], [pub, true]]) {
+    const srv = createSiteServer(dir); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    const at = `http://127.0.0.1:${srv.address().port}`, get = (p) => fetch(at + p, { redirect: 'manual' });
+    try {
+      const home = await get('/'); assert.equal(home.status, 200); assert.equal(home.headers.get('x-robots-tag'), indexed ? null : 'noindex, nofollow');
+      for (const k of Object.keys(SECURITY)) if (k !== 'Strict-Transport-Security') assert.ok(home.headers.get(k), k);
+      assert.equal(home.headers.get('cache-control'), CACHE.pages);
+      const moved = await get('/energy'); assert.equal(moved.status, 308); assert.equal(moved.headers.get('location'), '/energy/');
+      const lost = await get('/a/b/nothing'), body = await lost.text(); assert.equal(lost.status, 404); assert.match(body, /This page does not exist/);
+      const css = /href="(\/assets\/styles[^"]+)"/.exec(body)[1], style = await get(css); assert.equal(style.status, 200); assert.equal(style.headers.get('cache-control'), CACHE.assets);
+      for (const bad of ['/_headers', '/../package.json', '/%2e%2e/package.json', '/assets/', '/%']) assert.equal((await get(bad)).status, 404, bad);
+    } finally { srv.close(); }
+  }
 });

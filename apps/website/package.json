@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "preview": "node build.mjs && node ../../tests/e2e/static-server.mjs dist 4600",
+    "preview": "node build.mjs && node scripts/serve.mjs 4600",
     "test": "node build.mjs && node --test test/*.test.mjs"
   }
 }

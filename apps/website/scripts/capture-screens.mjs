@@ -1,72 +1,93 @@
 #!/usr/bin/env node
-// C.9.2.6: capture the website's product screenshots from the LOCAL DEMONSTRATION (synthetic data only).
-//   npm run demo   (in another terminal), then: node apps/website/scripts/capture-screens.mjs
-// Writes apps/website/assets/screens/*.jpg and records provenance in apps/website/assets/PROVENANCE.md. Uses the demo's
-// synthetic personas; never point it at a real deployment.
+// Captures the website's product pictures from the LOCAL DEMONSTRATION (synthetic data only) (C.9.2.6; seven products C.10.6).
+//   npm run demo   (in another terminal), then: node apps/website/scripts/capture-screens.mjs [file,…]
+// Writes apps/website/assets/screens/*.jpg and records where each came from in apps/website/assets/PROVENANCE.md. Uses the
+// demo's synthetic personas; never point it at a real deployment.
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCREENS } from '../src/content.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.join(here, '..', 'assets', 'screens');
 mkdirSync(dir, { recursive: true });
-const ENERGY = 'http://127.0.0.1:5174', OPS = 'http://127.0.0.1:3000', TRN = 'http://127.0.0.1:5176', DRV = 'http://127.0.0.1:8081';
+const ENERGY = 'http://127.0.0.1:5174', OPS = 'http://127.0.0.1:3000', TRN = 'http://127.0.0.1:5176', DRV = 'http://127.0.0.1:8081', FLD = 'http://127.0.0.1:5177';
+const as = (who, hash = '') => `/?as=${encodeURIComponent(`${who}@example.invalid`)}${hash}`;
+const settled = (p, ms = 900) => p.waitForLoadState('networkidle').catch(() => {}).then(() => p.waitForTimeout(ms));
+/** Leave out the strips that exist only in the demonstration (persona switcher, link back). The picture says "synthetic" below. */
+const plain = (p) => p.addStyleTag({ content: '.ops-persona,.ops-root>.ops-chrome:first-child,.ops-prov,[data-testid="data-notice"],a[href*="start.html"]{display:none!important}' });
 
+// Customer sites are the fictional Coral Cove and Harbour Foods, so that no facility with REAP's name appears with figures.
 const shots = [
-  { file: 'energy-portfolio.jpg', clip: { x: 0, y: 0, width: 1440, height: 540 }, url: `${ENERGY}/?as=host%40example.invalid`, ready: async (p) => { await p.getByRole('heading', { level: 1, name: 'Portfolio' }).waitFor({ timeout: 30_000 }); await p.locator('table tbody tr').first().waitFor({ timeout: 30_000 }); await p.getByText('Loading from Tropos Core').waitFor({ state: 'detached', timeout: 30_000 }).catch(() => {}); await p.waitForTimeout(1200); } },
-  { file: 'energy-site.jpg', url: `${ENERGY}/?as=facilities%40example.invalid#/site/esite_harbour_cold`, ready: (p) => p.locator('h1').first().waitFor({ timeout: 30_000 }).then(() => p.waitForTimeout(1500)) },
-  { file: 'energy-copilot.jpg', url: `${ENERGY}/?as=host%40example.invalid`, ready: async (p) => {
-    await p.getByRole('heading', { level: 1, name: 'Portfolio' }).waitFor({ timeout: 30_000 });
-    await p.goto(`${ENERGY}/#/site/esite_coral_resort/performance`);
+  { key: 'energyPortfolio', url: ENERGY + as('host'), ready: async (p) => { await p.getByText(/operating site/).first().waitFor(); } },
+  { key: 'energySite', url: ENERGY + as('facilities', '#/site/esite_harbour_cold/performance'), ready: (p) => p.locator('h1').first().waitFor() },
+  { key: 'intelligence', url: ENERGY + as('host', '#/site/esite_coral_resort/performance'), ready: async (p) => {
     const card = p.locator('section, article, div').filter({ has: p.getByRole('heading', { name: /Energy Copilot/ }) }).last();
-    await card.waitFor({ timeout: 30_000 });
     await card.getByRole('button', { name: 'How did this site perform over the last 30 days?' }).click();
     await p.waitForTimeout(2500);
-    await card.evaluate((e) => e.scrollIntoView({ block: 'start' })); await p.evaluate(() => window.scrollBy(0, -24)); await p.waitForTimeout(400);
+    await card.evaluate((e) => { scrollTo(0, e.getBoundingClientRect().top + scrollY - 40); });
   } },
-  { file: 'operations-overview.jpg', url: `${OPS}/?role=operator`, ready: (p) => p.getByTestId('data-notice').waitFor({ timeout: 30_000 }).then(() => p.waitForTimeout(1500)) },
-  { file: 'transition-register.jpg', url: `${TRN}/?as=transition.viewer%40example.invalid#/register/GD`, ready: (p) => p.locator('.table-scroll').first().waitFor({ timeout: 30_000 }).then(() => p.waitForTimeout(800)) },
-  { file: 'driver-map.jpg', url: `${DRV}/`, phone: true, ready: async (p) => {
+  { key: 'edge', url: ENERGY + as('facilities', '#/edge'), ready: async (p) => { await p.getByRole('button', { name: /Details/ }).first().click(); await p.waitForTimeout(1200); } },
+  { key: 'fieldReview', url: ENERGY + as('service.manager', '#/field'), ready: async (p) => { await p.getByText('Change person…').first().waitFor(); await p.getByText('Visits', { exact: true }).first().waitFor(); } },
+  { key: 'field', url: FLD + as('field.technician', '#/'), ready: async (p) => { await p.locator('.fd-visit').first().click(); await p.getByText('Recorded on this visit').waitFor(); } },
+  { key: 'operations', url: `${OPS}/?role=operator`, ready: (p) => p.getByTestId('data-notice').waitFor() },
+  { key: 'transition', url: TRN + as('transition.viewer', '#/dashboard/GD'), ready: (p) => p.getByText('Renewable generation share').first().waitFor() },
+  { key: 'transitionRegional', url: TRN + as('transition.fourcountries', '#/regional'), ready: (p) => p.getByRole('heading', { name: 'Renewable share of generation' }).waitFor() },
+  { key: 'driver', url: `${DRV}/`, ready: async (p) => {
     await p.getByText('Sign in', { exact: true }).click();
     await p.getByText(/^Continue/).click();
-    await p.getByText('SANDBOX', { exact: true }).waitFor({ timeout: 30_000 });
-    await p.waitForTimeout(5000);
+    await p.getByText('SANDBOX', { exact: true }).waitFor();
+    await p.getByText('Map', { exact: true }).last().click();
+    await p.waitForTimeout(3500);
   } },
 ];
-
-const browser = await chromium.launch();
-const rows = [];
+const only = process.argv[2]?.split(',');
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 for (const s of shots) {
-  const ctx = await browser.newContext(s.phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const pic = SCREENS[s.key], phone = pic.w < pic.h;
+  if (only && !only.includes(s.key)) continue;
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', ...(phone ? { viewport: { width: pic.w / 2, height: pic.h / 2 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: pic.w / 1280 }) });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(30_000);
   await page.goto(s.url);
   await s.ready(page);
-  const out = path.join(dir, s.file);
-  await page.screenshot({ path: out, type: 'jpeg', quality: 82, ...(s.clip ? { clip: s.clip } : {}) });
-  rows.push(`| \`${s.file}\` | ${s.url.replace(/\?.*$/, '')} | ${s.phone ? '390×844 (mobile)' : `1440×${s.clip?.height ?? 900}`} | \`${createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 16)}\` |`);
-  console.log(`captured ${s.file}`);
+  await settled(page);
+  await plain(page);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(dir, pic.file), type: 'jpeg', quality: 80 });
+  console.log(`captured ${pic.file}`);
   await ctx.close();
 }
 await browser.close();
-writeFileSync(path.join(here, '..', 'assets', 'PROVENANCE.md'), `# Website image provenance
+
+const git = (() => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'unknown'; } })();
+const sum = (f) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 16);
+const assets = path.join(here, '..', 'assets');
+const rows = shots.filter((s) => existsSync(path.join(dir, SCREENS[s.key].file))).map((s) => { const p = SCREENS[s.key]; return `| \`${p.file}\` | ${s.url.replace(/\?as=([^#]+).*?(#.*)?$/, (_, w, h) => ` as ${decodeURIComponent(w).split('@')[0]}${h ? `, \`${h}\`` : ''}`)} | ${p.w}×${p.h} | \`${sum(path.join(dir, p.file))}\` |`; });
+writeFileSync(path.join(assets, 'PROVENANCE.md'), `# Website image provenance
 
 Every image on the website is original to Tropos:
 
-* **Screenshots** of the Tropos applications running the local demonstration (\`npm run demo\`) with **synthetic data
-  only**: synthetic personas, synthetic sites and simulated chargers and payments. They show no customer, no real
-  installation and no REAP facility, and the website captions each one accordingly. Energy screenshots use the fictional
-  Coral Cove and Harbour Foods personas so that no REAP-named facility appears with figures. The demonstration's sample
-  charging network carries REAP Charge names (REAP is the developer); its chargers, sessions and revenue are simulated.
-  Captured on ${new Date().toISOString().slice(0, 10)} by \`apps/website/scripts/capture-screens.mjs\`.
-* **Diagrams and the logo mark** are inline SVG drawn for this site (\`apps/website/src/art.mjs\`).
-* **Typeface:** Archivo (SIL Open Font License 1.1), served from the site with its licence (\`fonts/ARCHIVO-OFL-LICENSE.txt\`).
-* No stock photography or third-party imagery is used. Any future photograph needs a recorded licence and, if it shows
+* **Pictures of the products** (\`screens/\`) show the local demonstration (\`npm run demo\`) with **synthetic data only**:
+  fictional people, organisations and sites, simulated chargers and payments, a simulated gateway. They show no customer, no
+  real installation and no REAP facility, and the website says so under each one. Energy pictures use the fictional Coral
+  Cove and Harbour Foods, so that no facility with REAP's name appears with figures. The sample charging network carries REAP
+  Charge names (REAP is the developer); its chargers, sessions and revenue are simulated. Figures of Grenada, Barbados, Saint
+  Lucia and Jamaica in Tropos Transition are invented. The strips that exist only in the demonstration (persona switcher,
+  link back to the Experience Centre) are left out; nothing else is changed.
+  Taken on ${new Date().toISOString().slice(0, 10)} from commit \`${git}\` by \`apps/website/scripts/capture-screens.mjs\`.
+* **Diagrams, icons and the logo mark** are drawn for this site (\`apps/website/src/art.mjs\`). The browser icons and the
+  picture for social networks are made from them by \`apps/website/scripts/make-brand-images.mjs\`.
+* **Typeface:** Archivo (SIL Open Font License 1.1), served from the site with its licence.
+* No stock photography or third-party imagery is used. A photograph added later needs a recorded licence and, if it shows
   a facility, a statement of whose facility it is and its status.
 
-| File | Source (demonstration) | Size | SHA-256 (prefix) |
+| Picture | Taken from | Size | SHA-256 (prefix) |
 |---|---|---|---|
 ${rows.join('\n')}
+| \`social/tropos-social.png\` | drawn | 1200×630 | \`${sum(path.join(assets, 'social', 'tropos-social.png'))}\` |
 `);
 console.log('provenance written');

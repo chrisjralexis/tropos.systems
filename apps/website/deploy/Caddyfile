@@ -1,25 +1,46 @@
-# Static hosting for the corporate website (C.9.1.5). NOT DEPLOYED. The site needs no database, API or secret; any static
-# host works (Cloudflare Pages, a bucket behind a CDN, or this Caddy server). Whatever the host, send these headers:
-# a <meta> CSP cannot set frame-ancestors, and HSTS/X-Content-Type-Options only work as real headers.
-#   SITE_HOST=www.<approved-domain> caddy run --config apps/website/deploy/Caddyfile   (serves apps/website/dist)
-# Publication (removing X-Robots-Tag below, building with SITE_PUBLISH=yes) needs REAP approval (OA-26) and counsel (OA-15).
-{$SITE_HOST:localhost} {
+# Static hosting of the corporate website with Caddy (C.9.1.5; tropos.systems C.10.6). NOT DEPLOYED: docs/106 has the steps.
+# The site needs no database, no API and no secret. Any static host works; whatever the host, send these headers
+# (deploy/headers.mjs is the source; a test compares this file with it).
+#
+#   Published:  SITE_HOST=tropos.systems SITE_WWW=www.tropos.systems SITE_ROOT=/srv/tropos-website \
+#               SITE_ROBOTS=all caddy run --config apps/website/deploy/Caddyfile
+#   Preview:    leave SITE_ROBOTS unset. Every answer then says "noindex, nofollow", whatever was built.
+#
+# Caddy gets and renews the certificates and sends http:// to https:// by itself. www always goes to the one address.
+(site) {
 	root * {$SITE_ROOT:apps/website/dist}
-	file_server
-	try_files {path} {path}.html
 	encode zstd gzip
 	header {
-		Content-Security-Policy "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; script-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), browsing-topics=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Robots-Tag "{$SITE_ROBOTS:noindex, nofollow}"
 		-Server
 	}
-	@html path *.html /
-	header @html Cache-Control "public, max-age=300"
-	@assets path *.css
-	header @assets Cache-Control "public, max-age=86400"
+	# Two rules that exclude each other: Caddy applies the block above last, so a value set there would win everywhere.
+	@pages not path /assets/*
+	header @pages Cache-Control "public, max-age=300, must-revalidate"
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	# Notes for hosts, not for visitors.
+	@private path /_headers
+	respond @private 404
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+{$SITE_HOST:localhost} {
+	import site
+}
+
+{$SITE_WWW:www.localhost} {
+	redir https://{$SITE_HOST:localhost}{uri} permanent
 }
