@@ -50,7 +50,7 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'performance', from: '2026-11-01', to: '2026-10-01' } })).status).toBe(400);
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'commissioning' } })).status).toBe(400);
     const rev = (await sql('SELECT * FROM energy_report_revisions WHERE id=$1', [rv])).rows[0]!;
-    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/2.4' });
+    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/2.5' });
   });
 
   it('only people with energy.write on the site prepare; customers and technicians never see drafts', async () => {
