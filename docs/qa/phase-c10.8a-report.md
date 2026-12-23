@@ -5,7 +5,7 @@
 
 ## 1. Answer
 
-**The software is ready to be nominated as `1.0.0-rc.4` for private staging, and as nothing more.** The tag is the owner's decision (OA-C108A-02).
+**The software is ready to be nominated as `1.0.0-rc.4` for private staging, and as nothing more.** The owner made the tag on `a1ce372` the same day ([evidence](c10.2-release-readiness.md#16-nomination-of-100-rc4)).
 **No image can be published, and that does not depend on this version:** `CVE-2026-146838` in Debian's `libc6` has no correction (OA-C105-01).
 
 | | |
@@ -113,6 +113,6 @@ Still missing, all of it with the owner: budget, server, database, storage, iden
 
 ## 6. Next
 
-1. The owner approves the tag `v1.0.0-rc.4` on the exact commit, or waits until a server exists. Waiting costs nothing.
+1. The tag `v1.0.0-rc.4`: done.
 2. The owner decides on the staging budget (OA-14). Everything else on the way to a staging system waits for it.
 3. A developer who does not know Tropos follows [110](../110-private-staging-one-page.md) and notes every place that is not enough (OA-C104-01).
