@@ -323,6 +323,29 @@ components:
         canAsk: { type: boolean }
         canDecide: { type: boolean }
         userId: { type: string }
+    AuditCategory: { type: string, enum: [auth, money, charger, data_access, config, consent, energy, support] }
+    AuditEventPage:
+      type: object
+      required: [data, nextBefore]
+      properties:
+        nextBefore: { type: [string, 'null'], description: 'null: there are no older entries' }
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail, occurred_at]
+            properties:
+              id: { type: integer }
+              tenant_id: { type: [string, 'null'] }
+              actor_user_id: { type: [string, 'null'], description: 'null: the system' }
+              actor_role: { type: [string, 'null'] }
+              action: { type: string }
+              category: { $ref: '#/components/schemas/AuditCategory' }
+              target_type: { type: [string, 'null'] }
+              target_id: { type: [string, 'null'] }
+              correlation_id: { type: string }
+              detail: { type: object, description: never personal data, additionalProperties: true }
+              occurred_at: { type: string, format: date-time }
     # Tropos Field (/v1/field). Every answer in the tests of this area is checked, with no field left undescribed:
     # test/openapi.ts, used by c9f1-field-visits, c101-field-dispatch and c9ef-diagnostics.
     FieldTime: { type: string, format: date-time }
@@ -1032,7 +1055,13 @@ paths:
   /v1/reports/sessions-daily:
     get: { summary: 'Completed charging per local day of the organisation, added up over the whole period (sessions.read): sessions, energy, gross per currency (never added across currencies) and sessions without a price; every day is listed; now = active and interrupted sessions of any age. side=network: operated or hosted sites; side=payer: what the organisation pays for. A person''s own private sessions are never included', parameters: [{ name: days, in: query, schema: { type: integer, minimum: 1, maximum: 92, default: 14 } }, { name: side, in: query, schema: { type: string, enum: [network, payer], default: network } }], responses: { '200': { description: ok }, '400': { description: invalid period or side }, '403': { description: sessions.read required } } }
   /v1/audit-events:
-    get: { summary: 'Tenant-scoped append-only audit log (audit.read)', parameters: [{ name: category, in: query, schema: { type: string } }], responses: { '200': { description: ok } } }
+    get:
+      summary: 'Tenant-scoped append-only audit log (audit.read), newest first. C.10.6: the filter and the pages are made here, over all entries'
+      parameters:
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/AuditCategory' } }
+        - { name: before, in: query, description: 'nextBefore of the page before: only older entries', schema: { type: string, pattern: '^[0-9]{1,18}$' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 200 } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AuditEventPage' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } }
   /v1/tenants:
     get: { summary: 'Tenants (tenants.manage)', responses: { '200': { description: ok } } }
     post: { summary: 'Onboard an organisation (platform admin) and issue a single-use invitation for its first administrator', responses: { '201': { description: created }, '409': { description: id exists } } }

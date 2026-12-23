@@ -229,7 +229,7 @@ export function createTroposClient(opts: ClientOptions) {
     users: () => call<{ data: any[] }>('GET', '/v1/users'),
     tenants: () => call<{ data: any[] }>('GET', '/v1/tenants'),
     health: () => call<any>('GET', '/v1/system/health'),
-    audit: (category?: string) => call<{ data: any[] }>('GET', `/v1/audit-events${qs({ category })}`),
+    audit: (q: { category?: string; before?: string } = {}) => call<{ data: any[]; nextBefore: string | null }>('GET', `/v1/audit-events${qs(q)}`),
     payments: (sessionId?: string) => call<{ data: any[] }>('GET', `/v1/payments${qs({ sessionId })}`),
     workOrders: (q: { energySiteId?: string; chargerId?: string } = {}) => call<{ data: any[] }>('GET', `/v1/work-orders${qs(q)}`),
   };
