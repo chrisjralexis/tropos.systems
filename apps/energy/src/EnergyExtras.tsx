@@ -1,6 +1,7 @@
 // Tropos Energy — asset-management panels added in Phase 3 (documents, maintenance, alarms,
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
 import { useEffect, useState, type ReactNode } from 'react';
+import { ConfirmDialog } from '@tropos/ui-web';
 import { onDay } from './dates';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
@@ -118,6 +119,7 @@ export function MaintenanceCard({ client, siteId, devices, workOrders, canWrite,
   const [plans, reload, state] = useJson<{ data: any[] }>(client, `/v1/maintenance/plans?energySiteId=${siteId}`, []);
   const [f, setF] = useState<Record<string, string>>({ kind: 'preventive', everyDays: '90', firstDueOn: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
   const [open, setOpen] = useState(false);
+  const [stop, setStop] = useState<{ id: string; title: string } | null>(null); // N11: a plan could be made here but not stopped
   const openWos = workOrders.filter((w) => w.state !== 'DONE' && w.state !== 'CANCELLED');
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
@@ -129,7 +131,10 @@ export function MaintenanceCard({ client, siteId, devices, workOrders, canWrite,
       {(plans?.data ?? []).map((p) => (
         <div key={p.id} style={row}>
           <div><div style={{ font: '500 13px Archivo,sans-serif' }}>{p.title}</div><div style={meta}>{String(p.kind).replace('_', ' ')} · every {p.everyDays} days · next due {p.nextDueOn}</div></div>
-          <span style={p.active ? pill('#E6F4F0', '#0A6E55') : pill('#F3F1EC', '#5F6270')}>{p.active ? 'ACTIVE' : 'STOPPED'}</span>
+          <span style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 'none' }}>
+            {canWrite && p.active ? <button type="button" onClick={() => setStop(p)} aria-label={`Stop the plan ${p.title}`} style={btn}>Stop…</button> : null}
+            <span style={p.active ? pill('#E6F4F0', '#0A6E55') : pill('#F3F1EC', '#5F6270')}>{p.active ? 'ACTIVE' : 'STOPPED'}</span>
+          </span>
         </div>
       ))}
       {canWrite ? (open ? (
@@ -144,6 +149,8 @@ export function MaintenanceCard({ client, siteId, devices, workOrders, canWrite,
         </form>
       ) : <button onClick={() => setOpen(true)} style={{ ...btn, marginTop: '8px' }}>New maintenance plan</button>) : null}
       {canWrite && openWos.length ? <Assign client={client} workOrders={openWos} act={act} /> : null}
+      <div className="tp-root"><ConfirmDialog open={!!stop} title={`Stop the plan “${stop?.title ?? ''}”?`} consequence="It creates no more work orders. The work orders it has already created stay, and so does the plan as a record. To go on later, make a new plan." confirmLabel="Stop plan" onCancel={() => setStop(null)}
+        onConfirm={() => { const p = stop!; setStop(null); void act('plan-' + p.id, () => client.request('POST', `/v1/maintenance/plans/${p.id}/deactivate`), 'Maintenance plan stopped.').then(reload); }} /></div>
     </div>
   );
 }

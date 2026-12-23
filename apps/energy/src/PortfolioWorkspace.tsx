@@ -50,7 +50,7 @@ export function PortfolioLoading() {
   );
 }
 
-export function PortfolioWorkspace({ sites, pf, periodLabel, work, missing, loadingWork }: { sites: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {
+export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, missing, loadingWork }: { sites: EnergySiteSummaryDto[]; closed?: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {
   const [q, setQ] = useHashFilter<string>('q', '');
   const [life, setLife] = useHashFilter<Life>('life', 'all');
   const [att, setAtt] = useHashFilter<Att>('att', 'all');
@@ -117,6 +117,15 @@ export function PortfolioWorkspace({ sites, pf, periodLabel, work, missing, load
           <Notice tone="info">“Vs expected” compares generation with the expected-yield model, which is an estimate. The performance ratio (PR) also allows for the sunlight received, and is shown only where a sensor measures it. Planned facilities carry no generation, yield or savings.</Notice>
         </div>
       </Card>
+      {closed.length ? (
+        <Card title={`Closed facilities (${closed.length})`} subtitle="Out of service for good. Their history stays readable; they are in none of the figures above.">
+          <DataTable rows={closed} rowKey={(s) => s.id} caption="Closed facilities" columns={[
+            { id: 'name', header: 'Site', sort: (s) => s.name, cell: (s) => <><a className="tp-link" href={`#/site/${s.id}`}>{s.name}</a><div style={{ fontSize: 12, color: 'var(--tp-color-text-secondary)' }}>{s.portfolio} · {s.parish}</div></> },
+            { id: 'on', header: 'Last day of operation', sort: (s) => s.closedOn ?? null, cell: (s) => (s.closedOn ? new Date(`${s.closedOn}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—') },
+            { id: 'kwp', header: 'kWp DC', numeric: true, sort: (s) => s.dcKwp, cell: (s) => fmtNumber(s.dcKwp, 1) },
+          ]} />
+        </Card>
+      ) : null}
     </div>
   );
 }

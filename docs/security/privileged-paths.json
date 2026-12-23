@@ -240,6 +240,10 @@
     "src/services/security.ts": {
       "count": 4,
       "pattern": "security events and audit seals (revoked from app role)"
+    },
+    "src/modules/energy-lifecycle.ts": {
+      "count": 1,
+      "pattern": "C.10.6 id lookup (facility, request, equipment or record: ids and the organisation only) for the authorisation check (siteAllowed) before the RLS transaction that reads or writes"
     }
   }
 }

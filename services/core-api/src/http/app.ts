@@ -54,6 +54,7 @@ import { registerIntelligence } from '../modules/intelligence';
 import { registerEnergyServices } from '../modules/energy-services';
 import { registerEnergyOnboarding } from '../modules/energy-onboarding';
 import { registerEnergyCommissioning } from '../modules/energy-commissioning';
+import { registerEnergyLifecycle } from '../modules/energy-lifecycle';
 import { registerStorageReconcile } from '../modules/storage-reconcile';
 import { registerTransition } from '../modules/transition';
 import { registerTransitionAdmin } from '../modules/transition-admin';
@@ -196,6 +197,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerEdge(app, deps);
   registerEnergyOnboarding(app, deps);
   registerEnergyCommissioning(app, deps);
+  registerEnergyLifecycle(app, deps);
   registerStorageReconcile(app, deps);
   registerTransition(app, deps);
   registerTransitionAdmin(app, deps);
@@ -233,6 +235,8 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
     if (err instanceof ApiError) return c.json({ error: { code: err.code, message: err.message, correlationId: cid, details: err.details } }, err.status as 400);
     // Unique-violation on active connector → conflict, not 500.
     if ((err as { code?: string }).code === '23505') return c.json({ error: { code: 'conflict', message: 'conflicting state (already in use)', correlationId: cid } }, 409);
+    // A rule of Tropos's own database triggers (0093): its text is written for people.
+    if ((err as { code?: string }).code === 'TR001') return c.json({ error: { code: 'conflict', message: String((err as Error).message).replace(/^error:\s*/i, ''), correlationId: cid } }, 409);
     deps.errors.capture(err, { cid, path: redactPath(c.req.path), method: c.req.method });
     return c.json({ error: { code: 'internal', message: 'internal error', correlationId: cid } }, 500);
   });

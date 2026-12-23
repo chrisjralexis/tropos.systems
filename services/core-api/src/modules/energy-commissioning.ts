@@ -39,12 +39,12 @@ export const COMMISSIONING_ITEMS = [
 ] as const;
 const KEYS = COMMISSIONING_ITEMS.map((i) => i.key) as [string, ...string[]];
 const Item = z.object({ key: z.enum(KEYS), result: z.enum(['pass', 'fail', 'not_applicable', 'not_tested']), note: z.string().max(1000).optional(), evidenceDocumentId: z.string().max(64).optional() }).strict();
-const Save = z.object({ items: z.array(Item).min(1).max(COMMISSIONING_ITEMS.length) }).strict();
+export const Save = z.object({ items: z.array(Item).min(1).max(COMMISSIONING_ITEMS.length) }).strict();
 const Decision = z.object({ decision: z.enum(['accepted', 'rejected']), note: z.string().max(2000).optional(), operationalAcceptanceDate: z.iso.date().optional() }).strict();
-const ACCEPTOR_ROLES = new Set(['energy_owner', 'energy_manager', 'org_admin']);
+export const ACCEPTOR_ROLES = new Set(['energy_owner', 'energy_manager', 'org_admin']);
 
 type ItemOut = { key: string; label: string; result: string; note: string | null; evidenceDocumentId: string | null };
-const merged = (stored: unknown): ItemOut[] => {
+export const merged = (stored: unknown): ItemOut[] => {
   const s = (Array.isArray(stored) ? stored : []) as ItemOut[];
   return COMMISSIONING_ITEMS.map((t) => { const x = s.find((i) => i.key === t.key); return { key: t.key, label: t.label, result: x?.result ?? 'not_tested', note: x?.note ?? null, evidenceDocumentId: x?.evidenceDocumentId ?? null }; });
 };
@@ -59,18 +59,18 @@ const dto = (r: Row) => {
   };
 };
 
-type Q = { query: <T>(sql: string, args?: unknown[]) => Promise<{ rows: T[] }> };
+export type Q = { query: <T>(sql: string, args?: unknown[]) => Promise<{ rows: T[] }> };
 // The 0060 triggers raise 23514 with a precise message; surface it as a client error instead of a 500.
-const guarded = async <T>(fn: () => Promise<T>): Promise<T> => {
+export const guarded = async <T>(fn: () => Promise<T>): Promise<T> => {
   try { return await fn(); } catch (e) {
     if ((e as { code?: string }).code === '23514') throw new ApiError('unprocessable', String((e as Error).message).replace(/^error:\s*/i, ''));
     throw e;
   }
 };
-const lockSite = async (q: Q, id: string) => (await q.query<Row>('SELECT id, tenant_id, created_at, commissioned_on::text AS commissioned_on, commissioning_basis, target_commissioning_on::text AS target_commissioning_on, registered_as_planned FROM energy_sites WHERE id=$1 FOR UPDATE', [id])).rows[0]!;
-const evidenceRefs = (items: { evidenceDocumentId?: string | null }[]) => [...new Set(items.map((i) => i.evidenceDocumentId).filter(Boolean) as string[])];
+export const lockSite = async (q: Q, id: string) => (await q.query<Row>('SELECT id, tenant_id, created_at, commissioned_on::text AS commissioned_on, commissioning_basis, target_commissioning_on::text AS target_commissioning_on, registered_as_planned FROM energy_sites WHERE id=$1 FOR UPDATE', [id])).rows[0]!;
+export const evidenceRefs = (items: { evidenceDocumentId?: string | null }[]) => [...new Set(items.map((i) => i.evidenceDocumentId).filter(Boolean) as string[])];
 // final=false (draft): awaiting scan is allowed; final=true (submit/accept): stored and clean (or unscanned dev profile).
-const evidenceProblems = async (q: Q, tenantId: string, siteId: string, refs: string[], final: boolean, allowUnscanned = false) => {
+export const evidenceProblems = async (q: Q, tenantId: string, siteId: string, refs: string[], final: boolean, allowUnscanned = false) => {
   if (!refs.length) return [];
   const docs = (await q.query<Row>('SELECT id, tenant_id, owner_type, owner_id, state, scan_status, deleted_at FROM documents WHERE id = ANY($1)', [refs])).rows;
   const out: string[] = [];

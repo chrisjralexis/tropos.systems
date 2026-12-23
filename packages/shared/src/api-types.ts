@@ -83,8 +83,9 @@ export interface VehicleDto {
 export interface EnergySiteSummaryDto {
   id: string; tenantId: string; name: string; portfolio: string; segment: string; dcKwp: number; parish: string;
   chargingSiteId: string | null;
-  /** 'planned' until commissioned (commissionedOn on or before the period end); planned sites have no telemetry. commissionedOn may be a target date. */
-  lifecycle: 'operating' | 'planned'; commissionedOn: string | null;
+  /** 'planned' until commissioned (commissionedOn on or before the period end); planned sites have no telemetry. commissionedOn may be a target date.
+   *  'closed' (B25): out of service since the end of closedOn. It keeps its history and is in no total of a portfolio. */
+  lifecycle: 'operating' | 'planned' | 'closed'; commissionedOn: string | null; closedOn?: string | null;
   /** synthetic = fictional demo asset; project = real REAP project record; client = real client asset (Phase 6). */
   recordKind: 'client' | 'project' | 'synthetic'; acKw: number | null; locationPrecision: 'surveyed' | 'approximate';
   period: { from: string; to: string };
