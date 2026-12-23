@@ -11,6 +11,22 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+## [1.0.0-rc.4] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.4` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.3, whose image should not be published.
+Notes: [release/notes/v1.0.0-rc.4.md](release/notes/v1.0.0-rc.4.md).
+
+- **Added, changed, fixed and security:** the parts below.
+- **Breaking:** none. One API operation is new, none was removed, no described field or parameter is gone, and nothing became
+  required. Some files and requests are refused that were accepted before: see the notes.
+- **Migrations:** `0096`, additive (a guard). 1.0.0-rc.3 runs on it. 1.0.0-rc.2 is refused as soon as a facility has been closed.
+- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
+  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
+
+The parts follow, newest first, as they were merged.
+
 ### Findings of an independent assessment, and what lay beside them (C.10.8A)
 
 An independent engineering assessment of `c15881a` (Codex) reported eight findings in imports, fleet and the pilot comparison. All eight were reproduced, integrated and extended. Every defect below has a test that failed before.

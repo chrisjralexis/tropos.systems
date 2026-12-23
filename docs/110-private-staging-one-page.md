@@ -129,7 +129,7 @@ Then copy the folder to the second storage. **A backup counts only after a resto
 | The version before | The new one does not work | Its digest in `staging.env`, then as an update **without** `migrate`. If its `/readyz` says "not ready", a migration does not allow it: do not force it |
 | The copy | The data itself is damaged | [58 §3](58-operations-runbook.md#3--restore-procedure). What was recorded since is lost, so the owner decides |
 
-On the very first deployment there is no version before: `$COMPOSE down`, and if nothing was entered yet, a new empty database. Never go back to 1.0.0-rc.2 without reading [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision).
+On the very first deployment there is no version before: `$COMPOSE down`, and if nothing was entered yet, a new empty database. Before going back to 1.0.0-rc.3 or rc.2, read [42](42-deployment.md#from-100-rc4-back-to-100-rc3): both bring something back that must not happen.
 
 ## 8. When it does not start
 

@@ -127,7 +127,7 @@ $COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d
 |---|---|---|
 | Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | [58 §3](58-operations-runbook.md), on a second database |
 | Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket, then `cli.mjs documents-verify` |
-| Rollback (code) | Set `TROPOS_IMAGE` to the previous digest and update as in §6, without the migration. **Not from rc.3 to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
+| Rollback (code) | Set `TROPOS_IMAGE` to the previous digest and update as in §6, without the migration. **Not to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
 | Rollback (data) | Restore the pre-deploy backup only if a migration damaged data ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)) | |
 
 ## 9. Cost estimate (illustrative, to verify before purchase)

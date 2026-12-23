@@ -81,6 +81,17 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
   3. Never hand-edit production schemas.
 * **Before every production migration:** take a backup, and record the backup id with the release.
 
+### From 1.0.0-rc.4 back to 1.0.0-rc.3
+
+rc.3 runs on the same database and no record is lost, also after a facility has been closed. It takes the previous image and no restore ([110 §7](110-private-staging-one-page.md#7-the-way-back)).
+No image of rc.3 was ever published, so this matters only where somebody has built one. Three things come back with it; stay on it no longer than a correction takes:
+
+| Subject | What rc.3 does |
+|---|---|
+| **Erasing a person's data** | One administrator can approve it alone, and it cannot be undone. rc.3 does not know `PRIVACY_ERASURE`; it has no switch for this and no screen, only `POST /v1/privacy/requests/{id}/decide`. **Say to every administrator that nobody sends it**, and look afterwards: `SELECT count(*) FROM data_requests WHERE kind='erasure' AND state='completed';` must not have grown |
+| **Figures and imports** | The errors are back ([notes](../release/notes/v1.0.0-rc.4.md#why-not-rc3)). Import no files and issue no reports meanwhile: a decimal comma is stored as another number |
+| Its Node.js | Behind a security release. The publication refuses such an image |
+
 ### From 1.0.0-rc.3 back to 1.0.0-rc.2: only after a decision
 
 > **Since migration `0096` (C.10.8) the software waits for this decision.** As soon as one facility has been closed, the database no longer allows rc.2: its `/readyz` answers 503 and it gets no request. Shown with the real images
