@@ -22,7 +22,7 @@ import { hasPerm, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { assertWithinLimit, decideEntitlement, REASON_TEXT } from './saas';
-import { parseCsv } from './energy-import';
+import { CsvParseError, parseCsvRecords } from './energy-import';
 
 type Row = Record<string, unknown>;
 const VIN = z.string().trim().toUpperCase().regex(/^[A-HJ-NPR-Z0-9]{17}$/, '17 characters, letters and digits except I, O and Q');
@@ -132,20 +132,27 @@ export function registerFleetOnboarding(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, ImportIn);
     requireFleetWrite(p, req.tenantId);
-    const rows = parseCsv(req.csv);
     const errors: { line: number; message: string }[] = [];
+    let records: ReturnType<typeof parseCsvRecords> = [];
+    try { records = parseCsvRecords(req.csv); } catch (e) {
+      if (!(e instanceof CsvParseError)) throw e;
+      errors.push({ line: e.line, message: e.message });
+    }
+    const rows = records.map((r) => r.cells);
     const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
-    for (const col of ['plate', 'make', 'model', 'battery_kwh', 'inlet']) if (!header.includes(col)) errors.push({ line: 1, message: `missing column ${col}` });
+    if (!errors.length && header.some((h, i) => h && header.indexOf(h) !== i)) errors.push({ line: records[0]!.line, message: 'duplicate CSV column' });
+    if (!errors.length) for (const col of ['plate', 'make', 'model', 'battery_kwh', 'inlet']) if (!header.includes(col)) errors.push({ line: 1, message: `missing column ${col}` });
     if (rows.length - 1 > MAX_FLEET_IMPORT_ROWS) errors.push({ line: 1, message: `at most ${MAX_FLEET_IMPORT_ROWS} vehicles per file` });
-    if (rows.length < 2) errors.push({ line: 1, message: 'no vehicle rows' });
+    if (!errors.length && rows.length < 2) errors.push({ line: 1, message: 'no vehicle rows' });
     const get = (r: string[], k: string) => { const i = header.indexOf(k); return i < 0 ? '' : (r[i] ?? '').trim(); };
     const parsed: { line: number; v: z.infer<typeof FleetVehicleIn>; department: string }[] = [];
     const fileLevel = errors.length > 0; // header or size problems: rows are not examined
     if (!fileLevel) {
       const seenPlates = new Set<string>(), seenVins = new Set<string>();
       rows.slice(1).forEach((r, i) => {
-        const line = i + 2;
-        const num0 = (s: string) => (s === '' ? undefined : Number(s));
+        const line = records[i + 1]!.line;
+        if (r.length !== header.length) { errors.push({ line, message: `expected ${header.length} CSV columns, found ${r.length}` }); return; }
+        const num0 = (s: string) => (s === '' ? undefined : /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Number(s) : NaN);
         const res = FleetVehicleIn.safeParse({ tenantId: req.tenantId, plate: get(r, 'plate'), make: get(r, 'make'), model: get(r, 'model'), batteryKwh: num0(get(r, 'battery_kwh')),
           inlet: get(r, 'inlet'), kmPerKwh: num0(get(r, 'km_per_kwh')), vin: get(r, 'vin') || undefined, depot: get(r, 'depot') || undefined });
         if (!res.success) { errors.push({ line, message: res.error.issues.map((x) => `${x.path.join('.')}: ${x.message}`).join('; ') }); return; }

@@ -36,7 +36,7 @@ Requires `energy.write` on the site. The body is `text/csv`, at most 100 000 row
 - `battery_discharge_kwh`
 - `poa_irradiation_kwh_m2`
 
-A unit in brackets is understood (`Generation (kWh)`). Another unit is never converted, two columns for one channel are refused, and unknown columns are reported.
+A unit in brackets is understood (`Generation (kWh)`). Another unit is never converted, two columns for one channel are refused, and unknown columns are reported. Every row must have exactly as many fields as the header (leave missing values explicitly empty); malformed quoting and ambiguous timestamp, irradiation or export quality headers are refused.
 
 **Timestamps.**
 - Use ISO 8601 with an offset, or local time as `2026-11-01 08:00`. Local time is read in the site's IANA time zone (Grenada: `America/Grenada`, UTC−4, no DST).
@@ -54,14 +54,14 @@ A unit in brackets is understood (`Generation (kWh)`). Another unit is never con
 | A misaligned or repeated time, a negative value, a text | The message names the other line |
 | A simulated reading from an export of Tropos | It would come back as a real one |
 
-The report lists the first 200 problems and counts all (`errorCount`).
+The report lists the first 200 problems and counts all (`errorCount`); malformed CSV syntax stops parsing at the first invalid quote. Invalid offsets, nonzero fractional seconds, unknown export quality and values outside the database storage range are refused.
 
 **Said before the import, not refused (`warnings`):**
 - `register_gaps`: a gap between register readings. How much was generated in it is known, when is not, so no day contains it.
 - `before_service`: days before the facility's date of service. They are kept; no figure contains them.
 - `not_in_service`: the facility has no date of service and counts as planned. The readings are kept; no figure and no report contains them.
 
-The report also gives the first and the last interval on the facility's own clock and how many days are complete (96 of 96 intervals).
+The report also gives the first and the last interval on the facility's own clock and how many days are complete (all expected intervals on that local day; usually 96, or 92/100 for a one-hour daylight-saving change).
 
 **Cumulative registers.** A register that decreases is treated as a reset or a meter replacement. That interval is stored as missing, and `report.resets` counts it.
 
@@ -80,7 +80,7 @@ The response holds the validation report, plus the counts `written`, `corrected`
 
 Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`
 and `provider`. Missing values are empty cells, never zero. The export can be imported again
-for 15-minute data (since C.10.8): gaps stay gaps, doubtful values become gaps, simulated ones are refused.
+for 15-minute data (since C.10.8): gaps stay gaps, missing and doubtful values (including irradiation) become gaps, simulated and unknown quality are refused.
 
 ## 4 · Reports
 

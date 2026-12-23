@@ -27,23 +27,61 @@ export function midnight(date, zone) { const n = Date.parse(`${date}T00:00:00Z`)
 const next = (date, days = 1) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 export function parseCsv(text) {
-  const out = []; let row = [], f = '', q = false; const t = text.replace(/^\uFEFF/, '');
-  for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
-  if (f || row.length) { row.push(f); out.push(row); }
-  const rows = out.filter((r) => r.some((x) => x.trim()) && !r[0].startsWith('#')), head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
-  return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
+  const rows = []; let row = [], f = '', quoted = false, closed = false, line = 1, start = 1;
+  const t = text.replace(/^\uFEFF/, '');
+  const push = () => { row.push(f); f = ''; closed = false; };
+  const finish = () => { push(); if (row.some((x) => x.trim())) rows.push({ cells: row, line: start }); row = []; };
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    // The generated record and the template start with informational comment lines, not CSV records.
+    if (!quoted && !closed && !row.length && !f && c === '#') {
+      while (i + 1 < t.length && !/[\r\n]/.test(t[i + 1])) i++;
+      continue;
+    }
+    if (quoted && c === '"') {
+      if (t[i + 1] === '"') { f += '"'; i++; } else { quoted = false; closed = true; }
+    } else if (c === '\r' || c === '\n') {
+      const newline = c === '\r' && t[i + 1] === '\n' ? (i++, '\r\n') : c;
+      if (quoted) f += newline; else finish();
+      line++; if (!quoted) start = line;
+    } else if (quoted) f += c;
+    else if (c === ',') push();
+    else if (closed) throw new Error(`line ${line}: unexpected character after closing CSV quote`);
+    else if (c === '"') {
+      if (f) throw new Error(`line ${line}: CSV quote must start a field`);
+      quoted = true;
+    } else f += c;
+  }
+  if (quoted) throw new Error(`line ${start}: unclosed CSV quote`);
+  if (f || row.length || closed) finish();
+  const head = (rows.shift()?.cells ?? []).map((h) => h.trim().toLowerCase());
+  if (head.some((h, i) => !h || head.indexOf(h) !== i)) throw new Error('empty or duplicate CSV header');
+  return rows.map(({ cells, line }) => {
+    if (cells.length !== head.length) throw new Error(`line ${line}: expected ${head.length} CSV columns, found ${cells.length}`);
+    return Object.fromEntries(head.map((h, i) => [h, cells[i].trim()]));
+  });
 }
-const amount = (v, what) => { if (v === '' || v == null) return null; if (!/^\d+(\.\d+)?$/.test(v)) throw new Error(`${what}: "${v}" is not a number in kWh with a point for decimals`); return Number(v); };
+const amount = (v, what) => {
+  if (v === '') return null;
+  if (typeof v !== 'string' || !/^\d+(\.\d+)?$/.test(v) || !Number.isFinite(Number(v))) throw new Error(`${what}: "${v}" is not a finite number in kWh with a point for decimals`);
+  return Number(v);
+};
 const round = (n, d = 2) => (n == null ? null : Math.round(n * 10 ** d) / 10 ** d);
 
 /** One entry for each day. Never fills in a number that one of the two files does not have. */
 export function reconcile({ tropos, reference, explanations = [], zone, from, days = 14, tolerance = 2 }) {
+  if (!Number.isSafeInteger(days) || days < 1 || days > 366) throw new Error('days must be a whole number between 1 and 366');
+  if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('tolerance must be a finite nonnegative percentage');
+  midnight(from, zone);
   const seen = new Set(), dup = new Map(), values = new Map(); let simulated = 0, foreign = 0;
   for (const r of tropos) {
-    const t = Date.parse(r.interval_start_utc); if (!Number.isFinite(t) || t % QUARTER) throw new Error(`the Tropos file has an unreadable interval "${r.interval_start_utc}": is it the export of the facility?`);
-    if (seen.has(t)) { dup.set(t, (dup.get(t) ?? 0) + 1); continue; } seen.add(t);
+    const stamp = r.interval_start_utc, t = Date.parse(stamp);
+    if (typeof stamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.0+)?Z$/.test(stamp) || !Number.isFinite(t) || t % QUARTER || new Date(t).toISOString().slice(0, 19) !== stamp.slice(0, 19)) throw new Error(`the Tropos file has an unreadable interval "${stamp}": is it the export of the facility?`);
+    const kwh = amount(r.generation_kwh, `Tropos interval ${stamp}`);
+    if (!['good', 'missing', 'suspect', 'simulated'].includes(r.quality)) throw new Error(`Tropos interval ${stamp}: unknown quality "${r.quality}"`);
     if (r.quality === 'simulated') simulated++;
-    if (r.generation_kwh !== '' && !['missing', 'suspect'].includes(r.quality)) values.set(t, Number(r.generation_kwh));
+    if (seen.has(t)) { dup.set(t, (dup.get(t) ?? 0) + 1); continue; } seen.add(t);
+    if (kwh !== null && !['missing', 'suspect'].includes(r.quality)) values.set(t, kwh);
   }
   const ref = new Map(); for (const r of reference) { const d = r.local_date ?? r.date ?? r.day, k = r.kwh ?? r.portal_kwh ?? r.generation_kwh ?? r.energy_kwh; if (!d || k === undefined) throw new Error('the reference needs the columns local_date and kwh'); midnight(d, zone); if (ref.has(d)) throw new Error(`the reference has ${d} twice`); ref.set(d, amount(k, `reference of ${d}`)); }
   const said = new Map(explanations.map((r) => [r.local_date, r]));
@@ -59,18 +97,21 @@ export function reconcile({ tropos, reference, explanations = [], zone, from, da
     if (r.other == null) r.notes.push('no value in the reference'); if (r.twice) r.notes.push(`${r.twice} intervals twice in the export`);
     // Too much on one day and as much too little on the next: a day boundary or a time zone, not a meter.
     const n = rows[i + 1]; if (r.within === false && n?.within === false && Math.sign(r.diff) !== Math.sign(n.diff) && Math.abs(r.diff + n.diff) < 0.25 * Math.abs(r.diff)) { r.notes.push('the next day differs by as much the other way: is the day boundary or the time zone different?'); }
-    const e = said.get(r.date); r.explained = !!(e?.explanation && e?.reviewer); r.explanation = e?.explanation ?? ''; r.reviewer = e?.reviewer ?? ''; r.reviewedOn = e?.reviewed_on ?? '';
+    const e = said.get(r.date); r.explained = !!(e?.explanation?.trim() && e?.reviewer?.trim()); r.explanation = e?.explanation ?? ''; r.reviewer = e?.reviewer ?? ''; r.reviewedOn = e?.reviewed_on ?? '';
     r.status = r.within ? 'within tolerance' : r.explained ? 'explained' : r.within === false ? 'OPEN: difference not explained' : 'OPEN: not comparable, not explained';
   });
   const within = rows.filter((r) => r.within).length, open = rows.filter((r) => r.status.startsWith('OPEN')).length, needed = Math.ceil((days * 12) / 14);
-  return { rows, within, open, needed, days, tolerance, simulated, missingReference: foreign, met: within >= needed && open === 0 };
+  return { rows, within, open, needed, days, tolerance, simulated, missingReference: foreign, met: within >= needed && open === 0 && rows.every((r) => r.twice === 0) };
 }
 export function record(r, { site = '', name = '', source = '', zone }) {
   const cell = (v) => { let s = v == null ? '' : String(v); if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && Number.isNaN(Number(s)))) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }; // never a formula in a spreadsheet
   return [`# Tropos Energy: comparison of ${r.days} days with an independent reference. ${sentence(r)}`, ...(r.simulated ? ['# SYNTHETIC: this file contains simulated readings. It is a rehearsal and validates no real installation.'] : []), COLUMNS.join(','),
     ...r.rows.map((d) => [site, name, d.date, zone, round(d.own), round(d.other), source, round(d.diff), round(d.pct), d.within == null ? '' : d.within ? 'yes' : 'no', d.received, d.expected, round((d.received / d.expected) * 100, 1), d.twice, d.notes.join('; '), d.explanation, d.reviewer, d.reviewedOn, d.status].map(cell).join(','))].join('\n') + '\n';
 }
-export const sentence = (r) => `${r.within} of ${r.days} days within ${r.tolerance} % (${r.needed} needed), ${r.days - r.within - r.open} explained, ${r.open} open: the criterion is ${r.met ? 'met; people decide on acceptance' : 'NOT met'}.`;
+export const sentence = (r) => {
+  const exploratory = r.days !== 14 || r.tolerance !== 2, duplicateNote = r.rows.some((d) => d.twice) ? ', duplicate intervals present' : '';
+  return `${exploratory ? 'EXPLORATORY (not the agreed fourteen-day pilot criterion): ' : ''}${r.within} of ${r.days} days within ${r.tolerance} % (${r.needed} needed), ${r.days - r.within - r.open} explained, ${r.open} open${duplicateNote}: the ${exploratory ? 'analysis threshold' : 'criterion'} is ${r.met ? exploratory ? 'met' : 'met; people decide on acceptance' : 'NOT met'}.`;
+};
 
 if (startedDirectly(import.meta.url)) {
   const arg = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined; }, need = (k) => arg(k) ?? (console.error(`--${k} is missing; see the head of scripts/pilot-reconcile.mjs`), process.exit(2)), read = (f) => parseCsv(readFileSync(f, 'utf8'));

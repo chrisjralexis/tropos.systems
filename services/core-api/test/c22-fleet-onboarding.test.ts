@@ -92,6 +92,13 @@ describe('C.2.2D C2-WF-01: customer fleet onboarding', () => {
     expect((await h.req('POST', '/v1/platform/subscriptions', { as: U.admin, body: { tenantId: FLEET, planId: 'fleet_per_vehicle', bundle: [], billingPeriod: 'annual', limits: { vehicle: 25, user: 10, site: 2 }, reason: 'SYNTHETIC C.2.2 plan change' } })).status).toBe(201);
   });
 
+  it('refuses malformed CSV before creating vehicles', async () => {
+    const header = 'plate,make,model,battery_kwh,inlet\n';
+    for (const row of ['GD 9901,Synthetic,Van,60,CCS2,extra', 'GD 9901,Synthetic,Van,6"0",CCS2', 'GD 9901,Synthetic,Van,0x40,CCS2', 'GD 9901,Synthetic,Van,60,"CCS2']) {
+      const r = await h.req('POST', '/v1/fleet/vehicles/import', { as: MANAGER, body: { tenantId: FLEET, csv: header + row, dryRun: false } });
+      expect(r.status, row).toBe(422); expect(r.json.error.details.created).toBe(0); expect(r.json.error.details.errors[0].line).toBe(2);
+    }
+  });
   it('CSV import: dry run reports every problem by line; a valid file imports all rows or none', async () => {
     const bad = 'plate,make,model,battery_kwh,inlet,vin,department\nGD 2001,Synthetic,Van,60,CCS2,,Public Works\nGD 2001,Synthetic,Van,60,CCS2,,\nGD 2003,Synthetic,Van,900,CCS2,,\nGD 2004,Synthetic,Van,60,CCS2,,Nowhere\nGD 1001,Synthetic,Van,60,CCS2,,\n';
     const r = await h.req('POST', '/v1/fleet/vehicles/import', { as: MANAGER, body: { tenantId: FLEET, csv: bad, dryRun: false } });
