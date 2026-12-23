@@ -23,6 +23,10 @@ describe('Phase 6.6: client failure reporting', () => {
     expect(failureText(e)).toBe('Too many requests. Wait 30 seconds, then try again.');
   });
 
+  it('a 404 that Tropos did not write is the proxy in front, not a missing record (C.10.8)', async () => {
+    const e = await fail(client(() => new Response('404 page not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })).request('GET', '/v1/x'));
+    expect(e).toMatchObject({ status: 503, code: 'upstream_unavailable' }); expect(failureText(e)).toMatch(/temporarily unavailable/);
+  });
   it('an HTML error page from a proxy is reported by status, not shown as markup', async () => {
     const e = await fail(client(() => new Response('<html>Bad gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } })).request('GET', '/v1/x'));
     expect(e.status).toBe(502);

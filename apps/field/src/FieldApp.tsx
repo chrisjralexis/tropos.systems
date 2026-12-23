@@ -76,7 +76,11 @@ export function FieldApp() {
         if (q.has('code') || q.has('error')) {
           try { const r = await completeBffSignIn(location.href, kv); holder.adopt(r.accessToken); setToken(r.accessToken); } catch (e) { error = e instanceof Error ? e.message : 'Sign-in failed'; }
           history.replaceState(null, '', '/');
-        } else setToken(await holder.accessToken());
+        } else {
+          // C.10.8: no answer about the session is not "signed out". This person's downloaded visits open, and Try again asks once more.
+          try { setToken(await holder.accessToken()); }
+          catch { mode = null; error = 'Tropos Core did not answer, so your session could not be renewed. Try again in a moment.'; setOfflineAs(await rememberedPerson(offlineKv).catch(() => null)); }
+        }
       }
       setAuth({ mode, error, checking: false });
     })();

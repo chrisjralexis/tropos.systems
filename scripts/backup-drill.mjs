@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 
 const [src, dst] = process.argv.slice(2);
 if (!src || !dst) { console.error('usage: backup-drill.mjs <source-db-url> <target-db-url>'); process.exit(2); }
@@ -35,4 +36,9 @@ sh('scripts/db-restore.sh', [latest('.dump')], { TARGET_DATABASE_URL: dst });
 sh('scripts/objects-restore.sh', [latest('.tar.gz'), restored]);
 sh('scripts/db-verify.sh', [], { SOURCE_DATABASE_URL: src, TARGET_DATABASE_URL: dst });
 sh('node', ['scripts/backup-verify.mjs', dst, restored]);
+// C.10.8: and a copy in which one name differs must be found, or "verified" means nothing.
+const c = new pg.Client({ connectionString: dst }); await c.connect();
+await c.query(`UPDATE tenants SET name = name || ' x' WHERE id = (SELECT min(id) FROM tenants)`); await c.end();
+let found = false; try { sh('scripts/db-verify.sh', [`${latest('.dump')}.manifest`], { TARGET_DATABASE_URL: dst }); } catch { found = true; }
+if (!found) throw new Error('a changed copy was called verified');
 console.log('backup drill: database and files restored and verified');

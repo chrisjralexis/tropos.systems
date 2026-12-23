@@ -125,8 +125,8 @@ $COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d
 
 | Item | Method | Drill |
 |---|---|---|
-| Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | `node scripts/backup-drill.mjs`, then `scripts/db-verify.sh` on the restored copy |
-| Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket |
+| Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | [58 §3](58-operations-runbook.md), on a second database |
+| Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket, then `cli.mjs documents-verify` |
 | Rollback (code) | Set `TROPOS_IMAGE` to the previous digest and update as in §6, without the migration. **Not from rc.3 to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
 | Rollback (data) | Restore the pre-deploy backup only if a migration damaged data ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)) | |
 
@@ -200,7 +200,9 @@ docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12
 node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge,transition
 node scripts/staging-rehearsal.mjs accept     # S1 to S19, as far as one machine can
 node scripts/staging-rehearsal.mjs gateway    # the real gateway agent and a field visit, through TLS
-node scripts/staging-rehearsal.mjs roll       # both API copies restarted while six people work; --image <next> for an update
+node scripts/staging-rehearsal.mjs roll       # both API copies restarted while six people work; --image <next> for a whole update as in §6
+node scripts/staging-rehearsal.mjs recover    # S8, S9: backup, a new database server and bucket, restoration, proof
+node scripts/staging-rehearsal.mjs faults     # S15 and eleven more: what happens when a part fails (58 §7)
 node scripts/staging-rehearsal.mjs down       # removes containers, data, passwords and keys
 ```
 

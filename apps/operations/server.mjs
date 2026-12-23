@@ -8,7 +8,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleBff, hsts, proxyApi, keepAlive } from '../../tools/bff.mjs';
+import { handleBff, hsts, proxyApi, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const APP = path.join(root, 'dist');
@@ -72,5 +72,5 @@ export function createServer({ env = process.env.TROPOS_ENV || 'development' } =
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
-  keepAlive(createServer()).listen(port, '0.0.0.0', () => console.log('Tropos Operations on port ' + port + ' (app /, prototype /prototype/, API proxy /api)'));
+  stopOnSignal(keepAlive(createServer())).listen(port, '0.0.0.0', () => console.log('Tropos Operations on port ' + port + ' (app /, prototype /prototype/, API proxy /api)'));
 }

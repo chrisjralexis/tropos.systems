@@ -55,7 +55,8 @@ test('refresh rotates the cookie; a replayed cookie is refused and cleared; logo
   assert.equal(r1.status, 200);
   const c2 = cookieOf(r1);
   assert.notEqual(c1, c2);
-  const replay = await post(base, '/bff/refresh', { headers: { cookie: c1 } });
+  // From anywhere but this very browser and moment (C.10.8: two tabs of one browser share a renewal; scripts/tests/bff-session.test.mjs).
+  const replay = await post(base, '/bff/refresh', { headers: { cookie: c1, 'user-agent': 'another browser' } });
   assert.equal(replay.status, 401);
   assert.match(replay.headers.get('set-cookie'), /Max-Age=0/);
   assert.equal((await post(base, '/bff/refresh')).status, 401);

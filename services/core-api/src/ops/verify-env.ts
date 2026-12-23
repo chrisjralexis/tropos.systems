@@ -71,6 +71,9 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
     const applied = new Set((await d.db.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
     const pending = files.filter((x) => !applied.has(x));
     add('database', 'migrations', pending.length ? 'fail' : 'pass', pending.length ? `${pending.length} pending: ${pending.join(', ')} (run migrate after db:preflight and a backup)` : `${files.length} applied, none pending`);
+    // C.10.8: what the database allows for a way back, before anybody needs it (docs/42). A closed facility narrows it (0096).
+    const back = (await d.db.query<{ oldest: string; narrowed: boolean }>(`SELECT max(min_app_schema) AS oldest, bool_or(evidence LIKE '%Narrowed by 0096%') AS narrowed FROM schema_compat`)).rows[0];
+    if (back?.oldest) add('database', 'oldest build that may be put back', 'pass', `one that knows ${back.oldest}${back.narrowed ? ': a facility has been closed, and an earlier build would show it as operating (docs/42)' : ''}`);
   } catch (e) { add('database', 'connection', 'fail', `cannot query the database: ${(e as Error).message}`); }
 
   // ── identity provider ──

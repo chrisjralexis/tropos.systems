@@ -4,7 +4,10 @@
 //   node scripts/staging-rehearsal.mjs up --image <image> [--profiles field,edge,transition]
 //   node scripts/staging-rehearsal.mjs accept            acceptance tests through the reverse proxy (scripts/staging-acceptance.mjs)
 //   node scripts/staging-rehearsal.mjs gateway           the real gateway agent and field work, through TLS and the reverse proxy
-//   node scripts/staging-rehearsal.mjs roll [--image X]  restart (or update) the two API copies one by one, under load
+//   node scripts/staging-rehearsal.mjs faults [--only F1,F3]   parts that fail, and what comes back by itself (scripts/staging-faults.mjs)
+//   node scripts/staging-rehearsal.mjs roll [--image X]  restart the two API copies one by one, under load; with an image: a whole
+//                                                        update as in docs/80 §6 (migrate, API copies, then the worker and web servers)
+//   node scripts/staging-rehearsal.mjs recover           backup, a new database server and bucket, restoration, proof (scripts/staging-recover.mjs)
 //   node scripts/staging-rehearsal.mjs status | down
 //
 // What is real: deploy/compose.staging.yml and compose.dokploy.yml unchanged, their settings, deploy/managed-db-setup.sql,
@@ -23,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkEnv, checkEnvReached, checkResolved, parseEnv } from './check-deploy.mjs';
 import { startedDirectly } from './platform.mjs';
 import { exposure, parseVerify } from './staging-acceptance.mjs';
+import { recover, RESTORED, RESTORED_BUCKET } from './staging-recover.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PROJECT = 'tropos-rehearsal', DOMAIN = 'staging.example.invalid';
@@ -46,7 +50,7 @@ const docker = (args, o) => run('docker', args, o);
 /** Compose for the Tropos stack, as an operator would call it, plus the one overlay that lets it reach the stand-ins. */
 export function stack(args, o = {}) {
   const s = state();
-  return docker(['compose', '-p', PROJECT, '--env-file', f('staging.env'), ...REAL, ...(o.real ? [] : REACH), ...s.profiles.flatMap((p) => ['--profile', p]), ...args], { ...o, env: { ...(o.image ? { TROPOS_IMAGE: o.image } : {}) } });
+  return docker(['compose', '-p', PROJECT, '--env-file', f('staging.env'), ...REAL, ...(o.real ? [] : REACH), ...s.profiles.flatMap((p) => ['--profile', p]), ...args], { ...o, env: { ...(o.image ? { TROPOS_IMAGE: o.image } : {}), ...o.extra } });
 }
 const outside = (args, o = {}) => docker(['compose', '-f', 'deploy/rehearsal/compose.outside.yml', ...args], { ...o, env: outsideEnv() });
 export const state = () => (existsSync(f('state.json')) ? JSON.parse(readFileSync(f('state.json'), 'utf8')) : stop('nothing is running: start with `up --image <image>`'));
@@ -58,7 +62,7 @@ const secret = (n = 24) => randomBytes(n).toString('hex');
 function certificates() {
   const ssl = (args) => run('openssl', args, { cwd: DIR });
   ssl(['req', '-x509', '-new', '-nodes', '-newkey', 'rsa:2048', '-days', '2', '-subj', '/CN=Tropos rehearsal throwaway CA', '-keyout', 'ca.key', '-out', 'ca.crt']);
-  const names = { db: ['pg.rehearsal.example.invalid'], s3: ['s3.rehearsal.example.invalid'], idp: ['idp.rehearsal.example.invalid'], alerts: ['alerts.rehearsal.example.invalid'], web: Object.values(HOSTS) };
+  const names = { db: ['pg.rehearsal.example.invalid', 'pg-restored.rehearsal.example.invalid'], s3: ['s3.rehearsal.example.invalid'], idp: ['idp.rehearsal.example.invalid'], alerts: ['alerts.rehearsal.example.invalid'], web: Object.values(HOSTS) };
   for (const [n, dns] of Object.entries(names)) {
     ssl(['req', '-new', '-nodes', '-newkey', 'rsa:2048', '-subj', `/CN=${dns[0]}`, '-keyout', `${n}.key`, '-out', `${n}.csr`]);
     writeFileSync(f(`${n}.ext`), `subjectAltName=${dns.map((d) => `DNS:${d}`).join(',')}\nextendedKeyUsage=serverAuth\n`);
@@ -73,7 +77,7 @@ function outsideEnv() {
     // Two keys, as at a provider: the application's reaches this one bucket and may not create or configure buckets.
     REHEARSAL_S3_JSON: JSON.stringify({ identities: [
       { name: 'provider', credentials: [{ accessKey: s.secrets.s3AdminId, secretKey: s.secrets.s3AdminKey }], actions: ['Admin'] },
-      { name: 'tropos', credentials: [{ accessKey: s.secrets.s3Id, secretKey: s.secrets.s3Key }], actions: ['Read', 'Write', 'List'].map((a) => `${a}:tropos-rehearsal`) }] }),
+      { name: 'tropos', credentials: [{ accessKey: s.secrets.s3Id, secretKey: s.secrets.s3Key }], actions: ['Read', 'Write', 'List'].flatMap((a) => [`${a}:tropos-rehearsal`, `${a}:${RESTORED_BUCKET}`]) }] }),
     REHEARSAL_REDIRECT_URIS: Object.values(HOSTS).map((h) => `https://${h}/`).join(','),
     ...Object.fromEntries(['db', 's3', 'idp', 'alerts', 'web'].flatMap((n) => [[`REHEARSAL_${n.toUpperCase()}_CRT`, t(`${n}.crt`)], [`REHEARSAL_${n.toUpperCase()}_KEY`, t(`${n}.key`)]])),
     // Managed PostgreSQL is asked for verified TLS, so a connection without it is refused here as well.
@@ -118,9 +122,9 @@ async function until(what, seconds, test) {
 const health = (service) => { const id = stack(['ps', '-q', service], { allowFail: true }).stdout.trim(); return id ? docker(['inspect', '--format', '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}', id], { allowFail: true }).stdout.trim() : 'absent'; };
 export const psql = (sql, { db = 'tropos', user = 'provider_admin', input } = {}) => outside(['exec', '-T', 'postgres', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', user, '-d', db, '-qtA', ...(input ? ['-f', '-'] : ['-c', sql])], input ? { input } : {}).stdout.trim();
 
-const bucket = (s) => docker(['run', '--rm', '-i', '--network', 'tropos-rehearsal-outside', '-v', `${f('ca.crt')}:/ca.crt:ro`, '-e', 'NODE_EXTRA_CA_CERTS=/ca.crt', '-e', 'S3_ID', '-e', 'S3_KEY', s.image, 'node', '--input-type=module', '-'], { allowFail: true, env: { S3_ID: s.secrets.s3AdminId, S3_KEY: s.secrets.s3AdminKey }, input: `
+const bucket = (s, name = 'tropos-rehearsal') => docker(['run', '--rm', '-i', '--network', 'tropos-rehearsal-outside', '-v', `${f('ca.crt')}:/ca.crt:ro`, '-e', 'NODE_EXTRA_CA_CERTS=/ca.crt', '-e', 'S3_ID', '-e', 'S3_KEY', '-e', 'S3_NAME', s.image, 'node', '--input-type=module', '-'], { allowFail: true, env: { S3_ID: s.secrets.s3AdminId, S3_KEY: s.secrets.s3AdminKey, S3_NAME: name }, input: `
 import { AwsClient } from 'aws4fetch';
-const aws = new AwsClient({ accessKeyId: process.env.S3_ID, secretAccessKey: process.env.S3_KEY, region: 'us-east-1', service: 's3' }), b = 'https://s3.rehearsal.example.invalid/tropos-rehearsal';
+const aws = new AwsClient({ accessKeyId: process.env.S3_ID, secretAccessKey: process.env.S3_KEY, region: 'us-east-1', service: 's3' }), b = 'https://s3.rehearsal.example.invalid/' + process.env.S3_NAME;
 const made = await aws.fetch(b, { method: 'PUT' });
 const versions = await aws.fetch(b + '?versioning', { method: 'PUT', body: '<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>' });
 process.exit([200, 409].includes(made.status) && versions.ok ? 0 : 1);` });
@@ -191,9 +195,7 @@ export const alertsArrived = (key) => { const got = received().filter((a) => a.b
 
 /** People at work while something happens: six visitors with addresses of their own. Resolves to their added counts. */
 async function atWork(seconds, during) {
-  const s = state(), env = { M_ISSUER: ISSUER, M_INVITATION: invitation() && lastInvitation };
-  const made = run('docker', visitor(s, ['--input-type=module', '-'], env), { env, input: `const { rehearsalPeople } = await import('/w/scripts/staging-acceptance.mjs'); console.log(JSON.stringify(await rehearsalPeople('${DOMAIN}', process.env.M_ISSUER, process.env.M_INVITATION)));` });
-  const { people } = JSON.parse(made.stdout), loads = [0, 1, 2, 3, 4, 5].map((i) => { const e = { LOAD_SECONDS: String(seconds), LOAD_DOMAIN: DOMAIN, LOAD_TOKENS: JSON.stringify([people[i % 2]]) }; return new Promise((ok) => { let t = ''; const c = spawn('docker', visitor(s, ['/w/rehearsal/load.mjs'], e), { cwd: ROOT, env: { ...shell(), ...e } }); c.stdout.on('data', (d) => (t += d)); c.on('close', () => { try { ok(JSON.parse(t)); } catch { ok({ requests: 0, failed: 1, limited: 0, longestGapMs: 0, failures: [{ why: 'a visitor ended early' }] }); } }); }); });
+  const s = state(), { people } = peopleNow(), loads = [0, 1, 2, 3, 4, 5].map((i) => { const e = { LOAD_SECONDS: String(seconds), LOAD_DOMAIN: DOMAIN, LOAD_TOKENS: JSON.stringify([people[i % 2]]) }; return new Promise((ok) => { let t = ''; const c = spawn('docker', visitor(s, ['/w/rehearsal/load.mjs'], e), { cwd: ROOT, env: { ...shell(), ...e } }); c.stdout.on('data', (d) => (t += d)); c.on('close', () => { try { ok(JSON.parse(t)); } catch { ok({ requests: 0, failed: 1, limited: 0, longestGapMs: 0, failures: [{ why: 'a visitor ended early' }] }); } }); }); });
   await new Promise((r) => setTimeout(r, 5000)); await during();
   const all = await Promise.all(loads), sum = (k) => all.reduce((a, l) => a + l[k], 0);
   return { seconds, requests: sum('requests'), failed: sum('failed'), limited: sum('limited'), failures: all.flatMap((l) => l.failures).sort((a, b) => a.at - b.at) };
@@ -205,22 +207,53 @@ function gateway() {
   if (invitation()) stop('needs `accept` first: it creates the administrator');
   const web = process.env.REHEARSAL_HTTPS_PORT ?? 8443, url = (n) => `https://${HOSTS[n]}:${web}`, email = 'rehearsal.admin@example.invalid';
   const r = run(process.execPath, ['scripts/staging-acceptance-field-edge.mjs'], { allowFail: true, env: { FIELD_URL: url('field'), ENERGY_URL: url('energy'), OPS_URL: url('operations'), EDGE_URL: url('edge'), IDP_URL: `https://idp.rehearsal.example.invalid:${process.env.REHEARSAL_IDP_PORT ?? 8444}`,
-    ACCEPT_ADMIN_EMAIL: email, ACCEPT_ADMIN_SUB: `mock|${createHash('sha256').update(email).digest('hex').slice(0, 20)}`, EXPECT_SCANNER: 'on', NODE_EXTRA_CA_CERTS: f('ca.crt'), NODE_OPTIONS: `--import ${pathToFileURL(path.join(ROOT, 'deploy/rehearsal/names.mjs')).href}`, NODE_USE_ENV_PROXY: '', NO_PROXY: '.example.invalid', no_proxy: '.example.invalid' } });
+    ACCEPT_ADMIN_EMAIL: email, ACCEPT_ADMIN_SUB: `mock|${createHash('sha256').update(email).digest('hex').slice(0, 20)}`, EXPECT_SCANNER: 'on', ...byName() } });
   const good = (r.stdout.match(/^✓/gm) ?? []).length, bad = r.stdout.split('\n').filter((l) => l.startsWith('✗'));
   process.stdout.write(r.stdout.split('\n').filter((l) => /^(✗|──)/.test(l)).join('\n') + '\n'); if (r.status) process.stderr.write(r.stderr);
   remember({ inside: { gateway: { ok: r.status === 0, actual: `${good} of ${good + bad.length} checks with the real gateway agent and field work` } } }); say(`Field and Edge: ${good} checks passed, ${bad.length} failed`); process.exitCode = r.status;
 }
+/** Synthetic people with a session, and the environment in which a program on this machine uses the real host names. */
+function peopleNow() {
+  const env = { M_ISSUER: ISSUER, M_INVITATION: invitation() && lastInvitation };
+  return JSON.parse(run('docker', visitor(state(), ['--input-type=module', '-'], env), { env, input: `const { rehearsalPeople } = await import('/w/scripts/staging-acceptance.mjs'); console.log(JSON.stringify(await rehearsalPeople('${DOMAIN}', process.env.M_ISSUER, process.env.M_INVITATION)));` }).stdout);
+}
+const byName = () => ({ NODE_EXTRA_CA_CERTS: f('ca.crt'), NODE_OPTIONS: `--import ${pathToFileURL(path.join(ROOT, 'deploy/rehearsal/names.mjs')).href}`, NODE_USE_ENV_PROXY: '', NO_PROXY: '.example.invalid', no_proxy: '.example.invalid' });
+const composeCommand = () => `docker ${['compose', '-p', PROJECT, '--env-file', f('staging.env'), ...REAL, ...REACH, ...state().profiles.flatMap((p) => ['--profile', p])].join(' ')}`;
+function faults({ only }) {
+  const s = state(), e = f('evidence'); mkdirSync(e, { recursive: true, mode: 0o700 });
+  const r = run(process.execPath, ['scripts/staging-faults.mjs'], { allowFail: true, stdio: ['ignore', 'inherit', 'inherit'], env: { ...byName(), FAULTS_ONLY: only ?? '', FAULTS_OUT: e, FAULTS_PROJECT: PROJECT, FAULTS_COMPOSE: composeCommand(), FAULTS_IMAGE: s.image, FAULTS_IMAGE_NAME: s.name, FAULTS_PEOPLE: JSON.stringify(peopleNow()),
+    FAULTS_OPS: `https://${HOSTS.operations}:${process.env.REHEARSAL_HTTPS_PORT ?? 8443}`, FAULTS_ALERTS: `https://alerts.rehearsal.example.invalid:${process.env.REHEARSAL_ALERTS_PORT ?? 8445}` } });
+  const { rows, inside } = JSON.parse(readFileSync(path.join(e, 'faults.json'), 'utf8')); remember({ inside }); say(`${rows.filter((x) => x.ok).length} of ${rows.length} scenarios as expected`); process.exitCode = r.status;
+}
 async function roll({ image }) {
   const s = state(), next = image ? (/@sha256:/.test(image) ? image : `${image.split(':')[0]}@${JSON.parse(docker(['image', 'inspect', image]).stdout)[0].Id}`) : s.image, t = Date.now();
-  if (image) { writeFileSync(f('staging.env'), readFileSync(f('staging.env'), 'utf8').replace(/^TROPOS_IMAGE=.*$/m, `TROPOS_IMAGE="${next}"`)); say(`rolling update to ${image}`); }
-  let took = 0;
-  const seen = await atWork(60, () => new Promise((ok) => { const files = ['compose', '-p', PROJECT, '--env-file', f('staging.env'), ...REAL, ...REACH, ...s.profiles.flatMap((p) => ['--profile', p])].join(' '); const c = spawn('bash', ['scripts/rolling-restart.sh'], { cwd: ROOT, env: { ...shell(), COMPOSE: `docker ${files}` } }); for (const o of [c.stdout, c.stderr]) o.on('data', (d) => process.stdout.write(`    ${d}`)); c.on('close', (code) => { took = Math.round((Date.now() - t) / 1000); if (code) process.exitCode = 1; ok(); }); }));
-  const good = seen.failed === 0 && !process.exitCode, actual = `${seen.requests} requests in ${seen.seconds} s while both copies were ${image ? 'updated' : 'restarted'}: ${seen.failed} failed${seen.limited ? `, ${seen.limited} held back by the request limit` : ''}`;
-  remember({ ...(image ? { image: next, build: docker(['run', '--rm', '--network', 'none', next, 'node', '-p', 'process.env.TROPOS_BUILD_SHA']).stdout.trim() } : {}), inside: { rolling_restart: { ok: good, actual } } });
+  if (image) { run('docker', ['image', 'inspect', next], { allowFail: false }); writeFileSync(f('staging.env'), readFileSync(f('staging.env'), 'utf8').replace(/^TROPOS_IMAGE=.*$/m, `TROPOS_IMAGE="${next}"`)); say(`rolling update to ${image}`); }
+  let took = 0, web = null;
+  if (image) { stack(['run', '--rm', 'migrate']); say(`    migrated by the new image, while the old one runs: ${psql('SELECT count(*) || \' applied, head \' || max(name) FROM schema_migrations')}`); }
+  const began = Date.now(), seen = await atWork(60, async () => {
+    await new Promise((ok) => { const c = spawn('bash', ['scripts/rolling-restart.sh'], { cwd: ROOT, env: { ...shell(), COMPOSE: composeCommand() } }); for (const o of [c.stdout, c.stderr]) o.on('data', (d) => process.stdout.write(`    ${d}`)); c.on('close', (code) => { took = Math.round((Date.now() - t) / 1000); if (code) process.exitCode = 1; ok(); }); });
+    // Each web server exists once. Its update is the one moment in which people notice something; how long, is measured here.
+    if (image && !process.exitCode) { web = Date.now() - began; stack(['up', '-d']); }
+  });
+  const early = seen.failures.filter((x) => web === null || x.at * 1000 < web - 2000), late = seen.failures.filter((x) => !early.includes(x)), pause = late.length ? late.at(-1).at - late[0].at + 1 : 0;
+  const good = !early.length && !process.exitCode, actual = `${seen.requests} requests in ${seen.seconds} s while both copies were ${image ? 'updated' : 'restarted'}: ${early.length} failed${seen.limited ? `, ${seen.limited} held back by the request limit` : ''}${image ? `; then, while the worker and the web servers were updated, ${seen.failed - early.length} failed within ${pause} s` : ''}`;
+  remember({ ...(image ? { image: next, name: image, build: docker(['run', '--rm', '--network', 'none', next, 'node', '-p', 'process.env.TROPOS_BUILD_SHA']).stdout.trim() } : {}), inside: { rolling_restart: { ok: good, actual } } });
   say(actual); if (!good) { console.log(JSON.stringify(seen.failures.slice(0, 12), null, 1)); process.exitCode = 1; }
 }
 
-const PROJECTS = [PROJECT, 'tropos-rehearsal-outside'];
+/** One request to the API from inside its own container: of the running system, or of the restored one, which has no public host. */
+function inApi(project, token, p, { method = 'GET', type, name, body } = {}) {
+  const compose = project === 'live' ? stack : restored, env = { X_REQ: JSON.stringify({ token, p, method, type, name, body }) };
+  const r = compose(['exec', '-T', '-e', 'X_REQ', 'api', 'node', '-e', `const q = JSON.parse(process.env.X_REQ); fetch('http://127.0.0.1:4000' + q.p, { method: q.method, body: q.body ?? undefined, headers: { ...(q.token ? { authorization: 'Bearer ' + q.token } : {}), ...(q.type ? { 'content-type': q.type } : {}), ...(q.name ? { 'x-filename': q.name } : {}) } }).then(async (r) => { const t = await r.text(); let json = null; try { json = JSON.parse(t); } catch {} console.log(JSON.stringify({ status: r.status, json, text: json ? undefined : t })); }, () => console.log('{"status":0}'))`], { allowFail: true, extra: env });
+  try { return JSON.parse(r.stdout); } catch { return { status: 0 }; }
+}
+const restored = (args, o = {}) => docker(['compose', '-p', RESTORED, '--env-file', f('restored.env'), ...REAL, ...REACH, ...args], { ...o, env: { EDGE_NETWORK: 'dokploy-network', ...o.extra } });
+async function recoverNow() {
+  mkdirSync(f('evidence'), { recursive: true, mode: 0o700 });
+  const r = await recover({ state: state(), dir: DIR, say, stop, shell, outside, bucket, until, peopleNow, inApi, restored }); remember({ inside: r.inside }); if (!r.good) process.exitCode = 1;
+}
+
+const PROJECTS = [RESTORED, PROJECT, 'tropos-rehearsal-outside'];
 /** What Docker still has of a rehearsal, whatever state it is in. */
 const left = () => PROJECTS.flatMap((p) => [['ps', '-aq'], ['volume', 'ls', '-q']].flatMap((a) => docker([...a, '--filter', `label=com.docker.compose.project=${p}`]).stdout.trim().split('\n').filter(Boolean)));
 
@@ -239,7 +272,9 @@ if (startedDirectly(import.meta.url)) {
   else if (cmd === 'down') down();
   else if (cmd === 'accept') accept();
   else if (cmd === 'gateway') gateway();
+  else if (cmd === 'recover') await recoverNow();
+  else if (cmd === 'faults') faults({ only: arg('--only') });
   else if (cmd === 'roll') await roll({ image: arg('--image') });
   else if (cmd === 'status') console.log(stack(['ps', '--format', 'table {{.Service}}\t{{.Status}}\t{{.Ports}}']).stdout);
-  else { console.error('usage: staging-rehearsal.mjs up --image <image> [--profiles field,edge,transition] | accept | gateway | roll [--image <image>] | status | down'); process.exit(2); }
+  else { console.error('usage: staging-rehearsal.mjs up --image <image> [--profiles field,edge,transition] | accept | gateway | faults [--only F1,F3] | recover | roll [--image <image>] | status | down'); process.exit(2); }
 }

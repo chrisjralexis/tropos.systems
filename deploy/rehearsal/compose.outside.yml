@@ -25,13 +25,25 @@ services:
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U provider_admin -d postgres"], interval: 2s, retries: 30 }
     mem_limit: 1g
     networks: { outside: { aliases: ["pg.rehearsal.example.invalid"] } }
+  postgres-restored:                        # a second, NEW server for the restoration (`recover`)
+    <<: *quiet
+    profiles: [restore]
+    image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}
+    environment: { POSTGRES_USER: provider_admin, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/secrets/db.crt", "-c", "ssl_key_file=/run/secrets/db.key", "-c", "hba_file=/run/secrets/pg_hba.conf", "-c", "max_connections=60"]
+    secrets:
+      - { source: db_crt, target: db.crt }
+      - { source: db_key, target: db.key, uid: "70", gid: "70", mode: 0400 }
+      - { source: pg_hba, target: pg_hba.conf }
+    mem_limit: 1g
+    networks: { outside: { aliases: ["pg-restored.rehearsal.example.invalid"] } }
   storage:                                  # stands in for the private, versioned bucket (SeaweedFS, Apache-2.0)
     # Chosen because it implements the header with which Tropos asks for encryption at rest. Not every S3 service does:
     # Cloudflare R2 marks it as unsupported (S3_SERVER_SIDE_ENCRYPTION in deploy/staging.env.example).
     <<: *quiet
     image: ${S3_REHEARSAL_IMAGE:-chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168}
     entrypoint: ["weed"]
-    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-volume.max=8", "-master.volumeSizeLimitMB=64", "-s3", "-s3.port=443", "-s3.cert.file=/run/secrets/s3.crt", "-s3.key.file=/run/secrets/s3.key", "-s3.config=/run/secrets/s3.json", "-s3.iam=false"]
+    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-volume.max=60", "-master.volumeSizeLimitMB=64", "-s3", "-s3.port=443", "-s3.cert.file=/run/secrets/s3.crt", "-s3.key.file=/run/secrets/s3.key", "-s3.config=/run/secrets/s3.json", "-s3.iam=false"]
     environment: { WEED_S3_SSE_KEY: "${REHEARSAL_S3_ENCRYPTION_KEY:?}" }
     secrets: [{ source: s3_crt, target: s3.crt }, { source: s3_key, target: s3.key }, { source: s3_json, target: s3.json }]
     mem_limit: 768m

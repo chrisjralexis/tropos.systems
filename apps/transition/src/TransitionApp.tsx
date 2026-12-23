@@ -112,7 +112,7 @@ export function TransitionApp() {
           } catch (e) { a = { ...a, error: e instanceof Error ? e.message : 'Sign-in failed' }; }
           history.replaceState(null, '', '/' + (ret || ''));
           if (ret) setRoute(parse());
-        } else setToken(await holder.accessToken());
+        } else try { setToken(await holder.accessToken()); } catch { a = authUnreachable(); } // C.10.8: no answer is not "signed out"
       }
       setAuth({ ...a, checking: false });
     })();
@@ -149,7 +149,7 @@ export function TransitionApp() {
   const inviteToken = new URLSearchParams(location.search).has('invitation') ? kv.get(INVITE_KEY) as string | null : null;
   if (inviteToken) return <AcceptInvitation api={API} token={inviteToken} mode={auth.mode === 'oidc' ? 'oidc' : 'dev'}
     onStartSignIn={async (displayName) => {
-      if (await holder.accessToken()) await holder.clear(); // never carry another person's session into an acceptance
+      if (await holder.accessToken().catch(() => null)) await holder.clear(); // never carry another person's session into an acceptance
       location.assign(await beginBffSignIn(kv, { redirectUri: `${location.origin}/`, invitation: { kind: 'transition', token: inviteToken, displayName }, fresh: true }));
     }}
     onCancel={() => { kv.set(INVITE_KEY, null); location.assign('/'); }}

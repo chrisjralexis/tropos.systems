@@ -27,6 +27,13 @@ export async function healthChecks(deps: Deps): Promise<Check[]> {
     gateways: (await q.query<{ active: number; affected: number }>(`SELECT (SELECT count(*)::int FROM edge_gateways WHERE status='active') AS active, (SELECT count(DISTINCT gateway_id)::int FROM edge_gateway_signals WHERE resolved_at IS NULL) AS affected`)).rows[0]!,
     syncWaiting: Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM field_sync_operations WHERE result IN ('conflict','quarantined') AND resolution IS NULL AND received_at < $1`, [new Date(deps.now().getTime() - 48 * 3_600_000).toISOString()])).rows[0]!.n),
   }));
+  // C.10.8, for information. What is too much is REAP's decision (docs/58 §4), so these two never raise an alert.
+  if (deps.db.kind === 'pg') {
+    const c = (await deps.db.query<{ size: string; used: number; most: number }>(`SELECT pg_size_pretty(pg_database_size(current_database())) AS size, (SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database()) AS used, current_setting('max_connections')::int AS most`)).rows[0]!;
+    checks.push({ name: 'database.capacity', ok: true, detail: `${c.size} · ${c.used} of ${c.most} connections` });
+  }
+  const w = (await deps.db.sys((q) => q.query<{ n: number; oldest: string | null }>(`SELECT count(*)::int n, min(created_at) oldest FROM documents WHERE state='quarantined' AND deleted_at IS NULL`))).rows[0]!;
+  checks.push({ name: 'documents.scan', ok: true, detail: w.n ? `${w.n} locked until the scanner has looked, the oldest for ${Math.round((deps.now().getTime() - new Date(w.oldest!).getTime()) / 60_000)} min` : 'none waiting' });
   // Edge signals raise their own alerts when they open and end (edge-monitor.ts); this line shows the current state.
   checks.push({ name: 'edge.gateways', ok: true, detail: `active ${r.gateways.active} · with an open signal ${r.gateways.affected}` });
   // For information: supervisors decide these in Energy → Field work. They are not a platform fault.

@@ -165,6 +165,8 @@ export function createTroposClient(opts: ClientOptions) {
     }
     if (!res.ok) {
       const err = (json as ApiError | null)?.error;
+      // Core answers every "not found" itself, in JSON. A 404 without that is the proxy in front: the web server is being updated (C.10.8).
+      if (res.status === 404 && !err) throw new TroposApiError(503, 'upstream_unavailable', 'Tropos is not available at the moment');
       const ra = Number(res.headers.get('retry-after'));
       throw new TroposApiError(res.status, err?.code ?? 'internal', err?.message ?? `HTTP ${res.status}`, err?.correlationId, err?.details, Number.isFinite(ra) && ra > 0 ? ra : undefined);
     }

@@ -5,7 +5,7 @@
 
 | Part | Done | Open |
 |---|---:|---:|
-| [1. Software](#1-software-done) | 16 | 0 |
+| [1. Software](#1-software-done) | 17 | 0 |
 | [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
@@ -26,16 +26,17 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 4 | Start on Windows; developer commands on Windows and macOS | Workflows "Windows start-up", "Developer tasks on Windows and macOS" |
 | 5 | Image: no shell, no package manager, not run as administrator; started with worker, web servers and the way in for gateways | CI, container jobs |
 | 6 | Upgrade from rc.2 with data, 80 migrations | [Readiness §15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
-| 7 | Backup, restore, verification of the copy | CI, PostgreSQL job |
+| 7 | Backup and restore on a **new** server and bucket: every table compared by content, every file by its hash | `scripts/staging-rehearsal.mjs recover`, in CI; [58 §3](58-operations-runbook.md) |
 | 8 | Sign-in through an identity provider (a simulated one), invitations | CI, container and browser jobs |
 | 9 | Uploads stay locked until the scanner answers; the scanner stopped | CI, scanner job |
 | 10 | Separate database roles; encrypted connection to the database is required | CI; `deploy/managed-db-setup.sql` |
 | 11 | A check of the staging settings before the start: missing, contradictory, unsafe, or replaced by a variable of the shell | `scripts/check-deploy.mjs` |
 | 12 | Field and the way in for gateways, off unless chosen | [103](103-field-edge-staging-package.md) |
-| 13 | The way back, with its limits | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
+| 13 | The way back, with its limits; an image that would show a closed facility as operating is refused by the database (from the next candidate on) | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
 | 14 | Two API copies, restarted one after the other without a failed request | Repeated with the exact rc.3 on 23 December 2026: 1,314 requests, none failed. Since C.10.8 part of CI |
 | 15 | The staging files with their **real settings** on one machine: encrypted database, storage and sign-in, reverse proxy, scanner, gateway | `scripts/staging-rehearsal.mjs`, in CI since C.10.8 |
 | 16 | One command for the acceptance tests S1 to S19 and their evidence | `scripts/staging-acceptance.mjs`, [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
+| 17 | Twelve failures, from the database to a half-finished migration: what people notice and what comes back by itself | `scripts/staging-rehearsal.mjs faults`; [58 §7](58-operations-runbook.md) |
 
 **Off on purpose:** payments, external AI, manufacturer connections, equipment control, reports across customers, deletion of stored files.
 

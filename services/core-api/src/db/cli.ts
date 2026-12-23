@@ -8,7 +8,7 @@ import { profileOf } from '../config';
 const cmd = process.argv[2];
 const cfg = loadConfig();
 const profile = profileOf(cfg);
-if (profile === 'production' && !['migrate', 'bootstrap-admin', 'verify', 'public-data-ingest'].includes(cmd ?? '')) throw new Error(`refusing to ${cmd} a production database`);
+if (profile === 'production' && !['migrate', 'bootstrap-admin', 'verify', 'documents-verify', 'public-data-ingest'].includes(cmd ?? '')) throw new Error(`refusing to ${cmd} a production database`);
 if (profile === 'staging' && cmd === 'reset') throw new Error('refusing to reset a staging database (restore from backup instead: scripts/db-restore.sh)');
 const db = await openDb(cfg);
 if (cmd === 'verify') {
@@ -22,6 +22,14 @@ if (cmd === 'verify') {
     alerts: createAlertSink(cfg, createLogger(cfg.LOG_LEVEL as Parameters<typeof createLogger>[0])) }, { url: arg('--url'), sendTestAlert: process.argv.includes('--send-test-alert') });
   console.log(formatChecks(r.checks));
   console.log(r.ok ? 'verify: all required checks passed' : 'verify: FAILED (see FAIL lines)');
+  await db.close();
+  process.exit(r.ok ? 0 : 1);
+}
+if (cmd === 'documents-verify') {
+  const { verifyDocuments, formatDocuments } = await import('../ops/documents-verify');
+  const { createObjectStore } = await import('../storage/objects');
+  const r = await verifyDocuments(db, createObjectStore(cfg));
+  console.log(formatDocuments(r));
   await db.close();
   process.exit(r.ok ? 0 : 1);
 }

@@ -22,6 +22,7 @@ import { createClamAvScanner, createNoScanner } from './storage/scanner';
 import { createPaymentSandbox } from './integrations/payments/sandbox';
 import { createChargingService } from './services/charging';
 import { startEngine } from './services/engine';
+import { startWatch } from './services/watch';
 import { disabledCharging, disabledPayments } from './integrations/disabled';
 import { createCitrineOsAdapter } from './integrations/charging/citrineos';
 import { sessionIdTag } from './integrations/charging/ocpp';
@@ -81,7 +82,7 @@ async function main() {
   // Outside the demo profile, synthetic fixture accounts are always locked (no demo sign-in).
   if (profileOf(deps.cfg) !== 'demo') deps.log.info('synthetic accounts locked', { count: await lockSyntheticAccounts(deps.db) });
   const svc = createChargingService(deps);
-  const stopEngine = deps.cfg.ENGINE === 'on' ? startEngine(deps, svc, { handlers: jobHandlers(deps) }) : () => {};
+  const stopEngine = deps.cfg.ENGINE === 'on' ? startEngine(deps, svc, { handlers: jobHandlers(deps) }) : startWatch(deps); // an API copy watches the worker and the database
   const app = createApp(deps, svc);
   const drain = drainable(app.fetch);
   const server = serve({ fetch: drain.fetch, port: deps.cfg.PORT, hostname: deps.cfg.HOST }, (i) =>

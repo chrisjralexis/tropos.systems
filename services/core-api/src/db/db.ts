@@ -6,6 +6,12 @@
 // security policies read (database/migrations/0005_rls.sql).
 
 import type { Config } from '../config';
+import { PartAway } from '../http/errors';
+
+/** The connection failed, not the statement. Codes of the network and of a PostgreSQL that starts, stops or is full. */
+const AWAY = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT', 'EPIPE', '57P01', '57P02', '57P03', '53300']);
+const isAway = (e: unknown) => AWAY.has((e as { code?: string })?.code ?? '') || /^(Query read timeout|timeout exceeded when trying to connect|Connection terminated)/.test((e as Error)?.message ?? '');
+const said = (e: unknown) => (isAway(e) ? new PartAway('database', (e as { code?: string }).code ?? (e as Error).message, e) : e);
 
 export interface Queryable {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -45,11 +51,15 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
   if (cfg.DATABASE_URL) {
     const pg = await import('pg');
     // Bounded pool; a statement timeout stops one runaway query from holding a connection indefinitely.
+    // The server enforces that timeout only while it answers. When the network is gone the client has to stop waiting itself, a little
+    // later; before C.10.8 it waited for as long as the operating system did, and ten such requests used up the pool.
+    const statementMs = cfg.DB_STATEMENT_TIMEOUT_MS ?? 30_000;
     const pool = new pg.default.Pool({ connectionString: cfg.DATABASE_URL, max: cfg.DB_POOL_MAX ?? 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000,
-      statement_timeout: cfg.DB_STATEMENT_TIMEOUT_MS ?? 30_000, application_name: 'tropos-core' });
+      statement_timeout: statementMs, query_timeout: statementMs + 5_000, keepAlive: true, keepAliveInitialDelayMillis: 30_000, application_name: 'tropos-core' });
+    const connect = () => pool.connect().catch((e) => { throw said(e); });
     pool.on('error', (e) => console.error(JSON.stringify({ level: 'error', msg: 'idle database connection error', error: e.message })));
     const run = async <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>) => {
-      const client = await pool.connect();
+      const client = await connect(); let broken = false;
       try {
         await client.query('BEGIN');
         if (ctx) await applyContext(client as unknown as Queryable, ctx);
@@ -57,22 +67,24 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
         await client.query('COMMIT');
         return out;
       } catch (e) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw e;
+        // Nothing can be rolled back over a connection that no longer answers: the server does it when it notices. Such a connection
+        // is thrown away, never given to the next request.
+        if (isAway(e)) broken = true; else await client.query('ROLLBACK').catch(() => { broken = true; });
+        throw said(e);
       } finally {
-        client.release();
+        client.release(broken);
       }
     };
     return {
       kind: 'pg',
-      query: (sql, params) => pool.query(sql, params as unknown[]) as never,
+      query: (sql, params) => pool.query(sql, params as unknown[]).catch((e: unknown) => { throw said(e); }) as never,
       sys: (fn) => run(null, fn),
       tx: (ctx, fn) => run(ctx, fn),
       exec: async (sql) => { await pool.query(sql); },
       script: async (sql) => { await run(null, async (q) => { await q.query(sql); }); },
       close: () => pool.end(),
       withLock: async (key, fn) => {
-        const client = await pool.connect();
+        const client = await connect();
         try {
           await client.query('SELECT pg_advisory_lock($1)', [key]);
           try { return await fn(); } finally { await client.query('SELECT pg_advisory_unlock($1)', [key]).catch(() => {}); }

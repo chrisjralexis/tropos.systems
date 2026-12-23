@@ -9,6 +9,7 @@ import { link, mkdir, readFile, readdir, rename, stat, unlink, writeFile, rm } f
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { AwsClient } from 'aws4fetch';
+import { PartAway } from '../http/errors';
 import type { Config } from '../config';
 
 export interface StoredObject { bytes: Uint8Array; contentType: string }
@@ -110,8 +111,15 @@ async function identity(f: string, st: { mtime: Date; size: number }): Promise<O
   return { lastModified: st.mtime, etag: sha256(await readFile(f)), size: st.size };
 }
 
-export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S3_REGION'> & Partial<Pick<Config, 'S3_CONDITIONAL_DELETE' | 'S3_SERVER_SIDE_ENCRYPTION'>>, env: NodeJS.ProcessEnv = process.env, f: typeof fetch = fetch): ObjectStore {
+export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S3_REGION'> & Partial<Pick<Config, 'S3_CONDITIONAL_DELETE' | 'S3_SERVER_SIDE_ENCRYPTION'>>, env: NodeJS.ProcessEnv = process.env, send: typeof fetch = fetch): ObjectStore {
   if (!cfg.S3_BUCKET) throw new Error('S3_BUCKET is required');
+  /** One request, bounded. No answer, or the provider's own fault (5xx), means "the storage is away" (503 for people), not an error of Tropos. */
+  const f = async (r: Request | string, init?: RequestInit): Promise<Response> => {
+    let answer: Response;
+    try { answer = await send(r, { signal: AbortSignal.timeout(60_000), ...init }); } catch (e) { throw new PartAway('storage', (e as { cause?: { code?: string } })?.cause?.code ?? (e as Error).name, e); }
+    if (answer.status >= 500 && answer.status !== 501) throw new PartAway('storage', await why(answer));
+    return answer;
+  };
   if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY) throw new Error('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must be provided by the secret store');
   const region = cfg.S3_REGION ?? 'us-east-1';
   const endpoint = (cfg.S3_ENDPOINT ?? `https://s3.${region}.amazonaws.com`).replace(/\/$/, '');
@@ -127,11 +135,11 @@ export function createS3Store(cfg: Pick<Config, 'S3_ENDPOINT' | 'S3_BUCKET' | 'S
       if (!r.ok) throw new Error(`object store PUT failed (${await why(r)})`);
     },
     async examine(key) {
-      const send = async (u: string, init: RequestInit) => f((await aws.sign(u, init as Parameters<typeof aws.sign>[1])) as Request);
+      const ask = async (u: string, init: RequestInit) => f((await aws.sign(u, init as Parameters<typeof aws.sign>[1])) as Request);
       await this.put(key, new TextEncoder().encode('tropos storage check'), 'text/plain');
       try {
-        const open = await f(new Request(url(key))), v = await send(`${endpoint}/${cfg.S3_BUCKET}?versioning`, { method: 'GET' });
-        const other = await send(url(key), { method: 'DELETE', headers: { 'if-match': '"00000000000000000000000000000000"' } }), stays = (await this.get(key)) != null;
+        const open = await f(new Request(url(key))), v = await ask(`${endpoint}/${cfg.S3_BUCKET}?versioning`, { method: 'GET' });
+        const other = await ask(url(key), { method: 'DELETE', headers: { 'if-match': '"00000000000000000000000000000000"' } }), stays = (await this.get(key)) != null;
         return { encryptionAccepted: cfg.S3_SERVER_SIDE_ENCRYPTION === 'provider-default' ? null : true, privateRead: [401, 403].includes(open.status),
           versioning: v.ok ? (/<Status>Enabled<\/Status>/.test(await v.text()) ? 'on' : 'off') : null, conditionalDelete: other.status === 412 && stays };
       } finally { await this.delete(key).catch(() => {}); }
