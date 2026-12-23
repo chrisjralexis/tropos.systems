@@ -133,7 +133,14 @@ export function TransitionApp() {
     onCancel={() => { kv.set(INVITE_KEY, null); location.assign('/'); }}
     onSignedIn={(t) => { kv.set(INVITE_KEY, null); if (t && auth.mode === 'dev') { store.set(t); setToken(t); history.replaceState(null, '', '/'); } else location.assign('/'); }} />;
   if (!token || !auth.mode) return <SignIn auth={auth} onSignIn={signIn} onRetry={() => { setAuth((x) => ({ ...x, checking: true })); setAuthTry((n) => n + 1); }} />;
-  if (me.error) return <main className="tt-main"><div className="card"><h2>No Tropos Transition access</h2><p className="sub">{me.error}</p><button onClick={signOut}>Sign out</button></div></main>;
+  // Only a refusal means "no access". A busy or unreachable Core is said as that, with a way to try again: the person used to
+  // be told that they had no access, and could only sign out (C.10.6).
+  if (me.error) return (
+    <main className="tt-main"><div className="card" role="alert">
+      <h1 className="tt-brand-title">{me.refused ? 'No Tropos Transition access' : 'Tropos Transition could not be opened'}</h1>
+      <p className="sub">{me.error}</p>
+      <div className="row">{me.refused ? null : <Button variant="primary" onClick={me.reload}>Try again</Button>}<Button onClick={signOut}>Sign out</Button></div>
+    </div></main>);
   if (!me.data) return <main className="tt-main"><p className="sub" role="status">Loading…</p></main>;
   const js = me.data.jurisdictions;
   const code = route.code && js.some((j) => j.code === route.code) ? route.code : (js.find((j) => j.code === HOME_COUNTRY) ?? js[0])?.code ?? null;

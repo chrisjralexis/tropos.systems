@@ -4,6 +4,7 @@
 // supersedes the issued one. Every permission is enforced by the API; this screen only explains and offers the actions
 // the API will accept. Tropos adds no signature, stamp or professional certification.
 import { useEffect, useRef, useState } from 'react';
+import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -45,9 +46,9 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
     try {
       const r = await fetcher(`/v1/energy/sites/${siteId}/reports`);
       if (g !== gen.current) return;
-      if (!r.ok) { setErr(`Reports are unavailable (${r.status}).`); return; }
+      if (!r.ok) { const why = await responseText(r); if (g === gen.current) setErr(why); return; }
       setList(await r.json() as List); setErr('');
-    } catch { if (g === gen.current) setErr('Reports are unavailable right now.'); }
+    } catch { if (g === gen.current) setErr('Tropos Core could not be reached. Check the connection, then try again.'); }
   };
   useEffect(() => { setList(null); setOpen(null); setForm(null); setErr(''); void load(); return () => { gen.current++; }; }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -150,7 +151,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
   const [read, setRead] = useState<{ revisionId: string; format: 'html' | 'csv'; sha: string } | null>(null);
   const load = async () => {
     const r = await fetcher(`/v1/energy/reports/${reportId}`).catch(() => null);
-    if (!r?.ok) { setErr(`This report is unavailable (${r?.status ?? 'network'}).`); return; }
+    if (!r?.ok) { setErr(r ? await responseText(r) : 'Tropos Core could not be reached. Check the connection, then try again.'); return; }
     setD(await r.json() as Detail); setErr('');
   };
   useEffect(() => { setReviewed(null); setRead(null); void load(); }, [reportId]); // eslint-disable-line react-hooks/exhaustive-deps

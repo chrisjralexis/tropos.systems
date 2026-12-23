@@ -273,7 +273,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const fc = fleetCounts(chargers), td = daily && todayTotals(daily);
     const mtd = sumMoney((d.report?.sites ?? []).map((r: any) => r.gross));
     o.opKpis = [
-      { label: 'CHARGERS ONLINE', value: String(fc.online), note: `of ${fc.live} live`, color: '#14151A' },
+      { label: 'CHARGERS ONLINE', value: String(fc.online), note: `of ${fc.live} in service${fc.planned ? ` · ${fc.planned} planned, not counted` : ''}`, color: '#14151A' },
       { label: 'CHARGERS OFFLINE', value: String(fc.offline), note: `${fc.faulted} with a faulted connector`, color: fc.offline ? '#C13B2E' : '#14151A' },
       { label: 'ACTIVE SESSIONS', value: daily ? String(daily.now.active) : '—', note: daily ? `across ${daily.now.activeSites} site${daily.now.activeSites === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#2B54D8' },
       { label: 'ENERGY TODAY', value: td ? kwhS(td.energyKwh) : '—', note: td ? `${td.count} completed session${td.count === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#14151A' },
@@ -283,7 +283,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       { label: 'UTILISATION', value: pct(fc.utilisation), note: '30-day average', color: '#14151A' },
     ].slice(0, out.opKpis.length);
     const faulted = chargers.filter((c) => c.connectors.some((k) => k.status === 'faulted'));
-    const offline = chargers.filter((c) => c.lifecycle === 'live' && c.freshness !== 'live');
+    const offline = chargers.filter((c) => c.lifecycle === 'live' && c.freshness !== 'live' && chargerStatus(c) !== 'planned');
     o.opAlerts = [
       ...faulted.map((c) => ({ title: `${c.ocppId} has a faulted connector`, body: `${c.siteName} · ${c.connectors.filter((k: any) => k.status === 'faulted').map((k: any) => k.note ?? `connector ${k.connectorNo}`).join('; ')}`, dot: '#C13B2E', tag: 'FAULT' })),
       ...offline.map((c) => ({ title: c.lastSeenAt ? `${c.ocppId} no heartbeat for ${ago(c.lastSeenAt)}` : `${c.ocppId} has never reported`, body: `${c.siteName} · last message ${dayHm(c.lastSeenAt)}`, dot: '#C13B2E', tag: 'OFFLINE' })),
@@ -596,7 +596,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const maxS = Math.max(1, ...deps.map((x) => Math.max(x.spend.amountMinor, x.budget.amountMinor)));
     o.departments = deps.map((x) => ({ name: x.name, spend: amount(x.spend), budget: amount(x.budget), w: Math.round((x.spend.amountMinor / maxS) * 100) + '%', budgetMark: Math.round((x.budget.amountMinor / maxS) * 100) + '%', c: x.overBudget ? '#C13B2E' : '#174C4F', kwh: Math.round(x.energyKwh).toLocaleString('en-GB'), vehicles: String(x.vehicles), perKm: '—' }));
     const users = d.users as any[];
-    o.orgUsers = users.map((u) => ({ name: u.display_name, email: '—', role: String(u.role).replace(/_/g, ' '), scope: u.site_ids ? `${u.site_ids.length} sites` : 'Whole organisation', spend: u.role === 'org_admin' ? 'TO BUDGET' : u.role === 'fleet_driver' ? 'FLEET ACCOUNT' : '—', last: u.mfa_enrolled ? 'MFA enrolled' : 'MFA not enrolled', pBg: u.role === 'org_admin' ? '#E7F0EE' : '#EEF1FE', pFg: u.role === 'org_admin' ? '#0E3336' : '#2B54D8' }));
+    o.usersLastLabel = 'TWO-STEP SIGN-IN'; // the prototype's column said when a person was last active; Core does not say that (C.10.6)
+    o.orgUsers = users.map((u) => ({ name: u.display_name, email: '', role: String(u.role).replace(/_/g, ' '), scope: u.site_ids ? `${u.site_ids.length} sites` : 'Whole organisation', spend: u.role === 'org_admin' ? 'TO BUDGET' : u.role === 'fleet_driver' ? 'FLEET ACCOUNT' : '—', last: u.mfa_enrolled ? 'Set up' : 'Not set up', pBg: u.role === 'org_admin' ? '#E7F0EE' : '#EEF1FE', pFg: u.role === 'org_admin' ? '#0E3336' : '#2B54D8' }));
     const sites = d.sites as any[];
     o.portfolio = sites.map((x) => { const conns = x.chargers.flatMap((c: any) => c.connectors); const bad = conns.filter((k: any) => k.status === 'faulted' || k.status === 'offline').length; const k = !conns.length ? ST.waiting : bad === conns.length ? ST.offline : bad ? ST.attention : ST.ready; return {
       site: x.name.replace(/^GoG · /, ''), parish: x.parish, dept: x.access === 'restricted' ? 'Fleet only' : 'Public + fleet', chargers: String(x.chargers.length), status: !conns.length ? 'NO CHARGERS' : bad === conns.length ? 'OFFLINE' : bad ? 'DEGRADED' : 'ONLINE',
@@ -656,7 +657,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.services = [
       row('Tropos API', true, 'Responding (this page loaded from it)'),
       row('Database', true, `${hl.database === 'pg' ? 'PostgreSQL' : 'Embedded PGlite (development)'}`),
-      row('CPMS / OCPP', hl.chargers.online === hl.chargers.total, `${hl.chargers.online} of ${hl.chargers.total} chargers reporting · ${hl.simulation ? 'SIMULATED adapter' : 'live'}`),
+      row('CPMS / OCPP', hl.chargers.online === hl.chargers.total, `${hl.chargers.online} of ${hl.chargers.total} chargers reporting${hl.chargers.planned ? ` · ${hl.chargers.planned} planned` : ''} · ${hl.simulation ? 'SIMULATED adapter' : 'live'}`),
       row('Energy telemetry', !!hl.energyLatestInterval, `Latest interval ${dayHm(hl.energyLatestInterval)} · synthetic`),
       ...(hl.integrations as any[]).map((i) => row(`Adapter · ${i.adapter}`, true, `${i.count} connection(s) · ${i.status}`)),
     ];
@@ -796,7 +797,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const loadedAt = live.availability?.[`emissions.${per}`]?.syncedAt;
     if (r) {
       o.periodTitle = `${titles[per]} · ${r.period.from} to ${lastDayOf(r.period.to)}${loadedAt ? ` · from Tropos Core, loaded ${hm(loadedAt)}` : ''}`;
-      o.emissionRows = (r.rows as any[]).map((x) => ({ label: x.label, basis: `${x.source.toUpperCase()} · ${x.basis}`, value: x.value == null ? '—' : String(x.value), unit: x.unit.toUpperCase() }));
+      o.emissionRows = (r.rows as any[]).map((x) => ({ label: x.label, basis: `${x.source.toUpperCase()} · ${x.basis}`, value: x.value == null ? '—' : Number(x.value).toLocaleString('en-GB', { maximumFractionDigits: 3 }), unit: x.unit.toUpperCase() }));
       const csvUrl = `/v1/reports/emissions?from=${r.period.from}&to=${r.period.to}&format=csv`;
       const dl = async () => {
         const csv = await h.client.request<string>('GET', csvUrl);
@@ -808,7 +809,8 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
         try { await dl(); h.setState({ genReportsLive: [{ name: `${titles[per]} · decarbonisation workings`, meta: `Generated ${dayHm(new Date().toISOString())} · draft methodology · not submitted (needs ministry sign-off)`, state: 'DRAFT', bg: '#FDF6E7', fg: '#7A4E06' }, ...(s.genReportsLive ?? [])] }); h.toast('Draft report generated. Submission requires ministry sign-off of the methodology.'); } catch (e) { fail(e); }
       };
       o.emissionMethod = `Avoided emissions use grid factor ${r.methodology.emissionFactorId ?? 'none configured'} (status: ${r.methodology.factorStatus ?? '—'}) and a displaced petrol baseline of ${r.methodology.iceLitresPer100km} l/100 km. Energy is metered at the charge point. Kilometres use ${r.methodology.evKmPerKwh} km/kWh. Groups under ${r.methodology.minimumGroup} sessions are suppressed. ${r.methodology.status}${r.dataBasis ? (r.dataBasis.official ? '' : ` Not an official statistic: ${(r.dataBasis.reasons as string[]).join(' ')}`) : ''}`;
-      o.reports = s.genReportsLive ?? [{ name: 'No reports submitted from Tropos yet', meta: 'Generated drafts appear here for this session', state: 'NONE', bg: '#F2F0EB', fg: '#54576A' }];
+      o.reportsTitle = 'Drafts made in this session'; // nothing is submitted from Tropos; the prototype's list said so
+      o.reports = s.genReportsLive ?? [{ name: 'No draft yet', meta: 'A draft you generate is downloaded, and listed here until you leave. Nothing is submitted from Tropos.', state: 'NONE', bg: '#F2F0EB', fg: '#54576A' }];
     } else {
       // The selected period could not be loaded: no figures, no sample submissions, no export of sample workings.
       // Other periods that did load stay selectable. "Retry" reloads from Tropos Core.

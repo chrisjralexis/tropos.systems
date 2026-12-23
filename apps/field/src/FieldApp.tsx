@@ -23,8 +23,8 @@ const tokenStore = {
   set: (v: string | null) => { try { if (v) sessionStorage.setItem('tropos.field.token', v); else sessionStorage.removeItem('tropos.field.token'); } catch { /* unavailable */ } },
 };
 const offlineKv = idbKV();
-/** Tropos Core gave an answer. No network, a timeout or a failing server (5xx) say nothing about the session. */
-const answered = (e: unknown) => e instanceof TroposApiError && e.status > 0 && e.status < 500;
+/** Tropos Core gave an answer. No network, a timeout, a busy or a failing server say nothing about the session. */
+const answered = (e: unknown) => e instanceof TroposApiError && e.status > 0 && e.status < 500 && ![408, 425, 429].includes(e.status);
 /** One sync at a time across the tabs of this browser; without Web Locks, one per tab (the server still applies each operation once). */
 const exclusive: Exclusive = (name, f) => (navigator.locks ? navigator.locks.request(name, f) as ReturnType<typeof f> : f());
 const DEV_ACCOUNTS = [
@@ -52,6 +52,8 @@ export function FieldApp() {
   const [route, setRoute] = useState<Route>(parse());
   const [online, setOnline] = useState(navigator.onLine);
   const [attempt, setAttempt] = useState(0);
+  // Why the signed-in person could not be read, when nothing of theirs is on this device to open instead (C.10.6).
+  const [account, setAccount] = useState<{ error: string; attempt: number }>({ error: '', attempt: 0 });
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'warn' } | null>(null);
   const [tick, setTick] = useState(0); // bumps after local changes so lists refresh
   useEffect(() => { const f = () => setRoute(parse()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
@@ -87,15 +89,17 @@ export function FieldApp() {
   useEffect(() => {
     if (!token) { setMe(null); return; }
     let current = true; // an answer that arrives after signing out must not bring the person back
+    setAccount((x) => (x.error ? { ...x, error: '' } : x));
     client.me().then((m) => { if (!current) return; setMe(m); setOfflineAs(null); void rememberPerson(offlineKv, { userId: m.user.id, displayName: m.user.displayName }).catch(() => { /* offline start is then unavailable */ }); })
       .catch(async (e) => {
         if (!current) return;
         setMe(null);
         // No answer: open this person's offline copies. An answer that refuses the session is respected.
-        if (!answered(e)) { const p = await rememberedPerson(offlineKv).catch(() => null); if (current) setOfflineAs(p); }
+        if (!answered(e)) { const p = await rememberedPerson(offlineKv).catch(() => null); if (!current) return; setOfflineAs(p); if (!p) setAccount((x) => ({ ...x, error: failureText(e) })); }
+        else { tokenStore.set(null); setToken(null); }
       });
     return () => { current = false; };
-  }, [client, token, online]);
+  }, [client, token, online, account.attempt]);
   const person = me ? { id: me.user.id, displayName: me.user.displayName } : offlineAs ? { id: offlineAs.userId, displayName: offlineAs.displayName } : null;
   const personId = person?.id ?? null;
   const store = useMemo(() => (personId ? new FieldStore(offlineKv, personId, undefined, undefined, exclusive) : null), [personId]);
@@ -176,6 +180,14 @@ export function FieldApp() {
   };
 
   if (auth.checking) return <Shell><Skeleton height={120} /></Shell>;
+  // Signed in, and not known yet who: say that, instead of asking to sign in again.
+  if (!person && token && auth.mode) return (
+    <Shell>{account.error ? (
+      <Card title="Tropos Field could not be opened">
+        <Notice tone="warn" role="alert">{account.error}</Notice>
+        <p className="fd-muted">You are still signed in, and nothing saved on this device has been changed.</p>
+        <div className="fd-row"><Button variant="primary" onClick={() => setAccount((x) => ({ error: '', attempt: x.attempt + 1 }))}>Try again</Button><Button onClick={() => void signOut(true)}>Sign out</Button></div>
+      </Card>) : <Skeleton height={120} />}</Shell>);
   if (!person) return <Shell><SignIn auth={auth} onSignIn={signIn} />{toast ? <Notice tone="warn" role="alert">{toast.msg}</Notice> : null}</Shell>;
   return (
     <AppShell product="Tropos Field" context={person.displayName}

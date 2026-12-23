@@ -92,7 +92,9 @@ if (revision) console.log(`Tropos demonstration: code revision ${revision} (also
 const cmds = {
   // C.9I: the guided journeys, the Edge laboratory and persona links sign in many synthetic accounts in the first minute;
   // the sign-in rate limit is raised for this local, development-only process (as the browser-test configuration does).
-  api: ['npm', ['run', 'start', '-w', '@tropos/core-api'], { PORT: '4000', AUTH_RATE_LIMIT_PER_MIN: '300' }],
+  // C.10.6: so is the general one. Every application and every tab here shares one address, and moving quickly through a few
+  // screens used up its 300 requests a minute; screens then failed with "Too many requests". Deployments keep their limits.
+  api: ['npm', ['run', 'start', '-w', '@tropos/core-api'], { PORT: '4000', AUTH_RATE_LIMIT_PER_MIN: '300', RATE_LIMIT_PER_MIN: '6000', RATE_LIMIT_PER_USER_PER_MIN: '6000' }],
   ops: ['npm', ['run', 'start', '-w', 'tropos-operations'], { PORT: '3000' }],
   energy: ['npm', ['run', 'start', '-w', '@tropos/energy'], { PORT: '5174' }],
   transition: ['npm', ['run', 'start', '-w', '@tropos/transition'], { PORT: '5176' }],

@@ -133,7 +133,7 @@ export function Dispatch({ fetcher, toast }: { fetcher: Fetcher; toast: Toast })
                 { id: 'act', header: 'Actions', cell: (v) => (
                   <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
                     {v.can.dispatch && ['planned', 'assigned', 'accepted'].includes(v.state) ? <Assign visit={v} fetcher={fetcher} onAssign={(id, name) => act(v, 'assign', { assigneeUserId: id }, `${name} has the visit now.`)} /> : null}
-                    {v.can.dispatch && ['planned', 'assigned', 'accepted', 'in_progress', 'paused', 'changes_requested'].includes(v.state) ? <CancelVisit onCancel={(note) => void act(v, 'cancel', { note }, 'Visit cancelled.')} /> : null}
+                    {v.can.cancel && ['planned', 'assigned', 'accepted', 'in_progress', 'paused', 'changes_requested'].includes(v.state) ? <CancelVisit onCancel={(note) => void act(v, 'cancel', { note }, 'Visit cancelled.')} /> : null}
                   </span>) },
               ]} />
           </>

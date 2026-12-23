@@ -62,6 +62,11 @@ describe('background jobs', () => {
     const health = await h.req('GET', '/v1/system/health', { as: U.admin });
     expect(health.json.status).toBe('degraded');
     expect(health.json.checks.find((c: any) => c.name === 'jobs').ok).toBe(false);
+    // C.10.6: planned chargers are named apart. They are neither reporting nor silent.
+    const planned = (await h.deps.db.sys((q) => q.query<{ n: string }>(`SELECT count(*) n FROM chargers ch WHERE NOT EXISTS (SELECT 1 FROM connectors k WHERE k.charger_id=ch.id AND k.status<>'planned')`))).rows[0]!;
+    const all = (await h.deps.db.sys((q) => q.query<{ n: string }>('SELECT count(*) n FROM chargers'))).rows[0]!;
+    expect(Number(planned.n)).toBeGreaterThan(0);
+    expect(health.json.chargers).toMatchObject({ planned: Number(planned.n), total: Number(all.n) - Number(planned.n) });
     expect((await h.req('POST', `/v1/system/jobs/${id}/retry`, { as: U.operator })).status).toBe(403);
     expect((await h.req('POST', `/v1/system/jobs/${id}/retry`, { as: U.admin })).status).toBe(200);
     expect((await h.deps.jobs.runDue({ 'test.flaky': async () => {} })).ran).toBe(1);

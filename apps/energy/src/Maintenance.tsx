@@ -3,6 +3,7 @@
 // are operational due dates, not contractual service levels. Every figure comes from the API, which limits it to the
 // facilities this person may read.
 import { useEffect, useRef, useState } from 'react';
+import { responseText } from './load';
 import { Badge, Card, DataTable, EmptyState, ErrorState, MetricCard, MetricGrid, Notice, Select, Skeleton, type Tone } from '@tropos/ui-web';
 
 import type { EnergySiteSummaryDto } from '@tropos/shared';
@@ -53,6 +54,8 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
   const [f, setF] = useState<Filters>(readFilters);
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
+  // C.10.6: "Try again" asks again. It used to set the same filters, which changed nothing, so nothing was asked.
+  const [attempt, setAttempt] = useState(0);
   const gen = useRef(0);
   const set = (patch: Partial<Filters>) => setF((x) => { const next = { ...x, ...patch, page: 'page' in patch ? patch.page! : 0 }; writeFilters(next); return next; });
   useEffect(() => {
@@ -62,13 +65,13 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
     setErr('');
     fetcher(`/v1/energy/maintenance/portfolio?${qs}`).then(async (r) => {
       if (g !== gen.current) return;
-      if (!r.ok) { setErr(r.status === 403 ? 'Your role does not include maintenance work.' : `Maintenance is unavailable (${r.status}).`); return; }
+      if (!r.ok) { const why = r.status === 403 ? 'Your role does not include maintenance work.' : await responseText(r); if (g === gen.current) setErr(why); return; }
       setD(await r.json() as Data);
-    }).catch(() => { if (g === gen.current) setErr('Maintenance is unavailable right now.'); });
-  }, [JSON.stringify(f)]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => { if (g === gen.current) setErr('Tropos Core could not be reached. Check the connection, then try again.'); });
+  }, [JSON.stringify(f), attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { gen.current++; }, []);
 
-  if (err) return <Card title="Maintenance"><ErrorState detail={err} onRetry={() => setF({ ...f })} /></Card>;
+  if (err) return <Card title="Maintenance"><ErrorState detail={err} onRetry={() => setAttempt((n) => n + 1)} /></Card>;
   if (!d) return <Card title="Maintenance"><Skeleton height={20} width="40%" /><div style={{ height: 8 }} /><Skeleton /></Card>;
   const s = d.summary;
   const pages = Math.max(1, Math.ceil(d.total / d.pageSize));

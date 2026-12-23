@@ -1,7 +1,7 @@
 // Tropos platform administration screens and payment reconciliation.
 // Same card, type and colour system as the Tropos design-system screens (see AdminForms.tsx); no new visual language.
 // Every action goes through the API, which enforces least privilege, the two-person rule and audit.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { failureText } from '@tropos/api-client';
 import { caseEventText, reconExceptions, resolutionHint, type CaseEvent, type ReconReport } from './model/finance';
 
@@ -33,12 +33,25 @@ export const Pill = ({ k, children }: { k: string; children?: ReactNode }) => { 
 export const t16 = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace('T', ' ') : '—');
 export const errText = (e: unknown) => (e as any)?.body?.error?.message ?? (e as any)?.message ?? 'Request failed';
 
+/** One request of a console panel. What was loaded belongs to the address it was loaded from: after the date, the organisation
+ *  or the case changes, the earlier answer is not shown any more, not even while the new one is on its way, and a late
+ *  answer for the earlier choice is discarded (C.10.6: payment reconciliation kept the figures of the previous day). A failed
+ *  reload of the SAME address keeps its data and reports the error. */
 export function useLoad<T>(client: ConsoleProps['client'], path: string | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); client.request<T>('GET', path).then(setData, (e) => setErr(failureText(e))); }, [client, path]);
-  useEffect(load, [load]);
-  return [data, load, err] as const;
+  const [st, setSt] = useState<{ path: string | null; client: unknown; data: T | null; err: string | null }>({ path: null, client: null, data: null, err: null });
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const mine = ++asked.current;
+    if (!path) return;
+    const same = (s: typeof st) => s.path === path && s.client === client;
+    setSt((s) => (same(s) ? { ...s, err: null } : { path, client, data: null, err: null }));
+    client.request<T>('GET', path).then(
+      (data) => { if (asked.current === mine) setSt({ path, client, data, err: null }); },
+      (e) => { if (asked.current === mine) setSt((s) => ({ path, client, data: same(s) ? s.data : null, err: failureText(e) })); });
+  }, [client, path]);
+  useEffect(() => { load(); return () => { asked.current += 1; }; }, [load]);
+  const current = st.path === path && st.client === client;
+  return [current ? st.data : null, load, current ? st.err : null] as const;
 }
 
 export function Table({ cols, rows, empty, label }: { cols: string[]; rows: ReactNode[][]; empty: string; label: string }) {
@@ -54,7 +67,8 @@ export function Table({ cols, rows, empty, label }: { cols: string[]; rows: Reac
     </div>
   );
 }
-export const Loading = ({ err }: { err: string | null }) => <div role={err ? 'alert' : 'status'} style={{ ...sub, marginTop: '12px', color: err ? '#8E2B20' : '#5F6270' }}>{err ? `Could not load: ${err}` : 'Loading…'}</div>;
+/** "Loading", or what went wrong with a way to ask again. */
+export const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => <div role={err ? 'alert' : 'status'} style={{ ...sub, marginTop: '12px', color: err ? 'var(--tp-color-danger-text)' : 'var(--tp-color-text-secondary)' }}>{err ? <>Could not load: {err} <button type="button" style={{ ...btn, marginLeft: '8px' }} onClick={retry}>Try again</button></> : 'Loading…'}</div>;
 const Wrap = ({ children }: { children: ReactNode }) => <div data-testid="console" style={{ maxWidth: '1080px', display: 'flex', flexDirection: 'column', gap: '14px' }}>{children}</div>;
 
 // ── Approvals and support access ───────────────────────────────────────────────────────────
@@ -81,7 +95,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
       <div style={card}>
         <div style={h}>Pending decisions</div>
         <div style={sub}>Two-person rule: you cannot decide a request you raised. Support access is time-boxed (max 8 h), limited to the listed permissions, and visible to the customer's administrator.</div>
-        {!ap ? <Loading err={apErr} /> : <Table label="Approval requests" cols={['Requested', 'Kind', 'Organisation', 'Detail', 'Reason', 'State', '']}
+        {!ap ? <Loading err={apErr} retry={reloadAp} /> : <Table label="Approval requests" cols={['Requested', 'Kind', 'Organisation', 'Detail', 'Reason', 'State', '']}
           empty="No approval requests." rows={ap.data.map((a) => [
             <span style={mono}>{t16(a.requestedAt)}</span>, a.kind.replace(/_/g, ' '), a.tenantId ?? '—', describe(a), a.reason, <Pill k={a.state} />,
             a.state === 'pending' && a.requestedBy !== userId
@@ -106,7 +120,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
       </div>
       <div style={card}>
         <div style={h}>Support access grants</div>
-        {!gr ? <Loading err={grErr} /> : <Table label="Support access grants" cols={['Organisation', 'Grantee', 'Permissions', 'Window', 'State', '']}
+        {!gr ? <Loading err={grErr} retry={reloadGr} /> : <Table label="Support access grants" cols={['Organisation', 'Grantee', 'Permissions', 'Window', 'State', '']}
           empty="No grants." rows={gr.data.map((g) => [g.tenantId, g.grantee, <span style={mono}>{(g.permissions ?? []).join(', ')}</span>, <span style={mono}>{t16(g.startsAt)} → {t16(g.expiresAt)}</span>,
             <Pill k={g.active ? 'active' : 'ended'} />, g.active ? <button style={btn} disabled={busy === g.id} onClick={() => void run(g.id, () => client.request('POST', `/v1/platform/access-grants/${g.id}/revoke`, {}), 'Access revoked.')}>Revoke now</button> : null])} />}
       </div>
@@ -117,7 +131,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
 // ── Incidents, security events and audit integrity ─────────────────────────────────────────
 export function PlatformIncidents({ client, toast }: ConsoleProps) {
   const [inc, reloadInc, incErr] = useLoad<{ data: any[] }>(client, '/v1/platform/incidents');
-  const [sev, , sevErr] = useLoad<{ data: any[] }>(client, '/v1/platform/security-events');
+  const [sev, reloadSev, sevErr] = useLoad<{ data: any[] }>(client, '/v1/platform/security-events');
   const [f, setF] = useState({ title: '', severity: 'S3', note: '' });
   const [verify, setVerify] = useState<string | null>(null);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); reloadInc(); } catch (e) { toast(errText(e), 'warn'); } };
@@ -134,7 +148,7 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
           <button style={btn} onClick={() => client.request<any>('GET', '/v1/platform/audit/verify').then((r) => setVerify(r.ok ? `Audit chain verified: ${r.seals} seals covering ${r.events} events intact.` : `Audit chain FAILED at seal ${r.brokenSealId}: ${r.reason}. Escalate as S1.`), (e) => setVerify(errText(e)))}>Verify audit chain</button>
         </div>
         {verify ? <div role="status" style={{ ...sub, marginTop: '8px' }}>{verify}</div> : null}
-        {!inc ? <Loading err={incErr} /> : <Table label="Incidents" cols={['Opened', 'Severity', 'Title', 'Status', 'Latest', '']} empty="No incidents recorded."
+        {!inc ? <Loading err={incErr} retry={reloadInc} /> : <Table label="Incidents" cols={['Opened', 'Severity', 'Title', 'Status', 'Latest', '']} empty="No incidents recorded."
           rows={inc.data.map((i) => [<span style={mono}>{t16(i.openedAt)}</span>, <Pill k={i.severity} />, i.title, <Pill k={i.status} />,
             <span style={sub}>{(i.timeline ?? []).at(-1)?.body ?? '—'}</span>,
             NEXT[i.status] ? <button style={btn} onClick={() => update(i.id, NEXT[i.status]!)}>Mark {NEXT[i.status]}</button> : null])} />}
@@ -149,7 +163,7 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
       <div style={card}>
         <div style={h}>Security events</div>
         <div style={sub}>Client addresses are stored as keyed hashes. Thresholds raise alerts automatically; this list is the evidence trail.</div>
-        {!sev ? <Loading err={sevErr} /> : <Table label="Security events" cols={['When', 'Severity', 'Event', 'User', 'Organisation', 'Source']} empty="No security events."
+        {!sev ? <Loading err={sevErr} retry={reloadSev} /> : <Table label="Security events" cols={['When', 'Severity', 'Event', 'User', 'Organisation', 'Source']} empty="No security events."
           rows={sev.data.slice(0, 100).map((e) => [<span style={mono}>{t16(e.at)}</span>, <Pill k={e.severity} />, e.kind, e.userId ?? '—', e.tenantId ?? '—', <span style={mono}>{e.source ? String(e.source).slice(0, 10) : '—'}</span>])} />}
       </div>
     </Wrap>
@@ -177,7 +191,7 @@ export function PlatformAccounts({ client, toast, userId }: ConsoleProps) {
         <div style={h}>Accounts</div>
         <div style={sub}>Suspend a compromised account at once, or re-activate one after checking with the person. Both need a reason and are audited.</div>
         <label style={{ ...lbl, marginTop: '10px', maxWidth: '360px' }}>Find by e-mail, name or organisation<input style={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {!users ? <Loading err={err} /> : <Table label="Accounts" cols={['Account', 'Organisations and roles', 'Status', '']} empty={q ? 'No account matches.' : 'No accounts.'}
+        {!users ? <Loading err={err} retry={reload} /> : <Table label="Accounts" cols={['Account', 'Organisations and roles', 'Status', '']} empty={q ? 'No account matches.' : 'No accounts.'}
           rows={rows.slice(0, 200).map((u) => [<span><b>{u.displayName ?? '—'}</b><br /><span style={mono}>{u.email}</span></span>,
             <span style={sub}>{(u.roles ?? []).join(', ') || '—'}</span>, <Pill k={u.disabled ? 'suspended' : 'active'} />,
             u.id === userId ? <span style={sub}>you</span>
@@ -203,7 +217,7 @@ export function PlatformTerritories({ client, toast }: ConsoleProps) {
       <div style={card}>
         <div style={h}>Territories</div>
         <div style={sub}>Currency, time zone, tax and emission factor per territory. Every change is a version with a reason. Values come from cited sources and are not legal or tax advice.</div>
-        {!list ? <Loading err={err} /> : <Table label="Territories" cols={['Code', 'Territory', 'Status', 'Currency', 'Time zone', 'VAT', 'Emission factor', 'Version', '']} empty="No territories."
+        {!list ? <Loading err={err} retry={reload} /> : <Table label="Territories" cols={['Code', 'Territory', 'Status', 'Currency', 'Time zone', 'VAT', 'Emission factor', 'Version', '']} empty="No territories."
           rows={list.data.map((t) => [<b>{t.code}</b>, t.name, <Pill k={t.status} />, t.currency, <span style={mono}>{t.timezone} (UTC{t.utcOffsetHours == null ? ' —' : t.utcOffsetHours >= 0 ? `+${t.utcOffsetHours}` : t.utcOffsetHours})</span>,
             <span>{(t.vatRate * 100).toFixed(2)}%{t.vatVerified ? '' : <span style={{ ...sub, display: 'block' }}>not verified</span>}</span>, <span style={mono}>{t.emissionFactorId ?? '—'}</span>, `v${t.configVersion}`,
             <button style={btn} aria-expanded={code === t.code} onClick={() => setCode(code === t.code ? null : t.code)}>{code === t.code ? 'Hide history' : 'History'}</button>])} />}
@@ -211,7 +225,7 @@ export function PlatformTerritories({ client, toast }: ConsoleProps) {
       {code ? (
         <div style={card}>
           <div style={h}>{code} · configuration history</div>
-          {!hist ? <Loading err={histErr} /> : (
+          {!hist ? <Loading err={histErr} retry={reloadHist} /> : (
             <>
               <div style={{ ...sub, marginTop: '8px' }}>{hist.readiness.length ? <>Not ready to go live: {hist.readiness.join('; ')}.</> : hist.territory.status === 'active' ? 'Active.' : 'Ready for activation.'}</div>
               {hist.territory.status === 'planned' && !hist.readiness.length ? <button style={{ ...dark, marginTop: '10px' }} onClick={() => void activate(code)}>Request activation</button> : null}
@@ -228,26 +242,26 @@ export function PlatformTerritories({ client, toast }: ConsoleProps) {
 
 // ── Integrations and background jobs ──────────────────────────────────────────────────────
 export function PlatformIntegrations({ client }: ConsoleProps) {
-  const [ints, , iErr] = useLoad<{ data: any[] }>(client, '/v1/platform/integrations');
+  const [ints, reloadInts, iErr] = useLoad<{ data: any[] }>(client, '/v1/platform/integrations');
   const [jobs, reloadJobs, jErr] = useLoad<{ data: any[] }>(client, '/v1/platform/jobs?state=dead,queued');
-  const [reg, , rErr] = useLoad<{ data: any[] }>(client, '/v1/integrations/register');
+  const [reg, reloadReg, rErr] = useLoad<{ data: any[] }>(client, '/v1/integrations/register');
   return (
     <Wrap>
       <div style={card}>
         <div style={h}>Integration verification register</div>
         <div style={sub}>Levels: planned → synthetic contract tested → official specification reviewed → vendor sandbox tested → real equipment verified → approved for production. Production deployments enable only approved integrations.</div>
-        {!reg ? <Loading err={rErr} /> : <Table label="Integration verification register" cols={['Integration', 'Method', 'Level', 'Evidence', 'Blocker']} empty="No integrations registered."
+        {!reg ? <Loading err={rErr} retry={reloadReg} /> : <Table label="Integration verification register" cols={['Integration', 'Method', 'Level', 'Evidence', 'Blocker']} empty="No integrations registered."
           rows={reg.data.map((x) => [<b>{x.name}</b>, <span style={sub}>{x.method}{x.readOnly ? ' · read-only' : ''}</span>, <Pill k={x.productionAllowed ? 'approved' : x.level === 'planned' ? 'planned' : 'pending'}>{String(x.levelLabel).toUpperCase()}</Pill>, <span style={sub}>{x.evidence}</span>, <span style={sub}>{x.blocker ?? '—'}</span>])} />}
       </div>
       <div style={card}>
         <div style={h}>Vendor connections</div>
         <div style={sub}>Read-only energy connectors across organisations. Credentials are referenced by name and never shown. Connectors waiting for an official specification cannot be enabled in production.</div>
-        {!ints ? <Loading err={iErr} /> : <Table label="Vendor connections" cols={['Organisation', 'Adapter', 'Mode', 'Status', 'Last success', 'Failures', 'Last error']} empty="No vendor connections registered."
+        {!ints ? <Loading err={iErr} retry={reloadInts} /> : <Table label="Vendor connections" cols={['Organisation', 'Adapter', 'Mode', 'Status', 'Last success', 'Failures', 'Last error']} empty="No vendor connections registered."
           rows={ints.data.map((c) => [c.tenant, <span style={mono}>{c.adapter}</span>, c.mode, <Pill k={c.enabled ? 'active' : 'ended'}>{String(c.status).toUpperCase()}</Pill>, <span style={mono}>{t16(c.lastSuccessAt)}</span>, String(c.consecutiveFailures), <span style={sub}>{c.lastError ?? '—'}</span>])} />}
       </div>
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><div style={h}>Dead and waiting background jobs</div><button style={btn} onClick={reloadJobs}>Refresh</button></div>
-        {!jobs ? <Loading err={jErr} /> : <Table label="Background jobs" cols={['Job', 'Kind', 'State', 'Attempts', 'Run at', 'Last error']} empty="No dead or waiting jobs."
+        {!jobs ? <Loading err={jErr} retry={reloadJobs} /> : <Table label="Background jobs" cols={['Job', 'Kind', 'State', 'Attempts', 'Run at', 'Last error']} empty="No dead or waiting jobs."
           rows={jobs.data.map((j) => [`#${j.id}`, <span style={mono}>{j.kind}</span>, <Pill k={j.state} />, `${j.attempts}/${j.maxAttempts}`, <span style={mono}>{t16(j.runAt)}</span>, <span style={sub}>{j.lastError ?? '—'}</span>])} />}
       </div>
     </Wrap>
@@ -270,8 +284,9 @@ export function PaymentReconciliation({ client, tenants = [], toast }: ConsolePr
           <label style={lbl}>Settlement day<input style={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <button style={btn} onClick={reload}>Run</button>
         </div>
-        {!tenantId ? <div style={{ ...sub, marginTop: '12px' }}>No organisation with refund rights.</div> : !r ? <Loading err={err} /> : (
+        {!tenantId ? <div style={{ ...sub, marginTop: '12px' }}>No organisation with refund rights.</div> : !r ? <Loading err={err} retry={reload} /> : (
           <>
+            {err ? <Loading err={`the comparison below is from before. ${err}`} retry={reload} /> : null}
             <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
               <Pill k={r.balanced ? 'balanced' : 'exceptions'} />
               <span style={sub}>Provider <span style={mono}>{r.provider}</span>{r.simulated ? ' (sandbox)' : ''} · {r.matched} matched · {ex.length} exception{ex.length === 1 ? '' : 's'}</span>
@@ -281,7 +296,7 @@ export function PaymentReconciliation({ client, tenants = [], toast }: ConsolePr
           </>
         )}
       </div>
-      {tenantId ? <ReconCases client={client} tenantId={tenantId} toast={toast} /> : null}
+      {tenantId ? <ReconCases key={tenantId} client={client} tenantId={tenantId} toast={toast} /> : null}
     </Wrap>
   );
 }
@@ -301,7 +316,7 @@ function ReconCases({ client, tenantId, toast }: { client: ConsoleProps['client'
     <div style={card}>
       <div style={h}>Unknown payment outcomes</div>
       <div style={sub}>{u?.note ?? 'The provider may or may not have taken the money. Never retried; no receipt until provider evidence resolves it.'}</div>
-      {!u ? <Loading err={errU} /> : <Table label="Payments with an unknown outcome" cols={['Payment', 'What', 'Amount', 'Since', '']} empty="No payment with an unknown outcome."
+      {!u ? <Loading err={errU} retry={reloadU} /> : <Table label="Payments with an unknown outcome" cols={['Payment', 'What', 'Amount', 'Since', '']} empty="No payment with an unknown outcome."
         rows={u.data.map((x) => [<span style={mono}>{x.paymentId}</span>, x.kind, `${(x.amount.amountMinor / 100).toFixed(2)} ${x.amount.currency}`, t16(x.createdAt),
           x.case ? <button style={btn} onClick={() => setOpen(x.case.id)}>Case ({x.case.state})</button> : <button style={btn} onClick={() => void act(async () => { const r: any = await client.request('POST', `/v1/payments/${x.paymentId}/recon-cases`); setOpen(r.id); }, 'Case opened.')}>Open case</button>])} />}
       {cases?.data.length ? <Table label="Reconciliation cases" cols={['Case', 'Payment', 'State', 'Payment status', '']} empty=""
@@ -366,7 +381,7 @@ export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
       <div style={card}>
         <div style={h}>Subscriptions and licensed quantities</div>
         <div style={sub}>No prices are held in Tropos; commercial terms live in REAP agreements. New sites and chargers beyond a licence are refused in production; existing operations and records are never suspended by this screen.</div>
-        {!list ? <Loading err={err} /> : <Table label="Subscriptions" cols={['Organisation', 'Plan', 'Status', 'Usage / licensed', '']} empty="No customer organisations."
+        {!list ? <Loading err={err} retry={reload} /> : <Table label="Subscriptions" cols={['Organisation', 'Plan', 'Status', 'Usage / licensed', '']} empty="No customer organisations."
           rows={list.data.map((r) => [<span><b>{r.name}</b><span style={{ ...sub, display: 'block' }}>{r.billingClass === 'internal' ? 'Internal (unlimited)' : r.tenantId}</span></span>,
             r.plan?.name ?? '—',
             r.subscription ? <span><Pill k={r.subscription.status === 'active' ? 'active' : r.subscription.status === 'trial' ? 'planned' : 'pending'}>{String(r.subscription.status).toUpperCase()}</Pill>{r.subscription.trialDaysLeft != null ? <span style={{ ...sub, display: 'block' }}>{r.subscription.trialDaysLeft} trial days left</span> : null}</span> : <span style={sub}>{r.billingClass === 'internal' ? '—' : 'No subscription'}</span>,
@@ -411,7 +426,7 @@ export function CsmsReview({ client, toast }: ConsoleProps) {
           <label style={{ ...sub, display: 'flex', gap: '6px', alignItems: 'center' }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show all, not only those needing review</label>
         </div>
         <div style={sub}>Transactions reported by the charging system. Nothing here is billed or corrected automatically; resolving records your decision in the audit log.</div>
-        {!list ? <Loading err={err} /> : <Table label="Charger transactions" cols={['Last event', 'Charger / connector', 'Transaction', 'Energy', 'Reconciliation', '']} empty={all ? 'No transactions.' : 'Nothing needs review.'}
+        {!list ? <Loading err={err} retry={reload} /> : <Table label="Charger transactions" cols={['Last event', 'Charger / connector', 'Transaction', 'Energy', 'Reconciliation', '']} empty={all ? 'No transactions.' : 'Nothing needs review.'}
           rows={list.data.map((t) => [<span style={mono}>{t16(t.lastEventAt)}</span>, <span>{t.chargerId}<span style={{ ...sub, display: 'block' }}>connector {t.connectorNo ?? '—'}</span></span>,
             <span style={mono}>{t.csmsTxId ?? 'awaiting id'}{t.sessionId ? <span style={{ ...sub, display: 'block' }}>session {t.sessionId}</span> : null}</span>,
             t.energyWh == null ? '—' : `${(t.energyWh / 1000).toFixed(2)} kWh`,
@@ -446,7 +461,7 @@ export function PublicChargingContext({ client }: ConsoleProps) {
             <option value="">All</option>{['Type 2', 'CCS', 'CHAdeMO', 'Type 1', 'Tesla', 'Domestic', 'Other'].map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
           <button style={btn} onClick={reload}>Refresh</button>
         </div>
-        {!d ? <Loading err={err} /> : (
+        {!d ? <Loading err={err} retry={reload} /> : (
           <>
             <Table label="Third-party public charging listings" cols={['Listing', 'Connectors', 'Reported status', 'Last verified', 'Data provider and licence']}
               empty={d.withheld ? `No listing is cleared for display. ${d.withheld} held back until their data provider's licence is confirmed.` : `No listing is cleared for display. Source licence: ${d.source.licenceStatus.toUpperCase()} (${d.source.verification}); listings appear once it has been reviewed.`}

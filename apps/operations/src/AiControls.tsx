@@ -23,7 +23,7 @@ export function AiControls({ client, toast }: ConsoleProps) {
       <div id="ai-h" style={h}>Tropos Intelligence</div>
       <div style={sub}>AI explanations of calculated results. Budgets are hard monthly limits; an organisation without a budget is not entitled. Usage shows metadata only, never questions or answers.
         {ai ? <> Provider: <b>{ai.provider === 'off' ? 'off: no AI is used' : ai.provider === 'mock' ? 'mock (in-process, no cost, no external service)' : ai.provider}</b> · Period {ai.period}.</> : null}</div>
-      {!ai ? <Loading err={err} /> : (<>
+      {!ai ? <Loading err={err} retry={reload} /> : (<>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'end', flexWrap: 'wrap', margin: '10px 0' }}>
           <Pill k={ai.emergencyOff ? 'failed' : 'done'}>{ai.emergencyOff ? 'EMERGENCY OFF' : 'ENABLED BY POLICY'}</Pill>
           {ai.emergencyReason ? <span style={sub}>{ai.emergencyReason}</span> : null}

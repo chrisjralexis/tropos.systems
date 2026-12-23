@@ -6,6 +6,7 @@
 // confirmation and a recorded date is cleared only by a two-person correction (C.9.6 §15.1–15.2). Tropos does not
 // decide pass criteria and does not claim IEC 62446-1 compliance.
 import { useEffect, useMemo, useState } from 'react';
+import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -47,9 +48,9 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   const [legacyNote, setLegacyNote] = useState('');
   const [correction, setCorrection] = useState({ open: false, reason: '', note: '' });
   const load = () => Promise.all([
-    fetcher(`/v1/energy/sites/${siteId}/commissioning`).then(async (r) => { if (r.ok) { setD(await r.json() as Data); setEdits({}); } else setErr(`Commissioning records are unavailable (${r.status}).`); }),
+    fetcher(`/v1/energy/sites/${siteId}/commissioning`).then(async (r) => { if (r.ok) { setD(await r.json() as Data); setEdits({}); } else setErr(await responseText(r)); }),
     fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).then(async (r) => { if (r.ok) setDocs(((await r.json()) as { data: Doc[] }).data); }).catch(() => undefined),
-  ]).catch(() => setErr('Commissioning records are unavailable right now.'));
+  ]).catch(() => setErr('Tropos Core could not be reached. Check the connection, then try again.'));
   useEffect(() => { setD(null); setErr(''); void load(); }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = Object.keys(edits).length;
   useEffect(() => {

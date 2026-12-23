@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, type SiteWork } from './attention';
-import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, SearchField, Segmented, Select, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
+import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
 type Pf = { sites: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
@@ -34,6 +34,20 @@ function useHashFilter<T extends string>(key: string, initial: T): [T, (v: T) =>
     history.replaceState(null, '', `${base}${q.toString() ? `?${q}` : ''}`);
   };
   return [v, set];
+}
+
+/** The same layout before the first answer: the page does not jump, and no figure is shown that nobody has sent. */
+export function PortfolioLoading() {
+  return (
+    <div className="tp-root tp-stack" style={{ marginTop: 20 }}>
+      <p role="status" className="tp-sr">Loading from Tropos Core…</p>
+      <MetricGrid label="Portfolio summary, loading">
+        {['Operating capacity', 'Planned capacity', 'Generation, last 30 days', 'Sites needing attention', 'Open alarms', 'Mean data completeness', 'Estimated savings'].map((l) => <MetricCard key={l} label={l} value={null} loading />)}
+      </MetricGrid>
+      <Card title="Needs attention"><Skeleton height={64} /></Card>
+      <Card title="Sites"><Skeleton height={160} /></Card>
+    </div>
+  );
 }
 
 export function PortfolioWorkspace({ sites, pf, periodLabel, work, missing, loadingWork }: { sites: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {

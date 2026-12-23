@@ -23,10 +23,13 @@ export const statusFamily = (s: ChargerStatus): 'ready' | 'charging' | 'offline'
   s === 'available' ? 'ready' : s === 'charging' ? 'charging' : s === 'faulted' || s === 'offline' ? 'offline' : 'waiting';
 
 export function fleetCounts(chargers: OperatorCharger[]) {
-  const live = chargers.filter((c) => c.lifecycle === 'live');
+  // C.10.6: a charger that is not installed yet cannot be offline. It was counted as offline and put on the attention list.
+  const planned = chargers.filter((c) => chargerStatus(c) === 'planned');
+  const live = chargers.filter((c) => c.lifecycle === 'live' && !planned.includes(c));
   const util = chargers.filter((c) => c.utilisation30d != null);
   return {
     live: live.length,
+    planned: planned.length,
     online: live.filter((c) => c.freshness === 'live').length,
     offline: live.filter((c) => c.freshness !== 'live').length,
     faulted: chargers.filter((c) => c.connectors.some((k) => k.status === 'faulted')).length,

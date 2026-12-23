@@ -87,6 +87,17 @@ describe('who can be sent', () => {
   });
 });
 
+describe('who may do what with a visit (C.10.6)', () => {
+  it('the owner may call a provider\'s visit off, and is not offered to choose its people', async () => {
+    const can = async (as: string) => (await req('GET', '/v1/field/visits?scope=team', as)).json.data.find((v: { id: string }) => v.id === visitId).can;
+    expect(await can(DISP)).toMatchObject({ dispatch: true, cancel: true });
+    // The energy manager acts for the customer here: what is offered is what Core accepts.
+    expect(await can(U.energyMgr)).toMatchObject({ dispatch: false, cancel: true });
+    expect((await req('GET', `/v1/field/dispatch/people?visitId=${visitId}`, U.energyMgr)).status).toBe(404);
+    expect(await can(U.harbour)).toMatchObject({ dispatch: false, cancel: false });
+  });
+});
+
 describe('names', () => {
   it('colleagues are named; the customer learns the provider, not the provider\'s person', async () => {
     for (const as of [DISP, SUP]) {

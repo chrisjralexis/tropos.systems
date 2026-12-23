@@ -17,7 +17,7 @@ export function Emissions({ v }: { v: V }) {
           <div style={{ "marginTop": "12px", "display": "flex", "gap": "7px", "flexWrap": "wrap" }}>
             {(v.periods ?? []).map((p: any, p$i: number) => (
               <Fragment key={p$i}>
-                <button onClick={p.pick} style={{ "height": "34px", "padding": "0 13px", "border": `1px solid ${p.border}`, "background": `${p.bg}`, "color": `${p.fg}`, "borderRadius": "8px", "font": "600 12.5px Archivo,sans-serif", "cursor": "pointer" }}>
+                <button onClick={p.pick} aria-pressed={p.chosen} style={{ "height": "34px", "padding": "0 13px", "border": `1px solid ${p.border}`, "background": `${p.bg}`, "color": `${p.fg}`, "borderRadius": "8px", "font": "600 12.5px Archivo,sans-serif", "cursor": "pointer" }}>
                   {p.label}
                 </button>
               </Fragment>
@@ -102,7 +102,7 @@ export function Emissions({ v }: { v: V }) {
       </div>
       <div style={{ "marginTop": "22px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "12px", "overflow": "hidden" }}>
         <div style={{ "padding": "16px 18px", "borderBottom": "1px solid #EFEDE8", "font": "600 15px Archivo,sans-serif" }}>
-          Submitted reports
+          {v.reportsTitle ?? 'Submitted reports'}
         </div>
         {(v.reports ?? []).map((r: any, r$i: number) => (
           <Fragment key={r$i}>
@@ -119,9 +119,9 @@ export function Emissions({ v }: { v: V }) {
                 <span style={{ "padding": "4px 9px", "borderRadius": "7px", "background": `${r.bg}`, "color": `${r.fg}`, "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em" }}>
                   {r.state}
                 </span>
-                <button onClick={r.open} aria-label={`PDF of ${r.name}`} style={{ "border": "0", "background": "transparent", "padding": "4px 2px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#174C4F", "cursor": "pointer", "textDecoration": "underline" }}>
+                {r.open ? <button onClick={r.open} aria-label={`PDF of ${r.name}`} style={{ "border": "0", "background": "transparent", "padding": "4px 2px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#174C4F", "cursor": "pointer", "textDecoration": "underline" }}>
                   PDF
-                </button>
+                </button> : null}
               </div>
             </div>
           </Fragment>

@@ -11,6 +11,18 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Functional audit of every product (C.10.6)
+
+Every screen, role and control was used, also with Tropos Core failing: [capabilities, journeys and defects](docs/qa/c10.6-capability-and-defects.md).
+
+- **Fixed (Energy, data honesty):** while the portfolio loaded, and after it could not be loaded, the page said "0.0 kWp, 0 operating sites, nothing needs attention". It now shows the layout and no figure.
+- **Fixed (Transition, Energy, Field):** a moment without an answer from Tropos Core was shown as "no access", as a person without permissions, or as a request to sign in again. Each application now says what happened and offers to try again; only a refusal is called one.
+- **Fixed (Operations, integrity):** after another settlement day, organisation or case was chosen, the figures of the earlier choice stayed on screen, for good if the request failed. A console panel shows only what belongs to the present choice, and every panel can be loaded again.
+- **Fixed (Operations):** a charger that is only planned no longer counts as offline, in the overview and in System health (`chargers.planned` in `GET /v1/system/health`). The access list, the decarbonisation report and the support reply have small corrections.
+- **Fixed (Energy):** "Try again" in Maintenance asks again. A persona link of the demonstration no longer shows the previous account first. The owner of an installation is offered to cancel a provider's visit, and no longer to choose its people (`can.cancel` beside `can.dispatch` in the answers about visits).
+- **Fixed (Driver):** the map failed when it opened before it had a size, and did not show the chosen charger.
+- **Changed (demonstration):** the limit of requests is raised for the local demo, where all applications share one address. A simulated vehicle is full after 60 kWh. Deployments and their limits are unchanged.
+
 ### Reliability and staging preparation (C.10.5)
 
 - **Fixed (Edge agent, data integrity, B50):** a gateway whose queue file was damaged again before Tropos Core had acknowledged the first damage reported only the second. Each damage is now its own incident, kept outside the queue, and survives restarts, power cuts and the next damage. Two damages in the same second no longer replace each other's file. When it happens during an outage, the gateway keeps its last configuration and goes on polling.

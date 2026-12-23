@@ -11,14 +11,15 @@ export const n = (v: number | null | undefined, unit = '') => (v == null ? '—'
 /** Load data for the current selection. When the selection changes, the previous data is cleared at once (never
  *  shown under the new country, period or account), and a late answer for an earlier selection is discarded. */
 export function useLoad<T>(fn: (() => Promise<T>) | null, deps: unknown[]) {
-  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: !!fn });
+  // `refused`: Core answered and said no (403). Everything else that fails says nothing about access (C.10.6).
+  const [state, setState] = useState<{ data?: T; error?: string; refused?: boolean; loading: boolean }>({ loading: !!fn });
   const latest = useRef(createLatest());
   const run = useCallback((keep = false) => {
     const ticket = latest.current.next();
     if (!fn) { setState({ loading: false }); return; }
     setState((s) => (keep ? { ...s, loading: true } : { loading: true }));
     fn().then((data) => { if (latest.current.isCurrent(ticket)) setState({ data, loading: false }); })
-      .catch((e) => { if (latest.current.isCurrent(ticket)) setState({ loading: false, error: failureText(e) }); });
+      .catch((e) => { if (latest.current.isCurrent(ticket)) setState({ loading: false, error: failureText(e), refused: e instanceof TroposApiError && e.status === 403 }); });
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
   // Before the browser draws: otherwise the earlier figures stay for a moment under a new country or period (C.10.5).
   useLayoutEffect(() => { run(); return () => latest.current.cancel(); }, [run]);

@@ -16,7 +16,7 @@ import { AlarmActions, DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCa
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { SiteStatus, workToDo } from './SiteStatus';
-import { PortfolioWorkspace } from './PortfolioWorkspace';
+import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
 import type { SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
@@ -126,7 +126,6 @@ const uploadKeys = new WeakMap<File, string>();
 
 export function EnergyApp() {
   const [token, setToken] = useState<string | null>(store.get());
-  const [me, setMe] = useState<{ name: string; roles: string; permissions: string[]; tenants: { id: string; name: string; role: string }[] } | null>(null);
   const [route, setRoute] = useState<Route>(parseRoute());
   const [ui, setUi] = useState<{ asTable: boolean; dayIx: number | null; busy: string; toast: { msg: string; tone: string } | null; form: string | null }>({ asTable: false, dayIx: null, busy: '', toast: null, form: null });
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -168,12 +167,14 @@ export function EnergyApp() {
     };
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
   }, []);
-  useEffect(() => {
-    if (!token) { setMe(null); return; }
-    client.me().then((m) => setMe({ name: m.user.displayName, roles: [...new Set(m.memberships.map((x) => x.role))].join(', '), permissions: m.permissions, tenants: m.memberships.map((x) => ({ id: x.tenantId, name: x.tenantName, role: x.role })) }))
-      // Only an authentication failure ends the session; a network error leaves it for the next attempt.
-      .catch((e) => { if (e instanceof TroposApiError && (e.status === 401 || e.status === 403)) { store.set(null); setToken(null); } });
-  }, [token, client]);
+  // C.10.6: who is signed in is loaded like everything else, so a failure is said and can be tried again. Before, one lost
+  // answer left the account without any permission for the rest of the visit ("No field work permissions").
+  const account = useLoad(token && auth.mode ? () => client.me().catch((e) => {
+    // Only an authentication failure ends the session; a network error leaves it for the next attempt.
+    if (e instanceof TroposApiError && (e.status === 401 || e.status === 403)) { store.set(null); setToken(null); }
+    throw e;
+  }) : null, [token, auth.mode]);
+  const me = useMemo(() => (account.data ? { name: account.data.user.displayName, roles: [...new Set(account.data.memberships.map((x) => x.role))].join(', '), permissions: account.data.permissions, tenants: account.data.memberships.map((x) => ({ id: x.tenantId, name: x.tenantName, role: x.role })) } : null), [account.data]);
 
   // Phase 6.5: form drafts (device, work order, dates) belong to one site and one account; clear them on a switch.
   useEffect(() => { setDraft({}); setUi((u) => ({ ...u, form: null, dayIx: null })); }, [route.name === 'site' ? route.id : null, token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -209,7 +210,8 @@ export function EnergyApp() {
     if (auth.mode !== 'dev') return;
     // A persona link always signs in as that persona (even if another demo account is signed in), then drops ?as=.
     const as = new URLSearchParams(location.search).get('as');
-    if (as && DEEP_LINK_ACCOUNTS.includes(as)) { history.replaceState(null, '', '/' + location.hash); void signIn(as, true); }
+    // The previous account is dropped first: nothing of it may be shown while the new sign-in completes (C.10.6).
+    if (as && DEEP_LINK_ACCOUNTS.includes(as)) { history.replaceState(null, '', '/' + location.hash); store.set(null); setToken(null); void signIn(as, true); }
   }, [auth.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const signOut = async () => {
     if (auth.mode === 'oidc') await holder.clear(); // revokes at Core and clears the cookie
@@ -404,7 +406,7 @@ export function EnergyApp() {
   const v = {
     // Development sign-in only: link back to the Experience Centre (the QA entry point).
     centreUrl: auth.mode === 'dev' ? experienceCentreUrl(location) : null,
-    signedIn, isSignin: !token, isPortfolio: !!token && !siteId, isSite: !!token && !!siteId && !!d,
+    signedIn, isSignin: !token, isPortfolio: !!token && !siteId, isSite: signedIn && !!siteId && !!d,
     accounts: auth.mode === 'oidc'
       ? [{ email: '', label: 'Sign in with your REAP account', note: auth.error || (auth.profile === 'staging' ? 'Closed beta · invited users only · simulated vendor data' : 'Managed identity provider'), scope: 'MFA for managers', pick: () => signIn('') }]
       : auth.mode === null ? (auth.error ? [{ email: '', label: 'Tropos Core cannot be reached', note: auth.error, scope: 'Retry', pick: () => { setAuth((a) => ({ ...a, error: '' })); setMetaTry((n) => n + 1); } }] : [])
@@ -413,7 +415,7 @@ export function EnergyApp() {
     signOut,
     // C.9.6.3 (B34): the portfolio has two views, assets and maintenance (#/maintenance), both limited by the API.
     portfolioTitle: route.name === 'maintenance' ? 'Maintenance' : route.name === 'field' ? 'Field work' : route.name === 'edge' ? 'Edge & connectivity' : 'Portfolio',
-    portfolioWorkspace: token && !siteId ? (<>
+    portfolioWorkspace: signedIn && !siteId ? (<>
       <nav aria-label="Portfolio views" className="tp-root" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 4px' }}>
         <a href="#/" className="tp-chip" aria-current={route.name === 'portfolio' ? 'page' : undefined}>Assets</a>
         {(me?.permissions ?? []).includes('workorders.read') ? <a href="#/maintenance" className="tp-chip" aria-current={route.name === 'maintenance' ? 'page' : undefined}>Maintenance</a> : null}
@@ -426,8 +428,10 @@ export function EnergyApp() {
         : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
-        : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!me ? null : !seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
-    </>) : null,
+        // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
+        : !portfolio.data ? (portfolio.error ? null : <PortfolioLoading />)
+        : <PortfolioWorkspace sites={sites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
+    </>) : token && !siteId && route.name === 'portfolio' && !account.error ? <PortfolioLoading /> : null,
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
@@ -446,14 +450,15 @@ export function EnergyApp() {
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
-    loading: (!!token && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !site.data),
+    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !site.data)),
     // Phase 6.6: say what could not be loaded, in plain words (failureText), not only the server's message.
     // C.9.1 (C91-ENG-02): an account without an Energy role (for example an organisation administrator, who manages people
     // but sees no energy data by role) is told what is missing and who can grant it, not shown a technical load error.
     error: me && !me.permissions.includes('energy.read')
       ? `Your account (${me.roles || 'no role'}) has no access to energy data. An organisation administrator can invite you with the Energy owner or Energy manager role; an administrator can also hold one of those roles.`
+      : account.error && !me && token ? `Your account could not be read, so nothing is shown. ${account.error}`
       : portfolio.error ? `The portfolio could not be loaded. ${portfolio.error}` : site.error ? `This site could not be loaded. ${site.error}` : '',
-    retry: me && !me.permissions.includes('energy.read') ? null : () => { portfolio.reload(); site.reload(); }, // retrying cannot grant access
+    retry: me && !me.permissions.includes('energy.read') ? null : () => { account.reload(); portfolio.reload(); site.reload(); siteWork.reload(); }, // retrying cannot grant access
     toast: ui.toast, toastDot: ui.toast?.tone === 'warn' ? '#E8A93B' : '#3FC59A',
     busy: ui.busy,
     canWriteEnergy: writeEnergy && !!d, canWriteWo: writeWo && !!d,
