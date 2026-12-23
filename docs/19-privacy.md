@@ -37,9 +37,25 @@ Financial and audit classes are `keep` and cannot be swept. Values are proposals
 |---|---|---|
 | Access / portability | `POST /v1/me/export` → JSON bundle (Driver: Privacy › Download my data) | Only the requester's data |
 | Rectification | `POST /v1/me/profile` | Name, phone, locale |
-| Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
+| Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`). **Off since C.10.8** (`PRIVACY_ERASURE=off`): an approval is refused until REAP has decided who approves and when (§3a) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
 | Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry |
 | Notification choices | `POST /v1/me/privacy` | Per category; acknowledgement of notice version is audited |
+
+## 3a · Requests, and who sees them (C.10.8)
+
+Operations → Tropos admin → **Privacy requests** shows every request for a copy or for erasure: when it came, how long it waits, whether it is
+done, who decided. The list holds ids only. A request opened on its own also shows the name, the person's reason, what stands in the way and its
+history; opening it is written to the audit log (`privacy.request.viewed`). Only platform administrators can see this. **The screen decides
+nothing**, and no request can be assigned to somebody.
+
+For REAP to decide before real personal data is erased:
+
+1. who approves: one administrator (today's rule in the software), two people, or one person after counsel;
+2. when a request may be declined or must wait (open contract, evidence, a legal hold), and what the person is told;
+3. within which time an answer is due (counsel);
+4. what remains: payments, issued reports, evidence and the audit log stay without the name.
+
+Then `PRIVACY_ERASURE=on` allows approvals through the API. Two people, a time limit and buttons on the screen are further work.
 
 ## 4 · DPIA framework
 

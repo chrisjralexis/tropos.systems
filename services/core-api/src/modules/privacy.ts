@@ -101,6 +101,12 @@ export async function retentionSweep(deps: Deps): Promise<Record<string, number>
   return out;
 }
 
+type Obstacle = 'erasure_off' | 'session_in_progress' | 'wallet_balance';
+const REFUSAL: Record<Obstacle, string> = {
+  erasure_off: 'erasing personal data is switched off: REAP has not decided yet who approves it and when (docs/19-privacy.md)',
+  session_in_progress: 'the user has a charging session in progress',
+  wallet_balance: 'wallet balance must be refunded to the customer before erasure',
+};
 const isPlatformAdmin = (p: { memberships: { role: string }[] }) => p.memberships.some((m) => m.role === 'platform_admin');
 
 export function registerPrivacy(app: Hono<Env>, deps: Deps) {
@@ -156,7 +162,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     const bundle = await deps.db.sys(async (q) => {
       const b = await exportBundle(q, p.userId);
       await q.query(`INSERT INTO data_requests (id, user_id, kind, state, requested_at, completed_at, result) VALUES ($1,$2,'export','completed',$3,$3,$4)`, [id, p.userId, deps.now().toISOString(), JSON.stringify({ sizeBytes: JSON.stringify(b).length })]);
-      await audit(q, c, { tenantId: null, action: 'privacy.export.generated', category: 'data_access', targetType: 'user', targetId: p.userId });
+      await audit(q, c, { tenantId: null, action: 'privacy.export.generated', category: 'data_access', targetType: 'user', targetId: p.userId, detail: { request: id } });
       return b;
     });
     c.header('content-disposition', `attachment; filename="tropos-export-${deps.now().toISOString().slice(0, 10)}.json"`);
@@ -193,9 +199,49 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
   app.get('/v1/privacy/requests', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
-    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, user_id, kind, state, requested_at, completed_at, decided_by FROM data_requests ORDER BY (state <> 'pending'), requested_at DESC, id LIMIT 201`))).rows);
-    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, userId: r.user_id, kind: r.kind, state: r.state, requestedAt: iso(r.requested_at), completedAt: iso(r.completed_at), decidedBy: r.decided_by ?? null })) });
+    const r = await deps.db.sys(async (q) => ({
+      ...cut((await q.query<Row>(`SELECT id, user_id, kind, state, requested_at, completed_at, decided_by FROM data_requests ORDER BY (state <> 'pending'), requested_at DESC, id LIMIT 201`)).rows),
+      // Counted over all requests, not over the list: the list is cut.
+      waiting: (await q.query<Row>(`SELECT count(*)::int n, min(requested_at) oldest FROM data_requests WHERE state='pending'`)).rows[0]!,
+      administrators: (await q.query<Row>(`SELECT count(DISTINCT m.user_id)::int n FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.role='platform_admin' AND u.disabled_at IS NULL`)).rows[0]!,
+    }));
+    return c.json({
+      truncated: r.truncated, waiting: num(r.waiting.n), oldestWaitingSince: iso(r.waiting.oldest), administrators: num(r.administrators.n), erasure: deps.cfg.PRIVACY_ERASURE,
+      data: r.rows.map((x) => ({ id: x.id, userId: x.user_id, kind: x.kind, state: x.state, requestedAt: iso(x.requested_at), completedAt: iso(x.completed_at), decidedBy: x.decided_by ?? null })),
+    });
   });
+
+  // One request with its history (C.10.8, N10): read only. The list keeps to pseudonymous ids; the person's name and words are here, and
+  // opening them is itself an entry in the audit log.
+  app.get('/v1/privacy/requests/:id', async (c) => {
+    const p = requireAuth(c);
+    if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
+    const out = await deps.db.sys(async (q) => {
+      const r = (await q.query<Row>(`SELECT d.id, d.user_id, d.kind, d.state, d.note, d.requested_at, d.completed_at, d.decided_by, u.display_name, u.erased_at
+        FROM data_requests d JOIN users u ON u.id=d.user_id WHERE d.id=$1`, [c.req.param('id')])).rows[0];
+      if (!r) throw notFound('request');
+      const waiting = r.state === 'pending';
+      await audit(q, c, { tenantId: null, action: 'privacy.request.viewed', category: 'data_access', targetType: 'data_request', targetId: r.id as string });
+      const history = (await q.query<Row>(`SELECT id, action, actor_user_id, actor_role, occurred_at FROM audit_events
+        WHERE (target_type='data_request' AND target_id=$1) OR (target_type='user' AND target_id=$2 AND detail->>'request'=$1)
+        ORDER BY occurred_at DESC, id DESC LIMIT 201`, [r.id, r.user_id])).rows;
+      return {
+        id: r.id, kind: r.kind, state: r.state, requestedAt: iso(r.requested_at), completedAt: iso(r.completed_at), decidedBy: r.decided_by ?? null,
+        person: { userId: r.user_id, displayName: r.display_name, erasedAt: iso(r.erased_at) },
+        // While a request waits the note holds the person's own words; the decision replaces them with its reason.
+        note: r.note ?? null, noteFrom: r.note == null ? null : waiting ? 'person' : 'administrator',
+        obstacles: waiting && r.kind === 'erasure' ? await obstacles(q, r.user_id as string) : [],
+        history: history.slice(0, 200).map((e) => ({ id: num(e.id), at: iso(e.occurred_at), action: e.action, actorUserId: e.actor_user_id ?? null, actorRole: e.actor_role ?? null })), historyTruncated: history.length > 200,
+      };
+    });
+    return c.json(out);
+  });
+  /** Why an erasure cannot be approved now. The decision asks the same questions. */
+  const obstacles = async (q: Queryable, uid: string): Promise<Obstacle[]> => {
+    const open = (await q.query<Row>(`SELECT count(*)::int n FROM charging_sessions WHERE user_id=$1 AND state IN ('requested','authorising','handshake','charging','suspended','finishing')`, [uid])).rows[0]!;
+    const w = (await q.query<Row>(`SELECT balance_minor FROM wallets WHERE user_id=$1`, [uid])).rows[0];
+    return [...(deps.cfg.PRIVACY_ERASURE === 'off' ? ['erasure_off' as const] : []), ...(num(open.n) > 0 ? ['session_in_progress' as const] : []), ...(w && num(w.balance_minor) > 0 ? ['wallet_balance' as const] : [])];
+  };
 
   const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(5).max(500) });
   app.post('/v1/privacy/requests/:id/decide', async (c) => {
@@ -210,15 +256,13 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
       const uid = r.user_id as string;
       if (uid === p.userId) throw new ApiError('forbidden', 'another administrator must decide your own request');
       if (req.decision === 'approve') {
-        const open = (await q.query<Row>(`SELECT count(*)::int n FROM charging_sessions WHERE user_id=$1 AND state IN ('requested','authorising','handshake','charging','suspended','finishing')`, [uid])).rows[0]!;
-        if (num(open.n) > 0) throw new ApiError('unprocessable', 'the user has a charging session in progress');
-        const w = (await q.query<Row>(`SELECT balance_minor FROM wallets WHERE user_id=$1`, [uid])).rows[0];
-        if (w && num(w.balance_minor) > 0) throw new ApiError('unprocessable', 'wallet balance must be refunded to the customer before erasure');
+        const [first] = await obstacles(q, uid);
+        if (first) throw new ApiError(first === 'erasure_off' ? 'conflict' : 'unprocessable', REFUSAL[first]);
       }
       const counts = req.decision === 'approve' ? await eraseUser(q, uid, at) : null;
       await q.query(`UPDATE data_requests SET state=$2, completed_at=$3, decided_by=$4, note=$5, result=$6 WHERE id=$1`,
         [r.id, req.decision === 'approve' ? 'completed' : 'rejected', at, p.userId, req.note, counts ? JSON.stringify(counts) : null]);
-      await audit(q, c, { tenantId: null, action: req.decision === 'approve' ? 'privacy.erasure.completed' : 'privacy.erasure.rejected', category: 'consent', targetType: 'user', targetId: uid, detail: counts ?? {} });
+      await audit(q, c, { tenantId: null, action: req.decision === 'approve' ? 'privacy.erasure.completed' : 'privacy.erasure.rejected', category: 'consent', targetType: 'user', targetId: uid, detail: { request: r.id, ...counts } });
       return { id: r.id, state: req.decision === 'approve' ? 'completed' : 'rejected', erased: counts };
     });
     if (out.state === 'completed') await deps.sessions.revokeAll(String((await deps.db.sys((q) => q.query<Row>('SELECT user_id FROM data_requests WHERE id=$1', [out.id]))).rows[0]!.user_id), 'erased');

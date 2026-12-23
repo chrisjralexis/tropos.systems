@@ -107,3 +107,21 @@ test('a customer is asked only for what a customer can do', () => {
   assert.equal(open.a, 'No action needed'); assert.equal(open.detail, 'Your service provider has 2 open jobs here, 1 past the due date');
   assert.equal(act([], false).detail, 'No alarms, data gaps, low output or open work');
 });
+
+// ── C.10.8: a facility whose readings come by file, as in the first pilot ──
+const file = { dataByFile: true, telemetryFreshness: 'stale' as const, latestIntervalAt: '2026-11-11T03:45:00Z', latestProvenance: 'reported', dataCompleteness: 20 / 30,
+  period: { from: '2026-10-22T04:00:00Z', to: '2026-11-21T04:00:00Z' } }; // the last file ended on 10 November, 23:45 in Grenada
+test('readings by file: no connection to check, and the days after the last file are not a gap', () => {
+  const a = by(siteAnswers({ ...base, ...file }, NOW));
+  assert.deepEqual([a['Is it generating now?']!.a, a['Is it generating now?']!.tone, a['Is it generating now?']!.detail], ['Not known from a file', 'neutral', 'Readings come by file, up to 10 Nov 2026']);
+  assert.deepEqual([a['Is the data reliable?']!.a, a['Is the data reliable?']!.detail], ['100 % complete', 'share of expected 15-minute intervals received up to the last file, 10 Nov 2026']);
+  assert.deepEqual([a['Does it need attention?']!.a, a['What should I do?']!.a, a['What should I do?']!.detail], ['No alarms recorded', 'Import the next file', 'Readings end on 10 Nov 2026']);
+  assert.ok(!Object.values(a).some((x) => /connection|stale/i.test(x.a)));
+  assert.equal(by(siteAnswers({ ...base, ...file, dataCompleteness: 15 / 30 }, NOW))['Is the data reliable?']!.a, '75 % complete'); // five days inside the files are missing
+});
+test('readings by file: overdue work and low output are told, not hidden behind the data', () => {
+  assert.equal(act([order('open', '2026-11-19')], true, file).a, 'See to overdue work');
+  assert.equal(act([], true, { ...file, underperformance: { ratio: 0.7, severity: 'investigate', basis: 'expected-yield' } }).a, 'Investigate performance');
+  assert.equal(act([order('done')], false, file).a, 'Confirm finished work');
+  assert.deepEqual([act([], false, file).a, act([], false, file).detail], ['No action needed', 'No alarms, data gaps, low output or open work up to 10 Nov 2026']);
+});

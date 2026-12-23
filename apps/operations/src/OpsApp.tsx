@@ -620,7 +620,7 @@ export class OpsApp extends Component<OpsProps, any> {
       vDisputes: s.view === 'disputes', vSupport: s.view === 'support',
       vReadiness: s.view === 'readiness', vFleetAccess: s.view === 'fleet-access',
       vNotice: s.view === 'notice', vAudit: s.view === 'audit',
-      vApprovals: s.view === 'approvals', vIncidents: s.view === 'incidents', vIntegrations: s.view === 'integrations', vTerritories: s.view === 'territories', vReconciliation: s.view === 'reconciliation', vSubscriptions: s.view === 'subscriptions', vCsmsReview: s.view === 'csms-review', vPublicChargers: s.view === 'public-chargers',
+      vPrivacy: s.view === 'privacy', vApprovals: s.view === 'approvals', vIncidents: s.view === 'incidents', vIntegrations: s.view === 'integrations', vTerritories: s.view === 'territories', vReconciliation: s.view === 'reconciliation', vSubscriptions: s.view === 'subscriptions', vCsmsReview: s.view === 'csms-review', vPublicChargers: s.view === 'public-chargers',
       fleetVehicles, fv,
       readyKpis: [
         { label: 'IN THIS WINDOW', value: String(rawFleet.length) + ' / 28', note: 'departures before 09:00', color: '#14151A' },

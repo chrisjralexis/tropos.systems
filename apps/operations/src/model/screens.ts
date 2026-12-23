@@ -25,7 +25,7 @@ export function navFor(role: Role | string): NavItem[] {
     ['national', 'National overview', M], ['emissions', 'Decarbonisation report', M], ['grid', 'Grid impact', P], ['public-chargers', 'Public charging context', P],
   ];
   if (role === 'host') return [['host-site', 'Site performance', M]];
-  if (role === 'admin') return [['admin', 'Organisations', M], ['approvals', 'Approvals & access', M], ['incidents', 'Incidents & security', M], ['integrations', 'Integrations & jobs', M], ['subscriptions', 'Subscriptions', M], ['territories', 'Territories', M], ['health', 'System health', M], ['audit', 'Audit log', M]];
+  if (role === 'admin') return [['admin', 'Organisations', M], ['approvals', 'Approvals & access', M], ['incidents', 'Incidents & security', M], ['integrations', 'Integrations & jobs', M], ['subscriptions', 'Subscriptions', M], ['territories', 'Territories', M], ['health', 'System health', M], ['privacy', 'Privacy requests', M], ['audit', 'Audit log', M]];
   if (role === 'driver') return [['driver', 'My vehicle', M], ['notice', 'Privacy notice', M]];
   return [['energy', 'Energy flow', F]];
 }
@@ -43,6 +43,7 @@ export const SCREEN_TITLES: Record<string, [string, string, Phase]> = {
   'integrations': ['Integrations & jobs', 'Vendor connections across organisations and background jobs that need a person.', 'MVP'],
   'territories': ['Territories', 'Versioned regional configuration: currency, time zone, tax and emission factor.', 'MVP'],
   'subscriptions': ['Subscriptions', 'Plans, licensed quantities and usage per organisation. No prices are held in Tropos.', 'MVP'],
+  'privacy': ['Privacy requests', 'People who asked for a copy of their data or to be erased: what waits, and what happened to each request.', 'MVP'],
   'public-chargers': ['Public charging context', 'Third-party charging locations from a public directory: context only, read-only, never REAP-managed assets, status as last reported.', 'POST-MVP'],
   'csms-review': ['Charger transactions', 'Transactions reported by the charging system that need a decision: unmatched, energy mismatch or silent.', 'MVP'],
   'reconciliation': ['Payment reconciliation', 'Daily comparison of Tropos payments and refunds with provider settlement.', 'MVP'],

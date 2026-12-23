@@ -142,7 +142,7 @@
       "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed()"
     },
     "src/modules/privacy.ts": {
-      "count": 12,
+      "count": 13,
       "pattern": "the caller's own data (export, preferences, erasure request); privacy governance for platform admins"
     },
     "src/modules/public-data.ts": {

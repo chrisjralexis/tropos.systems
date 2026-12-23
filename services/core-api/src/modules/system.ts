@@ -78,7 +78,7 @@ export function registerSystem(app: Hono<Env>, deps: Deps) {
     database: deps.db.kind, authMode: deps.cfg.AUTH_MODE, profile: profileOf(deps.cfg),
     // Public sign-in configuration for authorization-code + PKCE clients (no secrets).
     auth: deps.cfg.AUTH_MODE === 'oidc' ? { issuer: deps.cfg.OIDC_ISSUER, clientId: deps.cfg.OIDC_CLIENT_ID ?? null, audience: deps.cfg.OIDC_AUDIENCE ?? null } : { devSignIn: true },
-    simulation: { charging: deps.charging.simulated, payments: deps.payments.simulated, vehicleTelemetry: true, energyTelemetry: true },
+    simulation: { charging: deps.charging.simulated, payments: deps.payments.simulated, vehicleTelemetry: deps.cfg.CAPS.telematics === 'simulated', energyTelemetry: deps.cfg.CAPS.energy_monitoring === 'simulated' },
     energyControlEnabled: ENERGY_CONTROL_ENABLED,
     notice: profileOf(deps.cfg) === 'demo' ? 'Demo. Synthetic data only — no real chargers, payments, vehicles or energy systems are connected.'
       : profileOf(deps.cfg) === 'staging' ? 'Staging (closed beta). Invited users; chargers, payments and vendor data are simulated.' : 'Production.',

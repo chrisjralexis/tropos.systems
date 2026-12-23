@@ -30,6 +30,7 @@ import { Notice } from './views/Notice';
 import { Audit } from './views/Audit';
 import { ChargerMaintenance, GettingStarted, JobFailures, MessageDelivery, ReportingConsent, SupportCasePanel } from './Workflows';
 import { AiControls } from './AiControls';
+import { PrivacyRequests } from './views/PrivacyRequests';
 import { StorageReconciliation } from './StorageReconciliation';
 import { CsmsReview, FleetVehicleOnboarding, PaymentReconciliation, PublicChargingContext, PlatformAccounts, PlatformApprovals, PlatformIncidents, PlatformIntegrations, PlatformSubscriptions, PlatformTerritories } from './PlatformConsole';
 import { Disputes } from './views/Disputes';
@@ -265,6 +266,7 @@ export function Template({ v }: { v: V }) {
             {v.vFleetAccess ? <FleetAccess v={v} /> : null}
             {v.vNotice ? <Notice v={v} /> : null}
             {v.vAudit ? <Audit v={v} /> : null}
+            {v.vPrivacy && v.console ? <PrivacyRequests {...v.console} /> : null}
             {v.vApprovals && v.console ? <PlatformApprovals {...v.console} /> : null}
             {v.vIncidents && v.console ? <PlatformIncidents {...v.console} /> : null}
             {v.vIncidents && v.console ? <PlatformAccounts {...v.console} /> : null}
@@ -274,7 +276,7 @@ export function Template({ v }: { v: V }) {
             {v.vSubscriptions && v.console ? <PlatformSubscriptions {...v.console} /> : null}
             {v.vCsmsReview && v.console ? <CsmsReview {...v.console} /> : null}
             {v.vPublicChargers && v.console ? <PublicChargingContext {...v.console} /> : null}
-            {(v.vApprovals || v.vIncidents || v.vIntegrations || v.vTerritories || v.vReconciliation || v.vSubscriptions || v.vCsmsReview || v.vPublicChargers) && !v.console ? <div style={{ maxWidth: '860px', padding: '18px', background: '#fff', border: '1px solid #D8D5CF', borderRadius: '12px', font: '400 13px/1.5 Archivo,sans-serif', color: '#5F6270' }}>This screen works only when connected to Tropos Core. Sign in to load live data; it has no design sample.</div> : null}
+            {(v.vApprovals || v.vIncidents || v.vIntegrations || v.vTerritories || v.vReconciliation || v.vSubscriptions || v.vCsmsReview || v.vPublicChargers || v.vPrivacy) && !v.console ? <div style={{ maxWidth: '860px', padding: '18px', background: '#fff', border: '1px solid #D8D5CF', borderRadius: '12px', font: '400 13px/1.5 Archivo,sans-serif', color: '#5F6270' }}>This screen works only when connected to Tropos Core. Sign in to load live data; it has no design sample.</div> : null}
             {v.vDisputes ? <Disputes v={v} /> : null}
             {v.vSupport ? <Support v={v} /> : null}
             {v.vSupport && v.casePanel ? <SupportCasePanel key={v.casePanel.caseId} {...v.casePanel} /> : null}

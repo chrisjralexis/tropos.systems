@@ -55,8 +55,8 @@ export function Template({ v }: { v: V }) {
                 </div>
               </>
             ) : null}
-            <span title="All readings are synthetic. No inverter, battery or meter is connected." style={{ "marginLeft": "auto", "padding": "4px 8px", "borderRadius": "6px", "background": "#2E2410", "border": "1px solid #55400F", "color": "#D8C79C", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "whiteSpace": "nowrap" }}>
-              SYNTHETIC DATA · MONITOR ONLY
+            <span title={v.simulatedData ? 'All readings are synthetic. No inverter, battery or meter is connected.' : 'Tropos reads and shows. It sends no command to equipment.'} style={{ "marginLeft": "auto", "padding": "4px 8px", "borderRadius": "6px", "background": "#2E2410", "border": "1px solid #55400F", "color": "#D8C79C", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "whiteSpace": "nowrap" }}>
+              {v.simulatedData ? 'SYNTHETIC DATA · MONITOR ONLY' : 'MONITOR ONLY'}
             </span>
           </div>
         </header>
@@ -327,7 +327,7 @@ export function Template({ v }: { v: V }) {
                     Equipment & integrations
                   </h2>
                   <p style={{ "margin": "0 0 12px", "font": "400 12.5px/1.5 Archivo,sans-serif", "color": "#5F6270", "textWrap": "pretty" }}>
-                    CONNECTED appears only after an authorised integration-test plan is signed off. None are connected in this build.
+                    CONNECTED appears only after an authorised integration-test plan is signed off.{v.simulatedData ? ' None are connected in this build.' : ''}
                   </p>
                   <div className="en-scroll" tabIndex={0} role="region" aria-label="Equipment and integrations table (scrolls sideways on small screens)" style={{ "overflowX": "auto" }}>
                     <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "520px" }}>
@@ -408,13 +408,13 @@ export function Template({ v }: { v: V }) {
                     {/* C.9R H1: an uncontrolled preview is labelled as such and is not the primary action; customers rely on the
                         issued revisions under Engineering reports. */}
                     <h2 style={h2}>Quick performance preview (not a controlled report)</h2>
-                    <p style={note}>Generated from current data for a quick look: not reviewed, approved or issued. For anything to rely on, use the issued reports under <b>Engineering reports</b> below. Figures are synthetic in this build and say so.</p>
+                    <p style={note}>Generated from current data for a quick look: not reviewed, approved or issued. For anything to rely on, use the issued reports under <b>Engineering reports</b> below.{v.simulatedData ? ' Figures are synthetic in this build and say so.' : ''}</p>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <button onClick={v.downloadHtml} disabled={v.busy === 'report-html'} style={btn}>Open preview (print to PDF)</button>
                       <button onClick={v.downloadCsv} disabled={v.busy === 'report-csv'} style={btn}>Download preview CSV</button>
                     </div>
                   </div>
-                  {v.canWriteEnergy && !v.isPlanned ? (
+                  {v.canWriteEnergy && !v.isPlanned && v.simulatedData ? (
                     <div style={{ ...card, display: v.show.ingestion ? 'block' : 'none' }}>
                       <h2 style={h2}>Data ingestion</h2>
                       <p style={note}>Simulates a vendor platform payload for this site. It is stored raw (SHA-256, duplicates ignored), then normalised to 15-minute intervals marked REPORTED. No real vendor account is connected.</p>

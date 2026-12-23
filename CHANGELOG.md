@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Requests about personal data, and the API of the first offering (C.10.8)
+
+- **Added (Operations):** Tropos admin → **Privacy requests**: what waits, since when, who can see it, and one request with its reason, what stands in the way and its history. It reads only.
+- **Changed (privacy):** erasing a person's data for good is off (`PRIVACY_ERASURE=off`). Until now one administrator could approve it, although REAP has not decided who may. People can still ask, and a request can be declined.
+- **Added (API):** the answers of 137 of 369 operations are described and checked (87 before): import, reports, commissioning, equipment, connections, service partners, documents and privacy requests. 89 refusals that the document did not name are in it now.
+- **Fixed (Energy):** the header said "synthetic data" in every deployment, also above a customer's own readings; the data page offered a simulated payload where simulation is off. Both ask the deployment now. The same in `/v1/meta` and on the health page of Operations.
+- **Fixed (Energy):** a facility whose readings come by file was told for ever to "check the data connection", and overdue work or low output never showed. It says up to when there are readings, and asks for the next file.
+- **Changed (Energy):** the list of reports shows the status next to the reference, and marks a report whose readings changed after it was prepared. Times in the table of revisions stay on one line.
+- **Changed (design system):** buttons to choose a file look like the others; lists of facts put the value below its name on a phone.
+
 ### The first pilot, rehearsed with synthetic customers (C.10.8)
 
 - **Fixed (import):** `"1,5"` was stored as 15 kWh, 31 February as 3 March, and a reading of the year 2036 made a facility look current. What cannot be true is refused now with its line and the reason: also more than the panels can produce (Wh as kWh). Hours after a change of the clocks were one hour wrong.

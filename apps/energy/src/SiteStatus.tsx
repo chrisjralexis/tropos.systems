@@ -4,10 +4,11 @@
 // planned facility is "not applicable", never zero (ADR-0008). Each answer links to the tab where it can be acted on.
 import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { received } from './attention';
 import { onDay } from './dates';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
-  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance'> & { timezone?: string };
+  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile'> & Partial<Pick<EnergySiteSummaryDto, 'period'>> & { timezone?: string };
 /** Work on the site that somebody still has to act on (C.10.3A). `mine`: this person does the work; otherwise a customer. */
 export type Work = { overdue: number; open: number; awaiting: number; mine: boolean };
 export function workToDo(orders: { state: string; dueOn: string | null; customerAck?: unknown }[], today: string, mine: boolean): Work {
@@ -32,6 +33,8 @@ export function currentOperation(s: Site, now = Date.now()): Answer {
   if (s.lifecycle === 'planned') return { q, a: 'Not applicable', tone: 'neutral', detail: 'Planned facility, not in service', tab: 'commissioning' };
   const fresh = s.telemetryFreshness ?? (s.latestIntervalAt ? 'stale' : 'unavailable');
   if (fresh === 'unavailable' || !s.latestIntervalAt) return { q, a: 'Unknown — no telemetry', tone: 'warn', detail: 'Commissioned, but Tropos has received no interval data; current operation cannot be confirmed', tab: 'data' };
+  // C.10.8: readings that come by file say what was, never what is. That is not a fault of a connection.
+  if (s.dataByFile) return { q, a: 'Not known from a file', tone: 'neutral', detail: `Readings come by file, up to ${onDay(s.latestIntervalAt, s.timezone)}`, tab: 'data' };
   const sim = s.latestProvenance === 'simulated' ? 'simulated data · ' : '';
   if (fresh === 'stale') return { q, a: 'Unknown — data stale', tone: 'warn', detail: `${sim}last interval ${ago(s.latestIntervalAt, now)}; current state cannot be confirmed`, tab: 'data' };
   const h = localHour(s.latestIntervalAt, s.timezone ?? 'America/Grenada');
@@ -53,7 +56,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   const label = (r: number) => (up?.basis === 'irradiance-adjusted' ? `PR ${Math.round(r * 100)} %` : `${Math.round(r * 100)} % of expected`);
   const flagged = up != null && up.severity !== 'none';
   const now0 = currentOperation(s, now);
-  const fresh = s.telemetryFreshness ?? 'unavailable';
+  const fresh = s.telemetryFreshness ?? 'unavailable', byFile = !!s.dataByFile, share = received(s) ?? 0;
   const out: Answer[] = [];
   out.push(planned ? { q: 'Is it in service?', a: 'Planned', tone: 'neutral', detail: s.commissionedOn ? `Target commissioning ${onDay(s.commissionedOn)} (a plan, not a date of operation)` : 'Not yet commissioned', tab: 'commissioning' }
     : { q: 'Is it in service?', a: 'Commissioned', tone: 'ok', detail: s.commissionedOn ? `In service since ${onDay(s.commissionedOn)}` : 'Commissioning date not recorded', tab: 'commissioning' });
@@ -64,27 +67,31 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
     : { q: 'Is it performing?', a: label(ratio), tone: 'ok', detail: `${fmtNumber(s.generationKwh, 0)} kWh in the period · ${up!.basis === 'irradiance-adjusted' ? 'performance ratio within threshold' : 'within the expected-yield model (an estimate)'}`, tab: 'performance' });
   out.push(s.openAlarms > 0 ? { q: 'Does it need attention?', a: `${s.openAlarms} open alarm${s.openAlarms === 1 ? '' : 's'}`, tone: 'danger', detail: 'Review and raise a work order', tab: 'maintenance' }
     : planned ? na('Does it need attention?', 'commissioning')
+    : byFile ? { q: 'Does it need attention?', a: 'No alarms recorded', tone: 'neutral', detail: 'A file brings no alarms; the manufacturer’s portal may show some', tab: 'maintenance' }
     : fresh !== 'live' ? { q: 'Does it need attention?', a: 'No alarms received', tone: 'warn', detail: 'Without recent data, faults may not have been detected', tab: 'maintenance' }
     : { q: 'Does it need attention?', a: 'No open alarms', tone: 'ok', detail: 'Based on alarms Tropos received', tab: 'maintenance' });
   // null: it was not in service in this period (C.10.7), so nothing was expected of it.
   out.push(planned ? na('Is the data reliable?') : s.dataCompleteness == null ? { q: 'Is the data reliable?', a: 'Not applicable', tone: 'neutral', detail: 'Not in service in this period', tab: 'data' } : {
-    q: 'Is the data reliable?', a: `${Math.round(s.dataCompleteness * 100)} % complete${fresh === 'stale' ? ' · stale' : fresh === 'unavailable' ? ' · none received' : ''}`, tab: 'data',
-    tone: fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
-    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received in the period${s.latestIntervalAt ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
+    q: 'Is the data reliable?', a: `${Math.round(share * 100)} % complete${byFile ? '' : fresh === 'stale' ? ' · stale' : fresh === 'unavailable' ? ' · none received' : ''}`, tab: 'data',
+    tone: byFile ? (share >= 0.95 ? 'ok' : 'warn') : fresh !== 'live' ? 'warn' : s.dataCompleteness >= 0.95 ? (simulated ? 'info' : 'ok') : s.dataCompleteness >= 0.8 ? 'warn' : 'danger',
+    detail: `${simulated ? 'Simulated (synthetic) data · ' : ''}share of expected 15-minute intervals received ${byFile && s.latestIntervalAt ? `up to the last file, ${onDay(s.latestIntervalAt, s.timezone)}` : 'in the period'}${s.latestIntervalAt && !byFile ? ` · latest ${ago(s.latestIntervalAt, now)}` : ''}`,
   });
   // C.10.3A: work that waits for this person counts too. "No action needed" used to stand above an open repair, and above a
   // finished job that only the customer can confirm.
   const w = work, first = 'The first of the above that applies';
+  const nextFile = { a: 'Import the next file', tab: 'data', tone: 'info' as Tone, detail: s.latestIntervalAt ? `Readings end on ${onDay(s.latestIntervalAt, s.timezone)}` : first };
   const action: { a: string; tab: string; tone: Tone; detail: string } = planned ? { a: 'Complete commissioning', tab: 'commissioning', tone: 'info', detail: first }
     : now0.a === 'Zero output in daylight' ? { a: 'Investigate zero output', tab: 'maintenance', tone: 'danger', detail: first }
     : s.openAlarms > 0 ? { a: 'Resolve open alarms', tab: 'maintenance', tone: 'danger', detail: first }
-    : fresh !== 'live' || s.generationKwh == null || (s.dataCompleteness ?? 0) < 0.8 ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
+    : byFile && s.generationKwh == null ? nextFile
+    : !byFile && (fresh !== 'live' || s.generationKwh == null || (s.dataCompleteness ?? 0) < 0.8) ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
     : w.mine && w.overdue ? { a: 'See to overdue work', tab: 'maintenance', tone: 'danger', detail: `${jobs(w.overdue)} past the due date` }
     : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn', detail: first }
     : !w.mine && w.awaiting ? { a: 'Confirm finished work', tab: 'maintenance', tone: 'warn', detail: `${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for you to confirm or dispute` }
     : w.mine && w.open ? { a: `See to ${jobs(w.open, 'open ')}`, tab: 'maintenance', tone: 'info', detail: 'Work is recorded here and not finished' }
+    : byFile && fresh !== 'live' && w.mine ? nextFile
     : { a: 'No action needed', tab: w.open ? 'maintenance' : 'reports', tone: 'ok',
-      detail: w.open ? `Your service provider has ${jobs(w.open, 'open ')} here${w.overdue ? `, ${w.overdue} past the due date` : ''}` : `No alarms, data gaps, low output or open work${w.mine && w.awaiting ? `. ${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for the customer to confirm` : ''}` };
+      detail: w.open ? `Your service provider has ${jobs(w.open, 'open ')} here${w.overdue ? `, ${w.overdue} past the due date` : ''}` : `No alarms, data gaps, low output or open work${byFile ? ` up to ${onDay(s.latestIntervalAt, s.timezone)}` : ''}${w.mine && w.awaiting ? `. ${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for the customer to confirm` : ''}` };
   out.push({ q: 'What should I do?', a: action.a, tone: action.tone, detail: action.detail, tab: action.tab });
   out.push(planned ? na('What is the financial impact?') : s.estimatedSavings == null ? { q: 'What is the financial impact?', a: '—', tone: 'neutral', detail: 'Not shared with your role, or no tariff recorded' }
     : { q: 'What is the financial impact?', a: fmtMoney(s.estimatedSavings.amountMinor, s.estimatedSavings.currency), tone: 'info', detail: 'Estimated savings from recorded tariffs; not invoiced revenue', tab: 'reports' });

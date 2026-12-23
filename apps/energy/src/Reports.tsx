@@ -19,7 +19,7 @@ type Revision = { id: string; revision: number; state: State; replacedBy?: strin
   events?: { action: string; actor: string | null; note: string | null; at: string | null }[]; acknowledgements: Ack[] };
 type Report = { id: string; reference: string; kind: string; siteId: string; from: string | null; to: string | null; commissioningRecordId: string | null; legacyAttestationId: string | null; revisions: Revision[] };
 type Authority = { canPrepare: boolean; canApprove: boolean; canIssue: boolean; canAcknowledge: boolean; financialVisible: boolean };
-type List = { data: Report[] } & Authority;
+type List = { data: (Report & { /** see Detail */ readingsChangedAt?: string | null })[] } & Authority;
 type Detail = Report & Authority & { viewerId: string; currentIssuedRevisionId: string | null; /** Readings of the period arrived or were corrected after the newest revision was prepared (report staff only). */ readingsChangedAt?: string | null };
 
 export const STATE: Record<State, { label: string; tone: Tone }> = {
@@ -127,15 +127,15 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
             <DataTable rows={rows} rowKey={(r) => r.id} caption="Reports for this facility" onRowClick={(r) => setOpen(open === r.id ? null : r.id)} selected={open ?? undefined}
               columns={[
                 { id: 'ref', header: 'Reference', cell: (r) => <span className="tp-mono">{r.reference}</span>, sort: (r) => r.reference },
+                { id: 'state', header: 'Status', cell: (r) => <><Badge tone={STATE[latest(r).state].tone} dot>{STATE[latest(r).state].label}</Badge>{r.readingsChangedAt && latest(r).state !== 'withdrawn' ? <> <Badge tone="warn" title={`Readings of this period changed on ${when(r.readingsChangedAt)}, after the revision was prepared`}>Readings changed</Badge></> : null}</>, sort: (r) => latest(r).state },
                 { id: 'kind', header: 'Report', cell: (r) => KIND[r.kind] ?? r.kind, sort: (r) => r.kind },
                 { id: 'period', header: 'Period', cell: (r) => period(r), sort: (r) => r.from ?? '' },
                 { id: 'rev', header: 'Revision', cell: (r) => `Rev ${latest(r).revision}`, numeric: true },
-                { id: 'state', header: 'Status', cell: (r) => <Badge tone={STATE[latest(r).state].tone} dot>{STATE[latest(r).state].label}</Badge>, sort: (r) => latest(r).state },
                 { id: 'ack', header: 'Customer', cell: (r) => { const a = r.revisions.flatMap((v) => v.acknowledgements.map((x) => ({ ...x, rev: v.revision }))).at(-1); return a ? <Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status === 'accepted' ? 'Accepted' : 'Disputed'} (rev {a.rev})</Badge> : '—'; } },
               ]} />
           ) : <EmptyState title={list.canPrepare ? 'No reports yet' : 'No issued reports yet'}>{list.canPrepare ? 'Prepare a draft from current data; it is not visible to the customer until it has been approved by a second person and issued.' : 'Reports appear here once REAP has reviewed, approved and issued them.'}</EmptyState>}
           <p style={{ margin: 0, fontSize: 12.5, color: 'var(--tp-color-text-muted)' }}>Issuing records the report in Tropos; it does not e-mail or send it. Tropos adds no signature, engineering stamp or professional certification, and a software approval is not evidence of professional competence.</p>
-          {backHref ? <a href={backHref} style={{ fontSize: 13 }}>← Back to the site overview</a> : null}
+          {backHref ? <a className="tp-link" href={backHref}>← Back to the site overview</a> : null}
         </div>
       </Card>
       {open ? <ReportDetail key={open} reportId={open} fetcher={fetcher} toast={toast} onChanged={() => void load()} /> : null}
@@ -249,10 +249,10 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         <DataTable rows={[...d.revisions].reverse()} rowKey={(v) => v.id} caption="Revisions"
           columns={[
             { id: 'rev', header: 'Rev', cell: (v) => v.revision, numeric: true },
-            { id: 'state', header: 'Status', cell: (v) => <><Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge>{v.state === 'superseded' && replacement(v) ? <div style={{ fontSize: 12 }}>replaced by rev {replacement(v)!.revision} · {when(v.supersededAt)}</div> : null}{v.state === 'withdrawn' ? <div style={{ fontSize: 12 }}>{when(v.withdrawnAt)}</div> : null}{v.statusNotice ? <div style={{ fontSize: 12 }} data-testid="revision-status-notice">{v.statusNotice}</div> : null}</> },
-            { id: 'prep', header: 'Prepared', cell: (v) => <>{v.preparedByName ?? v.preparedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.preparedAt, true)}</span></> },
-            { id: 'appr', header: 'Approved', cell: (v) => (v.approvedBy ? <>{v.approvedByName ?? v.approvedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.approvedAt, true)}</span></> : '—') },
-            { id: 'iss', header: 'Issued', cell: (v) => (v.issuedBy ? <>{v.issuedByName ?? v.issuedBy}<br /><span className="tp-mono" style={{ fontSize: 11 }}>{when(v.issuedAt, true)}</span></> : '—') },
+            { id: 'state', header: 'Status', cell: (v) => <><Badge tone={STATE[v.state].tone}>{STATE[v.state].label}</Badge>{v.state === 'superseded' && replacement(v) && !v.statusNotice ? <div style={{ fontSize: 12 }}>replaced by rev {replacement(v)!.revision} · {when(v.supersededAt)}</div> : null}{v.state === 'withdrawn' ? <div style={{ fontSize: 12 }}>{when(v.withdrawnAt)}</div> : null}{v.statusNotice ? <div style={{ fontSize: 12 }} data-testid="revision-status-notice">{v.statusNotice}</div> : null}</> },
+            { id: 'prep', header: 'Prepared', cell: (v) => <>{v.preparedByName ?? v.preparedBy}<br /><span className="tp-mono" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{when(v.preparedAt, true)}</span></> },
+            { id: 'appr', header: 'Approved', cell: (v) => (v.approvedBy ? <>{v.approvedByName ?? v.approvedBy}<br /><span className="tp-mono" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{when(v.approvedAt, true)}</span></> : '—') },
+            { id: 'iss', header: 'Issued', cell: (v) => (v.issuedBy ? <>{v.issuedByName ?? v.issuedBy}<br /><span className="tp-mono" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{when(v.issuedAt, true)}</span></> : '—') },
             // C.9R RC-04: an earlier issued revision opens as its unchanged original, labelled with its current status.
             { id: 'doc', header: 'Document', cell: (v) => (v.issuedAt && v.id !== cur.id ? <Button size="sm" onClick={() => void openDoc(v, 'html')}>{`Open original (${STATE[v.state].label.toLowerCase()})`}</Button> : '—') },
             { id: 'sha', header: 'Content SHA-256', cell: (v) => <span className="tp-mono" title={v.contentSha256} style={{ fontSize: 11 }}>{short(v.contentSha256)}{v.variant === 'restricted' ? ' (restricted)' : ''}</span> },

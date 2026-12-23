@@ -30,7 +30,7 @@ export const ROLE_ACCOUNTS: Record<Role, string> = {
 };
 export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', 'disputes', 'support', 'tariffs', 'revenue', 'fleet-overview', 'vehicles', 'readiness', 'costs',
   'portfolio', 'departments', 'access', 'national', 'host-site', 'admin', 'health', 'audit', 'driver', 'energy',
-  'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers']);
+  'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers', 'privacy']);
 
 import { ago, dayHm, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
@@ -661,7 +661,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       row('Tropos API', true, 'Responding (this page loaded from it)'),
       row('Database', true, `${hl.database === 'pg' ? 'PostgreSQL' : 'Embedded PGlite (development)'}`),
       row('CPMS / OCPP', hl.chargers.online === hl.chargers.total, `${hl.chargers.online} of ${hl.chargers.total} chargers reporting${hl.chargers.planned ? ` · ${hl.chargers.planned} planned` : ''} · ${hl.simulation ? 'SIMULATED adapter' : 'live'}`),
-      row('Energy telemetry', !!hl.energyLatestInterval, `Latest interval ${dayHm(hl.energyLatestInterval)} · synthetic`),
+      row('Energy telemetry', !!hl.energyLatestInterval, `Latest interval ${dayHm(hl.energyLatestInterval)}${AUTH.profile === 'production' ? '' : ' · synthetic'}`),
       ...(hl.integrations as any[]).map((i) => row(`Adapter · ${i.adapter}`, true, `${i.count} connection(s) · ${i.status}`)),
     ];
   }

@@ -74,6 +74,8 @@ The report also gives the first and the last interval on the facility's own cloc
 
 The response holds the validation report, plus the counts `written`, `corrected`, `unchanged` and `keptMeasured`. An interval that is already there exactly so is left alone: the same file twice, or months that overlap, change nothing.
 
+**A facility whose latest reading came with a file** (`dataByFile` in the answers of `/v1/energy/sites`) has no connection that could say what happens now. The pages say up to when there are readings and ask for the next file; the days after the last file are not counted as a gap. Overdue work and low output come before that.
+
 ## 3 · Export: `GET /v1/energy/sites/{id}/intervals.csv`
 
 Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`

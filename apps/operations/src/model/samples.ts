@@ -50,7 +50,7 @@ export const SCREEN_STATE = new Set([
   'setFleet', 'setOperator', 'setOrgRole', 'setAdmin', 'setDriver', 'setEnergy', 'setHost', 'setMinistry',
   ...['Fleet', 'Operator', 'OrgRole', 'Admin', 'Driver', 'Energy', 'Host', 'Ministry'].flatMap((r) => ['b', 'g', 'c', 'p'].map((k) => k + r)),
   'vFleetOverview', 'vVehicles', 'vSchedule', 'vDepot', 'vCosts', 'vOpOverview', 'vChargers', 'vSessions', 'vTariffs', 'vRevenue', 'vAdmin', 'vDriver', 'vEnergy', 'vPortfolio', 'vDepartments', 'vAccess', 'vHostSite', 'vHealth',
-  'vDisputes', 'vSupport', 'vReadiness', 'vFleetAccess', 'vNotice', 'vAudit', 'vApprovals', 'vIncidents', 'vIntegrations', 'vTerritories', 'vReconciliation', 'vSubscriptions', 'vCsmsReview', 'vPublicChargers', 'vNational', 'vEmissions', 'vGrid',
+  'vDisputes', 'vSupport', 'vReadiness', 'vFleetAccess', 'vNotice', 'vAudit', 'vPrivacy', 'vApprovals', 'vIncidents', 'vIntegrations', 'vTerritories', 'vReconciliation', 'vSubscriptions', 'vCsmsReview', 'vPublicChargers', 'vNational', 'vEmissions', 'vGrid',
   'toasts', 'closePanels', 'bellDot', 'alertsOpen', 'alertsExpanded', 'toggleAlerts', 'userOpen', 'userExpanded', 'toggleUser', 'signOut', 'resetDemo',
   'testsOpen', 'openTests', 'testsTotal', 'testsDoneCount', 'testsPct', 'clearTests', 'copyResults', 'exportCsv', 'exportPdf',
   'vehChips', 'vehNone', 'vehClear', 'manual', 'manualPressed', 'manLabel', 'manBg', 'manFg', 'manBorder', 'optimise', 'optLabel', 'optBg', 'optFg', 'optBorder',
