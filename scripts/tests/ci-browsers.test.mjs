@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('../ci-browsers.sh', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('../ci-browsers.sh', import.meta.url));
 const only = { skip: process.platform === 'linux' ? false : 'Linux only' };
 
 /** Runs the script with a list of mirrors. A mirror named "slow" never answers, "broken" fails at once, others deliver. */
