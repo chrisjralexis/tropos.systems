@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { CONTRIBUTION_INDICATORS, CONTRIBUTION_MAX_SHARE, CONTRIBUTION_METHOD_VERSION, CONTRIBUTION_MIN_ORGANISATIONS, CONTRIBUTION_MIN_RECORDS, CONTRIBUTION_RULES, contributionIndicator, localPeriod,
   type ContributionIndicator } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { arg, audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, arg, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
@@ -356,8 +356,8 @@ export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const code = arg(CODE, c.req.param('code'));
     staff(await rolesIn(p, code));
-    const rows = (await deps.db.sys(async (q) => { await withdrawLapsed(q, c, { jurisdiction: code }); return q.query<Row>('SELECT * FROM ecosystem_contributions WHERE jurisdiction=$1 ORDER BY created_at DESC LIMIT 200', [code]); })).rows;
-    return c.json({ data: rows.map(dto) });
+    const { rows, truncated } = cut((await deps.db.sys(async (q) => { await withdrawLapsed(q, c, { jurisdiction: code }); return q.query<Row>('SELECT * FROM ecosystem_contributions WHERE jurisdiction=$1 ORDER BY (state NOT IN (\'submitted\',\'reviewed\')), created_at DESC, id LIMIT 201', [code]); })).rows);
+    return c.json({ truncated, data: rows.map(dto) });
   });
 
   const load = async (p: Principal, id: string) => {

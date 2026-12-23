@@ -14,7 +14,7 @@ const pill = (bg: string, fg: string) => ({ padding: '2px 8px', borderRadius: '9
 export interface AccessAdminProps {
   tenantId: string;
   roles: { value: string; label: string }[];
-  invitations: { id: string; email: string; role: string; state: string; expiresAt: string }[];
+  /** null: they could not be read. */ invitations: { id: string; email: string; role: string; state: string; expiresAt: string }[] | null; invitationsMore?: string | null;
   users: { id: string; name: string; role: string; canDeactivate: boolean }[];
   invite: (email: string, role: string) => Promise<string | null>;
   revoke: (id: string) => void;
@@ -38,8 +38,8 @@ export function AccessAdmin(a: AccessAdminProps) {
       </form>
       {token ? <p role="status" style={{ margin: '10px 0 0', padding: '10px 12px', background: '#FDF6E7', borderRadius: '9px', font: "400 12px/1.5 'JetBrains Mono',monospace", color: '#7A4E06', wordBreak: 'break-all' }}>No email service is connected in this build. Share this single-use invitation code securely: {token}</p> : null}
       <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {a.invitations.length === 0 ? <p style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>No invitations yet.</p> : null}
-        {a.invitations.map((i) => (
+        {!a.invitations?.length ? <p style={{ margin: 0, font: '400 13px Archivo,sans-serif', color: '#5F6270' }}>{a.invitations ? 'No invitations yet.' : 'The invitations could not be loaded. Load the page again to see them.'}</p> : null}
+        {(a.invitations ?? []).map((i) => (
           <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '9px 0', borderTop: '1px solid #EFEDE8' }}>
             <div style={{ minWidth: 0 }}><div style={{ font: '500 13px Archivo,sans-serif' }}>{i.email}</div><div style={{ font: '400 12px Archivo,sans-serif', color: '#5F6270' }}>{i.role.replace(/_/g, ' ')} · expires {i.expiresAt.slice(0, 10)}</div></div>
             <span style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -48,6 +48,7 @@ export function AccessAdmin(a: AccessAdminProps) {
             </span>
           </div>
         ))}
+        {a.invitationsMore ? <p style={{ ...sub, margin: 0 }}>{a.invitationsMore}</p> : null}
       </div>
       {a.users.some((u) => u.canDeactivate) ? (
         <div style={{ marginTop: '16px' }}>

@@ -106,6 +106,7 @@ export interface EnergySiteDetail extends EnergySiteSummaryDto {
   bucket: 'day' | 'hour'; timezone: string;
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */
   series: { t: string; generationKwh: number | null; consumptionKwh: number | null; gridImportKwh: number | null; gridExportKwh: number | null; batterySocPct: number | null; complete: boolean }[];
+  /** What is open comes first; `…Truncated`: older finished ones are not listed. */ alarmsTruncated: boolean; workOrdersTruncated: boolean;
   alarms: { id: string; deviceId: string | null; severity: string; message: string; source: string; raisedAt: string; clearedAt: string | null }[];
   workOrders: { id: string; kind: string; title: string; state: string; dueOn: string | null; alarmId: string | null; deviceId: string | null; findings: string | null; completedAt: string | null;
     customerAck?: { status: 'accepted' | 'disputed'; at: string | null; note: string | null } | null }[];
@@ -121,7 +122,20 @@ export function createTroposClient(opts: ClientOptions) {
   const f = opts.fetch ?? fetch;
   const base = opts.baseUrl.replace(/\/$/, '');
 
-  async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, retried = false): Promise<T> {
+  /** A change that is on its way and asked for once more, word for word, is a second press of the same button, not a second change (C.10.7):
+   *  both callers get the one answer. Once it is answered the same change can be asked for again. */
+  const sending = new Map<string, Promise<unknown>>();
+  function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+    if (method === 'GET') return send<T>(method, path, body);
+    const key = `${opts.getTenant?.() ?? ''} ${path} ${JSON.stringify(body) ?? ''}`;
+    const first = sending.get(key) as Promise<T> | undefined;
+    if (first) return first;
+    const p = send<T>(method, path, body).finally(() => sending.delete(key));
+    sending.set(key, p);
+    return p;
+  }
+
+  async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown, retried = false): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json' };
     const token = opts.getToken ? await opts.getToken() : null;
     if (token) headers.authorization = `Bearer ${token}`;
@@ -147,7 +161,7 @@ export function createTroposClient(opts: ClientOptions) {
       throw new TroposApiError(res.status, 'invalid_response', 'Tropos Core sent a response that could not be read');
     }
     if (res.status === 401 && opts.onUnauthorized && !retried && !path.startsWith('/v1/auth/')) {
-      if (await opts.onUnauthorized()) return call<T>(method, path, body, true);
+      if (await opts.onUnauthorized()) return send<T>(method, path, body, true);
     }
     if (!res.ok) {
       const err = (json as ApiError | null)?.error;
@@ -216,7 +230,7 @@ export function createTroposClient(opts: ClientOptions) {
     tariffs: (siteId?: string) => call<{ data: any[] }>('GET', `/v1/tariffs${qs({ siteId })}`),
     publishTariff: (siteId: string, body: { energyPriceMinorPerKwh: number; idleFeeMinorPerMin?: number; idleGraceMin?: number; sessionFeeMinor?: number; effectiveFrom?: string; reason: string }) =>
       call<{ id: string; effectiveFrom: string }>('POST', `/v1/sites/${encodeURIComponent(siteId)}/tariffs`, body),
-    supportCases: (kind?: 'disputes') => call<{ data: any[] }>('GET', `/v1/support/cases${qs({ kind })}`),
+    supportCases: (kind?: 'disputes') => call<{ data: any[]; truncated: boolean }>('GET', `/v1/support/cases${qs({ kind })}`),
     myCases: () => call<{ data: any[] }>('GET', '/v1/support/cases/mine'),
     replyCase: (id: string, body: { body: string; state?: string }) => call<{ state: string }>('POST', `/v1/support/cases/${encodeURIComponent(id)}/reply`, body),
     decideCase: (id: string, body: { decision: 'refund' | 'decline'; amountMinor?: number; reason: string }) => call<{ refundId: string | null }>('POST', `/v1/support/cases/${encodeURIComponent(id)}/decision`, body),

@@ -13,7 +13,7 @@ import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndi
 import { CALENDAR, FLOW_METRICS, fiscalYears, type Convention } from '../services/fiscal-years';
 import { approvalFor, insertObservation, methodApprovals, observations, OBS_KINDS, periodInputs, periodsOf, rangeInputs, reproduce, writeManifest, yearInputs } from '../services/transition-data';
 import type { Deps, Env } from './common';
-import { arg, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
+import { cut, arg, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
@@ -744,8 +744,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     const code = arg(CODE, c.req.query('jurisdiction') ?? '');
     await rolesIn(p, code);
     // RLS: viewers see published/superseded only; contributors, reviewers and publishers see the whole queue.
-    const rows = (await tx(p, (q) => q.query<Row>(`SELECT d.*, (SELECT count(*) FROM transition_reviews r WHERE r.dataset_id=d.id)::int steps FROM transition_datasets d WHERE d.jurisdiction=$1 ORDER BY d.created_at DESC LIMIT 200`, [code]))).rows;
-    return c.json({ data: rows.map(dsDto) });
+    const { rows, truncated } = cut((await tx(p, (q) => q.query<Row>(`SELECT d.*, (SELECT count(*) FROM transition_reviews r WHERE r.dataset_id=d.id)::int steps FROM transition_datasets d WHERE d.jurisdiction=$1
+      ORDER BY (d.state NOT IN ('submitted','validated','reviewed','approved')), d.created_at DESC, d.id LIMIT 201`, [code]))).rows);
+    return c.json({ truncated, data: rows.map(dsDto) });
   });
 
   app.get('/v1/transition/submissions/:id', async (c) => {

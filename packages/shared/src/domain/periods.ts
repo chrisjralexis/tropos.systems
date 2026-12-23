@@ -1,6 +1,7 @@
 // Local reporting periods. Timestamps are stored in UTC; a "day", "month" or "year" in a report is the calendar
 // period in the site's (or territory's) IANA time zone. These helpers convert local calendar boundaries into UTC
 // instants, so SQL filters use [from, to) in UTC and every report states the zone it used.
+import { DEFAULT_TIMEZONE } from '../units';
 
 // Intl formatters are expensive to construct (hundreds of µs each) and are immutable, so one per zone is cached.
 // The zone set is small (site zones plus the reporting default); invalid zones throw and are never cached.
@@ -29,6 +30,9 @@ export function localMidnightUtc(year: number, month: number, day: number, timeZ
 }
 
 /** Local calendar date (YYYY-MM-DD) of an instant in a zone. */
+/** Today where Tropos works, for defaults and limits of a form: between 20:00 and midnight in Grenada it is already tomorrow in UTC. */
+export const todayHere = (now = new Date()): string => localDate(now, DEFAULT_TIMEZONE);
+
 export function localDate(at: Date, timeZone: string): string {
   return cached(dateFmt, timeZone, () => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })).format(at);
 }

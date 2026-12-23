@@ -199,15 +199,14 @@ test('Phase 6.3: when Tropos Core cannot be reached, live mode shows no design s
 
 test('Phase 6.4: a partial outage shows "—" and names what is missing; failed requests never become zero or design samples', async ({ page }) => {
   await page.route(/\/api\/v1\/support\/cases/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
-  await page.route(/\/api\/v1\/payments(\?|$)/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
-  // C.10.1: refunds come from the period's report (they came from the payments list), so its failure is what must show.
+  // Refunds (C.10.1) and failed payments (C.10.7) come from the period's report, no longer from a list of payments: its failure is what must show.
   await page.route(/\/api\/v1\/reports\/operator/, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'upstream_unavailable', message: 'test outage' } }) }));
   await page.goto(`${OPS}/?role=operator&view=disputes`);
   const notice = page.getByTestId('data-notice');
   await expect(notice).toContainText('Partially available', { timeout: 20_000 });
   await expect(notice).toContainText('support cases');
   await expect(notice).toContainText('billing disputes');
-  await expect(notice).toContainText('payments');
+  await expect(notice).toContainText('revenue report');
   await expect(page.getByText('Billing disputes could not be loaded').first()).toBeVisible();
   await expect(page.getByText('CS-4412')).toHaveCount(0);          // a design-sample dispute
   await page.getByRole('link', { name: /^Support inbox/ }).first().click();
@@ -216,6 +215,7 @@ test('Phase 6.4: a partial outage shows "—" and names what is missing; failed 
   await page.getByRole('link', { name: /^Revenue/ }).first().click();
   const refunds = page.getByText('Refunds processed (VAT-inclusive)').locator('xpath=ancestor::div[2]/parent::div');
   await expect(refunds).toContainText(/could not be loaded.*—$/i);   // the reason, and "—" as the figure, never 0
+  await expect(page.getByText('FAILED PAYMENTS', { exact: true }).locator('xpath=..')).toHaveText(/—\s*$/);
 });
 
 test('Phase 6.4: expired or revoked access shows no figures and offers to sign in again', async ({ page }) => {

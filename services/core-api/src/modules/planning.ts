@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { avoidedTransportKg, localHour as zoneHour, MIN_AGGREGATE_GROUP, permissionsFor, ROLES, type Role } from '@tropos/shared';
 import { dataBasis, reportBasis, sourceOf, suppressGroups, territoryFactor, territoryScope } from '../services/aggregate';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday, REPORT_ZONE } from './common';
+import { cut, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday, REPORT_ZONE } from './common';
 import { ctxFor, hasPerm, tenantsWith } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { loadFleet } from './fleet';
@@ -198,10 +198,10 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
   app.get('/v1/fleet/plans', async (c) => {
     const p = requireAuth(c);
     if (!canReadPlans(p)) throw new ApiError('forbidden', 'fleet.schedule or vehicles.read required');
-    const rows = (await deps.db.tx(ctxFor(p, 'vehicles.read'), (q) => q.query<Row>(
-      `${PLAN_SELECT} WHERE f.status IN ('proposed','accepted','rejected') ORDER BY f.created_at DESC LIMIT 100`))).rows;
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'vehicles.read'), (q) => q.query<Row>(
+      `${PLAN_SELECT} WHERE f.status IN ('proposed','accepted','rejected') ORDER BY (f.status <> 'proposed'), f.created_at DESC, f.id LIMIT 101`))).rows, 100);
     const counts = (await deps.db.tx(ctxFor(p, 'vehicles.read'), (q) => q.query<Row>(`SELECT plan_id, count(*)::int n FROM fleet_plan_items WHERE plan_id = ANY($1) GROUP BY plan_id`, [rows.map((r) => r.id)]))).rows;
-    return c.json({ mode: 'advisory', controlsChargers: false, data: (await withNames(rows)).map((r) => ({ ...planDto(r), vehicles: num(counts.find((x) => x.plan_id === r.id)?.n) })) });
+    return c.json({ mode: 'advisory', controlsChargers: false, truncated, data: (await withNames(rows)).map((r) => ({ ...planDto(r), vehicles: num(counts.find((x) => x.plan_id === r.id)?.n) })) });
   });
 
   app.get('/v1/fleet/plans/:id', async (c) => {

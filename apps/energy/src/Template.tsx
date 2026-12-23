@@ -409,7 +409,7 @@ export function Template({ v }: { v: V }) {
                     {v.noAlarms ? (
                       <>
                         <p style={{ "margin": "0", "font": "400 13px Archivo,sans-serif", "color": "#5F6270" }}>
-                          No alarms in this period.
+                          No alarms have been recorded.
                         </p>
                       </>
                     ) : null}
@@ -433,6 +433,7 @@ export function Template({ v }: { v: V }) {
                         </Fragment>
                       ))}
                     </div>
+                    {v.alarmsMore ? <p style={{ "margin": "12px 0 0", "font": "400 12px Archivo,sans-serif", "color": "#5F6270" }}>{v.alarmsMore}</p> : null}
                   </div>
                   <div style={{ "display": v.show.workOrders ? "block" : "none", "background": "#fff", "border": "1px solid #E4E2DD", "borderRadius": "14px", "padding": "16px" }}>
                     <h2 style={{ "margin": "0 0 12px", "font": "600 16px Archivo,sans-serif" }}>
@@ -468,6 +469,7 @@ export function Template({ v }: { v: V }) {
                         </Fragment>
                       ))}
                     </div>
+                    {v.workOrdersMore ? <p style={{ "margin": "12px 0 0", "font": "400 12px Archivo,sans-serif", "color": "#5F6270" }}>{v.workOrdersMore}</p> : null}
                     {v.form === 'findings' ? (
                       <form onSubmit={(e) => { e.preventDefault(); v.submitFindings(); }} style={{ marginTop: '12px', display: 'grid', gap: '8px' }}>
                         <label style={lbl}>Findings for “{v.findingsTitle}” (required to close)<textarea required minLength={5} rows={3} value={v.draft.findings ?? ''} onChange={v.set('findings')} style={{ ...input, padding: '8px 10px' }} /></label>

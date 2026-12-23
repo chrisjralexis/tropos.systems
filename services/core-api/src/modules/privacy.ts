@@ -10,7 +10,7 @@ import { clientIp } from '../http/client-ip';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 
@@ -193,8 +193,8 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
   app.get('/v1/privacy/requests', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, user_id, kind, state, requested_at, completed_at, decided_by FROM data_requests ORDER BY requested_at DESC LIMIT 200`))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, userId: r.user_id, kind: r.kind, state: r.state, requestedAt: iso(r.requested_at), completedAt: iso(r.completed_at), decidedBy: r.decided_by ?? null })) });
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, user_id, kind, state, requested_at, completed_at, decided_by FROM data_requests ORDER BY (state <> 'pending'), requested_at DESC, id LIMIT 201`))).rows);
+    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, userId: r.user_id, kind: r.kind, state: r.state, requestedAt: iso(r.requested_at), completedAt: iso(r.completed_at), decidedBy: r.decided_by ?? null })) });
   });
 
   const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(5).max(500) });

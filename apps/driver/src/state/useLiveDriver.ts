@@ -24,7 +24,7 @@ const findSite = (id: string) => ALL_SITES.find((s) => s.id === id) ?? null;
 import { CHARGING_SITES } from '@tropos/shared/fixtures';
 import { clearSiteCache, loadSiteCache, saveSiteCache, toCachedSites } from '../data/siteCache';
 import type { MyCase, ReportCall } from './reports';
-import { OPEN_STATES, startProblem, stopProblem, type StartProblem } from './chargingFlow';
+import { OPEN_STATES, startProblem, stopProblem, topupIsOver, topupProblem, type StartProblem } from './chargingFlow';
 
 export { historyItem, type LiveHistoryItem } from './liveMapping';
 import { historyItem, homeChargingRange, type HomeChargingPeriod, type LiveHistoryItem } from './liveMapping';
@@ -116,7 +116,7 @@ export function useLiveDriver() {
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollId = useRef<string | null>(null);
   const failures = useRef(0);
-  const inflight = useRef({ start: false, stop: false, topup: false, report: false });
+  const inflight = useRef({ start: false, stop: false, topup: false, report: false, history: false });
   const pendingStart = useRef<{ sig: string; key: string } | null>(null);
   const pendingTopup = useRef<{ amount: number; key: string } | null>(null);
   // Incremented on sign-out / account change: any response from the previous account is dropped.
@@ -133,11 +133,13 @@ export function useLiveDriver() {
   // C.4 (CI flake on d3d2109, "switching accounts"): one failed request (wallet, history or vehicles) used to reject
   // the whole refresh, so vehiclesLoaded stayed false and Home waited forever with no retry. Each part now applies on
   // its own; a refresh with a failed required part throws (callers report it) and is retried in the background.
+  // C.10.7: only the newest refresh is applied. One that began before a top-up and was answered after it put the old balance back.
+  const refreshGate = useRef(createRequestGate());
   const refresh = useCallback(async () => {
-    const e0 = epoch.current;
+    const e0 = epoch.current, t = refreshGate.current.next(), old = () => e0 !== epoch.current || !refreshGate.current.isCurrent(t);
     const [w, h, c, v, sp] = await Promise.allSettled([api.wallet(), api.sessionsPage({ limit: 50 }), api.myCases(), api.vehicles('mine'),
       api.spending().then((x) => ({ ok: true as const, x })).catch(() => ({ ok: false as const, x: null }))]);
-    if (e0 !== epoch.current) return;
+    if (old()) return;
     // Not required for the app to work: loaded alongside, and a failure only shows "—" on the analytics screen.
     void loadSummary();
     void loadHomeCharging();
@@ -153,7 +155,7 @@ export function useLiveDriver() {
     setCasesOk(c.status === 'fulfilled');
     const [n, pv, m, fav] = await Promise.all([api.request('GET', '/v1/notifications').catch(() => null), api.request('GET', '/v1/me/privacy').catch(() => null), api.me().catch(() => null),
       api.request<{ siteIds: string[] }>('GET', '/v1/me/favourites').catch(() => null)]);
-    if (e0 !== epoch.current) return;
+    if (old()) return;
     if (fav) setFavourites(fav.siteIds);
     if (m) setMe({ displayName: m.user.displayName, email: m.user.email });
     if (n) setNotifications(n.data);
@@ -368,7 +370,7 @@ export function useLiveDriver() {
     pendingTopup.current = { amount: amountMinor, key };
     setBusyFlag('topup', true);
     try { await api.topup(amountMinor, key); pendingTopup.current = null; await reload(); return true; }
-    catch (e) { setError(describeError(e)); return false; }
+    catch (e) { if (topupIsOver(e)) pendingTopup.current = null; setError(topupProblem(e) ?? describeError(e)); return false; }
     finally { setBusyFlag('topup', false); }
   }, [reload]);
 
@@ -388,14 +390,16 @@ export function useLiveDriver() {
 
   /** Next page of charging history (appended; never replaces what is on screen). */
   const loadMoreHistory = useCallback(async () => {
-    if (!historyNext) return;
-    const e0 = epoch.current;
+    // One page at a time (a second tap would add the same sessions again), and only to the list it was asked for.
+    if (!historyNext || inflight.current.history) return;
+    inflight.current.history = true;
+    const e0 = epoch.current, t = refreshGate.current.current();
     try {
       const h = await api.sessionsPage({ limit: 50, before: historyNext });
-      if (e0 !== epoch.current) return;
+      if (e0 !== epoch.current || !refreshGate.current.isCurrent(t)) return;
       setHistory((cur) => [...cur, ...h.data.filter((s) => s.state === 'completed' || s.state === 'failed').map((s) => historyItem(s, vehiclesRef.current, (id) => findSite(id)?.timeZone))]);
       setHistoryNext(h.nextBefore);
-    } catch (e) { setError(describeError(e)); }
+    } catch (e) { setError(describeError(e)); } finally { inflight.current.history = false; }
   }, [historyNext]);
 
   /** Clear everything that belongs to the signed-in person. Used on sign-out and before another account loads. */
@@ -403,7 +407,7 @@ export function useLiveDriver() {
     epoch.current += 1;
     stopPolling();
     pendingStart.current = null; pendingTopup.current = null;
-    inflight.current = { start: false, stop: false, topup: false, report: false };
+    inflight.current = { start: false, stop: false, topup: false, report: false, history: false };
     setBusy({ start: false, stop: false, topup: false, report: false });
     showSession(null); setRecovered(false); setDeclined(null); setStopError(null); setError(null); setLink('ok'); setLastSyncAt(null);
     setBalanceMinor(null); setWalletCurrency(null); setLedger([]); setHistory([]); setHistoryNext(null); setSpending(null); setSpendingError(false); setFavourites([]); setVehicles([]); setVehiclesLoaded(false); vehiclesRef.current = [];

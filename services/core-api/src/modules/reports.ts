@@ -109,7 +109,7 @@ export function registerReports(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     if (!hasPerm(p, 'reports.tenant')) throw new ApiError('forbidden', 'reports.tenant required');
     const { from, to } = period(queryParams(c, Q));
-    const { rows, refunds } = await deps.db.tx(ctxFor(p, 'reports.tenant'), async (q) => ({ rows: (await q.query<Row>(`SELECT cs.site_id, s.name, count(*) n, sum(cs.meter_stop_wh - cs.meter_start_wh)/1000.0 kwh,
+    const { rows, refunds, failed } = await deps.db.tx(ctxFor(p, 'reports.tenant'), async (q) => ({ rows: (await q.query<Row>(`SELECT cs.site_id, s.name, count(*) n, sum(cs.meter_stop_wh - cs.meter_start_wh)/1000.0 kwh,
         sum(cs.gross_minor) gross, sum(cs.net_minor) net, sum(cs.tax_minor) tax,
         min(cs.currency) cur, count(DISTINCT cs.currency) ncur, (SELECT t.currency FROM territories t WHERE t.code=s.territory) tcur,
         sum(extract(epoch FROM cs.ended_at - cs.started_at))/3600.0 hours,
@@ -122,13 +122,15 @@ export function registerReports(app: Hono<Env>, deps: Deps) {
       // concern a session of an earlier period. Only for those who decide refunds; otherwise null, never an empty list that would read as "none".
       refunds: !hasPerm(p, 'payments.refund') ? null : (await q.query<Row>(`SELECT p.currency cur, count(*) n, sum(r.amount_minor) minor
         FROM refunds r JOIN payments p ON p.id=r.payment_id JOIN charging_sessions cs ON cs.id=p.session_id
-        WHERE r.state='processed' AND r.created_at >= $1 AND r.created_at < $2 AND tropos_visible(r.tenant_id) GROUP BY 1 ORDER BY 1`, [from.toISOString(), to.toISOString()])).rows }));
+        WHERE r.state='processed' AND r.created_at >= $1 AND r.created_at < $2 AND tropos_visible(r.tenant_id) GROUP BY 1 ORDER BY 1`, [from.toISOString(), to.toISOString()])).rows,
+      failed: num((await q.query<Row>(`SELECT count(*) n FROM payments WHERE status IN ('failed','declined') AND created_at >= $1 AND created_at < $2 AND tropos_visible(tenant_id)`, [from.toISOString(), to.toISOString()])).rows[0]!.n) }));
     const hours = (to.getTime() - from.getTime()) / 3_600_000;
     return c.json({
       period: { from: from.toISOString(), to: to.toISOString() },
       sites: rows.map((x) => ({ siteId: x.site_id, name: x.name, sessions: num(x.n), energyKwh: Math.round(num(x.kwh) * 10) / 10,
         ...siteMoney(x, ['gross', 'net', 'tax']),
         utilisation: num(x.connectors) ? Math.round((num(x.hours) / (num(x.connectors) * hours)) * 1000) / 1000 : null })),
+      failedPayments: failed,
       refunds: refunds && refunds.map((x) => ({ count: num(x.n), amount: money(num(x.minor), x.cur as CurrencyCode) })),
       methodology: 'Revenue from priced, completed sessions (tropos.pricing.v1); utilisation = charging hours / (connectors × period hours); refunds = decided in the period and processed, VAT-inclusive, per currency.',
     });

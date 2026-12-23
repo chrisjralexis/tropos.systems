@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { btn, card, dark, h2, input, lbl, meta, note, pill, row } from './EnergyExtras';
 import { onDay } from './dates';
+import { todayHere } from '@tropos/shared';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Indicator = { id: string; product: string; name: string; definition: string; unit: string; scope: string; notFor: string };
@@ -22,7 +23,7 @@ export function ReportingConsentCard({ client, tenants, toast }: { client: Clien
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [busy, setBusy] = useState('');
   const [expiry, setExpiry] = useState('');
-  const [year, setYear] = useState(String(new Date().getUTCFullYear()));
+  const [year, setYear] = useState(todayHere().slice(0, 4));
   const [own, setOwn] = useState<{ name: string; unit: string; rows: { period: string; value: number | null; records: number | null }[]; note: string; consentActive: boolean } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
 

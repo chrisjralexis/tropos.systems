@@ -7,7 +7,7 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { SupportCaseRequest, formatMoney, money, permissionsFor, type CurrencyCode, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { actorOf, audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, actorOf, audit, body, iso, newId, num, requireAuth } from './common';
 import { ctxFor, hasPerm } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { decideRefund, processOutbox } from '../services/payments';
@@ -77,17 +77,17 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     if (!hasPerm(p, 'support.manage')) throw new ApiError('forbidden', 'support.manage required');
     const kind = c.req.query('kind'); // 'disputes' → billing cases with money attached
-    const rows = (await deps.db.tx(ctxFor(p, 'support.manage'), (q) => q.query<Row>(
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'support.manage'), (q) => q.query<Row>(
       `SELECT sc.*, st.name AS site_name, cs.meter_start_wh, cs.meter_stop_wh, cs.gross_minor, cs.state AS session_state, cs.failure_reason,
          pay.amount_minor AS paid_minor, pay.currency AS currency, ${effectivePaymentStatusSql('pay')} AS payment_status, pay.receipt_number,
          (SELECT coalesce(sum(amount_minor),0) FROM refunds r WHERE r.payment_id=pay.id AND r.state IN ('approved','processed')) AS refunded_minor
        FROM support_cases sc LEFT JOIN sites st ON st.id=sc.site_id LEFT JOIN charging_sessions cs ON cs.id=sc.session_id
        LEFT JOIN payments pay ON pay.id = coalesce(sc.payment_id, (SELECT id FROM payments WHERE session_id=sc.session_id ORDER BY created_at DESC LIMIT 1))
-       WHERE ($1::text IS NULL OR (sc.category='billing' AND pay.id IS NOT NULL)) ORDER BY sc.created_at DESC LIMIT 200`, [kind === 'disputes' ? 'x' : null]))).rows;
+       WHERE ($1::text IS NULL OR (sc.category='billing' AND pay.id IS NOT NULL)) ORDER BY (sc.state IN ('resolved','closed')), sc.created_at DESC, sc.id LIMIT 201`, [kind === 'disputes' ? 'x' : null]))).rows);
     const reporters = await deps.db.sys((q) => q.query<Row>('SELECT id, display_name FROM users WHERE id = ANY($1)', [[...new Set(rows.flatMap((r) => [r.reporter_user_id, r.assignee_user_id]).filter(Boolean))]]));
     const name = new Map(reporters.rows.map((u) => [u.id, u.display_name]));
     const now = deps.now().getTime();
-    return c.json({ data: rows.map((r) => ({
+    return c.json({ truncated, data: rows.map((r) => ({
       id: r.id, tenantId: r.tenant_id, category: r.category, channel: r.channel, state: r.state, siteId: r.site_id, siteName: r.site_name ?? null,
       sessionId: r.session_id, reporter: name.get(r.reporter_user_id) ?? 'Unknown', description: r.description,
       requestedAmountMinor: r.requested_amount_minor == null ? null : num(r.requested_amount_minor),

@@ -2,7 +2,7 @@
 // methodology, reports), moved unchanged out of TransitionApp.tsx.
 import { useEffect, useState } from 'react';
 import { TroposApiError } from '@tropos/api-client';
-import { technologyLabel } from '@tropos/shared';
+import { endOfList, technologyLabel, todayHere } from '@tropos/shared';
 import { useAsk } from '@tropos/ui-web';
 import { PERIOD_RE } from './state';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
@@ -203,12 +203,15 @@ export const SCOPES: [string, string, string][] = [['generation', 'generation', 
   ['capacity', 'capacity', 'Installed capacity and storage'], ['ev', 'ev', 'Electric vehicle registrations'], ['projects', 'projects', 'Renewable project register'], ['ndc', 'ndc', 'NDC targets'],
   ['policy', 'policy', 'Policy workspace: milestones, actions, deadlines, policies, projections']];
 
+/** Somebody still has to decide about it. */
+const WAITING = ['validated', 'reviewed', 'approved'];
+
 /** Guided submission (Phase 6.2 §8): choose → template → file → check (nothing stored) → submit. */
 export function Submissions({ client, j, canSubmit, notify }: { client: Client; j: { code: string; agencyId: string; agency: string }; canSubmit: boolean; notify: (m: string, t?: 'ok' | 'warn') => void }) {
-  const list = useLoad<any>(() => client.request('GET', `/v1/transition/submissions?jurisdiction=${j.code}`), [j.code]);
+  const list = useLoad<any>(() => client.request('GET', `/v1/transition/submissions?jurisdiction=${j.code}`), [j.code]), all: any[] = list.data?.data ?? [];
   const [scope, setScope] = useState('generation');
   const kind = SCOPES.find((x) => x[0] === scope)![1];
-  const [f, setF] = useState({ period: String(new Date().getUTCFullYear() - 1), title: '', sourceStatement: '', csv: '', synthetic: true });
+  const [f, setF] = useState({ period: String(Number(todayHere().slice(0, 4)) - 1), title: '', sourceStatement: '', csv: '', synthetic: true });
   const [issues, setIssues] = useState<{ line: number; message: string; guidance?: string | null }[] | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -268,12 +271,12 @@ export function Submissions({ client, j, canSubmit, notify }: { client: Client; 
           <div className="row" style={{ marginTop: 10 }}><button className="primary" disabled={busy || f.title.length < 5 || f.sourceStatement.length < 10 || !PERIOD_RE.test(f.period) || f.csv.length < 10} onClick={submit}>{busy ? 'Validating…' : 'Validate and submit'}</button></div>
         </section>
       ) : null}
-      <DatasetTable client={client} rows={list.data?.data ?? []} title="Datasets" loading={list.loading} error={list.error} />
+      <DatasetTable client={client} rows={all} more={endOfList(list.data, all.length, all.filter((d: any) => WAITING.includes(d.state)).length)} title="Datasets" loading={list.loading} error={list.error} />
     </>
   );
 }
 
-export function DatasetTable({ client, rows, title, actions, loading, error }: { client: Client; rows: any[]; title: string; actions?: (d: any) => React.ReactNode; loading?: boolean; error?: string }) {
+export function DatasetTable({ client, rows, more, title, actions, loading, error }: { client: Client; rows: any[]; /** When the list is not complete. */ more?: string | null; title: string; actions?: (d: any) => React.ReactNode; loading?: boolean; error?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const detail = useLoad<any>(open ? () => client.request('GET', `/v1/transition/submissions/${open}`) : null, [open]);
   return (
@@ -285,6 +288,7 @@ export function DatasetTable({ client, rows, title, actions, loading, error }: {
               <td>{d.synthetic ? <span className="pill warn">SYNTHETIC</span> : 'submitted'}</td>
               <td className="row" style={{ border: 0 }}><button onClick={() => setOpen(open === d.id ? null : d.id)} aria-expanded={open === d.id}>{open === d.id ? 'Hide' : 'History'}</button>{actions?.(d)}</td></tr>))}</tbody></table></div>
       )}
+      {more ? <p className="sub">{more}</p> : null}
       {open && !detail.data ? <Pending s={detail} what="the history" /> : null}
       {open && detail.data ? (
         <div style={{ marginTop: 12 }}><b>Decision history</b>
@@ -298,7 +302,7 @@ export function DatasetTable({ client, rows, title, actions, loading, error }: {
 
 export function Review({ client, code, roles, notify }: { client: Client; code: string; roles: Set<string>; notify: (m: string, t?: 'ok' | 'warn') => void }) {
   const list = useLoad<any>(() => client.request('GET', `/v1/transition/submissions?jurisdiction=${code}`), [code]);
-  const queue = (list.data?.data ?? []).filter((d: any) => ['validated', 'reviewed', 'approved'].includes(d.state));
+  const queue = (list.data?.data ?? []).filter((d: any) => WAITING.includes(d.state));
   const [ask, question] = useAsk();
   const act = async (d: any, action: string) => {
     let note: string | undefined;
@@ -318,7 +322,7 @@ export function Review({ client, code, roles, notify }: { client: Client; code: 
     <>
       {question}
       <p className="sub" style={{ margin: 0 }}>Separation of duties: you cannot decide on a dataset you submitted, and the reviewer of a dataset cannot also approve it. Reviewers review or return; publishers approve, publish or return. Publishing writes an immutable release manifest.</p>
-      <DatasetTable client={client} rows={queue} title="Review queue" loading={list.loading} error={list.error} actions={(d) => (
+      <DatasetTable client={client} rows={queue} more={queue.length === list.data?.data.length ? endOfList(list.data, queue.length, queue.length) : null} title="Review queue" loading={list.loading} error={list.error} actions={(d) => (
         <>
           {roles.has('reviewer') && d.state === 'validated' ? <button onClick={() => act(d, 'review')}>Mark reviewed</button> : null}
           {roles.has('publisher') && d.state === 'reviewed' ? <button onClick={() => act(d, 'approve')}>Approve</button> : null}

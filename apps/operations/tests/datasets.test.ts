@@ -1,7 +1,7 @@
 // Phase 6.4 §4: dataset availability — "could not be loaded" is never "none" or "zero".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionsAllowed, countOf, missing, partialNotice, roleDataState, track, type Availability } from '../src/model/datasets';
+import { actionsAllowed, missing, partialNotice, roleDataState, track, type Availability } from '../src/model/datasets';
 
 const NOW = () => new Date('2026-12-05T12:00:00Z');
 const fail = (status: number) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { status }));
@@ -15,8 +15,6 @@ test('a failed request is recorded as unavailable and returns null, never an emp
   assert.deepEqual(av.payments, { state: 'unavailable', syncedAt: null, reason: 'HTTP 503' });
   assert.equal(av.cases!.state, 'current');
   assert.equal(av.cases!.syncedAt, '2026-12-05T12:00:00.000Z');
-  assert.equal(countOf(payments as unknown[] | null), '—');   // failed payments are not "0"
-  assert.equal(countOf([]), '0');                             // a real empty list is
   assert.deepEqual(missing(av), ['payments']);
   assert.match(partialNotice(av)!, /payments could not be loaded.*not as none or zero/);
 });

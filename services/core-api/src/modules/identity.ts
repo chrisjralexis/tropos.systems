@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';
 import { ROLES, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { hasPerm, tenantsWith } from '../auth/principal';
 import { assertWithinLimit } from './saas';
 import { queueMessage } from '../services/messages';
@@ -58,9 +58,10 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const t = tenantsWith(p, 'users.manage');
     if (t !== '*' && !t.length) throw new ApiError('forbidden', 'users.manage required');
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, tenant_id, email, role, site_ids, expires_at, accepted_at, revoked_at, created_at FROM invitations WHERE $1 OR tenant_id = ANY($2) ORDER BY created_at DESC LIMIT 200`, [t === '*', t === '*' ? [] : t]))).rows;
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, tenant_id, email, role, site_ids, expires_at, accepted_at, revoked_at, created_at FROM invitations WHERE $1 OR tenant_id = ANY($2)
+      ORDER BY (revoked_at IS NOT NULL OR accepted_at IS NOT NULL OR expires_at < $3), created_at DESC, id LIMIT 201`, [t === '*', t === '*' ? [] : t, deps.now()]))).rows);
     const now = deps.now().getTime();
-    return c.json({ data: rows.map((r) => ({ id: r.id, tenantId: r.tenant_id, email: r.email, role: r.role, siteIds: r.site_ids,
+    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, tenantId: r.tenant_id, email: r.email, role: r.role, siteIds: r.site_ids,
       state: r.revoked_at ? 'revoked' : r.accepted_at ? 'accepted' : Date.parse(iso(r.expires_at)!) < now ? 'expired' : 'pending', expiresAt: iso(r.expires_at), createdAt: iso(r.created_at) })) });
   });
 

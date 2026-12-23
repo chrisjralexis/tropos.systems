@@ -20,6 +20,7 @@ import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
 import { siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
+import { DEFAULT_TIMEZONE, localDate } from '@tropos/shared';
 
 type Row = Record<string, unknown>;
 export const STANDARD_REFERENCE = 'Structured on IEC 62446-1 (grid-connected PV systems: documentation, commissioning tests and inspection). Edition and pass criteria to be confirmed by the commissioning engineer.';
@@ -103,7 +104,7 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
   const allowUnscanned = ['development', 'test'].includes(deps.cfg.TROPOS_ENV) && deps.scanner.kind === 'none';
   const evidenceMode = async (q: Q) => { if (allowUnscanned) await q.query(`SELECT set_config('tropos.allow_unscanned_evidence', 'on', true)`); };
   const ctx = (tenantId: string, p: Principal) => ({ tenantIds: [tenantId], userId: p.userId });
-  const siteOf = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, commissioned_on::text AS commissioned_on, target_commissioning_on::text AS target_commissioning_on, commissioning_basis FROM energy_sites WHERE id=$1', [id]))).rows[0];
+  const siteOf = async (id: string) => (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, timezone, commissioned_on::text AS commissioned_on, target_commissioning_on::text AS target_commissioning_on, commissioning_basis FROM energy_sites WHERE id=$1', [id]))).rows[0];
   const canDecide = (p: Principal, s: Row) => p.memberships.some((m) => m.tenantId === s.tenant_id && ACCEPTOR_ROLES.has(m.role));
   const canPrepare = (p: Principal, s: Row) => siteAllowed(p, 'energy.write', s.tenant_id as string, s.id as string) || siteAllowed(p, 'workorders.write', s.tenant_id as string, s.id as string);
 
@@ -144,12 +145,12 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     if (!s || !siteAllowed(p, 'energy.read', s.tenant_id as string, s.id as string)) throw notFound('energy site');
     if (!canDecide(p, s)) throw new ApiError('forbidden', 'the facility owner\'s representative, its energy manager or the organisation administrator attests a legacy commissioning date');
     const req = await body(c, Legacy);
-    if (req.inServiceOn > deps.now().toISOString().slice(0, 10)) throw new ApiError('bad_request', 'the in-service date cannot be in the future');
+    if (req.inServiceOn > localDate(deps.now(), String(s.timezone ?? DEFAULT_TIMEZONE))) throw new ApiError('bad_request', 'the in-service date cannot be in the future');
     const out = await guarded(() => deps.db.tx(ctx(s.tenant_id as string, p), async (q) => {
       const cur = await lockSite(q, s.id as string);
       if (cur.commissioned_on) throw new ApiError('conflict', 'this facility already has a commissioning date; it is never moved');
       if (cur.target_commissioning_on || cur.registered_as_planned) throw new ApiError('conflict', 'this facility was registered as planned (it has a target date); a new installation is commissioned through a commissioning record');
-      const registered = new Date(cur.created_at as string).toISOString().slice(0, 10);
+      const registered = localDate(new Date(cur.created_at as string), String(s.timezone ?? DEFAULT_TIMEZONE));
       if (req.inServiceOn >= registered) throw new ApiError('unprocessable', `the in-service date must precede the facility's registration in Tropos (${registered}); later installations use a commissioning record`);
       if ((await q.query<Row>(`SELECT 1 FROM energy_commissioning_records WHERE energy_site_id=$1 AND status IN ('draft','submitted','accepted')`, [s.id])).rows[0]) {
         throw new ApiError('conflict', 'this facility has a commissioning record in progress or accepted; use that workflow');
@@ -337,7 +338,8 @@ export function registerEnergyCommissioning(app: Hono<Env>, deps: Deps) {
     if (r.prepared_by === p.userId) throw new ApiError('forbidden', 'the person who prepared the record cannot accept or reject it');
     if (d.decision === 'accepted') {
       if (!d.operationalAcceptanceDate) throw new ApiError('bad_request', 'operationalAcceptanceDate is required to accept');
-      if (d.operationalAcceptanceDate > deps.now().toISOString().slice(0, 10)) throw new ApiError('bad_request', 'the operational-acceptance date cannot be in the future');
+      const zone = (await siteOf(r.energy_site_id as string))?.timezone;
+      if (d.operationalAcceptanceDate > localDate(deps.now(), String(zone ?? DEFAULT_TIMEZONE))) throw new ApiError('bad_request', 'the operational-acceptance date cannot be in the future');
     } else if (!d.note || d.note.trim().length < 5) throw new ApiError('bad_request', 'a rejection needs the reason (note)');
     const out = await guarded(() => deps.db.tx(ctx(r.tenant_id as string, p), async (q) => {
       const site = await lockSite(q, r.energy_site_id as string);

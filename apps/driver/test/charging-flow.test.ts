@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 vi.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
 import { TroposApiError } from '@tropos/api-client';
-import { canStop, currencyLabel, estimateMinor, isTerminal, paymentLine, phaseOf, settlementOf, SETTLEMENT_HEADLINE, startProblem, stopProblem, taxLabel } from '../src/state/chargingFlow';
+import { canStop, currencyLabel, estimateMinor, isTerminal, paymentLine, phaseOf, settlementOf, SETTLEMENT_HEADLINE, startProblem, stopProblem, taxLabel, topupIsOver, topupProblem } from '../src/state/chargingFlow';
 import { pickConnector } from '../src/data/live';
 import { cacheableSites } from '../src/data/siteCache';
 import { vehicleMonth, type LiveHistoryItem } from '../src/state/liveMapping';
@@ -192,5 +192,18 @@ describe('payment under review', () => {
     expect(receiptAvailable({ paymentStatus: 'refunded', receiptNumber: 'R-1' })).toBe(true);
     for (const st of ['under_review', 'failed', 'declined', 'authorised', null]) expect(receiptAvailable({ paymentStatus: st, receiptNumber: null })).toBe(false);
     expect(receiptAvailable({ paymentStatus: 'under_review', receiptNumber: 'R-1' })).toBe(false);
+  });
+});
+
+describe('a top-up that did not finish (C.10.7)', () => {
+  const e = (status: number, code: string, reason?: string) => new TroposApiError(status, code as never, 'x', undefined, reason ? { reason } : undefined);
+  it('only an answer that says nothing was taken makes the next attempt a new payment', () => {
+    for (const x of [e(422, 'unprocessable', 'card_declined'), e(400, 'bad_request'), e(409, 'conflict', 'previous_attempt_unknown')]) expect(topupIsOver(x), JSON.stringify(x)).toBe(true);
+    for (const x of [e(0, 'timeout'), e(0, 'network'), e(500, 'internal'), e(502, 'outcome_unknown', 'outcome_unknown'), e(409, 'conflict', 'request_in_progress'), e(429, 'rate_limited'), e(401, 'unauthenticated'), new Error('x')]) expect(topupIsOver(x), JSON.stringify(x)).toBe(false);
+  });
+  it('says in words what happened to the money', () => {
+    expect(topupProblem(e(422, 'unprocessable', 'card_declined'))).toMatch(/declined.*nothing was charged/);
+    expect(topupProblem(e(0, 'timeout'))).toMatch(/never taken twice/); expect(topupProblem(e(409, 'conflict', 'previous_attempt_unknown'))).toMatch(/Check your statement/);
+    expect(topupProblem(e(503, 'unavailable'))).toBeNull();
   });
 });

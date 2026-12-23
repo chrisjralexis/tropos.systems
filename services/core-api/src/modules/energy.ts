@@ -17,8 +17,8 @@ import {
   specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
   MIN_COVERAGE, DEFAULT_TIMEZONE, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { localRange, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
-import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
+import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
+import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { territoryFactor } from '../services/aggregate';
@@ -226,9 +226,9 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
           sum(generation_kwh) gen, sum(consumption_kwh) cons, sum(grid_import_kwh) imp, sum(grid_export_kwh) exp, avg(battery_soc_pct) soc,
           count(*) FILTER (WHERE quality='missing') missing, count(*) n
         FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, per.from.toISOString(), per.to.toISOString(), String(s.timezone ?? 'UTC')])).rows;
-      const alarms = (await q.query<Row>('SELECT * FROM alarms WHERE energy_site_id=$1 ORDER BY raised_at DESC LIMIT 50', [s.id])).rows;
-      const workOrders = (await q.query<Row>('SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY created_at DESC LIMIT 50', [s.id])).rows;
-      return { summary, series, alarms, workOrders };
+      const alarms = (await q.query<Row>('SELECT * FROM alarms WHERE energy_site_id=$1 ORDER BY (cleared_at IS NOT NULL), raised_at DESC, id LIMIT 201', [s.id])).rows;
+      const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
+      return { summary, series, alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
     if (!canSeeMoney(p)) out.summary!.estimatedSavings = null;
@@ -240,8 +240,9 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         batterySocPct: r.soc == null ? null : Math.round(num(r.soc) * 10) / 10,
         // A bucket is complete only if every expected 15-min interval arrived (partial first/last days are flagged).
         complete: num(r.missing) === 0 && num(r.n) === expectedIntervalsIn(String(r.t instanceof Date ? r.t.toISOString() : r.t), c.req.query('bucket')) })),
-      alarms: out.alarms.map((a) => ({ id: a.id, deviceId: a.device_id, severity: a.severity, message: a.message, source: a.source, raisedAt: iso(a.raised_at), clearedAt: iso(a.cleared_at) })),
-      workOrders: out.workOrders.map((w) => ({ id: w.id, kind: w.kind, title: w.title, state: w.state, dueOn: w.due_on instanceof Date ? w.due_on.toISOString().slice(0, 10) : w.due_on, alarmId: w.alarm_id, deviceId: w.device_id ?? null, findings: w.findings ?? null, completedAt: iso(w.completed_at),
+      alarmsTruncated: out.alarms.truncated, workOrdersTruncated: out.workOrders.truncated,
+      alarms: out.alarms.rows.map((a) => ({ id: a.id, deviceId: a.device_id, severity: a.severity, message: a.message, source: a.source, raisedAt: iso(a.raised_at), clearedAt: iso(a.cleared_at) })),
+      workOrders: out.workOrders.rows.map((w) => ({ id: w.id, kind: w.kind, title: w.title, state: w.state, dueOn: w.due_on instanceof Date ? w.due_on.toISOString().slice(0, 10) : w.due_on, alarmId: w.alarm_id, deviceId: w.device_id ?? null, findings: w.findings ?? null, completedAt: iso(w.completed_at),
         customerAck: w.customer_ack_status ? { status: w.customer_ack_status as 'accepted' | 'disputed', at: iso(w.customer_ack_at), note: (w.customer_ack_note as string | null) ?? null } : null })),
       integrations: out.summary!.devices.map((d) => ({ deviceId: d.id, adapter: d.adapter, assessment: vendor(d.adapter) ?? null })),
     });
@@ -337,11 +338,12 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
   app.get('/v1/work-orders', async (c) => {
     const p = requireAuth(c);
     if (!hasPerm(p, 'workorders.read')) throw new ApiError('forbidden', 'workorders.read required');
-    const rows = (await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => q.query<Row>(`SELECT w.*, d.manufacturer, d.model AS device_model, c.ocpp_id FROM work_orders w LEFT JOIN energy_devices d ON d.id=w.device_id LEFT JOIN chargers c ON c.id=w.charger_id
-      WHERE ($1::text IS NULL OR w.energy_site_id=$1) AND ($2::text IS NULL OR w.charger_id=$2) AND ($3::text IS NULL OR w.assignee_user_id=$3) ORDER BY w.created_at DESC LIMIT 200`,
-      [c.req.query('energySiteId') ?? null, c.req.query('chargerId') ?? null, c.req.query('assignedTo') === 'me' ? p.userId : null]))).rows
-      .filter((w) => siteAllowed(p, 'workorders.read', w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string));
-    return c.json({ data: rows.map((w) => ({ id: w.id, tenantId: w.tenant_id, energySiteId: w.energy_site_id, siteId: w.site_id, chargerId: w.charger_id, chargerOcppId: w.ocpp_id ?? null,
+    const scope = siteScope(p, 'workorders.read');
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => q.query<Row>(`SELECT w.*, d.manufacturer, d.model AS device_model, c.ocpp_id FROM work_orders w LEFT JOIN energy_devices d ON d.id=w.device_id LEFT JOIN chargers c ON c.id=w.charger_id
+      WHERE ($1::text IS NULL OR w.energy_site_id=$1) AND ($2::text IS NULL OR w.charger_id=$2) AND ($3::text IS NULL OR w.assignee_user_id=$3) AND ($4 OR w.tenant_id = ANY($5::text[]) OR coalesce(w.energy_site_id, w.site_id) = ANY($6::text[]))
+      ORDER BY (w.state IN ('done','cancelled')), w.created_at DESC, w.id LIMIT 201`,
+      [c.req.query('energySiteId') ?? null, c.req.query('chargerId') ?? null, c.req.query('assignedTo') === 'me' ? p.userId : null, scope.all, scope.tenants, scope.sites]))).rows);
+    return c.json({ truncated, data: rows.filter((w) => siteAllowed(p, 'workorders.read', w.tenant_id as string, (w.energy_site_id ?? w.site_id) as string)).map((w) => ({ id: w.id, tenantId: w.tenant_id, energySiteId: w.energy_site_id, siteId: w.site_id, chargerId: w.charger_id, chargerOcppId: w.ocpp_id ?? null,
       deviceId: w.device_id, device: w.device_id ? `${w.manufacturer} ${w.device_model}` : null, alarmId: w.alarm_id, kind: w.kind, title: w.title, state: w.state, findings: w.findings ?? null,
       assigneeUserId: w.assignee_user_id, dueOn: w.due_on instanceof Date ? w.due_on.toISOString().slice(0, 10) : w.due_on, completedAt: iso(w.completed_at), createdAt: iso(w.created_at),
       customerAck: w.customer_ack_status ? { status: w.customer_ack_status, at: iso(w.customer_ack_at), note: w.customer_ack_note ?? null } : null })) });

@@ -53,6 +53,9 @@ export const disputedMinor = (x: SupportCase): number | null => x.requestedAmoun
 /** An amount of the case in the currency it was paid in, never in the console's (B57). */
 export const caseAmount = (x: Pick<SupportCase, 'currency'>, minor: number | null): string => (minor == null || !x.currency ? '—' : amount({ amountMinor: minor, currency: x.currency }, 2));
 
+/** Nothing is left to do on it. */
+export const isFinished = (x: Pick<SupportCase, 'state'>) => x.state === 'resolved' || x.state === 'closed';
+
 /** KPI counts over undecided cases. */
 export function disputeCounts(cases: readonly SupportCase[]) {
   const open = cases.filter((x) => !x.decision);

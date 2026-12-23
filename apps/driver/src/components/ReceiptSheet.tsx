@@ -35,7 +35,7 @@ export default function ReceiptSheet() {
                 {live ? <Row label="Payment" value={paymentWord(receipt.paymentStatus)} border /> : <Row label="Tariff" value={`${priceKwh} / kWh`} border />}
                 <View style={[styles.row, styles.totalRow]}>
                   <Text style={styles.totalLabel}>Total · {live ? curLabel(receipt.currency ?? null) : currencyLabel}</Text>
-                  <Text style={styles.totalValue}>{formatMoney(receipt.costXcd)}</Text>
+                  <Text style={styles.totalValue}>{live && receipt.grossMinor === null ? 'Not priced' : formatMoney(receipt.costXcd)}</Text>
                 </View>
               </View>
 

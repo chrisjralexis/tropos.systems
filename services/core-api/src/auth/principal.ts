@@ -118,6 +118,14 @@ export function siteAllowed(p: Principal, perm: Permission, tenantId: string, si
   return p.memberships.some((m) => m.tenantId === tenantId && permissionsFor([m.role]).has(perm) && (m.siteIds == null || m.siteIds.includes(siteId)));
 }
 
+/** The same rule for a query: organisations of which every site is covered, and the single sites of the others. A list with a limit has to
+ *  ask for these rows; filtered afterwards, other people's rows would use up the limit (C.10.7). */
+export function siteScope(p: Principal, perm: Permission): { all: boolean; tenants: string[]; sites: string[] } {
+  if (tenantsWith(p, perm) === '*') return { all: true, tenants: [], sites: [] };
+  const m = p.memberships.filter((x) => x.role !== 'platform_admin' && permissionsFor([x.role]).has(perm));
+  return { all: false, tenants: [...m.filter((x) => x.siteIds == null).map((x) => x.tenantId), ...(p.grants ?? []).filter((g) => g.permissions.includes(perm)).map((g) => g.tenantId)], sites: m.flatMap((x) => x.siteIds ?? []) };
+}
+
 export function ctxFor(p: Principal | null, perm?: Permission): DbContext {
   if (!p) return { tenantIds: [], userId: null };
   return { tenantIds: perm ? tenantsWith(p, perm) : [...new Set(p.memberships.map((m) => m.tenantId))], userId: p.userId };

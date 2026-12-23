@@ -42,3 +42,22 @@ describe('Phase 6.6: client failure reporting', () => {
     expect(failureText(new Error('bug'))).toMatch(/Reload/);
   });
 });
+
+describe('C.10.7: a button pressed twice', () => {
+  const slow = () => { const answers: ((r: Response) => void)[] = [], sent: string[] = []; return { sent, answer: (id: string, n = 0) => answers[n]!(new Response(JSON.stringify({ id }), { status: 201, headers: { 'content-type': 'application/json' } })),
+    client: createTroposClient({ baseUrl: 'https://api.example.invalid', getTenant: () => 'ten_a', fetch: ((u: string, i: RequestInit) => new Promise<Response>((ok) => { sent.push(`${i.method} ${u} ${i.body ?? ''}`); answers.push(ok); })) as unknown as typeof fetch }) }; };
+  const tick = () => new Promise((ok) => setTimeout(ok, 0));
+  it('sends one change; both get its answer; later the same change can be made again', async () => {
+    const s = slow(), a = s.client.request('POST', '/v1/fleet/plans', { x: 1 }), b = s.client.request('POST', '/v1/fleet/plans', { x: 1 }); await tick();
+    expect(s.sent).toHaveLength(1); s.answer('p1'); expect(await a).toEqual({ id: 'p1' }); expect(await b).toEqual({ id: 'p1' });
+    const again = s.client.request('POST', '/v1/fleet/plans', { x: 1 }); await tick(); expect(s.sent).toHaveLength(2); s.answer('p2', 1); expect(await again).toEqual({ id: 'p2' });
+  });
+  it('another body or path is another change, and reading is never held back', async () => {
+    const s = slow(); void s.client.request('POST', '/v1/a', { x: 1 }); void s.client.request('POST', '/v1/a', { x: 2 }); void s.client.request('POST', '/v1/b', { x: 1 }); void s.client.request('GET', '/v1/a'); void s.client.request('GET', '/v1/a'); await tick();
+    expect(s.sent).toHaveLength(5);
+  });
+  it('a failed change can be tried again at once', async () => {
+    let n = 0; const c = createTroposClient({ baseUrl: 'https://api.example.invalid', fetch: (async () => { n += 1; if (n === 1) throw new TypeError('offline'); return new Response('{"id":"ok"}', { status: 201, headers: { 'content-type': 'application/json' } }); }) as unknown as typeof fetch });
+    await fail(c.request('POST', '/v1/a', {})); expect(await c.request('POST', '/v1/a', {})).toEqual({ id: 'ok' });
+  });
+});
