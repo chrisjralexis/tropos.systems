@@ -77,7 +77,7 @@ Every screen names the browser tab, has an address, starts at its top with the k
 ![Energy, a facility: maintenance, field work and gateways are one press away from every page](../screenshots/c106/energy-facility-before-after.png)
 ![On a phone](../screenshots/c106/phone-before-after.png)
 
-Design system: 72 % → @@DSP@@ of the priority screens, 31 % → @@DSA@@ of all files (counted by `scripts/ds-adoption.mjs`). Size, compressed: 1 to 3 kB more for each application.
+Design system: 72 % → 74 % of the priority screens, 31 % → 35 % of all files (counted by `scripts/ds-adoption.mjs`). Size, compressed: 1 to 3 kB more for each application.
 
 ## 6. Widths and accessibility
 
