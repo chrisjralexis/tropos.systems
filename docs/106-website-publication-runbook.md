@@ -1,0 +1,138 @@
+# 106 · Publishing the website on tropos.systems (C.10.6)
+
+For the person who publishes `apps/website`. **Nothing here has been done.** No domain was registered or changed, no host was rented and nothing is online.
+
+`tropos.systems` is the domain the owner **intends** to use. Whether REAP holds it, and in which account, has not been checked from this project. That is the first step.
+
+What the website is and how to change it: [website guide](handbook/products/website.md). The platform's own hosts and their sign-in: [docs/81](81-domains-dns-and-website.md).
+
+## 1 · Before the day
+
+| # | What | Who | Register |
+|---|---|---|---|
+| 1 | Confirm that REAP holds `tropos.systems`: registrar, account, renewal date, two-step sign-in, transfer lock | Owner | OA-09 |
+| 2 | Legal texts reviewed: the privacy page, the name "Tropos Systems", the description of REAP | Counsel | OA-15, OA-05 |
+| 3 | Contact details to publish, or the decision to publish none | Owner | OA-26 |
+| 4 | Read every page. Each status label must still be true on that day | Owner, with a developer | OA-26 |
+| 5 | Approve one commit for publication, by its number | Owner | OA-26 |
+| 6 | Choose the host (§3) | Owner | OA-26 |
+
+The website does not need the platform. It can be published before staging exists, and a fault in one cannot reach the other.
+
+## 2 · Build
+
+On a clean checkout of the approved commit, with Node 22:
+
+```sh
+npm ci
+npm test -w @tropos/website
+SITE_PUBLISH=yes SITE_URL=https://tropos.systems npm run build -w @tropos/website
+git rev-parse HEAD          # write this down with the date
+```
+
+The result is `apps/website/dist`: HTML, one style sheet, one font, pictures. About 2 MB; no server program, database, secret or script.
+
+| Build | `robots.txt` | Pages | For |
+|---|---|---|---|
+| Without settings | Refuses all | `noindex` in the page and in the header | Previews and trials |
+| With both settings | Allows all, names the sitemap | Canonical address, sitemap, no `noindex` | Publication only |
+
+`SITE_PUBLISH=yes` without an `https://` address stops the build. A preview must never be made with these two settings.
+
+## 3 · Host
+
+Any host for static files works. It has to do six things:
+
+1. serve `dist` as it is, with `index.html` for a folder and `404.html` (status 404) for an unknown address;
+2. answer over HTTPS only, and send `http://` to `https://`;
+3. send `www.tropos.systems` to `tropos.systems` with a permanent redirect that keeps the path;
+4. send the headers of `apps/website/deploy/headers.mjs`;
+5. keep the version before, to go back to it;
+6. add nothing: no script, no analytics, no "optimiser" that rewrites pages.
+
+| Kind | What to do | Note |
+|---|---|---|
+| **Static host** (for example Cloudflare Pages or Netlify) | Upload `dist`. The headers are read from `dist/_headers`. Set up the `www` redirect in the host's panel | Least work; certificates and going back are included |
+| **Object storage behind a CDN** | Upload `dist`; set the headers, the 404 page and the redirect in the CDN | `_headers` is not read: enter the headers by hand and run §6 |
+| **Own small server with Caddy** | `SITE_HOST=tropos.systems SITE_WWW=www.tropos.systems SITE_ROOT=/srv/tropos-website SITE_ROBOTS=all caddy run --config apps/website/deploy/Caddyfile` | Certificates are automatic. **Not** the server of the platform |
+
+Without `SITE_ROBOTS=all`, Caddy adds `noindex` to every answer, whatever was built. This is on purpose.
+
+## 4 · DNS
+
+**First write down the zone as it is.** Export it at the DNS provider, or note every record. Then add; do not replace the zone.
+
+| Record | Change |
+|---|---|
+| `MX`, and `TXT` for SPF, DKIM (`…_domainkey`), DMARC (`_dmarc`) | **Do not touch.** Mail depends on them |
+| `TXT` for ownership checks (Google, Microsoft and others) | **Do not touch** |
+| `NS`, `DS` | Do not touch, unless the owner is moving the DNS provider: that is a change of its own, on another day |
+| `CAA` | If there is one, it must allow the certificate authority of the host. If there is none, none is needed |
+| `A`, `AAAA`, `CNAME` of `@` and `www` | Change as below. Keep the old values |
+
+A day before, lower the lifetime (TTL) of the records that will change to 300 seconds.
+
+```text
+; Static host. The host gives the exact target; ALIAS or ANAME, or "CNAME flattening", at the top of the zone.
+@      ALIAS   <target given by the host>.
+www    CNAME   <target given by the host>.
+
+; Own server
+@      A       <IPv4 of the web server>
+@      AAAA    <IPv6 of the web server>      ; only if it answers there
+www    CNAME   tropos.systems.
+
+; If mail is NOT used with this domain, and only then
+@      MX      0 .
+@      TXT     "v=spf1 -all"
+_dmarc TXT     "v=DMARC1; p=reject"
+```
+
+If the zone already has mail records, the last block is wrong: leave the mail records as they are.
+
+Later hosts of the platform (`energy.`, `operations.` …) are added when they exist ([docs/81 §1](81-domains-dns-and-website.md)). No wildcard record.
+
+## 5 · The day
+
+1. Upload the build to the host under its temporary address. Run §6 against that address.
+2. Add `tropos.systems` and `www.tropos.systems` at the host, so that certificates can be made.
+3. Change the DNS (§4). Wait until both names answer.
+4. Run §6 against the real address.
+5. Look at every page on a phone and on a computer.
+6. Record in `docs/00-current-status.md`: date, commit, host, who approved.
+7. After a week without trouble, raise the TTL to 3600 seconds.
+
+## 6 · Check from outside
+
+```sh
+node apps/website/scripts/check-site.mjs https://tropos.systems --www www.tropos.systems
+```
+
+It reads every page and reports: status, security headers, one address (redirects from `http` and `www`), canonical links, sitemap, `robots.txt`, the 404 page, long storage for files, no script and no cookie. It ends with an error when one of them is wrong.
+
+For a preview, which must stay out of search engines: `node apps/website/scripts/check-site.mjs <address> --preview`.
+
+## 7 · Decisions that stay open
+
+| Decision | Now | If changed |
+|---|---|---|
+| **HSTS for all hosts** (`includeSubDomains`, preload list) | This host only, one year | Only when every host under the domain answers over HTTPS. Preload can hardly be taken back |
+| **Contact** | Contact page without a form | A form needs a provider, protection from abuse, somebody who answers, and a new privacy text |
+| **Analytics** | None | Needs a new privacy text; the content policy refuses scripts today |
+| **Sign-in links** (`SITE_APP_URLS`) | None | Only to production, never to staging |
+| **`tropossystems.com`** | Nothing | If REAP holds it: permanent redirect to `https://tropos.systems` |
+
+## 8 · Going back
+
+| What went wrong | What to do | How long |
+|---|---|---|
+| A page is wrong | Publish the build before at the host, or build the earlier commit again | Minutes |
+| Headers, redirect or certificate wrong | Correct at the host. Until then set the old DNS values | 5 minutes with a TTL of 300 |
+| The site must disappear | Take the domain off the host, or publish a build without the settings of §2 (it says `noindex`) | Minutes; search engines take days |
+| Mail stopped | A mail record was changed. Put back the values written down in §4 | 5 minutes to an hour |
+
+HSTS stays in browsers for a year: after publication the address can no longer be served over `http`.
+
+## 9 · What was tried
+
+Only on the development machine, with a made-up certificate: the publication build, the Caddy configuration, the redirects, and `check-site.mjs` against both. Not tried: a real host, a real certificate, real DNS.

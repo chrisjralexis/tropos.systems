@@ -1,12 +1,14 @@
 # Domains, DNS and corporate website (C.8.3)
 
-Status: **plan**. No domain has been registered and nothing is published. `<domain>` is a placeholder until REAP chooses and registers one (OA-09). Examples use `example.invalid`.
+Status: **plan**. Nothing is published. The owner **intends** to use **`tropos.systems`** (C.10.6). Whether REAP holds that domain has not been checked from this project, and nothing was registered or changed in DNS (OA-09). `<domain>` below stands for it. Examples use `example.invalid`.
+
+The website is published on its own, by [docs/106](106-website-publication-runbook.md).
 
 ## 1. Host plan
 
 | Host | Purpose | Staging | Production | Auth |
 |---|---|---|---|---|
-| `<domain>`, `www.` | Corporate website (static, separate from the apps) | — | yes | none |
+| `<domain>` (`www.` sends there) | Corporate website (static, separate from the apps, [docs/106](106-website-publication-runbook.md)) | — | yes | none |
 | `energy.` | Tropos Energy web app + BFF | `energy.staging.` | when the pilot is accepted | OIDC via BFF |
 | `operations.` | Tropos Operations web app + BFF (includes the platform console) | `operations.staging.` | yes | OIDC via BFF |
 | `driver.` | Driver web build (the native app uses the API) | `driver.staging.` once validated | later | OIDC |
@@ -15,6 +17,8 @@ Status: **plan**. No domain has been registered and nothing is published. `<doma
 | `status.` | Status page (external uptime service) | — | yes | none |
 
 ## 2. DNS template (zone file excerpt, placeholders)
+
+**An existing zone is added to, never replaced.** Mail records (`MX`, SPF, DKIM, DMARC) and ownership checks stay as they are ([docs/106 §4](106-website-publication-runbook.md#4--dns)). The mail lines below are for a domain that has no mail.
 
 ```text
 ; <domain> — values are placeholders until the provider and addresses are chosen
@@ -39,21 +43,6 @@ _dmarc               TXT    "v=DMARC1; p=reject; rua=mailto:<reports-address>"
 - **Identity provider:** OIDC redirect URIs are registered per host: `https://operations.<…>/auth/callback`, `https://energy.<…>/` and `https://transition.<…>/`. The BFF accepts only its own host.
 - **Separation:** staging and production use separate identity-provider applications, databases, buckets and secrets. Cookies are scoped to each host, never to the parent domain.
 
-## 4. Corporate website (implementation-ready outline)
+## 4. Corporate website
 
-A lightweight static site, built and deployed separately from the apps; no shared cookies and no API calls.
-
-| Page | Content | Claims rule |
-|---|---|---|
-| Home | Tropos ecosystem: Energy, Operations, Driver, Transition | Describe capabilities; mark pilots as pilots |
-| Energy | Solar monitoring, performance analytics, maintenance | No performance guarantees; "pilot with REAP clients" only once true |
-| Operations | Fleet and charging operations | Charging and payments shown as "in development" until verified |
-| Transition | Institutional energy-transition data | "In preparation with institutions"; never name an institution without written consent |
-| Intelligence | Explanations of calculated results, governed AI | No "autonomous", no "AI-optimised savings" claims |
-| About / Contact | REAP, contact form (no tracking by default) | |
-| Legal | Privacy notice, terms, cookie statement | Reviewed by counsel before publication (OA-15) |
-
-Technical recommendations:
-- A static site generator, deployed to a static host or the same Traefik.
-- No third-party trackers by default.
-- WCAG 2.2 AA, matching the established Tropos brand tokens (`packages/shared/src/brand.ts`, `design-tokens.ts`).
+Built in `apps/website` and ready for a host: [guide](handbook/products/website.md), [publication](106-website-publication-runbook.md). It is static, separate from the applications, and has no cookies, scripts, forms or API calls. It describes the seven products with a status for each capability. Legal texts wait for counsel (OA-15).

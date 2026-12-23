@@ -15,6 +15,7 @@
 | [Disclosure between products](c7-disclosure-assurance-matrix.md) | What each released field may reveal |
 | [Design system adoption](c9.6-design-system-adoption.md) | How it is measured |
 | [Capabilities, journeys and defects, C.10.6](c10.6-capability-and-defects.md) | What each product can do, with evidence; what the audit found; functions without a screen |
+| [Trying Tropos yourself, C.10.6](c10.6-owner-testing-guide.md) | For the owner: twelve things to try in an hour, and what to expect |
 
 ## Current procedures and drafts waiting for a decision
 
@@ -36,7 +37,7 @@ What was found, changed and tested in each phase. Numbers and states belong to t
 
 | Phase | Documents |
 |---|---|
-| C.10 | **[C.10.5: reliability and staging preparation](phase-c10.5-report.md)**, [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |
+| C.10 | **[C.10.6: functions, navigation and website](phase-c10.6-report.md)**, [C.10.5: reliability and staging preparation](phase-c10.5-report.md), [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |
 | C.9 (Field, Edge, Experience Centre) | [C.9I](c9i-ecosystem-experience-report.md), [assurance](c9i-assurance-reconciliation.md), [description of #35](c9i-pr-description.md), [C.9EF](c9ef-field-edge-integration-report.md), [C.9E.1](c9e1-edge-foundation-report.md), [C.9F.1](c9f1-field-foundation-report.md) |
 | C.9V, C.9R (release) | [governance](c9v-release-governance-report.md), [protection](c9v-repository-protection.md), [approval package](c9v-owner-approval-package.md), [branches](c9v-branch-inventory.md), [exposure](c9v-exposure-assessment.md), [release acceptance](c9r-release-acceptance.md) |
 | C.9.6 | [report](phase-c9.6-report.md), [assurance](c9.6-assurance.md), [comparison with competitors](c9.6-competitive-benchmark.md), [C.9.6.1](c9.6.1-report.md), [its checklist](c9.6.1-owner-checklist.md), [migration 0060](c9.6.1-migration-0060-amendment.md), [C.9.6.3](c9.6.3-report.md) |

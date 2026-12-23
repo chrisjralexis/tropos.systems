@@ -286,6 +286,19 @@ advisories of 22 December.
 |---|---|---|---|
 | B59 | Edge monitor: a signal when health reports are refused or stop arriving | **Done in C.10.6** (`0092`, [monitoring](../103-field-edge-staging-package.md#5-monitoring)) | — |
 
+## C.10.6 changes
+
+[Report](phase-c10.6-report.md), [capabilities and defects](c10.6-capability-and-defects.md). Closed: B25, B29, B33, B39, B59 and the defects N1 to N9, N11, N12, N14 to N22, N25 to N34.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B27 | Design System 2.0 on remaining screens | Partial. Priority screens 72 % → 74 %; every React file 31 % → 35 % (Energy 65 %, Transition 35 %, Operations 19 %, Driver 12 %). One screen at a time, when it is changed for another reason | 15–25 |
+| N10 | Screens to decide requests about personal data, and for retention periods | API only | 1.5, before real personal data |
+| N13 | Screens to correct a vehicle, for depots and department budgets, and to register a charger | API only | 3, before a charging pilot |
+| N23 | Screen for a manufacturer connection | API only | 2, with the first pilot account |
+| N24 | Accounting journal and billing statements | API only | 1, with the payment provider |
+| — | Answers of the remaining 311 operations in the API document | 57 of 368 described; next is the rest of `/v1/energy` ([steps](../handbook/05-development.md#describing-the-answers-of-an-area)) | Not estimated in days: small for each area |
+
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
 first Energy pilot about 15–30 after Gates C and P.

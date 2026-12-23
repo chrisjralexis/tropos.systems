@@ -3,21 +3,23 @@
 **Purpose:** explain Tropos Systems to visitors: the products, the sectors they serve and, for each capability, how far it is.
 
 **Status:** built and tested, **not published**. Every build tells search engines to stay away unless it is a publication build.
-What has to happen first: [publication checklist](../../qa/c9.3-website-publication-checklist.md). Domains: [docs/81](../../81-domains-dns-and-website.md).
+The owner intends to use `tropos.systems`. How to publish, check and go back: [docs/106](../../106-website-publication-runbook.md). What has to be decided first: [checklist](../../qa/c9.3-website-publication-checklist.md).
 
 ## What it is
 
-A static site: HTML, CSS, a font and pictures. No scripts, forms, cookies, analytics or requests to other sites, and no
+A static site: HTML, CSS, a font and pictures: a home page, all products, one page for each of the seven, solutions, pilot, about, contact and privacy. No scripts, forms, cookies, analytics or requests to other sites, and no
 connection to the products or their data. It can be hosted anywhere.
 
 | File | Role |
 |---|---|
 | `apps/website/src/content.mjs` | **All text:** pages, products, sectors, status labels |
 | `apps/website/src/styles.mjs`, `src/art.mjs` | Styles; diagrams and logo as SVG |
-| `apps/website/build.mjs` | Writes `dist/` |
+| `apps/website/build.mjs` | Writes `dist/`: a folder for each page, files with their content in the name, `_headers`, `robots.txt`, sitemap |
+| `apps/website/deploy/headers.mjs` | The security headers, in one place |
+| `apps/website/scripts/check-site.mjs` | Checks a running copy from outside ([docs/106 §6](../../106-website-publication-runbook.md#6--check-from-outside)) |
 | `apps/website/assets/` | Pictures of the products with synthetic data; origin and checksums in `PROVENANCE.md` |
 | `apps/website/scripts/capture-screens.mjs` | Takes the pictures again from a running demo |
-| `apps/website/deploy/Caddyfile` | Example host configuration with security headers |
+| `apps/website/deploy/Caddyfile` | Host configuration for a server of its own; a test compares it with the headers |
 
 It has no API, database, roles or sign-in. Links to the products appear only if `SITE_APP_URLS` is set.
 
@@ -40,6 +42,8 @@ Browser check (accessibility, 320 px and wider): `tests/e2e/c9-website.spec.ts`.
 
 ## Rules that must stay
 
+- **No script, also not for menus and movement.** Menus use the browser's own popovers, movement is CSS, and there is none for people who asked for less.
+- **Core is infrastructure,** not a product for sale: it is explained where the products share it.
 - **Every capability has a status label,** and the labels are explained on every page.
 - **No claims that are not true today:** no customers, partners, testimonials, prices, certificates or savings. A test looks for them.
 - Pictures are ours, of synthetic data, and say so.
@@ -47,7 +51,7 @@ Browser check (accessibility, 320 px and wider): `tests/e2e/c9-website.spec.ts`.
 
 ## Limitations
 
-English only. No contact form. The pictures date from 10 December 2026 and are older than the present screens. Legal texts have not been reviewed by counsel.
+English only. No contact form: the owner has not chosen how enquiries are received. Contact details are missing and marked as such. Legal texts have not been reviewed by counsel (OA-15). The site was never on a real host.
 
 ## Extending it safely
 

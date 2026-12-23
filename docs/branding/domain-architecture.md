@@ -2,7 +2,7 @@
 
 **Status:**
 - "Tropos Systems" is the working commercial identity, subject to formal trademark clearance.
-- The domains below are **proposals**: not purchased, not configured, not legally cleared. Nothing in the code points to them.
+- The owner **intends** to use `tropos.systems` (C.10.6). Whether REAP holds it has not been checked from this project. The rest below are proposals. Nothing is configured or legally cleared, and nothing in the code points to these domains; the website takes its address as a build setting ([docs/106](../106-website-publication-runbook.md)).
 
 ## What Phase 6.7.3 changed (reversible)
 
@@ -39,7 +39,7 @@ To decide in Phase 6.8, after trademark clearance and purchase.
 
 | Sub-domain | Serves | Notes |
 |---|---|---|
-| `www.tropos.systems` | Marketing site | Static; separate from the apps; no customer data |
+| `tropos.systems` (`www.` sends there) | Corporate website | Static; separate from the apps; no customer data |
 | `ops.tropos.systems` | Tropos Operations | OIDC callback registered per environment |
 | `energy.tropos.systems` | Tropos Energy | |
 | `transition.tropos.systems` | Tropos Transition | Government tenants may need a separate deployment or region |

@@ -20,7 +20,7 @@ describe('Tropos Systems branding (Phase 6.7.3)', () => {
     expect(read('apps/operations/public/start.html')).toContain(BRAND.tagline);
   });
   it('proposed domains are documented but used nowhere as a default, link or callback', () => {
-    expect(PROPOSED_DOMAINS.state).toMatch(/not purchased/);
+    expect(PROPOSED_DOMAINS.state).toMatch(/ownership not verified, nothing configured/);
     for (const app of ['operations', 'energy', 'driver', 'transition'] as const) {
       expect(ecosystemUrl(app, { protocol: 'http:', hostname: 'localhost' })).not.toMatch(/tropos\.systems|tropossystems/);
     }
