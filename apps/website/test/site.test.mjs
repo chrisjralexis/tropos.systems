@@ -110,6 +110,11 @@ test('no invented claims: no testimonials, customers, partners, prices, certific
   assert.match(words(page(dist, 'intelligence')), /External AI providers: switched off/);
 });
 
+test('no other company is named: the sample network of the demonstration has real brands and places in it, and they need permission first', () => {
+  for (const [slug, page] of pages(path.join(kept, 'pub'))) assert.doesNotMatch(page, /Green Power|Radisson|Ariza|Spiceland|Le Phare Bleu/i, slug);
+  assert.ok(!Object.values(SCREENS).some((x) => /map/.test(x.file)), 'the Driver map and list name them: show another screen');
+});
+
 test('contact: without approved details the page says so, and invents none', () => {
   const s = page(dist, 'contact');
   if (Object.values(CONTACT).some(Boolean)) return assert.doesNotMatch(words(s), /Enquiries are not open yet/);

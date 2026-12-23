@@ -20,7 +20,9 @@ const settled = (p, ms = 900) => p.waitForLoadState('networkidle').catch(() => {
 /** Leave out the strips that exist only in the demonstration (persona switcher, link back). The picture says "synthetic" below. */
 const plain = (p) => p.addStyleTag({ content: '.ops-persona,.ops-root>.ops-chrome:first-child,.ops-prov,[data-testid="data-notice"],a[href*="start.html"]{display:none!important}' });
 
-// Customer sites are the fictional Coral Cove and Harbour Foods, so that no facility with REAP's name appears with figures.
+// Customer sites are the fictional Coral Cove and Harbour Foods, so that no facility with REAP's name appears with figures. The
+// Driver shows its home screen: its list and map name other charging brands and real places beside invented prices and states, and
+// those names need permission before any public use (docs/03-data-model.md).
 const shots = [
   { key: 'energyPortfolio', url: ENERGY + as('host'), ready: async (p) => { await p.getByText(/operating site/).first().waitFor(); } },
   { key: 'energySite', url: ENERGY + as('facilities', '#/site/esite_harbour_cold/performance'), ready: (p) => p.locator('h1').first().waitFor() },
@@ -40,8 +42,7 @@ const shots = [
     await p.getByText('Sign in', { exact: true }).click();
     await p.getByText(/^Continue/).click();
     await p.getByText('SANDBOX', { exact: true }).waitFor();
-    await p.getByText('Map', { exact: true }).last().click();
-    await p.waitForTimeout(3500);
+    await p.waitForTimeout(2500);
   } },
 ];
 const only = process.argv[2]?.split(',');

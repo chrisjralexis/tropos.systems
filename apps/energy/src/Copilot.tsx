@@ -74,7 +74,7 @@ export function CopilotCard({ client, siteId }: { client: Client; siteId: string
           <Field label="Your question" error={hint ?? undefined}>{(f) => <Input id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid || undefined} value={typed} maxLength={500} onChange={(e) => setTyped(e.target.value)} placeholder="For example: why is generation below expected?" />}</Field>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <Button type="submit" variant="primary" loading={busy}>Ask</Button>
-            {SUGGESTED.map((q) => <Button key={q} type="button" size="sm" disabled={busy} onClick={() => { setTyped(q); void ask(q); }}>{q}</Button>)}
+            {SUGGESTED.map((q) => <Button key={q} type="button" size="sm" style={{ whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%', paddingBlock: 6 }} disabled={busy} onClick={() => { setTyped(q); void ask(q); }}>{q}</Button>)}
           </div>
         </form>
         {st ? (

@@ -288,7 +288,7 @@ advisories of 22 December.
 
 ## C.10.6 changes
 
-[Report](phase-c10.6-report.md), [capabilities and defects](c10.6-capability-and-defects.md). Closed: B25, B29, B33, B39, B59 and the defects N1 to N9, N11, N12, N14 to N22, N25 to N33.
+[Report](phase-c10.6-report.md), [capabilities and defects](c10.6-capability-and-defects.md). Closed: B25, B29, B33, B39, B59 and the defects N1 to N9, N11, N12, N14 to N22, N25 to N34.
 
 | ID | Item | State | Effort (engineer-days) |
 |---|---|---|---|

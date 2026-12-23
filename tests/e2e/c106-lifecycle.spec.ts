@@ -15,12 +15,12 @@ const as = async (page: Page, who: string, hash: string) => { await page.goto('a
 
 test('a facility is closed by two people, leaves the portfolio, keeps its history, takes nothing new, and can be reopened', async ({ page, request }) => {
   const id = `esite_c106_${Date.now().toString(36)}`, name = `SYNTHETIC retired roof ${id.slice(-5)}`;
-  await call(request, 'energy.manager', 'POST', '/v1/energy/sites', { id, tenantId: 'ten_harbour', portfolio: 'Harbour Foods', name, segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 20 });
+  await call(request, 'energy.manager', 'POST', '/v1/energy/sites', { id, tenantId: 'ten_coral', portfolio: 'Coral Cove Hospitality', name, segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 20 });
   const plan = 'SYNTHETIC yearly look';
   await call(request, 'energy.manager', 'POST', '/v1/maintenance/plans', { energySiteId: id, kind: 'inspection', title: plan, everyDays: 365, firstDueOn: '2027-12-01' });
   await as(page, 'energy.manager', `/site/${id}/commissioning`);
   const card = page.getByRole('region', { name: 'Closing the facility' });
-  await expect(card).toContainText('1 maintenance plans that still create work', { timeout: 20_000 });
+  await expect(card).toContainText('Maintenance plans that still create work: 1', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Ask to close this facility…' })).toBeDisabled();
   // Stop the plan where it lives (N11).
   await page.getByRole('navigation', { name: 'Site sections' }).getByRole('link', { name: /^Alarms & maintenance/ }).click();
@@ -34,7 +34,7 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   await expect(page.getByText(/^Another person decides it:/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close the facility…' })).toHaveCount(0); // not their own request
   // The owner decides.
-  await as(page, 'facilities', `/site/${id}/commissioning`);
+  await as(page, 'host', `/site/${id}/commissioning`);
   await page.getByRole('button', { name: 'Close the facility…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close facility' }).click();
   await expect(page.getByRole('note').filter({ hasText: 'Closed since the end of' })).toBeVisible();
@@ -53,11 +53,15 @@ test('a facility is closed by two people, leaves the portfolio, keeps its histor
   await page.getByLabel(/^Reason/).fill('SYNTHETIC: the sale did not happen; the array stays in use.');
   await page.getByRole('button', { name: 'Ask to reopen it' }).click();
   await expect(page.getByText(/^Another person decides it:/)).toBeVisible();
-  await as(page, 'facilities', `/site/${id}/commissioning`);
+  await as(page, 'host', `/site/${id}/commissioning`);
   await page.getByRole('button', { name: 'Reopen the facility…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Reopen facility' }).click();
   await expect(page.getByRole('heading', { name: 'Closing the facility' })).toBeVisible();
   await expect(page.getByRole('table', { name: /Earlier requests/ }).getByRole('row')).toHaveCount(3);
+  // It ends closed: the suite shares one database, and later tests count the operating facilities.
+  const { today } = await call(request, 'energy.manager', 'GET', `/v1/energy/sites/${id}/lifecycle`);
+  const ask = await call(request, 'energy.manager', 'POST', `/v1/energy/sites/${id}/closures`, { kind: 'close', closedOn: today, reason: 'SYNTHETIC: end of the test, for good.' });
+  await call(request, 'host', 'POST', `/v1/energy/closures/${ask.id}/decision`, { decision: 'applied' });
 });
 
 test('equipment that replaced other equipment is checked and accepted by two people; the facility stays commissioned', async ({ page, request }) => {

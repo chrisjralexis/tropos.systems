@@ -140,7 +140,7 @@ function ClosingCard({ d, docs, siteId, busy, post }: { d: Data; docs: Doc[]; si
           </Notice>
         ) : null}
         {!waiting && kind === 'close' && d.openWork.length ? (
-          <div><p style={{ margin: '0 0 6px' }}>To be finished first, by the people whose work it is:</p><ul style={{ margin: 0, paddingLeft: 18 }}>{d.openWork.map((o) => <li key={o.key}>{o.count} {o.label}</li>)}</ul></div>
+          <div><p style={{ margin: '0 0 6px' }}>To be finished first, by the people whose work it is:</p><ul style={{ margin: 0, paddingLeft: 18 }}>{d.openWork.map((o) => <li key={o.key}>{o.label.charAt(0).toUpperCase() + o.label.slice(1)}: {o.count}</li>)}</ul></div>
         ) : null}
         {!waiting && d.canAsk ? (open ? (
           <form className="tp-stack" onSubmit={(e) => { e.preventDefault(); void post(`/v1/energy/sites/${siteId}/closures`, { kind, reason: f.reason.trim(), ...(kind === 'close' ? { closedOn: f.closedOn } : {}), ...(f.doc ? { evidenceDocumentId: f.doc } : {}) }, 'Asked for. Another person decides it.'); }}>

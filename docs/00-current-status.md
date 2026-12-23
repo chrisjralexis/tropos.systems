@@ -320,9 +320,9 @@ Use this page, the remaining-work register and the owner action register instead
 | #57 | Operations totals over the whole period (B47) |
 | #58 to #61 | C.10.4: handbook and guides; maintainability; integrations, pathway, ownership; cold-start rehearsal, report and B57 |
 | #62 to #65 | C.10.5: Edge; advisories of 22 December; Transition and the API document; Windows and macOS, staging assessment, report |
-| from #66 | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
+| #66 to #69, and the last one of the phase | C.10.6: audit and first corrections; navigation; life of a facility, hours, gateway alerts; Operations, Intelligence and the API document; website and report |
 
 **`main`'s own runs.** All eight checks passed after #36 (`da6286d`), #41 (`7b08d56`), #42 (`99b815c`), #43 (`4af0572`), #44 (`d437a16`),
 #46 (`da231e7`), #47 (`edeeee1`), #48 (`d0e5a63`), #49 (`ab3ac23`), #50 (`609fed3`), #51 (`b1a6171`), #52 (`579a25c`; one native build repeated
-after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`), #63 (`853db2b`) and #62 (`fe0d3a4`). For #64 and #65 see the [report](qa/phase-c10.5-report.md#11-pull-requests-commits-and-runs). The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
+after its download server failed), #53 (`a56f67d`), #54 (`4801afe`), #55 (`00e226c`), #56 (`bbcac2b`), #57 (`2a9b81b`; one native build repeated after Gradle's plugin server did not answer), #58 (`5398466`), #59 (`068b163`), #61 (`c0d04b0`), #63 (`853db2b`), #62 (`fe0d3a4`), #64 (`18ee99a`), #65 (`e55f107`), #66 (`bb9b4fd`), #67 (`6181e0c`) and #68 (`9078b0a`). For #69 and the last one see the [report](qa/phase-c10.6-report.md#9-checks). The run after #60 (`a9ca32a`) was cancelled by the next merge. After #35 (`38220b6`) and #45 (`71ebed2`)
 one Firefox page load failed and passed on its retry (known risk B42, [register](qa/remaining-developer-work.md)); no product defect was found.
