@@ -1,4 +1,4 @@
-// Tropos Field C.9F.1 (ADR-0009; docs/98 §3 and §5; migration 0071).
+// Work on site: visits, forms, measurements, instruments, working time, offline sync and review (Tropos Field C.9F.1; ADR-0009; docs/98 §3 and §5; migration 0071).
 //
 // Who acts on a visit:
 //  • Own staff (visit.provider_tenant_id IS NULL): permissions in the owner organisation, narrowed to the installation.

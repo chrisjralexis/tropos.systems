@@ -48,6 +48,11 @@ export async function exportBundle(q: Queryable, userId: string) {
     supportCases: await one('SELECT id, category, site_id, session_id, description, state, decision, decision_reason, created_at FROM support_cases WHERE reporter_user_id=$1 ORDER BY created_at'),
     notifications: await one('SELECT kind, title, body, created_at, read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1000'),
     sessions: await one('SELECT id, method, mfa, created_at, last_used_at, expires_at, revoked_at FROM auth_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200'),
+    // Tropos Field (C.10.9): what is recorded about the person who works. The words about a customer's installation are the customer's and are not in it.
+    fieldVisits: await one('SELECT id, activity, state, scheduled_start, scheduled_end, submitted_at, created_at FROM service_visits WHERE assignee_user_id=$1 ORDER BY created_at'),
+    fieldTime: await one('SELECT id, visit_id, kind, started_at, ended_at, note, status, decided_at, decision_note FROM field_time_entries WHERE user_id=$1 ORDER BY started_at'),
+    fieldNotes: await one('SELECT id, visit_id, kind, recorded_at, lat, lng, location_source FROM field_observations WHERE author_user_id=$1 ORDER BY recorded_at'),
+    uploads: await one('SELECT id, kind, filename, created_at FROM documents WHERE uploaded_by=$1 AND deleted_at IS NULL ORDER BY created_at'),
     accountActivity: await one('SELECT occurred_at, action, category, target_type, target_id FROM audit_events WHERE actor_user_id=$1 ORDER BY occurred_at DESC LIMIT 2000'),
   };
 }

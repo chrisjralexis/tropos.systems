@@ -20,7 +20,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 | Writing an integration | [8 · External integrations §8.3](08-integrations.md#83--building-and-testing-an-integration) |
 | Preparing a deployment | [9 · Deployment and operations](09-deployment.md) |
 | The owner of the platform | [16 · Technical ownership](16-technical-ownership.md), [handover report](../qa/phase-c10.4-report.md) |
-| Looking for a screen's code or an endpoint | [Products](#products), [client → API map](reference/client-api-map.md), [API reference](reference/api.md) |
+| Looking for a screen's code, a file or an endpoint | [Codebase map](reference/codebase-map.md), [Products](#products), [client → API map](reference/client-api-map.md), [API reference](reference/api.md) |
 
 ## Contents
 
@@ -64,6 +64,7 @@ Every guide answers the same questions: purpose, workflows, code, API, data, rul
 | [Data dictionary](reference/schema.md) | the schema after all migrations (`scripts/gen-schema-docs.ts`) |
 | [API reference](reference/api.md) | `docs/api/openapi.yaml` and the route registrations (`scripts/gen-api-docs.ts`) |
 | [Client → API map](reference/client-api-map.md) | client source files (`scripts/gen-client-map.ts`) |
+| [Codebase map](reference/codebase-map.md): every source file and what it is for | the first comment of each file (`scripts/gen-codebase-map.ts`) |
 | [Roles × permissions, profiles × capabilities, integration register, settings](../57-reference.md) | `packages/shared`, `services/core-api/src/config.ts` (`scripts/gen-reference.ts`) |
 
 Regenerate all of them with `npm run docs:generate`; check them with `npm run docs:check`.

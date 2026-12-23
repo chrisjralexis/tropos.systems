@@ -1,3 +1,4 @@
+// Says that figures are demonstration data, or that Core did not answer.
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

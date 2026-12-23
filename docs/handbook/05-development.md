@@ -70,6 +70,10 @@
 
 **Diagrams:** validate Mermaid by pasting into any Mermaid renderer, or with `mermaid.parse()` in a browser.
 
+### The first comment of a file
+
+It says in one sentence what the file is for. The [codebase map](reference/codebase-map.md) is made of these sentences, and `npm run docs:generate` refuses a source file without one.
+
 ### Describing the answers of an area
 
 Few operations in the API document say what they answer ([11](11-technical-debt.md#113--behaviour-contracts-and-tools)). Tropos Field is the example to follow:

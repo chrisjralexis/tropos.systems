@@ -1,3 +1,4 @@
+// The errors Core answers with: one code, one status, one sentence for a person.
 import type { ErrorCode } from '@tropos/shared';
 
 const STATUS: Record<ErrorCode, number> = {

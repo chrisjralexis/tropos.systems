@@ -1,3 +1,4 @@
+// Small parts that every screen uses: header with a way back, cards, rows, buttons.
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { colors, fonts, radii } from '../theme';

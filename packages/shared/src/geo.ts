@@ -1,3 +1,4 @@
+// Distances on the map.
 export interface LatLng { lat: number; lng: number }
 
 /** Great-circle distance in km (WGS84 sphere approximation). */

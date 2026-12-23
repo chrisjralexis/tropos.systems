@@ -1,3 +1,4 @@
+// Reports of the charging business: operator, sessions per day, statement for the host of a site, and national totals with small groups withheld.
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { avoidedTransportKg, CURRENCY_MINOR_DIGITS, fromMinor, lastLocalDays, MIN_AGGREGATE_GROUP, money, type CurrencyCode, type Money, csvCell } from '@tropos/shared';

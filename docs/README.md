@@ -51,6 +51,7 @@
 | [Data dictionary](handbook/reference/schema.md) | `scripts/gen-schema-docs.ts` |
 | [API reference](handbook/reference/api.md), from [openapi.yaml](api/openapi.yaml) | `scripts/gen-api-docs.ts` |
 | [Client → API map](handbook/reference/client-api-map.md) | `scripts/gen-client-map.ts` |
+| [Codebase map](handbook/reference/codebase-map.md) | `scripts/gen-codebase-map.ts` |
 
 ## Plans and drafts
 

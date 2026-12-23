@@ -1,3 +1,4 @@
+// Every setting of Tropos Core, its default, and the combinations that stop a deployment from starting.
 import { z } from 'zod';
 import { CAPABILITIES, DEPLOYMENT_PROFILES, PROFILE_DEFAULTS, type Capability, type CapabilityMode, type DeploymentProfile } from '@tropos/shared';
 

@@ -64,7 +64,8 @@ The API suite prints little while it runs. [Faster, in four parts](05-developmen
   1. The address says `#/site/<id>/maintenance`.
   2. The [Energy guide](products/energy.md#screen--code--api) names the file and the endpoint.
   3. The [API reference](reference/api.md) names the route's file; its tables are in the [data dictionary](reference/schema.md).
-  4. Or search for the words on the screen: `git grep -n "Work orders" apps/energy/src`.
+  4. The [codebase map](reference/codebase-map.md) says what each file is for.
+  5. Or search for the words on the screen: `git grep -n "Work orders" apps/energy/src`.
 - [ ] **Follow one request to the end.** Starting a charge: `POST /v1/sessions` → `modules/charging.ts` (its header lists the rules in order) → `services/charging.ts` → tables `charging_sessions`, `payments`, `ledger_entries`.
 
 ### If it does not start

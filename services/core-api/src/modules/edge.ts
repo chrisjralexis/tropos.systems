@@ -1,4 +1,4 @@
-// Tropos Edge C.9E.1 (ADR-0010; docs/98 §4; migration 0080).
+// Gateways of Tropos Edge: enrolment, approval by fingerprint, configuration, readings, health and losses (C.9E.1; ADR-0010; docs/98 §4; migration 0080).
 //
 // Two kinds of caller:
 //  • People (Energy): create a gateway for one installation, issue a single-use enrolment code, approve the gateway's

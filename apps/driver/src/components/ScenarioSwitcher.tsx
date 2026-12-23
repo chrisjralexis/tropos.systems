@@ -1,3 +1,4 @@
+// Development only: opens the situations of the design (offline, declined, faulted, interrupted).
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

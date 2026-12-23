@@ -1,3 +1,4 @@
+// A driver’s vehicles, the consent to read them, and the last reading with its source and age.
 import type { Hono } from 'hono';
 import { ConsentGrantRequest, VehicleCreateRequest, freshness, STALE_AFTER_S, type DataPoint, type VehicleDto } from '@tropos/shared';
 import type { Deps, Env } from './common';

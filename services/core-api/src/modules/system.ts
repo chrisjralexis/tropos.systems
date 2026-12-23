@@ -1,3 +1,4 @@
+// What a deployment is: liveness, readiness (is the schema the one this build expects?), version, capabilities, plans and public registers.
 import { readdir, readFile } from 'node:fs/promises';
 import compat from '../../../../release/compatibility.json';
 import { createHash } from 'node:crypto';

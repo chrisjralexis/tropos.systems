@@ -293,6 +293,8 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     if (allowedTenants && allowedTenants.size === 0) throw new ApiError('forbidden', 'organisation administrators and fleet managers only');
     const tenantId = c.req.query('tenantId') ?? [...(allowedTenants ?? new Set(p.memberships.map((m) => m.tenantId)))][0]!;
     if (allowedTenants && !allowedTenants.has(tenantId)) throw notFound('organisation');
+    // A platform administrator may ask for any organisation, but one that does not exist has no roles to show (C.10.9: it had some, with 0 people).
+    if (!allowedTenants && !(await deps.db.sys((q) => q.query('SELECT 1 FROM tenants WHERE id=$1', [tenantId]))).rows.length) throw notFound('organisation');
     const r = await deps.db.sys(async (q) => ({
       members: (await q.query<Row>(`SELECT role, count(*)::int n FROM memberships WHERE tenant_id=$1 GROUP BY role`, [tenantId])).rows,
       location: (await q.query<Row>(`SELECT count(*)::int n FROM consents WHERE tenant_id=$1 AND revoked_at IS NULL AND 'location' = ANY(scopes)`, [tenantId])).rows[0]!,
