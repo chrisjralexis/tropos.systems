@@ -48,8 +48,9 @@ customers stays behind Gate P.
 | Historical installations | Legacy attestation with evidence, confirmed by a second person | Supported (legacy attestation) |
 | Exceptional corrections | Only through the two-person correction procedure, never by editing dates | Supported (0060–0062) |
 | Missing evidence | Record as not available with reason; acceptance only with the approver's written justification (needs an owner decision) | Not supported: strict default refuses |
-| Equipment replacement | New device recorded; recommissioning checklist for the affected items | Device records; no recommissioning workflow (B39, 2–3 days) |
-| Recommissioning | A new commissioning record referencing the previous one | Not built |
+| Equipment replacement | New device recorded; recommissioning checklist for the affected items | Supported since C.10.6: checklist, evidence and two people for each replaced device (B39) |
+| Recommissioning | A new commissioning record referencing the previous one | For replaced equipment: a record of its own that names the equipment it replaced. For a whole facility: not built |
+| Closing a facility | Asked for with a reason and the last day of operation, decided by another person (owner's representative or energy manager); open work is finished first; history is kept | Supported since C.10.6 (B25). **The wording and the roles are a proposal** (OA-C106-01) |
 
 Tropos does not certify IEC or any other compliance. A commissioning summary is an internal engineering record.
 

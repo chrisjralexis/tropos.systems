@@ -63,7 +63,7 @@ Work a professional team still needs to do before controlled production, with in
 | B7 | Driver per-person analytics | **C.9.3** charging summary; **C.9.4** provenance fix and manual home-charging log. Referrals and car-derived figures not built | 2–4 |
 | B17 | Resumed OCPP transaction after a communications gap (DEC-C5-02) | Interrupted until the transaction ends | 1–2 after the decision |
 | B24 | Energy weather-adjusted performance (expected vs actual with irradiance or satellite data) | Not built: expected yield uses a fixed reference yield | 3–5 (C.10) |
-| B25 | Site-level decommissioning in Energy (device replacement exists) | Not built | 1–2 |
+| B25 | Closing and reopening a facility in Energy | **Done in C.10.6** (`0093`, [Energy](../handbook/products/energy.md)); the policy wording is a proposal (OA-C106-01) | — |
 | B26 | Energy commissioning: attach evidence per item in the UI | **Done in C.9.5**: grouped checklist with notes and evidence from the facility's documents; reviewer workspace; history | — |
 
 ## C · Programme phases
@@ -205,7 +205,7 @@ measured), RC-08 (destructive reconciliation off by default), RC-10 (ClamAV rehe
 | B36 | Approval-matrix check by report kind and reviewer attribute, with policy version on each approval (after OA-C963-01) | Specified, not built | 1–2 |
 | B37 | Contractual SLA targets on work orders (after OA-C963-03) | Not built (by design) | 2–3 |
 | B38 | Retention schedule and disposal tooling for the approved procedure (after OA-C963-02) | Database controls built (0065/0066); schedule not built | 1–2 |
-| B39 | Recommissioning workflow after equipment replacement | Not built | 2–3 |
+| B39 | Acceptance of equipment that replaced other equipment | **Done in C.10.6** (`0093`); which tests are needed is REAP's decision (OA-C106-01) | — |
 | B40 | Separate the runtime database login from the schema owner (migrations under a distinct login) | **Closed in C.9V** (0068 `tropos_system`; staging and production refuse the owner; deployment wiring and CI). Staging provisioning is OA-C9V-06 | — |
 | B41 | Maintenance view: SQL aggregation and pagination beyond ~50,000 work orders in the window | Envelope documented; not needed for the pilot | 2–3 |
 | A22 | ClamAV image | **Closed in the release branch** (rehearsed digest); staging acceptance OA-C9R-01 | — |

@@ -20,8 +20,6 @@ Good first tasks. Nothing here waits for anybody.
 
 | Item | Problem → done when | Where | Tests | Who |
 |---|---|---|---|---|
-| **B25** | A facility cannot be closed → it can, with a reason and a date; it leaves the portfolio's figures and stays readable | `modules/energy.ts`, `domain/energy.ts`, `PortfolioWorkspace.tsx`, a migration | History unchanged; no new data accepted; reports of earlier periods still work | Dev; ask the owner for the wording |
-| **B39** | After a replaced inverter there is no new acceptance → the replacement opens a commissioning record for that device | `modules/energy-commissioning.ts`, `Commissioning.tsx` | Two people; the old record is untouched | Dev |
 | **B29** | Files without a record are found only when somebody looks → a nightly **dry run** that alerts and deletes nothing | `modules/storage-reconcile.ts`, `services/engine.ts` | Runs once a night with two workers; deletes nothing | Dev; the owner agrees to the alert |
 | **B51** | On Windows and macOS, the rest of the Core and browser tests and Ctrl+C on Windows were not tried ([table](04-local-setup.md#what-has-been-tried-on-which-system)) → tried, differences corrected, table updated | `scripts/`, `.github/workflows/developer-tasks.yml` | The workflow itself, by hand | Dev with that computer |
 

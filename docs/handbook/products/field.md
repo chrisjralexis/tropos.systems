@@ -57,6 +57,7 @@ Endpoints: [API reference](../reference/api.md) (`/v1/field/…`, `/v1/service-d
 - **Records belong to the customer;** time belongs to the provider. The customer sees the provider organisation, not the employee's name.
 - **Measurements carry their origin** (`manual`, `instrument`, `imported`, `calculated`, `edge`, `synthetic`). "Calibrated" needs a stored document and a date that has not passed.
 - **No acceptance limits.** Forms record what was seen. All templates are drafts until REAP engineering approves them.
+- **Hours are recorded, not measured.** The technician types from and to; a supervisor who did not work on the visit confirms or returns them. They belong to the provider and are never shown to the customer. No pay, no rates, no comparison between people.
 - **Not built, by decision:** location tracking, productivity scores, pay or labour rates.
 
 ## Permissions and boundaries

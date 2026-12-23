@@ -43,6 +43,16 @@ One set of rules for every application, described in [the design language](docs/
 - **Added (Energy):** the page of a gateway lists the latest 20 problems with their beginning and end. A gateway that never made contact is named as such in the alert.
 - **Migration:** `0092_edge_health_signals.sql` (additive: two more allowed values).
 
+### The whole life of a facility, and a technician's whole visit (C.10.6, B25, B39)
+
+- **Added (Energy, B25):** a facility can be closed. One person asks, with a reason and the last day of operation; another decides. A closed facility keeps its readings, work, documents and reports, takes no new ones, and leaves every total of the portfolio. It is listed apart and can be reopened the same way. What is still open there (work, visits, plans, gateways) is named and has to be finished first; nothing is ended silently.
+- **Added (Energy, B39):** equipment that replaced other equipment gets a checklist and an acceptance of its own, by the rules of the facility's commissioning: evidence for each item, two people, a date. The facility's own acceptance stays as it was. Tropos sets no technical limits.
+- **Added (Energy):** a preventive maintenance plan can be stopped, with a reason. Supervisors register measuring instruments, add a calibration certificate, and take an instrument out of use.
+- **Added (Field):** technicians record their hours on a visit, also without a connection. Hours typed but not recorded are pointed out before the visit is submitted.
+- **Fixed (Energy, integrity):** the day of a replacement was taken in UTC. In the evening in Grenada it was already tomorrow, and the new equipment could not be accepted that day. It is now the day at the facility.
+- **Fixed (Energy):** when the hours of a visit could not be loaded, the review showed none and said nothing.
+- **Added (API):** six operations for the life of a facility and one for instruments (`/v1/energy/sites/{id}/lifecycle`, `…/closures`, `/v1/energy/devices/{id}/recommissioning`, `/v1/field/instruments/{id}/retire`). New work at a closed facility is refused with 409. **Migration:** `0093_energy_site_closing_and_recommissioning.sql` (additive: two tables, one nullable column, guards).
+
 ### Reliability and staging preparation (C.10.5)
 
 - **Fixed (Edge agent, data integrity, B50):** a gateway whose queue file was damaged again before Tropos Core had acknowledged the first damage reported only the second. Each damage is now its own incident, kept outside the queue, and survives restarts, power cuts and the next damage. Two damages in the same second no longer replace each other's file. When it happens during an outage, the gateway keeps its last configuration and goes on polling.
