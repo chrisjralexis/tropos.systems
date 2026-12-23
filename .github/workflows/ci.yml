@@ -359,7 +359,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: scripts/ci-browsers.sh chromium
+        timeout-minutes: 10
       - run: npm run e2e:prepare
         env: { CI: '1' }
       - run: npm run test:e2e
@@ -386,7 +387,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: scripts/ci-browsers.sh chromium firefox webkit
+        timeout-minutes: 10
       - run: npm run e2e:prepare
         env: { CI: '1' }
       - run: npx playwright test --trace off --project firefox --project webkit --project mobile-webkit --project mobile-chromium
