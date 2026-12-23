@@ -26,7 +26,7 @@ type Result = {
   notice: string;
 };
 
-const BASIS: Record<string, { tone: Tone; label: string }> = { measured: { tone: 'ok', label: 'Measured' }, mixed: { tone: 'warn', label: 'Mixed' }, synthetic: { tone: 'pending', label: 'Synthetic' }, none: { tone: 'neutral', label: 'No data' } };
+const BASIS: Record<string, { tone: Tone; label: string }> = { measured: { tone: 'ok', label: 'Measured' }, reported: { tone: 'info', label: 'Reported' }, mixed: { tone: 'warn', label: 'Mixed' }, synthetic: { tone: 'pending', label: 'Synthetic' }, none: { tone: 'neutral', label: 'No data' } };
 const REASON: Record<string, string> = {
   ai_off: 'AI is switched off in this environment.', emergency_off: 'AI has been switched off by the platform administrator.',
   not_entitled: 'Your organisation does not have the Energy Copilot enabled.', budget_exhausted: 'This month\'s AI allowance has been used.',

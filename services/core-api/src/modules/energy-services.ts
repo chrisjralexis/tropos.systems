@@ -16,7 +16,7 @@ import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localS
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
-import { deriveRecommendations } from '../services/energy-report';
+import { deriveRecommendations, type DataBasis } from '../services/energy-report';
 import { copilotCautions, copilotEvidence } from '../services/copilot-evidence';
 import { ApiError, notFound } from '../http/errors';
 import { lifecycleAt, serviceOf } from './energy';
@@ -28,11 +28,11 @@ const THERMOGRAPHY_MIN_WM2 = 600; // IEC TS 62446-3 minimum irradiance for PV th
 
 export const PERF_SITE_SQL = `SELECT e.*, t.currency, t.timezone AS territory_timezone, t.emission_factor_id, t.name AS territory_name FROM energy_sites e LEFT JOIN territories t ON t.code=e.territory WHERE e.id=$1`;
 
-export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'measured';
 export const DATA_BASIS_NOTE: Record<DataBasis, string> = {
   none: 'No telemetry received for this period.',
   synthetic: 'Synthetic (simulated) telemetry — not actual plant performance.',
   mixed: 'Mix of simulated and received telemetry — treat as indicative only.',
+  reported: 'Readings supplied by a file or by a manufacturer\'s portal, in whole or in part. Tropos did not read them from the meter itself.',
   measured: 'Telemetry received from the site integration.',
 };
 
@@ -88,7 +88,8 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
     emissionFactorKgPerKwh: factor?.gridKgCo2PerKwh ?? null, periodEnd: to.getTime(),
   });
   const sim = data.iv.filter((r) => r.quality === 'simulated').length;
-  const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed' : 'measured';
+  const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed'
+    : data.iv.some((r) => r.quality !== 'missing' && intervalProvenance(r) !== 'measured') ? 'reported' : 'measured'; // C.10.9: a file is not a measurement of Tropos
   // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
   const newest = data.iv.reduce((t, r) => (r.quality === 'missing' || r.quality === 'suspect' ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
   return { days, since: service.from, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };

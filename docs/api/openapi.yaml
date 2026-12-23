@@ -1371,7 +1371,7 @@ components:
         currency: { type: [string, 'null'] }
         timezone: { type: string }
         emissionFactor: { type: [object, 'null'], required: [id, kgPerKwh, status], properties: { id: { type: string }, kgPerKwh: { type: number }, status: { type: string } } }
-        dataBasis: { type: string, enum: [none, synthetic, mixed, measured] }
+        dataBasis: { type: string, enum: [none, synthetic, mixed, reported, measured], description: 'reported: a file or a portal supplied the readings, in whole or in part; measured: a meter or device delivered all of them' }
         kpis:
           type: array
           description: 'empty for a planned facility; estimated_savings only with permission to see money'
@@ -2466,7 +2466,7 @@ components:
         energySiteId: { type: string }
         period: { type: object, required: [from, to], properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
         timezone: { type: string }
-        dataBasis: { type: string }
+        dataBasis: { type: string, enum: [none, synthetic, mixed, reported, measured] }
         latestReading: { type: [string, 'null'], format: date-time }
         evidence: { type: array, items: { type: object, required: [ref, label, value, unit, quality], properties: { ref: { type: string }, label: { type: string }, value: { type: [string, number, 'null'] }, unit: { type: [string, 'null'] }, quality: { type: string }, note: { type: string }, estimate: { type: boolean } } }, description: 'the calculated indicators an answer may refer to; nothing else is sent to a model' }
         cautions: { type: array, items: { type: object, required: [kind, text, evidence], properties: { kind: { type: string }, text: { type: string }, evidence: { type: array, items: { type: string } } } } }

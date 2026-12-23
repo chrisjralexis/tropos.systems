@@ -16,6 +16,10 @@ export function workToDo(orders: { state: string; dueOn: string | null; customer
   return { open: open.length, overdue: open.filter((w) => w.dueOn && w.dueOn.slice(0, 10) < today).length, awaiting: orders.filter((w) => w.state === 'done' && !w.customerAck).length, mine };
 }
 const jobs = (n: number, kind = '') => `${n} ${kind}job${n === 1 ? '' : 's'}`;
+/** What stands beside a device. A customer's inverter is real: without a connection it is "NOT CONNECTED", and only that of an invented facility is "SIMULATED" (C.10.9). */
+export const deviceState = (x: { status: string; adapter: string }, planned: boolean, invented: boolean) =>
+  planned ? 'PLANNED' : x.status === 'faulted' ? 'FAULTED' : x.status === 'maintenance' ? 'MAINTENANCE' : x.adapter === 'none' ? 'NO TELEMETRY' : invented ? 'SIMULATED' : 'NOT CONNECTED';
+
 export type Answer = { q: string; a: string; tone: Tone; detail: string; tab?: string };
 
 const DAYLIGHT = [6, 18]; // local hours, as in the data-based availability KPI

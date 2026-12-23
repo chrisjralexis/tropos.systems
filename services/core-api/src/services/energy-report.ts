@@ -7,7 +7,9 @@ import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, 
 import { escapeHtml as esc } from './html';
 
 export type ReportKind = 'performance' | 'annual' | 'maintenance' | 'inspection';
-export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'measured';
+/** Where the readings of a period come from. `measured` only when a meter or device delivered every one of them; a file or the portal of a
+ *  manufacturer is `reported`, also when it is only a part (C.10.9: until then both were called "measured"). */
+export type DataBasis = 'none' | 'synthetic' | 'mixed' | 'reported' | 'measured';
 
 export interface ReportFinding { defectClass: string; severity: string; equipmentRef: string | null; location: string | null; observation: string; deltaTC: number | null; recommendation: string | null; status: string; workOrderId: string | null; evidence: boolean }
 export interface ReportInspection { id: string; kind: string; title: string; performedOn: string; standard: string | null; status: string; validityNote: string | null; irradianceWm2: number | null; findings: ReportFinding[] }
@@ -19,13 +21,15 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-/** 2.5 (C.10.8A): days with data are counted in daylight, so the expected generation of a partly recorded day is another one. A report that was
+/** 2.7 (C.10.9): readings from a file or a portal are called that, no longer "received telemetry".
+ *  2.6 (C.10.9): a source without readings at night is named.
+ *  2.5 (C.10.8A): days with data are counted in daylight, so the expected generation of a partly recorded day is another one. A report that was
  *  approved with the figure before and not yet issued goes back for review.
  *  2.4 (C.10.7): figures are judged over the days in service.
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.6';
+export const RENDERER_VERSION = 'tropos.energy.report/2.7';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -59,7 +63,7 @@ export interface ReportInput {
 }
 
 const TITLES: Record<ReportKind, string> = { performance: 'Performance report', annual: 'Annual performance review', maintenance: 'Maintenance and reliability report', inspection: 'Inspection report' };
-const BASIS_CHIP: Record<DataBasis, string> = { none: 'NO TELEMETRY IN PERIOD', synthetic: 'SYNTHETIC DATA · SANDBOX REPORT', mixed: 'PARTLY SYNTHETIC DATA', measured: 'RECEIVED TELEMETRY' };
+const BASIS_CHIP: Record<DataBasis, string> = { none: 'NO TELEMETRY IN PERIOD', synthetic: 'SYNTHETIC DATA · SANDBOX REPORT', mixed: 'PARTLY SYNTHETIC DATA', reported: 'READINGS FROM A FILE OR PORTAL', measured: 'RECEIVED TELEMETRY' };
 const PROV: Record<string, string> = { measured: 'Measured', simulated: 'Simulated', reported: 'Reported', calculated: 'Calculated', estimated: 'Estimated', unavailable: 'Not available' };
 
 /** Empty cell for missing data (never 0). */
@@ -268,6 +272,7 @@ export function reportHtml(r: ReportInput): string {
   // telemetry may have faults nobody detected.
   const noFaultsText = isPlanned ? 'Not monitored — the facility is planned and not in service, so no fault monitoring applies.'
     : basis === 'none' ? 'No alarms were received, but no telemetry arrived in this period either: faults may not have been detected.'
+    : basis === 'reported' ? 'No alarms or maintenance recorded in this period. A file or a portal brings no faults of the equipment into Tropos: only those that somebody recorded are known.'
     : 'No alarms or maintenance recorded in this period.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(TITLES[kind])} — ${esc(s.name)}</title>
 <style>
@@ -317,9 +322,10 @@ ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec $
 ${section('Document control', controlRows(r))}
 ${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.</p>`) : ''}
 ${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${r.daily.length ? coverage(days) : 'No interval data was received in this period.'}
-Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
+Figures marked <strong>measured</strong> were read from a meter or device; <strong>reported</strong> figures were supplied by a file, a manufacturer's portal or a person; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
-${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
+${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>'
+  : basis === 'reported' ? '<p class="sub">The readings, or a part of them, were supplied by a file or by a manufacturer\'s portal. Tropos did not read them from the meter itself. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
 </main>
 <footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology tropos.energy.v1 · emission factor ${esc(s.emissionFactorId)} · delivery: download only (email delivery disabled)</footer>
 </body></html>`;

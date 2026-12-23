@@ -16,7 +16,7 @@ import { EdgeWorkspace } from './EdgeConnectivity';
 import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
-import { SiteStatus, workToDo } from './SiteStatus';
+import { deviceState, SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
 import { nightsOnly, type SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
@@ -59,7 +59,7 @@ export const ACCOUNTS = [
 export const DEEP_LINK_ACCOUNTS = [...ACCOUNTS.map((a) => a.email), 'service.manager@example.invalid', 'field.supervisor@example.invalid'];
 
 const P = {
-  measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device (synthetic here)' },
+  measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device' },
   reported: { bg: '#EEF1FE', fg: '#2B54D8', label: 'REPORTED', title: 'Supplied by a vendor platform or a person' },
   calculated: { bg: '#F3F1EC', fg: '#54576A', label: 'CALCULATED', title: 'Derived from measured or reported inputs' },
   estimated: { bg: '#FDF6E7', fg: '#7A4E06', label: 'ESTIMATED', title: 'Model or assumption based' },
@@ -322,12 +322,12 @@ export function EnergyApp() {
   }
   const writeEnergy = can('energy.write') && !isClosed;
   const writeWo = can('workorders.write') && !isClosed;
-  const devStyle: Record<string, [string, string]> = { SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
+  const devStyle: Record<string, [string, string]> = { SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], 'NOT CONNECTED': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
   // C.10.9: a list that could not be loaded is not a facility without equipment: the table, the warranty claims and the choices of the forms were empty without a word.
   const noEquipment = siteId && devices.error && !devices.data ? <ErrorState title="The equipment of this facility could not be loaded" detail={devices.error} onRetry={devices.reload} /> : null;
   const devList = (devices.data?.data ?? []).map((x) => {
     const integ = d?.integrations.find((i) => i.deviceId === x.id)?.assessment;
-    const st = isPlanned ? 'PLANNED' : x.status === 'faulted' ? 'FAULTED' : x.status === 'maintenance' ? 'MAINTENANCE' : x.adapter === 'none' ? 'NO TELEMETRY' : 'SIMULATED';
+    const st = deviceState(x, isPlanned, d?.recordKind === 'synthetic');
     const w = x.warrantyState === 'unknown' ? 'warranty unknown' : `warranty ${x.warrantyState} · ${onDay(x.warrantyUntil)}`;
     return {
       id: x.id, kind: KIND[x.kind] ?? x.kind, make: x.manufacturer, model: x.model, status: st, bg: devStyle[st]![0], fg: devStyle[st]![1],

@@ -101,6 +101,7 @@ A channel with its own entry in `channel_provenance` is judged by that entry, no
 
 Client reports (`/v1/energy/sites/{id}/report`):
 - state each KPI's provenance and data basis;
+- call the basis (`dataBasis`) `measured` only when a meter or device delivered every reading. Readings of a file or of a manufacturer's portal are `reported`, also when they are only a part (since C.10.9; until then both were called measured);
 - return `x-report-sha256` (the digest of the CSV form).
 
 A customer acknowledges or disputes a report against that digest (docs/49 and §5). If the data
