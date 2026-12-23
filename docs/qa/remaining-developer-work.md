@@ -309,6 +309,20 @@ advisories of 22 December.
 | B60 | Energy: daily totals kept beside the 15-minute readings. The portfolio of 120 facilities takes half a second and grows with the readings of the period ([measured](../50-performance.md#5--one-large-organisation-through-the-api-c107)) | Not needed for a pilot | 3, beyond a few hundred facilities |
 | N10, N13 | Left out on purpose: a screen that erases a person's data needs REAP's rule first (OA-C963-02); N13 is not a small correction | As above | As above |
 
+## C.10.8 changes
+
+[Report](phase-c10.8-report.md). 28 defects found and corrected, none of them from this register. No new product.
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| N10 | Requests about personal data | **Seen, not decided:** a page for administrators that reads only. Erasing is off (`PRIVACY_ERASURE`) until REAP has decided who approves it (OA-C108-02). Then: buttons, a second person if wanted, a time limit | 1–2, after the decision |
+| N13 | Screens to correct a vehicle, for depots and department budgets, and to register a charger | Unchanged; belongs to a charging pilot | 3 |
+| B27 | Design System 2.0 on remaining screens | Partial. Priority screens 77 % (unchanged); every React file 37 % → 38 % | 15–25 |
+| — | Answers in the API document | 137 of 369 operations. Next: what `live.ts` of Operations reads, then sign-in and invitations | Small for each area |
+| B61 | One export of everything a customer has (energy, reports, documents, equipment, work), and the removal of an organisation at the end of a contract | Not built: files one by one, and a task in the database ([108 §8](../108-first-pilot-review-package.md#8--leaving-the-pilot)) | 3–5, before the first contract ends; the rule is REAP's (D11) |
+| B62 | The web servers of the applications run once each: an update interrupts them for about 5 seconds | Accepted for a private staging. A second copy of each removes it | 1–2, before a promised availability |
+| B63 | Two API copies may both send the alert that the worker has stopped | Accepted: twice is better than never | — |
+
 **Totals after C.9R.** Group A about 21–40 (A22 closed). Group B about 38–63 (B36–B41 mostly waiting on owner policy).
 Critical paths: private staging about 10–19 engineer-days after the Gate C decisions (scanner no longer a blocker);
 first Energy pilot about 15–30 after Gates C and P.

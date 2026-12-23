@@ -1,6 +1,6 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03, OA-C107-01 and 02, OA-C108-01 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03, OA-C107-01 and 02, OA-C108-01 and 02 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
 
@@ -33,7 +33,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.3`. Every open entry of the
 
 | # | Decision |
 |---:|---|
-| 12 | **OA-15** counsel: agreement, privacy, terms · **OA-C963-02** how long evidence is kept |
+| 12 | **OA-15** counsel: agreement, privacy, terms · **OA-C963-02** how long evidence is kept · **OA-C108-02** who approves that a person's data is erased. **All of it in one package: [108](../108-first-pilot-review-package.md)** |
 | 13 | **OA-21** independent penetration test |
 | 14 | **OA-C963-01** who may approve which report · **OA-C106-01** closing a facility, replaced equipment, report sentences · **OA-C961-01, OA-C961-03, OA-C96-01** commissioning rules |
 | 15 | **OA-C9R-02** pilot engineer and support · **OA-C9R-03** pilot criteria · **OA-20** pilot customers and Huawei access · **OA-29** other makers |
@@ -46,7 +46,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.3`. Every open entry of the
 | # | Decision |
 |---:|---|
 | 19 | **OA-04** licence · **OA-05** trade mark · **OA-18, OA-30** prices · **OA-C963-03** promised response times · **OA-36** share of a charger host |
-| 20 | **OA-26** the website |
+| 20 | **OA-26** the website: [six answers on one page](../106-website-publication-runbook.md#0--for-the-owner-one-page) |
 | 21 | **OA-C9H-01, 02, 03** employee trial, Edge laboratory, gateways to buy |
 | 22 | **OA-16, OA-17, OA-31** external AI · **OA-22** statistics authority · **OA-23** drones · **OA-C96-03** competitor pages |
 
@@ -139,3 +139,4 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.3`. Every open entry of the
 | OA-C107-02 | Say what happens if rc.3 has to be taken back while a facility is closed. rc.2 would show it as operating. Proposal: go forward with a corrected version; if that is impossible, restore the backup; never reopen a facility for it ([42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)). Since C.10.8 the software waits for the decision: with a closed facility rc.2 gets no request until the owner's decision is recorded in the database (migration `0096`, in the next candidate). To decide: agree to the proposal, or name who may lift it in an emergency | A wrong status of a facility can lead people to wrong decisions | The rule for operation | Before a real facility is recorded |
 | OA-C108-01 | Ask for the next candidate, `1.0.0-rc.4`, when the corrections of C.10.8 are on `main`. The tag stays a separate approval | The image of rc.3 has a Node.js that is behind a security release, found after its tag ([review](../security/c10.8-container-review.md)) | Any published image | When C.10.8 is complete |
 | OA-C9I-03 | **Engineering done 21 Dec 2026** ([docs/103](../103-field-edge-staging-package.md)); deployment stays reserved. Approve the staging amendments for Field Mobile and Edge ingestion ([staging preparation](c9i-staging-preparation.md) ST-01 to ST-06) as a separate infrastructure PR | Staging package predates Field and Edge | Staging with Field and Edge | With Gate C |
+| OA-C108-02 | Decide who approves that a person's data is erased for good, when it may be declined, and within which time the person gets an answer ([19 §3a](../19-privacy.md#3a--requests-and-who-sees-them-c108)). Until then erasing is off (`PRIVACY_ERASURE=off`); people can ask, and administrators see the requests | An erasure cannot be undone. Before C.10.8 one administrator could approve it, a rule that nobody at REAP had made | Real personal data | With OA-15 |
