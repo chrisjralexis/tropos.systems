@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "preview": "node build.mjs && node scripts/serve.mjs 4600",
+    "rehearse": "node scripts/rehearse.mjs",
     "test": "node build.mjs && node --test test/*.test.mjs"
   }
 }

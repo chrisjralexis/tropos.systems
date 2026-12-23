@@ -5,6 +5,8 @@ integration is active; no price is validated. Everything here waits for Gate P (
 Earlier references: [C.9A plan](c9a-live-energy-pilot-plan.md), [87 live pilot package](../87-live-energy-pilot-package.md),
 [91 pilot packages](../91-pilot-packages.md), [95 integration activation register](../95-integration-activation-register.md).
 
+**Decisions, agreement outline, consent form, data schedule, leaving: [108](../108-first-pilot-review-package.md)** (C.10.8, draft).
+
 ## 1. Scope (F1)
 
 Two or three **operating** installations owned by consenting customers: read-only monitoring, historical import where
