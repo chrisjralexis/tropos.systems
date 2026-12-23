@@ -25,9 +25,9 @@ const shots = [
   { key: 'energyPortfolio', url: ENERGY + as('host'), ready: async (p) => { await p.getByText(/operating site/).first().waitFor(); } },
   { key: 'energySite', url: ENERGY + as('facilities', '#/site/esite_harbour_cold/performance'), ready: (p) => p.locator('h1').first().waitFor() },
   { key: 'intelligence', url: ENERGY + as('host', '#/site/esite_coral_resort/performance'), ready: async (p) => {
-    const card = p.locator('section, article, div').filter({ has: p.getByRole('heading', { name: /Energy Copilot/ }) }).last();
+    const card = p.getByRole('region', { name: /Energy Copilot/ });
     await card.getByRole('button', { name: 'How did this site perform over the last 30 days?' }).click();
-    await p.waitForTimeout(2500);
+    await card.getByRole('heading', { name: /What the figures say/ }).waitFor();
     await card.evaluate((e) => { scrollTo(0, e.getBoundingClientRect().top + scrollY - 40); });
   } },
   { key: 'edge', url: ENERGY + as('facilities', '#/edge'), ready: async (p) => { await p.getByRole('button', { name: /Details/ }).first().click(); await p.waitForTimeout(1200); } },
