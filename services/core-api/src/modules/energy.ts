@@ -14,7 +14,7 @@ import { z } from 'zod';
 import {
   isCurrency,
   avoidedSolarKg, estimatedSavingsMinor, expectedGenerationKwh, money, performanceRatio, selfConsumption, selfSufficiency,
-  specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
+  DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
   MIN_COVERAGE, DEFAULT_TIMEZONE, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
@@ -75,21 +75,21 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
   const total = (names: string) => names.split(' ').map((x) => `sum(${x}) FILTER (WHERE ok) ${x}`).join(', ');
   // Two steps (C.10.7): the intervals are added up once per site and kind of row (quality, source, provenance: a handful), and the kinds are
   // judged after that. Judging the provenance of every single interval took more than half of the time of a large portfolio.
-  const agg = (await q.query<Row>(`SELECT energy_site_id, ${total('gen cons imp exp bch bdis n_gen n_cons gen_pe exp_pg n_ge cons_pi imp_pc n_ci')},
+  const agg = (await q.query<Row>(`SELECT energy_site_id, ${total('gen cons imp exp bch bdis n_gen n_cons gen_pe exp_pg n_ge cons_pi imp_pc n_ci poa_pg n_gp n_day')},
       ${src('generation_kwh', 'n_gen')} src_gen, ${src('consumption_kwh', 'n_cons')} src_cons, ${src('grid_import_kwh', 'n_imp')} src_imp, ${src('grid_export_kwh', 'n_exp')} src_exp,
-      CASE WHEN bool_and(n_poa = n OR quality='missing') AND sum(n_poa) > 0 THEN sum(poa) END poa,
       sum(n) n, sum(n) FILTER (WHERE quality='missing') missing, sum(n_service) n_service
     FROM (SELECT energy_site_id, quality, source, channel_provenance, (${ok}) ok,
       sum(generation_kwh) gen, sum(consumption_kwh) cons, sum(grid_import_kwh) imp, sum(grid_export_kwh) exp, sum(battery_charge_kwh) bch, sum(battery_discharge_kwh) bdis,
       count(generation_kwh) n_gen, count(consumption_kwh) n_cons, count(grid_import_kwh) n_imp, count(grid_export_kwh) n_exp,
       sum(generation_kwh) FILTER (WHERE grid_export_kwh IS NOT NULL) gen_pe, sum(grid_export_kwh) FILTER (WHERE generation_kwh IS NOT NULL) exp_pg, count(*) FILTER (WHERE generation_kwh IS NOT NULL AND grid_export_kwh IS NOT NULL) n_ge,
       sum(consumption_kwh) FILTER (WHERE grid_import_kwh IS NOT NULL) cons_pi, sum(grid_import_kwh) FILTER (WHERE consumption_kwh IS NOT NULL) imp_pc, count(*) FILTER (WHERE consumption_kwh IS NOT NULL AND grid_import_kwh IS NOT NULL) n_ci,
-      sum(poa_irradiation_kwh_m2) poa, count(poa_irradiation_kwh_m2) n_poa,
+      sum(poa_irradiation_kwh_m2) FILTER (WHERE generation_kwh IS NOT NULL) poa_pg, count(*) FILTER (WHERE generation_kwh IS NOT NULL AND poa_irradiation_kwh_m2 IS NOT NULL) n_gp,
+      count(*) FILTER (WHERE generation_kwh IS NOT NULL AND extract(hour FROM interval_start AT TIME ZONE w.zone) BETWEEN ${DAYLIGHT_HOURS.from} AND ${DAYLIGHT_HOURS.to - 1}) n_day,
       count(*) n, count(*) FILTER (WHERE quality <> 'missing' AND interval_start >= w.service_from AND interval_start < w.service_to) n_service
-      FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[]) AS w(service_site, service_from, service_to) ON w.service_site = energy_site_id
+      FROM energy_intervals JOIN unnest($4::text[], $5::timestamptz[], $6::timestamptz[], $7::text[]) AS w(service_site, service_from, service_to, zone) ON w.service_site = energy_site_id
       WHERE energy_site_id = ANY($1) AND interval_start >= $2 AND interval_start < $3 AND interval_start >= w.service_from GROUP BY 1, 2, 3, 4) kinds
     GROUP BY energy_site_id`,
-    [ids, from.toISOString(), to.toISOString(), ids, service.map((w) => w.from.toISOString()), service.map((w) => w.to.toISOString())])).rows;
+    [ids, from.toISOString(), to.toISOString(), ids, service.map((w) => w.from.toISOString()), service.map((w) => w.to.toISOString()), sites.map((s) => String(s.timezone ?? DEFAULT_TIMEZONE))])).rows;
   const devices = (await q.query<Row>('SELECT * FROM energy_devices WHERE energy_site_id = ANY($1) ORDER BY id', [ids])).rows;
   // C.9.6.3 (C963-11): the latest received interval and its generation value, so "generating now", "zero output" and
   // "no recent data" are told apart (historical generation in the period is not evidence of current operation).
@@ -107,14 +107,18 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     const planned = lifecycleAt(s, to, now) === 'planned', a = planned ? undefined : agg.find((x) => x.energy_site_id === s.id);
     const expectedIntervals = Math.round(service[at]!.days * 96); // only while it was in service
     const t: EnergyTotals = { generationKwh: num(a?.gen), consumptionKwh: num(a?.cons), gridImportKwh: num(a?.imp), gridExportKwh: num(a?.exp),
-      batteryChargeKwh: num(a?.bch), batteryDischargeKwh: num(a?.bdis), poaIrradiationKwhM2: a?.poa == null ? null : num(a.poa), intervals: num(a?.n), incompleteIntervals: num(a?.missing) };
+      batteryChargeKwh: num(a?.bch), batteryDischargeKwh: num(a?.bdis), 
+      // C.10.8A: the irradiation of the intervals with generation, and only when all of them have it, as in the report (kpis.ts). A sum over
+      // every interval set the irradiation of a day against a generation that was not known: a healthy plant had a performance ratio of 48 %.
+      poaIrradiationKwhM2: num(a?.n_gen) > 0 && num(a?.n_gp) === num(a?.n_gen) ? num(a?.poa_pg) : null, intervals: num(a?.n), incompleteIntervals: num(a?.missing) };
     const orNull = (v: unknown) => (v == null ? null : num(v));
     // Paired totals for ratios, used only when the pairs cover nearly all of the first channel's intervals.
     const pairedGE = num(a?.n_gen) > 0 && num(a?.n_ge) / num(a?.n_gen) >= MIN_COVERAGE ? { ...t, generationKwh: num(a?.gen_pe), gridExportKwh: num(a?.exp_pg) } : null;
     const pairedCI = num(a?.n_cons) > 0 && num(a?.n_ci) / num(a?.n_cons) >= MIN_COVERAGE ? { ...t, consumptionKwh: num(a?.cons_pi), gridImportKwh: num(a?.imp_pc) } : null;
     const kwp = num(s.dc_kwp);
-    // Expected-yield model only covers days with data, so missing days don't masquerade as underperformance.
-    const coveredDays = t.intervals / 96;
+    // The expected-yield model only covers days with generation, counted in daylight as in the report (kpis.ts), so what is missing does not
+    // masquerade as underperformance: not intervals that were imported empty either, and not the nights that a portal leaves out (C.10.8A).
+    const coveredDays = num(a?.n_day) / DAYLIGHT_INTERVALS;
     const expected = expectedGenerationKwh(kwp, num(s.ref_yield_kwh_per_kwp_day) * coveredDays);
     // No generation data → no yield, PR, underperformance or avoided emissions: missing is never zero (Phase 6 WS3).
     const hasGen = a?.gen != null;

@@ -1,5 +1,5 @@
 // C.10.8A: values that pass the checks of an endpoint and that the database cannot take. Found by sending damaged copies of every request of this suite:
-// 27 endpoints answered "internal error" (500) to a mistake that the person could have corrected. Synthetic data only.
+// 29 endpoints answered "internal error" (500) to a mistake that the person could have corrected. Synthetic data only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness, U } from './helpers';
 import { refusedByDatabase } from '../src/http/errors';

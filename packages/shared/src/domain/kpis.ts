@@ -63,6 +63,8 @@ const r1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
 const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** Coverage below which a total is shown with a note, and a ratio between two channels is withheld. */
 export const MIN_COVERAGE = 0.95;
+/** The daylight of the indicators: 06:00–18:00 on the facility's own clock, and its number of 15-minute intervals. */
+export const DAYLIGHT_HOURS = { from: 6, to: 18 } as const, DAYLIGHT_INTERVALS = 48;
 const ORDER = ['measured', 'reported', 'calculated', 'estimated', 'simulated'] as const;
 type Iv = PerformanceInput['intervals'][number];
 type Ch = 'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa';
@@ -91,8 +93,12 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const G = ch('gen'), C = ch('cons'), I = ch('imp'), E = ch('exp'), BC = ch('bch'), BD = ch('bdis');
   const gen = val(G, 'gen');
   const poaComplete = G.length > 0 && G.every((x) => x.poa != null);
-  const coveredDays = G.length / 96;
-  const expected = i.refYieldPerDay > 0 && G.length ? i.dcKwp * i.refYieldPerDay * coveredDays : null;
+  // C.10.8A: "days with data" is counted in daylight (06:00–18:00 local, as for availability), 48 intervals a day. Counted over 24 hours, a file without
+  // rows at night, as many portals write it, was half a day: the expectation was halved, and a plant that gave 60 % of it stood at +20 %.
+  // A complete day is one day either way.
+  const inDaylight = (rows: Iv[]) => rows.filter((x) => { const h = localHour(x.t, i.timeZone); return h >= DAYLIGHT_HOURS.from && h < DAYLIGHT_HOURS.to; });
+  const daylight = inDaylight(G), coveredDays = daylight.length / DAYLIGHT_INTERVALS;
+  const expected = i.refYieldPerDay > 0 && coveredDays > 0 ? i.dcKwp * i.refYieldPerDay * coveredDays : null;
   const out: KpiValue[] = [];
   const add = (id: string, value: number | null, provenance: Provenance, note?: string) =>
     out.push({ id, value, unit: KPI_METHODS.find((m) => m.id === id)!.unit, provenance: value == null ? 'unavailable' : provenance, ...(note ? { note } : {}) });
@@ -101,14 +107,14 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   add('specific_yield', G.length && i.dcKwp > 0 ? Math.round((gen / i.dcKwp) * 100) / 100 : null, weakest(G, 'calculated'), coverNote(G));
   const poa = total(G.map((x) => x.poa ?? 0));
   add('performance_ratio', poaComplete && poa > 0 ? pct(gen / i.dcKwp / poa) : null, weakest(G, 'calculated'), poaComplete ? undefined : 'needs measured irradiation for every interval — not shown without it');
-  add('expected_generation', expected == null ? null : r1(expected), 'estimated', expected == null ? (G.length ? 'reference yield not configured' : 'no generation data in the period') : undefined);
+  add('expected_generation', expected == null ? null : r1(expected), 'estimated', expected == null ? (!G.length ? 'no generation data in the period' : coveredDays > 0 ? 'reference yield not configured' : 'no generation data in daylight hours') : undefined);
   // C.9.0 (KPI-01): a result derived from simulated inputs is simulated, whatever the method (weakest input wins).
   add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, 'estimated'));
   add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, 'estimated'));
-  const dayData = inService(G).filter((x) => { const h = localHour(x.t, i.timeZone); return h >= 6 && h < 18; });
+  const dayData = inService(daylight);
   // Phase 6.5: availability needs telemetry for (nearly) the whole daylight period. Dividing by REPORTED intervals
   // only made half a day of data look like 100 %; alarms alone (no telemetry) made inverters look 100 % available.
-  const daylightExpected = Math.max(1, Math.round(i.days * 48));        // 06:00–18:00 local, 15-minute intervals
+  const daylightExpected = Math.max(1, Math.round(i.days * DAYLIGHT_INTERVALS));
   const daylightCovered = dayData.length / daylightExpected >= MIN_COVERAGE;
   const daylightNote = dayData.length ? `needs reporting for at least ${MIN_COVERAGE * 100} % of daylight intervals (has ${Math.round((dayData.length / daylightExpected) * 100)} %)` : 'no telemetry in daylight hours';
   add('plant_availability', daylightCovered ? pct(dayData.filter((x) => (x.gen ?? 0) > 0).length / dayData.length) : null, weakest(dayData, 'calculated'), daylightCovered ? undefined : daylightNote);
