@@ -75,13 +75,13 @@ test('asset manager registers equipment, runs a work order to closure and ingest
   await page.getByRole('textbox', { name: 'Title' }).fill('E2E thermal drone inspection');
   await page.getByRole('button', { name: 'Raise work order' }).last().click();
   await expect(page.getByText('Work order raised.')).toBeVisible();
-  const wo = page.locator('div', { hasText: /^E2E thermal drone inspection/ }).first();
-  await expect(wo).toBeVisible();
-  for (const step of ['Schedule', 'Start work']) {
-    await page.getByRole('button', { name: step }).first().click();
-    await expect(page.getByText(/Work order moved to/)).toBeVisible();
+  const wo = page.getByRole('region', { name: 'Work orders' }).getByRole('listitem').filter({ hasText: 'E2E thermal drone inspection' }); // its own row, whatever else is open here
+  await expect(wo).toContainText('open');
+  for (const [step, state] of [['Schedule', 'scheduled'], ['Start work', 'in progress']] as const) {
+    await wo.getByRole('button', { name: new RegExp(`^${step}`) }).click();
+    await expect(wo).toContainText(state);
   }
-  await page.getByRole('button', { name: 'Close with findings' }).first().click();
+  await wo.getByRole('button', { name: /^Close with findings/ }).click();
   await page.getByLabel(/Findings for/).fill('Thermal scan clean; no hotspots above 10 K.');
   await page.getByRole('button', { name: 'Close work order' }).click();
   await expect(page.getByText(/Findings: Thermal scan clean/)).toBeVisible();
