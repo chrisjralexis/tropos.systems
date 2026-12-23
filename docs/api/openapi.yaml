@@ -1170,7 +1170,7 @@ paths:
       responses: { '200': { description: 'dry-run candidates and the stored reviewId' }, '400': { $ref: '#/components/responses/Error' }, '401': { description: unauthenticated }, '403': { description: platform admin only } }
   /v1/admin/storage/orphan-reviews:
     get:
-      summary: 'C.9.6 §15.5: the 20 most recent orphan reviews with status (open, approved, executing, executed, cancelled, expired, interrupted), counts and per-outcome results. Platform administrators only.'
+      summary: 'C.9.6 §15.5: the 20 most recent orphan reviews with status (open, approved, executing, executed, cancelled, expired, interrupted), counts and per-outcome results. nightly: whether the daily look is switched on (STORAGE_RECONCILE_SCHEDULE) and what the last one counted; it creates no review and deletes nothing (C.10.6, B29). Platform administrators only.'
       responses: { '200': { description: ok }, '401': { $ref: '#/components/responses/Error' }, '403': { description: platform admin only } }
   /v1/admin/storage/orphan-reviews/{id}:
     get:

@@ -525,7 +525,7 @@ export function EnergyApp() {
         {tab === 'commissioning' ? <LifecycleCards siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} /> : null}
         {tab === 'commissioning' && !isClosed ? <OnboardingCard siteId={d.id} fetcher={fetcher} /> : null}
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
-        {tab === 'performance' && !isPlanned ? <CopilotCard client={client} siteId={d.id} /> : null}
+        {tab === 'performance' && !isPlanned ? <CopilotCard key={d.id} client={client} siteId={d.id} /> : null}
         {tab === 'data' ? <EnergyDataCard siteId={d.id} siteName={d.name} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}
         {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}
         {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} backHref={`#/site/${d.id}/overview`} /> : null}

@@ -71,6 +71,8 @@ const Env = z.object({
   // request already sent cannot be recalled, so a frozen executor could still delete late; outside development and
   // test it is therefore OFF unless set to enabled. Dry runs, reviews and inspection-only recovery stay available.
   STORAGE_RECONCILE_DESTRUCTIVE: z.enum(['enabled', 'disabled']).optional(),
+  /** C.10.6 (B29): dry-run = once a day, look for stored files without a record, write it to the audit log and alert. Deletes nothing. */
+  STORAGE_RECONCILE_SCHEDULE: z.enum(['off', 'dry-run']).default('off'),
   /** Signing secret for payment-provider webhooks (simulator uses a fixed dev value). */
   PAYMENT_WEBHOOK_SECRET: z.string().default('dev-only-webhook-secret-change-me-0000'),
   /** Upload malware scanning: none (documents marked not_scanned) | clamav (clamd INSTREAM). Required in production. */
