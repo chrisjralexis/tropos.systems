@@ -65,7 +65,7 @@ export function EdgeWorkspace({ fetcher, sites, canWrite, toast }: { fetcher: Fe
     } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); }
   };
   return (
-    <div className="tp-root" style={{ display: 'grid', gap: 12 }}>
+    <div className="tp-root" style={{ display: 'grid', gap: 12, marginTop: 12 }}>
       <Notice tone="info" title="Read-only acquisition">Gateways read equipment registers and report them. Nothing here can control equipment, change setpoints or update a gateway remotely. Only the synthetic simulator profile exists; real equipment needs a verified profile first.</Notice>
       {created ? (
         <Notice tone="warn" title={`Enrolment code for ${created.gateway} — shown once`} role="alert">

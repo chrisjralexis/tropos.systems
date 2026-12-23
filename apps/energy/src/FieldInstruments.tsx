@@ -1,7 +1,7 @@
 // C.10.6 (N12): the measuring instruments of the field team. Tropos Core could keep them and their calibration, but there was no page
 // for it, so a technician could never choose one. "Calibrated" is said only for an instrument with a stored certificate that is in date.
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Input, Select, Skeleton, fmtDate, type Tone } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Input, Select, Skeleton, chooseAgain, fmtDate, type Tone } from '@tropos/ui-web';
 import { ROLE_PERMISSIONS, type Role } from '@tropos/shared';
 import { api, failure, type Fetcher, type Tenant, type Toast } from './fieldApi';
 
@@ -73,7 +73,7 @@ export function Instruments({ fetcher, tenants, toast }: { fetcher: Fetcher; ten
         {cal ? <form id="fin-cal" onSubmit={(e) => { e.preventDefault(); void calibrate(); }} style={{ display: 'grid', gap: 12 }}>
           <p style={{ margin: 0, color: 'var(--tp-color-text-secondary)' }}>Enter what the certificate says. Tropos does not check the calibration itself. The certificate before is kept.</p>
           {cal.documentId ? <p style={{ margin: 0 }} role="status">The certificate is stored. If it still waits for its malware scan, try again in a moment.</p>
-            : <Field label="Certificate" required hint="PDF, JPEG or PNG, up to 15 MB.">{(x) => <input id={x.id} aria-describedby={x.describedBy} className="tp-input" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setCal({ ...cal, file: e.target.files?.[0] ?? null })} />}</Field>}
+            : <Field label="Certificate" required hint="PDF, JPEG or PNG, up to 15 MB.">{(x) => <input id={x.id} aria-describedby={x.describedBy} className="tp-input" type="file" accept="application/pdf,image/jpeg,image/png" onClick={(e) => { chooseAgain.onClick(e); setCal({ ...cal, file: null }); }} onChange={(e) => setCal({ ...cal, file: e.target.files?.[0] ?? null })} />}</Field>}
           <Field label="Valid until" required hint="The date on the certificate.">{(x) => <Input id={x.id} aria-describedby={x.describedBy} type="date" required value={cal.dueOn} onChange={(e) => setCal({ ...cal, dueOn: e.target.value })} />}</Field>
         </form> : null}
       </Dialog>

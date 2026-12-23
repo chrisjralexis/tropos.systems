@@ -28,6 +28,7 @@ Implemented in `packages/shared` (`units.ts`, `provenance.ts`, `domain/*`) and e
 | specific yield | gen / kWp(DC) | |
 | performance ratio | (E / P_dc) / (H_poa / 1 kW·m⁻²) | **null without measured POA irradiance** (IEC 61724-1 simplified) |
 | expected generation | kWp × reference yield/day × days with data | estimated; data gaps don't count as underperformance. Days are counted in daylight: intervals with generation between 06:00 and 18:00 on the facility's clock ÷ 48 (since C.10.8A; before ÷ 96 over 24 hours, so a portal without rows at night halved the expectation). A complete day is one day either way. For the engineering lead to confirm: OA-C108A-01 |
+| data completeness | readings received ÷ readings expected in 24 hours | calculated, and unchanged since the first version. `daylightCompleteness` (since C.10.9) is the same count between 06:00 and 18:00 on the facility's clock. If (nearly) every reading of the day and (nearly) none of the night came, page and report say so in words (`onlyNightsMissing`, `packages/shared/src/domain/kpis.ts`); nothing is filled |
 | underperformance | PR vs 0.75 threshold if PR exists; otherwise actual/expected (≥0.9 OK, ≥0.8 watch) | basis reported with the result |
 | savings | self-consumed kWh × import tariff + export kWh × export credit | estimated; site tariffs are placeholders until verified |
 | `tropos.energy.recommend.v1` | 30-day mean PV surplus over load by local hour | advisory only |

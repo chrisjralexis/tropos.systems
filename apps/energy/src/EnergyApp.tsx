@@ -6,19 +6,19 @@
 // use the same card, pill and type styles as the design. See docs/14-energy.md.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
-import { Skeleton, useAsk, useScreen } from '@tropos/ui-web';
+import { ErrorState, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
 import { SiteVisits } from './FieldDispatch';
 import { EdgeWorkspace } from './EdgeConnectivity';
-import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
+import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
-import type { SiteWork } from './attention';
+import { nightsOnly, type SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { LifecycleCards } from './Lifecycle';
@@ -197,14 +197,15 @@ export function EnergyApp() {
   const deployment = useLoad<{ capabilities: Record<string, { mode: string }> }>(() => client.request('GET', '/v1/capabilities'), []);
   const monitoring = deployment.data?.capabilities?.energy_monitoring?.mode ?? null; // null: not known (yet), and then nothing is claimed
   const adapters = useLoad<{ data: any[] }>(token ? () => client.request('GET', '/v1/integrations/adapters') : null, [token]);
-  const raw = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`).catch(() => ({ data: [] })) : null, [token, siteId]);
+  const raw = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`) : null, [token, siteId]);
 
   const can = (perm: string) => !!me?.permissions.includes(perm);
   const toast = (msg: string, tone = 'ok') => { setUi((u) => ({ ...u, toast: { msg, tone } })); setTimeout(() => setUi((u) => (u.toast?.msg === msg ? { ...u, toast: null } : u)), 5000); };
-  const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
+  // The answer says whether it was done: a form closes and empties itself only then (C.10.9). Two clicks are one change: the client sees to it.
+  const act = async (key: string, fn: () => Promise<unknown>, ok: string): Promise<boolean> => {
     setUi((u) => ({ ...u, busy: key }));
-    try { await fn(); toast(ok); site.reload(); devices.reload(); raw.reload(); portfolio.reload(); setUi((u) => ({ ...u, form: null })); setDraft({}); }
-    catch (e) { toast(errText(e), 'warn'); }
+    try { await fn(); toast(ok); site.reload(); devices.reload(); raw.reload(); portfolio.reload(); setUi((u) => ({ ...u, form: null })); setDraft({}); return true; }
+    catch (e) { toast(errText(e), 'warn'); return false; }
     finally { setUi((u) => ({ ...u, busy: '' })); }
   };
 
@@ -287,7 +288,7 @@ export function EnergyApp() {
       tile('SELF-CONSUMPTION', pct(isPlanned ? null : d.selfConsumption), isPlanned || d.selfConsumption == null ? 'unavailable' : weakestSrc([d.provenance?.generation, d.provenance?.gridExport, 'calculated']), 'Share of generation used on site'),
       tile('SELF-SUFFICIENCY', pct(isPlanned ? null : d.selfSufficiency), isPlanned || d.selfSufficiency == null ? 'unavailable' : weakestSrc([d.provenance?.consumption, d.provenance?.gridImport, 'calculated']), 'Share of load met without the grid'),
       isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', `${fmtKwh(d.gridImportKwh)} / ${fmtKwh(d.gridExportKwh)}`, weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
-      tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', 'Share of expected 15-min intervals'),
+      tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of expected 15-min intervals'),
     ];
     // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.
     const series = wholePeriod(d.series, d.period, bucket, d.timezone), none = series.filter(silent).length;
@@ -322,6 +323,8 @@ export function EnergyApp() {
   const writeEnergy = can('energy.write') && !isClosed;
   const writeWo = can('workorders.write') && !isClosed;
   const devStyle: Record<string, [string, string]> = { SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
+  // C.10.9: a list that could not be loaded is not a facility without equipment: the table, the warranty claims and the choices of the forms were empty without a word.
+  const noEquipment = siteId && devices.error && !devices.data ? <ErrorState title="The equipment of this facility could not be loaded" detail={devices.error} onRetry={devices.reload} /> : null;
   const devList = (devices.data?.data ?? []).map((x) => {
     const integ = d?.integrations.find((i) => i.deviceId === x.id)?.assessment;
     const st = isPlanned ? 'PLANNED' : x.status === 'faulted' ? 'FAULTED' : x.status === 'maintenance' ? 'MAINTENANCE' : x.adapter === 'none' ? 'NO TELEMETRY' : 'SIMULATED';
@@ -459,7 +462,7 @@ export function EnergyApp() {
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),
-    devices: devList, siteAlarms: <SiteAlarms {...listed(alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated)} />, siteJobs: jobs,
+    devices: devList, devicesState: devices.data ? (devList.length ? null : 'none') : devices.error ? (tab === 'equipment' ? noEquipment : null) : 'loading', siteAlarms: <SiteAlarms {...listed(alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated)} />, siteJobs: jobs,
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
@@ -493,7 +496,7 @@ export function EnergyApp() {
       if (r.duplicate) throw new TroposApiError(409, 'conflict', 'That payload was already received (duplicate, ignored).');
     }, 'Simulated vendor payload received, stored raw and normalised to 15-minute intervals.')),
     ingestDate: draft.ingestDate || yesterday,
-    rawRows, noRaw: rawRows.length === 0,
+    rawRows, noRaw: !!raw.data && rawRows.length === 0, rawError: raw.error && !raw.data ? raw.error : adapters.error && !adapters.data ? adapters.error : null, retryRaw: () => { raw.reload(); adapters.reload(); },
     isPlanned: !!isPlanned,
     chartTitle: BUCKET_TITLE[bucket],
     periodChips: <PeriodChips value={bucket} onPick={(b) => { setBucket(b as 'day'); setUi((u) => ({ ...u, dayIx: null })); }} />,
@@ -515,21 +518,23 @@ export function EnergyApp() {
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
             onSave={(f) => void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, { name: f.name, dcKwp: Number(f.dcKwp), ...(f.acKw ? { acKw: Number(f.acKw) } : {}), ...(f.refYieldPerDay ? { refYieldPerDay: Number(f.refYieldPerDay) } : {}) }), 'Site updated.')} />
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
+      {tab === 'commissioning' ? <MainAndSide main={<CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} />}
+        side={<><LifecycleCards siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} />
+          {isClosed ? null : <OnboardingCard siteId={d.id} fetcher={fetcher} />}</>} /> : null}
       <Stack>
         {/* C.9.5: Overview stays concise; onboarding and commissioning have their own tab, linked from a summary. */}
         {tab === 'overview' && !isClosed ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}
-        {tab === 'commissioning' ? <CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} /> : null}
-        {tab === 'commissioning' ? <LifecycleCards siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} /> : null}
-        {tab === 'commissioning' && !isClosed ? <OnboardingCard siteId={d.id} fetcher={fetcher} /> : null}
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
         {tab === 'performance' && !isPlanned ? <CopilotCard key={d.id} client={client} siteId={d.id} /> : null}
         {tab === 'data' ? <EnergyDataCard siteId={d.id} siteName={d.name} timeZone={d.timezone} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}
         {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}
         {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} backHref={`#/site/${d.id}/overview`} /> : null}
         {tab === 'documents' ? <DocumentsCard client={client} siteId={d.id} canWrite={writeEnergy || writeWo} act={act} download={downloadDoc} upload={(file, kind) => uploadFile('energy_site', d.id, file, kind)} /> : null}
+        {tab === 'maintenance' || tab === 'inspections' ? noEquipment : null}
         {tab === 'maintenance' ? <MaintenanceCard client={client} siteId={d.id} canWrite={writeWo} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} jobs={(d.workOrders ?? []).filter((w) => !['done', 'cancelled'].includes(w.state))} /> : null}
         {tab === 'maintenance' && (me?.permissions ?? []).includes('workorders.read') ? <SiteVisits siteId={d.id} fetcher={fetcher} /> : null}
         {tab === 'inspections' ? <InspectionsCard client={client} siteId={d.id} canRecord={writeWo} canDecide={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} upload={(findingId, file) => uploadFile('finding', findingId, file, 'closure_evidence')} /> : null}
+        {tab === 'documents' && noEquipment ? noEquipment : null}
         {tab === 'documents' ? (devList.length ? <WarrantyCard client={client} siteId={d.id} canWrite={writeEnergy} act={act} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} /> : null) : null}
         {tab === 'equipment' ? (devList.length ? <HistoryCard client={client} devices={devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` }))} /> : null) : null}
       </Stack>

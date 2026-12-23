@@ -6,7 +6,7 @@ import { btn, card, dark, DataState, h2, input, lbl, meta, note, pill, row, useJ
 import { todayHere } from '@tropos/shared';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
-type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
 type Device = { id: string; label: string };
 
 const KINDS = [['thermal_drone', 'Thermal drone (IEC TS 62446-3)'], ['electrical', 'Electrical'], ['power_quality', 'Power quality'], ['commissioning', 'Commissioning (IEC 62446-1)'], ['performance_diagnostic', 'Performance diagnostic'], ['preventive', 'Preventive'], ['warranty_assessment', 'Warranty assessment']] as const;
@@ -21,7 +21,8 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, reloadDetail, detailState] = useJson<any>(client, openId ? `/v1/inspections/${openId}` : null, []);
   const [form, setForm] = useState<null | 'inspection' | 'finding'>(null);
-  const [f, setF] = useState<Record<string, string>>({ kind: 'thermal_drone', performedOn: todayHere(), defectClass: 'hotspot', severity: 'major' });
+  const empty = () => ({ kind: 'thermal_drone', performedOn: todayHere(), defectClass: 'hotspot', severity: 'major' });
+  const [f, setF] = useState<Record<string, string>>(empty);
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const refresh = () => { reload(); reloadDetail(); };
   const [ask, question] = useAsk();
@@ -81,7 +82,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
                 {canDecide && detail.status === 'submitted' ? <button style={dark} onClick={() => void act('close-' + i.id, () => client.request('POST', `/v1/inspections/${i.id}/close`), 'Inspection closed.').then(refresh)}>Close inspection</button> : null}
               </div>
               {form === 'finding' ? (
-                <form onSubmit={(e) => { e.preventDefault(); void act('fnd', () => client.request('POST', `/v1/inspections/${i.id}/findings`, { defectClass: f.defectClass, severity: f.severity, observation: f.observation, ...(f.deviceId ? { deviceId: f.deviceId } : {}), ...(f.equipmentRef ? { equipmentRef: f.equipmentRef } : {}), ...(f.location ? { location: f.location } : {}), ...(f.deltaTC ? { deltaTC: numOr(f.deltaTC) } : {}), ...(f.recommendation ? { recommendation: f.recommendation } : {}) }), 'Finding recorded.').then(() => { setForm(null); refresh(); }); }} style={grid}>
+                <form onSubmit={(e) => { e.preventDefault(); void act('fnd', () => client.request('POST', `/v1/inspections/${i.id}/findings`, { defectClass: f.defectClass, severity: f.severity, observation: f.observation, ...(f.deviceId ? { deviceId: f.deviceId } : {}), ...(f.equipmentRef ? { equipmentRef: f.equipmentRef } : {}), ...(f.location ? { location: f.location } : {}), ...(f.deltaTC ? { deltaTC: numOr(f.deltaTC) } : {}), ...(f.recommendation ? { recommendation: f.recommendation } : {}) }), 'Finding recorded.').then((done) => { if (done) { setForm(null); setF(empty()); refresh(); } }); }} style={grid}>
                   <label style={lbl}>Defect class<select style={input} value={f.defectClass} onChange={set('defectClass')}>{DEFECTS.map((d) => <option key={d} value={d}>{d.replace(/_/g, ' ')}</option>)}</select></label>
                   <label style={lbl}>Severity<select style={input} value={f.severity} onChange={set('severity')}>{Object.keys(SEV).map((s) => <option key={s}>{s}</option>)}</select></label>
                   <label style={lbl}>Device<select style={input} value={f.deviceId ?? ''} onChange={set('deviceId')}><option value="">—</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
@@ -98,7 +99,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
         </div>
       ))}
       {canRecord ? (form === 'inspection' ? (
-        <form onSubmit={(e) => { e.preventDefault(); void act('ins', () => client.request('POST', '/v1/inspections', { energySiteId: siteId, kind: f.kind, title: f.title, performedOn: f.performedOn, ...(f.standard ? { standard: f.standard } : {}), ...(f.irradianceWm2 ? { irradianceWm2: numOr(f.irradianceWm2) } : {}), ...(f.ambientC ? { ambientC: numOr(f.ambientC) } : {}) }), 'Inspection recorded.').then(() => { setForm(null); reload(); }); }} style={grid}>
+        <form onSubmit={(e) => { e.preventDefault(); void act('ins', () => client.request('POST', '/v1/inspections', { energySiteId: siteId, kind: f.kind, title: f.title, performedOn: f.performedOn, ...(f.standard ? { standard: f.standard } : {}), ...(f.irradianceWm2 ? { irradianceWm2: numOr(f.irradianceWm2) } : {}), ...(f.ambientC ? { ambientC: numOr(f.ambientC) } : {}) }), 'Inspection recorded.').then((done) => { if (done) { setForm(null); setF(empty()); reload(); } }); }} style={grid}>
           <label style={lbl}>Type<select style={input} value={f.kind} onChange={set('kind')}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label style={lbl}>Title<input style={input} required minLength={3} value={f.title ?? ''} onChange={set('title')} /></label>
           <label style={lbl}>Date<input style={input} type="date" required value={f.performedOn} onChange={set('performedOn')} /></label>
@@ -116,7 +117,8 @@ const NEXT: Record<string, string[]> = { draft: ['submitted', 'closed'], submitt
 
 export function WarrantyCard({ client, siteId, devices, canWrite, act }: { client: Client; siteId: string; devices: Device[]; canWrite: boolean; act: Act }) {
   const [list, reload, state] = useJson<{ data: any[] }>(client, `/v1/warranty-claims?energySiteId=${siteId}`, []);
-  const [f, setF] = useState<Record<string, string>>({ deviceId: devices[0]?.id ?? '' });
+  const empty = () => ({ deviceId: devices[0]?.id ?? '' });
+  const [f, setF] = useState<Record<string, string>>(empty);
   const [open, setOpen] = useState(false);
   const label = (id: string) => devices.find((d) => d.id === id)?.label ?? id;
   const [ask, question] = useAsk();
@@ -153,7 +155,7 @@ export function WarrantyCard({ client, siteId, devices, canWrite, act }: { clien
         </div>
       ))}
       {canWrite ? (open ? (
-        <form onSubmit={(e) => { e.preventDefault(); void act('wc', () => client.request('POST', '/v1/warranty-claims', { deviceId: f.deviceId, faultDescription: f.fault, ...(f.ref ? { manufacturerRef: f.ref } : {}) }), 'Claim opened.').then(() => { setOpen(false); reload(); }); }} style={grid}>
+        <form onSubmit={(e) => { e.preventDefault(); void act('wc', () => client.request('POST', '/v1/warranty-claims', { deviceId: f.deviceId, faultDescription: f.fault, ...(f.ref ? { manufacturerRef: f.ref } : {}) }), 'Claim opened.').then((done) => { if (done) { setOpen(false); setF(empty()); reload(); } }); }} style={grid}>
           <label style={lbl}>Device<select style={input} value={f.deviceId} onChange={(e) => setF({ ...f, deviceId: e.target.value })}>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
           <label style={{ ...lbl, gridColumn: 'span 2' }}>Fault<input style={input} required minLength={10} value={f.fault ?? ''} onChange={(e) => setF({ ...f, fault: e.target.value })} /></label>
           <label style={lbl}>Manufacturer ref.<input style={input} value={f.ref ?? ''} onChange={(e) => setF({ ...f, ref: e.target.value })} /></label>

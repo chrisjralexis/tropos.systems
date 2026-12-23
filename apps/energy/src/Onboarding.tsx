@@ -12,7 +12,7 @@ type Checklist = { recordKind: 'client' | 'project' | 'synthetic'; lifecycle: st
 const MARK: Record<Item['status'], { text: string; fg: string; bg: string }> = {
   done: { text: 'Done', fg: '#14532D', bg: '#DCFCE7' },
   todo: { text: 'To do', fg: '#7C2D12', bg: '#FFEDD5' },
-  not_applicable: { text: 'Not yet', fg: '#5F6270', bg: '#F1F0EC' },
+  not_applicable: { text: 'Later', fg: '#5F6270', bg: '#F1F0EC' },
 };
 const KIND: Record<Checklist['recordKind'], string> = { client: 'Client asset', project: 'REAP project record', synthetic: 'Synthetic demonstration asset' };
 
@@ -32,7 +32,7 @@ export function OnboardingCard({ siteId, fetcher }: { siteId: string; fetcher: F
   return (
     <section style={card} aria-labelledby="onb-h">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-        <h3 id="onb-h" style={{ margin: 0, fontSize: 15 }}>Onboarding · {c.progress.done} of {c.progress.applicable} steps complete</h3>
+        <h3 id="onb-h" style={{ margin: 0, fontSize: 15 }}>Onboarding · {c.progress.done} of {c.progress.applicable} steps complete{c.items.length > c.progress.applicable ? `, ${c.items.length - c.progress.applicable} not needed yet` : ''}</h3>
         <span style={{ fontSize: 12, color: '#5F6270' }}>{KIND[c.recordKind]} · {c.lifecycle}</span>
       </div>
       {c.note ? <p style={{ margin: '8px 0 0', fontSize: 12, color: '#7C2D12' }}>{c.note}</p> : null}

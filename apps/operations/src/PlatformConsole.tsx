@@ -72,7 +72,7 @@ export function Table({ cols, rows, empty, label, end }: { cols: string[]; rows:
 }
 /** "Loading", or what went wrong with a way to ask again. */
 export const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => <div role={err ? 'alert' : 'status'} style={{ ...sub, marginTop: '12px', color: err ? 'var(--tp-color-danger-text)' : 'var(--tp-color-text-secondary)' }}>{err ? <>Could not load: {err} <button type="button" style={{ ...btn, marginLeft: '8px' }} onClick={retry}>Try again</button></> : 'Loading…'}</div>;
-const Wrap = ({ children }: { children: ReactNode }) => <div data-testid="console" style={{ maxWidth: '1080px', display: 'flex', flexDirection: 'column', gap: '14px' }}>{children}</div>;
+const Wrap = ({ children }: { children: ReactNode }) => <div data-testid="console" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>{children}</div>;
 
 // ── Approvals and support access ───────────────────────────────────────────────────────────
 const GRANTABLE = ['sites.read', 'chargers.read', 'sessions.read', 'vehicles.read', 'energy.read', 'workorders.read', 'reports.tenant', 'support.manage', 'payments.refund'];
@@ -142,7 +142,7 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
   const [sev, reloadSev, sevErr] = useLoad<{ data: any[] }>(client, '/v1/platform/security-events');
   const [f, setF] = useState({ title: '', severity: 'S3', note: '' });
   const [verify, setVerify] = useState<string | null>(null);
-  const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); reloadInc(); } catch (e) { toast(errText(e), 'warn'); } };
+  const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast(ok); reloadInc(); return true; } catch (e) { toast(errText(e), 'warn'); return false; } };
   const update = async (id: string, status: string) => {
     const note = await ask({ title: `Mark the incident as ${status}?`, consequence: 'The note is added to the incident’s history.', confirmLabel: `Mark as ${status}`, reason: { label: 'What was done' } });
     if (note != null) void run(() => client.request('POST', `/v1/platform/incidents/${id}/update`, { status, note }), 'Incident updated.');
@@ -161,7 +161,7 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
           rows={inc.data.map((i) => [<span style={mono}>{t16(i.openedAt)}</span>, <Pill k={i.severity} />, i.title, <Pill k={i.status} />,
             <span style={sub}>{(i.timeline ?? []).at(-1)?.body ?? '—'}</span>,
             NEXT[i.status] ? <button style={btn} onClick={() => update(i.id, NEXT[i.status]!)}>Mark {NEXT[i.status]}</button> : null])} />}
-        <form onSubmit={(e) => { e.preventDefault(); void run(() => client.request('POST', '/v1/platform/incidents', f), 'Incident opened.').then(() => setF({ title: '', severity: 'S3', note: '' })); }}
+        <form onSubmit={(e) => { e.preventDefault(); void run(() => client.request('POST', '/v1/platform/incidents', f), 'Incident opened.').then((done) => { if (done) setF({ title: '', severity: 'S3', note: '' }); }); }}
           style={{ marginTop: '14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px', alignItems: 'end' }}>
           <label style={{ ...lbl, gridColumn: 'span 2' }}>Title<input style={input} required minLength={5} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
           <label style={lbl}>Severity<select style={input} value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value })}>{['S1', 'S2', 'S3', 'S4'].map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -368,7 +368,7 @@ const UNITS = ['site', 'charger', 'vehicle', 'asset', 'user'] as const;
 export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
   const [ask, question] = useAsk();
   const [list, reload, err] = useLoad<{ data: any[] }>(client, '/v1/platform/subscriptions');
-  const [plans] = useLoad<{ data: any[] }>(client, '/v1/plans/catalogue');
+  const [plans, reloadPlans, plansErr] = useLoad<{ data: any[] }>(client, '/v1/plans/catalogue');
   const [edit, setEdit] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, string>>({ planId: '', billingPeriod: 'monthly', trialDays: '', agreementRef: '', reason: '' });
   const [lim, setLim] = useState<Record<string, string>>({});
@@ -410,7 +410,7 @@ export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
         <div style={card}>
           <div style={h}>{edit} · subscription</div>
           <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px', alignItems: 'end' }}>
-            <label style={lbl}>Plan<select style={input} required value={f.planId} onChange={(e) => setF({ ...f, planId: e.target.value })}><option value="">Choose…</option>{(plans?.data ?? []).filter((p) => p.id !== 'internal').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+            <label style={lbl}>Plan<select style={input} required value={f.planId} onChange={(e) => setF({ ...f, planId: e.target.value })}><option value="">Choose…</option>{(plans?.data ?? []).filter((p) => p.id !== 'internal').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>{plansErr && !plans ? <span role="alert">The plans could not be loaded. {plansErr} <button type="button" style={btn} onClick={reloadPlans}>Try again</button></span> : null}</label>
             <label style={lbl}>Billing period<select style={input} value={f.billingPeriod} onChange={(e) => setF({ ...f, billingPeriod: e.target.value })}>{['monthly', 'quarterly', 'annual', 'agreement'].map((x) => <option key={x}>{x}</option>)}</select></label>
             <label style={lbl}>Trial days (optional)<input style={input} type="number" min={1} max={90} value={f.trialDays} onChange={(e) => setF({ ...f, trialDays: e.target.value })} /></label>
             <label style={lbl}>Agreement reference<input style={input} value={f.agreementRef} onChange={(e) => setF({ ...f, agreementRef: e.target.value })} /></label>
@@ -506,7 +506,7 @@ export function PublicChargingContext({ client }: ConsoleProps) {
  * shows Core's answer (including line-numbered CSV problems) and never claims telematics that are not connected.
  */
 export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps) {
-  const [depts] = useLoad<{ data: { id: string; name: string; tenantId?: string }[] }>(client, tenantId ? '/v1/departments' : null);
+  const [depts, reloadDepts, deptsErr] = useLoad<{ data: { id: string; name: string; tenantId?: string }[] }>(client, tenantId ? '/v1/departments' : null);
   const empty = { plate: '', make: '', model: '', batteryKwh: '', inlet: 'CCS2', kmPerKwh: '', vin: '', departmentId: '' };
   const [f, setF] = useState(empty);
   const [busy, setBusy] = useState(false);
@@ -551,6 +551,7 @@ export function FleetVehicleOnboarding({ client, toast, tenantId }: ConsoleProps
           <label style={lbl}>VIN (optional)<input style={input} value={f.vin} onChange={set('vin')} maxLength={17} /></label>
           <label style={lbl}>Department<select style={input} value={f.departmentId} onChange={set('departmentId')}><option value="">None</option>{(depts?.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         </div>
+        {!depts && deptsErr ? <div role="alert" style={{ ...sub, color: 'var(--tp-color-danger-text)', marginTop: '10px' }}>Your departments could not be loaded ({deptsErr}). A vehicle that is registered now would have none. <button type="button" style={{ ...btn, marginLeft: '8px' }} onClick={reloadDepts}>Try again</button></div> : null}
         {badBattery || badKm ? <div role="alert" style={{ ...sub, color: 'var(--tp-color-danger-text)', marginTop: '10px' }}>{badBattery ? 'Battery: a number from 5 to 250, with a point for decimals. ' : ''}{badKm ? 'Efficiency: a number from 2 to 12, with a point for decimals.' : ''}</div> : null}
         <div style={{ marginTop: '12px' }}><button style={dark} disabled={!ok || busy} onClick={register}>Register vehicle</button></div>
       </div>

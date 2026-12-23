@@ -103,6 +103,8 @@ export interface EnergySiteSummaryDto {
   estimatedSavings: Money | null;
   /** Share of the readings expected while the facility was in service; null when it was not in service in the period. */
   dataCompleteness: number | null;
+  /** The same share, of the readings between 06:00 and 18:00 only (C.10.9): tells a source without nights from a broken connection. */
+  daylightCompleteness?: number | null;
   /** C.9.6.3: latest received interval (any period), how fresh it is, and its generation value (null = channel not reported; 0 = measured zero). */
   latestIntervalAt?: string | null; telemetryFreshness?: 'live' | 'stale' | 'unavailable'; latestGenerationKwh?: number | null; latestProvenance?: string | null;
   /** The latest reading came with an imported file: nothing connects this facility to Tropos, so nothing can be said about this moment (C.10.8). */

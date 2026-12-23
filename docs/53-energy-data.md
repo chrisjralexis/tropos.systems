@@ -74,6 +74,8 @@ The report lists the first 200 problems and counts all (`errorCount`).
 
 The report also gives the first and the last interval on the facility's own clock and how many days are complete (all expected intervals on that local day; usually 96, or 92/100 for a one-hour daylight-saving change).
 
+**A source without readings at night.** Many portals write no rows after sunset. Data completeness is then about 50 %, which is true: energy used and bought at night is not in the figures. Generation is not affected. The page and the report say "none at night" instead of leaving a figure that looks like a fault. If consumption matters, export the whole day.
+
 **Cumulative registers.** A register that decreases is treated as a reset or a meter replacement. That interval is stored as missing, and `report.resets` counts it.
 
 **Provenance on write:**

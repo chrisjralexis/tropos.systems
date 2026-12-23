@@ -22,6 +22,15 @@ test('a healthy operating site: commissioned, generating now, within model, no a
   assert.match(a['What is the financial impact?']!.detail, /not invoiced/);
 });
 
+test('C.10.9: only the nights are missing: the figure stays, the reason is said, and nobody is sent to a connection that works', () => {
+  const a = by(siteAnswers({ ...base, dataCompleteness: 0.5, daylightCompleteness: 1 }, NOW));
+  assert.equal(a['Is the data reliable?']!.a, '50 % complete'); assert.equal(a['Is the data reliable?']!.tone, 'info');
+  assert.match(a['Is the data reliable?']!.detail, /all readings of the day \(06:00–18:00\), none at night: consumption at night is not known/);
+  assert.equal(a['What should I do?']!.a, 'No action needed');
+  const gap = by(siteAnswers({ ...base, dataCompleteness: 0.5, daylightCompleteness: 0.6 }, NOW));
+  assert.equal(gap['What should I do?']!.a, 'Check the data connection'); assert.doesNotMatch(gap['Is the data reliable?']!.detail, /night/);
+});
+
 test('C963-11 reproduced: generation earlier in the period is not evidence of operation now', () => {
   const stale = by(siteAnswers({ ...base, telemetryFreshness: 'stale', latestIntervalAt: new Date(NOW - 3 * 86_400_000).toISOString() }, NOW));
   assert.equal(stale['Is it generating now?']!.a, 'Unknown — data stale');

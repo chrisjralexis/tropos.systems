@@ -48,8 +48,12 @@ export function EvidenceBadge({ id, e }: { id: string | null; e: Omit<Evidence, 
 }
 
 /** The twelve items in four groups: to fill in, or to read. For a facility, and for equipment that replaced other equipment (B39). */
-export function ChecklistFields({ items, edited, editable, docs, set, evidence }: { items: Item[]; edited: Record<string, unknown>; editable: boolean; docs: Doc[]; set: (key: string, patch: Partial<Item>) => void; evidence: (id: string | null) => Omit<Evidence, 'eligibleForSubmission'> | undefined }) {
-  const docLabel = (id: string | null) => { const x = docs.find((y) => y.id === id); return x ? (x.filename ?? x.kind) : id ? 'document no longer listed' : null; };
+/** C.10.9: an empty list of evidence would say that the facility has no documents. */
+export const DocumentsMissing = ({ retry }: { retry: () => unknown }) => (
+  <Notice tone="warn" title="The documents of this facility could not be loaded.">Evidence cannot be chosen now. What is recorded already stays as it is. <Button size="sm" onClick={() => void retry()}>Try again</Button></Notice>
+);
+export function ChecklistFields({ items, edited, editable, docs, docsMissing, set, evidence }: { items: Item[]; edited: Record<string, unknown>; editable: boolean; docs: Doc[]; /** They could not be loaded: a document without a name is not one that is gone. */ docsMissing?: boolean; set: (key: string, patch: Partial<Item>) => void; evidence: (id: string | null) => Omit<Evidence, 'eligibleForSubmission'> | undefined }) {
+  const docLabel = (id: string | null) => { const x = docs.find((y) => y.id === id); return x ? (x.filename ?? x.kind) : id ? (docsMissing ? 'document (its name could not be loaded)' : 'document no longer listed') : null; };
   const evBadge = (id: string | null) => <EvidenceBadge id={id} e={evidence(id)} />;
   return (
     <>
@@ -91,7 +95,7 @@ export function ChecklistFields({ items, edited, editable, docs, set, evidence }
 
 export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteId: string; fetcher: Fetcher; canDecide: boolean; toast: (m: string, t?: 'warn') => void }) {
   const [d, setD] = useState<Data | null>(null);
-  const [docs, setDocs] = useState<Doc[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]), [docsMissing, setDocsMissing] = useState(false);
   const [err, setErr] = useState('');
   const [edits, setEdits] = useState<Record<string, Partial<Item>>>({});
   const [busy, setBusy] = useState(false);
@@ -100,9 +104,10 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   const [legacy, setLegacy] = useState({ open: false, date: '', statement: '', doc: '' });
   const [legacyNote, setLegacyNote] = useState('');
   const [correction, setCorrection] = useState({ open: false, reason: '', note: '' });
+  const loadDocs = () => fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).then(async (r) => { setDocsMissing(!r.ok); if (r.ok) setDocs(((await r.json()) as { data: Doc[] }).data); }).catch(() => setDocsMissing(true));
   const load = () => Promise.all([
     fetcher(`/v1/energy/sites/${siteId}/commissioning`).then(async (r) => { if (r.ok) { setD(await r.json() as Data); setEdits({}); } else setErr(await responseText(r)); }),
-    fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).then(async (r) => { if (r.ok) setDocs(((await r.json()) as { data: Doc[] }).data); }).catch(() => undefined),
+    loadDocs(),
   ]).catch(() => setErr('Tropos Core could not be reached. Check the connection, then try again.'));
   useEffect(() => { setD(null); setErr(''); void load(); }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = Object.keys(edits).length;
@@ -123,7 +128,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   const count = (r: Result) => items.filter((i) => i.result === r).length;
   const answered = items.length - count('not_tested');
   const failWithoutNote = items.filter((i) => i.result === 'fail' && !i.note?.trim());
-  const docLabel = (id: string | null) => { const x = docs.find((y) => y.id === id); return x ? (x.filename ?? x.kind) : id ? 'document no longer listed' : null; };
+  const docLabel = (id: string | null) => { const x = docs.find((y) => y.id === id); return x ? (x.filename ?? x.kind) : id ? (docsMissing ? 'document (its name could not be loaded)' : 'document no longer listed') : null; };
   const set = (key: string, patch: Partial<Item>) => setEdits((e) => {
     const next = { ...e[key], ...patch }; const orig = base.find((b) => b.key === key)!;
     const same = (Object.keys(next) as (keyof Item)[]).every((k) => (next[k] ?? null) === (orig[k] ?? null));
@@ -170,7 +175,8 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
             {!open && editable ? <Notice tone="info">No open record. The commissioning engineer enters the results; a different person (the owner's representative, energy manager or organisation administrator) accepts them.</Notice> : null}
             {open?.status === 'submitted' && !canDecide ? <Notice tone="info" title="Submitted.">The record is frozen while it awaits acceptance. If it is rejected, a new record starts from the corrective actions.</Notice> : null}
 
-            <ChecklistFields items={items} edited={edits} editable={editable} docs={docs} set={set} evidence={ev} />
+            {docsMissing ? <DocumentsMissing retry={loadDocs} /> : null}
+            <ChecklistFields items={items} edited={edits} editable={editable} docs={docs} docsMissing={docsMissing} set={set} evidence={ev} />
 
             {editable ? (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

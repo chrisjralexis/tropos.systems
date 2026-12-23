@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { AttentionCard, type Missing } from './AttentionCard';
-import { attentionList, attentionOf, type SiteWork } from './attention';
+import { attentionList, attentionOf, nightsOnly, type SiteWork } from './attention';
 import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
 type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
@@ -110,7 +110,7 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
               { id: 'yield', header: 'Specific yield (kWh/kWp)', numeric: true, sort: (r) => r.s.specificYield, cell: (r) => r.s.lifecycle === 'planned' || r.s.specificYield == null ? '—' : fmtNumber(r.s.specificYield, 1) },
               { id: 'vs', header: 'Vs expected', numeric: true, sort: (r) => vsExpected(r.s), cell: (r) => pct(vsExpected(r.s)) },
               { id: 'pr', header: 'PR', numeric: true, sort: (r) => r.s.performanceRatio, cell: (r) => pct(r.s.performanceRatio) },
-              { id: 'data', header: 'Data', numeric: true, sort: (r) => (r.s.lifecycle === 'planned' ? null : r.s.dataCompleteness), cell: (r) => (r.s.lifecycle === 'planned' ? '—' : pct(r.s.dataCompleteness)) },
+              { id: 'data', header: 'Data', numeric: true, sort: (r) => (r.s.lifecycle === 'planned' ? null : r.s.dataCompleteness), cell: (r) => (r.s.lifecycle === 'planned' ? '—' : <>{pct(r.s.dataCompleteness)}{nightsOnly(r.s) ? <div style={{ fontSize: 12, color: 'var(--tp-color-text-secondary)' }}>none at night</div> : null}</>) },
               { id: 'alarms', header: 'Alarms', numeric: true, sort: (r) => r.s.openAlarms, cell: (r) => r.s.openAlarms ? <Badge tone="danger">{r.s.openAlarms}</Badge> : '0' },
               { id: 'attention', header: 'Attention', sort: (r) => (r.a ? (r.a.level === 'investigate' ? 2 : 1) : 0), cell: (r) => r.a ? <Badge tone={(r.a.level === 'investigate' ? 'danger' : 'warn') as Tone} title={r.a.reasons.join('; ')}>{r.a.level === 'investigate' ? 'Investigate' : 'Watch'}</Badge> : r.s.lifecycle === 'planned' ? '—' : <Badge tone="ok">On track</Badge> },
             ]} />

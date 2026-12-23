@@ -7,7 +7,7 @@ import { onDay } from './dates';
 import { failureText } from '@tropos/api-client';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
-type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<void>;
+type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
 
 export const card = { background: '#fff', border: '1px solid #E4E2DD', borderRadius: '14px', padding: '16px' } as const;
 export const h2 = { margin: '0 0 4px', font: '600 16px Archivo,sans-serif' } as const;
@@ -122,7 +122,8 @@ export type OpenJob = { id: string; title: string; assigneeUserId: string | null
 /** `jobs`: the open ones. */
 export function MaintenanceCard({ client, siteId, devices, jobs, canWrite, act }: { client: Client; siteId: string; devices: { id: string; label: string }[]; jobs: OpenJob[]; canWrite: boolean; act: Act }) {
   const [plans, reload, state] = useJson<{ data: any[] }>(client, `/v1/maintenance/plans?energySiteId=${siteId}`, []);
-  const [f, setF] = useState<Record<string, string>>({ kind: 'preventive', everyDays: '90', firstDueOn: localDate(new Date(Date.now() + 14 * 86_400_000), DEFAULT_TIMEZONE) });
+  const empty = () => ({ kind: 'preventive', everyDays: '90', firstDueOn: localDate(new Date(Date.now() + 14 * 86_400_000), DEFAULT_TIMEZONE) });
+  const [f, setF] = useState<Record<string, string>>(empty);
   const [open, setOpen] = useState(false);
   const [stop, setStop] = useState<{ id: string; title: string } | null>(null); // N11: a plan could be made here but not stopped
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -139,7 +140,7 @@ export function MaintenanceCard({ client, siteId, devices, jobs, canWrite, act }
           </span>
         </li>))}</ul>
       {canWrite ? (open ? (
-        <form className="tp-stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void act('plan', () => client.request('POST', '/v1/maintenance/plans', { energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }), 'Maintenance plan created.').then(() => { setOpen(false); reload(); }); }}>
+        <form className="tp-stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void act('plan', () => client.request('POST', '/v1/maintenance/plans', { energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }), 'Maintenance plan created.').then((done) => { if (done) { setOpen(false); setF(empty()); reload(); } }); }}>
           <Field label="Title">{({ id }) => <Input id={id} required minLength={3} value={f.title ?? ''} onChange={set('title')} />}</Field>
           <Field label="Type">{({ id }) => <Select id={id} value={f.kind} onChange={set('kind')}>{PLAN_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</Field>
           <Field label="Equipment">{({ id }) => <Select id={id} value={f.deviceId ?? ''} onChange={set('deviceId')}><option value="">Whole site</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</Select>}</Field>
@@ -168,7 +169,7 @@ function Assign({ client, jobs, act }: { client: Client; jobs: OpenJob[]; act: A
       <DataState state={state} label="Technicians" retry={reload} />
       <Field label="Work order" hint={job.assigneeUserId ? `Now with ${now?.name ?? 'somebody who is no longer in the list'}` : 'Nobody is assigned yet'}>{({ id, describedBy }) => <Select id={id} aria-describedby={describedBy} value={job.id} onChange={(e) => setPicked(e.target.value)}>{jobs.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}</Select>}</Field>
       <Field label="Technician">{({ id }) => <Select id={id} value={who} onChange={(e) => setWho(e.target.value)}><option value="">Choose…</option>{(people?.data ?? []).map((p) => <option key={p.userId} value={p.userId}>{p.name} · {p.role.replace(/_/g, ' ')}</option>)}</Select>}</Field>
-      <span><Button variant="primary" disabled={!who} onClick={() => void act('assign', () => client.request('POST', `/v1/work-orders/${job.id}/assign`, { assigneeUserId: who }), 'Technician assigned.').then(() => setWho(''))}>Assign</Button></span>
+      <span><Button variant="primary" disabled={!who} onClick={() => void act('assign', () => client.request('POST', `/v1/work-orders/${job.id}/assign`, { assigneeUserId: who }), 'Technician assigned.').then((done) => { if (done) setWho(''); })}>Assign</Button></span>
     </div>
   );
 }
@@ -238,6 +239,8 @@ export function ScheduleReport({ client, siteId, canWrite, act, toast }: { clien
   );
 }
 
+/** A long form beside the shorter cards that belong to it; one below the other where the page is narrow. */
+export function MainAndSide({ main, side }: { main: ReactNode; side: ReactNode }) { return <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px' }}><div style={{ flex: '2 1 560px', minWidth: 0, maxWidth: '100%' }}>{main}</div><div style={{ flex: '1 1 320px', minWidth: 0, maxWidth: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' }}>{side}</div></div>; }
 export function Stack({ children }: { children: ReactNode }) { return <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: '12px' }}>{children}</div>; }
 
 // ── Energy data and customer acknowledgement (Phase 5 endpoints, docs/53) ──

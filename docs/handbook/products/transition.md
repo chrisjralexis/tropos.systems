@@ -14,7 +14,7 @@
 
 1. **Set up a country** (platform administrator): jurisdiction, electricity systems, agencies, people. Real institutions: [docs/71](../../71-transition-submission-workshop.md) first.
 2. **Submit** (an agency): download the template → check, nothing is stored → submit with a statement of what is complete.
-3. **Review → approve → publish** by three different people. Publication writes a release whose hash the database computes.
+3. **Review → approve → publish** by three different people. Each of them can read the rows of the dataset with their notes ("Rows and history", `src/submission-rows.ts`). Publication writes a release whose hash the database computes.
 4. **Read:** country dashboard, months, data quality, projects, NDC targets, reports, evidence package.
 5. **Compare** two to four countries that agreed to share.
 6. **Correct:** a new version replaces the old one; the old release stays readable.

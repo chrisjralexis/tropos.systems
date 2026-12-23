@@ -255,7 +255,7 @@ type Sub = { plan: { name: string; products: string[] } | null; subscription: { 
   usage: { unit: string; used: number; licensed: number | 'unlimited' | null }[]; note: string };
 export function GettingStarted({ client }: ConsoleProps) {
   const [subs, reloadSubs, err] = useLoad<Sub>(client, '/v1/subscription');
-  const [reg] = useLoad<{ data: { name?: string; key?: string; level?: string; blocker?: string | null }[] }>(client, '/v1/integrations/register');
+  const [reg, reloadReg, regErr] = useLoad<{ data: { name?: string; key?: string; level?: string; blocker?: string | null }[] }>(client, '/v1/integrations/register');
   if (!subs) return <section style={card} aria-labelledby="gs-h"><div id="gs-h" style={h}>Getting started</div><Loading err={err} retry={reloadSubs} /></section>;
   const u = (unit: string) => subs.usage.find((x) => x.unit === unit);
   const assets = ['vehicle', 'site', 'charger'].map(u).filter((x) => x && (x.used > 0 || x.licensed)) as { unit: string; used: number; licensed: number | 'unlimited' | null }[];
@@ -272,6 +272,7 @@ export function GettingStarted({ client }: ConsoleProps) {
       <ol style={{ margin: '12px 0 0', paddingLeft: '20px', display: 'grid', gap: '8px' }} aria-label="Pilot checklist">
         {steps.map(([t, done, detail]) => <li key={t}><Pill k={done ? 'done' : 'pending'}>{done ? 'DONE' : 'TO DO'}</Pill> <b>{t}</b><div style={{ ...sub, marginTop: '2px' }}>{detail}</div></li>)}
       </ol>
+      {!reg && regErr ? <div style={{ ...sub, marginTop: '12px' }}>The list of integrations is missing here.<Loading err={regErr} retry={reloadReg} /></div> : null}
       {reg?.data?.length ? (
         <details style={{ marginTop: '12px' }}><summary style={{ font: '600 12.5px Archivo,sans-serif', cursor: 'pointer' }}>Which integrations are available</summary>
           <Table label="Integration availability" cols={['Integration', 'Status', 'What is missing']} empty="—"
