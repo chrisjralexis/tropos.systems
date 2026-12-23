@@ -494,9 +494,10 @@ test('Phase 6.6: a temporary failure of the account request does not sign the pe
   let failures = 0;
   await page.route(/\/v1\/me$/, (r) => (failures++ < 1 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":{"code":"upstream_unavailable","message":"busy"}}' }) : r.continue()));
   await page.reload();
+  // The frame of the page is there before the account answers (C.10.6): wait for the failed answer, then look.
+  await expect.poll(() => failures).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   await expect(page.getByRole('button', { name: /REAP asset manager/ })).toHaveCount(0);   // not back at sign-in
-  expect(failures).toBeGreaterThan(0);
 });
 
 // ── Phase 6.7.3: Solar Resource Intelligence ──
