@@ -4,7 +4,7 @@
 // Deliberately light-touch and reversible:
 // - "Tropos Systems" is the WORKING commercial identity, subject to trademark clearance. Changing it here changes
 //   every title that reads from this file; nothing else (repository, npm scopes, database, native identifiers) uses it.
-// - The proposed domains (tropos.systems, tropossystems.com) are NOT purchased, configured or cleared. They appear
+// - The owner intends to use tropos.systems (C.10.6). Whether REAP holds it is not verified here, and nothing is configured or cleared. The domains appear
 //   only in PROPOSED_DOMAINS for planning; no URL, callback or default in the code points to them.
 // - Ecosystem URLs are configuration: an app links to another through ecosystemUrl(), which uses the
 //   deployment's configured URL when one is given and otherwise the environment-aware development default.
@@ -30,7 +30,7 @@ export const PRODUCTS: Record<ProductId, { name: string; title: string; descript
 export const appTitle = (product: ProductId, section?: string) => (section ? `${section} · ${PRODUCTS[product].title}` : PRODUCTS[product].title);
 
 /** Proposed for Phase 6.8 planning only (docs/branding/domain-architecture.md). Not in use. */
-export const PROPOSED_DOMAINS = { primary: 'tropos.systems', secondary: 'tropossystems.com', state: 'proposed: not purchased, configured or legally cleared' } as const;
+export const PROPOSED_DOMAINS = { primary: 'tropos.systems', secondary: 'tropossystems.com', state: 'intended by the owner: ownership not verified, nothing configured or legally cleared' } as const;
 
 /**
  * URL of another Tropos application. `configured` comes from deployment configuration (for example a value served
