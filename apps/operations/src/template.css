@@ -26,7 +26,7 @@ button[disabled]{cursor:not-allowed!important;opacity:.6}
 .ops-main{padding:0!important;overflow:visible!important}
 body,.ops-root{background:#fff!important}
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important}}
 .ops-scroll:focus-visible{outline:3px solid #2B54D8;outline-offset:-3px}
 
 /* C.9.5: demo persona switcher (sandbox banner) scrolls sideways on phones instead of stacking four rows. */

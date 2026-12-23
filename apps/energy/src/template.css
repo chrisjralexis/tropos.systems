@@ -11,7 +11,7 @@ h1:focus{outline:none}
 @keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 .en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
 @media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:0s!important}}
 
 /* Phase 6.6 (D66-21): native controls never widen the page. WebKit sizes a <select> to its longest option and a file
    input to its button and label; inside auto-sized grid cells that pushed the Data tab to 649 px on a 390 px phone. */

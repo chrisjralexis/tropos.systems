@@ -35,6 +35,7 @@ One set of rules for every application, described in [the design language](docs/
 - **Changed:** questions that need a reason stand in the page and say what is missing. The browser's own grey boxes are gone.
 - **Fixed (Transition, integrity):** the decision history opened for one country stayed open under the next one.
 - **Fixed (Driver):** two pins on the map could cover each other. Pins that would are shown as one group.
+- **Fixed (Operations, Energy, Transition):** for people who asked for less motion, every element had a transition of a hundredth of a millisecond instead of none. For one frame a chart could have its new dates under its old bars.
 
 ### Reliability and staging preparation (C.10.5)
 

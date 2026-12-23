@@ -52,7 +52,7 @@ select,input,textarea{border:1px solid #D8D5CF;border-radius:8px;padding:8px;bac
 .chart-bar{transition:opacity .12s}
 .chart-bar:hover{opacity:.8}
 @media (max-width:600px){.tt-main{padding:16px 12px 40px}.tt-bar,.tt-nav{padding-left:12px;padding-right:12px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important}}
 .gap-mark{display:inline-block;border:1px dashed var(--muted);border-radius:3px;background:repeating-linear-gradient(45deg,transparent 0 4px,rgba(95,98,112,.18) 4px 6px)}
 
 /* Phase 6.2 §10: print layout for report cards — only the report prints, in black on white. */

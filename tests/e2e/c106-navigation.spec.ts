@@ -261,3 +261,18 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     expect(longest).toBeLessThanOrEqual(motion === 'reduce' ? 0.001 : 0.26);
   });
 }
+
+// "Less motion" used to mean 0.01 ms for every element. That gives a transition to elements that have none: for one frame a chart had its
+// new dates under its old bars (found in CI, where the test measured in that frame).
+test('with "less motion" a change is there at once, in every application', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const url of [`${OPS}/?role=operator`, `${ENERGY}/${as('energy.manager')}`, `${TRANSITION}/${as('transition.viewer')}`, `${FIELD}/${as('field.technician')}`]) {
+    await page.goto(url);
+    await expect(page.locator('main h1, main h2').first()).toBeVisible({ timeout: 20_000 });
+    const width = await page.evaluate(() => {
+      const e = document.createElement('div'); e.style.width = '10px'; document.body.append(e); e.getBoundingClientRect();
+      e.style.width = '200px'; const now = e.getBoundingClientRect().width; e.remove(); return now;
+    });
+    expect(width, url).toBe(200);
+  }
+});
