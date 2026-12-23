@@ -6,7 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 const ENERGY = 'http://127.0.0.1:5174';
 
-test('Energy Copilot with AI off: evidence shown, no answer, reason given, accessible, no overflow at 375 px', async ({ page }) => {
+test('Energy Copilot with AI off: evidence shown, no answer, reason given, accessible, no overflow at 320 px', async ({ page }) => {
   await page.goto(`${ENERGY}/?as=energy.manager%40example.invalid`);
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   await page.goto(`${ENERGY}/#/site/esite_coral_resort/performance`);
@@ -32,7 +32,7 @@ test('Energy Copilot with AI off: evidence shown, no answer, reason given, acces
   await expect(page.getByText(/Daily generation and consumption|Hourly generation and consumption/)).toBeVisible();
   const axe = await new AxeBuilder({ page }).include('#copilot').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
-  await page.setViewportSize({ width: 375, height: 800 });
+  await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
