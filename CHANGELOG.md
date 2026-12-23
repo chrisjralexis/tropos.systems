@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### For the developer who takes over (C.10.9)
+
+- **Added (API):** the answers of 218 of 369 operations are described and checked (137 before): sign-in and sessions, people and roles, organisations, support access by two persons, incidents, health and jobs, licensed quantities, territories, consent to report, the plan of reports, and the rest of Energy. 129 refusals that the document did not name are in it now.
+- **Fixed (Energy): readings from a file were called "measured".** A report for a customer whose data comes from a file or from a manufacturer's portal had the heading "RECEIVED TELEMETRY" and said that the site integration had delivered it; Energy Copilot showed "Measured". Both say now that a file or a portal supplied the readings, and the API calls the basis `reported`. A real inverter without a connection is "NOT CONNECTED" instead of "SIMULATED", and the explanation of "measured" no longer says "synthetic here". Reports have a new renderer version (2.7): one that was approved and not yet issued goes back for review.
+- **Added (handbook):** a [codebase map](docs/handbook/reference/codebase-map.md): every source file with what it is for, made from the first comment of the file and checked by `npm run check`.
+- **Fixed (privacy):** the copy of a person's own data had nothing of Tropos Field in it. It has their visits, working times, notes (when and where) and uploads now, without the words about a customer's installation. The [inventory of personal data](docs/19-privacy.md) names them.
+- **Fixed (Core):** the error of a failed job, message or connection is shown to an administrator without addresses and keys on every page, not on one of them only. The roles of an organisation that does not exist are "not found" instead of "nobody".
+
 ### Small findings closed, and screens that hid a failure (C.10.9)
 
 - **Changed (Energy):** a facility whose source writes nothing at night shows about 50 % complete readings, as before, and says now why: "every reading by day, none at night". The same in the list of facilities, in the controlled report and in Energy Copilot, which no longer suspects an interrupted connection. The figure and its method are unchanged; a new field, `daylightCompleteness`, gives the share between 06:00 and 18:00. The recommendation "Restore data completeness" is replaced by one of low priority that names what is missing: energy used at night (report renderer 2.6; the sentences wait for REAP, OA-C106-01).

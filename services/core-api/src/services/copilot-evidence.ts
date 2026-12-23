@@ -5,11 +5,11 @@
 // The cautions are written by Tropos from the same calculations, never by a model, and are shown with or without an AI
 // answer. They contain no threshold of their own: only what was recorded or what the calculation already decided.
 import { KPI_METHODS, localDate, type KpiValue } from '@tropos/shared';
+import type { DataBasis } from './energy-report';
 import type { Evidence } from './intelligence';
 
 export type CautionKind = 'simulated' | 'no_data' | 'partial' | 'assumption' | 'review';
 export interface Caution { kind: CautionKind; text: string; evidence: string[] }
-type Basis = 'none' | 'synthetic' | 'mixed' | 'measured';
 
 const method = (id: string) => KPI_METHODS.find((m) => m.id === id);
 const ref = (id: string) => `kpi:${id}`;
@@ -31,7 +31,7 @@ export function copilotEvidence(kpis: KpiValue[], o: { from: Date; to: Date; day
 }
 
 /** `service`: said by Tropos when the facility was in service for only part of the period. */
-export function copilotCautions(evidence: Evidence[], basis: Basis, service: string | null = null): Caution[] {
+export function copilotCautions(evidence: Evidence[], basis: DataBasis, service: string | null = null): Caution[] {
   const items = evidence.filter((e) => e.ref.startsWith('kpi:')), out: Caution[] = [];
   const list = (xs: Evidence[]) => xs.map((e) => (e.note ? `${e.label}: ${e.note}` : e.label)).join('; ');
   if (basis === 'synthetic') out.push({ kind: 'simulated', text: 'These figures come from simulated readings, not from equipment.', evidence: [] });

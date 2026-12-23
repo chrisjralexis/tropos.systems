@@ -1,3 +1,4 @@
+// Administration: the audit log, organisations and their first administrator, users, departments, health of the system and failed jobs.
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';

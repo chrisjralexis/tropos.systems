@@ -130,8 +130,8 @@
       "pattern": "signed webhooks (no user), caller's own payment status, reconciliation after payments.refund on the tenant"
     },
     "src/modules/planning.ts": {
-      "count": 5,
-      "pattern": "aggregate reports (suppressed), depot capacity after vehicles.write; C.9.4.5 display names of plan creators/deciders only (ids from rows the caller could already read)"
+      "count": 6,
+      "pattern": "C.10.9: whether an organisation exists, for a platform administrator who asks for its roles; aggregate reports (suppressed), depot capacity after vehicles.write; C.9.4.5 display names of plan creators/deciders only (ids from rows the caller could already read)"
     },
     "src/modules/platform.ts": {
       "count": 29,

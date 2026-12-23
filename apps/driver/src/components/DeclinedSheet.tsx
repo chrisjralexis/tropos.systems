@@ -1,3 +1,4 @@
+// What a driver sees when a charge was refused: why, and what to do.
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radii } from '../theme';

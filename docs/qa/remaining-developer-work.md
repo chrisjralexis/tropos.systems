@@ -318,7 +318,7 @@ advisories of 22 December.
 | N10 | Requests about personal data | **Seen, not decided:** a page for administrators that reads only. Erasing is off (`PRIVACY_ERASURE`) until REAP has decided who approves it (OA-C108-02). Then: buttons, a second person if wanted, a time limit | 1–2, after the decision |
 | N13 | Screens to correct a vehicle, for depots and department budgets, and to register a charger | Unchanged; belongs to a charging pilot | 3 |
 | B27 | Design System 2.0 on remaining screens | Partial. Priority screens 77 % (unchanged); every React file 37 % → 38 % | 15–25 |
-| — | Answers in the API document | 137 of 369 operations. Next: what `live.ts` of Operations reads, then sign-in and invitations | Small for each area |
+| — | Answers in the API document | 218 of 369 operations since C.10.9 (137 before). Next: what `live.ts` of Operations reads, then Transition | Small for each area |
 | B61 | One export of everything a customer has (energy, reports, documents, equipment, work), and the removal of an organisation at the end of a contract | Not built: files one by one, and a task in the database ([108 §8](../108-first-pilot-review-package.md#8--leaving-the-pilot)) | 3–5, before the first contract ends; the rule is REAP's (D11) |
 | B62 | The web servers of the applications run once each: an update interrupts them for about 5 seconds | Accepted for a private staging. A second copy of each removes it | 1–2, before a promised availability |
 | B63 | Two API copies may both send the alert that the worker has stopped | Accepted: twice is better than never | — |

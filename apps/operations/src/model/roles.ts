@@ -1,3 +1,4 @@
+// Which workspaces of Operations a person sees, from the roles they hold in Core.
 import type { Role } from '../live';
 import type { Role as CoreRole } from '@tropos/shared';
 

@@ -1,4 +1,4 @@
-// Tropos Field and Tropos Edge shared foundation (ADR-0009, ADR-0010; docs/98 §2; migration 0069).
+// What Field and Edge share: permission for a service partner, labels of equipment, and which source of a value wins (ADR-0009, ADR-0010; docs/98 §2; migration 0069).
 //
 //  • Service delegations: a provider organisation (e.g. REAP) proposes to work on named installations of a customer
 //    organisation, for named activities and a period; the customer approves or declines; either side can revoke. The

@@ -1,3 +1,4 @@
+// State of the local demonstration for the Experience Centre: which applications answer, their version and the revision.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';

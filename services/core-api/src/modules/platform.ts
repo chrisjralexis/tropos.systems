@@ -8,6 +8,7 @@
 //   retention period) are approval requests; the database rejects self-approval.
 // • Suspending a compromised USER account is immediate (one person) because speed matters; it is
 //   audited, raises a security event and can be reversed.
+import { redactString } from '../obs/log';
 import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { GRANTABLE_PERMISSIONS, type Permission } from '@tropos/shared';
@@ -41,6 +42,8 @@ const ApprovalIn = z.discriminatedUnion('kind', [
 ]);
 type ApprovalReq = z.infer<typeof ApprovalIn>;
 
+/** The words of an error without addresses, tokens or keys: a mail server may repeat the recipient (C.10.9; `/v1/system/jobs` did so already). */
+const cleared = (e: unknown) => (e == null ? null : redactString(String(e)));
 const view = (r: Row) => ({ id: r.id, kind: r.kind, tenantId: r.tenant_id ?? null, payload: r.payload, reason: r.reason, state: r.state,
   requestedBy: r.requested_by, requestedAt: iso(r.requested_at), expiresAt: iso(r.expires_at), decidedBy: r.decided_by ?? null, decidedAt: iso(r.decided_at), decisionNote: r.decision_note ?? null });
 
@@ -128,7 +131,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     requirePlatform(c);
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, kind, state, attempts, max_attempts, last_error, run_at, updated_at, dedupe_key FROM jobs WHERE state = ANY($1) ORDER BY id DESC LIMIT 200`,
       [(c.req.query('state') ?? 'dead').split(',').filter((x) => ['queued', 'running', 'done', 'dead'].includes(x)).slice(0, 5)]))).rows;
-    return c.json({ data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts), lastError: j.last_error ?? null, runAt: iso(j.run_at), updatedAt: iso(j.updated_at) })) });
+    return c.json({ data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts), lastError: cleared(j.last_error), runAt: iso(j.run_at), updatedAt: iso(j.updated_at) })) });
   });
 
   // C.7.3: transactional messages (platform administrators). Recipients are redacted; message bodies, links and
@@ -142,7 +145,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     const counts = Object.fromEntries((await deps.db.sys((q) => q.query<Row>(`SELECT state, count(*)::int n FROM outbound_messages GROUP BY state`))).rows.map((r) => [r.state, num(r.n)]));
     return c.json({ provider: deps.mail.name, counts, data: rows.map((m) => ({ id: m.id, channel: m.channel, template: m.template, recipient: redactAddress(String(m.recipient)), tenantId: m.tenant_id ?? null,
       jurisdiction: m.jurisdiction ?? null, subject: m.subject_type ? { type: m.subject_type, id: m.subject_id } : null, state: m.state, provider: m.provider ?? null, attempts: num(m.attempts),
-      lastError: m.last_error ?? null, holdsSecret: !!m.holds_secret, createdAt: iso(m.created_at), sentAt: iso(m.sent_at) })) });
+      lastError: cleared(m.last_error), holdsSecret: !!m.holds_secret, createdAt: iso(m.created_at), sentAt: iso(m.sent_at) })) });
   });
   app.post('/v1/platform/messages/:id/cancel', async (c) => {
     const p = requirePlatform(c);
@@ -162,7 +165,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT i.id, i.tenant_id, t.name AS tenant, i.adapter, i.mode, i.status, i.enabled, i.poll_state, i.last_success_at, i.consecutive_failures, i.last_error
       FROM integration_connections i JOIN tenants t ON t.id=i.tenant_id ORDER BY i.tenant_id, i.adapter`))).rows;
     return c.json({ data: rows.map((r) => ({ id: r.id, tenantId: r.tenant_id, tenant: r.tenant, adapter: r.adapter, mode: r.mode, status: r.status, enabled: r.enabled, pollState: r.poll_state,
-      lastSuccessAt: iso(r.last_success_at), consecutiveFailures: num(r.consecutive_failures), lastError: r.last_error ?? null })) });
+      lastSuccessAt: iso(r.last_success_at), consecutiveFailures: num(r.consecutive_failures), lastError: cleared(r.last_error) })) });
   });
 
   // ── Approvals (two-person rule) ────────────────────────────────────────────────────────────

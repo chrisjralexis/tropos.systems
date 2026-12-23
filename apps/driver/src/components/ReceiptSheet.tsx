@@ -1,3 +1,4 @@
+// The receipt of one charging session.
 import React from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radii } from '../theme';

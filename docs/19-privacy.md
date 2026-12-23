@@ -22,6 +22,7 @@ REAP's data-protection owner, and controller/processor roles towards fleet and e
 | Energy telemetry | `energy_intervals`, `telemetry_raw` | Clients (businesses, households) | Monitoring, reports | Contract | Client org; REAP asset managers; technicians per site (no money) | Raw 395 days |
 | Documents & images | `documents` + object storage | Clients, staff | Asset records | Contract | Org members with access to the asset | Until deleted (soft delete) |
 | Audit log | `audit_events` (ids and coded facts only, no personal fields) | Actors | Security, accountability | Legitimate interest / legal | Auditors (`audit.read`) | Kept (proposal 7 years) |
+| Work on site (Tropos Field) | `service_visits` (assignee), `service_visit_events`, `field_time_entries`, `field_observations` (author; a place can be stored, but Tropos Field asks for none and records none), `field_measurements` (observer), `field_sync_operations` | Technicians, supervisors | Assignment, evidence of the work, working time | Contract; employment (**verify**: REAP decides with counsel what is kept about working time, and tells its people) | The person; supervisors of the provider; the customer sees the work, not the working times | Not swept: they belong to the record of the work. **Period to be decided before employees test with their own names** |
 | Logs and error reports | stdout JSON, `ERROR_REPORT_URL` | All | Operations | Legitimate interest | Operators | Host-configured; redacted (emails, tokens, numbers, keys) |
 | Government aggregates | computed | — | Public reporting | Public task (verify) | Government analysts | Not stored; suppression below 5 |
 
@@ -35,7 +36,7 @@ Financial and audit classes are `keep` and cannot be swept. Values are proposals
 
 | Right | How | Notes |
 |---|---|---|
-| Access / portability | `POST /v1/me/export` → JSON bundle (Driver: Privacy › Download my data) | Only the requester's data |
+| Access / portability | `POST /v1/me/export` → JSON bundle (Driver: Privacy › Download my data) | Only the requester's data. Since C.10.9 also visits, working times, notes (when and where, not the words about a customer's installation) and uploads of Tropos Field; no more than five times a day |
 | Rectification | `POST /v1/me/profile` | Name, phone, locale |
 | Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`). **Off since C.10.8** (`PRIVACY_ERASURE=off`): an approval is refused until REAP has decided who approves and when (§3a) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
 | Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry |

@@ -26,7 +26,7 @@ Each has a [product guide](README.md#products). Versions of each component: `rel
 
 ## 1.2 · Repository structure
 
-npm workspaces monorepo (`package.json`):
+npm workspaces monorepo (`package.json`). The folders are here; every source file with what it is for is in the [codebase map](reference/codebase-map.md):
 
 | Path | What | Key entry points |
 |---|---|---|

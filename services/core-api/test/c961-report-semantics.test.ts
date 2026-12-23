@@ -113,6 +113,6 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
       const css = reportHtml(await report(some)).split('</style>')[0]!;
       expect(css).toMatch(/print-color-adjust:exact/); expect(css).not.toMatch(/section\{break-inside/); expect(css).toMatch(/tr,svg[^{]*\{break-inside:avoid-page\}/);
     });
-    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.6'));
+    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.7'));
   });
 });

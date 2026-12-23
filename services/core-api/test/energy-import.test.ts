@@ -68,10 +68,19 @@ describe('import API → data appears in client reports (workflow 5)', () => {
     expect(rows.find((l) => l.startsWith('2026-11-10T16:30'))).toMatch(/^2026-11-10T16:30:00.000Z,,2,0.5,1.75,,,,reported,good,csv_import,$/); // missing stays empty; channel_provenance (0024) empty
     const rep = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/report?from=2026-11-10&to=2026-11-11', { as: U.harbour })).json);
     expect(rep).toContain('Harbour Foods — CSV-onboarded roof');
-    expect(rep).toContain('RECEIVED TELEMETRY'); // not synthetic
+    // C.10.9: not synthetic, and not "received telemetry" either: this test used to ask for that and for the basis "measured".
+    expect(rep).toContain('READINGS FROM A FILE OR PORTAL'); expect(rep).not.toMatch(/SYNTHETIC|RECEIVED TELEMETRY|received from the site integration/); expect(rep).toContain('Tropos did not read them from the meter itself');
+    expect(rep).toContain('only those that somebody recorded are known'); expect(rep).toMatch(/<strong>reported<\/strong> figures were supplied by a file/);
     const perf = await h.req('GET', '/v1/energy/sites/esite_harbour_csv/performance?from=2026-11-10&to=2026-11-11', { as: U.energyMgr });
     expect(perf.json.kpis.find((k: any) => k.id === 'generation').value).toBe(Math.round(47 * 3.25 * 10) / 10);
-    expect(perf.json.dataBasis).toBe('measured');
+    expect(perf.json).toMatchObject({ dataBasis: 'reported', note: expect.stringMatching(/supplied by a file or by a manufacturer's portal/) });
+    expect((await h.req('POST', '/v1/energy/sites/esite_harbour_csv/copilot', { as: U.energyMgr, body: { question: 'How did the plant perform?' } })).json.dataBasis).not.toBe('measured');
+    // Every interval from a meter: measured. One of them from a file: reported.
+    const basis = async () => (await h.req('GET', '/v1/energy/sites/esite_harbour_csv/performance?from=2026-11-10&to=2026-11-11', { as: U.energyMgr })).json.dataBasis;
+    const set = (source: string, provider: string, where: string) => h.deps.db.sys((q) => q.query(`UPDATE energy_intervals SET source='${source}', provider='${provider}' WHERE energy_site_id='esite_harbour_csv' ${where}`));
+    await set('measured', 'edge.gateway', ''); expect(await basis()).toBe('measured');
+    await set('reported', 'csv_import', `AND interval_start='2026-11-10T14:00:00Z'`); expect(await basis()).toBe('reported');
+    await set('reported', 'csv_import', '');
   });
   it('never overwrites connector-measured intervals', async () => {
     // A genuinely measured row (the synthetic seed is quality "simulated", which real data may replace — docs/53 §1).

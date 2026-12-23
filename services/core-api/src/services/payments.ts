@@ -1,4 +1,3 @@
-import { localDate, DEFAULT_TIMEZONE } from '@tropos/shared';
 // Payment integrity: receipt numbering and refunds via an outbox.
 //
 // Refunds are decided inside a database transaction (validated against what is
@@ -7,6 +6,7 @@ import { localDate, DEFAULT_TIMEZONE } from '@tropos/shared';
 // idempotently — a crash between decision and provider call cannot lose or
 // double a refund. Wallet / fleet-invoice payments need no provider call.
 
+import { localDate, DEFAULT_TIMEZONE } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import type { Deps, Actor } from '../modules/common';
 import { audit, newId, num, systemActor } from '../modules/common';

@@ -88,5 +88,5 @@ describe('a whole report', () => {
     const csv = reportCsv(r);
     expect(csv).toContain('2026-11-01,96.000,96.000,yes'); expect(csv).toContain('minor currency units; site tariffs are placeholders until confirmed'); expect(csv).toContain('period_first_day,2026-11-01');
   });
-  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.6'));
+  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.7'));
 });

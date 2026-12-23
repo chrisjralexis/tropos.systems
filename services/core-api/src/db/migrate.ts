@@ -1,3 +1,4 @@
+// Applies the SQL files of database/migrations in order, once, and refuses a file that changed after it was applied.
 import { readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';

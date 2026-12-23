@@ -1,3 +1,4 @@
+// The path /api of the development servers, with the same rules as the servers of a deployment.
 import { proxyApi, securityHeaders } from './bff.mjs';
 
 // Use the same destination validation and redirect policy in Vite as in the

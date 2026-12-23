@@ -1,3 +1,4 @@
+// Database commands of a deployment: migrate, seed, first administrator, verify, public statistics. What production and staging refuse is decided here.
 import { loadConfig } from '../config';
 import { openDb } from './db';
 import { migrate } from './migrate';

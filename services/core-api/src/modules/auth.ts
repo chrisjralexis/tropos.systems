@@ -1,3 +1,4 @@
+// Sign-in: exchange of an identity-provider token for a Tropos session, renewal, sign-out, the caller’s sessions and /v1/me. Development sign-in in demo and test only.
 import { recordSecurityEvent } from '../services/security';
 import { clientIp } from '../http/client-ip';
 import type { Hono } from 'hono';

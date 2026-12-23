@@ -3,7 +3,7 @@
 // are hidden when the role may not see them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { siteAnswers, workToDo } from '../src/SiteStatus';
+import { deviceState, siteAnswers, workToDo } from '../src/SiteStatus';
 
 const NOW = Date.parse('2026-11-20T15:00:00Z'); // 11:00 in Grenada (UTC-4): daylight
 const recent = new Date(NOW - 30 * 60_000).toISOString();
@@ -133,4 +133,13 @@ test('readings by file: overdue work and low output are told, not hidden behind 
   assert.equal(act([], true, { ...file, underperformance: { ratio: 0.7, severity: 'investigate', basis: 'expected-yield' } }).a, 'Investigate performance');
   assert.equal(act([order('done')], false, file).a, 'Confirm finished work');
   assert.deepEqual([act([], false, file).a, act([], false, file).detail], ['No action needed', 'No alarms, data gaps, low output or open work up to 10 Nov 2026']);
+});
+
+test('C.10.9: a real inverter without a connection is not called simulated; an invented one is', () => {
+  const inverter = { status: 'in_service', adapter: 'huawei.fusionsolar' };
+  assert.equal(deviceState(inverter, false, false), 'NOT CONNECTED');
+  assert.equal(deviceState(inverter, false, true), 'SIMULATED');
+  assert.equal(deviceState({ ...inverter, adapter: 'none' }, false, false), 'NO TELEMETRY');
+  assert.equal(deviceState({ ...inverter, status: 'faulted' }, false, false), 'FAULTED');
+  assert.equal(deviceState(inverter, true, false), 'PLANNED');
 });

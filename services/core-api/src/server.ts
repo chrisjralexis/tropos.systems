@@ -1,3 +1,4 @@
+// Start of Tropos Core: configuration, database, migrations, adapters, HTTP server and the engine; and an orderly stop.
 import { serve } from '@hono/node-server';
 import { createMessageProvider } from './services/messages';
 import { createAiProvider, createGateway } from './services/intelligence';
