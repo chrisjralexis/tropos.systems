@@ -36,7 +36,7 @@ const signedIn = (page: import('@playwright/test').Page) => expect(page.getByTes
 test('operator publishes a tariff version and Tropos Driver sees the new price', async ({ page, request }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Tariffs/ }).first().click();
+  await page.getByRole('link', { name: /^Tariffs/ }).first().click();
   // Phase 6.4: no fixed default site; the operator picks the site to price.
   await page.getByRole('button', { name: /REAP Charge · Grand Anse/ }).first().click();
   await expect(page.getByText('REAP Charge · Grand Anse').first()).toBeVisible();
@@ -51,7 +51,7 @@ test('operator publishes a tariff version and Tropos Driver sees the new price',
 test('operator refunds a dispute from meter evidence; decision is final', async ({ page }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Refunds/ }).first().click();
+  await page.getByRole('link', { name: /^Refunds/ }).first().click();
   await page.getByRole('button', { name: /^Refund in full/ }).click();
   await page.getByRole('button', { name: /Confirm and notify/ }).click();
   await expect(page.getByText(/Refund recorded on CS-/)).toBeVisible();
@@ -70,7 +70,7 @@ test('Phase 6.6: after a money action, the screen is marked "updating" and furth
   await page.route(/\/api\/v1\/support\/cases\/[^/]+\/decision$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'x', decision: 'refund', state: 'resolved', refundId: null }) }));
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Refunds/ }).first().click();
+  await page.getByRole('link', { name: /^Refunds/ }).first().click();
   await page.getByRole('button', { name: /^Refund in full/ }).click();
   await page.getByRole('button', { name: /Confirm and notify/ }).click();
   await expect(page.getByTestId('data-notice')).toContainText('Updating from Tropos Core');
@@ -87,7 +87,7 @@ test('Phase 6.6: after a money action, the screen is marked "updating" and furth
 test('fleet manager changes a departure; readiness comes from Tropos Core and marks stale telemetry', async ({ page }) => {
   await page.goto(`${OPS}/?role=fleet`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Vehicle readiness/ }).first().click();
+  await page.getByRole('link', { name: /^Vehicle readiness/ }).first().click();
   await expect(page.getByText(/have not reported recently/)).toBeVisible();
   await expect(page.getByText('DATA STALE').first()).toBeVisible();
   // C.9.0 (C9-OPS-02): accepting a plan says honestly that nothing was stored (it used to claim "recorded locally").
@@ -120,7 +120,7 @@ test('every Operations screen is connected: none is labelled a design sample', a
     await page.goto(`${OPS}/?role=${role}`);
     await signedIn(page);
     for (const v of views) {
-      await page.getByRole('button', { name: new RegExp('^' + v) }).first().click();
+      await page.getByRole('link', { name: new RegExp('^' + v) }).first().click();
       await expect(page.getByTestId('data-notice')).not.toContainText('Design sample');
     }
   }
@@ -129,7 +129,7 @@ test('every Operations screen is connected: none is labelled a design sample', a
 test('fleet manager saves, revises and accepts a versioned advisory plan; nothing is claimed to control chargers (C.9.4.5)', async ({ page }) => {
   await page.goto(`${OPS}/?role=fleet`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Charging schedule/ }).first().click();
+  await page.getByRole('link', { name: /^Charging schedule/ }).first().click();
   await expect(page.getByText(/Advisory plan · next 12 hours/)).toBeVisible();
   await page.getByRole('button', { name: 'Save as advisory plan' }).click();
   await expect(page.getByText(/It is a proposal until someone accepts it/)).toBeVisible();
@@ -150,7 +150,7 @@ test('fleet manager saves, revises and accepts a versioned advisory plan; nothin
 test('organisation admin invites a driver from Users & access', async ({ page }) => {
   await page.goto(`${OPS}/?role=orgrole`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Users/ }).first().click();
+  await page.getByRole('link', { name: /^Users/ }).first().click();
   await page.getByLabel('Email').fill(`e2e.${Date.now()}@example.invalid`);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByText(/single-use invitation code/)).toBeVisible();
@@ -171,9 +171,9 @@ test('platform admin onboards an organisation', async ({ page }) => {
 test('ministry sees decarbonisation workings and grid impact with unavailable utility data labelled', async ({ page }) => {
   await page.goto(`${OPS}/?role=ministry`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Decarbonisation report/ }).first().click();
+  await page.getByRole('link', { name: /^Decarbonisation report/ }).first().click();
   await expect(page.getByText(/gd-grid-cm-2014/).first()).toBeVisible();
-  await page.getByRole('button', { name: /^Grid impact/ }).first().click();
+  await page.getByRole('link', { name: /^Grid impact/ }).first().click();
   await expect(page.getByText(/not shared with Tropos/).first()).toBeVisible();
   await expect(page.locator('main')).not.toContainText('31.4 MW');
 });
@@ -210,10 +210,10 @@ test('Phase 6.4: a partial outage shows "—" and names what is missing; failed 
   await expect(notice).toContainText('payments');
   await expect(page.getByText('Billing disputes could not be loaded').first()).toBeVisible();
   await expect(page.getByText('CS-4412')).toHaveCount(0);          // a design-sample dispute
-  await page.getByRole('button', { name: /^Support inbox/ }).first().click();
+  await page.getByRole('link', { name: /^Support inbox/ }).first().click();
   await expect(page.getByText(/Support cases could not be loaded/)).toBeVisible();
   await expect(page.getByText('SP-2274')).toHaveCount(0);          // a design-sample support case
-  await page.getByRole('button', { name: /^Revenue/ }).first().click();
+  await page.getByRole('link', { name: /^Revenue/ }).first().click();
   const refunds = page.getByText('Refunds processed (VAT-inclusive)').locator('xpath=ancestor::div[2]/parent::div');
   await expect(refunds).toContainText(/could not be loaded.*—$/i);   // the reason, and "—" as the figure, never 0
 });
@@ -230,7 +230,7 @@ test('Phase 6.4: expired or revoked access shows no figures and offers to sign i
 test('Phase 6.4: a slow answer shows "Connecting…" with no figures, then the data', async ({ page }) => {
   await page.route(/\/api\/v1\/chargers$/, async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
   await page.goto(`${OPS}/?role=operator`);
-  await expect(page.getByRole('heading', { name: /Connecting to Tropos Core/ })).toBeVisible();
+  await expect(page.getByText(/Connecting to Tropos Core/)).toBeVisible();
   await expect(page.getByText('GND-AIR-01')).toHaveCount(0);
   await signedIn(page);
 });
@@ -253,18 +253,18 @@ test('ministry analyst sees suppressed small counts and no personal data in the 
 test('platform console: support access needs a second admin; territories and incidents are live; accessible', async ({ page }) => {
   await page.goto(`${OPS}/?role=admin`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Approvals & access/ }).first().click();
+  await page.getByRole('link', { name: /^Approvals & access/ }).first().click();
   await page.getByLabel(/Reason \(support case/).fill('E2E support case: check charger session history');
   await page.getByRole('button', { name: 'Raise request' }).click();
   await expect(page.getByText(/Request raised/)).toBeVisible();
   await expect(page.getByRole('table', { name: 'Approval requests' })).toContainText('Awaiting a second admin');
   const r = await new AxeBuilder({ page }).include('[data-testid="console"]').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(r.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious').map((v) => v.id)).toEqual([]);
-  await page.getByRole('button', { name: /^Territories/ }).first().click();
+  await page.getByRole('link', { name: /^Territories/ }).first().click();
   await expect(page.getByRole('table', { name: 'Territories' })).toContainText('GD');
   await page.getByRole('button', { name: 'History' }).first().click();
   await expect(page.getByRole('table', { name: 'GD versions' })).toContainText('baseline at migration 0011');
-  await page.getByRole('button', { name: /^Incidents & security/ }).first().click();
+  await page.getByRole('link', { name: /^Incidents & security/ }).first().click();
   await page.getByLabel('Title').fill('E2E test incident (fictional)');
   await page.getByLabel('Severity').selectOption('S4');
   await page.getByLabel(/What is happening/).fill('Fictional incident raised by the end-to-end test');
@@ -277,7 +277,7 @@ test('platform console: support access needs a second admin; territories and inc
 test('operator reconciles a settlement day; exceptions are listed, nothing is auto-corrected', async ({ page }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Payment reconciliation/ }).first().click();
+  await page.getByRole('link', { name: /^Payment reconciliation/ }).first().click();
   await expect(page.getByText(/matched ·/)).toBeVisible();
   await expect(page.getByRole('table', { name: 'Reconciliation exceptions' })).toBeVisible();
 });
@@ -288,12 +288,13 @@ test('workflow 9: an unmatched charger transaction is reviewed and resolved by t
   expect((await r.json()).outcome).toBe('applied');
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Charger transactions/ }).first().click();
+  await page.getByRole('link', { name: /^Charger transactions/ }).first().click();
   const table = page.getByRole('table', { name: 'Charger transactions' });
   await expect(table).toContainText('4242');
   await expect(table).toContainText('start of transaction not received');
-  page.once('dialog', (d) => d.accept('Technician RFID test on bay 1; nothing to bill'));
   await table.getByRole('row', { name: /4242/ }).getByRole('button', { name: 'Resolve' }).click();
+  await page.getByRole('dialog').getByLabel('What was checked and decided').fill('Technician RFID test on bay 1; nothing to bill');
+  await page.getByRole('dialog').getByRole('button', { name: 'Resolve' }).click();
   await expect(page.getByText('Resolved.')).toBeVisible();
   await expect(table).not.toContainText('4242');
 });
@@ -301,7 +302,7 @@ test('workflow 9: an unmatched charger transaction is reviewed and resolved by t
 test('workflow 10: a customer subscription is created and licensed usage is visible', async ({ page }) => {
   await page.goto(`${OPS}/?role=admin`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Subscriptions/ }).first().click();
+  await page.getByRole('link', { name: /^Subscriptions/ }).first().click();
   const table = page.getByRole('table', { name: 'Subscriptions' });
   await expect(table).toContainText('Internal (unlimited)');
   await table.getByRole('row', { name: /Harbour Foods/ }).getByRole('button', { name: /Create|Change/ }).click();
@@ -310,8 +311,8 @@ test('workflow 10: a customer subscription is created and licensed usage is visi
   await page.getByLabel('Licensed sites').fill('5');
   await page.getByLabel('Licensed chargers').fill('unlimited');
   await page.getByLabel(/^Reason/).fill('E2E pilot subscription (fictional)');
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Save subscription' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace subscription' }).click();
   await expect(page.getByText('Subscription saved.')).toBeVisible();
   const row = table.getByRole('row', { name: /Harbour Foods/ });
   await expect(row).toContainText('TRIAL');
@@ -403,7 +404,7 @@ test('Phase 6.5: session expiry clears every role, and a late answer cannot brin
   let release!: () => void; const held = new Promise<void>((ok) => { release = ok; });
   await page.route(/\/api\/v1\/fleet\/readiness/, async (r) => { await held; await r.continue().catch(() => {}); });
   await page.getByRole('button', { name: 'Fleet manager' }).click();
-  await expect(page.getByRole('heading', { name: /Connecting to Tropos Core/ })).toBeVisible();
+  await expect(page.getByText(/Connecting to Tropos Core/)).toBeVisible();
   // 3. The session expires: the admin role's load gets 401 (after the client's own sign-in retry).
   await page.route(/\/api\/v1\/me$/, (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unauthenticated', message: 'session expired' } }) }));
   await page.getByRole('button', { name: 'Tropos admin' }).click();
@@ -451,7 +452,7 @@ test('screens are addressable: ?view= opens a screen, Back returns, and a view o
   await page.goto(`${OPS}/?role=operator&view=tariffs`);
   await signedIn(page);
   await expect(page.getByRole('heading', { name: 'Tariffs', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /^Revenue/ }).first().click();
+  await page.getByRole('link', { name: /^Revenue/ }).first().click();
   await expect(page).toHaveURL(/view=revenue/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Tariffs', level: 1 })).toBeVisible();
@@ -469,7 +470,7 @@ test('every guided demonstration link in the Experience Centre opens its screen'
     const view = new URL(href, 'http://x').searchParams.get('view');
     await page.goto(`${OPS}${href}`);
     await expect(page.locator('h1').first(), href).toBeVisible();
-    await expect(page.locator('nav.ops-side button[aria-current="page"]'), href).toHaveCount(1);
+    await expect(page.locator('nav.ops-side a[aria-current="page"]'), href).toHaveCount(1);
     if (view) await expect(page, href).toHaveURL(new RegExp(`view=${view}`));
   }
   const energy = await page.goto(`${OPS}/start.html`).then(() => page.locator('.flow a[data-hash]').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href)));
@@ -504,7 +505,7 @@ test('responsive and accessible: key Operations screens at laptop and tablet siz
 test('Phase 6.2: an unknown payment outcome goes through a reconciliation case; the evidence recorder cannot resolve it', async ({ page, request }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Payment reconciliation/ }).first().click();
+  await page.getByRole('link', { name: /^Payment reconciliation/ }).first().click();
   const table = page.getByRole('table', { name: 'Payments with an unknown outcome' });
   await expect(table).toBeVisible();
   const row = table.getByRole('row').nth(1);
@@ -525,7 +526,7 @@ test('Phase 6.2: an unknown payment outcome goes through a reconciliation case; 
   expect(res.status()).toBe(200);
   await page.reload();
   await signedIn(page);
-  await page.getByRole('button', { name: /^Payment reconciliation/ }).first().click();
+  await page.getByRole('link', { name: /^Payment reconciliation/ }).first().click();
   await expect(page.getByRole('table', { name: 'Reconciliation cases' })).toContainText('RESOLVED');
 });
 
@@ -544,7 +545,7 @@ test('Phase 6.6: the account button and menu name the person signed in, never th
 test('Phase 6.7.3: operator sees public charging context apart from managed chargers; read-only; nothing cleared means an explained empty table', async ({ page }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Public charging context/ }).first().click();
+  await page.getByRole('link', { name: /^Public charging context/ }).first().click();
   await expect(page.getByText('THIRD-PARTY · READ-ONLY')).toBeVisible();
   await expect(page.getByText(/They are not REAP assets and cannot be managed, started, priced, reserved or controlled here/)).toBeVisible();
   const table = page.getByRole('table', { name: 'Third-party public charging listings' });
@@ -566,7 +567,7 @@ test('Phase 6.7.3: operator sees public charging context apart from managed char
 test('C.2.2D: fleet manager registers a vehicle and checks a CSV file; problems are listed by line and nothing half-imports', async ({ page }) => {
   await page.goto(`${OPS}/?role=fleet`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Vehicles/ }).first().click();
+  await page.getByRole('link', { name: /^Vehicles/ }).first().click();
   const reg = page.getByRole('region', { name: 'Register a vehicle' });
   await expect(reg).toBeVisible({ timeout: 20_000 });
   const plate = `E2E ${Date.now().toString().slice(-6)}`;

@@ -24,5 +24,5 @@ test('C.7.5: an invited person opens the link in Operations, gives their name an
   await page.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(page.getByRole('alert')).toContainText(/invalid, used, revoked or expired/);
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page).toHaveURL(`${OPS}/`);
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:3000\/(\?role=\w+&view=[\w-]+)?$/); // the invitation is gone from the address
 });

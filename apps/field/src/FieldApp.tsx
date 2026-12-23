@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
 import { MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, diagnosticLine, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
-import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, type Tone } from '@tropos/ui-web';
+import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, useScreen, type Tone } from '@tropos/ui-web';
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
 import { flipSign, NUMBER_HINT, readNumber } from './number';
@@ -192,7 +192,7 @@ export function FieldApp() {
   return (
     <AppShell product="Tropos Field" context={person.displayName}
       actions={<span className="fd-head"><Badge tone={online ? 'ok' : 'warn'} dot>{online ? 'Online' : 'Offline'}</Badge>
-        <a className="fd-headlink" href="#/sync">Sync</a><button type="button" className="fd-headlink fd-headbtn" onClick={() => void signOut()}>Sign out</button></span>}>
+        <a className="fd-headlink" href="#/sync" aria-current={route.name === 'sync' ? 'page' : undefined}>Sync</a><button type="button" className="fd-headlink fd-headbtn" onClick={() => void signOut()}>Sign out</button></span>}>
       <div className="fd-main">
         {!me ? (
           <Notice tone="warn" title={`Opened offline as ${person.displayName}`}>
@@ -241,7 +241,11 @@ function SignIn({ auth, onSignIn }: { auth: Auth; onSignIn: (email: string) => v
   );
 }
 
+/** Each screen names itself: the browser tab, the scroll position and the focus follow (shared with the other applications, C.10.6). */
+const useFieldScreen = (screen: string | undefined, title: string | null) => useScreen({ product: 'Tropos Field', screen, title });
+
 function VisitsScreen({ client, store, online, tick }: { client: ReturnType<typeof createTroposClient>; store: FieldStore; online: boolean; tick: number }) {
+  useFieldScreen('visits', 'My visits');
   const [rows, setRows] = useState<Visit[] | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [offlineCopies, setOfflineCopies] = useState<WorkPackage[]>([]);
@@ -304,6 +308,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   const finished = ['verified', 'closed', 'cancelled'].includes(detail?.visit.state ?? '');
   useEffect(() => { if (finished) void store.saveDraft(id, {}).catch(() => { /* removed next time */ }); }, [finished, store, id]);
   const visit: Visit | null = (pkg?.visit as Visit | undefined) ?? detail?.visit ?? null;
+  useFieldScreen(visit ? `visit/${id}` : undefined, visit?.title ?? null);
   // The local copy holds the version the next queued action is based on; the server's state is shown when online.
   const shownState = queued.length && pkg ? pkg.visit.state : detail?.visit.state ?? pkg?.visit.state;
   const download = async () => {
@@ -655,6 +660,7 @@ function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement
 }
 
 function SyncScreen({ store, tick, syncing, onSync, online, changed }: { store: FieldStore; tick: number; syncing: boolean; onSync: () => void; online: boolean; changed: () => void }) {
+  useFieldScreen('sync', 'Sync');
   const [queue, setQueue] = useState<QueuedOp[]>([]);
   const [attention, setAttention] = useState<OpOutcome[]>([]);
   const [kept, setKept] = useState<QueuedOp[]>([]);

@@ -1,6 +1,7 @@
 // Tropos Energy — REAP technical services: structured inspections, findings, follow-up work orders,
 // closure evidence, risk acceptance and warranty claims. Same card/pill/type system as the design.
 import { useState } from 'react';
+import { Button, Dialog, Field, Input, useAsk } from '@tropos/ui-web';
 import { btn, card, dark, DataState, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
@@ -22,16 +23,18 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
   const [f, setF] = useState<Record<string, string>>({ kind: 'thermal_drone', performedOn: new Date().toISOString().slice(0, 10), defectClass: 'hotspot', severity: 'major' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const refresh = () => { reload(); reloadDetail(); };
+  const [ask, question] = useAsk();
   const numOr = (v?: string) => (v ? Number(v) : undefined);
   const resolve = async (findingId: string, file: File | undefined) => {
     if (!file) return;
-    const note0 = window.prompt('Closure note (what was done):');
-    if (!note0 || note0.trim().length < 5) return;
+    const note0 = await ask({ title: 'Close this finding?', consequence: `“${file.name}” is kept as the evidence.`, confirmLabel: 'Close with evidence', reason: { label: 'What was done', min: 5 } });
+    if (note0 == null) return;
     const docId = await upload(findingId, file);
     if (docId) await act('res-' + findingId, () => client.request('POST', `/v1/findings/${findingId}/resolve`, { evidenceDocumentId: docId, note: note0 }), 'Finding resolved with evidence.').then(refresh);
   };
   return (
     <div style={card}>
+      {question}
       <h2 style={h2}>Inspections</h2>
       <p style={note}>Structured findings with equipment, location, severity and ΔT. Each finding can raise a corrective work order; closing needs evidence. Thermography below 600 W/m² is flagged.</p>
       <DataState state={state} label="Inspections" retry={reload} />
@@ -67,7 +70,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
                     {canRecord && (x.status === 'open' || x.status === 'work_ordered') ? (
                       <label style={{ ...btn, display: 'inline-flex', alignItems: 'center' }}>Close with evidence<input type="file" accept="image/jpeg,image/png,application/pdf" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} aria-label={`Upload closure evidence for ${x.defectClass.replace(/_/g, ' ')}`} onChange={(e) => void resolve(x.id, e.target.files?.[0])} /></label>
                     ) : null}
-                    {canDecide && x.status === 'open' && x.severity !== 'critical' ? <button style={btn} onClick={() => { const r = window.prompt('Why is this risk acceptable? (asset manager decision, audited)'); if (r && r.trim().length >= 10) void act('acc-' + x.id, () => client.request('POST', `/v1/findings/${x.id}/accept-risk`, { reason: r }), 'Risk accepted.').then(refresh); }}>Accept risk</button> : null}
+                    {canDecide && x.status === 'open' && x.severity !== 'critical' ? <button style={btn} onClick={async () => { const r = await ask({ title: 'Accept this risk?', consequence: 'The finding stays on record as accepted. This is the asset manager’s decision and is kept in the audit log.', confirmLabel: 'Accept risk', reason: { label: 'Why is this risk acceptable?', min: 10 } }); if (r != null) void act('acc-' + x.id, () => client.request('POST', `/v1/findings/${x.id}/accept-risk`, { reason: r }), 'Risk accepted.').then(refresh); }}>Accept risk</button> : null}
                   </div>
                 </div>
               ))}
@@ -115,19 +118,26 @@ export function WarrantyCard({ client, siteId, devices, canWrite, act }: { clien
   const [f, setF] = useState<Record<string, string>>({ deviceId: devices[0]?.id ?? '' });
   const [open, setOpen] = useState(false);
   const label = (id: string) => devices.find((d) => d.id === id)?.label ?? id;
-  const advance = (w: any, status: string) => {
-    const n = window.prompt(`Note for "${status}":`);
-    if (!n || n.trim().length < 3) return;
-    let replacement: any;
-    if (status === 'replaced') {
-      const m = window.prompt('Replacement: manufacturer / model / serial (separated by /)')?.split('/').map((x) => x.trim());
-      if (!m || m.length !== 3 || m.some((x) => !x)) return;
-      replacement = { manufacturer: m[0], model: m[1], serial: m[2] };
-    }
+  const [ask, question] = useAsk();
+  // The device that takes the place of the faulty one: three named fields instead of one line to separate by hand (C.10.6).
+  const [rep, setRep] = useState<{ claim: any; manufacturer: string; model: string; serial: string; note: string } | null>(null);
+  const advance = async (w: any, status: string, given?: { note: string; replacement: { manufacturer: string; model: string; serial: string } }) => {
+    if (status === 'replaced' && !given) { setRep({ claim: w, manufacturer: '', model: '', serial: '', note: '' }); return; }
+    const n = given?.note ?? await ask({ title: `Mark the claim for ${label(w.deviceId)} as ${status}?`, confirmLabel: status === 'submitted' ? 'Mark submitted' : `Mark ${status}`, reason: { label: 'Note' } });
+    if (n == null) return;
+    const replacement = given?.replacement;
     void act('wc-' + w.id, () => client.request('POST', `/v1/warranty-claims/${w.id}/status`, { status, note: n, ...(replacement ? { replacement } : {}) }), `Claim ${status}.`).then(reload);
   };
   return (
     <div style={card}>
+      {question}
+      <Dialog open={!!rep} onClose={() => setRep(null)} title={rep ? `Replace ${label(rep.claim.deviceId)}` : ''} actions={<><Button onClick={() => setRep(null)}>Cancel</Button><Button type="submit" form="wc-replace" variant="primary">Record the replacement</Button></>}>
+        {rep ? <form id="wc-replace" onSubmit={(e) => { e.preventDefault(); const r = rep; setRep(null); void advance(r.claim, 'replaced', { note: r.note.trim(), replacement: { manufacturer: r.manufacturer.trim(), model: r.model.trim(), serial: r.serial.trim() } }); }} style={{ display: 'grid', gap: 12 }}>
+          <p style={{ margin: 0, color: 'var(--tp-color-text-secondary)' }}>The new unit is added to the asset register. The old one stays on record as decommissioned.</p>
+          {(['manufacturer', 'model', 'serial'] as const).map((k, i) => <Field key={k} label={k === 'serial' ? 'Serial number' : k[0]!.toUpperCase() + k.slice(1)} required>{(f) => <Input id={f.id} aria-describedby={f.describedBy} required pattern=".*\S.*" title="Fill this in" maxLength={120} autoFocus={i === 0} value={rep[k]} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} />}</Field>)}
+          <Field label="Note" required>{(f) => <Input id={f.id} aria-describedby={f.describedBy} required minLength={3} maxLength={500} value={rep.note} onChange={(e) => setRep({ ...rep, note: e.target.value })} />}</Field>
+        </form> : null}
+      </Dialog>
       <h2 style={h2}>Warranty claims</h2>
       <p style={note}>Track claims with the manufacturer. A replacement is added to the asset register; the old unit stays on record as decommissioned.</p>
       <DataState state={state} label="Warranty claims" retry={reload} />
@@ -137,7 +147,7 @@ export function WarrantyCard({ client, siteId, devices, canWrite, act }: { clien
           <div><div style={{ font: '600 13px Archivo,sans-serif' }}>{label(w.deviceId)}</div><div style={meta}>{w.faultDescription}{w.manufacturerRef ? ` · ref ${w.manufacturerRef}` : ''}</div></div>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
             <span style={pill('#F3F1EC', '#54576A')}>{w.status.toUpperCase()}</span>
-            {canWrite ? NEXT[w.status]!.map((s) => <button key={s} style={btn} onClick={() => advance(w, s)}>{s === 'submitted' ? 'Mark submitted' : s[0]!.toUpperCase() + s.slice(1)}</button>) : null}
+            {canWrite ? NEXT[w.status]!.map((s) => <button key={s} style={btn} onClick={() => void advance(w, s)}>{s === 'submitted' ? 'Mark submitted' : s[0]!.toUpperCase() + s.slice(1)}</button>) : null}
           </div>
         </div>
       ))}

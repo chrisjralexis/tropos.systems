@@ -4,6 +4,7 @@
 // deliberately kept 1:1 with the design; see docs/13-operations-parity.md.
 /* eslint-disable */
 import { Fragment } from 'react';
+import { useScreen } from '@tropos/ui-web';
 import type { V } from './types';
 import { FleetOverview } from './views/FleetOverview';
 import { Vehicles } from './views/Vehicles';
@@ -38,6 +39,8 @@ import { Emissions } from './views/Emissions';
 import { Grid } from './views/Grid';
 
 export function Template({ v }: { v: V }) {
+  // Tab title, scroll position, focus and the short movement of the content: the same rules as in the other applications (C.10.6).
+  useScreen({ title: v.title, product: 'Tropos Operations', screen: v.screenKey ?? null, part: v.pending ? 'waiting' : 'ready', partContent: () => document.querySelector('.ops-content') });
   const roleButtons = (<>
           {v.roleVisible("fleet") ? (
           <button onClick={v.setFleet} aria-pressed={v.pFleet} style={{ "height": "32px", "padding": "0 13px", "border": `1px solid ${v.bFleet}`, "background": `${v.gFleet}`, "color": `${v.cFleet}`, "borderRadius": "8px", "font": "600 12.5px Archivo,sans-serif", "cursor": "pointer" }}>
@@ -104,7 +107,7 @@ export function Template({ v }: { v: V }) {
             )}
           </span>
           {v.isDemo ? (
-          <span className="ops-persona" role="group" aria-label="Demo persona (sandbox only)" style={{ "display": "flex", "alignItems": "center", "gap": "6px", "flexWrap": "wrap", "flexBasis": "100%" }}>
+          <span className="ops-persona" data-nav-row="" role="group" aria-label="Demo persona (sandbox only)" style={{ "display": "flex", "alignItems": "center", "gap": "6px", "flexWrap": "wrap", "flexBasis": "100%" }}>
             <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em" }}>VIEW AS</span>
             {roleButtons}
           </span>
@@ -124,17 +127,13 @@ export function Template({ v }: { v: V }) {
           </div>
           <div className="ops-head__line" style={{ "width": "1px", "height": "26px", "background": "#2A6467" }}></div>
           <div className="ops-head__org">
-          <button className="ops-org" onClick={v.cycleOrg} disabled={!!v.oneOrg} aria-label={v.oneOrg ? `Organisation: ${v.org}` : `Organisation: ${v.org}. Switch to the next one`} style={{ "display": "flex", "alignItems": "center", "gap": "9px", "height": "36px", "padding": "0 13px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "9px", "cursor": "pointer" }}>
-            <span style={{ "width": "8px", "height": "8px", "borderRadius": "2px", "background": "#E3E52C" }}></span>
-            <span style={{ "font": "600 13px Archivo,sans-serif", "color": "#F1F5F3" }}>
-              {v.org}
-            </span>
-            {v.oneOrg ? null : <span style={{ "font": "400 11px Archivo,sans-serif", "color": "#A9C6C5" }}>
-              ▾
-            </span>}
-          </button>
+          {(v.tenants?.length ?? 0) > 1 ? (
+            <select className="ops-org ops-org--pick" aria-label="Organisation" value={v.tenantId} onChange={(e) => v.pickOrg?.(e.target.value)}>
+              {v.tenants!.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          ) : <span className="ops-org" title="Organisation"><span className="tp-sr">Organisation: </span>{v.org || (v.pending ? '' : '—')}</span>}
           </div>
-          <div style={{ "marginLeft": "auto", "display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap" }}>
+          <div style={{ "marginLeft": "auto", "display": "flex", "alignItems": "center", "gap": "8px", "flexWrap": "wrap", "visibility": v.pending ? "hidden" : "visible" }}>
             {v.toggleCurrency ? <button onClick={v.toggleCurrency} style={{ "height": "34px", "padding": "0 12px", "background": "#0F3B3E", "border": "1px solid #2A6467", "borderRadius": "8px", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3", "cursor": "pointer" }}>
               {v.currency}
             </button> : <span title="Amounts are shown in the currency they were recorded in" style={{ "height": "34px", "padding": "0 12px", "border": "1px solid #2A6467", "borderRadius": "8px", "display": "inline-flex", "alignItems": "center", "font": "600 11.5px 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>{v.currency}</span>}
@@ -160,20 +159,17 @@ export function Template({ v }: { v: V }) {
         </div>
         ) : null}
         <div className="ops-shell" style={{ "display": "flex", "flex": "1", "alignItems": "stretch", "minHeight": "0" }}>
-          <nav className="ops-side ops-chrome" aria-label={`${v.navTitle} sections`} style={{ "width": "210px", "flex": "none", "background": "#fff", "borderRight": "1px solid #D8D5CF", "padding": "16px 12px", "display": "flex", "flexDirection": "column", "gap": "3px" }}>
+          <nav className="ops-side ops-chrome" data-nav-row="" aria-label={`${v.navTitle} sections`} style={{ "width": "210px", "flex": "none", "background": "#fff", "borderRight": "1px solid #D8D5CF", "padding": "16px 12px", "display": "flex", "flexDirection": "column", "gap": "3px" }}>
             <div className="ops-side-title" style={{ "padding": "0 10px 10px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".14em", "color": "#5F6270" }}>
               {v.navTitle}
             </div>
             {(v.nav ?? []).map((n: any, n$i: number) => (
               <Fragment key={n$i}>
-                <button onClick={n.go} aria-current={n.current} style={{ "textAlign": "left", "height": "38px", "padding": "0 10px", "border": "0", "borderRadius": "8px", "background": `${n.bg}`, "color": `${n.color}`, "font": `${n.font}`, "cursor": "pointer", "display": "flex", "alignItems": "center", "justifyContent": "space-between", "gap": "8px" }}>
-                  <span>
-                    {n.label}
-                  </span>
-                  <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": `${n.tagColor}` }}>
-                    {n.tag}
-                  </span>
-                </button>
+                {/* A real link: it can be opened in another tab, copied and shared. A plain click changes the screen in place. */}
+                <a href={n.href} aria-current={n.current} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); n.go(); }}>
+                  <span>{n.label}</span>
+                  {n.tag ? <span style={{ "font": "600 11px 'JetBrains Mono',monospace", "letterSpacing": ".08em", "color": `${n.tagColor}` }}>{n.tag}</span> : null}
+                </a>
               </Fragment>
             ))}
             <div className="ops-side-foot" style={{ "marginTop": "22px", "padding": "14px 10px 0", "borderTop": "1px solid #EFEDE8" }}>
@@ -187,7 +183,7 @@ export function Template({ v }: { v: V }) {
             </div>
           </nav>
           <main className="ops-main" style={{ "flex": "1", "minWidth": "0", "padding": "24px 26px 56px", "overflow": "auto" }}>
-            <details className="ops-chrome ops-prov" style={{ "margin": "-8px 0 12px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
+            <details className="ops-chrome ops-prov" hidden={!!v.pending} style={{ "margin": "-8px 0 12px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
               <summary style={{ "cursor": "pointer", "minHeight": "28px", "display": "flex", "alignItems": "center", "gap": "8px" }}>
               <span style={{ "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".12em" }}>
                 EVERY FIGURE SAYS WHERE IT CAME FROM
@@ -227,7 +223,7 @@ export function Template({ v }: { v: V }) {
                   {v.subtitle}
                 </div>
               </div>
-              <div className="ops-chrome" style={{ "display": "flex", "gap": "8px" }}>
+              <div className="ops-chrome" style={{ "display": v.pending ? "none" : "flex", "gap": "8px" }}>
                 <button onClick={v.exportCsv} disabled={!!v.exportDisabledReason} title={v.exportDisabledReason || undefined} aria-describedby={v.exportDisabledReason ? 'export-unavailable' : undefined} style={{ "height": "36px", "padding": "0 13px", "background": "#fff", "border": "1px solid #D8D5CF", "borderRadius": "9px", "font": "600 12.5px Archivo,sans-serif", "color": "#14151A", "cursor": v.exportDisabledReason ? "not-allowed" : "pointer", "opacity": v.exportDisabledReason ? 0.55 : 1 }}>
                   Export CSV
                 </button>
@@ -237,6 +233,8 @@ export function Template({ v }: { v: V }) {
                 {v.exportDisabledReason ? <span id="export-unavailable" style={{ "position": "absolute", "width": "1px", "height": "1px", "overflow": "hidden", "clip": "rect(0 0 0 0)" }}>{v.exportDisabledReason}</span> : null}
               </div>
             </div>
+            <div className="ops-content">
+            {v.pending ? v.pending : <>
             {v.vFleetOverview ? <FleetOverview v={v} /> : null}
             {v.vVehicles ? <Vehicles v={v} /> : null}
             {v.vVehicles && v.console && v.canWriteVehicles ? <div style={{ marginTop: '14px' }}><FleetVehicleOnboarding {...v.console} /></div> : null}
@@ -283,6 +281,8 @@ export function Template({ v }: { v: V }) {
             {v.vNational ? <National v={v} /> : null}
             {v.vEmissions ? <Emissions v={v} /> : null}
             {v.vGrid ? <Grid v={v} /> : null}
+            </>}
+            </div>
           </main>
         </div>
         {v.modalOpen ? (

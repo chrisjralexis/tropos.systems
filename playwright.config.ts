@@ -17,14 +17,17 @@ export default defineConfig({
   updateSnapshots: 'none',
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
-  use: { trace: 'off', screenshot: 'only-on-failure' },
+  // C.10.6: screens and dialogs come in with a short movement. A picture or a contrast check in the middle of it says nothing, so the
+  // suite asks for no movement, as a person can. c106-navigation.spec.ts runs with movement, and tests that it can be switched off.
+  use: { trace: 'off', screenshot: 'only-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     // Phase 6.6 cross-browser smoke (CI job "cross-browser", PW_CROSS_BROWSER=1): the every-screen sweep on the other
-    // engines and with mobile emulation. Emulation is not a real iPhone, Safari or Android device.
+    // engines and with mobile emulation. Emulation is not a real iPhone, Safari or Android device. C.10.6: also moving between
+    // screens (Back, focus, scrolling), where the engines differ most.
     ...(process.env.PW_CROSS_BROWSER ? [
-      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /qa-sweep\.spec\.ts/ },
-      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /qa-sweep\.spec\.ts/ },
+      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(qa-sweep|c106-navigation)\.spec\.ts/ },
+      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /(qa-sweep|c106-navigation)\.spec\.ts/ },
       { name: 'mobile-webkit', use: { ...devices['iPhone 13'] }, testMatch: /qa-sweep\.spec\.ts/ },
       { name: 'mobile-chromium', use: { ...devices['Pixel 7'] }, testMatch: /qa-sweep\.spec\.ts/ },
     ] : []),

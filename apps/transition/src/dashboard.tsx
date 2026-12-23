@@ -1,7 +1,7 @@
 // Country dashboard (redrawn with the design system in C.10.3C) and monthly analytics.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { comparisonMeasure, comparisonValues, measureText } from '@tropos/shared';
-import { Badge, Button, Card, DataTable, EmptyState, Field, MetricCard, MetricGrid, Select } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, EmptyState, Field, MetricCard, MetricGrid, replaceAddress, Select } from '@tropos/ui-web';
 import { Country, isoCodes } from './identity';
 import { MixChart, TrendChart } from './charts';
 import { fmt, SeriesChart } from './analytics';
@@ -17,14 +17,12 @@ export function Dashboard({ client, code, name }: { client: Client; code: string
   const linked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('period');
   const [period, setPeriod] = useState<string>(linked && PERIOD_RE.test(linked) ? linked : '');
   const [choices, setChoices] = useState<{ value: string; label: string }[]>([]);
-  const shownCode = useRef(code);
-  useEffect(() => { // a period chosen for one country is not carried to another
-    if (shownCode.current !== code) { shownCode.current = code; setPeriod(''); setChoices([]); }
-  }, [code]);
+  // The chosen period is part of the address, so it can be shared and is there again on Back. It is not carried to another country.
+  const choose = (p: string) => { setPeriod(p); replaceAddress(`#/dashboard/${code}?period=${p}`); };
   const d = useLoad<any>(() => client.request('GET', `/v1/transition/jurisdictions/${code}/dashboard${period ? `?period=${period}` : ''}`), [code, period]);
   useEffect(() => { if (d.data?.periods) setChoices(periodChoices(d.data.periods)); }, [d.data]);
   // The selector stays usable while a period loads; figures for the previous selection are never shown meanwhile.
-  const selector = <div className="tt-period"><Field label="Period">{(f) => <Select id={f.id} value={period || d.data?.period || ''} onChange={(e) => setPeriod(e.target.value)} disabled={!choices.length}>
+  const selector = <div className="tt-period"><Field label="Period">{(f) => <Select id={f.id} value={period || d.data?.period || ''} onChange={(e) => choose(e.target.value)} disabled={!choices.length}>
     {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>}</Field></div>;
   const head = <div><div className="tt-eyebrow">National energy dashboard · {period || d.data?.period || '—'}</div><h2 className="tt-title"><Country code={code} name={name} /> <span className="mono">{isoCodes(code)}</span></h2></div>;
   if (!d.data) return <Card><div className="tt-between">{head}{selector}</div><Pending s={d} what={d.error ? 'the dashboard' : `${name}${period ? `, ${period}` : ''}`} /></Card>;

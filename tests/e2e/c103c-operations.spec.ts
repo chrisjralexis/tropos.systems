@@ -42,7 +42,7 @@ test('an organisation without vehicles, sessions or depots sees none on any flee
   await goto(page, 'fleet', 'fleet-overview');
   await ready(page);
   for (const name of ['Overview', 'Vehicles', 'Vehicle readiness', 'Charging schedule', 'Depot', 'Cost analytics']) {
-    await page.getByRole('navigation').getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) }).first().click();
     await expect(page.locator('body')).not.toContainText(SAMPLES);
   }
 });

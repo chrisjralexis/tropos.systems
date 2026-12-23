@@ -11,7 +11,7 @@ h1:focus{outline:none}
 @keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 .en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
 @media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:0s!important}}
 
 /* Phase 6.6 (D66-21): native controls never widen the page. WebKit sizes a <select> to its longest option and a file
    input to its button and label; inside auto-sized grid cells that pushed the Data tab to 649 px on a 390 px phone. */
@@ -36,3 +36,15 @@ h1:focus{outline:none}
 .en-section{display:none}
 @media (max-width:600px){.en-tabs{display:none!important}.en-section{display:grid;gap:4px;margin:0 0 16px;font:500 12px Archivo,sans-serif;color:#54576A}
 .en-section select{min-height:44px;padding:0 12px;border:1px solid #D8D5CF;border-radius:10px;background:#fff;font:600 16px Archivo,sans-serif;color:#0E3336}}
+/* C.10.6: the ten sections of a facility stay on one line; what does not fit scrolls, and the open one is kept in view. */
+.en-tabs{display:flex;gap:0;margin:0 0 16px;border-bottom:1px solid #E4E2DD;overflow-x:auto;scrollbar-width:none}
+.en-tabs::-webkit-scrollbar{display:none}
+.en-tabs a{position:relative;flex:none;display:inline-flex;align-items:center;min-height:42px;padding:0 10px;font:500 13px Archivo,sans-serif;color:#54576A;text-decoration:none;white-space:nowrap;transition:color var(--tp-duration-fast) var(--tp-easing)}
+.en-tabs a:first-child{padding-left:2px}.en-tabs a:first-child::after{left:0}
+.en-tabs a:hover{color:#14151A}
+.en-tabs a::after{content:'';position:absolute;left:8px;right:8px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--tp-color-brand);transform:scaleX(0);transition:transform var(--tp-duration-base) var(--tp-easing)}
+.en-tabs a:hover::after{transform:scaleX(1);background:#D8D5CF}
+.en-tabs a[aria-current]{font-weight:600;color:var(--tp-color-brand)}
+.en-tabs a[aria-current]::after{transform:scaleX(1);background:var(--tp-color-brand)}
+.en-tabs a:focus-visible{outline:2px solid #0E4A4A;outline-offset:-3px;border-radius:6px}
+@media (max-width:600px){.en-tabs{display:none!important}}

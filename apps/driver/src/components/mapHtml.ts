@@ -167,10 +167,10 @@ export function buildHtml() {
     if (cluster) { map.removeLayer(cluster); }
     markers = {};
     cluster = L.markerClusterGroup({
-      // Below CLUSTER_OFF_ZOOM, nearby sites group as before. Above it, only pins that would actually overlap (anchors
-      // within 20 px) still group, so two neighbouring stations never become one ambiguous tap target (WCAG 2.2 2.5.8;
-      // found by the WebKit sweep at the airport). At street zoom real sites are far more than 20 px apart.
-      maxClusterRadius: function (z) { return z >= CLUSTER_OFF_ZOOM ? 20 : 48; },
+      // Below CLUSTER_OFF_ZOOM, nearby sites group as before. From it on, only pins that would cover each other still group:
+      // a pin is 24 px high (30 px when chosen), so two anchors closer than about 38 px can leave less than the 24 px of a
+      // pin that WCAG 2.2 (2.5.8) asks for. It was 20 px: with Hillsborough chosen, 19 px of its neighbour was left (C.10.6).
+      maxClusterRadius: function (z) { return z >= CLUSTER_OFF_ZOOM ? 40 : 48; },
       spiderfyOnMaxZoom: false,
       showCoverageOnHover: false,
       // C.7 (C7-11): no cluster animation. While it ran, a pin was briefly drawn on both the old and new zoom layers,
@@ -288,9 +288,11 @@ export function buildHtml() {
   });
   // Leaflet cannot fly on a map that has no size yet (the page opened before it was laid out): it computes NaN and throws, and
   // the chosen charger, its card and the route were then not shown. Without a size the view is set, not flown to (C.10.6).
+  // Nor is it flown to for people who asked their device for less motion.
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function show(lat, lng) {
     var size = map.getSize(), zoom = Math.max(map.getZoom(), CLUSTER_OFF_ZOOM);
-    if (size.x > 0 && size.y > 0) map.flyTo([lat, lng], zoom, { duration: 0.6 });
+    if (!still && size.x > 0 && size.y > 0) map.flyTo([lat, lng], zoom, { duration: 0.6 });
     else map.setView([lat, lng], zoom, { animate: false });
   }
   window.__apply = function (opts) {
@@ -306,7 +308,7 @@ export function buildHtml() {
         // interrupted it may still be inside a cluster — expand it first.
         if (cluster && !map.hasLayer(m)) cluster.zoomToShowLayer(m, function () { m.openPopup(); });
         else m.openPopup();
-      }, 640);
+      }, still ? 0 : 640);
     } else if (!opts.selectedId) { fit(shown); }
     if (opts.routeId) drawRoute(opts.routeId);
     else if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }

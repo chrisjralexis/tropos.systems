@@ -9,9 +9,10 @@ import { Component } from 'react';
 import { Template } from './Template';
 import { navFor, screenTitle } from './model/screens';
 import { failureText, TroposApiError } from '@tropos/api-client';
-import { applyLive, fetchCapabilities, AUTH, clientFor, initAuth, loadLive, rolesFor, signIn, signOut, ROLE_ACCOUNTS, welcome, type Live, type LiveExtras, type Role } from './live';
+import { applyLive, authKnown, fetchCapabilities, AUTH, clientFor, initAuth, loadLive, rolesFor, signIn, signOut, ROLE_ACCOUNTS, welcome, type Live, type LiveExtras, type Role } from './live';
 import { SignIn } from './SignIn';
 import { CoreUnavailable } from './CoreUnavailable';
+import { replaceAddress } from '@tropos/ui-web';
 import { LatestOnly, afterLoadFailure, liveScreen } from './model/live-state';
 import { actionsAllowed, authFailureKind } from './model/datasets';
 import { withoutSamples } from './model/samples';
@@ -35,7 +36,6 @@ export class OpsApp extends Component<OpsProps, any> {
   _seq = 0;
   _onKey: any;
   _onPop: any;
-  _fromPop = false;
   _init: any;
 
   override state: any = {
@@ -48,7 +48,7 @@ export class OpsApp extends Component<OpsProps, any> {
     caseState: {}, refundedExtra: 0, declineReason: '',
     supportPick: 'SP-2288', supportState: {}, framework: 'caricom', genReports: [],
     chgOver: {}, cmdFail: '', statementAt: '', testsDone: {}, cmd: null,
-    live: {}, liveStatus: {}, liveErr: {}, liveTenant: {}, liveEnergySite: null as string | null,
+    live: {}, liveStatus: {}, liveErr: {}, liveTenant: {}, liveTenants: {}, liveEnergySite: null as string | null,
     authChecked: false, authRequired: false, authError: '', allowedRoles: null,
   };
   _poll: any;
@@ -102,7 +102,7 @@ export class OpsApp extends Component<OpsProps, any> {
     this._onPop = () => {
       const q = new URLSearchParams(location.search);
       const role = q.get('role') || this.state.role, view = q.get('view');
-      if (view && this.navFor(role).some((n) => n[0] === view)) { this._fromPop = true; this.setRole(role, view); }
+      if (view && this.navFor(role).some((n) => n[0] === view)) this.setRole(role, view, true);
     };
     window.addEventListener('popstate', this._onPop);
     if (Object.keys(next).length) this.setState(next);
@@ -117,12 +117,6 @@ export class OpsApp extends Component<OpsProps, any> {
       else if (this.state.panel) this.setState({ panel: null });
     };
     try { window.addEventListener('keydown', this._onKey); } catch (e) {}
-  }
-  /** On a phone the menu is a row that scrolls: bring the chosen screen into view (it could be off the edge). */
-  override componentDidUpdate(_p: OpsProps, prev: any) {
-    if (prev.view === this.state.view && !!prev.live?.[this.state.role] === !!this.state.live[this.state.role]) return;
-    const b = document.querySelector<HTMLElement>('.ops-side [aria-current="page"]'), row = b?.parentElement;
-    if (b && row && row.scrollWidth > row.clientWidth) row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
   }
   override componentWillUnmount() {
     try { window.removeEventListener('keydown', this._onKey); window.removeEventListener('popstate', this._onPop); } catch (e) {}
@@ -270,23 +264,30 @@ export class OpsApp extends Component<OpsProps, any> {
     return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  setRole(role, view) {
+  /** `popped`: the browser went back or forward, so the address is already right. */
+  setRole(role, view, popped = false) {
     if (this.state.allowedRoles && !this.state.allowedRoles.includes(role)) { this.toast('Your account does not have this role.', 'warn'); return; }
     this.setState({ role, view, modal: null, confirm: null, sent: false, panel: null, fvEdit: null, refundKind: null, cmdFail: '' });
-    this.syncUrl(role, view);
+    if (!popped) this.syncUrl(role, view);
     if (this.liveMode() && !this.state.live[role]) this.loadRole(role);
   }
 
   /** Keep ?role=&view= in the address bar so a reload or a shared link opens the same screen, and Back works. */
   syncUrl(role, view) {
-    if (this._fromPop) { this._fromPop = false; return; }
     try {
       const q = new URLSearchParams(location.search);
       if (q.get('role') === role && q.get('view') === view) return;
-      q.set('role', role); q.set('view', view);
-      history.pushState(null, '', `${location.pathname}?${q.toString()}${location.hash}`);
+      history.pushState(null, '', this.addressOf(role, view));
     } catch (e) { /* history unavailable */ }
   }
+  addressOf(role, view) {
+    const at = typeof location === 'undefined' ? { pathname: '/', search: '', hash: '' } : location; // the tests compute a screen without a browser
+    const q = new URLSearchParams(at.search);
+    q.set('role', role); q.set('view', view);
+    return `${at.pathname}?${q.toString()}${at.hash}`;
+  }
+  /** The first screen gets its own address too: Back from the second one had nowhere to go (C.10.6). */
+  nameFirst(role, view) { try { if (!new URLSearchParams(location.search).get('view')) replaceAddress(this.addressOf(role, view)); } catch (e) { /* history unavailable */ } }
 
   // ── Tropos Core connection ──
   liveMode() { return (this.props.mode ?? 'live') === 'live'; }
@@ -306,11 +307,13 @@ export class OpsApp extends Component<OpsProps, any> {
         }
         const first = allowed.includes(role as Role) ? role : allowed[0]!;
         this.setState({ authChecked: true, authRequired: false, allowedRoles: allowed, role: first, view: this.navFor(first)[0][0] });
+        this.nameFirst(first, this.navFor(first)[0][0]);
         this.loadRole(first);
         if (welcome) this.toast(welcome);
         return;
       }
       this.setState({ authChecked: true });
+      this.nameFirst(role, this.navFor(role).some((n) => n[0] === this.state.view) ? this.state.view : this.navFor(role)[0][0]);
       this.loadRole(role);
     } catch (e) {
       this.setState({ authChecked: true, liveStatus: { ...this.state.liveStatus, [role]: 'offline' }, liveErr: { ...this.state.liveErr, [role]: failureText(e) } });
@@ -320,7 +323,7 @@ export class OpsApp extends Component<OpsProps, any> {
   /** Latest-request-wins per role: a slow answer for an earlier organisation is never applied (model/live-state). */
   _loads = new LatestOnly();
   /** Load Tropos Core data for a role in the organisation now selected for it. A failed refresh keeps data already
-   *  loaded for THAT organisation; an organisation switch clears it first (cycleOrg), so nothing stale is shown. */
+   *  loaded for THAT organisation; an organisation switch clears it first (pickOrg), so nothing stale is shown. */
   /** Phase 6.4: a failed reload marks the data STALE (shown with its age; money, charger and price actions paused),
    *  never "live"; a 401/403 clears the role's protected data (expired or revoked access). */
   loadRole(role: string, quiet = false, opts: { energySiteId?: string } = {}) {
@@ -328,14 +331,14 @@ export class OpsApp extends Component<OpsProps, any> {
     const current = this._loads.start(r);
     this.setState((st) => ({ liveStatus: { ...st.liveStatus, [r]: st.live[r] ? (quiet ? st.liveStatus[r] : 'refreshing') : 'loading' } }));
     loadLive(r, this.state.liveTenant[r] ?? null, { energySiteId: opts.energySiteId ?? this.state.liveEnergySite ?? null })
-      .then((l) => { if (current()) this.setState((st) => ({ live: { ...st.live, [r]: l }, liveStatus: { ...st.liveStatus, [r]: 'live' }, liveErr: { ...st.liveErr, [r]: '' } })); })
+      .then((l) => { if (current()) this.setState((st) => ({ live: { ...st.live, [r]: l }, liveTenants: { ...st.liveTenants, [r]: l.tenants }, liveStatus: { ...st.liveStatus, [r]: 'live' }, liveErr: { ...st.liveErr, [r]: '' } })); })
       .catch((e) => {
         if (!current()) return;
         // Phase 6.5: an expired session (401) clears EVERY role's cached data and invalidates every outstanding load,
         // so a late answer cannot bring it back; a 403 is scoped to this role (model/live-state.ts afterLoadFailure).
         const kind = authFailureKind(e);
         if (kind === 'expired') this._loads.invalidateAll();
-        this.setState((st) => { const n = afterLoadFailure(kind, r, st.live, st.liveStatus); return { live: n.live as typeof st.live, liveStatus: n.status as typeof st.liveStatus, liveErr: { ...st.liveErr, [r]: failureText(e) } }; });
+        this.setState((st) => { const n = afterLoadFailure(kind, r, st.live, st.liveStatus); return { ...(kind === 'expired' ? { liveTenants: {} } : {}), live: n.live as typeof st.live, liveStatus: n.status as typeof st.liveStatus, liveErr: { ...st.liveErr, [r]: failureText(e) } }; });
       });
   }
   /** Text for a failed action. Validation and conflict answers (400/409/422) keep the server's specific message
@@ -508,12 +511,9 @@ export class OpsApp extends Component<OpsProps, any> {
 
     const shownTag = (tag: string) => (this.liveMode() ? (tag === 'MVP' ? '' : 'PREVIEW') : tag);
     const nav = this.navFor(s.role).map(([id, label, tag]: any) => ({
-      id, label, tag: shownTag(tag),
+      id, label, tag: shownTag(tag), href: this.addressOf(s.role, id),
       go: () => { this.setState({ view: id, fvEdit: null, refundKind: null }); this.syncUrl(s.role, id); },
       current: s.view === id ? 'page' : undefined,
-      bg: s.view === id ? '#F1F3FE' : 'transparent',
-      color: s.view === id ? '#2B54D8' : '#54576A',
-      font: (s.view === id ? '600' : '500') + ' 13.5px Archivo,sans-serif',
       tagColor: tag === 'MVP' ? '#5F6270' : (tag === 'FUTURE' ? '#8A5A08' : '#54576A'),
     }));
 
@@ -570,7 +570,7 @@ export class OpsApp extends Component<OpsProps, any> {
       currency: cur,
       toggleCurrency: () => this.setState({ currency: s.currency === 'USD' ? 'XCD' : 'USD' }),
       org: orgs[s.orgIx],
-      cycleOrg: () => this.setState({ orgIx: (s.orgIx + 1) % orgs.length }),
+      tenants: orgs.map((name, i) => ({ id: String(i), name })), tenantId: String(s.orgIx), pickOrg: (id: string) => this.setState({ orgIx: Number(id) }),
       setFleet: () => this.setRole('fleet', 'fleet-overview'),
       setOperator: () => this.setRole('operator', 'op-overview'),
       setOrgRole: () => this.setRole('orgrole', 'portfolio'),
@@ -1454,12 +1454,25 @@ export class OpsApp extends Component<OpsProps, any> {
     };
     if (!this.liveMode()) return { ...base, ...defaults, dataNotice: 'Demo mode · design sample data only (add ?mode=live to connect to Tropos Core).', dataNoticeBg: '#F3F1EC' };
     const live: Live | undefined = s.live[role];
-    // Unreachable in practice: render() shows <CoreUnavailable> until this role has Tropos Core data (live-state.ts).
-    if (!live) return { ...base, ...defaults, dataNotice: `Connecting to Tropos Core as ${ROLE_ACCOUNTS[role]}…`, dataNoticeBg: '#F3F1EC' };
+    const banner = AUTH.profile === 'demo' ? { bannerTitle: 'DEVELOPMENT SANDBOX', bannerText: 'Synthetic data from Tropos Core. Chargers and payments are simulated; equipment control is disabled.' }
+      : { bannerTitle: AUTH.profile === 'staging' ? 'CLOSED BETA · STAGING' : 'TROPOS', bannerText: 'Chargers, payments and vendor data are simulated. Equipment control is disabled.' };
+    // Organisations of the account as Tropos Core last named them, and the one that is chosen (C.10.6: a list, no longer a button
+    // that went to the next one each time).
+    const tenants: { id: string; name: string }[] = live?.tenants ?? s.liveTenants[role] ?? [];
+    const chosen = live?.tenantId ?? s.liveTenant[role] ?? tenants[0]?.id ?? '';
+    const organisation = { tenants, tenantId: chosen, pickOrg: (id: string) => {
+      const next = tenants.find((t) => t.id === id);
+      if (!next || next.id === chosen) return;
+      // Drop the previous organisation's data, and anything half done with it, before loading the next: nothing from A may appear under B.
+      this.setState((st) => ({ liveTenant: { ...st.liveTenant, [role]: next.id }, live: { ...st.live, [role]: undefined }, modal: null, confirm: null, panel: null, fvEdit: null, refundKind: null, declineReason: '', caseIx: 0, cmdFail: '', unreadLive: undefined }), () => this.loadRole(role));
+      this.toast(`Showing ${next.name}.`, 'info');
+    } };
+    // This role or organisation is being read: the frame of the page stays, and its content says that it is waiting. Every value of
+    // `base` is already without samples (withoutSamples), so nothing in the frame is a figure.
+    if (!live) return { ...base, ...defaults, ...banner, ...organisation, org: tenants.find((t) => t.id === chosen)?.name ?? '', toggleCurrency: null };
     const client = clientFor(live.email, live.tenantId);
-    const out = applyLive({ ...base, ...defaults, ...(AUTH.profile === 'demo' ? { bannerTitle: 'DEVELOPMENT SANDBOX', bannerText: 'Synthetic data from Tropos Core. Chargers and payments are simulated; equipment control is disabled.' }
-      : { bannerTitle: AUTH.profile === 'staging' ? 'CLOSED BETA · STAGING' : 'TROPOS', bannerText: 'Chargers, payments and vendor data are simulated. Equipment control is disabled.' }) }, live, {
-      s, cur: base.currency, money: (x, dp) => this.money(x, dp), setState: (p) => this.setState(p), toast: (m, t) => this.toast(m, t),
+    const out = applyLive({ ...base, ...defaults, ...banner, ...organisation }, live, {
+      s, cur: base.currency, money: (x, dp) => this.money(x, dp), setState: (p) => { this.setState(p); if (p.view) this.syncUrl(role, p.view); }, toast: (m, t) => this.toast(m, t),
       // Phase 6.6: the reload after a mutation is NOT quiet. It marks the role "refreshing", so money, charger and
       // price actions pause until the result is back (a quiet reload kept "live" and left them enabled). Only the
       // 20-second background poll is quiet; the server stays authoritative (claims, idempotency) in every case.
@@ -1480,18 +1493,6 @@ export class OpsApp extends Component<OpsProps, any> {
     if (!actionsAllowed(dataState)) {
       const paused = () => this.toast(dataState === 'refreshing' ? 'Tropos Core is updating this screen. Wait for the update before acting; nothing was changed.' : 'The data on screen is not current. Retry the connection to Tropos Core before acting; nothing was changed.', 'warn');
       for (const k of ['commitRefund', 'confirmSend', 'publishTariff', 'askDriver']) if (typeof out[k] === 'function') out[k] = paused;
-    }
-    out.oneOrg = live.tenants.length < 2; // nothing to switch to: the name is a label, not a button
-    // Organisation switcher: real memberships; changes the tenant the API scopes to.
-    if (live.tenants.length > 0) {
-      out.cycleOrg = () => {
-        if (live.tenants.length < 2) { this.toast(`${live.me.user.displayName} belongs to one organisation only.`, 'info'); return; }
-        const ix = live.tenants.findIndex((t) => t.id === (live.tenantId ?? live.tenants[0]!.id));
-        const next = live.tenants[(ix + 1) % live.tenants.length]!;
-        // Drop the previous organisation's data before loading the next: nothing from A may appear under B.
-        this.setState((st) => ({ liveTenant: { ...st.liveTenant, [role]: next.id }, live: { ...st.live, [role]: undefined } }), () => this.loadRole(role));
-        this.toast(`Switched to ${next.name}. Data is re-scoped by Tropos Core.`, 'info');
-      };
     }
     // CSV export of what is on screen for connected views.
     const csv: Record<string, [string, string[], any[][]]> = {
@@ -1547,12 +1548,16 @@ export class OpsApp extends Component<OpsProps, any> {
     if (this.liveMode() && s.authRequired) return <SignIn profile={AUTH.profile} notice={AUTH.notice} error={s.authError} onSignIn={() => void signIn()} />;
     const role = s.role as Role;
     const screen = liveScreen(this.liveMode() ? 'live' : 'demo', !!s.live[role], s.liveStatus[role]);
-    if (screen === 'connecting' || screen === 'unavailable' || screen === 'unauthorised') {
+    const waiting = screen === 'connecting' || screen === 'unavailable';
+    // Without knowing the deployment (Core has not answered at all) or without a session there is no frame to show either: it would
+    // have to guess who may see what.
+    if (screen === 'unauthorised' || (waiting && (!s.authChecked || !authKnown))) {
       const roles = (Object.keys(ROLE_LABELS) as Role[]).filter((r) => r !== role && (!s.allowedRoles || s.allowedRoles.includes(r)));
       return <CoreUnavailable state={screen} account={ROLE_ACCOUNTS[role] ?? ''} error={s.liveErr[role] ?? ''} onRetry={() => this.loadRole(role)}
         roles={roles.map((r) => ({ id: r, label: ROLE_LABELS[r] }))} onRole={(r) => this.setRole(r, this.navFor(r)[0][0])} />;
     }
-    return <Template v={this.renderVals()} />;
+    const pending = waiting ? <CoreUnavailable inline state={screen} account={ROLE_ACCOUNTS[role] ?? ''} error={s.liveErr[role] ?? ''} onRetry={() => this.loadRole(role)} roles={[]} onRole={() => {}} /> : null;
+    return <Template v={{ ...this.renderVals(), pending, screenKey: `${role}/${s.view}` }} />;
   }
 }
 

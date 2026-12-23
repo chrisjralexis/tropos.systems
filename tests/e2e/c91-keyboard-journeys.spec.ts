@@ -42,7 +42,7 @@ test('keyboard journey: Operations: switch screens from the navigation with Tab 
   await expect(page.getByTestId('data-notice')).toContainText(/Tropos Core/, { timeout: 20_000 });
   await tabTo(page, /^Refunds & disputes$/, { within: 'nav' });
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('navigation').getByRole('button', { name: 'Refunds & disputes' })).toHaveAttribute('aria-current', /page|true/, { timeout: 10_000 });
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Refunds & disputes' })).toHaveAttribute('aria-current', /page|true/, { timeout: 10_000 });
   expect(await focusOnBody(page), 'focus stays on a control after switching screens').toBe(false);
 });
 

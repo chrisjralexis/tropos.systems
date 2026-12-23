@@ -16,7 +16,7 @@ button[disabled]{cursor:not-allowed!important;opacity:.6}
 @media (max-width:820px){
 .ops-shell{flex-direction:column!important}
 .ops-side{width:auto!important;border-right:0!important;border-bottom:1px solid #D8D5CF;flex-direction:row!important;overflow-x:auto;padding:10px 12px!important;gap:6px!important}
-.ops-side button{flex:none;white-space:nowrap}
+.ops-side a{flex:none}
 .ops-side-foot,.ops-side-title{display:none!important}
 .ops-main{padding:18px 14px 48px!important}
 .ops-drawer{width:100%!important}
@@ -26,7 +26,7 @@ button[disabled]{cursor:not-allowed!important;opacity:.6}
 .ops-main{padding:0!important;overflow:visible!important}
 body,.ops-root{background:#fff!important}
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important}}
 .ops-scroll:focus-visible{outline:3px solid #2B54D8;outline-offset:-3px}
 
 /* C.9.5: demo persona switcher (sandbox banner) scrolls sideways on phones instead of stacking four rows. */
@@ -61,3 +61,19 @@ body,.ops-root{background:#fff!important}
 @media (max-width:600px){.ops-flow{grid-template-columns:minmax(0,1fr) auto}.ops-flow__bar{grid-row:2;grid-column:1/-1}}
 /* C.10.3C: phone header: product and controls on one line, the organisation on the next. */
 @media (max-width:820px){.ops-head__line{display:none}.ops-head__org{order:3;flex-basis:100%}.ops-persona>span:first-child{white-space:nowrap}}
+/* C.10.6: the sections stay in reach on a long screen; hover, pressed and selected as in the other applications. */
+.ops-side{position:sticky;top:0;max-height:100vh;overflow-y:auto;scrollbar-width:thin}
+.ops-side a{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:0 10px;border-radius:8px;color:#54576A;font:500 13.5px Archivo,sans-serif;text-decoration:none;transition:color var(--tp-duration-fast) var(--tp-easing),background-color var(--tp-duration-fast) var(--tp-easing)}
+.ops-side a:hover{background:#F6F5F2;color:#14151A}
+.ops-side a:active{background:#EFEDE8}
+.ops-side a[aria-current]{background:#F1F3FE;color:#2B54D8;font-weight:600}
+.ops-side a:focus-visible{outline:2px solid #2B54D8;outline-offset:-2px}
+.ops-org{display:inline-flex;align-items:center;min-height:36px;max-width:min(100%,340px);padding:0 13px;background-color:#0F3B3E;border:1px solid #2A6467;border-radius:9px;font:600 13px Archivo,sans-serif;color:#F1F5F3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ops-org--pick{appearance:none;padding-right:34px;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,#A9C6C5 50%),linear-gradient(135deg,#A9C6C5 50%,transparent 50%);background-size:5px 5px;background-position:right 16px center,right 11px center;background-repeat:no-repeat;transition:border-color var(--tp-duration-fast) var(--tp-easing)}
+.ops-org--pick:hover{border-color:#A9C6C5}
+.ops-org--pick:focus-visible{outline:2px solid #E3E52C}
+.ops-org option{color:#14151A;background:#fff}
+/* "Connecting" is written only when it takes longer than a moment, so that a quick answer does not flash a message. */
+@keyframes ops-late{0%,70%{opacity:0}100%{opacity:1}}
+.ops-late{animation:ops-late .5s linear}
+@media (max-width:820px){.ops-side{z-index:15;scrollbar-width:none}.ops-side::-webkit-scrollbar{display:none}.ops-side a{min-height:40px;white-space:nowrap}.ops-org{max-width:100%}.ops-org--pick{width:100%}}

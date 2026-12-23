@@ -1,5 +1,6 @@
 // Administration forms (Users & access, Organisations). Same card, type and colour system as the design.
 import { useState } from 'react';
+import { useAsk } from '@tropos/ui-web';
 
 const card = { marginTop: '14px', background: '#fff', border: '1px solid #D8D5CF', borderRadius: '12px', padding: '18px' } as const;
 const h = { font: '600 15px Archivo,sans-serif' } as const;
@@ -24,8 +25,10 @@ export function AccessAdmin(a: AccessAdminProps) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState(a.roles[0]?.value ?? 'fleet_driver');
   const [token, setToken] = useState<string | null>(null);
+  const [ask, question] = useAsk();
   return (
     <div style={card}>
+      {question}
       <div style={h}>Invite people</div>
       <div style={sub}>Invitations are single-use and expire after 7 days. Organisation administrators can't grant platform or government roles. Every change is audited.</div>
       <form onSubmit={async (e) => { e.preventDefault(); setToken(await a.invite(email.trim(), role)); setEmail(''); }} style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,200px),1fr))', gap: '10px', alignItems: 'end' }}>
@@ -51,7 +54,7 @@ export function AccessAdmin(a: AccessAdminProps) {
           <div style={h}>Deactivate access</div>
           <div style={sub}>Takes effect immediately: all of the person's sessions are revoked. Their records stay for audit.</div>
           <div style={{ marginTop: '10px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {a.users.filter((u) => u.canDeactivate).map((u) => <button key={u.id + u.role} onClick={() => { if (confirm(`Deactivate ${u.name}? They are signed out everywhere.`)) a.deactivate(u.id); }} style={btn}>{u.name} · {u.role.replace(/_/g, ' ')}</button>)}
+            {a.users.filter((u) => u.canDeactivate).map((u) => <button key={u.id + u.role} onClick={async () => { if (await ask({ title: `Deactivate ${u.name}?`, consequence: 'They are signed out everywhere at once. Their records stay for audit.', confirmLabel: 'Deactivate', danger: true }) != null) a.deactivate(u.id); }} style={btn}>{u.name} · {u.role.replace(/_/g, ' ')}</button>)}
           </div>
         </div>
       ) : null}

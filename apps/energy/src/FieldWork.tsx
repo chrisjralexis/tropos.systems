@@ -17,7 +17,8 @@ type Exception = { opId: string; tenantId: string; userId: string; visitId: stri
 /** Cards below each other; `minmax(0, …)` lets a wide table scroll inside its card instead of widening the page on a phone. */
 const stack = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 } as const;
 
-export function FieldWorkspace({ fetcher, permissions, tenants, sites, toast }: { fetcher: Fetcher; permissions: string[]; tenants: Tenant[]; sites: Site[]; toast: Toast }) {
+/** `open`: the part of field work the address names (#/field/review), so it can be linked, and Back returns to it (C.10.6). */
+export function FieldWorkspace({ fetcher, open, permissions, tenants, sites, toast }: { fetcher: Fetcher; open: string; permissions: string[]; tenants: Tenant[]; sites: Site[]; toast: Toast }) {
   const can = (p: string) => permissions.includes(p);
   const tabs = [
     ...(can('field.dispatch') || can('workorders.write') ? [{ id: 'dispatch', label: 'Dispatch' }] : []),
@@ -26,8 +27,8 @@ export function FieldWorkspace({ fetcher, permissions, tenants, sites, toast }: 
   ];
   // Permissions arrive after the first render (a reload, or a link straight to this page): the first allowed tab is worked
   // out each time, so the panel is never empty.
-  const [chosen, setTab] = useState('');
-  const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0]?.id ?? '';
+  const tab = tabs.some((t) => t.id === open) ? open : tabs[0]?.id ?? '';
+  const setTab = (id: string) => { location.hash = id === tabs[0]?.id ? '#/field' : `#/field/${id}`; };
   if (!tabs.length) return <EmptyState title="No field work permissions">Field work needs a dispatcher, supervisor, service manager or delegation role.</EmptyState>;
   return (
     <div className="tp-root" style={stack}>

@@ -33,7 +33,7 @@ test('C.6.3 reporting: share in Operations, prepare, submit, review and accept i
   // The third (Government of Grenada fleet operator) shares through the Operations screen.
   await page.goto(`${OPS}/?role=orgrole`);
   await expect(page.getByTestId('data-notice')).toContainText('Sandbox · Tropos Core', { timeout: 20_000 });
-  await page.getByRole('button', { name: /^Users & access/ }).first().click();
+  await page.getByRole('link', { name: /^Users & access/ }).first().click();
   const panel = page.locator('section[aria-labelledby="rep-h"]');
   await expect(panel).toContainText('never published by Tropos');
   const row = panel.getByRole('table', { name: 'Reporting consent by indicator' }).getByRole('row').filter({ has: page.getByRole('cell', { name: 'Completed charging sessions at Tropos-connected public chargers', exact: true }) });
@@ -81,7 +81,7 @@ test('C.6.3 reporting: share in Operations, prepare, submit, review and accept i
   // The organisation sees where its data was used.
   await page.reload();
   await expect(page.getByTestId('data-notice')).toContainText('Sandbox · Tropos Core', { timeout: 20_000 });
-  await page.getByRole('button', { name: /^Users & access/ }).first().click();
+  await page.getByRole('link', { name: /^Users & access/ }).first().click();
   await expect(page.getByRole('table', { name: 'Contributions that used your data' })).toContainText('ACCEPTED');
 });
 

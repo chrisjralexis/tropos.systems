@@ -2,7 +2,7 @@
 // people a dispatcher may choose (own organisation, or a customer's delegation in force); nothing here widens that.
 import { useCallback, useEffect, useState } from 'react';
 import { FORM_TEMPLATES } from '@tropos/shared';
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, replaceAddress, Select, Skeleton, TextArea, fmtDate } from '@tropos/ui-web';
 import { api, failure, personOf, STATE_TONE, Words, words, type Fetcher, type People, type Toast, type Visit } from './fieldApi';
 
 type Job = { workOrderId: string; title: string; kind: string; dueOn: string | null; siteName: string; organisation: string; provider: { tenantId: string; name: string } | null; activities: string[]; openVisits: number };
@@ -52,7 +52,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
       await api(fetcher, 'POST', '/v1/field/visits', { workOrderId: job.workOrderId, activity: f.activity, ...(job.provider ? { providerTenantId: job.provider.tenantId } : {}),
         ...(f.assigneeUserId ? { assigneeUserId: f.assigneeUserId } : {}), ...(f.formKey ? { formKey: f.formKey } : {}), ...(f.instructions.trim() ? { instructions: f.instructions.trim() } : {}), ...(f.scheduledStart ? { scheduledStart: new Date(f.scheduledStart).toISOString() } : {}) });
       toast(f.assigneeUserId ? 'Visit created. It is on the technician\'s list now.' : 'Visit created. Choose who goes when you know.');
-      choose(null); if (location.hash.includes('?')) history.replaceState(null, '', '#/field'); await load(); await onCreated();
+      choose(null); if (location.hash.includes('?')) replaceAddress('#/field'); await load(); await onCreated();
     } catch (e) { toast(failure(e), 'warn'); } finally { setBusy(false); }
   };
   const groups = [...new Map((jobs ?? []).map((j) => [`${j.siteName}|${j.provider?.tenantId ?? ''}`, j])).values()];
@@ -177,7 +177,7 @@ export function SiteVisits({ fetcher, siteId }: { fetcher: Fetcher; siteId: stri
   const load = useCallback(async () => { try { setErr(''); setR(await api<{ data: Visit[]; people: People }>(fetcher, 'GET', `/v1/field/visits?scope=team&energySiteId=${siteId}`)); } catch (e) { setErr(failure(e)); } }, [fetcher, siteId]);
   useEffect(() => { void load(); }, [load]);
   return (
-    <div className="tp-root" style={{ marginTop: 12 }}><Card title="Visits by technicians" subtitle="Checked means that a supervisor checked the recorded work. It is not a commissioning acceptance or an engineering approval.">
+    <div className="tp-root"><Card title="Visits by technicians" subtitle="Checked means that a supervisor checked the recorded work. It is not a commissioning acceptance or an engineering approval.">
       {err ? <ErrorState detail={err} onRetry={() => void load()} /> : !r ? <Skeleton height={60} /> : (
         <DataTable rows={r.data} rowKey={(v) => v.id} caption="Visits by technicians to this facility" empty="No visits have been planned here."
           columns={[

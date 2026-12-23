@@ -140,6 +140,6 @@ test('C.7.5: an organisation invitation is accepted in Operations through the id
   await page.getByRole('button', { name: 'Sign in and accept' }).click();
   await idpSignIn(page, email);
   await expect(page.getByText(/Invitation accepted: you are now fleet manager/)).toBeVisible({ timeout: 30_000 });
-  await expect(page).toHaveURL(`${OPS}/`);
+  await expect(page).toHaveURL(`${OPS}/?role=fleet&view=fleet-overview`);
 });
 const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map((b) => b.toString(16).padStart(2, '0')).join('');

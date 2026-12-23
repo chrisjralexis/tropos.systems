@@ -31,11 +31,11 @@ test('C.2 new charging customer operates its own five-site ten-charger register'
   expect(ch.data).toHaveLength(10);
   await openCustomer(page, 'operator', customer.token);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Chargers/ }).first().click();
+  await page.getByRole('link', { name: /^Chargers/ }).first().click();
   await expect(page.getByText('SYNTHETIC browser charging site 0').first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('REAP Charge · Grand Anse');
   await page.screenshot({ path: 'generated-artifacts/phase-c2-new-network.png', fullPage: true });
-  await page.getByRole('button', { name: /^Revenue/ }).first().click();
+  await page.getByRole('link', { name: /^Revenue/ }).first().click();
   const settlement = page.getByText('SETTLEMENTS DUE', { exact: true }).locator('..');
   await expect(settlement).toContainText('—');
   await expect(settlement).not.toContainText('8,240');
@@ -51,7 +51,7 @@ test('C.2 new fleet customer has real department budgets, no invented vehicles, 
   });
   await openCustomer(page, 'fleet', customer.token);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Vehicles/ }).first().click();
+  await page.getByRole('link', { name: /^Vehicles/ }).first().click();
   await expect(page.locator('body')).not.toContainText('C2-TEST-0');
   await expect(page.getByRole('region', { name: 'Register a vehicle' }).getByRole('button', { name: 'Register vehicle' })).toBeVisible({ timeout: 20_000 });
   const ready = await customer.call('get', '/v1/fleet/readiness');
@@ -63,9 +63,9 @@ test('C.2 new institutional customer sees aggregates and no private fleet or pay
   const customer = await onboard(request, 'government', 'gov_analyst');
   await openCustomer(page, 'ministry', customer.token);
   await signedIn(page);
-  await expect(page.getByRole('button', { name: /^National overview/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^National overview/ }).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('c2_browser_fleet');
-  await expect(page.getByRole('button', { name: /^Revenue/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^Revenue/ })).toHaveCount(0);
   await page.screenshot({ path: 'generated-artifacts/phase-c2-new-institution.png', fullPage: true });
 });
 
@@ -77,10 +77,11 @@ test('C.2 customer switches organisations without retaining the previous departm
   await b.joinOwner(a.ownerEmail);
   await openCustomer(page, 'orgrole', await a.refreshOwnerToken());
   await signedIn(page);
-  await page.getByRole('button', { name: /^Departments & budget/ }).first().click();
+  await page.getByRole('link', { name: /^Departments & budget/ }).first().click();
   await expect(page.getByText('SYNTHETIC SWITCH A department', { exact: true })).toBeVisible();
   await expect(page.getByText('SYNTHETIC SWITCH B department', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /SYNTHETIC C.2 browser fleet_switch_a/ }).click();
+  const org = page.getByRole('combobox', { name: 'Organisation' });
+  await org.selectOption((await org.locator('option').filter({ hasText: 'fleet_switch_b' }).getAttribute('value'))!);
   await expect(page.getByText('SYNTHETIC SWITCH B department', { exact: true })).toBeVisible();
   await expect(page.getByText('SYNTHETIC SWITCH A department', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'generated-artifacts/phase-c2-org-switch.png', fullPage: true });
@@ -89,7 +90,7 @@ test('C.2 customer switches organisations without retaining the previous departm
 test('C.2 rejects a tariff with trailing text without publishing a price', async ({ page }) => {
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Tariffs/ }).first().click();
+  await page.getByRole('link', { name: /^Tariffs/ }).first().click();
   await page.getByRole('button', { name: /REAP Charge · Grand Anse/ }).first().click();
   const sent: number[] = [];
   page.on('response', response => {
@@ -108,7 +109,7 @@ test('C.2 every role can navigate all its major Operations screens without sampl
     await signedIn(page);
     for (const [id, label] of navFor(role)) {
       const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      await page.getByRole('button', { name: new RegExp(`^${escaped}`) }).first().click();
+      await page.getByRole('link', { name: new RegExp(`^${escaped}`) }).first().click();
       await expect(page).toHaveURL(new RegExp(`[?&]view=${id}(?:&|$)`));
       await expect(page.getByTestId('data-notice')).not.toContainText('Design sample');
       await expect(page.getByRole('heading').first()).toBeVisible();
@@ -122,7 +123,7 @@ for (const width of [390, 768]) {
     for (const [role, view] of [['operator', 'Revenue'], ['fleet', 'Cost analytics'], ['orgrole', 'Departments'], ['ministry', 'National overview']]) {
       await page.goto(`${OPS}/?role=${role}`);
       await signedIn(page);
-      await page.getByRole('button', { name: new RegExp(`^${view}`) }).first().click();
+      await page.getByRole('link', { name: new RegExp(`^${view}`) }).first().click();
       await expect(page.getByTestId('data-notice')).not.toContainText('Design sample');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -144,7 +145,7 @@ test('C.9 a new customer publishes the first tariff of a site from the Tariffs s
   });
   await openCustomer(page, 'operator', customer.token);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Tariffs/ }).first().click();
+  await page.getByRole('link', { name: /^Tariffs/ }).first().click();
   await page.getByRole('button', { name: /SYNTHETIC first-tariff site/ }).first().click();
   await expect(page.getByText(/No tariff yet\. Enter the energy price/).first()).toBeVisible();
   await page.locator('#tariff-energy').fill('1.23');

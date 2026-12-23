@@ -3,7 +3,7 @@
 // ranking, keeps one fixed country order, and shows an unknown value as "—" with the reason, never as zero.
 import { useEffect, useMemo, useState } from 'react';
 import { measureDifference, measureText, type IndicatorComparability, type MeasureDef, type MeasureValue } from '@tropos/shared';
-import { Badge, Button, Card, ChipSet, DataTable, EmptyState, Field, fmtDate, Notice, Segmented, Select } from '@tropos/ui-web';
+import { Badge, Button, Card, ChipSet, DataTable, EmptyState, Field, fmtDate, Notice, replaceAddress, Segmented, Select } from '@tropos/ui-web';
 import { barScale, barWidth } from './bars';
 import { Country, countryColor } from './identity';
 import { COMPARE_MAX, COMPARE_MIN, comparisonHash, comparisonPeriods, completeChoice, countryOrder, DEFAULT_MEASURES, plainReason, readComparison, type ComparisonChoice } from './state';
@@ -28,7 +28,7 @@ export function Regional({ client }: { client: Client }) {
   if (!all.data) return <Card title="Regional comparison"><Pending s={all} what="the countries that share data" /></Card>;
   if (all.data.countries.filter((c) => c.shared).length < COMPARE_MIN) return <Card title="Regional comparison"><EmptyState title="Nothing to compare yet">A comparison needs published data from at least two countries that chose to share it.</EmptyState></Card>;
   const choice = completeChoice(asked, all.data.countries, all.data.availablePeriods, all.data.measures.map((m) => m.key), all.data.period);
-  const change = (p: Partial<ComparisonChoice>) => { const next = { ...choice, ...p }; history.replaceState(null, '', comparisonHash(next)); setAsked(next); };
+  const change = (p: Partial<ComparisonChoice>) => { const next = { ...choice, ...p }; replaceAddress(comparisonHash(next)); setAsked(next); };
   return <Comparison client={client} all={all.data} choice={choice} change={change} />;
 }
 

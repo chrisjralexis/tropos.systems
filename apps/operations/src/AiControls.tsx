@@ -1,6 +1,7 @@
 // C.8.7: Tropos Intelligence controls in the platform console (platform administrators). Uses the console's existing
 // card, table, pill and button styles; no new visual design. Usage shows metadata only, never questions or answers.
 import { useState } from 'react';
+import { useAsk } from '@tropos/ui-web';
 import { btn, card, dark, errText, h, input, lbl, Loading, mono, Pill, sub, t16, Table, useLoad, type ConsoleProps } from './PlatformConsole';
 
 type AiBudget = { id: string; scope: string; product: string | null; tenantName: string | null; monthlyLimitUsd: number; usedUsd: number; percent: number | null; maxOutputTokens: number };
@@ -13,6 +14,7 @@ export function AiControls({ client, toast }: ConsoleProps) {
   const [ai, reload, err] = useLoad<AiOverview>(client, '/v1/platform/ai');
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
+  const [ask, question] = useAsk();
   const [limit, setLimit] = useState({ scope: 'platform', product: 'energy', tenantId: '', usd: '' });
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -20,6 +22,7 @@ export function AiControls({ client, toast }: ConsoleProps) {
   };
   return (
     <section style={card} aria-labelledby="ai-h">
+      {question}
       <div id="ai-h" style={h}>Tropos Intelligence</div>
       <div style={sub}>AI explanations of calculated results. Budgets are hard monthly limits; an organisation without a budget is not entitled. Usage shows metadata only, never questions or answers.
         {ai ? <> Provider: <b>{ai.provider === 'off' ? 'off: no AI is used' : ai.provider === 'mock' ? 'mock (in-process, no cost, no external service)' : ai.provider}</b> · Period {ai.period}.</> : null}</div>
@@ -37,7 +40,7 @@ export function AiControls({ client, toast }: ConsoleProps) {
           rows={ai.budgets.map((b) => [b.scope, b.product ?? '—', b.tenantName ?? '—', usd(b.monthlyLimitUsd), usd(b.usedUsd),
             b.percent == null ? '—' : <Pill k={b.percent >= 100 ? 'failed' : b.percent >= 80 ? 'queued' : 'done'}>{`${b.percent}%`}</Pill>, String(b.maxOutputTokens),
             <button type="button" style={btn} disabled={busy} aria-label={`Remove the ${b.scope} budget${b.tenantName ? ` for ${b.tenantName}` : ''}`}
-              onClick={() => { if (window.confirm('Remove this budget? AI stops at once for everything it covers.')) void run(() => client.request('POST', `/v1/platform/ai/budgets/${b.id}/remove`, {}), 'Budget removed; AI access it covered is revoked.'); }}>Remove</button>])} />
+              onClick={async () => { if (await ask({ title: 'Remove this budget?', consequence: 'AI stops at once for everything it covers.', confirmLabel: 'Remove budget', danger: true }) != null) void run(() => client.request('POST', `/v1/platform/ai/budgets/${b.id}/remove`, {}), 'Budget removed; AI access it covered is revoked.'); }}>Remove</button>])} />
         <div style={{ display: 'flex', gap: '8px', alignItems: 'end', flexWrap: 'wrap', margin: '10px 0' }}>
           <label style={lbl}>Scope<select style={input} value={limit.scope} onChange={(e) => setLimit({ ...limit, scope: e.target.value })}><option value="platform">Platform</option><option value="product">Product</option><option value="tenant">Organisation</option></select></label>
           {limit.scope !== 'platform' ? <label style={lbl}>Product<select style={input} value={limit.product} onChange={(e) => setLimit({ ...limit, product: e.target.value })}>{PRODUCTS.map((p) => <option key={p} value={p}>{p}</option>)}</select></label> : null}
@@ -51,7 +54,7 @@ export function AiControls({ client, toast }: ConsoleProps) {
           rows={ai.usage.map((u) => [<span style={mono}>{t16(u.createdAt)}</span>, u.product, u.feature, u.model,
             <Pill k={u.state === 'settled' ? 'done' : u.state === 'reserved' ? 'queued' : 'failed'}>{u.state.toUpperCase()}</Pill>, u.state === 'settled' ? usd(u.costUsd) : u.state === 'released' ? '$0' : `${usd(u.reservedUsd)} reserved`, u.outcome ?? '—',
             u.state === 'unknown' ? <button type="button" style={btn} disabled={busy}
-              onClick={() => { if (window.confirm('Mark as not billed? Only do this after checking the provider\'s usage records.')) void run(() => client.request('POST', `/v1/platform/ai/usage/${u.id}/resolve`, { state: 'released', note: 'Checked against provider usage records: not billed' }), 'Marked as not billed.'); }}>Not billed</button> : ''])} />
+              onClick={async () => { if (await ask({ title: 'Mark this request as not billed?', consequence: 'Only do this after checking the provider’s usage records.', confirmLabel: 'Mark as not billed' }) != null) void run(() => client.request('POST', `/v1/platform/ai/usage/${u.id}/resolve`, { state: 'released', note: 'Checked against provider usage records: not billed' }), 'Marked as not billed.'); }}>Not billed</button> : ''])} />
       </>)}
     </section>
   );

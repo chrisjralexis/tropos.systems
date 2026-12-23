@@ -7,7 +7,9 @@
 //  • Accessible by default: native elements first (button, dialog, table, label), visible focus, 36 px targets,
 //    keyboard support for tabs, reduced motion respected.
 //  • Adopted incrementally: apps import what they need; nothing here fetches data or holds business rules.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type KeyboardEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type KeyboardEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+
+export { enter, replaceAddress, screenTitle, useScreen, type ScreenOptions } from './screen';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -352,14 +354,42 @@ export function Dialog({ open, onClose, title, children, actions, drawer }: { op
     const d = ref.current; if (!d) return;
     if (open && !d.open) d.showModal(); else if (!open && d.open) d.close();
   }, [open]);
+  // While the dialog fades out it keeps what it held; an empty box would shrink on screen instead.
+  const [leaving, setLeaving] = useState(false);
+  const held = useRef<{ title: string; children?: ReactNode; actions?: ReactNode }>({ title });
+  if (open) held.current = { title, children, actions };
+  useEffect(() => { if (open) { setLeaving(true); return undefined; } const t = setTimeout(() => setLeaving(false), 200); return () => clearTimeout(t); }, [open]);
+  const c = held.current;
   return (
     <dialog ref={ref} className={cx('tp-dialog', drawer && 'tp-drawer')} aria-labelledby={hid} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      {open ? <>
-        <div className="tp-dialog__body"><h2 id={hid} className="tp-dialog__title">{title}</h2>{children}</div>
-        {actions ? <div className="tp-dialog__actions">{actions}</div> : null}
+      {open || leaving ? <>
+        <div className="tp-dialog__body"><h2 id={hid} className="tp-dialog__title">{c.title}</h2>{c.children}</div>
+        {c.actions ? <div className="tp-dialog__actions">{c.actions}</div> : null}
       </> : null}
     </dialog>
   );
+}
+
+/** A question that stops for an answer: confirm, or confirm with a reason. Replaces the browser's own boxes (C.10.6), which could
+ *  not say what follows, and dropped a reason that was too short without a word.
+ *    const [ask, question] = useAsk();  …  const reason = await ask({ … }); if (reason == null) return;  …  {question}
+ *  Resolves to the reason ('' when none was asked for), or to null when the person decided against it. */
+export type Question = { title: string; consequence?: ReactNode; confirmLabel: string; danger?: boolean; reason?: { label: string; hint?: string; min?: number; max?: number; initial?: string } };
+export function useAsk(): [(q: Question) => Promise<string | null>, ReactNode] {
+  const [q, setQ] = useState<(Question & { answer: (v: string | null) => void }) | null>(null);
+  const [text, setText] = useState('');
+  const [tried, setTried] = useState(false);
+  const form = useId();
+  const ask = useCallback((question: Question) => new Promise<string | null>((answer) => { setText(question.reason?.initial ?? ''); setTried(false); setQ((open) => { open?.answer(null); return { ...question, answer }; }); }), []);
+  const end = (v: string | null) => { q?.answer(v); setQ(null); };
+  const min = q?.reason ? q.reason.min ?? 3 : 0, short = text.trim().length < min;
+  return [ask, (
+    <Dialog open={!!q} onClose={() => end(null)} title={q?.title ?? ''} actions={<><Button onClick={() => end(null)}>Cancel</Button><Button type="submit" form={form} variant={q?.danger ? 'danger' : 'primary'}>{q?.confirmLabel}</Button></>}>
+      <form id={form} noValidate onSubmit={(e) => { e.preventDefault(); if (short) { setTried(true); return; } end(text.trim()); }} style={{ display: 'grid', gap: 14 }}>
+        {q?.consequence ? <p style={{ margin: 0, color: 'var(--tp-color-text-secondary)' }}>{q.consequence}</p> : null}
+        {q?.reason ? <Field label={q.reason.label} required hint={q.reason.hint} error={tried && short ? `Write at least ${min} characters.` : null}>{(f) => <TextArea id={f.id} aria-describedby={f.describedBy} aria-invalid={f.invalid || undefined} rows={3} autoFocus maxLength={q.reason!.max ?? 500} value={text} onChange={(e) => setText(e.target.value)} />}</Field> : null}
+      </form>
+    </Dialog>)];
 }
 
 /** Confirmation for destructive or irreversible actions. States the consequence; the confirm label names the action. */

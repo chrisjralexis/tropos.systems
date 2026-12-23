@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { TroposApiError } from '@tropos/api-client';
 import { technologyLabel } from '@tropos/shared';
+import { useAsk } from '@tropos/ui-web';
 import { PERIOD_RE } from './state';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
 
@@ -298,10 +299,15 @@ export function DatasetTable({ client, rows, title, actions, loading, error }: {
 export function Review({ client, code, roles, notify }: { client: Client; code: string; roles: Set<string>; notify: (m: string, t?: 'ok' | 'warn') => void }) {
   const list = useLoad<any>(() => client.request('GET', `/v1/transition/submissions?jurisdiction=${code}`), [code]);
   const queue = (list.data?.data ?? []).filter((d: any) => ['validated', 'reviewed', 'approved'].includes(d.state));
+  const [ask, question] = useAsk();
   const act = async (d: any, action: string) => {
-    const note = action === 'return' ? prompt('Reason for returning this dataset to the contributor') ?? '' : undefined;
-    if (action === 'return' && !note) return;
-    if (action === 'publish' && !confirm(`Publish "${d.title}"? Published data cannot be changed; a later correction supersedes it.`)) return;
+    let note: string | undefined;
+    if (action === 'return') {
+      const given = await ask({ title: `Return “${d.title}” to the contributor?`, consequence: 'The contributor sees your reason and can submit a corrected version.', confirmLabel: 'Return dataset', reason: { label: 'Reason for returning it' } });
+      if (given == null) return;
+      note = given;
+    }
+    if (action === 'publish' && await ask({ title: `Publish “${d.title}”?`, consequence: 'Published data cannot be changed; a later correction supersedes it.', confirmLabel: 'Publish dataset' }) == null) return;
     try {
       const r: any = await client.request('POST', `/v1/transition/submissions/${d.id}/decision`, { action, note });
       notify(`${d.title}: ${action === 'publish' ? `published (state ${r.state}); release manifest ${String(r.manifestSha256 ?? '').slice(0, 12)}… recorded` : `${action} recorded (state ${r.state})`}.`);
@@ -310,6 +316,7 @@ export function Review({ client, code, roles, notify }: { client: Client; code: 
   };
   return (
     <>
+      {question}
       <p className="sub" style={{ margin: 0 }}>Separation of duties: you cannot decide on a dataset you submitted, and the reviewer of a dataset cannot also approve it. Reviewers review or return; publishers approve, publish or return. Publishing writes an immutable release manifest.</p>
       <DatasetTable client={client} rows={queue} title="Review queue" loading={list.loading} error={list.error} actions={(d) => (
         <>

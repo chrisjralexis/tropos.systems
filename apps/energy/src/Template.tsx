@@ -4,6 +4,7 @@
 // deliberately kept 1:1 with the design; see docs/14-energy.md.
 /* eslint-disable */
 import { Fragment } from 'react';
+import { Skeleton } from '@tropos/ui-web';
 /** Values built by EnergyApp; the template binds to them exactly as the design did. */
 type V = any;
 
@@ -59,7 +60,15 @@ export function Template({ v }: { v: V }) {
             </span>
           </div>
         </header>
+        {v.sections ? (
+          <nav aria-label="Portfolio views" className="tp-root tp-sections">
+            <div className="tp-sections__row" data-nav-row="" style={{ maxWidth: '1240px', minHeight: '46px' }}>
+              {v.sections.map((x: any) => <a key={x.href} href={x.href} aria-current={x.on}>{x.label}</a>)}
+            </div>
+          </nav>
+        ) : null}
         <main className="en-main" style={{ "flex": "1", "width": "100%", "maxWidth": "1240px", "margin": "0 auto", "padding": "0 16px 48px" }}>
+          {v.question ? <div className="tp-root">{v.question}</div> : null}
           {v.toast ? (
             <div role="status" style={{ position: 'fixed', right: '16px', bottom: '16px', zIndex: 20, maxWidth: '420px', display: 'flex', gap: '10px', alignItems: 'center', padding: '12px 14px', background: '#14151A', color: '#F6F5F2', borderRadius: '12px', font: '500 13px/1.45 Archivo,sans-serif', animation: 'tpop .18s ease' }}>
               <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: v.toastDot, flex: 'none' }}></span>
@@ -127,7 +136,7 @@ export function Template({ v }: { v: V }) {
               <h1 style={{ "margin": "10px 0 4px", "font": "600 24px/1.2 Archivo,sans-serif", "letterSpacing": "-.01em", "textWrap": "pretty" }}>
                 {v.site.name}
               </h1>
-              <p style={{ "margin": "0 0 18px", "font": "400 14px/1.5 Archivo,sans-serif", "color": "#54576A" }}>
+              <p style={{ "margin": "0 0 10px", "font": "400 14px/1.5 Archivo,sans-serif", "color": "#54576A", "minHeight": "21px" }}>
                 {v.site.sub}
               </p>
               {/* B48: on a phone the ten sections took five rows. One menu names them all; the links stay on wider screens. */}
@@ -139,15 +148,18 @@ export function Template({ v }: { v: V }) {
                 </label>
               ) : null}
               {v.tabs ? (
-                <nav aria-label="Site sections" className="en-tabs" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', margin: '0 0 16px', paddingBottom: '2px', borderBottom: '1px solid #E4E2DD' }}>
+                <nav aria-label="Site sections" className="en-tabs" data-nav-row="">
                   {v.tabs.map((t: any) => (
                     <a key={t.id} href={t.href} aria-current={t.current ? 'page' : undefined}
-                      style={{ padding: '8px 12px', borderRadius: '8px 8px 0 0', font: `${t.current ? 600 : 500} 13px Archivo,sans-serif`, color: t.current ? '#0E3336' : '#54576A', textDecoration: 'none', background: t.current ? '#fff' : 'transparent', border: t.current ? '1px solid #E4E2DD' : '1px solid transparent', borderBottom: t.current ? '1px solid #fff' : '1px solid transparent', marginBottom: '-3px' }}>
+                    >
                       {t.label}{t.count ? <span style={{ marginLeft: '6px', padding: '0 6px', borderRadius: '999px', background: '#FDF1EF', color: '#8E2B20', font: '600 11px \'JetBrains Mono\',monospace' }}>{t.count}</span> : null}
                     </a>
                   ))}
                 </nav>
               ) : null}
+              {/* Everything below belongs to the chosen section: it moves on a change, the name and the sections stay. */}
+              <div className="en-part">
+              {!v.hasSite ? (v.error ? null : <div className="tp-root tp-stack"><p role="status" className="tp-sr">Loading this site…</p><Skeleton height={120} /><Skeleton height={280} /></div>) : <>
               {v.siteGlance ?? null}
               <div style={{ "display": v.show.tiles ? "grid" : "none", "gridTemplateColumns": "repeat(auto-fit,minmax(min(100%,170px),1fr))", "gap": "12px" }}>
                 {(v.siteTiles ?? []).map((t: any, t$i: number) => (
@@ -162,10 +174,10 @@ export function Template({ v }: { v: V }) {
                         </span>
                       </div>
                       <div style={{ "marginTop": "6px", "font": `700 ${t.size} 'JetBrains Mono',monospace`, "color": `${t.fg}`, "fontVariantNumeric": "tabular-nums" }}>
-                        {t.value}
+                        {v.withPeriod ? t.value : <Skeleton height={26} width="70%" />}
                       </div>
                       <div style={{ "marginTop": "4px", "font": "400 12px/1.45 Archivo,sans-serif", "color": "#5F6270" }}>
-                        {t.note}
+                        {v.withPeriod ? t.note : ' '}
                       </div>
                     </div>
                   </Fragment>
@@ -198,6 +210,7 @@ export function Template({ v }: { v: V }) {
                     No data
                   </span>
                 </div>
+                {v.waiting ? <div className="tp-root" style={{ marginTop: '30px' }}><p role="status" className="tp-sr">Loading the chosen period…</p><Skeleton height={246} /></div> : null}
                 {v.showChart ? (
                   <>
                     <div role="group" aria-label={v.chartLabel} style={{ "marginTop": "30px", "position": "relative", "height": "276px", "paddingLeft": "44px" }}>
@@ -382,7 +395,8 @@ export function Template({ v }: { v: V }) {
                     </div>
                   ) : null}
                 </div>
-                <div style={{ "display": "grid", "gap": "12px" }}>
+                {/* Only where it holds something: empty, it took half the width from the equipment (C.10.6). */}
+                <div style={{ "display": v.show.equipment ? "none" : "grid", "gap": "12px" }}>
                   <div style={{ "display": v.show.alarms ? "block" : "none", "background": "#fff", "border": "1px solid #E4E2DD", "borderRadius": "14px", "padding": "16px" }}>
                     <h2 style={{ "margin": "0 0 12px", "font": "600 16px Archivo,sans-serif" }}>
                       Alarms
@@ -526,6 +540,8 @@ export function Template({ v }: { v: V }) {
                 </div>
               </div>
               {v.siteExtras ?? null}
+              </>}
+              </div>
             </>
           ) : null}
         </main>

@@ -22,6 +22,7 @@ import {
 
 import { AppStateProvider, useApp } from './src/state/AppState';
 import BottomNav from './src/components/BottomNav';
+import { ScreenFrame } from './src/components/ScreenFrame';
 import ReceiptSheet from './src/components/ReceiptSheet';
 import DeclinedSheet from './src/components/DeclinedSheet';
 import ScenarioSwitcher from './src/components/ScenarioSwitcher';
@@ -80,7 +81,7 @@ const NAV_SCREENS = new Set([
 const DARK_SCREENS = new Set(['welcome', 'scan', 'session']);
 
 function Root() {
-  const { screen, live, liveDriver } = useApp();
+  const { screen, live, liveDriver, goBack } = useApp();
 
   const ScreenComponent = {
     welcome: WelcomeScreen,
@@ -115,7 +116,9 @@ function Root() {
   return (
     <View style={{ flex: 1 }}>
       <StatusBar style={DARK_SCREENS.has(screen) ? 'light' : 'dark'} />
-      <ScreenComponent />
+      <ScreenFrame screen={screen} goBack={goBack}>
+        <ScreenComponent />
+      </ScreenFrame>
       {NAV_SCREENS.has(screen) && <BottomNav />}
       <ReceiptSheet />
       <DeclinedSheet />

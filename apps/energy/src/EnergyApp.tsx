@@ -6,6 +6,7 @@
 // use the same card, pill and type styles as the design. See docs/14-energy.md.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
+import { Skeleton, useAsk, useScreen } from '@tropos/ui-web';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
@@ -98,10 +99,11 @@ export const SITE_TABS = [
   ['inspections', 'Inspections'], ['documents', 'Documents & warranty'], ['reports', 'Reports'], ['data', 'Data & integrations'],
 ] as const;
 type SiteTab = (typeof SITE_TABS)[number][0];
-type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field' } | { name: 'edge' } | { name: 'site'; id: string; tab: SiteTab };
+const VIEW_TITLE = { portfolio: 'Portfolio', maintenance: 'Maintenance', field: 'Field work', edge: 'Edge & connectivity' } as const;
+type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field'; tab: string } | { name: 'edge' } | { name: 'site'; id: string; tab: SiteTab };
 const parseRoute = (): Route => {
   if (/^#\/maintenance(\?|$)/.test(location.hash)) return { name: 'maintenance' };
-  if (/^#\/field(\?|$)/.test(location.hash)) return { name: 'field' };
+  if (/^#\/field(\/[a-z]+)?(\?|$)/.test(location.hash)) return { name: 'field', tab: /^#\/field\/([a-z]+)/.exec(location.hash)?.[1] ?? '' };
   if (/^#\/edge$/.test(location.hash)) return { name: 'edge' };
   const m = location.hash.match(/^#\/site\/([a-z0-9_]+)(?:\/([a-z]+))?$/);
   if (!m) return { name: 'portfolio' };
@@ -268,21 +270,23 @@ export function EnergyApp() {
   });
 
   // ── site detail ──
-  const d = site.data;
-  // C.9.1 (A11Y-C91-01, WCAG 2.4.3): when the view changes (portfolio ⇄ site), move keyboard focus to the new page heading
-  // once it is rendered, so keyboard and screen-reader users continue from the new content instead of the page top.
-  // Not on first load: the browser's initial focus is left alone.
-  const viewKey = !token ? null : siteId ? (d ? `site:${siteId}` : null) : 'portfolio';
-  const lastView = useRef<string | null>(null);
-  useEffect(() => {
-    if (!viewKey) return;
-    const first = lastView.current === null;
-    if (viewKey === lastView.current) return;
-    lastView.current = viewKey;
-    if (first) return;
-    const h = document.querySelector<HTMLElement>('h1');
-    if (h) { h.tabIndex = -1; h.focus(); }
-  }, [viewKey]);
+  // Another period of the SAME site and account is being read: the page keeps its place, its name and what does not depend
+  // on the period (equipment, alarms, work). The figures of the period before are never shown under the new one (`waiting`).
+  const siteKey = token && siteId ? `${token}|${siteId}` : null;
+  const kept = useRef<{ key: string; site: EnergySiteDetail } | null>(null);
+  if (site.data && siteKey) kept.current = { key: siteKey, site: site.data };
+  const d = site.data ?? (siteKey && kept.current?.key === siteKey ? kept.current.site : undefined);
+  const waiting = !!d && !site.data;
+  // The site's name is known from the portfolio before its own data arrives, so the page can open at once.
+  const known = siteId ? sites.find((s) => s.id === siteId) : undefined;
+  // C.9.1 (A11Y-C91-01, WCAG 2.4.3) and C.10.6: the browser tab, the scroll position and the keyboard follow the screen. A
+  // period or a section of the same site is not another screen: the page stays where it is.
+  const [ask, question] = useAsk();
+  const siteName = d?.name ?? known?.name;
+  useScreen({
+    product: 'Tropos Energy', title: !token ? null : siteId ? (siteName ? `${tab === 'overview' ? '' : `${SITE_TABS.find(([k]) => k === tab)![1]}, `}${siteName}` : null) : VIEW_TITLE[route.name as keyof typeof VIEW_TITLE],
+    screen: !token ? null : siteId ? (siteName ? `site/${siteId}` : undefined) : route.name, part: route.name === 'site' ? tab : '', partContent: () => document.querySelector('.en-part'),
+  });
   // Phase 6.5: a mutation for "this site" runs only if the data on screen belongs to the site in the address bar
   // (useLoad already hides other sites' data; this is the second line of defence). The API re-checks permissions.
   const onSite = (fn: () => unknown) => () => { if (!d || d.id !== siteId) { toast('The site changed while you were working. Nothing was sent; check the form and try again.', 'warn'); return; } void fn(); };
@@ -360,9 +364,9 @@ export function EnergyApp() {
         : w.state === 'done' ? 'Awaiting customer confirmation' : '',
       canAck: !writeWo && w.state === 'done' && !w.customerAck,
       accept: () => act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'accepted' }), 'Thank you. The work is confirmed.'),
-      dispute: () => {
-        const note = window.prompt('What is wrong with this work? REAP will follow up.')?.trim();
-        if (note) void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'disputed', note }), 'Dispute sent to REAP.');
+      dispute: async () => {
+        const note = await ask({ title: `Dispute “${w.title}”?`, consequence: 'REAP is told what is wrong and follows up. The work stays on record.', confirmLabel: 'Send dispute', reason: { label: 'What is wrong with this work?' } });
+        if (note != null) void act('wo-' + w.id, () => client.request('POST', `/v1/work-orders/${w.id}/customer-acknowledgement`, { status: 'disputed', note }), 'Dispute sent to REAP.');
       },
       // C.10.1: send a technician to this job (Field work); the API decides whether this person may.
       planHref: next && (writeWo || (me?.permissions ?? []).includes('field.dispatch')) ? `#/field?job=${w.id}` : '',
@@ -406,26 +410,28 @@ export function EnergyApp() {
   const v = {
     // Development sign-in only: link back to the Experience Centre (the QA entry point).
     centreUrl: auth.mode === 'dev' ? experienceCentreUrl(location) : null,
-    signedIn, isSignin: !token, isPortfolio: !!token && !siteId, isSite: signedIn && !!siteId && !!d,
+    signedIn, isSignin: !token, isPortfolio: !!token && !siteId, isSite: signedIn && !!siteId && !!siteName, hasSite: !!d, waiting: waiting && !site.error, withPeriod: !waiting,
     accounts: auth.mode === 'oidc'
       ? [{ email: '', label: 'Sign in with your REAP account', note: auth.error || (auth.profile === 'staging' ? 'Closed beta · invited users only · simulated vendor data' : 'Managed identity provider'), scope: 'MFA for managers', pick: () => signIn('') }]
       : auth.mode === null ? (auth.error ? [{ email: '', label: 'Tropos Core cannot be reached', note: auth.error, scope: 'Retry', pick: () => { setAuth((a) => ({ ...a, error: '' })); setMetaTry((n) => n + 1); } }] : [])
       : ACCOUNTS.map((a) => ({ ...a, pick: () => signIn(a.email) })),
     userLine: me ? `${me.name} · ${me.roles.split(', ').map((r) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ')).join(', ')}` : '',
     signOut,
+    // The four parts of the application (C.10.6): beside every page, a facility included, so nobody has to go back first.
+    question,
+    sections: !token ? null : [
+      { href: '#/', label: 'Assets', on: route.name === 'portfolio' ? 'page' : siteId ? 'true' : undefined },
+      ...((me?.permissions ?? []).includes('workorders.read') ? [{ href: '#/maintenance', label: 'Maintenance', on: route.name === 'maintenance' ? 'page' : undefined }] : []),
+      // C.9F.1: Field Manager — dispatch, review, sync exceptions and service delegations.
+      ...((me?.permissions ?? []).some((p) => ['field.dispatch', 'field.review', 'delegations.manage', 'delegations.approve'].includes(p)) ? [{ href: '#/field', label: 'Field work', on: route.name === 'field' ? 'page' : undefined }] : []),
+      // C.9E.1: Edge gateways, equipment communication and observed values (read-only acquisition).
+      ...((me?.permissions ?? []).includes('energy.read') ? [{ href: '#/edge', label: 'Edge & connectivity', on: route.name === 'edge' ? 'page' : undefined }] : []),
+    ],
     // C.9.6.3 (B34): the portfolio has two views, assets and maintenance (#/maintenance), both limited by the API.
-    portfolioTitle: route.name === 'maintenance' ? 'Maintenance' : route.name === 'field' ? 'Field work' : route.name === 'edge' ? 'Edge & connectivity' : 'Portfolio',
+    portfolioTitle: VIEW_TITLE[route.name as keyof typeof VIEW_TITLE],
     portfolioWorkspace: signedIn && !siteId ? (<>
-      <nav aria-label="Portfolio views" className="tp-root" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 4px' }}>
-        <a href="#/" className="tp-chip" aria-current={route.name === 'portfolio' ? 'page' : undefined}>Assets</a>
-        {(me?.permissions ?? []).includes('workorders.read') ? <a href="#/maintenance" className="tp-chip" aria-current={route.name === 'maintenance' ? 'page' : undefined}>Maintenance</a> : null}
-        {/* C.9F.1: Field Manager — dispatch, review, sync exceptions and service delegations. */}
-        {(me?.permissions ?? []).some((p) => ['field.dispatch', 'field.review', 'delegations.manage', 'delegations.approve'].includes(p)) ? <a href="#/field" className="tp-chip" aria-current={route.name === 'field' ? 'page' : undefined}>Field work</a> : null}
-        {/* C.9E.1: Edge gateways, equipment communication and observed values (read-only acquisition). */}
-        {(me?.permissions ?? []).includes('energy.read') ? <a href="#/edge" className="tp-chip" aria-current={route.name === 'edge' ? 'page' : undefined}>Edge &amp; connectivity</a> : null}
-      </nav>
       {route.name === 'maintenance' ? <MaintenanceWorkspace fetcher={fetcher} sites={sites} sitesFailed={!!portfolio.error} />
-        : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
+        : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} open={route.tab} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
         // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
@@ -435,22 +441,22 @@ export function EnergyApp() {
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     portfolioTiles, siteRows,
     backToPortfolio: () => { location.hash = portfolioReturn(); },
-    tabs: d ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${d.id}/${id}`, current: id === tab, count: id === 'maintenance' ? (d.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
+    tabs: siteId ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${siteId}/${id}`, current: id === tab, count: id === 'maintenance' ? (d?.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
     show: {
       tiles: tab === 'overview' || tab === 'performance', chart: tab === 'overview' || tab === 'performance', recommendation: tab === 'performance',
       equipment: tab === 'equipment', alarms: tab === 'overview' || tab === 'maintenance', workOrders: tab === 'overview' || tab === 'maintenance',
       clientReport: tab === 'reports', ingestion: tab === 'data',
     },
-    site: d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
+    site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
     siteTiles, days, ticks, readout, chartLabel,
-    showChart: !ui.asTable && days.length > 0, showTable: ui.asTable && days.length > 0,
+    showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),
     devices: devList, alarms, workOrders, noAlarms: alarms.length === 0, noWorkOrders: workOrders.length === 0,
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
-    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !site.data)),
+    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !d && !known)),
     // Phase 6.6: say what could not be loaded, in plain words (failureText), not only the server's message.
     // C.9.1 (C91-ENG-02): an account without an Energy role (for example an organisation administrator, who manages people
     // but sees no energy data by role) is told what is missing and who can grant it, not shown a technical load error.
@@ -502,7 +508,7 @@ export function EnergyApp() {
         : null}
     </>),
     // C.9.6.3: the answers an asset manager needs first lead the overview, above the period tiles and chart.
-    siteGlance: d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
+    siteGlance: d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo)} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}

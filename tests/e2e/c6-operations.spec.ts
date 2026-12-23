@@ -21,7 +21,7 @@ test('C.6.1 support: assign, refuse a stale reassignment, resolve; history shows
 
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Support inbox/ }).first().click();
+  await page.getByRole('link', { name: /^Support inbox/ }).first().click();
   const inbox = page.getByRole('table').filter({ hasText: 'CHANNEL' }).first();
   const row = inbox.getByRole('row').filter({ hasText: subject });
   await expect(row).toContainText('Unassigned');
@@ -61,7 +61,7 @@ test('C.6.1 maintenance: a charger fault becomes a work order, is assigned, work
 
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Chargers/ }).first().click();
+  await page.getByRole('link', { name: /^Chargers/ }).first().click();
   const alarms = page.getByRole('table', { name: 'Charger alarms' });
   const alarm = alarms.getByRole('row').filter({ hasText: code });
   await expect(alarm).toBeVisible({ timeout: 20_000 });
@@ -95,7 +95,7 @@ test('C.6.1 maintenance: a charger fault becomes a work order, is assigned, work
 test('C.6.1 failed jobs: shown to platform administrators only; the retry endpoint refuses operators', async ({ page, request }) => {
   await page.goto(`${OPS}/?role=admin`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^System health/ }).first().click();
+  await page.getByRole('link', { name: /^System health/ }).first().click();
   await expect(page.getByText('Failed background jobs')).toBeVisible();
   await expect(page.getByRole('table', { name: 'Failed background jobs' })).toBeVisible();
 
@@ -104,14 +104,14 @@ test('C.6.1 failed jobs: shown to platform administrators only; the retry endpoi
   expect((await request.post(`${API}/v1/system/jobs/1/retry`, { headers: { authorization: `Bearer ${op}` }, data: {} })).status()).toBe(403);
   await page.goto(`${OPS}/?role=operator`);
   await signedIn(page);
-  await expect(page.getByRole('button', { name: /^System health/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^System health/ })).toHaveCount(0);
   await expect(page.getByText('Failed background jobs')).toHaveCount(0);
 });
 
 test('C.6.4 getting started: an organisation administrator sees a pilot checklist from live usage and integration availability', async ({ page }) => {
   await page.goto(`${OPS}/?role=orgrole`);
   await signedIn(page);
-  await page.getByRole('button', { name: /^Users & access/ }).first().click();
+  await page.getByRole('link', { name: /^Users & access/ }).first().click();
   const list = page.getByRole('list', { name: 'Pilot checklist' });
   await expect(list).toContainText('Product entitlement agreed with REAP');
   await expect(list).toContainText('People invited');

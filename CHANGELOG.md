@@ -23,6 +23,20 @@ Every screen, role and control was used, also with Tropos Core failing: [capabil
 - **Fixed (Driver):** the map failed when it opened before it had a size, and did not show the chosen charger.
 - **Changed (demonstration):** the limit of requests is raised for the local demo, where all applications share one address. A simulated vehicle is full after 60 kWh. Deployments and their limits are unchanged.
 
+### Moving through the applications (C.10.6)
+
+One set of rules for every application, described in [the design language](docs/handbook/14-design-language.md).
+
+- **Changed (all web applications):** each screen names the browser tab, starts at its top with the keyboard at its heading, and has its own address. Back returns to the place left behind. Navigation entries are links. The frame of a page stays while its content loads, and new content appears in 180 ms, or at once for people who asked for less motion.
+- **Changed (Transition):** the thirteen sections stand in five groups beside the content; on a phone they are one row. The chosen country and year are part of the address.
+- **Changed (Energy):** Assets, Maintenance, Field work and Edge & connectivity can be reached from every page. A facility opens at once with its name. While another period loads, no figure of the earlier one is shown.
+- **Changed (Operations):** the organisation is chosen from a list, the menu stays in view, and each screen can be opened by its address.
+- **Changed (Driver):** Back in a browser goes to the screen before and no longer leaves the application.
+- **Changed:** questions that need a reason stand in the page and say what is missing. The browser's own grey boxes are gone.
+- **Fixed (Transition, integrity):** the decision history opened for one country stayed open under the next one.
+- **Fixed (Driver):** two pins on the map could cover each other. Pins that would are shown as one group.
+- **Fixed (Operations, Energy, Transition):** for people who asked for less motion, every element had a transition of a hundredth of a millisecond instead of none. For one frame a chart could have its new dates under its old bars.
+
 ### Reliability and staging preparation (C.10.5)
 
 - **Fixed (Edge agent, data integrity, B50):** a gateway whose queue file was damaged again before Tropos Core had acknowledged the first damage reported only the second. Each damage is now its own incident, kept outside the queue, and survives restarts, power cuts and the next damage. Two damages in the same second no longer replace each other's file. When it happens during an outage, the gateway keeps its last configuration and goes on polling.

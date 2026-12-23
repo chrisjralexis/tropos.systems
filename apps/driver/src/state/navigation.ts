@@ -25,3 +25,16 @@ export function backTarget(stack: Screen[], current: Screen): { screen: Screen; 
   if (prev) return { screen: prev, stack: stack.slice(0, -1) };
   return { screen: current === 'signin' || current === 'vehicle' ? 'welcome' : 'home', stack: [] };
 }
+
+/** In a browser: whether the extra entry of the history (browser.web.ts) must be added or removed for this screen. */
+export function guardAction(screen: Screen, present: boolean): 'add' | 'remove' | null {
+  const needed = !ROOTS.has(screen);
+  return needed === present ? null : needed ? 'add' : 'remove';
+}
+
+/** Names of the screens, for the tab of a web browser. */
+export const SCREEN_NAMES: Record<Screen, string> = {
+  welcome: 'Welcome', signin: 'Sign in', vehicle: 'Your vehicle', home: 'Home', map: 'Map', station: 'Charging station', scan: 'Scan a charger', session: 'Charging', complete: 'Charging finished',
+  history: 'History', account: 'Account', wallet: 'Wallet', topup: 'Top up', notifications: 'Notifications', rewards: 'Rewards', garage: 'Garage', homecharge: 'Home charging', issue: 'Report a problem',
+  reports: 'Your reports', connect: 'Connect your vehicle', consent: 'Vehicle data', ev: 'My EV', analytics: 'Analytics', permissions: 'Permissions', privacy: 'Privacy', sessions: 'Devices', directions: 'Directions',
+};
