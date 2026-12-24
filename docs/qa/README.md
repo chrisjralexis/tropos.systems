@@ -6,6 +6,7 @@
 
 | Register | Holds |
 |---|---|
+| [Beta test, C.11C](c11c-beta-register.md) | What was tried in every product, in thirteen roles; sixteen faults with cause, correction and test; what was not tested |
 | [Findings of the independent audit](c11a-audit-register.md) | Nine findings of December 2026, how each was reproduced and what became of it |
 | [Remaining developer work](remaining-developer-work.md) | Every open engineering item (A, B, D numbers) |
 | [Owner actions](owner-action-register.md) | Everything only the owner can decide or do (OA numbers) |
@@ -38,6 +39,7 @@ What was found, changed and tested in each phase. Numbers and states belong to t
 
 | Phase | Documents |
 |---|---|
+| C.11C | [report](phase-c11c-report.md), [register of the beta test](c11c-beta-register.md) |
 | C.11 | **[C.11B: the first customer, from the contract to the farewell](phase-c11b-report.md)**, **[C.11A: what an independent audit found, and what was done](phase-c11a-report.md)**, [register of its findings](c11a-audit-register.md) |
 | C.10 | **[C.10.9: last refinement, preparation of private staging, takeover by a developer](phase-c10.9-report.md)**, [C.10.8A: findings of an independent assessment, readiness for rc.4](phase-c10.8a-report.md), [C.10.8: private staging assurance and the first pilot](phase-c10.8-report.md), [C.10.7: quality assurance and hardening](phase-c10.7-report.md), [C.10.6: functions, navigation and website](phase-c10.6-report.md), [C.10.5: reliability and staging preparation](phase-c10.5-report.md), [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |
 | C.9 (Field, Edge, Experience Centre) | [C.9I](c9i-ecosystem-experience-report.md), [assurance](c9i-assurance-reconciliation.md), [description of #35](c9i-pr-description.md), [C.9EF](c9ef-field-edge-integration-report.md), [C.9E.1](c9e1-edge-foundation-report.md), [C.9F.1](c9f1-field-foundation-report.md) |

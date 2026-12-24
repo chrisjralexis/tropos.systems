@@ -19,7 +19,7 @@
 
 **State.** `v1.0.0-rc.4` is tagged for a **private staging**. An independent audit then found errors in Energy and Field; they are corrected on `main` ([register](qa/c11a-audit-register.md)), **not in rc.4**. `1.0.0-rc.5` has them; its tag waits for the owner. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
 
-**What stands in the way.** Of the known errors in the first offering none is open. That is not the same as "no errors": two outside reviews found some that every test had missed, and nobody has tried Tropos with a real file, a real telephone or a real host. Beside that: an account for each service, a new candidate, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
+**What stands in the way.** Of the known errors in the first offering none is open. That is not the same as "no errors": two outside reviews found some that every test had missed, the [beta test of C.11C](qa/c11c-beta-register.md) found three more serious ones, and nobody has tried Tropos with a real file, a real telephone or a real host. Beside that: an account for each service, a new candidate, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
 
 **Technology.** TypeScript everywhere. Node.js 22 with Hono and zod; PostgreSQL 16 with row-level security; React 19 with Vite; Expo 57 for iOS and Android; one container image without a shell; GitHub Actions. Why each: [handbook 1 §1.3](handbook/01-overview.md#13--technology-stack), decisions in [ADRs](adr/).
 
