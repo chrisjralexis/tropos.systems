@@ -54,3 +54,21 @@ describe('energy reference cases', () => {
     if (!c.after && !c.closedOn && lines.length) { const back = await app.request(`/v1/energy/sites/${id}/import`, { method: 'POST', headers: { authorization: `Bearer ${await h.token(U.energyMgr)}`, 'content-type': 'text/csv' }, body: csv }); expect(await back.json()).toMatchObject({ written: 0, corrected: 0, unchanged: lines.length, keptMeasured: 0 }); }
   });
 });
+
+it('readings of a facility that is not in service are in no national or contributed total (C.11A)', async () => {
+  // Six facilities of five organisations in a year of their own; each day has 1 kWh in one interval. The last facility was never put into service.
+  const own = ['ten_harbour', 'ten_reap', 'ten_green', 'ten_gog', 'ten_harbour', 'ten_reap'], kwh = 1000;
+  for (const [i, tenant] of [...own, 'ten_green'].entries()) {
+    const id = `esite_total_${i}`, planned = i === own.length;
+    await sql(`INSERT INTO energy_sites SELECT (jsonb_populate_record(e, jsonb_build_object('id', $1::text, 'tenant_id', $2::text, 'name', 'SYNTHETIC ' || $1::text, 'commissioned_on', $3::text, 'commissioning_basis', CASE WHEN $3::text IS NOT NULL THEN e.commissioning_basis END, 'closed_on', null, 'charging_site_id', null))).* FROM energy_sites e WHERE e.id='esite_harbour_cold'`, [id, tenant, planned ? null : '2023-01-01']);
+    await sql(`INSERT INTO energy_intervals (energy_site_id, tenant_id, interval_start, generation_kwh, source, quality, provider) SELECT $1, $3, '2024-01-01T16:00:00Z'::timestamptz + n * interval '1 day', $2, 'reported', 'good', 'csv_import' FROM generate_series(0, 365) n`, [id, planned ? 50_000 : kwh, tenant]);
+  }
+  const all = own.length * 366 * kwh, national = (await h.req('GET', '/v1/reports/national?from=2024-01-01&to=2025-01-01', { as: U.ministry })).json;
+  expect(national.renewables).toMatchObject({ suppressed: false, monitoredSites: own.length, generationKwh: all });
+  const emissions = (await h.req('GET', '/v1/reports/emissions?from=2024-01-01&to=2025-01-01', { as: U.ministry })).json;
+  expect(emissions.rows.find((k: any) => k.key === 'renewable').value).toBe(all / 1000);
+  const { computeContribution } = await import('../src/modules/ecosystem-reporting'), { CONTRIBUTION_INDICATORS } = await import('@tropos/shared');
+  const indicator = CONTRIBUTION_INDICATORS.find((x) => x.product === 'energy')!;
+  const release = await h.deps.db.sys((q) => computeContribution(q, { code: 'GD', indicator, period: '2024', demonstration: false, consenting: [...new Set(own)], now: h.deps.now() }));
+  expect([release.status, release.total.value]).toEqual(['published', all / 1000]);
+});
