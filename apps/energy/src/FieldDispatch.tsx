@@ -1,11 +1,12 @@
 // C.10.1 Dispatch: a visit is made by choosing a job, an activity and a person by name. The API decides which jobs and
 // people a dispatcher may choose (own organisation, or a customer's delegation in force); nothing here widens that.
 import { useCallback, useEffect, useState } from 'react';
-import { FORM_TEMPLATES } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, FORM_TEMPLATES } from '@tropos/shared';
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, replaceAddress, Select, Skeleton, TextArea, fmtDate } from '@tropos/ui-web';
 import { api, failure, personOf, STATE_TONE, Words, words, type Fetcher, type People, type Toast, type Visit } from './fieldApi';
 
 type Job = { workOrderId: string; title: string; kind: string; dueOn: string | null; siteName: string; organisation: string; provider: { tenantId: string; name: string } | null; activities: string[]; openVisits: number };
+type Later = { id: string; provider: string; organisation: string; siteNames: string[]; activities: string[]; effectiveFrom: string };
 type Person = { userId: string; name: string; role: string };
 const keyOf = (j: Job) => `${j.workOrderId}|${j.provider?.tenantId ?? ''}`;
 const FINISHED = ['verified', 'closed', 'cancelled'];
@@ -24,6 +25,7 @@ export function useVisits(fetcher: Fetcher) {
 const EMPTY = { activity: '', assigneeUserId: '', formKey: '', scheduledStart: '', instructions: '' };
 function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toast; onCreated: () => Promise<void> }) {
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [later, setLater] = useState<Later[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [err, setErr] = useState('');
   const [job, setJob] = useState<Job | null>(null);
@@ -33,11 +35,11 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
   const choose = useCallback((j: Job | null) => { setJob(j); setF({ ...EMPTY, activity: j?.activities[0] ?? '' }); }, []);
   const load = useCallback(async () => {
     try {
-      setErr(''); const r = await api<{ data: Job[]; truncated: boolean }>(fetcher, 'GET', '/v1/field/dispatch/work-orders'); setJobs(r.data); setTruncated(r.truncated);
+      setErr(''); const r = await api<{ data: Job[]; truncated: boolean; startsLater: Later[] }>(fetcher, 'GET', '/v1/field/dispatch/work-orders'); setJobs(r.data); setLater(r.startsLater); setTruncated(r.truncated);
       // Opened from a work order in a facility's Maintenance section.
       const wanted = new URLSearchParams(location.hash.split('?')[1] ?? '').get('job');
       const hit = r.data.filter((j) => j.workOrderId === wanted);
-      if (hit.length) choose(hit[0]!); else if (wanted) toast('That job is finished, or you cannot send a visit there.', 'warn');
+      if (hit.length) choose(hit[0]!); else if (wanted) toast(r.startsLater.length ? 'That job is not open to you now. It is finished, or the customer\'s approval has not started yet: see the note below.' : 'That job is finished, or you cannot send a visit there.', 'warn');
     } catch (e) { setErr(failure(e)); }
   }, [fetcher, choose, toast]);
   useEffect(() => { void load(); }, [load]);
@@ -61,6 +63,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
   const forms = FORM_TEMPLATES.filter((t) => (t.activities as readonly string[]).includes(f.activity));
   return (
     <Card title="Plan a visit" subtitle="A visit belongs to one job (work order). Finishing a visit does not close the job.">
+      {later.length ? <Notice tone="info">{later.map((d) => <div key={d.id}>{d.organisation} has approved {d.provider} for {d.siteNames.join(', ')} from <strong>{fmtDate(d.effectiveFrom, { timeZone: DEFAULT_TIMEZONE })}</strong>. Visits can be planned from that day.</div>)}</Notice> : null}
       {err ? <ErrorState detail={err} onRetry={() => void load()} /> : jobs == null ? <Skeleton height={60} /> : !jobs.length ? (
         <EmptyState title="No open jobs to plan">Raise a work order in the facility's Maintenance section first. For a customer's facility, the customer must also have approved a service delegation.</EmptyState>
       ) : (

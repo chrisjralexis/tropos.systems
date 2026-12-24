@@ -162,11 +162,15 @@ test('signing out clears the account and the offline copy keeps only public stat
   await expect.poll(() => page.evaluate(() => localStorage.getItem('tropos.driver.sites.v1')?.length ?? 0)).toBeGreaterThan(100);
   const cached = await page.evaluate(() => JSON.parse(localStorage.getItem('tropos.driver.sites.v1') ?? '{"sites":[]}').sites as { access: string }[]);
   expect(cached.every((s) => s.access === 'public')).toBe(true);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('tropos.driver.sites.v1') ?? 'null') as { savedAt: string; sites: { access: string }[] } | null), before = (await saved())!.savedAt;
   await page.getByText('Account', { exact: true }).click();
   await page.getByText('Log out', { exact: true }).click();
-  expect(await page.evaluate(() => localStorage.getItem('tropos.driver.sites.v1'))).toBeNull();
+  // The copy of the person goes at once. The app then loads the stations again as nobody, and keeps those: a test that expected no copy at all
+  // failed whenever that answer was quick (C.11A).
+  await expect.poll(async () => (await saved())?.savedAt ?? 'none').not.toBe(before);
   await page.getByText('Sign in', { exact: true }).click();
   await expect(page.getByText('driver.demo@example.invalid')).toHaveCount(0);
+  await expect.poll(async () => (await saved())?.sites.length ?? 0).toBeGreaterThan(0); expect((await saved())!.sites.every((s) => s.access === 'public')).toBe(true);
 });
 
 test('prices are shown in the station currency, never converted', async ({ page }) => {

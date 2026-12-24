@@ -45,7 +45,7 @@ Folder: `services/core-api/src/modules`
 | [`planning.ts`](../../../services/core-api/src/modules/planning.ts) | Backends for the six Operations screens that were design samples: fleet charging schedule (advisory), depots & capacity, roles & data-access matrix, decarbonisation report with workings, grid impact (charging load profile). | `/v1/fleet` (9), `/v1/access`, `/v1/reports` (2) |
 | [`platform.ts`](../../../services/core-api/src/modules/platform.ts) | REAP platform administration: organisations, accounts, health, jobs, integrations, incidents, security events, audit integrity — with least privilege. | `/v1/platform` (19) |
 | [`portfolio-maintenance.ts`](../../../services/core-api/src/modules/portfolio-maintenance.ts) | Portfolio maintenance and due-date management for Tropos Energy. | `/v1/energy` |
-| [`privacy.ts`](../../../services/core-api/src/modules/privacy.ts) | Privacy self-service and governance. | `/v1/me` (5), `/v1/privacy` (5) |
+| [`privacy.ts`](../../../services/core-api/src/modules/privacy.ts) | Privacy self-service and governance. | `/v1/me` (6), `/v1/privacy` (5) |
 | [`public-data.ts`](../../../services/core-api/src/modules/public-data.ts) | Public reference data (Phase 6.7): read-only API over the public_* tables (migrations 0037, 0038). | `/v1/public-data` (8) |
 | [`recon-cases.ts`](../../../services/core-api/src/modules/recon-cases.ts) | Payment reconciliation cases (Phase 6.2 §11) — provider-neutral. | `/v1/payments` (8) |
 | [`regional.ts`](../../../services/core-api/src/modules/regional.ts) | Regional (territory) configuration — centrally managed and versioned. | `/v1/territories`, `/v1/platform` (2) |
@@ -88,6 +88,7 @@ Folder: `services/core-api/src/services`
 | [`jobs.ts`](../../../services/core-api/src/services/jobs.ts) | Durable background jobs (Postgres table `jobs`): enqueue with optional de-duplication key, exponential backoff on failure, dead-lettering after max attempts (alerted), and recovery of jobs whose worker died (lock expiry). |
 | [`messages.ts`](../../../services/core-api/src/services/messages.ts) | Provider-independent transactional messages (docs/77-transactional-communications.md). |
 | [`monitor.ts`](../../../services/core-api/src/services/monitor.ts) | Health checks used by /v1/system/health (platform admin) and the engine's monitor job. |
+| [`own-export.ts`](../../../services/core-api/src/services/own-export.ts) | The copy of one's own data (POST /v1/me/export): what is in it, in which order, and how a large one is given in parts (C.11A). |
 | [`payments.ts`](../../../services/core-api/src/services/payments.ts) | Payment integrity: receipt numbering and refunds via an outbox. |
 | [`public-data-ocm.ts`](../../../services/core-api/src/services/public-data-ocm.ts) | Open Charge Map snapshot ingestion (Phase 6.7.3). Read-only public charging listings into public_charging_sites (migration 0041), never into Tropos-managed infrastructure. |
 | [`public-data-power.ts`](../../../services/core-api/src/services/public-data-power.ts) | NASA POWER snapshot ingestion (Phase 6.7.3). Same guarantees as the World Bank ingestion (public-data.ts): per-source advisory lock, whole-bundle integrity check, suspension, licence-first storage, immutable versioned rows through … |

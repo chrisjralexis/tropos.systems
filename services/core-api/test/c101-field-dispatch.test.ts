@@ -51,6 +51,19 @@ describe('which jobs a dispatcher may choose', () => {
     expect(c101(await jobs(DISP))).toEqual([expect.objectContaining({ workOrderId: 'wo_c101_prev', provider: { tenantId: 'ten_reap', name: expect.any(String) }, activities: ['preventive_maintenance'], openVisits: 0 })]);
     expect(Object.keys(c101(await jobs(DISP))[0]!).sort()).toEqual(['activities', 'dueOn', 'energySiteId', 'kind', 'openVisits', 'organisation', 'provider', 'siteName', 'state', 'title', 'workOrderId']); // no findings, cost, or the customer's people
   });
+  it('an approval that starts later is told apart from a refusal, and opens nothing before its day (C.11A)', async () => {
+    const list = async (as: string) => (await req('GET', '/v1/field/dispatch/work-orders', as)).json;
+    const ask = async (from: number) => (await req('POST', '/v1/service-delegations', SVC, { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: ['esite_c101_other'], activities: ['corrective_maintenance'], effectiveFrom: at(from), expiresAt: at(60) })).json.id as string;
+    const decide = (id: string, decision: string) => req('POST', `/v1/service-delegations/${id}/decision`, U.harbour, { decision, note: 'SYNTHETIC decision' });
+    const later = await ask(2), refused = await ask(2), revoked = await ask(2), jobsBefore = c101((await list(DISP)).data);
+    expect((await list(DISP)).startsLater).toEqual([]); // asked for, not approved
+    await decide(later, 'approve'); await decide(refused, 'decline'); await decide(revoked, 'approve'); await req('POST', `/v1/service-delegations/${revoked}/revoke`, U.harbour, { reason: 'SYNTHETIC no longer needed' });
+    expect((await list(DISP)).startsLater).toEqual([{ id: later, provider: expect.stringContaining('REAP'), organisation: expect.any(String), siteNames: ['SYNTHETIC C.10.1 second installation'], activities: ['corrective_maintenance'], effectiveFrom: at(2) }]);
+    expect(c101((await list(DISP)).data)).toEqual(jobsBefore); // no job of that installation before its day
+    expect((await req('POST', '/v1/field/visits', DISP, { workOrderId: 'wo_c101_elsewhere', activity: 'corrective_maintenance', providerTenantId: 'ten_reap' })).status).toBe(404);
+    expect((await list(GDISP)).startsLater).toEqual([]); // another provider learns nothing
+    await req('POST', `/v1/service-delegations/${later}/revoke`, U.harbour, { reason: 'SYNTHETIC end of test' }); expect((await list(DISP)).startsLater).toEqual([]);
+  });
   it('another provider and a person without a dispatch permission get nothing', async () => {
     expect(c101(await jobs(GDISP))).toEqual([]);
     expect((await req('GET', '/v1/field/dispatch/work-orders', T1)).status).toBe(403);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { expectedIntervals, lastLocalDays, localDate, localPeriod, zoneOffsetMinutes } from '../src/domain/periods';
+import { expectedIntervals, lastLocalDays, localDate, localPeriod, todayHere, zoneOffsetMinutes } from '../src/domain/periods';
+import { delegationPeriod, delegationState, suggestedDelegationDays } from '../src/field-edge';
 
 describe('local reporting periods', () => {
   it('Grenada (UTC−4, no DST): a local day starts at 04:00 UTC', () => {
@@ -60,5 +61,24 @@ describe('C.11A: how many 15-minute readings a complete bucket has', () => {
   it('only while the facility was in service', () => {
     const w = { from: new Date('2026-08-16T04:00:00Z'), to: new Date('2026-08-21T04:00:00Z') }; // 16 to 20 August in Grenada
     expect(expectedIntervals('2026-08-01', 'month', GD, w)).toBe(5 * 96); expect(expectedIntervals('2026-08-15', 'day', GD, w)).toBe(0); expect(expectedIntervals('2026-08-16', 'day', GD, w)).toBe(96); expect(expectedIntervals('2026-08-15T10', 'hour', GD, w)).toBe(0);
+  });
+});
+
+describe('the days of a service delegation (C.11A)', () => {
+  const inForce = (d: { from: string; to: string }, now: Date) => delegationState({ status: 'active', ...delegationPeriod(d.from, d.to)! }, now);
+  // Before C.11A the first day was the date in UTC: a request made after 20:00 in Grenada started tomorrow, and the approved job could not be found.
+  it.each(['2026-12-24T03:59:59Z', '2026-12-24T00:30:00Z', '2026-12-23T23:59:00Z', '2026-12-24T04:00:00Z', '2026-12-24T12:00:00Z', '2027-01-01T01:00:00Z', '2028-02-29T02:00:00Z'])('a request made at %s with the suggested days is in force at once', (t) => {
+    const now = new Date(t), days = suggestedDelegationDays(now);
+    expect(days.from).toBe(todayHere(now)); expect(inForce(days, now)).toBe('active');
+  });
+  it('a day is a day in Grenada, first and last included, on a computer with any clock', () => {
+    const p = delegationPeriod('2026-12-23', '2026-12-24')!;
+    expect(p).toEqual({ effectiveFrom: '2026-12-23T04:00:00.000Z', expiresAt: '2026-12-25T03:59:59.000Z' });
+    const at = (t: string) => delegationState({ status: 'active', ...p }, new Date(t));
+    expect(['2026-12-23T03:59:59Z', '2026-12-23T04:00:00Z', '2026-12-25T03:59:58Z', '2026-12-25T03:59:59Z'].map(at)).toEqual(['scheduled', 'active', 'active', 'expired']);
+  });
+  it('a later first day stays later, and what is no day is no period', () => {
+    expect(inForce({ from: '2026-12-25', to: '2027-01-25' }, new Date('2026-12-24T23:00:00Z'))).toBe('scheduled');
+    expect(delegationPeriod('', '2026-12-24')).toBeNull(); expect(delegationPeriod('2026-12', '2026-12-24')).toBeNull(); expect(delegationPeriod('2026-02-30', '2026-12-24')).toBeNull();
   });
 });

@@ -252,5 +252,23 @@ export function createTroposClient(opts: ClientOptions) {
   };
 }
 
+type OwnCopy = Record<string, unknown> & { requestId: string; completeness: { complete: boolean; next: string | null; stored: Record<string, number>; received?: Record<string, number>; notIncluded: string[] } };
+/**
+ * The whole copy of a person's own data, as one object. A large one comes in parts; a part that cannot be read makes the call fail, so that
+ * nobody saves a file with something missing. `complete` is true only when every list has at least as many records as were stored.
+ */
+export async function ownDataCopy(request: <T>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>): Promise<OwnCopy> {
+  const copy = await request<OwnCopy>('POST', '/v1/me/export', {}), { stored, notIncluded } = copy.completeness;
+  const lists = Object.fromEntries(Object.keys(stored).map((k) => [k, [...((copy[k] ?? []) as unknown[])]]));
+  for (let next = copy.completeness.next; next;) {
+    const part = await request<{ records: Record<string, unknown[]>; next: string | null }>('POST', `/v1/me/export/${encodeURIComponent(copy.requestId)}/parts`, { after: next });
+    if (part.next === next) throw new Error('the next part of the copy is the same part again');
+    for (const [k, rows] of Object.entries(part.records)) { const to = (lists[k] ??= []); for (const r of rows) to.push(r); }
+    next = part.next;
+  }
+  const received = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
+  return { ...copy, ...lists, completeness: { complete: Object.entries(stored).every(([k, n]) => (received[k] ?? 0) >= n), next: null, stored, received, notIncluded } };
+}
+
 export type TroposClient = ReturnType<typeof createTroposClient>;
 export * from './auth';

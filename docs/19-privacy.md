@@ -36,7 +36,7 @@ Financial and audit classes are `keep` and cannot be swept. Values are proposals
 
 | Right | How | Notes |
 |---|---|---|
-| Access / portability | `POST /v1/me/export` → JSON bundle: *Download my data* in Driver (Privacy), and since C.10.9 in Energy (top of the page) and Field (foot of the page) | Only the requester's data. Since C.10.9 also visits, working times, notes (when and where, not the words about a customer's installation) and uploads of Tropos Field; no more than five times a day |
+| Access / portability | `POST /v1/me/export` → one JSON file: *Download my data* in Driver (Privacy), Energy (top of the page) and Field (foot of the page) | Only the requester's data, at most five copies a day. Since C.11A no list is cut: a large copy comes in parts that the app joins, and the file says how many records are stored and what is not in it (next section) |
 | Rectification | `POST /v1/me/profile` | Name, phone, locale |
 | Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`). **Off since C.10.8** (`PRIVACY_ERASURE=off`): an approval is refused until REAP has decided who approves and when (§3a) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
 | Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry |
@@ -57,6 +57,30 @@ For REAP to decide before real personal data is erased:
 4. what remains: payments, issued reports, evidence and the audit log stay without the name.
 
 Then `PRIVACY_ERASURE=on` allows approvals through the API. Two people, a time limit and buttons on the screen are further work.
+
+## 3b · What a copy holds, and what it is not (C.11A)
+
+Two different things are called "export". They must not be mixed up in a contract or in an answer to a customer.
+
+| | Copy of one's own data | Everything of a customer organisation |
+|---|---|---|
+| For whom | One person who has an account | The organisation, at the end of a contract or on request |
+| Holds | The account, roles, consents, requests, vehicles and their readings, charging, payments, wallet, support messages, notifications, sign-ins; in Field: visits, steps, times, and when and where notes and measurements were made; the list of uploads; use of the assistant; the person's actions in the audit log | Facilities, readings, reports, work orders, evidence, documents, people, audit log |
+| Exists | Yes, `POST /v1/me/export` | **No.** Single facilities and reports can be saved one by one. One export of everything is B61 (`docs/111-developer-takeover-package.md`) and must be there before the first contract ends |
+
+**Complete means:** every list is given from the oldest record to the newest. `completeness.stored` in the file is the number of records of each
+list when the copy was asked for, `completeness.received` what is in the file, `completeness.complete` whether nothing is missing. Until C.11A
+five lists were cut (1,000 notifications, 5,000 vehicle readings, 200 sign-ins, 2,000 actions; the newest were given) and the file did not say so.
+
+**Large copies:** one answer holds at most 20,000 records. The rest is asked for with `POST /v1/me/export/{id}/parts`, by the same person, within
+24 hours. When a part cannot be read, the app saves nothing and says so. A tool that uses the API itself must follow `completeness.next` until it is null.
+
+**Not in the file, and said in it (`completeness.notIncluded`):** the content of uploaded files, the words and values recorded about a customer's
+installation, the records of the organisation, and the security log. **DRAFT:** what a person is entitled to receive, in which time, and who
+answers for it (REAP or its customer) is not decided here. It needs REAP and counsel.
+
+A test compares the tables that hold a person with the lists of the copy; a new table fails it until somebody decides
+(`services/core-api/test/c11a-own-export.test.ts`).
 
 ## 4 · DPIA framework
 

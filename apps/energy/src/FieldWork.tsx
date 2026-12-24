@@ -3,7 +3,7 @@
 // Verification here is supervisor verification of recorded activity only — commissioning acceptance and report approval
 // keep their existing Energy controls. Resolving a sync exception records a decision; it never applies the operation.
 import { useCallback, useEffect, useState } from 'react';
-import { DELEGATION_ACTIVITIES, FORM_TEMPLATES, MAX_DELEGATION_DAYS } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, DELEGATION_ACTIVITIES, FORM_TEMPLATES, MAX_DELEGATION_DAYS, delegationPeriod, suggestedDelegationDays } from '@tropos/shared';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TabPanel, Tabs, fmtDate } from '@tropos/ui-web';
 import { api, failure, STATE_TONE, Words, words, type Fetcher, type People, type Tenant, type Toast } from './fieldApi';
 import { Dispatch } from './FieldDispatch';
@@ -120,7 +120,7 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
         return (
           <div key={d.id} style={{ borderTop: '1px solid var(--tp-color-line)', padding: '10px 0', display: 'grid', gap: 6 }}>
             <span><Badge tone={STATE_TONE[d.state] ?? 'neutral'}>{words(d.state)}</Badge> <strong>{d.provider ?? d.providerTenantId}</strong> for <strong>{d.customer ?? d.customerTenantId}</strong>{d.reference ? ` · ${d.reference}` : ''}</span>
-            <span style={{ color: 'var(--tp-color-text-muted)' }}>{d.installations ? d.installations.map((x) => x.name ?? x.id).join(', ') : `${d.energySiteIds.length} installation${d.energySiteIds.length === 1 ? '' : 's'}`} · {d.activities.map(words).join(', ')} · {fmtDate(d.effectiveFrom)} to {fmtDate(d.expiresAt)}</span>
+            <span style={{ color: 'var(--tp-color-text-muted)' }}>{d.installations ? d.installations.map((x) => x.name ?? x.id).join(', ') : `${d.energySiteIds.length} installation${d.energySiteIds.length === 1 ? '' : 's'}`} · {d.activities.map(words).join(', ')} · {fmtDate(d.effectiveFrom, { timeZone: DEFAULT_TIMEZONE })} to {fmtDate(d.expiresAt, { timeZone: DEFAULT_TIMEZONE })}{d.state === 'scheduled' ? '. Approved; visits can be planned from the first day' : ''}</span>
             {approver.has(d.customerTenantId) && member.has(d.providerTenantId) && d.status === 'proposed' ? <Notice tone="info">You belong to the provider as well, so someone else in the customer's organisation decides.</Notice> : null}
             {canDecide || canRevoke ? <Field label={canDecide ? 'Note (optional for approval)' : 'Reason (at least 5 characters)'}>{(i) => <Input id={i.id} value={note} onChange={(e) => setNotes({ ...notes, [d.id]: e.target.value })} />}</Field> : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -142,19 +142,19 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
   );
 }
 
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 /** A provider asks a customer to approve it. The provider cannot search for customers: the customer hands over the codes. */
 function AskCustomer({ fetcher, providers, toast, onDone }: { fetcher: Fetcher; providers: Tenant[]; toast: Toast; onDone: () => Promise<void> }) {
-  const [f, setF] = useState({ customer: '', sites: '', activities: ['service_visit'] as string[], from: day(0), to: day(90), reference: '' });
+  const [f, setF] = useState({ customer: '', sites: '', activities: ['service_visit'] as string[], ...suggestedDelegationDays(new Date()), reference: '' });
   const [busy, setBusy] = useState(false);
   const sites = f.sites.split(/[\s,;]+/).filter(Boolean);
-  const ready = f.customer.trim() && sites.length && f.activities.length && f.from && f.to;
+  const period = delegationPeriod(f.from, f.to), later = f.from > suggestedDelegationDays(new Date()).from;
+  const ready = f.customer.trim() && sites.length && f.activities.length && period;
   const send = async () => {
     setBusy(true);
     try {
       await api(fetcher, 'POST', '/v1/service-delegations', { providerTenantId: providers[0]!.id, customerTenantId: f.customer.trim(), energySiteIds: sites, activities: f.activities,
-        effectiveFrom: new Date(`${f.from}T00:00:00`).toISOString(), expiresAt: new Date(`${f.to}T23:59:59`).toISOString(), ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) });
-      toast('Request sent. Work can start once the customer has approved it in Tropos.'); setF({ ...f, customer: '', sites: '', reference: '' }); await onDone();
+        ...period, ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) });
+      toast(later ? `Request sent. Once the customer has approved it, work can start on ${fmtDate(f.from)}.` : 'Request sent. Work can start once the customer has approved it in Tropos.'); setF({ ...f, customer: '', sites: '', reference: '' }); await onDone();
     } catch (e) { toast(failure(e), 'warn'); } finally { setBusy(false); }
   };
   return (
@@ -162,8 +162,8 @@ function AskCustomer({ fetcher, providers, toast, onDone }: { fetcher: Fetcher; 
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}>
         <Field label="Customer's organisation code" required>{(i) => <Input id={i.id} value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })} placeholder="ten_…" autoCapitalize="none" spellCheck={false} />}</Field>
         <Field label="Installation codes" required hint="Several codes: separate them with a space">{(i) => <Input id={i.id} value={f.sites} onChange={(e) => setF({ ...f, sites: e.target.value })} placeholder="esite_…" autoCapitalize="none" spellCheck={false} />}</Field>
-        <Field label="From">{(i) => <Input id={i.id} type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />}</Field>
-        <Field label="Until" hint={`At most ${MAX_DELEGATION_DAYS} days`}>{(i) => <Input id={i.id} type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
+        <Field label="From" hint={later ? 'A later day: no visit can be planned before it' : 'The first day, in Grenada time'}>{(i) => <Input id={i.id} type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />}</Field>
+        <Field label="Until" hint={`The last day, included. At most ${MAX_DELEGATION_DAYS} days`}>{(i) => <Input id={i.id} type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
         <Field label="Contract or reference (optional)">{(i) => <Input id={i.id} value={f.reference} maxLength={120} onChange={(e) => setF({ ...f, reference: e.target.value })} />}</Field>
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: '10px 0' }}><legend style={{ fontSize: 13, fontWeight: 600 }}>What you ask to do there</legend>

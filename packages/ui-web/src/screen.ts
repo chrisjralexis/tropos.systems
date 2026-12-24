@@ -38,12 +38,12 @@ function visit(): { id: string; returning: boolean } {
  *  a few pixels higher or lower would move the reader along. Never against the person. It waits ten seconds for a slow connection
  *  (it was one, and then the person was left at the top), and one second after the last change (Firefox, C.10.6). */
 function returnTo(id: string, y: number): () => void {
-  let reached = false, timer: ReturnType<typeof setTimeout>;
+  let reached = false, height = 0, timer: ReturnType<typeof setTimeout>;
   const signs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const stop = () => { if (returningTo === id) returningTo = null; clearTimeout(timer); size.disconnect(); removeEventListener('scroll', moved); for (const e of signs) removeEventListener(e, stop); };
-  // Dragging the scroll bar gives no other sign.
-  const moved = () => { if (reached && Math.abs(scrollY - y) > 40) { stop(); places.set(id, scrollY); } };
-  const go = () => { scrollTo({ top: y, behavior: 'instant' }); if (Math.abs(scrollY - y) < 2) reached = true; clearTimeout(timer); timer = setTimeout(stop, reached ? 1000 : 10_000); };
+  // Dragging the scroll bar gives no other sign. A page that has another height than before was moved by its content, not by the person (C.11A).
+  const moved = () => { if (!reached || Math.abs(scrollY - y) <= 40) return; if (document.documentElement.scrollHeight !== height) { go(); return; } stop(); places.set(id, scrollY); };
+  const go = () => { height = document.documentElement.scrollHeight; scrollTo({ top: y, behavior: 'instant' }); if (Math.abs(scrollY - y) < 2) reached = true; clearTimeout(timer); timer = setTimeout(stop, reached ? 1000 : 10_000); };
   const size = new ResizeObserver(go);
   returningTo = id;
   go();

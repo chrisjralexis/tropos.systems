@@ -27,7 +27,7 @@ const fitsPhone = async (page: Page) => { const was = page.viewportSize()!; awai
 test('approval, planning, review with evidence and the facility\'s record, without identifiers', async ({ browser, request }) => {
   test.setTimeout(120_000);
   const stamp = Date.now(), title = `SYNTHETIC inverter fan noise ${stamp}`, reference = `SYNTHETIC C11 ${stamp}`;
-  const open = async (as: string, hash: string, viewport = { width: 1280, height: 900 }) => { const p = await (await browser.newContext({ viewport })).newPage(); await p.goto(`${ENERGY}/?as=${as}${hash}`); return p; };
+  const open = async (as: string, hash: string, viewport = { width: 1280, height: 900 }) => { const p = await (await browser.newContext({ viewport, timezoneId: 'America/Grenada' })).newPage(); await p.goto(`${ENERGY}/?as=${as}${hash}`); return p; };
 
   // ── The customer reads its codes; the service manager asks for approval with them; the customer sees what for, and approves.
   const cust = await open(CUSTOMER, '#/field');
@@ -151,4 +151,43 @@ test('work a phone could not save is explained in words, and only a decision is 
   await expect(page.getByText('Your decision is recorded. Tropos did not change the visit.')).toBeVisible();
   await expect(item).toHaveCount(0);
   expect((await call(request, SUP, 'GET', `/v1/field/visits/${v.id}`)).observations).toEqual([]);
+});
+
+// C.11A: the form took the date of UTC for "today", so that a request made after 20:00 in Grenada started tomorrow; the customer approved it, and
+// the dispatcher was told that the job was finished or not permitted. The clock of the browser is set here; the API is not part of these two.
+for (const [zone, now] of [['America/Grenada', '2026-12-24T01:00:00Z'], ['America/Grenada', '2026-12-24T03:59:00Z'], ['America/Grenada', '2026-12-24T04:01:00Z'], ['UTC', '2026-12-24T01:00:00Z'], ['Asia/Tokyo', '2026-12-24T01:00:00Z'], ['America/Los_Angeles', '2026-12-24T05:00:00Z']] as const) {
+  test(`a request for approval suggests today in Grenada: ${now} on a computer in ${zone}`, async ({ browser }) => {
+    const page = await (await browser.newContext({ timezoneId: zone })).newPage(), today = now >= '2026-12-24T04' ? '2026-12-24' : '2026-12-23';
+    await page.clock.setFixedTime(new Date(now));
+    let sent: Record<string, unknown> = {};
+    await page.route('**/v1/service-delegations', (r) => { if (r.request().method() !== 'POST') return r.continue(); sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'sdl_test', status: 'proposed' } }); });
+    await page.goto(`${ENERGY}/?as=${SVC}#/field/delegations`);
+    await expect(page.getByLabel(/^From/)).toHaveValue(today);
+    await page.getByLabel(/^Customer's organisation code/).fill('ten_harbour'); await page.getByLabel(/^Installation codes/).fill(SITE);
+    await page.getByLabel(/^Until/).fill('2027-01-31');
+    await page.getByRole('button', { name: 'Send request' }).click();
+    await expect(page.getByText('Request sent. Work can start once the customer has approved it in Tropos.')).toBeVisible();
+    expect(sent).toMatchObject({ effectiveFrom: `${today}T04:00:00.000Z`, expiresAt: '2027-02-01T03:59:59.000Z' });
+    // A later first day is still possible, and is said.
+    await page.getByLabel(/^Customer's organisation code/).fill('ten_harbour'); await page.getByLabel(/^Installation codes/).fill(SITE); await page.getByLabel(/^From/).fill('2027-01-04');
+    await page.getByRole('button', { name: 'Send request' }).click();
+    await expect(page.getByText('Request sent. Once the customer has approved it, work can start on 4 Jan 2027.')).toBeVisible();
+    expect(sent.effectiveFrom).toBe('2027-01-04T04:00:00.000Z');
+  });
+}
+
+test('an approval that starts later is shown as such in planning, not as a refusal', async ({ browser, request }) => {
+  const stamp = Date.now(), from = new Date(stamp + 3 * 86_400_000), title = `SYNTHETIC later job ${stamp}`;
+  const d = await call(request, SVC, 'POST', '/v1/service-delegations', { providerTenantId: 'ten_reap', customerTenantId: 'ten_coral', energySiteIds: ['esite_coral_resort'], activities: ['uav_inspection'], effectiveFrom: from.toISOString(), expiresAt: new Date(stamp + 9 * 86_400_000).toISOString() });
+  await call(request, 'host@example.invalid', 'POST', `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' });
+  const wo = await call(request, MANAGER, 'POST', '/v1/work-orders', { energySiteId: 'esite_coral_resort', kind: 'thermal_drone', title });
+  const page = await (await browser.newContext({ timezoneId: 'America/Grenada' })).newPage(), day = from.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Grenada' });
+  let asked = 0; page.on('request', (r) => { if (r.url().includes('/v1/field/dispatch/work-orders')) asked++; });
+  await page.goto(`${ENERGY}/?as=${SVC}#/field?job=${wo.id}`);
+  await expect(page.getByText(/customer's approval has not started yet/)).toBeVisible();
+  await page.waitForTimeout(1500); expect(asked).toBeLessThanOrEqual(4); // development mode draws twice; the message about the job made the page load again and again, without end
+  await expect(page.getByText(new RegExp(`has approved REAP.* from ${day}\\. Visits can be planned from that day`))).toBeVisible();
+  await expect(page.getByLabel(/^Job/).locator('option', { hasText: title })).toHaveCount(0); // and nothing is opened early
+  await axe(page); await fitsPhone(page);
+  await call(request, 'host@example.invalid', 'POST', `/v1/service-delegations/${d.id}/revoke`, { reason: 'SYNTHETIC end of test' });
 });
