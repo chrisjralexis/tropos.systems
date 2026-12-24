@@ -21,6 +21,8 @@ body { margin: 0; background: var(--tp-color-surface); }
 .fd-toast--warn { border-color: var(--tp-color-warning-text); }
 .fd-x { background: none; border: 0; font-size: 20px; min-width: 44px; min-height: 44px; cursor: pointer; }
 .fd-video { width: 100%; max-height: 260px; background: #000; border-radius: var(--tp-radius-md); }
+.fd-mine { align-items: center; }
+.fd-mine a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--tp-space-2); }
 .fd-foot { color: var(--tp-color-text-muted); font-size: 12px; }
 /* Below 16 px, an iPhone zooms the page when a field is touched. */
 .fd-main .tp-input { font-size: 16px; min-height: 44px; }
