@@ -481,7 +481,8 @@ export function EnergyApp() {
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
-    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !d && !known)),
+    // Field work needs no facilities to be drawn. The line above it went away a moment later, and its tabs jumped by their own height from under the pointer (C.11A).
+    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && !(route.name === 'field' && me) && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !d && !known)),
     // Phase 6.6: say what could not be loaded, in plain words (failureText), not only the server's message.
     // C.9.1 (C91-ENG-02): an account without an Energy role (for example an organisation administrator, who manages people
     // but sees no energy data by role) is told what is missing and who can grant it, not shown a technical load error.

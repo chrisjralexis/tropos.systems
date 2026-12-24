@@ -16,6 +16,7 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Field):** a request for a customer's approval that was made after 20:00 in Grenada started tomorrow. The customer approved it, and the dispatcher was told that the job was finished or not permitted. The days of an approval are days in Grenada now, on every computer, and the form says so.
 - **Added (Field):** an approval that starts on a later day is named in planning with its first day. It is no longer mistaken for a refusal; nothing can be planned before that day.
 - **Fixed (Energy):** the page for planning a visit asked the API for its lists again and again, without end, when it was opened for a job that is finished or not permitted.
+- **Fixed (Energy):** the tabs of Field work jumped by their own height while the facilities were loading, and a click could be lost.
 - **Fixed (all web applications):** Back returned some lines too high when a part of the page above arrived late.
 - **Fixed (privacy):** the copy of one's own data left out old notifications, vehicle readings, sign-ins and actions above fixed numbers, and did not say so. Every record is in it now, a large copy comes in parts, and the file states how many records are stored and what is not in it, and why. It also holds what was missing entirely: assignments of vehicles, favourites, wallet balance, support messages, registered phones, requests, steps and measurements in Field, use of the assistant.
 

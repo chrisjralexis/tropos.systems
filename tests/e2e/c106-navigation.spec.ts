@@ -260,6 +260,15 @@ test('Energy: each part of field work has an address', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Service delegations' })).toHaveAttribute('aria-selected', 'true');
 });
 
+test('Energy: the tabs of field work stay where they are while the facilities load (C.11A)', async ({ page }) => {
+  let release!: () => void; const held = new Promise<void>((ok) => { release = ok; });
+  await page.route(/\/v1\/energy\/sites(\?.*)?$/, async (r) => { await held; await r.continue(); });
+  await page.goto(`${ENERGY}/${as('service.manager')}#/field/delegations`);
+  const tab = page.getByRole('tab', { name: 'Dispatch' }), top = async () => Math.round((await tab.boundingBox())!.y);
+  await expect(tab).toBeVisible({ timeout: 20_000 }); await page.evaluate(() => document.fonts.ready); const before = await top(), answered = page.waitForResponse(/\/v1\/energy\/sites/);
+  release(); await answered; await page.waitForTimeout(300); expect(await top()).toBe(before); // it was 39 px, and a click on its way was lost
+});
+
 test('Transition: what was opened for one country is closed for the next, and the chosen period can be shared', async ({ page }) => {
   await page.goto(`${TRANSITION}/${as('transition.fourcountries')}#/submissions/GD`);
   await page.getByRole('button', { name: 'History' }).first().click();
