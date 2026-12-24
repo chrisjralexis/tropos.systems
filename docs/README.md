@@ -22,7 +22,7 @@
 
 | Topic | Documents |
 |---|---|
-| Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.4.md) |
+| Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.5.md) |
 | Environments and capabilities | [20](20-environments.md), [52](52-capabilities.md) |
 | Deployment | **[110](110-private-staging-one-page.md) private staging on one page**, [67](67-deployment-runbook.md) runbook, [78](78-staging-setup-guide.md) staging step by step, [80](80-dokploy-staging-package.md) Dokploy, [42](42-deployment.md) container and rollback, [103](103-field-edge-staging-package.md) Field and Edge, [107](107-staging-readiness.md) what is missing for staging |
 | Operation: backup, recovery, monitoring, incidents | [58](58-operations-runbook.md) |

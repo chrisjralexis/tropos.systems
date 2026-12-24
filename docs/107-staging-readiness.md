@@ -1,12 +1,12 @@
-# 107 · What stands between 1.0.0-rc.4 and a private staging system
+# 107 · What stands between 1.0.0-rc.5 and a private staging system
 
 23 December 2026. One list, from the [owner register](qa/owner-action-register.md), the [staging runbook](qa/c9r-staging-runbook.md#5-private-staging-deployment-procedure-c3) and the
-[Dokploy package](80-dokploy-staging-package.md). **The way itself, on one page for a developer who does not know Tropos: [110](110-private-staging-one-page.md).** This page says what is done and what is missing. **Nothing is provisioned, published or deployed.** `v1.0.0-rc.4` is tagged at `a1ce372` ([evidence](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4)).
+[Dokploy package](80-dokploy-staging-package.md). **The way itself, on one page for a developer who does not know Tropos: [110](110-private-staging-one-page.md).** This page says what is done and what is missing. **Nothing is provisioned, published or deployed.** `1.0.0-rc.5` is set and has no tag yet ([nomination](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5)); the last tag is `v1.0.0-rc.4` at `a1ce372` ([evidence](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4)).
 
 | Part | Done | Open |
 |---|---:|---:|
 | [1. Software](#1-software-done) | 17 | 0 |
-| [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 6 |
+| [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 1 | 7 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
@@ -25,7 +25,7 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 3 | Android and iOS compile, unsigned | Workflow "Native build" |
 | 4 | Start on Windows; developer commands on Windows and macOS | Workflows "Windows start-up", "Developer tasks on Windows and macOS" |
 | 5 | Image: no shell, no package manager, not run as administrator; started with worker, web servers and the way in for gateways | CI, container jobs |
-| 6 | Upgrade from rc.3 and from rc.2 with data; 81 migrations | [Readiness §16](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4), [§15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
+| 6 | Upgrade from rc.4 with data that rc.4 made; 82 migrations. Earlier: from rc.3 and rc.2 | [114](114-upgrade-from-rc4.md); [Readiness §16](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4), [§15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
 | 7 | Backup and restore on a **new** server and bucket: every table compared by content, every file by its hash | `scripts/staging-rehearsal.mjs recover`, in CI; [58 §3](58-operations-runbook.md) |
 | 8 | Sign-in through an identity provider (a simulated one), invitations | CI, container and browser jobs |
 | 9 | Uploads stay locked until the scanner answers; the scanner stopped | CI, scanner job |
@@ -46,6 +46,7 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 |---|---|---|
 | ☑ | A next candidate, `1.0.0-rc.4`: the Node.js of rc.3 is behind a security release ([review](security/c10.8-container-review.md)), and rc.3 has errors in figures and imports ([notes](../release/notes/v1.0.0-rc.4.md#why-not-rc3)) | OA-C108-01 |
 | ☑ | The tag `v1.0.0-rc.4`, on `a1ce372` | OA-C108A-02 |
+| ☐ | The tag `v1.0.0-rc.5`, on the exact commit | OA-C11A-01 |
 | ☐ | `libc6`: wait for Debian, or an exception with an end date. **An exception has to be in the tagged source.** Debian plans no update of its own for it, so waiting can take weeks ([review §5](security/c10.8-container-review.md#5-looked-at-again-23-december-2026-evening-c109)) | OA-C105-01 |
 | ☐ | HAProxy, ClamAV, Traefik: wait, or images of our own with Alpine's correction | OA-42, OA-C9R-01 |
 | ☐ | Publish the image, in a private package | OA-24, OA-40 |

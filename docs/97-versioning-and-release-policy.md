@@ -37,7 +37,7 @@ Every version is [SemVer 2.0.0](https://semver.org), without build metadata:
 ## 2. Ecosystem and component versions
 
 **The ecosystem version.** It is the root `package.json` version. It names a tested combination of components; the
-first was **1.0.0-rc.1**, the current one is **1.0.0-rc.4**. While the Core API defines the release, the Core API package carries the same version. Its
+first was **1.0.0-rc.1**, the current one is **1.0.0-rc.5**. While the Core API defines the release, the Core API package carries the same version. Its
 `/v1/meta` reports it, together with:
 - the ecosystem version and channel;
 - the API contract version;
@@ -45,9 +45,9 @@ first was **1.0.0-rc.1**, the current one is **1.0.0-rc.4**. While the Core API 
 
 **Component versions are independent** and are not forced into step:
 
-| Component | Version at 1.0.0-rc.4 | Basis |
+| Component | Version at 1.0.0-rc.5 | Basis |
 |---|---|---|
-| Core API | 1.0.0-rc.4 | defines the release candidate |
+| Core API | 1.0.0-rc.5 | defines the release candidate |
 | Energy, Operations, Transition | 0.1.0 | retained; first MINOR when their own contract changes |
 | Driver | 1.0.0 (iOS build 1, Android versionCode 1) | native identity preserved (§8) |
 | Website | 0.1.0 | unpublished |
@@ -144,7 +144,7 @@ Additional modes:
 
 ## 7. API compatibility
 
-- The API is `/v1`, OpenAPI contract version **1.0.0-rc.4** (`info.version`).
+- The API is `/v1`, OpenAPI contract version **1.0.0-rc.5** (`info.version`).
 - Within v1, changes are additive: new endpoints, new optional fields and new enum values that clients must tolerate.
 - These are **breaking** and need `/v2` for that resource (never a silent change):
   - removing or renaming a field or endpoint;

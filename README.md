@@ -1,6 +1,6 @@
 # Tropos — Caribbean energy & mobility platform (REAP Ltd.)
 
-Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.4**, tagged as a release candidate for private staging, plus later changes ([CHANGELOG](CHANGELOG.md)). Nothing is deployed. The products share one backend, identity model and data standard:
+Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.5**, a release candidate for private staging ([CHANGELOG](CHANGELOG.md)). It is released only when its annotated tag exists; `v1.0.0-rc.4` is the earlier tag. Nothing is deployed. The products share one backend, identity model and data standard:
 
 | Product | What it is |
 |---|---|

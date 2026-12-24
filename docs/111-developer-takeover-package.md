@@ -17,7 +17,7 @@
 
 **What REAP can offer first.** Tropos Energy and Tropos Field for one to three solar systems that are already running: readings from a file of the manufacturer's portal, performance with the source of every figure, visits and checklists, and monthly reports that a second person approves.
 
-**State.** `v1.0.0-rc.4` is tagged for a **private staging**. An independent audit then found errors in Energy and Field; they are corrected on `main` ([register](qa/c11a-audit-register.md)), **not in rc.4**. A new candidate is proposed and waits for the owner. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
+**State.** `v1.0.0-rc.4` is tagged for a **private staging**. An independent audit then found errors in Energy and Field; they are corrected on `main` ([register](qa/c11a-audit-register.md)), **not in rc.4**. `1.0.0-rc.5` has them; its tag waits for the owner. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
 
 **What stands in the way.** Of the known errors in the first offering none is open. That is not the same as "no errors": two outside reviews found some that every test had missed, and nobody has tried Tropos with a real file, a real telephone or a real host. Beside that: an account for each service, a new candidate, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
 

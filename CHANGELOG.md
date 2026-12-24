@@ -11,6 +11,23 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.0-rc.5] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.4, which should not be deployed.
+Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
+
+- **Added, changed, fixed and security:** the parts below.
+- **Breaking:** none. Five API operations are new, none was removed, no described field or parameter is gone, and nothing became required.
+- **Migrations:** `0097`, additive (one table). 1.0.0-rc.4 runs on it. Before an update from rc.4: [114](docs/114-upgrade-from-rc4.md).
+- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
+  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
+
+The parts follow, newest first, as they were merged.
+
 ### Before the next candidate: the update from rc.4, and the takeover (C.11B)
 
 - **Added:** the check before an update names readings whose origin rc.4 may have changed. It changes nothing, because the right origin cannot be known.
