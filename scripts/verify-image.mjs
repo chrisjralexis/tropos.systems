@@ -36,8 +36,11 @@ let codeWritable=true; try{fs.accessSync('/app/services/core-api/dist',fs.consta
 let dataWritable=false; try{fs.accessSync('/data/objects',fs.constants.W_OK);dataWritable=true}catch{}
 let osPatch='missing'; try{osPatch=fs.readFileSync('/etc/tropos-os-patch','utf8').trim()}catch{} let osManifest=null; try{osManifest=fs.readFileSync('/etc/tropos-os-patch.manifest','utf8')}catch{}
 const ver=(p)=>{try{return /^Version: (.+)$/m.exec(fs.readFileSync('/var/lib/dpkg/status.d/'+p,'utf8'))[1]}catch{return null}};
-console.log(JSON.stringify({osPatch,osManifest,libc6:ver('libc6'),libssl:ver('libssl3t64'),present:absent,forbidden,packages:top.length,codeWritable,dataWritable,node:process.version,uid:process.getuid()}));`;
+const files=(d)=>{try{return fs.readdirSync(d,{recursive:true}).length}catch{return 0}}; const locales=files('/usr/lib/locale')+files('/usr/share/i18n');
+console.log(JSON.stringify({osPatch,locales,lang:process.env.LANG??process.env.LC_ALL??null,osManifest,libc6:ver('libc6'),libssl:ver('libssl3t64'),present:absent,forbidden,packages:top.length,codeWritable,dataWritable,node:process.version,uid:process.getuid()}));`;
 const r = JSON.parse(execFileSync('docker', ['run', '--rm', '--network', 'none', image, 'node', '-e', probe], { encoding: 'utf8' }).trim());
+// C.11A: what the assessment of CVE-2026-146838 (libc6, character set CP1255) rests on. Without locale files no program in the image can be switched to that set.
+check(r.locales === 0 && r.lang === null, `no system locale is installed or chosen (files: ${r.locales}, LANG: ${r.lang ?? 'not set'})`);
 check(r.present.length === 0, `no shell, package manager or OS tools (${r.present.join(', ') || 'none present'})`);
 check(r.forbidden.length === 0, `only server production dependencies (${r.packages} packages; forbidden present: ${r.forbidden.join(', ') || 'none'})`);
 check(r.uid === 10001, `processes run as uid ${r.uid}`);

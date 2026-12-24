@@ -120,7 +120,7 @@ async function until(what, seconds, test) {
   for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) stop(`${what} did not happen within ${seconds} s`); await new Promise((r) => setTimeout(r, 1000)); }
 }
 const health = (service) => { const id = stack(['ps', '-q', service], { allowFail: true }).stdout.trim(); return id ? docker(['inspect', '--format', '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}', id], { allowFail: true }).stdout.trim() : 'absent'; };
-export const psql = (sql, { db = 'tropos', user = 'provider_admin', input } = {}) => outside(['exec', '-T', 'postgres', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', user, '-d', db, '-qtA', ...(input ? ['-f', '-'] : ['-c', sql])], input ? { input } : {}).stdout.trim();
+export const psql = (sql, { db = 'tropos', user = 'provider_root', input } = {}) => outside(['exec', '-T', 'postgres', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', user, '-d', db, '-qtA', ...(input ? ['-f', '-'] : ['-c', sql])], input ? { input } : {}).stdout.trim();
 
 const bucket = (s, name = 'tropos-rehearsal') => docker(['run', '--rm', '-i', '--network', 'tropos-rehearsal-outside', '-v', `${f('ca.crt')}:/ca.crt:ro`, '-e', 'NODE_EXTRA_CA_CERTS=/ca.crt', '-e', 'S3_ID', '-e', 'S3_KEY', '-e', 'S3_NAME', s.image, 'node', '--input-type=module', '-'], { allowFail: true, env: { S3_ID: s.secrets.s3AdminId, S3_KEY: s.secrets.s3AdminKey, S3_NAME: name }, input: `
 import { AwsClient } from 'aws4fetch';
@@ -150,18 +150,18 @@ async function up({ image, profiles }) {
   say('2 · the outside: database, storage, identity provider, alert receiver, Traefik');
   docker(['network', 'create', 'dokploy-network'], { allowFail: true });
   outside(['up', '-d', '--quiet-pull']);
-  await until('the database', 60, () => outside(['exec', '-T', 'postgres', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_admin'], { allowFail: true }).status === 0);
+  await until('the database', 60, () => outside(['exec', '-T', 'postgres', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_root'], { allowFail: true }).status === 0);
 
   // The bucket, private and with versions, as the provider's console would make it.
   await until('the storage', 60, () => bucket(s).status === 0);
 
   say('3 · database set up with deploy/managed-db-setup.sql, as the provider\'s administrator');
-  outside(['exec', '-T', 'postgres', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-v', `owner_password=${s.secrets.dbOwner}`, '-v', `runtime_password=${s.secrets.dbRuntime}`, '-U', 'provider_admin', '-d', 'postgres', '-q', '-f', '-'], { input: readFileSync(path.join(ROOT, 'deploy/managed-db-setup.sql'), 'utf8') });
+  psql('CREATE ROLE provider_admin LOGIN CREATEROLE CREATEDB', { db: 'postgres' }); // what a provider gives: no superuser (C.11A)
+  outside(['exec', '-T', 'postgres', 'psql', '-X', '-v', `owner_password=${s.secrets.dbOwner}`, '-v', `runtime_password=${s.secrets.dbRuntime}`, '-U', 'provider_admin', '-d', 'postgres', '-q', '-f', '-'], { input: readFileSync(path.join(ROOT, 'deploy/managed-db-setup.sql'), 'utf8') });
 
   say('4 · migrations, by the owner login');
   const t = Date.now(); stack(['run', '--rm', 'migrate']);
   say(`    ${psql('SELECT count(*) || \' applied, head \' || max(name) FROM schema_migrations')} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
-  psql('GRANT tropos_system TO tropos_runtime; GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE;'); // block E: after the first migration
 
   say('5 · Tropos');
   stack(['up', '-d', '--quiet-pull']);

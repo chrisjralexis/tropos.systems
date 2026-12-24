@@ -77,9 +77,9 @@ The API **refuses to start** on unsafe values, so a mistake shows at deploy time
 ## 4. Database provisioning
 
 1. **REAP:** create a managed PostgreSQL 16 instance with PITR and TLS.
-2. As the provider's admin user, run `deploy/managed-db-setup.sql`. It creates the `tropos` database, the **non-superuser, non-BYPASSRLS** schema owner `tropos_owner` and (C.9V, block E) the separate runtime login `tropos_runtime`.
+2. As the provider's admin user, run `deploy/managed-db-setup.sql`. It creates the `tropos` database, the **non-superuser, non-BYPASSRLS** schema owner `tropos_owner` and the separate runtime login `tropos_runtime`, with their rights. The administrator needs `CREATEROLE` and `CREATEDB`, not a superuser; the passwords come from the environment, and it must end with 0 ([110 §4](110-private-staging-one-page.md#4-first-deployment)).
 3. `MIGRATION_DATABASE_URL=postgres://tropos_owner:<password>@<host>:5432/tropos?sslmode=verify-full&sslrootcert=/run/secrets/pg-ca.crt` (the migrate job only) and `DATABASE_URL=postgres://tropos_runtime:<password>@<host>:5432/tropos?…` (the API and worker; same TLS parameters).
-4. The migration job creates the `tropos_app` (requests) and `tropos_system` (system paths) roles unless block B created them; grant both to `tropos_runtime` as block E shows. Staging and production refuse to start as the owner.
+4. The same file makes the roles without a login, `tropos_app` (requests), `tropos_system` (system paths) and `tropos_evidence_custodian`, before the first migration, so nothing has to be granted by hand afterwards (C.11A). Staging and production refuse to start as the owner.
 5. `cli.mjs verify` checks all of this: no login is superuser or BYPASSRLS, the runtime login owns nothing and cannot create objects, TLS is on, RLS is active, and migrations match their checksums.
 
 ## 5. Identity-provider configuration

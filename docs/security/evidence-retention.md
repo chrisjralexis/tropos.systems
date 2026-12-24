@@ -32,7 +32,7 @@ reason, requested by, approved by)`:
 * each disposal is recorded in `evidence_disposal_authorisations` (with the database login that ran it) and in
   `evidence_disposals`. Neither can be changed or deleted.
 
-How a custodian login is created is in `deploy/managed-db-setup.sql` (block B2). No such login exists until the owner
+How a custodian login is created is in `deploy/managed-db-setup.sql` (part E). No such login exists until the owner
 approves the procedure. **Residual:** the application's login owns the schema (it runs migrations), so whoever holds
 that credential can still change the database directly; separating the migration login from the runtime login is
 recommended for production (see the C.9R report).

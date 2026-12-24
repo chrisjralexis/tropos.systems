@@ -3,7 +3,7 @@
 // The migrate job connects as the owner (MIGRATION_DATABASE_URL in the compose files); the API and worker connect as a
 // separate runtime login that is a member of tropos_system (system paths) and tropos_app (requests), owns nothing and
 // cannot create objects, bypass row-level security, create roles or use the evidence-disposal exception.
-// database/migrations/0068_runtime_identity.sql and deploy/managed-db-setup.sql (block E) set this up.
+// database/migrations/0068_runtime_identity.sql and deploy/managed-db-setup.sql set this up.
 import type { Db } from './db';
 
 export interface RuntimeIdentity {
@@ -54,7 +54,7 @@ export async function enforceRuntimeIdentity(db: Db, profile: string): Promise<R
   if (!id || !id.problems.length) return id;
   if (profile === 'staging' || profile === 'production') {
     throw new Error(`runtime database login "${id.login}" is not separated from the schema owner: ${id.problems.join('; ')}. `
-      + 'Connect the API and worker as the runtime login (deploy/managed-db-setup.sql block E) and run migrations with MIGRATION_DATABASE_URL.');
+      + 'Connect the API and worker as the runtime login (deploy/managed-db-setup.sql) and run migrations with MIGRATION_DATABASE_URL.');
   }
   return id;
 }

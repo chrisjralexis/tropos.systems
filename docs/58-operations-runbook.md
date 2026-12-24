@@ -9,7 +9,7 @@ proposals for REAP to approve.
 | What | How | Schedule (proposal) | Retention |
 |---|---|---|---|
 | PostgreSQL (all tenant data, audit chain, ledger) | Managed point-in-time recovery (provider) | Continuous WAL | 7–14 days PITR window |
-| PostgreSQL logical dump | `scripts/db-backup.sh` (pg_dump custom format, with a manifest of every table's content) to separate storage | Daily 02:00 local, and before every migration | 30 daily, 12 monthly |
+| PostgreSQL logical dump | `scripts/db-backup.sh` (pg_dump custom format, with a manifest of every table's content) to separate storage | Every night with the files, `scripts/backup-nightly.sh`: also to another provider, read back and compared (C.11A); and before every migration | 30 daily, 12 monthly |
 | Uploaded files (documents, inspection images) | `scripts/objects-backup.sh` (manifest with SHA-256 for every object) | Daily, after the database dump | Same as the database dump it pairs with |
 | Object storage versioning | Provider setting | Always on | 30 days for non-current versions |
 | Secrets | Provider secret manager. Never in backups | On change | Provider |
@@ -33,7 +33,7 @@ Never restore over the live database. The live one stays as it is until the copy
 1. **New places:** an empty database (on a new server: `deploy/managed-db-setup.sql` first) and an empty bucket.
 2. **Database:** `TARGET_DATABASE_URL=<schema owner> TROPOS_IMAGE=<the release, by digest> scripts/db-restore.sh <file>.dump`.
    It refuses a target that is not empty, compares the copy with the manifest of the backup, **every table by its rows and its content**, the policies, triggers and rights, and only then applies newer migrations.
-3. **On a new server:** the two `GRANT` lines of `managed-db-setup.sql` block E, as the provider's administrator.
+3. **On a new server** the rights of the running login come from step 1; nothing is granted afterwards (C.11A).
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
 5. **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
    `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
@@ -46,7 +46,9 @@ With provider tools (point-in-time recovery) steps 1 and 2 are the provider's; t
 **Measured on one machine, synthetic data, 23 December 2026:** backup 2 s, restored on a new server and ready 10 s after the start; 149 tables the same by content. That says that the way works. How long it takes with real data
 on the real provider is measured in the staging drill; the targets of §2 are still proposals.
 
-**Monthly drill:** the same against the real provider before go-live and then monthly. CI also runs `scripts/backup-drill.mjs`.
+**Every week, without a person:** `scripts/restore-check.sh <folder>` restores the newest copy into a throwaway database and compares it. It shows that the copy is good, not that the service can be recovered.
+
+**Monthly drill:** the procedure above against the real provider, by a person, before go-live and then monthly. CI also runs `scripts/backup-drill.mjs`.
 
 ## 4 · Monitoring and alert thresholds (proposal)
 

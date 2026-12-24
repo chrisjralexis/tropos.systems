@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // C.9V VG-04: create (or refresh) a RUNTIME login for the API and worker on a disposable or rehearsal database, the way
-// an administrator does on managed PostgreSQL (deploy/managed-db-setup.sql block E). The connecting role must be able to
+// an administrator does on managed PostgreSQL (deploy/managed-db-setup.sql). The connecting role must be able to
 // create roles and hold ADMIN on tropos_app and tropos_system (true for the owner that ran the migrations with CREATEROLE).
 //   node scripts/db-runtime-login.mjs <owner-url> [login] [password]   → prints the runtime URL (same host, db and TLS)
 // Never use for a real deployment's credentials: the password here is supplied on the command line.

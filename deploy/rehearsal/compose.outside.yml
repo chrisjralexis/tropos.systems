@@ -15,21 +15,23 @@ services:
   postgres:                                 # stands in for managed PostgreSQL 16
     <<: *quiet
     image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}
-    environment: { POSTGRES_USER: provider_admin, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
+    environment: { POSTGRES_USER: provider_root, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
+    # provider_root is the provider's own superuser, which a customer never gets. The rehearsal makes `provider_admin`, who may create roles and
+    # databases and is no superuser, and sets Tropos up as that person does (C.11A).
     # hostssl only: the stand-in refuses a connection without TLS, as a managed provider is asked to.
     command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/secrets/db.crt", "-c", "ssl_key_file=/run/secrets/db.key", "-c", "hba_file=/run/secrets/pg_hba.conf", "-c", "max_connections=60"]
     secrets:
       - { source: db_crt, target: db.crt }
       - { source: db_key, target: db.key, uid: "70", gid: "70", mode: 0400 }
       - { source: pg_hba, target: pg_hba.conf }
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U provider_admin -d postgres"], interval: 2s, retries: 30 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U provider_root -d postgres"], interval: 2s, retries: 30 }
     mem_limit: 1g
     networks: { outside: { aliases: ["pg.rehearsal.example.invalid"] } }
   postgres-restored:                        # a second, NEW server for the restoration (`recover`)
     <<: *quiet
     profiles: [restore]
     image: ${PG_REHEARSAL_IMAGE:-postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf}
-    environment: { POSTGRES_USER: provider_admin, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
+    environment: { POSTGRES_USER: provider_root, POSTGRES_PASSWORD: "${REHEARSAL_DB_ADMIN_PASSWORD:?}", POSTGRES_DB: postgres }
     command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/secrets/db.crt", "-c", "ssl_key_file=/run/secrets/db.key", "-c", "hba_file=/run/secrets/pg_hba.conf", "-c", "max_connections=60"]
     secrets:
       - { source: db_crt, target: db.crt }
