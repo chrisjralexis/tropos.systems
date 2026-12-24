@@ -39,6 +39,8 @@ export async function harness(env: Record<string, string> = {}) {
   const api = {
     deps,
     svc,
+    /** For answers that are not JSON, such as a file. */
+    app,
     advance(ms: number) { now = new Date(now.getTime() + ms); },
     async token(email: string) {
       if (!tokens.has(email)) {

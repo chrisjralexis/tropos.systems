@@ -41,6 +41,7 @@ Folder: `services/core-api/src/modules`
 | [`intelligence.ts`](../../../services/core-api/src/modules/intelligence.ts) | Tropos Intelligence financial controls in the platform console (docs/83 §5). | `/v1/platform` (7) |
 | [`maintenance.ts`](../../../services/core-api/src/modules/maintenance.ts) | Asset maintenance for Tropos Energy (and chargers): • preventive maintenance plans → work orders generated ahead of the due date (daily job) • technician assignment, restricted to people who may work orders at that site • alarm … | `/v1/maintenance` (3), `/v1/work-orders` (2), `/v1/chargers`, `/v1/alarms`, `/v1/energy`, `/v1/reports` (3) |
 | [`network.ts`](../../../services/core-api/src/modules/network.ts) | Charging network management: sites, charger registration & commissioning, connectors and versioned tariffs. | `/v1/sites` (3), `/v1/chargers`, `/v1/tariffs` |
+| [`organisation-export.ts`](../../../services/core-api/src/modules/organisation-export.ts) | The copy of an organisation's records, and what has to be done when a customer leaves (C.11B, B61; docs/112). | `/v1/organisation` (2), `/v1/platform` |
 | [`payments.ts`](../../../services/core-api/src/modules/payments.ts) | Provider-neutral payment flows on top of PaymentProvider. | `/v1/wallet`, `/v1/payments` (4) |
 | [`planning.ts`](../../../services/core-api/src/modules/planning.ts) | Backends for the six Operations screens that were design samples: fleet charging schedule (advisory), depots & capacity, roles & data-access matrix, decarbonisation report with workings, grid impact (charging load profile). | `/v1/fleet` (9), `/v1/access`, `/v1/reports` (2) |
 | [`platform.ts`](../../../services/core-api/src/modules/platform.ts) | REAP platform administration: organisations, accounts, health, jobs, integrations, incidents, security events, audit integrity — with least privilege. | `/v1/platform` (19) |
@@ -88,6 +89,7 @@ Folder: `services/core-api/src/services`
 | [`jobs.ts`](../../../services/core-api/src/services/jobs.ts) | Durable background jobs (Postgres table `jobs`): enqueue with optional de-duplication key, exponential backoff on failure, dead-lettering after max attempts (alerted), and recovery of jobs whose worker died (lock expiry). |
 | [`messages.ts`](../../../services/core-api/src/services/messages.ts) | Provider-independent transactional messages (docs/77-transactional-communications.md). |
 | [`monitor.ts`](../../../services/core-api/src/services/monitor.ts) | Health checks used by /v1/system/health (platform admin) and the engine's monitor job. |
+| [`organisation-export.ts`](../../../services/core-api/src/services/organisation-export.ts) | The complete copy of an organisation's Energy and Field records (C.11B, B61): what is in it, what is not and why, and how it is written. |
 | [`own-export.ts`](../../../services/core-api/src/services/own-export.ts) | The copy of one's own data (POST /v1/me/export): what is in it, in which order, and how a large one is given in parts (C.11A). |
 | [`payments.ts`](../../../services/core-api/src/services/payments.ts) | Payment integrity: receipt numbering and refunds via an outbox. |
 | [`public-data-ocm.ts`](../../../services/core-api/src/services/public-data-ocm.ts) | Open Charge Map snapshot ingestion (Phase 6.7.3). Read-only public charging listings into public_charging_sites (migration 0041), never into Tropos-managed infrastructure. |
@@ -98,6 +100,7 @@ Folder: `services/core-api/src/services`
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
 | [`transition-data.ts`](../../../services/core-api/src/services/transition-data.ts) | Tropos Transition data access shared by the API and the seed (Phase 6.2): observations, period inputs (no double counting between granularities), and release manifests with database-verified hashes. |
 | [`watch.ts`](../../../services/core-api/src/services/watch.ts) | Who tells somebody when the worker has stopped? |
+| [`zip.ts`](../../../services/core-api/src/services/zip.ts) | A ZIP file written while it is read: nothing of it is held in memory but the present piece (C.11B). |
 
 ## Core: request, identity, database, storage, logs
 
@@ -181,6 +184,7 @@ Folder: `packages/shared/src`
 | [`index.ts`](../../../packages/shared/src/index.ts) | What the folder offers to others. |
 | [`integration-register.ts`](../../../packages/shared/src/integration-register.ts) | Integration verification register. One entry per external integration with its verification level, evidence and blocker. |
 | [`integrations/vendors.ts`](../../../packages/shared/src/integrations/vendors.ts) | Integration capability register — an ASSESSMENT, not a claim of access. |
+| [`privacy-notice.ts`](../../../packages/shared/src/privacy-notice.ts) | The privacy notices of Tropos: which there are, their version, and the text for people who work with Tropos Energy and Tropos Field (C.11B, B65). |
 | [`provenance.ts`](../../../packages/shared/src/provenance.ts) | Every figure Tropos shows must say where it came from and how old it is. |
 | [`public-data/contracts.ts`](../../../packages/shared/src/public-data/contracts.ts) | Source-independent contracts for public data (Phase 6.7.3). |
 | [`public-data/documents.ts`](../../../packages/shared/src/public-data/documents.ts) | Public document references (Phase 6.7.2): NDCs and energy policies, recorded as references only — title, date, link, version. |
@@ -202,6 +206,7 @@ Folder: `packages/ui-web/src`
 | File | What it is for |
 |---|---|
 | [`index.tsx`](../../../packages/ui-web/src/index.tsx) | Tropos Design System 2.0 — shared web components for Operations, Energy and Transition (Phase C.9.5). |
+| [`privacy.tsx`](../../../packages/ui-web/src/privacy.tsx) | The page "Privacy and your data" of Tropos Energy and Tropos Field (C.11B, B65). |
 | [`screen.ts`](../../../packages/ui-web/src/screen.ts) | Moving between the screens of a web application (C.10.6). |
 | [`version.ts`](../../../packages/ui-web/src/version.ts) | Version of the design system. |
 
@@ -251,6 +256,7 @@ Folder: `apps/energy/src`
 | [`Lifecycle.tsx`](../../../apps/energy/src/Lifecycle.tsx) | Equipment that took the place of other equipment (B39), and the end of a facility (B25). |
 | [`Maintenance.tsx`](../../../apps/energy/src/Maintenance.tsx) | Portfolio maintenance and due-date management. |
 | [`Onboarding.tsx`](../../../apps/energy/src/Onboarding.tsx) | The owner's onboarding checklist for a site. |
+| [`OrganisationCopy.tsx`](../../../apps/energy/src/OrganisationCopy.tsx) | The copy of an organisation's Energy and Field records, for the person who may have it (C.11B, B61; docs/112). |
 | [`PortfolioWorkspace.tsx`](../../../apps/energy/src/PortfolioWorkspace.tsx) | C.9.6 §8.1: the Energy portfolio as an engineering workspace, on Design System 2.0 components. |
 | [`Reporting.tsx`](../../../apps/energy/src/Reporting.tsx) | Reporting consent for Tropos Energy customers (no Tropos Operations access needed). |
 | [`Reports.tsx`](../../../apps/energy/src/Reports.tsx) | The controlled engineering report workspace for a facility. |
@@ -501,6 +507,7 @@ Folder: `scripts`
 | [`check-deploy.mjs`](../../../scripts/check-deploy.mjs) | C.8.4 deployment configuration checks (no network, no Docker needed). |
 | [`check-docs.mjs`](../../../scripts/check-docs.mjs) | Documentation check (Phase 6.3 §10; extended in Phase 6.4 §9): - every relative link in the repository's Markdown points to a file or folder that exists; - every #anchor (same file, or another Markdown file) names a heading that … |
 | [`check-exceptions.mjs`](../../../scripts/check-exceptions.mjs) | Validate deploy/trivyignore.yaml, the ONLY place a release-blocking vulnerability may be accepted. |
+| [`check-organisation-copy.mjs`](../../../scripts/check-organisation-copy.mjs) | Checks the copy of an organisation's records (docs/112) without Tropos: node scripts/check-organisation-copy.mjs &lt;file.zip&gt; Reads the file as any ZIP program would, and compares every entry with the manifest: checksum, size, … |
 | [`check-public-data.ts`](../../../scripts/check-public-data.ts) | No public data file is committed unless its licence allows publication in the public repository. |
 | [`check-release-governance.mjs`](../../../scripts/check-release-governance.mjs) | C.9V VG-01: the required-check inventory (release/required-checks.json) is the single source of the CI jobs a release must pass. |
 | [`check-secrets.mjs`](../../../scripts/check-secrets.mjs) | Secret and personal-data scan (Phase 6.4 §3). |

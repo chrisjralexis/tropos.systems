@@ -49,6 +49,7 @@ export function Template({ v }: { v: V }) {
               <>
                 <div style={{ "display": "flex", "alignItems": "center", "gap": "8px", "font": "400 12px Archivo,sans-serif", "color": "#A9C6C5", "flexWrap": "wrap" }}>
                   {v.userLine}
+                  <a href="#/privacy" style={{ "font": "500 12px Archivo,sans-serif", "color": "#A9C6C5", "minHeight": "24px", "display": "inline-flex", "alignItems": "center" }}>Privacy</a>
                   <button onClick={v.myData} disabled={v.myDataBusy} title="Everything Tropos holds about you, as a file" style={{ "minHeight": "28px", "padding": "0 10px", "border": "1px solid #2A6467", "borderRadius": "8px", "background": "transparent", "color": "#F6F5F2", "font": "600 12px Archivo,sans-serif", "cursor": "pointer" }}>
                     Download my data
                   </button>

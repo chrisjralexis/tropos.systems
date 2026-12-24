@@ -13,6 +13,8 @@ const AWAY = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'E
 const isAway = (e: unknown) => AWAY.has((e as { code?: string })?.code ?? '') || /^(Query read timeout|timeout exceeded when trying to connect|Connection terminated)/.test((e as Error)?.message ?? '');
 const said = (e: unknown) => (isAway(e) ? new PartAway('database', (e as { code?: string }).code ?? (e as Error).message, e) : e);
 
+const ONE_MOMENT = 'ISOLATION LEVEL REPEATABLE READ READ ONLY';
+
 export interface Queryable {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
 }
@@ -32,6 +34,8 @@ export interface Db extends Queryable {
   sys<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
   /** RLS-scoped transaction for request handling. */
   tx<T>(ctx: DbContext, fn: (q: Queryable) => Promise<T>): Promise<T>;
+  /** As tx, but read only and as of one moment: every query sees the database as it was at the first one, whatever others write meanwhile (C.11B). */
+  snapshot<T>(ctx: DbContext, fn: (q: Queryable) => Promise<T>): Promise<T>;
   exec(sql: string): Promise<void>;
   /** Run a multi-statement SQL script atomically (migrations). */
   script(sql: string): Promise<void>;
@@ -58,10 +62,10 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
       statement_timeout: statementMs, query_timeout: statementMs + 5_000, keepAlive: true, keepAliveInitialDelayMillis: 30_000, application_name: 'tropos-core' });
     const connect = () => pool.connect().catch((e) => { throw said(e); });
     pool.on('error', (e) => console.error(JSON.stringify({ level: 'error', msg: 'idle database connection error', error: e.message })));
-    const run = async <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>) => {
+    const run = async <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>, begin = 'BEGIN') => {
       const client = await connect(); let broken = false;
       try {
-        await client.query('BEGIN');
+        await client.query(begin);
         if (ctx) await applyContext(client as unknown as Queryable, ctx);
         const out = await fn(client as unknown as Queryable);
         await client.query('COMMIT');
@@ -80,6 +84,7 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
       query: (sql, params) => pool.query(sql, params as unknown[]).catch((e: unknown) => { throw said(e); }) as never,
       sys: (fn) => run(null, fn),
       tx: (ctx, fn) => run(ctx, fn),
+      snapshot: (ctx, fn) => run(ctx, fn, `BEGIN ${ONE_MOMENT}`),
       exec: async (sql) => { await pool.query(sql); },
       script: async (sql) => { await run(null, async (q) => { await q.query(sql); }); },
       close: () => pool.end(),
@@ -95,8 +100,9 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
   const { PGlite } = await import('@electric-sql/pglite');
   const lite = cfg.PGLITE_DIR ? new PGlite(cfg.PGLITE_DIR) : new PGlite();
   await lite.waitReady;
-  const run = <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>) =>
+  const run = <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>, mode?: string) =>
     lite.transaction(async (t) => {
+      if (mode) await t.query(`SET TRANSACTION ${mode}`);
       const q: Queryable = { query: (sql, params) => t.query(sql, params) as never };
       if (ctx) await applyContext(q, ctx);
       return fn(q);
@@ -106,6 +112,7 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
     query: (sql, params) => lite.query(sql, params) as never,
     sys: (fn) => run(null, fn),
     tx: (ctx, fn) => run(ctx, fn),
+    snapshot: (ctx, fn) => run(ctx, fn, ONE_MOMENT),
     exec: async (sql) => { await lite.exec(sql); },
     script: async (sql) => { await lite.transaction(async (t) => { await t.exec(sql); }); },
     close: () => lite.close(),

@@ -20,8 +20,8 @@
     "edge":          { "path": "services/edge-agent",     "version": "0.1.0-alpha.1", "status": "alpha", "note": "C.9E.1 laboratory agent (read-only Modbus TCP, synthetic simulator); not deployed to any site, no real equipment (docs/adr/0010-tropos-edge.md)" }
   },
   "database": {
-    "head": "0096_closed_facility_rollback_guard.sql",
-    "migrations": 81,
+    "head": "0097_privacy_notice_acknowledgements.sql",
+    "migrations": 82,
     "minimumCompatibleSchema": "0080_edge_gateways.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
@@ -29,7 +29,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.4",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "099c1f3067ec966875e5ceecd2bf7d899c98407cad62e7fb86e01fa09327997f",
+    "openapiSha256": "e7cecc67e753f61d39faa6a0b391edece7eec5029cdffee8b4e8f510ad2d67f4",
     "supportedMajors": ["v1"]
   },
   "protocols": {

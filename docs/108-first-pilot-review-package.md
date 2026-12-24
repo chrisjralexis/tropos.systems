@@ -44,7 +44,7 @@ Tropos does not decide any of these. "Today" is what the software does if nothin
 | D8 | Who approves that a person's data is erased for good, and when it may be refused | (a) one administrator; (b) two people; (c) one person after counsel | From C.10.8 on: erasing is off (`PRIVACY_ERASURE`); administrators see the requests. (a) is a setting; (b) is new work | Real personal data |
 | D9 | Rules of commissioning and of closing a facility (OA-C961-03, OA-C106-01) | [Drafts](qa/c9r-owner-policies-draft.md#2-commissioning-acceptance-policy-oa-c961-03) | Today: strict. Every item with evidence, two people | Customers with a new or closed facility |
 | D10 | How much data may be lost and how long a recovery may take ([proposal](58-operations-runbook.md)) | (a) the proposal; (b) stricter, at a higher cost | The frequency of backups and the provider's plan | Agreement, staging |
-| D11 | What a customer receives when leaving, and when REAP's copy is deleted | (a) files on request; (b) one complete export | Today: (a), see [part 8](#8--leaving-the-pilot). (b) is new work | Agreement |
+| D11 | What a customer receives when leaving, and when REAP's copy is deleted (OA-C11B-01) | (a) files on request; (b) one complete copy | Today (a). **(b) is built and switched off** ([112](112-organisation-copy-and-leaving.md)): REAP decides what is in it and who may ask. Deletion is not built | Agreement |
 | D12 | Start, length and end of the pilot; who may stop it (OA-C9R-03) | (a) 14 days in parallel and two monthly reports, about three months; (b) longer | None | Start |
 
 ## 3 · Permission to connect a facility
@@ -102,7 +102,7 @@ A comparison with an average of other customers would be a new use. It does not 
 
 ## 6 · Privacy notice, statement by statement
 
-For counsel. The notice is version `tropos-privacy-2026-11-draft` and says that it is a draft. **Tropos Driver shows it; Energy and Field show none yet** (B65): it is added when the text is approved, and until then REAP hands the notice out on paper.
+For counsel. The notice is version `tropos-privacy-2026-11-draft` and says that it is a draft. **Tropos Driver shows it.** Energy and Field have a notice of their own since C.11B, `tropos-work-privacy-2026-12-draft`, for people who work with Tropos. It is marked as a draft, names what is not decided in the place where the answer will be, and cannot be acknowledged in production (B65). Until a text is approved, REAP hands the notice out on paper.
 
 | The notice has to say | What Tropos does today | Open |
 |---|---|---|
@@ -127,7 +127,7 @@ The records and what protects them: [evidence retention](security/evidence-reten
 | # | Step | Who | In Tropos today |
 |---|---|---|---|
 | 1 | The customer says so in writing; REAP confirms the last day | Both | Outside Tropos |
-| 2 | Give the customer its data: energy as CSV, issued reports, documents, list of equipment and work | REAP | Energy: per facility, at most 400 days in one file. Reports and documents: one by one. **There is no single export of everything** (D11) |
+| 2 | Give the customer its data: energy, issued reports, documents, equipment, work and visits | REAP | **One file with all of it is ready and switched off until D11 is decided** ([112](112-organisation-copy-and-leaving.md)). Until then: energy per facility, at most 400 days in one file; reports and documents one by one |
 | 3 | Switch off the connection, and have the customer close the account at the manufacturer | REAP, customer | Yes, per connection |
 | 4 | Take away the access of the customer's people, and of technicians | REAP | Yes, per person; open sessions end at once |
 | 5 | Take back or switch off a gateway | REAP | Yes: the gateway is revoked and refused from then on |

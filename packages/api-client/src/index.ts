@@ -254,6 +254,21 @@ export function createTroposClient(opts: ClientOptions) {
 
 type OwnCopy = Record<string, unknown> & { requestId: string; completeness: { complete: boolean; next: string | null; stored: Record<string, number>; received?: Record<string, number>; notIncluded: string[] } };
 /**
+ * C.11B: the copy of an organisation's records (POST /v1/organisation/export) as a file. `ask` is a signed-in fetch. The end of a ZIP file is its table of
+ * contents: a file without it is half a file and is refused here, whatever the connection said.
+ */
+export async function organisationCopy(ask: (path: string, init: RequestInit) => Promise<Response>, organisationId: string, progress: (bytes: number) => void = () => {}): Promise<{ file: Blob; name: string }> {
+  const broken = () => new TroposApiError(0, 'invalid_response', 'The connection broke off, so the copy is not complete and was not saved. Try again.');
+  const r = await ask('/v1/organisation/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ organisationId }) });
+  if (!r.ok) { const e = ((await r.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null)?.error; throw new TroposApiError(r.status, (e?.code ?? 'internal') as ErrorCode, e?.message ?? `The copy could not be made (${r.status})`); }
+  const parts: Uint8Array<ArrayBuffer>[] = []; let size = 0;
+  try { const reader = r.body!.getReader(); for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as Uint8Array<ArrayBuffer>); progress(size += value.length); } } catch { throw broken(); }
+  const file = new Blob(parts, { type: 'application/zip' }), end = new Uint8Array(await file.slice(-22).arrayBuffer());
+  if (end.length < 22 || end[0] !== 0x50 || end[1] !== 0x4b || end[2] !== 5 || end[3] !== 6) throw broken();
+  return { file, name: /filename="([^"]+)"/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'tropos-organisation.zip' };
+}
+
+/**
  * The whole copy of a person's own data, as one object. A large one comes in parts; a part that cannot be read makes the call fail, so that
  * nobody saves a file with something missing. `complete` is true only when every list has at least as many records as were stored.
  */

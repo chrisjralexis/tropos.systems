@@ -125,6 +125,10 @@
       "count": 5,
       "pattern": "site/charger registry writes after sites.write/tariffs.write on the tenant; public registry reads"
     },
+    "src/modules/organisation-export.ts": {
+      "count": 3,
+      "pattern": "C.11B: count of today's copies and the audit entries of an organisation whose whole copy the caller may have (mayCopy: organisation.export without site limits); offboarding list: counts only, platform admin. The records of the copy themselves are read under RLS (db.snapshot with the one organisation)"
+    },
     "src/modules/payments.ts": {
       "count": 5,
       "pattern": "signed webhooks (no user), caller's own payment status, reconciliation after payments.refund on the tenant"

@@ -17,7 +17,7 @@ export const DEMO_FORCED = {
   AI_PROVIDER: 'mock',                 // the free in-process mock model (no network)
   MAIL_PROVIDER: 'log',                // messages are written to the log, never sent
   OBJECT_STORAGE: 'local', ENERGY_CONNECTORS: 'off', ALLOW_UNVERIFIED_CONNECTORS: 'off',
-  CHARGING_ADAPTER: 'sim', ALLOW_UNVERIFIED_CSMS: 'off', CROSS_PRODUCT_REPORTING: 'off',
+  CHARGING_ADAPTER: 'sim', ALLOW_UNVERIFIED_CSMS: 'off', CROSS_PRODUCT_REPORTING: 'off', ORGANISATION_EXPORT: 'synthetic',
   EXPO_NO_TELEMETRY: '1',              // the Driver web export sends no usage telemetry to Expo
 };
 export function demoEnv(host = process.env, extra = {}) {

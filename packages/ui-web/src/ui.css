@@ -248,3 +248,9 @@ a.tp-chip { text-decoration: none; }
 .tp-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .tp-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .tp-dl dd + dt { margin-top: 8px; } } /* C.10.8: beside a long name there was no room for the value */
 .tp-mono { font-family: var(--tp-font-mono); font-variant-numeric: tabular-nums; }
+
+/* Running text, for example a privacy notice (C.11B) */
+.tp-prose { max-width: 68ch; }
+.tp-prose h3 { margin: var(--tp-space-4, 16px) 0 4px; font-size: 15px; }
+.tp-prose p, .tp-prose ul { margin: 0 0 6px; }
+.tp-open { padding-left: 10px; border-left: 3px solid #C9A227; }

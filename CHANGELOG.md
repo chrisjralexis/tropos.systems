@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### What a customer needs before and after the first pilot (C.11B)
+
+- **Added (Core, Energy), switched off:** one file with everything an organisation has in Energy and Field: tables, documents, issued reports and a manifest with the checksum of each file. It is read as of one moment, whatever others write meanwhile, has no limit, and cannot be opened when the download broke off. What could not be given, and what is not in it on purpose, is named. `ORGANISATION_EXPORT` is off by default and refused in production until REAP has decided what a customer receives ([112](docs/112-organisation-copy-and-leaving.md)). `scripts/check-organisation-copy.mjs` checks a file without Tropos.
+- **Added (Core):** what is still open at a customer who leaves, and what stays, as numbers for a platform administrator. Nothing is deleted, and there is no function that does.
+- **Added (Energy, Field):** a page *Privacy* with a draft notice for people who work with Tropos. It says that it is a draft and names what is not decided. Each version of each notice is acknowledged for itself; a draft cannot be acknowledged in production.
+- **Migration:** `0097_privacy_notice_acknowledgements.sql` (additive, one table). rc.4 runs on it.
+
 ### Findings of an independent audit: register and readiness (C.11A)
 
 - **Added (docs):** a [register](docs/qa/c11a-audit-register.md) of the nine findings with what became of each, and the [report](docs/qa/phase-c11a-report.md) of the phase. The [status](docs/00-current-status.md) answers seven questions about readiness one by one; statements that were too strong are marked where they stand.

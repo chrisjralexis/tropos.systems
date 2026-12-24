@@ -18,6 +18,7 @@ REAP's data-protection owner, and controller/processor roles towards fleet and e
 | Consents | `consents` | Vehicle users | Proof of consent | Legal obligation | Subject; audit | Kept with the consent history |
 | Support cases | `support_cases`, `case_events` | Reporters | Support, refunds | Contract | Reporter; operator support | Kept with financial disputes |
 | Notifications, push tokens | `notifications`, `push_tokens` (hash + token) | Users | Service messages | Contract; preferences per category | Self only (RLS `own_rows`) | 180 days |
+| Privacy notices that were read | `privacy_notice_acknowledgements` (notice, version, time) | Users | Proof of what was shown | Legal obligation | Self | Kept as evidence; removed with an erasure |
 | Privacy preferences, data requests | `privacy_preferences`, `data_requests` | Users | Rights handling | Legal obligation | Self; platform admins | Kept as evidence |
 | Energy telemetry | `energy_intervals`, `telemetry_raw` | Clients (businesses, households) | Monitoring, reports | Contract | Client org; REAP asset managers; technicians per site (no money) | Raw 395 days |
 | Documents & images | `documents` + object storage | Clients, staff | Asset records | Contract | Org members with access to the asset | Until deleted (soft delete) |
@@ -66,7 +67,7 @@ Two different things are called "export". They must not be mixed up in a contrac
 |---|---|---|
 | For whom | One person who has an account | The organisation, at the end of a contract or on request |
 | Holds | The account, roles, consents, requests, vehicles and their readings, charging, payments, wallet, support messages, notifications, sign-ins; in Field: visits, steps, times, and when and where notes and measurements were made; the list of uploads; use of the assistant; the person's actions in the audit log | Facilities, readings, reports, work orders, evidence, documents, people, audit log |
-| Exists | Yes, `POST /v1/me/export` | **No.** Single facilities and reports can be saved one by one. One export of everything is B61 (`docs/111-developer-takeover-package.md`) and must be there before the first contract ends |
+| Exists | Yes, `POST /v1/me/export` | **No.** Single facilities and reports can be saved one by one. One copy of everything is built and switched off until REAP has decided what it holds ([112](112-organisation-copy-and-leaving.md)) |
 
 **Complete means:** every list is given from the oldest record to the newest. `completeness.stored` in the file is the number of records of each
 list when the copy was asked for, `completeness.received` what is in the file, `completeness.complete` whether nothing is missing. Until C.11A
@@ -115,3 +116,16 @@ Procedure: `docs/17-release-gates.md §4`, updated in Phase 3:
   recovery (unlinks the IdP subject), disable a vendor connection, `SIMULATION`/`ENERGY_CONNECTORS` flags.
 * **Owner not yet named.** A closed beta must not start until REAP names an incident owner and a
   deputy, with a contact route for beta users.
+
+## 3c · The notices, and who has read which (C.11B)
+
+| Notice | Shown in | Version | State |
+|---|---|---|---|
+| `driver` | Tropos Driver, Privacy; Operations | `tropos-privacy-2026-11-draft` | Draft |
+| `work`, for people who work with Tropos | Tropos Energy and Tropos Field, *Privacy* | `tropos-work-privacy-2026-12-draft` | Draft |
+
+- **A version is acknowledged for itself.** Reading the notice of Driver does not count for the other, and an earlier version does not count for a new one. The page names the earlier version and the date.
+- **A draft says that it is one,** above the text and on the button, and names in each part what is not decided. In production it can be read and not acknowledged (409).
+- **Not decided** (D7, OA-15): the text; whether a person has to read it before the first use; whether employees and customers need different texts.
+
+**To put an approved text in force:** change the text and the version (without `-draft`) and set `approved` in `packages/shared/src/privacy-notice.ts`, in a pull request that names REAP's approval. Everybody is then shown the new version as unread. If it has to be read before the first use, that is a small change in both applications; it was not built, because nobody has decided it.

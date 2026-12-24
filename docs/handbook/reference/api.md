@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 370.
+**Operations:** 373.
 
 ## System and identity (21)
 
@@ -48,7 +48,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/me/export` | A portable JSON copy of the caller's own data (audited as data access). It says how many records are stored, and how to get the rest of a large copy |  | 200 401 429 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | POST | `/v1/me/export/{id}/parts` | C.11A The rest of a copy that is too large for one answer (20,000 records): the records after the given next. Only for a copy the caller asked for in the last 24 hours; it does not count for the daily limit |  | 200 400 401 404 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | GET | `/v1/me/privacy` | The caller's privacy preferences, consents, data requests and the current privacy-notice version (draft pending counsel) |  | 200 401 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
-| POST | `/v1/me/privacy` | Acknowledge the current privacy notice and/or update preferences (product updates, research contact, notification categories). Audited without personal content |  | 200 400 401 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
+| POST | `/v1/me/privacy` | Acknowledge the current privacy notice and/or update preferences (product updates, research contact, notification categories). Audited without personal content |  | 200 400 401 409 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | GET | `/v1/meta` *(public)* | Environment, simulation flags and notices |  | 200 | [system.ts](../../../services/core-api/src/modules/system.ts) |
 
 ## Tropos Transition (46)
@@ -271,7 +271,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 403 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (149)
+## Platform, organisations and reporting (152)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -345,6 +345,8 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/memberships/revoke` | Revoke a role (also ends the user's sessions) |  | 200 400 401 | [identity.ts](../../../services/core-api/src/modules/identity.ts) |
 | GET | `/v1/notifications` | The caller's in-app notifications (latest 100) with unread count |  | 200 401 | [driver.ts](../../../services/core-api/src/modules/driver.ts) |
 | POST | `/v1/notifications/read` | Mark the caller's notifications read (all, or the given ids) |  | 200 400 401 | [driver.ts](../../../services/core-api/src/modules/driver.ts) |
+| GET | `/v1/organisation/export` | C.11B (B61) Whether the caller may have a copy of the Energy and Field records of their organisation, what would be in it, what is not and why, and how many copies were made today. Needs organisation.export for every facility of the organisation |  | 200 401 403 | [organisation-export.ts](../../../services/core-api/src/modules/organisation-export.ts) |
+| POST | `/v1/organisation/export` | C.11B (B61) The copy itself: one ZIP file with tables (CSV), documents, issued reports and manifest.json, read as of ONE moment. It is written while it is read; a download that breaks off has no table of contents and cannot be opened. Missing or damaged documents are named in the manifest, which is then not complete. At most five a day for an organisation, one at a time. Off by default; refused in production (ORGANISATION_EXPORT, docs/112). Audited, and a security event |  | 200 400 401 404 409 429 | [organisation-export.ts](../../../services/core-api/src/modules/organisation-export.ts) |
 | GET | `/v1/plans` *(public)* | Product plans and entitlements |  | 200 | [system.ts](../../../services/core-api/src/modules/system.ts) |
 | GET | `/v1/plans/catalogue` *(public)* | Plan catalogue (products, features, billing model); no prices are held in Tropos |  | 200 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |
 | GET | `/v1/platform/access-grants` | Support-access grants (platform admins; organisation admins for their organisation) |  | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
@@ -368,6 +370,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/platform/jobs` | Platform admin: background jobs by state (default dead) | state? | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | GET | `/v1/platform/messages` | C.7.3: transactional messages (platform admin): provider, counts by state, latest 200 with redacted recipient, template, subject, state, attempts and redacted last error. Never bodies, links or secrets. Query state=comma list |  | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | POST | `/v1/platform/messages/{id}/cancel` | C.7.3: cancel a queued message (platform admin); its secret is erased. Audited |  | 200 401 403 404 409 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
+| GET | `/v1/platform/organisations/{id}/offboarding` | C.11B What is still open at an organisation that leaves, how each thing is ended, and what is kept and why. Numbers only; nothing is changed and nothing can be deleted (platform admin; audited) |  | 200 400 401 403 404 | [organisation-export.ts](../../../services/core-api/src/modules/organisation-export.ts) |
 | GET | `/v1/platform/overview` | Platform admin: organisations with counts and states, health, jobs, open incidents, pending approvals (no customer records) |  | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | GET | `/v1/platform/security-events` | Platform admin: security events (hashed client addresses) | severity? | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | GET | `/v1/platform/subscriptions` | Platform admin: subscriptions and usage across organisations |  | 200 401 403 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |

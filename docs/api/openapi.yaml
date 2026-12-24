@@ -2149,19 +2149,55 @@ components:
         notify: { type: object, required: [session, receipts, support, fleet, email], properties: { session: { type: boolean }, receipts: { type: boolean }, support: { type: boolean }, fleet: { type: boolean }, email: { type: boolean, description: 'copies by e-mail; off until the person asks for them' } } }
     OwnPrivacy:
       type: object
-      required: [currentNoticeVersion, noticeStatus, preferences, consents, requests, retention]
+      required: [currentNoticeVersion, noticeStatus, notices, preferences, consents, requests, retention]
       properties:
-        currentNoticeVersion: { type: string }
+        currentNoticeVersion: { type: string, description: of the notice of Tropos Driver }
         noticeStatus: { type: string }
+        notices:
+          type: array
+          description: 'C.11B: the notice of Tropos Driver and the one for people who work with Energy and Field. An acknowledgement counts for one version of one notice'
+          items:
+            type: object
+            required: [key, version, status, title, acknowledgedAt, canAcknowledge, earlier]
+            properties:
+              key: { type: string, enum: [driver, work] }
+              version: { type: string }
+              status: { type: string, enum: [draft, approved] }
+              title: { type: string }
+              acknowledgedAt: { type: [string, 'null'], format: date-time, description: 'when this person read THIS version; null: not yet' }
+              canAcknowledge: { type: boolean, description: 'false: a draft in production. It can be read only' }
+              earlier: { type: array, items: { type: object, required: [version, acknowledgedAt], properties: { version: { type: string }, acknowledgedAt: { type: string, format: date-time } } } }
         preferences: { $ref: '#/components/schemas/PrivacyPreferences' }
         consents: { type: array, items: { type: object, required: [id, vehicleId, purpose, provider, scopes, noticeVersion, grantedAt, revokedAt], properties: { id: { type: string }, vehicleId: { type: [string, 'null'] }, purpose: { type: string }, provider: { type: [string, 'null'] }, scopes: { type: array, items: { type: string } }, noticeVersion: { type: string }, grantedAt: { type: string, format: date-time }, revokedAt: { type: [string, 'null'], format: date-time } } } }
         requests: { type: array, items: { type: object, required: [id, kind, state, requestedAt, completedAt, note], properties: { id: { type: string }, kind: { $ref: '#/components/schemas/PrivacyRequestKind' }, state: { $ref: '#/components/schemas/PrivacyRequestState' }, requestedAt: { type: string, format: date-time }, completedAt: { type: [string, 'null'], format: date-time }, note: { type: [string, 'null'] } } } }
         retention: { type: array, items: { type: object, required: [dataClass, retainDays, action, basis], properties: { dataClass: { type: string }, retainDays: { type: [integer, 'null'], description: 'null: kept without an end' }, action: { type: string }, basis: { type: string } } } }
+    OrganisationExportInfo:
+      type: object
+      required: [available, reason, copiesPerDay, schema, schemaVersion, status, organisations, contents, notIncluded]
+      properties:
+        available: { type: boolean }
+        reason: { type: [string, 'null'], description: 'not_approved: REAP has not decided what a copy holds' }
+        copiesPerDay: { type: integer }
+        schema: { type: string }
+        schemaVersion: { type: integer }
+        status: { type: string, enum: [draft] }
+        organisations: { type: array, items: { type: object, required: [id, name, records, copiesToday], properties: { id: { type: string }, name: { type: string }, records: { type: [object, 'null'], additionalProperties: { type: integer }, description: 'records in each list now; null while no copy is available' }, copiesToday: { type: integer } } } }
+        contents: { type: array, items: { type: object, required: [name, title], properties: { name: { type: string }, title: { type: string } } } }
+        notIncluded: { type: array, items: { type: object, required: [what, why], properties: { what: { type: string }, why: { type: string } } } }
+    Offboarding:
+      type: object
+      required: [organisation, copy, toEnd, kept, deletion]
+      properties:
+        organisation: { type: object, required: [id, name, status], properties: { id: { type: string }, name: { type: string }, status: { type: string } } }
+        copy: { type: object, required: [available, lastFinishedAt], properties: { available: { type: boolean }, lastFinishedAt: { type: [string, 'null'], format: date-time, description: the last copy that was complete } } }
+        toEnd: { type: array, items: { type: object, required: [key, title, open, how], properties: { key: { type: string }, title: { type: string }, open: { type: integer }, how: { type: string } } } }
+        kept: { type: array, items: { type: object, required: [key, title, records, why], properties: { key: { type: string }, title: { type: string }, records: { type: integer }, why: { type: string } } } }
+        deletion: { type: object, required: [available, reason], properties: { available: { type: boolean, enum: [false] }, reason: { type: string } } }
     OwnProfile: { type: object, required: [id, email, displayName, phone, locale], properties: { id: { type: string }, email: { type: string }, displayName: { type: string }, phone: { type: [string, 'null'] }, locale: { type: string } } }
     OwnExport:
       type: object
       description: 'The caller''s own data, with the names of the database, at most five times a day. It is a file for the person, not an interface: more parts may be added. Every list is read from the oldest record to the newest and none is cut unsaid; completeness says how many records are stored and, for a large copy, where to go on (C.11A)'
-      required: [requestId, generatedAt, format, user, privacy, memberships, consents, vehicles, vehicleTelemetry, chargingSessions, payments, homeCharging, walletLedger, supportCases, notifications, sessions, accountActivity, fieldVisits, fieldTime, fieldNotes, uploads, completeness, privacyRequests, vehicleAssignments, walletBalances, favouriteSites, supportMessages, pushDevices, fieldMeasurements, fieldSteps, assistantUse]
+      required: [requestId, generatedAt, format, user, privacy, memberships, consents, vehicles, vehicleTelemetry, chargingSessions, payments, homeCharging, walletLedger, supportCases, notifications, sessions, accountActivity, fieldVisits, fieldTime, fieldNotes, uploads, completeness, noticesRead, privacyRequests, vehicleAssignments, walletBalances, favouriteSites, supportMessages, pushDevices, fieldMeasurements, fieldSteps, assistantUse]
       properties:
         requestId: { type: string }
         generatedAt: { type: string, format: date-time }
@@ -2177,6 +2213,7 @@ components:
         user: { type: object, additionalProperties: true, description: the account }
         privacy: { $ref: '#/components/schemas/PrivacyPreferences' }
         memberships: { type: array, items: { type: object, additionalProperties: true } }
+        noticesRead: { type: array, items: { type: object, additionalProperties: true } }
         consents: { type: array, items: { type: object, additionalProperties: true } }
         vehicles: { type: array, items: { type: object, additionalProperties: true } }
         vehicleTelemetry: { type: array, items: { type: object, additionalProperties: true } }
@@ -3131,13 +3168,21 @@ paths:
     post: { summary: 'Re-queue a dead background job after its cause is fixed (platform admin; audited)', parameters: [{ name: id, in: path, required: true, schema: { type: integer } }], responses: { '200': { description: requeued, content: { application/json: { schema: { $ref: '#/components/schemas/JobRequeued' } } } }, '404': { description: no dead job with that id }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/me/privacy:
     get: { summary: 'The caller''s privacy preferences, consents, data requests and the current privacy-notice version (draft pending counsel)', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OwnPrivacy' } } } }, '401': { $ref: '#/components/responses/Error' } } }
-    post: { summary: 'Acknowledge the current privacy notice and/or update preferences (product updates, research contact, notification categories). Audited without personal content', responses: { '200': { description: updated, content: { application/json: { schema: { $ref: '#/components/schemas/PrivacyPreferences' } } } }, '400': { description: unknown notice version }, '401': { $ref: '#/components/responses/Error' } } }
+    post: { summary: 'Acknowledge the current privacy notice and/or update preferences (product updates, research contact, notification categories). Audited without personal content', responses: { '200': { description: updated, content: { application/json: { schema: { $ref: '#/components/schemas/PrivacyPreferences' } } } }, '400': { description: unknown notice version }, '409': { description: 'the notice is a draft, and this is production' }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/me/profile:
     post: { summary: 'Update the caller''s display name, phone and locale', responses: { '200': { description: updated, content: { application/json: { schema: { $ref: '#/components/schemas/OwnProfile' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/me/export:
     post: { summary: 'A portable JSON copy of the caller''s own data (audited as data access). It says how many records are stored, and how to get the rest of a large copy', responses: { '200': { description: export bundle (tropos.export.v1), content: { application/json: { schema: { $ref: '#/components/schemas/OwnExport' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } } }
   /v1/me/export/{id}/parts:
     post: { summary: 'C.11A The rest of a copy that is too large for one answer (20,000 records): the records after the given next. Only for a copy the caller asked for in the last 24 hours; it does not count for the daily limit', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [after], properties: { after: { type: string, maxLength: 400 } } } } } }, responses: { '200': { description: the next records, content: { application/json: { schema: { $ref: '#/components/schemas/OwnExportPart' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/organisation/export:
+    get: { summary: 'C.11B (B61) Whether the caller may have a copy of the Energy and Field records of their organisation, what would be in it, what is not and why, and how many copies were made today. Needs organisation.export for every facility of the organisation', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrganisationExportInfo' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
+    post:
+      summary: 'C.11B (B61) The copy itself: one ZIP file with tables (CSV), documents, issued reports and manifest.json, read as of ONE moment. It is written while it is read; a download that breaks off has no table of contents and cannot be opened. Missing or damaged documents are named in the manifest, which is then not complete. At most five a day for an organisation, one at a time. Off by default; refused in production (ORGANISATION_EXPORT, docs/112). Audited, and a security event'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [organisationId], properties: { organisationId: { type: string, pattern: '^ten_[a-z0-9_]{1,60}$' } } } } } }
+      responses: { '200': { description: the file, content: { application/zip: { schema: { type: string, format: binary } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { description: 'not an organisation whose whole copy the caller may have, or no such organisation' }, '409': { description: 'not available yet (not_approved), or a copy is being made (running, busy)' }, '429': { $ref: '#/components/responses/Error' } }
+  /v1/platform/organisations/{id}/offboarding:
+    get: { summary: 'C.11B What is still open at an organisation that leaves, how each thing is ended, and what is kept and why. Numbers only; nothing is changed and nothing can be deleted (platform admin; audited)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Offboarding' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
   /v1/me/erasure:
     post: { summary: 'Request account erasure (confirm phrase required). Reviewed by a platform administrator', responses: { '201': { description: pending, content: { application/json: { schema: { $ref: '#/components/schemas/ErasureRequested' } } } }, '409': { description: already pending }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/privacy/requests:

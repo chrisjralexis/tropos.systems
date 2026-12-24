@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 149. **Migrations:** 81.
+**Tables:** 150. **Migrations:** 82.
 
 ## Contents
 
@@ -20,7 +20,7 @@
 - **Tropos Intelligence:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage)
 - **Public data and cross-product reporting:** [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`privacy_notice_acknowledgements`](#privacy_notice_acknowledgements), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
 
 ## Tropos Transition
 
@@ -3455,6 +3455,23 @@ Created in `0050_outbound_messages` · RLS: off
 **Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (jurisdiction) REFERENCES transition_jurisdictions(code); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id); unique UNIQUE (idempotency_key); unique index outbound_messages_idempotency_key_key
 
 **Checks:** ((channel = ANY (ARRAY['email'::text, 'sms'::text]))); (((state = 'sending'::text) = ((lease_token IS NOT NULL) AND (lease_until IS NOT NULL)))); (((secret_ciphertext IS NULL) OR (state = ANY (ARRAY['queued'::text, 'sending'::text])))); ((state = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'unknown'::text, 'not_configured'::text, 'rate_limited'::text, 'cancelled'::text, 'delivered'::text, 'bounced'::text])))
+
+### privacy_notice_acknowledgements
+
+Which version of which privacy notice a person has read, and when. One row for each version; never changed. Removed only when the person's data is erased.
+
+Created in `0097_privacy_notice_acknowledgements` · RLS: own_rows (ALL), system_access (ALL)
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `user_id` | text |  |  |  |
+| `notice` | text |  |  |  |
+| `version` | text |  |  |  |
+| `acknowledged_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (user_id) REFERENCES users(id); PK PRIMARY KEY (user_id, notice, version)
+
+**Checks:** ((notice = ANY (ARRAY['driver'::text, 'work'::text]))); (((length(version) >= 3) AND (length(version) <= 80)))
 
 ### push_tokens
 

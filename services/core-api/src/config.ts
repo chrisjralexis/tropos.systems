@@ -113,6 +113,9 @@ const Env = z.object({
   /** Erasing a person's data for good (docs/19). `off` until REAP has decided who approves it and when (OA-C963-02): people can ask,
    *  administrators see every request and can decline it, and an approval is refused. */
   PRIVACY_ERASURE: z.enum(['off', 'on']).default('off'),
+  /** The copy of an organisation's records (docs/112). `synthetic`: for invented organisations, refused in production. There is no `on` until REAP and
+   *  counsel have decided what a customer receives and who may ask for it (D11, OA-C11B-01). */
+  ORGANISATION_EXPORT: z.enum(['off', 'synthetic']).default('off'),
   // C.8.6 Tropos Intelligence (docs/83). `off` everywhere by default; `mock` is the in-process test provider (no network,
   // no cost) for development and staging rehearsal. External providers are NOT implemented in this phase: adding one
   // needs REAP approval, a data-processing review and a budget (docs/84 AI governance).
@@ -184,6 +187,7 @@ export function resolveCapabilities(env: NodeJS.ProcessEnv, c: RawConfig): { pro
   for (const cap of internal) if (caps[cap] === 'simulated') throw new Error(`${cap} has no simulated mode (off or live)`);
   const prod = c.TROPOS_ENV === 'production';
   const simulated = CAPABILITIES.filter((k) => caps[k] === 'simulated');
+  if (prod && c.ORGANISATION_EXPORT !== 'off') throw new Error('ORGANISATION_EXPORT=synthetic is refused in production: what a customer receives is not decided yet (docs/112)');
   if (prod && simulated.length) throw new Error(`simulated capabilities are not allowed in production: ${simulated.join(', ')}`);
   // Live integrations exist only where a verified adapter does. Never fall back to simulation.
   if (caps.payments === 'live') throw new Error('payments=live: no payment provider has been verified and certified yet (docs/21); use off (or simulated outside production)');
