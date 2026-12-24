@@ -115,6 +115,8 @@ it('a copy of a technician’s data has their visits and working times, and not 
   expect(text).not.toMatch(/gate code|customer job|words about the installation/); expect((await post('/v1/me/export', {}, U.operator)).fieldTime).toEqual([]);
 });
 
+it('what is open at an organisation that leaves (C.11B; its workflow: c11b-leaving)', async () => { expect((await h.req('GET', '/v1/platform/organisations/ten_harbour/offboarding', { as: U.admin })).status).toBe(200); });
+
 it('every operation of these areas answered and was held against the document', () => {
   expect(operationsOf(AREA).filter((o) => !seen.has(o))).toEqual([]);
 });
