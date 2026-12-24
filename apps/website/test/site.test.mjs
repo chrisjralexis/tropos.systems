@@ -111,6 +111,15 @@ test('no invented claims: no testimonials, customers, partners, prices, certific
   assert.match(words(page(dist, 'intelligence')), /External AI providers: switched off/);
 });
 
+// C.11A: an audit found sentences that were true of a part and said of the whole. The words are kept here so that they do not come back.
+test('no absolute statement that the software cannot keep: security, loss, gaps, provenance, chargers, competitors', () => {
+  const absolute = /secure platform|on every figure|for every figure|nothing is lost|do not make gaps|never leaves it|does not switch[^.]*chargers|large(?: off-the-shelf)? platforms|fully secure|unbreakable|always available|every application (?:has|shows) (?:a|its) privacy notice|save[sd]? (?:you|money|costs)|\d+ ?% (?:less|more|savings)/i;
+  for (const [f, s] of pages(pub)) assert.doesNotMatch(words(s), absolute, f);
+  const home = words(page(dist, 'index')), edge = words(page(dist, 'edge')), field = words(page(dist, 'field')), privacy = words(page(dist, 'privacy'));
+  assert.match(home, /REAP Solar Asset Performance Service.*The service is not open yet, no facility is under it, and no result or saving is promised here/);
+  assert.match(home, /or tested by an independent security company/); assert.match(edge, /While the gateway itself has no power, nothing is read/); assert.match(field, /on that phone only/); assert.match(privacy, /REAP has not chosen that organisation yet/);
+});
+
 test('no other company is named: the sample network of the demonstration has real brands and places in it, and they need permission first', () => {
   for (const [slug, page] of pages(path.join(kept, 'pub'))) assert.doesNotMatch(page, /Green Power|Radisson|Ariza|Spiceland|Le Phare Bleu/i, slug);
   assert.ok(!Object.values(SCREENS).some((x) => /map/.test(x.file)), 'the Driver map and list name them: show another screen');
@@ -132,7 +141,7 @@ test('sign-in links appear only for addresses that were given, and only to https
 });
 
 test('every capability stands under a state, and the state is explained where it stands', () => {
-  for (const p of PAGES) for (const s of p.sections) if (['items', 'status'].includes(s.type)) for (const [st] of s.items) assert.ok(['live', 'demo', 'verify', 'planned'].includes(st));
+  for (const p of PAGES) for (const s of p.sections) if (['items', 'status'].includes(s.type)) for (const [st] of s.items) assert.ok(['live', 'lab', 'demo', 'verify', 'planned'].includes(st));
   for (const [f, s] of pages(dist)) for (const m of s.matchAll(/<div class="state">([\s\S]*?)<ul>/g)) assert.match(m[1], /<span class="tag t-\w+">[^<]+<\/span><p class="note">[^<]{15,}<\/p>/, f);
   for (const slug of ['field', 'edge', 'operations', 'energy', 'driver', 'transition', 'intelligence']) assert.match(page(dist, slug), /class="tag t-(demo|verify)"/, `${slug} says what is simulated or not verified`);
 });

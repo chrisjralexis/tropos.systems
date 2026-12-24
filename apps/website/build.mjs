@@ -83,6 +83,9 @@ function render(p) {
 <div class="corebar reveal"><b>Tropos Core</b><span>Shared by all seven: identity and roles, separate organisations, provenance, audit trail, one programming interface.</span></div>`, 'tinted');
       case 'catalogue':
         return `<section class="s-catalogue" aria-label="Products"><div class="wrap">${GROUPS.map((g) => `<div class="cgroup"><h2 id="${g.id}">${esc(g.h)}</h2><p>${esc(g.p)}</p><div class="cards${PRODUCTS.filter((x) => x.group === g.id).length === 2 ? ' two' : ''}">${PRODUCTS.filter((x) => x.group === g.id).map((x) => { const pic = SCREENS[x.screen]; return `<a class="card reveal" href="${href(x.slug)}"><span class="pic${pic.w < pic.h ? ' phone' : ''}"><img src="${src(pictures[x.screen])}" alt="" width="${pic.w}" height="${pic.h}" loading="lazy" decoding="async"></span><span class="txt"><h3>${productIcon(x.slug)}${esc(x.name)}</h3><p>${esc(x.p)}</p><p class="who">For ${esc(x.who.charAt(0).toLowerCase() === 'e' && x.who.startsWith('EV') ? x.who : x.who.charAt(0).toLowerCase() + x.who.slice(1))}</p><span class="go">About ${esc(x.name)} ${arrow}</span></span></a>`; }).join('')}</div></div>`).join('')}<p class="picnote">${esc(SCREEN_NOTE)}</p></div></section>`;
+      case 'service':
+        return wrap(`<div class="service">${head}<p class="sub">${esc(s.sub)}</p><p class="intro">${esc(s.p)}</p><div class="pillars">${s.items.map((x) => `<div class="pillar reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>
+<p class="service-note">${tag('planned')} ${esc(s.note)}</p><p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p></div>`, 'tinted');
       case 'core':
         return wrap(`${head}<p>${esc(s.p)}</p><div class="values">${s.items.map((x) => `<div class="value reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'dark');
       case 'chain':

@@ -104,3 +104,20 @@ test('movement: what is scrolled to is fully visible, and nobody who prefers les
     await expect.poll(() => e.evaluate((x) => Number(getComputedStyle(x).opacity))).toBe(1);
   }
 });
+
+// C.11A: with the movement that most visitors have, text that came in was too pale to read, and stayed so where scrolling stopped half-way.
+for (const width of [320, 390, 768, 1440]) {
+  test(`with movement, text has enough contrast from the first moment and wherever scrolling stops, at ${width} px`, async ({ browser }) => {
+    const page = await (await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'no-preference', bypassCSP: true })).newPage(), pale: string[] = [];
+    for (const p of paths) {
+      await page.goto(base + p);
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y < height; y += 800) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
+        const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+        pale.push(...r.violations.flatMap((v) => v.nodes.map((n) => `${p} at ${y}: ${n.target}`)));
+      }
+    }
+    expect(pale).toEqual([]);
+  });
+}
