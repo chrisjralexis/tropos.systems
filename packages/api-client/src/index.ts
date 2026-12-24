@@ -270,9 +270,15 @@ export async function organisationCopy(ask: (path: string, init: RequestInit) =>
 
 /**
  * The whole copy of a person's own data, as one object. A large one comes in parts; a part that cannot be read makes the call fail, so that
- * nobody saves a file with something missing. `complete` is true only when every list has at least as many records as were stored.
+ * nobody saves a file with something missing. `complete` is true only when every list has exactly the records that were stored.
+ * Core refuses the rest when something changed meanwhile (C.11C): then the copy is begun once more, and after that the person is told.
  */
-export async function ownDataCopy(request: <T>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>): Promise<OwnCopy> {
+export async function ownDataCopy(request: Ask): Promise<OwnCopy> {
+  try { return await oneCopy(request); }
+  catch (e) { if (!(e instanceof TroposApiError) || (e.details as { reason?: string } | undefined)?.reason !== 'changed_meanwhile') throw e; return oneCopy(request); }
+}
+type Ask = <T>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>;
+async function oneCopy(request: <T>(method: 'GET' | 'POST', path: string, body?: unknown) => Promise<T>): Promise<OwnCopy> {
   const copy = await request<OwnCopy>('POST', '/v1/me/export', {}), { stored, notIncluded } = copy.completeness;
   const lists = Object.fromEntries(Object.keys(stored).map((k) => [k, [...((copy[k] ?? []) as unknown[])]]));
   for (let next = copy.completeness.next; next;) {
@@ -282,7 +288,7 @@ export async function ownDataCopy(request: <T>(method: 'GET' | 'POST', path: str
     next = part.next;
   }
   const received = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
-  return { ...copy, ...lists, completeness: { complete: Object.entries(stored).every(([k, n]) => (received[k] ?? 0) >= n), next: null, stored, received, notIncluded } };
+  return { ...copy, ...lists, completeness: { complete: Object.entries(stored).every(([k, n]) => (received[k] ?? 0) === n), next: null, stored, received, notIncluded } };
 }
 
 export type TroposClient = ReturnType<typeof createTroposClient>;

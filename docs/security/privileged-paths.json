@@ -1,5 +1,5 @@
 {
-  "_comment": "Reviewed inventory of db.sys() calls (privileged path that bypasses row-level security). Each file's count is reviewed; test/privileged-paths.test.ts fails when a file gains an unreviewed call. When adding one: check ownership/permission in code BEFORE returning data, then update the count and the pattern here in the same commit.",
+  "_comment": "Reviewed inventory of db.sys() and db.snapshot(null) calls (privileged path that bypasses row-level security). Each file's count is reviewed; test/privileged-paths.test.ts fails when a file gains an unreviewed call. When adding one: check ownership/permission in code BEFORE returning data, then update the count and the pattern here in the same commit.",
   "files": {
     "src/auth/principal.ts": {
       "count": 1,
@@ -146,7 +146,7 @@
       "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed()"
     },
     "src/modules/privacy.ts": {
-      "count": 14,
+      "count": 15,
       "pattern": "the caller's own data (export, preferences, erasure request); privacy governance for platform admins"
     },
     "src/modules/public-data.ts": {
