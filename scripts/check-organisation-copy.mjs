@@ -1,10 +1,10 @@
 // Checks the copy of an organisation's records (docs/112) without Tropos: node scripts/check-organisation-copy.mjs <file.zip>
 // Reads the file as any ZIP program would, and compares every entry with the manifest: checksum, size, number of records, nothing missing, nothing more.
-// It uses nothing of Tropos and no package, so that a customer, a developer or an assessor can check a copy without trusting the software that made it.
+// It uses nothing of the software that made the copy and no package, so that a customer, a developer or an assessor can check a copy without trusting the software that made it.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { crc32, inflateRawSync } from 'node:zlib';
-import { pathToFileURL } from 'node:url';
+import { startedDirectly } from './platform.mjs';
 
 /** The entries of a ZIP file, by its table of contents. Throws when there is none: the download broke off. */
 export function readZip(b) {
@@ -44,7 +44,7 @@ export function checkCopy(bytes) {
   return { manifest, files, wrong };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (startedDirectly(import.meta.url)) {
   if (!process.argv[2]) { console.error('usage: node scripts/check-organisation-copy.mjs <file.zip>'); process.exit(2); }
   try {
     const { manifest: m, wrong } = checkCopy(readFileSync(process.argv[2]));

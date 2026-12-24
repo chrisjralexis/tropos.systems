@@ -61,6 +61,7 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 |---|---|
 | `energy_manager` | Everything except control. Two people are needed for a report and for commissioning: nobody approves their own work |
 | `energy_owner` | Read their own sites; accept or dispute reports and finished work, which nobody else can do for them; approve a service provider's access |
+| `energy_owner` for every facility | Besides: the copy of the organisation's records, when it is turned on ([112](../../112-organisation-copy-and-leaving.md)) |
 | `om_technician` | Assigned work orders and inspections on named sites |
 | Field roles | [Field guide](field.md#permissions-and-boundaries) |
 | `site_owner` | Read access where the site is shared |

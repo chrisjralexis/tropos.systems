@@ -65,8 +65,8 @@ Three ideas explain most of the code: **the database refuses what the API should
 | Firefox sometimes never answers in the CI browser test | A repeat of that one job | B42 |
 | Older screens of Operations repeat styles in place | Slower changes there | B27 |
 | One class holds most of Operations, one context most of the Driver | The same | [Technical debt](handbook/11-technical-debt.md) |
-| No single export of everything a customer has; an organisation cannot be removed | Work before the first contract ends | B61 |
-| Energy and Field show no privacy notice; Tropos Driver does | Needs the text that counsel approves | B65, [108 §6](108-first-pilot-review-package.md#6--privacy-notice-statement-by-statement) |
+| The copy of everything a customer has is switched off; an organisation cannot be removed | Decisions before the first contract ends | B61, [112](112-organisation-copy-and-leaving.md) |
+| The privacy notice in Energy and Field is a draft that nobody can acknowledge in production | Needs the text that counsel approves | B65, [108 §6](108-first-pilot-review-package.md#6--privacy-notice-statement-by-statement) |
 | The web servers run once each | About five seconds of interruption at an update | B62 |
 | Periods of retention, approval of reports, support hours are not decided | The software does the strictest thing, or nothing | [Owner register](qa/owner-action-register.md) |
 

@@ -101,7 +101,7 @@ export function registerOrganisationExport(app: Hono<Env>, deps: Deps) {
     const out = await deps.db.sys(async (q) => {
       const t = (await q.query<Row>('SELECT id, name, status FROM tenants WHERE id=$1', [id])).rows[0];
       if (!t) throw notFound('organisation');
-      const n = async (sql: string) => num((await q.query<Row>(`SELECT count(*)::int n FROM ${sql}`, [id])).rows[0]!.n);
+      const n = async (sql: string, ...more: unknown[]) => num((await q.query<Row>(`SELECT count(*)::int n FROM ${sql}`, [id, ...more])).rows[0]!.n), now = deps.now().toISOString();
       const first = async (sql: string) => { const d = (await q.query<Row>(sql, [id])).rows[0]?.d; return d == null ? null : new Date(d as string).toISOString(); };
       await audit(q, c, { tenantId: id, action: 'organisation.offboarding.viewed', category: 'data_access', targetType: 'tenant', targetId: id });
       return {
@@ -109,8 +109,8 @@ export function registerOrganisationExport(app: Hono<Env>, deps: Deps) {
         copy: { available: on(), lastFinishedAt: await first(`SELECT max(occurred_at) AS d FROM audit_events WHERE tenant_id=$1 AND action='organisation.export.finished' AND detail->>'complete'='true'`) },
         // Everything here can be ended with functions that exist. Nothing is ended by reading it.
         toEnd: [
-          { key: 'invitations', title: 'Open invitations', open: await n(`invitations WHERE tenant_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()`), how: 'Operations: users and roles, revoke the invitation' },
-          { key: 'delegations', title: 'Approvals for service companies', open: await n(`service_delegations WHERE customer_tenant_id=$1 AND status IN ('proposed','active') AND expires_at > now()`), how: 'Energy: Field work, service delegations, revoke' },
+          { key: 'invitations', title: 'Open invitations', open: await n(`invitations WHERE tenant_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2`, now), how: 'Operations: users and roles, revoke the invitation' },
+          { key: 'delegations', title: 'Approvals for service companies', open: await n(`service_delegations WHERE customer_tenant_id=$1 AND status IN ('proposed','active') AND expires_at > $2`, now), how: 'Energy: Field work, service delegations, revoke' },
           { key: 'visits', title: 'Visits that are not finished', open: await n(`service_visits WHERE tenant_id=$1 AND state NOT IN ('closed','cancelled')`), how: 'Energy: Field work, close or cancel' },
           { key: 'work', title: 'Open work orders', open: await n(`work_orders WHERE tenant_id=$1 AND state NOT IN ('done','cancelled')`), how: 'Energy: finish or cancel' },
           { key: 'reports', title: 'Reports that are not issued', open: await n(`energy_report_revisions WHERE tenant_id=$1 AND state IN ('draft','in_review','changes_requested','approved')`), how: 'Energy: issue or withdraw' },

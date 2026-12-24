@@ -351,6 +351,13 @@ first Energy pilot about 15–30 after Gates C and P.
 | B65 | Privacy notice in Energy and Field | Still waits for the text of counsel. The website no longer says that every application has one | 0.5–1 |
 | — | Hours with a reserve of 25 to 30 %, as the audit advises | **320–635** in place of 256–488 | — |
 
+## C.11B changes
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| **B61** | One copy of everything an organisation has; leaving | **The copy is built, tested and off** ([112](../112-organisation-copy-and-leaving.md)). Leaving is rehearsed without deleting. **Open, for REAP and counsel:** what is in it, who may ask (OA-C11B-01); what is deleted and when (D11, OA-C963-02) | 1–2 to turn the copy on after the decision; deletion 3–5 after its own |
+| **B65** | Privacy notice in Energy and Field | **The page, versions and acknowledgement are built;** the text is a draft and is marked as one. A draft cannot be acknowledged in production. **Open:** the approved text, and whether it has to be read first (D7, OA-15) | 0.5 after the text |
+
 ## D · Technical debt (known)
 
 Kept in one place since C.10.4: [handbook 11 · Technical debt](../handbook/11-technical-debt.md), with evidence, a way out and

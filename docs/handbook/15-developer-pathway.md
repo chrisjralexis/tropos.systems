@@ -57,7 +57,7 @@ Prepare, but do not build ahead of the decision: the rules would be guessed.
 | Item | What is missing | Then |
 |---|---|---|
 | **N10** Decide requests about personal data | REAP's rule: who approves, when, how fast (OA-C108-02) | Buttons on the page that exists, a second person if wanted, then `PRIVACY_ERASURE=on` |
-| **B61** Everything a customer has in one export; an organisation removed | What a customer receives and what REAP keeps ([108 §8](../108-first-pilot-review-package.md#8--leaving-the-pilot)) | One job that packs energy, reports, documents, equipment and work |
+| **B61** The copy of an organisation turned on; an organisation removed | What a customer receives and what REAP keeps ([112](../112-organisation-copy-and-leaving.md), [108 §8](../108-first-pilot-review-package.md#8--leaving-the-pilot)) | The copy: one setting and its words. The removal: §5 of 112 is a proposal |
 | **A2** Payments | Provider and contract (D-4) | Adapter against its test account ([08 §8.3](08-integrations.md#payment-providers)), settlement import, a reconciliation of unknown outcomes. Then an **Expert** for card security |
 | **A3** Chargers | A charging back-end on staging and one charger on a bench | [docs/48](../48-csms-integration.md), step by step. **Physical** |
 | **B18** More solar brands; Huawei live | The manufacturer's document and one account per brand (OA-20, OA-29) | One adapter each, then two weeks beside the manufacturer's portal |
