@@ -1,6 +1,6 @@
-# 111 · Takeover package for a professional developer (C.10.9)
+# 111 · Takeover package for a professional developer (C.10.9, C.11A)
 
-23 December 2026. For REAP, to appoint somebody; for that person, to begin. It brings the pieces together and links to the one place where each is kept.
+24 December 2026. For REAP, to appoint somebody; for that person, to begin. It brings the pieces together and links to the one place where each is kept.
 
 > **What this is not.** Nothing is deployed, nobody has been asked, nothing was bought. Hours are planning figures of the developer, not offers. Parts [8](#8-what-a-contract-can-ask-for) and [11](#11-who-maintains-what) are **DRAFT — NOT APPROVED**: the owner and counsel decide.
 > Prices, budgets and proposals are not here, because the repository is public.
@@ -17,9 +17,9 @@
 
 **What REAP can offer first.** Tropos Energy and Tropos Field for one to three solar systems that are already running: readings from a file of the manufacturer's portal, performance with the source of every figure, visits and checklists, and monthly reports that a second person approves.
 
-**State.** `v1.0.0-rc.4` is tagged for a **private staging**. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
+**State.** `v1.0.0-rc.4` is tagged for a **private staging**. An independent audit then found errors in Energy and Field; they are corrected on `main` ([register](qa/c11a-audit-register.md)), **not in rc.4**. A new candidate is proposed and waits for the owner. It has never run outside a computer of the developers or of CI. No real customer, device, payment or identity provider has been connected.
 
-**What stands in the way** is not code: an account for each service, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
+**What stands in the way.** Of the known errors in the first offering none is open. That is not the same as "no errors": two outside reviews found some that every test had missed, and nobody has tried Tropos with a real file, a real telephone or a real host. Beside that: an account for each service, a new candidate, a decision about one open finding in Debian (`CVE-2026-146838`), and people who examine what its authors cannot examine themselves.
 
 **Technology.** TypeScript everywhere. Node.js 22 with Hono and zod; PostgreSQL 16 with row-level security; React 19 with Vite; Expo 57 for iOS and Android; one container image without a shell; GitHub Actions. Why each: [handbook 1 §1.3](handbook/01-overview.md#13--technology-stack), decisions in [ADRs](adr/).
 
@@ -44,7 +44,7 @@ Three ideas explain most of the code: **the database refuses what the API should
 | Product | What works | Never tried | Level |
 |---|---|---|---|
 | **Core** | Isolation of organisations, sign-in, documents with malware scan, jobs, audit log with seal | Real identity provider, real storage and database provider, real load | Release candidate |
-| **Energy** | Import, performance, alarms, work, inspections, commissioning, controlled reports, closing | A customer's real file; an engineer's check of the figures; a live connection | Release candidate |
+| **Energy** | Import, performance with one rule for every figure ([reference cases](samples/energy/reference/README.md)), alarms, work, inspections, commissioning, controlled reports, closing | A customer's real file; an engineer's check of the figures; a live connection | Release candidate |
 | **Field** | Visits offline and online, evidence, measurements, review, working time | A technician on a roof, a real telephone | Alpha |
 | **Edge** | Enrolment by fingerprint, signed readings, losses that are counted | Any real device or gateway | Laboratory alpha |
 | **Operations** | Sessions, refunds, disputes, reconciliation, fleet, administration | A real charger, a real payment | Simulated |
@@ -53,8 +53,8 @@ Three ideas explain most of the code: **the database refuses what the API should
 | **Intelligence** | Explains figures with sentences that Tropos wrote | A real model: external AI is off | Off |
 | **Website** | Built and rehearsed on one computer | Publication, domain | Ready for a decision |
 
-**Evidence on every pull request:** eight required checks ([inventory](../release/required-checks.json)): about 1,460 tests of the API on PostgreSQL 16 and nearly as many on the embedded database, about 400 browser tests in Chromium, 86 across Firefox, WebKit and emulated telephones, the image started and attacked with a test virus, a whole staging stack taken down, restored and compared.
-**Numbers are not quality:** the last outside review ([C.10.8A](qa/phase-c10.8a-report.md)) found eight errors, although every test had passed. C.10.9 found more of the same kind ([report](qa/phase-c10.9-report.md#3-defects-found-and-corrected)).
+**Evidence on every pull request:** eight required checks ([inventory](../release/required-checks.json)): about 1,500 tests of the API on PostgreSQL 16 and nearly as many on the embedded database, about 400 browser tests in Chromium, 86 across Firefox, WebKit and emulated telephones, the image started and attacked with a test virus, a whole staging stack taken down, restored and compared.
+**Numbers are not quality:** the last outside review ([C.10.8A](qa/phase-c10.8a-report.md)) found eight errors, although every test had passed. C.10.9 found more of the same kind ([report](qa/phase-c10.9-report.md#3-defects-found-and-corrected)), and an independent audit after it nine findings, three of them high ([register](qa/c11a-audit-register.md)). Expect the next reviewer to find something too.
 
 ## 4. Known limits
 
@@ -83,7 +83,7 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
 | See a whole staging on one computer | `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `faults`, `down` |
 | Deploy the first time, update, go back | [110](110-private-staging-one-page.md); limits of going back: [42](42-deployment.md) |
-| Back up and restore | `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
+| Back up and restore | `scripts/backup-nightly.sh` (both, to a second provider, read back), `scripts/restore-check.sh`; single parts: `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
 | Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |
 | Work with people and access | [Technical ownership](handbook/16-technical-ownership.md) |
 
@@ -106,12 +106,12 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | 9 | Scan every image again on the day; name the candidate | D | 7, 8 | Record of the scan; if anything changed, a new candidate with the owner's tag | [96](96-release-governance-and-procedure.md) |
 | 10 | GitHub environments `release` and `staging` with approvers; publish the image, private | O, D | 9 | Digest in the record of the release | OA-24, OA-40, OA-08 |
 | 11 | Server: updates, keys only, ports 80 and 443; access limited to named people | D | 6 | From outside only 80 and 443 answer | [110 §1](110-private-staging-one-page.md#1-infrastructure), OA-39 |
-| 12 | PostgreSQL: owner and runtime logins, `verify-full` | D | 6 | `scripts/db-tls-assurance.mjs` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
+| 12 | PostgreSQL: owner and runtime logins with `deploy/managed-db-setup.sql`, `verify-full` | D | 6 | The set-up ends with "roles and database are ready"; `scripts/db-tls-assurance.mjs` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
 | 13 | Storage: private, versions kept, encryption accepted; second storage | D | 6 | The four conditions of [78 §1](78-staging-setup-guide.md#1-infrastructure-requirements) shown | OA-C961-02 |
 | 14 | Identity provider: one application, exact addresses, `email_verified`, second factor in `amr` | D | 5, 6 | Administrator without a second factor is refused | [94](94-identity-and-email-activation.md) |
 | 15 | Names lead to the server; certificates | D | 5, 11 | The browser shows a valid certificate | [110](110-private-staging-one-page.md) |
 | 16 | Settings and secrets on the server only | D | 10 to 14 | `check-deploy.mjs` has no refusal | [110 §3](110-private-staging-one-page.md#3-configuration) |
-| 17 | Migration, grant, start, first administrator | D | 15, 16 | `/api/readyz` "ready"; `verify` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
+| 17 | Migration, start, first administrator | D | 15, 16 | `/api/readyz` "ready"; `verify` passes | [110 §4](110-private-staging-one-page.md#4-first-deployment) |
 | 18 | Alerts reach a person; a missed backup is noticed | D, O | 17 | The named person confirms a test alert | OA-27 |
 | 19 | Daily copies to the second storage; **restore into a new database and bucket** | D | 17 | `cli.mjs verify` and `documents-verify` on the restored copy; time written down | [58 §3](58-operations-runbook.md#3--restore-procedure) |
 | 20 | Acceptance S1 to S19 with invented organisations | D | 17 to 19 | Record of `staging-acceptance.mjs`, no failure | [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
@@ -143,6 +143,7 @@ Eight hours are one engineer-day of the [register](qa/remaining-developer-work.m
 | **A4** | One export of everything, removal of an organisation (B61) | 24–40 |
 | | *Before customers pay* | ***104–184*** |
 | | **All together, without charging, Driver in stores, live connections and Edge** | **256–488** |
+| | **To plan with: 25 to 30 % more**, for what the audit's kind of finding, a provider's peculiarities and learning will cost | **320–635** |
 
 Later and separate: Driver on telephones and in stores 40–80 plus accounts (A8, A21, B22); one manufacturer connection 40–80 each (B18); payments 80–120 (A2); real chargers 80–160 plus hardware (A3); older screens on the design system 120–200 (B27); Edge on a bench 40–80 plus hardware.
 

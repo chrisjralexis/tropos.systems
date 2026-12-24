@@ -340,6 +340,17 @@ first Energy pilot about 15–30 after Gates C and P.
 | B67 | Short instructions for a customer and for a technician | [Draft](../pilot/first-steps.md); names and telephone numbers are REAP's | — |
 | — | The same work in engineer-hours, for a contract: private staging 80–152, first Energy pilot 40–112, before customers pay 104–184, takeover 32–40 | [111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | — |
 
+## C.11A changes
+
+[Register of the audit](c11a-audit-register.md), [report](phase-c11a-report.md). Nothing was added to this list by the audit that is still open, except:
+
+| ID | Item | State | Effort (engineer-days) |
+|---|---|---|---|
+| B68 | The set-up of the database, the nightly copies and the check of a restore have never met a provider's PostgreSQL or bucket | Rehearsed on one computer; repeat in staging (lines 12, 13 and 19 of [111 §6](../111-developer-takeover-package.md#6-the-way-to-private-staging-in-order)) | in S2 |
+| B69 | `apps/field/src/FieldApp.tsx` holds three screens | Divide it when Field changes after the first trial ([why not now](../handbook/11-technical-debt.md#114--the-large-files-after-the-audit-c11a)) | 1–2 |
+| B65 | Privacy notice in Energy and Field | Still waits for the text of counsel. The website no longer says that every application has one | 0.5–1 |
+| — | Hours with a reserve of 25 to 30 %, as the audit advises | **320–635** in place of 256–488 | — |
+
 ## D · Technical debt (known)
 
 Kept in one place since C.10.4: [handbook 11 · Technical debt](../handbook/11-technical-debt.md), with evidence, a way out and

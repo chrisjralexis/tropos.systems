@@ -92,6 +92,7 @@ Few operations in the API document say what they answer ([11](11-technical-debt.
 | Money: idempotency, uniqueness, concurrency | `concurrency.test.ts`, `financial-integrity.test.ts`, `ambiguous-outcomes.test.ts`, `recon-cases.test.ts` |
 | Charging state machine and CSMS | `charging.test.ts`, `csms*.test.ts` |
 | Energy data, import and reports | `energy*.test.ts`, `report-integrity.test.ts`, `energy-samples.test.ts` |
+| Energy: one answer for one question, worked out by hand first ([cases](../samples/energy/reference/README.md)) | `c11a-energy-reference.test.ts`, `c11a-channel-merge.test.ts` |
 | Transition: workflow, integrity, indicators, releases | `transition*.test.ts`; `packages/shared/test/transition*.test.ts` |
 | Field: delegation, visits, offline sync | `c9fe-shared-foundation.test.ts`, `c9f1-field-visits.test.ts`, `c101-field-dispatch.test.ts`; `apps/field/tests` |
 | Edge: identity, delivery, loss | `c9e1-edge.test.ts`, `edge-monitor.test.ts`; `services/edge-agent/test`, `packages/edge-protocol/test` |
@@ -118,5 +119,12 @@ Few operations in the API document say what they answer ([11](11-technical-debt.
 | Demo | `npm run demo:smoke` | Every Experience Centre link resolves |
 | Upgrade | `npm run db:preflight -- <url>`, then migrate a copy | Before any migration of a database that holds data |
 | Documentation | `npm run docs:check` | Links and generated references (also in `npm run check` and CI) |
+
+**What the audit of December 2026 taught.** Nine findings, although every test had passed. When you write a test:
+- work the expected number out by hand, before you ask the software, and ask for it wherever it is shown;
+- set the clock to an evening in Grenada and to a day on which clocks change (in the API tests with `now` of the harness, in the browser with `page.clock` and `timezoneId`);
+- send files in both orders, and one that corrects an earlier one;
+- run what an operator runs with the rights an operator has, not as a superuser;
+- break the code once on purpose and see the test fail. A test that has never failed has shown nothing.
 
 **Test data** comes from the synthetic fixtures in `packages/shared/src/fixtures`. The API harness (`services/core-api/test/helpers.ts`) builds a fresh, migrated and seeded database for each file, with a controllable clock.
