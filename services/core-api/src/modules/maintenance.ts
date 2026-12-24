@@ -122,7 +122,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
 
   // ── Preventive maintenance plans ──
   const PlanIn = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), deviceId: z.string().max(64).optional(), kind: z.enum(['preventive', 'inspection', 'thermal_drone', 'power_quality']),
-    title: z.string().min(3).max(200), everyDays: z.number().int().min(7).max(1825), firstDueOn: z.iso.date(), assigneeUserId: z.string().regex(/^usr_[a-z0-9_]+$/).optional() });
+    title: z.string().trim().min(3).max(200), everyDays: z.number().int().min(7).max(1825), firstDueOn: z.iso.date(), assigneeUserId: z.string().regex(/^usr_[a-z0-9_]+$/).optional() });
   app.post('/v1/maintenance/plans', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, PlanIn);

@@ -97,7 +97,7 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     return c.json({ id: inv.id, state: 'revoked' });
   });
 
-  const Accept = z.object({ token: z.string().min(20).max(100), displayName: z.string().min(2).max(80) });
+  const Accept = z.object({ token: z.string().min(20).max(100), displayName: z.string().trim().min(2).max(80) });
   app.post('/v1/invitations/accept', async (c) => {
     const req = await body(c, Accept);
     // OIDC: the invitee must be signed in with the identity provider, AS THE INVITED PERSON (C.3 INV-02): the token's

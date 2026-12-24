@@ -165,3 +165,14 @@ test('the application can be installed, and typing does not zoom the page on iPh
   const small = await page.locator('input:not([type=checkbox]):not([type=file]), select, textarea').evaluateAll((els) => els.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).length);
   expect(small).toBe(0);
 });
+
+test('a double tap on a step of the visit leaves nothing that "needs attention"', async ({ page, request }) => {
+  const id = await openStartedVisit(page, request, 'double tap');
+  await page.getByRole('button', { name: 'Pause' }).dblclick();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Resume' }).dblclick();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled();
+  expect((await detail(request, id)).visit.state).toBe('in_progress');
+  await page.getByRole('link', { name: /^Sync/ }).click();
+  await expect(page.getByText('Nothing needs attention.')).toBeVisible();
+});

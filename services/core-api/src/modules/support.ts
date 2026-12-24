@@ -48,7 +48,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
   });
 
   // Driver requests a refund for their own completed session.
-  const RefundReq = z.object({ amountMinor: z.number().int().positive().max(10_000_000), reason: z.string().min(5).max(1000) });
+  const RefundReq = z.object({ amountMinor: z.number().int().positive().max(10_000_000), reason: z.string().trim().min(5).max(1000) });
   app.post('/v1/sessions/:id/refund-request', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, RefundReq);
@@ -109,7 +109,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     return c.json({ data: rows.map((r) => ({ kind: r.kind, body: r.body, byOperator: r.actor_user_id !== sc.reporter_user_id, createdAt: iso(r.created_at) })) });
   });
 
-  const Reply = z.object({ body: z.string().min(2).max(2000), state: z.enum(['open', 'in_progress', 'waiting', 'resolved']).optional(),
+  const Reply = z.object({ body: z.string().trim().min(2).max(2000), state: z.enum(['open', 'in_progress', 'waiting', 'resolved']).optional(),
     /** C.6.1: the state the client last saw; if it changed since (another operator replied or resolved), 409. */ expectedState: z.enum(['open', 'in_progress', 'waiting', 'resolved']).optional() });
   app.post('/v1/support/cases/:id/reply', async (c) => {
     const p = requireAuth(c);
@@ -170,7 +170,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     return c.json({ id: sc.id, assigneeUserId: req.userId, changed: true });
   });
 
-  const Decision = z.object({ decision: z.enum(['refund', 'decline']), amountMinor: z.number().int().positive().optional(), reason: z.string().min(5).max(500) });
+  const Decision = z.object({ decision: z.enum(['refund', 'decline']), amountMinor: z.number().int().positive().optional(), reason: z.string().trim().min(5).max(500) });
   app.post('/v1/support/cases/:id/decision', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Decision);

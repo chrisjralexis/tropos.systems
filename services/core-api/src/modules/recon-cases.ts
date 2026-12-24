@@ -176,7 +176,7 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
     return c.json({ recorded: true, discrepancy: disc }, 201);
   });
 
-  const Escalate = z.object({ reason: z.string().min(10).max(1000) });
+  const Escalate = z.object({ reason: z.string().trim().min(10).max(1000) });
   app.post('/v1/payments/recon-cases/:id/escalate', async (c) => {
     const p = requireAuth(c);
     const k = await caseFor(p, c.req.param('id'));
@@ -191,7 +191,7 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
     return c.json({ id: k.id, state: 'escalated' });
   });
 
-  const Resolve = z.object({ resolution: z.enum(['capture_confirmed', 'not_captured_confirmed']), note: z.string().min(10).max(1000) });
+  const Resolve = z.object({ resolution: z.enum(['capture_confirmed', 'not_captured_confirmed']), note: z.string().trim().min(10).max(1000) });
   app.post('/v1/payments/recon-cases/:id/resolve', async (c) => {
     const p = requireAuth(c);
     const k0 = await caseFor(p, c.req.param('id'));

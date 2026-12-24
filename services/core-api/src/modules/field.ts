@@ -56,6 +56,9 @@ const TransP = z.object({ action: z.enum(OFFLINE_VISIT_ACTIONS), note: z.string(
 const TimeP = z.object({ kind: z.enum(['travel', 'work', 'standby']), startedAt: z.iso.datetime({ offset: true }), endedAt: z.iso.datetime({ offset: true }), note: z.string().max(1000).optional() });
 export const SYNC_PAYLOADS = { 'visit.transition': TransP, 'observation.create': ObsP, 'measurement.create': MeasP, 'form.save': FormP, 'time.record': TimeP };
 
+/** How a refusal names each action ("a verified visit cannot be submitted"). */
+const DONE: Record<VisitAction, string> = { assign: 'assigned', unassign: 'unassigned', accept: 'accepted', decline: 'declined', start: 'started', pause: 'paused', resume: 'resumed',
+  submit: 'submitted', verify: 'verified', request_changes: 'sent back for changes', close: 'closed', cancel: 'cancelled' };
 export function registerField(app: Hono<Env>, deps: Deps) {
   // ── Authority ──
   async function delegatedSites(p: Principal): Promise<string[]> {
@@ -140,7 +143,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     else if (by === 'review' && !canReview(p, v)) throw new ApiError('forbidden', 'field.review required in the organisation performing this visit');
     else if (by === 'assignee' && !isWorker(p, v)) throw new ApiError('forbidden', 'only the assigned person can do this');
     if (action === 'verify' && v.assignee_user_id === p.userId) throw new ApiError('forbidden', 'a person cannot verify their own visit');
-    if (!(rule.from as readonly string[]).includes(s(v.state))) throw new ApiError('conflict', `a ${s(v.state).replace('_', ' ')} visit cannot be ${action.replace('_', ' ')}ed`);
+    if (!(rule.from as readonly string[]).includes(s(v.state))) throw new ApiError('conflict', `${/^[aeiou]/.test(s(v.state)) ? 'an' : 'a'} ${s(v.state).replace('_', ' ')} visit cannot be ${DONE[action]}`);
     const note = opts.note?.trim() || null;
     if (['decline', 'request_changes', 'cancel'].includes(action) && (!note || note.length < 5)) throw new ApiError('unprocessable', 'a reason of at least 5 characters is required');
     let assignee: string | null = s(v.assignee_user_id ?? '') || null;

@@ -32,8 +32,8 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   // C.9.5 F1: the actual commissioning date is never written here (see energy-commissioning.ts and migration 0059).
   const NO_DIRECT_COMMISSIONING = z.never({ error: 'commissionedOn is not accepted here: a facility becomes operating only through an accepted commissioning record, or an audited legacy attestation (POST /v1/energy/sites/:id/legacy-commissioning). Use targetCommissioningOn for a planned date.' }).optional();
   const SiteIn = z.object({
-    tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), portfolio: z.string().min(2).max(80),
-    id: z.string().regex(/^esite_[a-z0-9_]{3,40}$/), name: z.string().min(3).max(120),
+    tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), portfolio: z.string().trim().min(2).max(80),
+    id: z.string().regex(/^esite_[a-z0-9_]{3,40}$/), name: z.string().trim().min(3).max(120),
     segment: z.enum(['residential', 'commercial', 'industrial', 'utility']), parish: z.enum(GRENADA_PARISHES),
     lat: z.number().min(11.9).max(12.6), lng: z.number().min(-61.85).max(-61.3),
     dcKwp: z.number().positive().max(100_000), commissionedOn: NO_DIRECT_COMMISSIONING, targetCommissioningOn: z.iso.date().optional(), refYieldPerDay: z.number().min(2).max(7).default(4.4),
@@ -57,7 +57,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     return c.json({ id: req.id }, 201);
   });
 
-  const SitePatch = z.object({ name: z.string().min(3).max(120).optional(), dcKwp: z.number().positive().max(100_000).optional(), refYieldPerDay: z.number().min(2).max(7).optional(),
+  const SitePatch = z.object({ name: z.string().trim().min(3).max(120).optional(), dcKwp: z.number().positive().max(100_000).optional(), refYieldPerDay: z.number().min(2).max(7).optional(),
     acKw: z.number().positive().max(100_000).optional(), lat: z.number().min(11.9).max(12.6).optional(), lng: z.number().min(-61.85).max(-61.3).optional(), commissionedOn: NO_DIRECT_COMMISSIONING, targetCommissioningOn: z.iso.date().optional(),
     importTariffMinorPerKwh: z.number().int().min(0).max(1000).optional(), exportCreditMinorPerKwh: z.number().int().min(0).max(1000).optional() });
   app.post('/v1/energy/sites/:id/update', async (c) => {
@@ -77,7 +77,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     return c.json({ id: s.id, updated: Object.keys(req) });
   });
 
-  const DeviceIn = z.object({ kind: z.enum(DEVICE_KINDS), manufacturer: z.string().min(2).max(60), model: z.string().min(1).max(80), serial: z.string().min(3).max(60),
+  const DeviceIn = z.object({ kind: z.enum(DEVICE_KINDS), manufacturer: z.string().trim().min(2).max(60), model: z.string().trim().min(1).max(80), serial: z.string().trim().min(3).max(60),
     ratedKw: z.number().positive().max(100_000).optional(), capacityKwh: z.number().positive().max(100_000).optional(), dcKwp: z.number().positive().max(100_000).optional(),
     adapter: z.string().max(40).default('none'), warrantyUntil: z.iso.date().optional(), installedOn: z.iso.date().optional() });
   app.post('/v1/energy/sites/:id/devices', async (c) => {
@@ -98,7 +98,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     return c.json({ id }, 201);
   });
 
-  const DevicePatch = z.object({ status: z.enum(['in_service', 'faulted', 'maintenance', 'decommissioned']).optional(), warrantyUntil: z.iso.date().nullable().optional(), model: z.string().min(1).max(80).optional(), adapter: z.string().max(40).optional() });
+  const DevicePatch = z.object({ status: z.enum(['in_service', 'faulted', 'maintenance', 'decommissioned']).optional(), warrantyUntil: z.iso.date().nullable().optional(), model: z.string().trim().min(1).max(80).optional(), adapter: z.string().max(40).optional() });
   app.post('/v1/energy/devices/:id/update', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, DevicePatch);

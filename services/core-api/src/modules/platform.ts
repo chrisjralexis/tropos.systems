@@ -32,13 +32,13 @@ function requirePlatform(c: Context<Env>) {
 }
 
 const ApprovalIn = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('support_access'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().min(10).max(500),
+  z.object({ kind: z.literal('support_access'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().trim().min(10).max(500),
     permissions: z.array(z.enum(GRANTABLE_PERMISSIONS as unknown as [Permission, ...Permission[]])).min(1).max(GRANTABLE_PERMISSIONS.length),
     durationMinutes: z.number().int().min(15).max(480).default(60) }),
-  z.object({ kind: z.literal('tenant_suspend'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().min(10).max(500) }),
-  z.object({ kind: z.literal('tenant_reactivate'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().min(10).max(500) }),
-  z.object({ kind: z.literal('territory_activate'), territoryCode: z.string().regex(/^[A-Z]{2}$/), reason: z.string().min(10).max(500) }),
-  z.object({ kind: z.literal('retention_shorten'), dataClass: z.string().min(2).max(60), retainDays: z.number().int().min(1).max(3650), reason: z.string().min(10).max(500) }),
+  z.object({ kind: z.literal('tenant_suspend'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().trim().min(10).max(500) }),
+  z.object({ kind: z.literal('tenant_reactivate'), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), reason: z.string().trim().min(10).max(500) }),
+  z.object({ kind: z.literal('territory_activate'), territoryCode: z.string().regex(/^[A-Z]{2}$/), reason: z.string().trim().min(10).max(500) }),
+  z.object({ kind: z.literal('retention_shorten'), dataClass: z.string().min(2).max(60), retainDays: z.number().int().min(1).max(3650), reason: z.string().trim().min(10).max(500) }),
 ]);
 type ApprovalReq = z.infer<typeof ApprovalIn>;
 
@@ -84,7 +84,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
   });
 
   // Immediate suspension of a compromised account (revokes every session).
-  const Suspend = z.object({ reason: z.string().min(10).max(300) });
+  const Suspend = z.object({ reason: z.string().trim().min(10).max(300) });
   app.post('/v1/platform/users/:id/suspend', async (c) => {
     const p = requirePlatform(c);
     const req = await body(c, Suspend);
@@ -216,7 +216,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     return c.json({ truncated, data: rows.map(view) });
   });
 
-  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(3).max(300) });
+  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().min(3).max(300) });
   app.post('/v1/platform/approvals/:id/decide', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Decide);
@@ -300,7 +300,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
   });
 
   // ── Incidents ─────────────────────────────────────────────────────────────────────────────
-  const IncidentIn = z.object({ severity: z.enum(['S1', 'S2', 'S3', 'S4']), title: z.string().min(5).max(200), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/).optional(), note: z.string().min(3).max(2000) });
+  const IncidentIn = z.object({ severity: z.enum(['S1', 'S2', 'S3', 'S4']), title: z.string().trim().min(5).max(200), tenantId: z.string().regex(/^ten_[a-z0-9_]+$/).optional(), note: z.string().trim().min(3).max(2000) });
   app.post('/v1/platform/incidents', async (c) => {
     const p = requirePlatform(c);
     const req = await body(c, IncidentIn);
@@ -321,7 +321,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     return c.json({ data: rows.map((i) => ({ id: i.id, severity: i.severity, title: i.title, status: i.status, tenantId: i.tenant_id ?? null, openedAt: iso(i.opened_at), resolvedAt: iso(i.resolved_at), source: i.source, timeline: i.timeline ?? [] })) });
   });
 
-  const IncidentUpd = z.object({ status: z.enum(['open', 'mitigated', 'resolved']).optional(), severity: z.enum(['S1', 'S2', 'S3', 'S4']).optional(), note: z.string().min(3).max(2000) });
+  const IncidentUpd = z.object({ status: z.enum(['open', 'mitigated', 'resolved']).optional(), severity: z.enum(['S1', 'S2', 'S3', 'S4']).optional(), note: z.string().trim().min(3).max(2000) });
   app.post('/v1/platform/incidents/:id/update', async (c) => {
     const p = requirePlatform(c);
     const req = await body(c, IncidentUpd);

@@ -165,7 +165,7 @@ export function registerFleet(app: Hono<Env>, deps: Deps) {
     }) });
   });
 
-  const Budget = z.object({ budgetMinor: z.number().int().min(0).max(100_000_000), reason: z.string().min(3).max(200) });
+  const Budget = z.object({ budgetMinor: z.number().int().min(0).max(100_000_000), reason: z.string().trim().min(3).max(200) });
   app.post('/v1/departments/:id/budget', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Budget);

@@ -349,9 +349,15 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     } catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); } finally { setBusy(false); }
   };
   const queue = async (kind: Parameters<FieldStore['enqueue']>[0], payload: Record<string, unknown>, message: string): Promise<boolean> => {
+    // A step of the visit is asked once: its buttons rest until it is saved, sent and read back (C.11C).
+    const step = kind === 'visit.transition';
+    if (step) setBusy(true);
+    try { return await queueNow(kind, payload, message, step); } finally { if (step) setBusy(false); }
+  };
+  const queueNow = async (kind: Parameters<FieldStore['enqueue']>[0], payload: Record<string, unknown>, message: string, wait: boolean): Promise<boolean> => {
     try { await store.enqueue(kind, id, payload); if (kind !== 'visit.transition') recorded.current += 1; setToast({ msg: online ? message : `${message} Saved on this device; it will be sent when you reconnect.`, tone: 'ok' }); bump(); }
     catch (e) { setToast({ msg: e instanceof Error ? e.message : String(e), tone: 'warn' }); return false; }
-    if (online) void sync(); // saved on the device already; sending reports its own result
+    if (online) { const s = sync(); if (wait) { await s; await load(); } } // saved on the device already; sending reports its own result
     return true;
   };
 

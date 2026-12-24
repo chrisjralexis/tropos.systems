@@ -164,7 +164,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
       return g.some((x) => x.permissions.includes('energy.read'));
     });
   }
-  const CopilotIn = z.object({ question: z.string().min(3).max(500), idempotencyKey: z.string().min(8).max(100).optional() });
+  const CopilotIn = z.object({ question: z.string().trim().min(3).max(500), idempotencyKey: z.string().min(8).max(100).optional() });
   app.post('/v1/energy/sites/:id/copilot', async (c) => {
     const p = requireAuth(c);
     const s = await site(p, c.req.param('id'));
@@ -191,7 +191,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
   // ── Inspections ───────────────────────────────────────────────────────────────────────────
   const InspectionIn = z.object({
     energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), kind: z.enum(['thermal_drone', 'electrical', 'power_quality', 'commissioning', 'performance_diagnostic', 'preventive', 'warranty_assessment']),
-    title: z.string().min(3).max(200), performedOn: z.iso.date(), standard: z.string().max(120).optional(), irradianceWm2: z.number().min(0).max(1500).optional(),
+    title: z.string().trim().min(3).max(200), performedOn: z.iso.date(), standard: z.string().max(120).optional(), irradianceWm2: z.number().min(0).max(1500).optional(),
     ambientC: z.number().min(-10).max(60).optional(), conditions: z.string().max(300).optional(), summary: z.string().max(4000).optional(),
   });
   app.post('/v1/inspections', async (c) => {
@@ -244,7 +244,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
   const FindingIn = z.object({
     deviceId: z.string().max(64).optional(), equipmentRef: z.string().max(80).optional(), location: z.string().max(200).optional(), lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(),
     defectClass: z.enum(['hotspot', 'bypass_diode', 'cell_crack', 'soiling', 'shading', 'string_offline', 'connector_overheating', 'inverter_fault', 'cabling', 'earthing', 'protection', 'labelling', 'vegetation', 'structural', 'pq_voltage', 'pq_harmonics', 'pq_flicker', 'documentation', 'other']),
-    severity: z.enum(['critical', 'major', 'minor', 'observation']), observation: z.string().min(5).max(2000), deltaTC: z.number().min(-50).max(200).optional(), recommendation: z.string().max(2000).optional(),
+    severity: z.enum(['critical', 'major', 'minor', 'observation']), observation: z.string().trim().min(5).max(2000), deltaTC: z.number().min(-50).max(200).optional(), recommendation: z.string().max(2000).optional(),
   });
   app.post('/v1/inspections/:id/findings', async (c) => {
     const p = requireAuth(c);
@@ -301,7 +301,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
   });
 
   // Closure with evidence: a document attached to the finding (photo/thermal image/closure evidence).
-  const Resolve = z.object({ evidenceDocumentId: z.string().regex(/^doc_[A-Za-z0-9]+$/), note: z.string().min(5).max(1000) });
+  const Resolve = z.object({ evidenceDocumentId: z.string().regex(/^doc_[A-Za-z0-9]+$/), note: z.string().trim().min(5).max(1000) });
   app.post('/v1/findings/:id/resolve', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Resolve);
@@ -322,7 +322,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     return c.json({ id: f.id, status: 'resolved' });
   });
 
-  const Accept = z.object({ reason: z.string().min(10).max(1000) });
+  const Accept = z.object({ reason: z.string().trim().min(10).max(1000) });
   app.post('/v1/findings/:id/accept-risk', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Accept);
@@ -355,7 +355,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
   });
 
   // ── Warranty claims and equipment replacement ───────────────────────────────────────────────
-  const ClaimIn = z.object({ deviceId: z.string().max(64), findingId: z.string().max(64).optional(), faultDescription: z.string().min(10).max(2000), manufacturerRef: z.string().max(80).optional() });
+  const ClaimIn = z.object({ deviceId: z.string().max(64), findingId: z.string().max(64).optional(), faultDescription: z.string().trim().min(10).max(2000), manufacturerRef: z.string().max(80).optional() });
   app.post('/v1/warranty-claims', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, ClaimIn);
@@ -380,8 +380,8 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
   });
 
   const NEXT: Record<string, string[]> = { draft: ['submitted', 'closed'], submitted: ['approved', 'rejected'], approved: ['replaced', 'closed'], rejected: ['closed'], replaced: ['closed'], closed: [] };
-  const ClaimUpd = z.object({ status: z.enum(['submitted', 'approved', 'rejected', 'replaced', 'closed']), note: z.string().min(3).max(1000), manufacturerRef: z.string().max(80).optional(),
-    replacement: z.object({ manufacturer: z.string().min(2).max(80), model: z.string().min(1).max(80), serial: z.string().min(1).max(80) }).optional() });
+  const ClaimUpd = z.object({ status: z.enum(['submitted', 'approved', 'rejected', 'replaced', 'closed']), note: z.string().trim().min(3).max(1000), manufacturerRef: z.string().max(80).optional(),
+    replacement: z.object({ manufacturer: z.string().trim().min(2).max(80), model: z.string().trim().min(1).max(80), serial: z.string().trim().min(1).max(80) }).optional() });
   app.post('/v1/warranty-claims/:id/status', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, ClaimUpd);

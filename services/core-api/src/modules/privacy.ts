@@ -263,7 +263,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     return [...(deps.cfg.PRIVACY_ERASURE === 'off' ? ['erasure_off' as const] : []), ...(num(open.n) > 0 ? ['session_in_progress' as const] : []), ...(w && num(w.balance_minor) > 0 ? ['wallet_balance' as const] : [])];
   };
 
-  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(5).max(500) });
+  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().min(5).max(500) });
   app.post('/v1/privacy/requests/:id/decide', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
@@ -295,7 +295,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     const rows = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM retention_policies ORDER BY data_class'))).rows;
     return c.json({ status: 'proposal — confirm with counsel before production', data: rows.map((r) => ({ dataClass: r.data_class, retainDays: r.retain_days == null ? null : num(r.retain_days), action: r.action, basis: r.basis, updatedAt: iso(r.updated_at) })) });
   });
-  const RetIn = z.object({ retainDays: z.number().int().min(1).max(3650), reason: z.string().min(5).max(300) });
+  const RetIn = z.object({ retainDays: z.number().int().min(1).max(3650), reason: z.string().trim().min(5).max(300) });
   app.post('/v1/privacy/retention/:dataClass', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');

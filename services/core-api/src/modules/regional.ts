@@ -62,10 +62,10 @@ export function registerRegional(app: Hono<Env>, deps: Deps) {
   });
 
   const TerritoryIn = z.object({
-    code: z.string().regex(/^[A-Z]{2}$/), name: z.string().min(2).max(80), currency: z.string().regex(/^[A-Z]{3}$/), timezone: z.string().min(3).max(60),
+    code: z.string().regex(/^[A-Z]{2}$/), name: z.string().trim().min(2).max(80), currency: z.string().regex(/^[A-Z]{3}$/), timezone: z.string().min(3).max(60),
     utcOffsetHours: z.number().min(-12).max(14).multipleOf(0.25), vatRateBps: z.number().int().min(0).max(10_000), vatVerified: z.boolean().default(false),
     emissionFactorId: z.string().max(60).nullable().default(null), locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).default('en'), utilityName: z.string().max(120).nullable().default(null),
-    regulatoryNotes: z.string().max(2000).nullable().default(null), sourceNote: z.string().max(2000).nullable().default(null), reason: z.string().min(10).max(500),
+    regulatoryNotes: z.string().max(2000).nullable().default(null), sourceNote: z.string().max(2000).nullable().default(null), reason: z.string().trim().min(10).max(500),
   });
   // Create or update. A new territory is always planned. On an active territory the currency cannot change
   // (balances and tariffs are held in it) and VAT/factor changes are versioned with the reason given.
