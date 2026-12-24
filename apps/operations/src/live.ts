@@ -18,6 +18,8 @@ import { consolePeriods, lastDayOf } from './model/periods';
 import { tenantForRole } from './model/roles';
 import { amount, mainCurrency, symbolOf as sym } from './model/money';
 import { energyFlow, energyTiles, lastDay, type HourBucket } from './model/energy-flow';
+/** Outside production the link is on the screen. In production it is only sent, so the administrator has to know when that did not happen (C.11B). */
+const invited = (email: string, r: { token?: string; delivery?: string }) => r.token ? `Invitation created for ${email}.` : r.delivery === 'queued' ? `Invitation created. The link goes to ${email} by e-mail, if this installation sends e-mail, and is not shown here.` : `Invitation created, but NO message was sent to ${email}. Revoke it and invite again, or ask the operator.`;
 export { rolesFor } from './model/roles';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type KeyValueStore, type OidcSettings } from '@tropos/api-client';
 
@@ -874,11 +876,10 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const tid = live.tenantId ?? live.me.memberships.find((m: any) => m.role === 'org_admin')?.tenantId;
     if (tid) o.accessAdmin = {
       tenantId: tid,
-      roles: ['fleet_driver', 'fleet_manager', 'org_admin', 'site_owner'].map((r) => ({ value: r, label: r.replace(/_/g, ' ') })),
       invitations: d.invitations == null ? null : (d.invitations as any[]).filter((i) => i.tenantId === tid),
       invitationsMore: endOfList({ truncated: d.invitationsMore }, d.invitations?.length ?? 0, ((d.invitations ?? []) as any[]).filter((i) => i.state === 'pending').length),
       users: (d.users as any[]).filter((u) => u.tenant_id === tid && u.id !== live.me.user.id).map((u) => ({ id: u.id, name: u.display_name, role: u.role, canDeactivate: u.role !== 'platform_admin' })),
-      invite: async (email: string, role: string) => { try { const r: any = await h.client.request('POST', '/v1/invitations', { tenantId: tid, email, role }); h.toast(`Invitation created for ${email}.`); h.reload(); return r.token ?? null; } catch (e) { fail(e); return null; } },
+      invite: async (email: string, role: string) => { try { const r: any = await h.client.request('POST', '/v1/invitations', { tenantId: tid, email, role }); h.toast(invited(email, r)); h.reload(); return r.token ?? null; } catch (e) { fail(e); return null; } },
       revoke: async (id: string) => { try { await h.client.request('POST', `/v1/invitations/${id}/revoke`, {}); h.toast('Invitation revoked.'); h.reload(); } catch (e) { fail(e); } },
       deactivate: async (userId: string) => { try { await h.client.request('POST', `/v1/users/${userId}/deactivate`, { reason: 'Deactivated from Users & access' }); h.toast('Access removed. Their sessions were revoked.'); h.reload(); } catch (e) { fail(e); } },
     };
@@ -896,7 +897,9 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // Phase 6.5: plans may be unavailable (null). An empty list with a flag, never a crash of the whole console.
     plans: ((d.plans ?? []) as any[]).map((p) => ({ id: p.id, name: p.name })),
     plansUnavailable: d.plans == null,
-    onboard: async (f: any) => { try { const r: any = await h.client.request('POST', '/v1/tenants', f); h.toast(`${f.name} onboarded.`); h.reload(); return r.adminInvitation?.token ?? null; } catch (e) { fail(e); return null; } },
+    organisations: ((d.tenants ?? []) as any[]).filter((t) => t.id !== 'ten_platform').map((t) => ({ id: t.id, name: t.name })),
+    invite: async (email: string, role: string, tenantId?: string) => { try { const r: any = await h.client.request('POST', '/v1/invitations', { tenantId, email, role }); h.toast(invited(email, r)); return r.token ?? null; } catch (e) { fail(e); return null; } },
+    onboard: async (f: any) => { try { const r: any = await h.client.request('POST', '/v1/tenants', f); h.toast(`${f.name} onboarded. ${invited(f.adminEmail, r.adminInvitation ?? {})}`); h.reload(); return r.adminInvitation?.token ?? null; } catch (e) { fail(e); return null; } },
   };
 
 

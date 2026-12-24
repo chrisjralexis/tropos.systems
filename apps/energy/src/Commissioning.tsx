@@ -93,7 +93,7 @@ export function ChecklistFields({ items, edited, editable, docs, docsMissing, se
   );
 }
 
-export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteId: string; fetcher: Fetcher; canDecide: boolean; toast: (m: string, t?: 'warn') => void }) {
+export function CommissioningCard({ siteId, fetcher, canDecide, toast, onChanged }: { siteId: string; fetcher: Fetcher; canDecide: boolean; /** The rest of the page shows the same facts: the state of the facility, its setup list, what stands in the way of closing. */ onChanged?: () => void; toast: (m: string, t?: 'warn') => void }) {
   const [d, setD] = useState<Data | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]), [docsMissing, setDocsMissing] = useState(false);
   const [err, setErr] = useState('');
@@ -102,7 +102,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   const [decision, setDecision] = useState({ date: '', note: '' });
   const [confirmAccept, setConfirmAccept] = useState(false);
   const [legacy, setLegacy] = useState({ open: false, date: '', statement: '', doc: '' });
-  const [legacyNote, setLegacyNote] = useState('');
+  const [legacyNote, setLegacyNote] = useState(''), [checklist, setChecklist] = useState(false);
   const [correction, setCorrection] = useState({ open: false, reason: '', note: '' });
   const loadDocs = () => fetcher(`/v1/documents?ownerType=energy_site&ownerId=${encodeURIComponent(siteId)}`).then(async (r) => { setDocsMissing(!r.ok); if (r.ok) setDocs(((await r.json()) as { data: Doc[] }).data); }).catch(() => setDocsMissing(true));
   const load = () => Promise.all([
@@ -124,6 +124,8 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
   if (!d) return <Card title="Commissioning and acceptance"><Skeleton height={20} width="40%" /><div style={{ height: 8 }} /><Skeleton /></Card>;
 
   const items = base.map((i) => ({ ...i, ...edits[i.key] }) as Item);
+  // In service by an attestation: there is nothing to commission. The checklist can still be opened, for example after a rebuild (C.11B).
+  const settled = d.legacy?.status === 'confirmed' && !open && !!d.commissionedOn;
   const editable = d.canPrepare && (!open || open.status === 'draft');
   const count = (r: Result) => items.filter((i) => i.result === r).length;
   const answered = items.length - count('not_tested');
@@ -138,7 +140,7 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
     setBusy(true);
     try {
       const r = await fetcher(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-      if (r.ok) { const j = await r.json().catch(() => ({})) as { note?: string }; toast(j.note ?? ok); await load(); return true; }
+      if (r.ok) { const j = await r.json().catch(() => ({})) as { note?: string }; toast(j.note ?? ok); await load(); onChanged?.(); return true; }
       toast(((await r.json().catch(() => null)) as any)?.error?.message ?? `Not saved (${r.status}).`, 'warn'); return false;
     } catch (e) { toast(reason(e), 'warn'); return false; } finally { setBusy(false); }
   };
@@ -164,7 +166,34 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
         actions={open ? <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge> : null}>
         <div className="tp-stack">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', fontSize: 13 }}>{lifecycle}</div>
-          {open || d.canPrepare ? (<>
+          {d.legacy?.status === 'confirmed' ? <Notice tone="info" title="Legacy attestation (confirmed).">In service since {when(d.legacy.inServiceOn)}. Attested {when(d.legacy.attestedAt)}{d.legacy.confirmedAt ? `, confirmed by a second person ${when(d.legacy.confirmedAt)}` : ' (single-person attestation recorded before C.9.6)'}. Evidence: {d.legacy.evidenceLevel === 'records_on_file' ? 'records on file' : 'statement only (incomplete evidence)'}. “{d.legacy.statement}” No commissioning checklist exists in Tropos for this facility.</Notice> : null}
+          {pendingLegacy ? (
+            <Card title="Legacy attestation awaiting confirmation" subtitle={`In service since ${when(pendingLegacy.inServiceOn)} · attested ${when(pendingLegacy.attestedAt)} · ${pendingLegacy.evidenceLevel === 'records_on_file' ? 'records on file' : 'statement only'}`}>
+              <div className="tp-stack">
+                <p style={{ margin: 0, fontSize: 13 }}>“{pendingLegacy.statement}”{pendingLegacy.evidenceDocumentId ? <> · Evidence: {docLabel(pendingLegacy.evidenceDocumentId)} {evBadge(pendingLegacy.evidenceDocumentId)}</> : null}</p>
+                {canDecide && pendingLegacy.attestedBy !== me ? (<>
+                  <Field label="Note" hint="Required to reject.">{(f) => <TextArea id={f.id} value={legacyNote} onChange={(e) => setLegacyNote(e.target.value)} />}</Field>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <Button variant="primary" loading={busy} onClick={() => void post(`/v1/energy/legacy-commissioning/${pendingLegacy.id}/decision`, { decision: 'confirmed', ...(legacyNote.trim() ? { note: legacyNote.trim() } : {}) }, 'Confirmed.')}>Confirm attestation</Button>
+                    <Button variant="danger" disabled={legacyNote.trim().length < 5 || busy} onClick={() => void post(`/v1/energy/legacy-commissioning/${pendingLegacy.id}/decision`, { decision: 'rejected', note: legacyNote.trim() }, 'Rejected.')}>Reject with this note</Button>
+                  </div></>)
+                  : <Notice tone="info">A second person (the owner's representative, energy manager or organisation administrator) confirms this attestation. No date is set until then.</Notice>}
+              </div>
+            </Card>) : null}
+          {canDecide && !d.commissionedOn && !open && !pendingLegacy && !d.targetCommissioningOn && !d.data.some((r) => r.status === 'accepted') ? (legacy.open ? (
+            <form className="tp-stack" onSubmit={(e) => { e.preventDefault(); void post(`/v1/energy/sites/${siteId}/legacy-commissioning`, { inServiceOn: legacy.date, statement: legacy.statement, ...(legacy.doc ? { evidenceDocumentId: legacy.doc } : {}) }, 'Attestation recorded; awaiting confirmation.'); }}>
+              <Notice tone="warn" title="Only for a facility commissioned before it was registered in Tropos.">The in-service date must precede the facility's registration. Record what you hold (installer certificate, utility interconnection letter). A second person confirms it before any date is set; no commissioning checklist is created, and the date is never moved afterwards.</Notice>
+              <div className="tp-form-grid">
+                <Field label="In-service date" required>{(f) => <Input id={f.id} type="date" required value={legacy.date} max={todayHere()} onChange={(e) => setLegacy({ ...legacy, date: e.target.value })} />}</Field>
+                <Field label="Evidence (optional)" hint="Attaching a scanned document records the evidence as 'records on file'.">{(f) => <select id={f.id} className="tp-input" value={legacy.doc} onChange={(e) => setLegacy({ ...legacy, doc: e.target.value })}>
+                  <option value="">Statement only</option>
+                  {docs.filter((x) => x.state === 'stored').map((x) => <option key={x.id} value={x.id}>{x.filename ?? x.kind}</option>)}
+                </select>}</Field>
+                <Field label="Statement" hint="At least 20 characters: what evidence exists and where it is held." required>{(f) => <TextArea id={f.id} required minLength={20} value={legacy.statement} onChange={(e) => setLegacy({ ...legacy, statement: e.target.value })} />}</Field>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}><Button type="submit" variant="primary" disabled={!legacy.date || legacy.statement.trim().length < 20} loading={busy}>Record attestation</Button><Button onClick={() => setLegacy({ open: false, date: '', statement: '', doc: '' })}>Cancel</Button></div>
+            </form>) : <Notice tone="info" title="Has this facility been in service since before Tropos?"><p>Then the checklist below is not needed. One person says since when, a second person confirms it.</p><Button onClick={() => setLegacy({ ...legacy, open: true })}>Say since when</Button></Notice>) : null}
+          {settled && !checklist ? (d.canPrepare ? <div><Button variant="ghost" onClick={() => setChecklist(true)}>Open the commissioning checklist</Button></div> : null) : open || d.canPrepare ? (<>
             <div>
               <div className="tp-steps" role="img" aria-label={`${answered} of ${items.length} items answered: ${count('pass')} pass, ${count('fail')} fail, ${count('not_applicable')} not applicable, ${count('not_tested')} not tested`}>
                 {items.map((i) => <span key={i.key} data-state={i.result === 'pass' ? 'done' : i.result === 'fail' ? 'fail' : i.result === 'not_applicable' ? 'na' : undefined} />)}
@@ -205,33 +234,6 @@ export function CommissioningCard({ siteId, fetcher, canDecide, toast }: { siteI
               </Card>) : null}
           </>) : <EmptyState title="No commissioning record yet">Records are prepared by the commissioning engineer or an energy manager of this facility.</EmptyState>}
 
-          {d.legacy?.status === 'confirmed' ? <Notice tone="info" title="Legacy attestation (confirmed).">In service since {when(d.legacy.inServiceOn)}. Attested {when(d.legacy.attestedAt)}{d.legacy.confirmedAt ? `, confirmed by a second person ${when(d.legacy.confirmedAt)}` : ' (single-person attestation recorded before C.9.6)'}. Evidence: {d.legacy.evidenceLevel === 'records_on_file' ? 'records on file' : 'statement only (incomplete evidence)'}. “{d.legacy.statement}” No commissioning checklist exists in Tropos for this facility.</Notice> : null}
-          {pendingLegacy ? (
-            <Card title="Legacy attestation awaiting confirmation" subtitle={`In service since ${when(pendingLegacy.inServiceOn)} · attested ${when(pendingLegacy.attestedAt)} · ${pendingLegacy.evidenceLevel === 'records_on_file' ? 'records on file' : 'statement only'}`}>
-              <div className="tp-stack">
-                <p style={{ margin: 0, fontSize: 13 }}>“{pendingLegacy.statement}”{pendingLegacy.evidenceDocumentId ? <> · Evidence: {docLabel(pendingLegacy.evidenceDocumentId)} {evBadge(pendingLegacy.evidenceDocumentId)}</> : null}</p>
-                {canDecide && pendingLegacy.attestedBy !== me ? (<>
-                  <Field label="Note" hint="Required to reject.">{(f) => <TextArea id={f.id} value={legacyNote} onChange={(e) => setLegacyNote(e.target.value)} />}</Field>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <Button variant="primary" loading={busy} onClick={() => void post(`/v1/energy/legacy-commissioning/${pendingLegacy.id}/decision`, { decision: 'confirmed', ...(legacyNote.trim() ? { note: legacyNote.trim() } : {}) }, 'Confirmed.')}>Confirm attestation</Button>
-                    <Button variant="danger" disabled={legacyNote.trim().length < 5 || busy} onClick={() => void post(`/v1/energy/legacy-commissioning/${pendingLegacy.id}/decision`, { decision: 'rejected', note: legacyNote.trim() }, 'Rejected.')}>Reject with this note</Button>
-                  </div></>)
-                  : <Notice tone="info">A second person (the owner's representative, energy manager or organisation administrator) confirms this attestation. No date is set until then.</Notice>}
-              </div>
-            </Card>) : null}
-          {canDecide && !d.commissionedOn && !open && !pendingLegacy && !d.targetCommissioningOn && !d.data.some((r) => r.status === 'accepted') ? (legacy.open ? (
-            <form className="tp-stack" onSubmit={(e) => { e.preventDefault(); void post(`/v1/energy/sites/${siteId}/legacy-commissioning`, { inServiceOn: legacy.date, statement: legacy.statement, ...(legacy.doc ? { evidenceDocumentId: legacy.doc } : {}) }, 'Attestation recorded; awaiting confirmation.'); }}>
-              <Notice tone="warn" title="Only for a facility commissioned before it was registered in Tropos.">The in-service date must precede the facility's registration. Record what you hold (installer certificate, utility interconnection letter). A second person confirms it before any date is set; no commissioning checklist is created, and the date is never moved afterwards.</Notice>
-              <div className="tp-form-grid">
-                <Field label="In-service date" required>{(f) => <Input id={f.id} type="date" required value={legacy.date} max={todayHere()} onChange={(e) => setLegacy({ ...legacy, date: e.target.value })} />}</Field>
-                <Field label="Evidence (optional)" hint="Attaching a scanned document records the evidence as 'records on file'.">{(f) => <select id={f.id} className="tp-input" value={legacy.doc} onChange={(e) => setLegacy({ ...legacy, doc: e.target.value })}>
-                  <option value="">Statement only</option>
-                  {docs.filter((x) => x.state === 'stored').map((x) => <option key={x.id} value={x.id}>{x.filename ?? x.kind}</option>)}
-                </select>}</Field>
-                <Field label="Statement" hint="At least 20 characters: what evidence exists and where it is held." required>{(f) => <TextArea id={f.id} required minLength={20} value={legacy.statement} onChange={(e) => setLegacy({ ...legacy, statement: e.target.value })} />}</Field>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}><Button type="submit" variant="primary" disabled={!legacy.date || legacy.statement.trim().length < 20} loading={busy}>Record attestation</Button><Button onClick={() => setLegacy({ open: false, date: '', statement: '', doc: '' })}>Cancel</Button></div>
-            </form>) : <div><Button variant="ghost" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 44, textAlign: 'left' }} onClick={() => setLegacy({ ...legacy, open: true })}>Commissioned before Tropos? Record a legacy attestation</Button></div>) : null}
 
           {/* C.9.6 §15.1: a recorded date is cleared only by a two-person correction; it is never edited or moved. */}
           {openCorrection ? (

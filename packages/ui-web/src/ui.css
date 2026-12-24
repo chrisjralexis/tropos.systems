@@ -46,6 +46,8 @@ input:is([type='date'], [type='time'], [type='month'], [type='datetime-local']):
 .tp-crumbs ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--tp-type-small-size); color: var(--tp-color-text-muted); }
 .tp-crumbs li + li::before { content: '/'; margin-right: 6px; color: var(--tp-slate400); }
 .tp-link { color: var(--tp-color-brand); text-decoration: underline; text-underline-offset: 2px; border-radius: 2px; }
+/* What opens a row looks like what it is (C.11B): a second reviewer did not see that a report can be opened. */
+.tp-sort.tp-row-open { color: var(--tp-color-brand); text-decoration: underline; text-underline-offset: 2px; }
 .tp-link:hover { color: var(--tp-teal700); }
 
 /* Buttons */

@@ -28,7 +28,8 @@ test('C.9.1 an organisation administrator without an Energy role is told what ac
   await page.reload();
   const alert = page.getByRole('alert').filter({ hasText: 'has no access to energy data' });
   await expect(alert).toBeVisible({ timeout: 20_000 });
-  await expect(alert).toContainText('Energy owner or Energy manager role');
+  await expect(alert).toContainText('As administrator you invite people, in Tropos Operations under Users & access'); // says what this person can do (C.11B)
+  await expect(alert).toContainText('you need the role Energy owner as well');
   await expect(alert).not.toContainText('energy.read required');         // no permission jargon
   await expect(alert.getByRole('button', { name: 'Retry' })).toHaveCount(0); // retrying cannot grant access
 });

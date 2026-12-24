@@ -11,10 +11,11 @@ and controlled client reports. It is also the office side of [Field](field.md) a
 ## Workflows
 
 1. **Bring a facility in:** register it, import or connect its data, complete the onboarding list, commission it (one person records, another accepts).
-2. **See what needs attention:** the portfolio and Maintenance use one list (`src/attention.ts`). "No action needed" appears only when nothing waits for the reader.
-3. **Maintain:** alarm → work order → assign → do → customer accepts or disputes.
-4. **Report:** prepare → submit → approve (another person) → issue → the customer accepts or disputes that exact document. A correction is a new revision; an issued document never changes.
-5. **Ask:** the Copilot explains a site's figures ([Intelligence](intelligence.md); off outside the demo).
+2. **Find what waits for you:** `src/Waiting.tsx`, above the portfolio, shows only what this person can decide (`/v1/energy/waiting`).
+3. **See what needs attention:** the portfolio and Maintenance use one list (`src/attention.ts`). "No action needed" appears only when nothing waits for the reader.
+4. **Maintain:** alarm → work order → assign → do → customer accepts or disputes.
+5. **Report:** prepare → submit → approve (another person) → issue → the customer accepts or disputes that exact document. A correction is a new revision; an issued document never changes.
+6. **Ask:** the Copilot explains a site's figures ([Intelligence](intelligence.md); off outside the demo).
 
 ## Entry points and modules
 
@@ -23,6 +24,7 @@ and controlled client reports. It is also the office side of [Field](field.md) a
 | `src/EnergyApp.tsx` | Routing, data loading, the frame of every page |
 | `src/Template.tsx` | Layout from the original design |
 | `src/PortfolioWorkspace.tsx`, `AttentionCard.tsx`, `attention.ts` | Portfolio and the list of what needs attention |
+| `src/Waiting.tsx`, `OrganisationCopy.tsx` | What waits for this person; the copy of the organisation's records |
 | `src/SiteStatus.tsx`, `series.ts` | A facility at a glance; daily series with gaps |
 | `src/Commissioning.tsx`, `Onboarding.tsx`, `SetupSummary.tsx` | Setup and commissioning |
 | `src/Maintenance.tsx`, `EnergyExtras.tsx`, `Inspections.tsx` | Maintenance; data import, documents, alarms, schedules; inspections and warranty |

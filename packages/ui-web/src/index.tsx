@@ -324,7 +324,7 @@ export function DataTable<R>({ rows, columns, rowKey, caption, empty, loading, p
               const k = rowKey(r);
               return (
                 <tr key={k} aria-selected={selected === k || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined} style={onRowClick ? { cursor: 'pointer' } : undefined}>
-                  {columns.map((c, ci) => <td key={c.id} className={c.numeric ? 'tp-num' : undefined}>{ci === 0 && onRowClick ? <button type="button" className="tp-sort tp-focusable" style={{ textTransform: 'none', letterSpacing: 0, textAlign: 'left', fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); onRowClick(r); }}>{c.cell(r)}</button> : c.cell(r)}</td>)}
+                  {columns.map((c, ci) => <td key={c.id} className={c.numeric ? 'tp-num' : undefined}>{ci === 0 && onRowClick ? <button type="button" className="tp-sort tp-focusable tp-row-open" style={{ textTransform: 'none', letterSpacing: 0, textAlign: 'left', fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); onRowClick(r); }}>{c.cell(r)}</button> : c.cell(r)}</td>)}
                 </tr>);
             })
             : <tr><td colSpan={columns.length}>{empty ?? <EmptyState title="Nothing to show" />}</td></tr>}

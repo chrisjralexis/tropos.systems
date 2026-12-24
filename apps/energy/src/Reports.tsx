@@ -273,7 +273,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         onConfirm={() => void post(`${R}/decision`, { decision: 'approved', reviewedSha256: reviewed?.sha }, 'Approved.', 'approve')} onCancel={() => setConfirm(null)} />
       <ConfirmDialog open={confirm === 'issue'} title={`Issue revision ${cur.revision}?`} danger={false} confirmLabel="Issue" busy={!!busy}
         consequence={<>The document is stored with its SHA-256 and becomes visible to the customer{issued ? `; revision ${issued.revision} becomes superseded` : ''}. Nothing is e-mailed or sent. The issued content cannot be changed afterwards.</>}
-        onConfirm={() => void post(`${R}/issue`, {}, 'Issued. Nothing was sent.', 'issue')} onCancel={() => setConfirm(null)} />
+        onConfirm={() => void post(`${R}/issue`, {}, 'Issued. The customer finds it under "Waiting for you"; no e-mail was sent.', 'issue')} onCancel={() => setConfirm(null)} />
     </Card>
   );
 }

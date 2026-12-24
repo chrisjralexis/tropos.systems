@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, nightsOnly, type SiteWork } from './attention';
-import { Badge, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
+import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
 type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
@@ -50,7 +50,7 @@ export function PortfolioLoading() {
   );
 }
 
-export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, missing, loadingWork }: { sites: EnergySiteSummaryDto[]; closed?: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {
+export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, missing, loadingWork, register }: { /** The person may register a facility: what the first button does. */ register?: () => void; sites: EnergySiteSummaryDto[]; closed?: EnergySiteSummaryDto[]; pf: Pf | undefined; periodLabel: string; work: SiteWork[]; missing: Missing; loadingWork: boolean }) {
   const [q, setQ] = useHashFilter<string>('q', '');
   const [life, setLife] = useHashFilter<Life>('life', 'all');
   const [att, setAtt] = useHashFilter<Att>('att', 'all');
@@ -69,6 +69,19 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
     && (!owner || s.portfolio === owner) && (!parish || s.parish === parish)
     && (!q || `${s.name} ${s.portfolio} ${s.parish} ${s.devices.map((d) => d.manufacturer).join(' ')}`.toLowerCase().includes(q.toLowerCase())));
   const completeness = operating.length ? sum(operating, (s) => s.dataCompleteness) / operating.length : null;
+
+  // A new customer: no table of zeros and no filters that match nothing, but what happens next (C.11B).
+  if (!sites.length && !closed.length) return (
+    <div className="tp-root tp-stack" style={{ marginTop: 20 }}>
+      <Card title="No facility yet">
+        <EmptyState title={register ? 'Register the first facility' : 'Your facilities will stand here'}
+          action={register ? <Button variant="primary" onClick={register}>Register a facility</Button> : undefined}>
+          {register ? 'You need its name, its position and the power of the modules. Then say since when it has been in service, add the inverters and import the readings.'
+            : 'REAP registers them with their equipment and readings. Afterwards you see here what they produce, and you are asked to accept reports and finished work.'}
+        </EmptyState>
+      </Card>
+    </div>
+  );
 
   return (
     <div className="tp-root tp-stack" style={{ marginTop: 20 }}>

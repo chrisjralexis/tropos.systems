@@ -37,7 +37,7 @@ database is in memory: stopping the demonstration discards everything; starting 
 
 | Journey | Shows | Expected outcome | Does not prove |
 |---|---|---|---|
-| **A · Renewable energy asset management** | Portfolio attention queue → installation overview (latest reading and its age) → performance and equipment → maintenance work order → visit dispatched under the customer's delegation → reviewed record → controlled report | A work order with a dispatched, completed and verified visit; a report draft approved by a different person | Engineering adequacy of any recommendation; commissioning; contractual service levels |
+| **A · From a customer's facility to a reviewed report** | Portfolio → installation (latest reading and its age) → performance and equipment → job → visit under the customer's delegation → technician's record → supervisor's check → job closed → customer confirms → report prepared, approved by a second person, issued → customer accepts → copy of the organisation's records | A finished job that the customer confirmed; an issued report that the customer accepted; one file with everything, which can be checked | Engineering adequacy of any recommendation; commissioning; contractual service levels; that a customer finds the way without help |
 | **B · REAP employee service visit** | Field Mobile: accept, offline work package, equipment by label reference, observations, measurement with instrument calibration state, photo evidence (scanned), time (no pay), offline capture and one-time sync, submission, verification by a different supervisor | Every record arrives once; history shows who did what | Performance of the person (nothing measures it); location (none collected) |
 | **B (conflict)** | Unassign the visit or revoke the delegation while the technician has a queued offline change | The change is **quarantined** or a **conflict**, visible to both; never applied silently | — |
 | **C · Edge-assisted diagnostics** | Laboratory gateway (enrolled, approved by fingerprint, mapped to the simulator); separate facts for gateway connectivity, equipment communication and freshness; outage and buffered delivery; revocation; a diagnostic session in a visit with an intervention mark; supervisor review; controlled diagnostic summary | Readings during an outage arrive once afterwards (none doubled); submission refused while a session is open; summary approved by a second person | Savings, causal improvement or commissioning: the comparison is descriptive and unnormalised; the simulator describes no real product |
@@ -49,7 +49,7 @@ database is in memory: stopping the demonstration discards everything; starting 
 
 | Journey | Browser tests (Playwright, local) |
 |---|---|
-| A | `tests/e2e/energy.spec.ts` (portfolio, maintenance, controlled reports), `tests/e2e/field.spec.ts` |
+| A | `tests/e2e/energy.spec.ts` (portfolio, maintenance, controlled reports), `tests/e2e/field.spec.ts`; the whole way from the contract to the farewell, with a new customer: `tests/e2e/c11b-first-customer.spec.ts` |
 | B | `tests/e2e/field.spec.ts` (offline sync, verification, delegation start) |
 | C | `tests/e2e/c9i-field-edge.spec.ts` (new in C.9I), `tests/e2e/edge.spec.ts`; real processes: `services/edge-agent/test/integration.test.ts` |
 | D | `tests/e2e/driver*.spec.ts`, `tests/e2e/operations*.spec.ts` |

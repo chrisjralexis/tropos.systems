@@ -673,6 +673,8 @@ function FormCard({ pkg, draft, remember, onSave }: { pkg: WorkPackage; draft: V
 
 const EMPTY_O = { kind: 'note', severity: '', text: '', deviceId: '' };
 const EMPTY_M = { parameter: '', value: '', unit: '', provenance: 'manual', instrumentId: '', deviceId: '', method: '' };
+/** Suggestions only: what is measured, and which limits hold, is for REAP's own work instructions. */
+const MEASURED = ['AC voltage', 'AC current', 'AC power', 'Battery voltage', 'DC current', 'DC string voltage', 'Earth resistance', 'Grid frequency', 'Insulation resistance', 'Irradiance', 'Module temperature'];
 function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement, onEvidence }: { pkg: WorkPackage | null; draft: VisitDraft; remember: Remember; onFile: (chosen: boolean) => void; onObservation: (p: Record<string, unknown>) => Promise<boolean>; onMeasurement: (p: Record<string, unknown>) => Promise<boolean>; onEvidence: (f: File, note: string) => Promise<boolean> }) {
   const equipment = ((pkg?.equipment as { id: string; kind: string; serial: string | null }[]) ?? []);
   // The downloaded state is that of the download; a certificate can run out before the phone is connected again.
@@ -692,7 +694,8 @@ function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement
   const [saving, setSaving] = useState(false);
   const save = (f: () => Promise<boolean>, clear: () => void) => { if (saving) return; setSaving(true); void f().then((ok) => { if (ok) clear(); }).finally(() => setSaving(false)); };
   const reading = readNumber(m.value);
-  const paramOk = /^[a-z][a-z0-9_]{1,63}$/.test(m.parameter);
+  // A technician writes "DC string voltage"; the record holds dc_string_voltage. Codes that are typed stay as they are (C.11B).
+  const code = m.parameter.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''), paramOk = /^[a-z][a-z0-9_]{1,63}$/.test(code);
   return (
     <>
       <Card title="Add an observation">
@@ -703,7 +706,8 @@ function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement
         <Button variant="primary" disabled={saving || !o.text.trim()} onClick={() => save(() => onObservation({ kind: o.kind, text: o.text.trim(), ...(o.severity ? { severity: o.severity } : {}), ...(o.deviceId ? { deviceId: o.deviceId } : {}), recordedAt: new Date().toISOString() }), () => setO(EMPTY_O))}>Record observation</Button>
       </Card>
       <Card title="Add a measurement" subtitle="Each reading states where it came from. No acceptance limits are applied here.">
-        <Field label="Parameter" hint="lower case with underscores, e.g. dc_string_voltage" error={m.parameter && !paramOk ? 'Use lower-case letters, digits and underscores' : null} required>{(f0) => <Input {...a(f0)} value={m.parameter} onChange={(e) => setM({ ...m, parameter: e.target.value })} />}</Field>
+        <Field label="Parameter" hint="What you measured. Choose from the list, or write your own" error={m.parameter.trim() && !paramOk ? 'Begin with a letter, and write at least two' : null} required>{(f0) => <Input {...a(f0)} value={m.parameter} onChange={(e) => setM({ ...m, parameter: e.target.value })} list="fd-measured" />}</Field>
+        <datalist id="fd-measured">{MEASURED.map((x) => <option key={x} value={x} />)}</datalist>
         <div className="fd-row">
           <Field label="Value" error={m.value.trim() && !/^[+\-\u2212\u2013]?$/.test(m.value.trim()) && reading == null ? NUMBER_HINT : null} required>{(f0) => <NumberInput {...a(f0)} value={m.value} onChange={(x) => setM({ ...m, value: x })} />}</Field>
           <Field label="Unit" required>{(f0) => <Input {...a(f0)} value={m.unit} onChange={(e) => setM({ ...m, unit: e.target.value })} placeholder="V, A, kW, °C" />}</Field>
@@ -713,10 +717,10 @@ function RecordCard({ pkg, draft, remember, onFile, onObservation, onMeasurement
         <Field label="Equipment (optional)">{(f0) => <Select {...a(f0)} value={m.deviceId} onChange={(e) => setM({ ...m, deviceId: e.target.value })}><option value="">—</option>{equipment.map((d) => <option key={d.id} value={d.id}>{words(d.kind)} {dash(d.serial)}</option>)}</Select>}</Field>
         <Field label="Method (optional)">{(f0) => <Input {...a(f0)} value={m.method} onChange={(e) => setM({ ...m, method: e.target.value })} />}</Field>
         <Button variant="primary" disabled={saving || !paramOk || reading == null || !m.unit.trim() || (m.provenance === 'instrument' && !m.instrumentId)}
-          onClick={() => save(() => onMeasurement({ parameter: m.parameter, value: reading!, unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
+          onClick={() => save(() => onMeasurement({ parameter: code, value: reading!, unit: m.unit.trim(), provenance: m.provenance, observedAt: new Date().toISOString(),
             ...(m.instrumentId && m.provenance === 'instrument' ? { instrumentId: m.instrumentId } : {}), ...(m.deviceId ? { deviceId: m.deviceId } : {}), ...(m.method ? { method: m.method } : {}) }), () => setM({ ...m, value: '' }))}>Record measurement</Button>
       </Card>
-      <Card title="Add evidence" subtitle="Photo or PDF, up to 15 MB. Shown as not yet accepted until it passes the malware scan.">
+      <Card title="Add evidence" subtitle="Photo or PDF, up to 15 MB. The place that a telephone writes into a photo is removed. Shown as not yet accepted until it passes the malware scan.">
         <div className="fd-row">
           {/* `capture` opens the camera at once and hides the phone's files, so a PDF or an earlier photo needs its own input. */}
           <label className="tp-btn fd-pick"><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={pick} />Take a photo</label>
