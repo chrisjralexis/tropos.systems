@@ -2,7 +2,7 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 24 December 2026. **C.11A corrected what an independent audit had found** ([register of the findings](qa/c11a-audit-register.md), [report](qa/phase-c11a-report.md)); **C.10.9 refined what was built and prepared the handover to a professional developer** ([report](qa/phase-c10.9-report.md), [takeover package](111-developer-takeover-package.md)); C.10.8A corrected the findings of an independent assessment and prepared the next candidate ([report](qa/phase-c10.8a-report.md)); C.10.8 rehearsed the private staging and prepared the first pilot ([report](qa/phase-c10.8-report.md)); C.10.7 tried everything built before again ([report](qa/phase-c10.7-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
+**Last updated:** 24 December 2026. **C.11B walked the way of the first customer, from the contract to the farewell, and rehearsed the update from rc.4** ([report](qa/phase-c11b-report.md), [the seventeen steps](113-first-customer-journey.md)); **C.11A corrected what an independent audit had found** ([register of the findings](qa/c11a-audit-register.md), [report](qa/phase-c11a-report.md)); **C.10.9 refined what was built and prepared the handover to a professional developer** ([report](qa/phase-c10.9-report.md), [takeover package](111-developer-takeover-package.md)); C.10.8A corrected the findings of an independent assessment and prepared the next candidate ([report](qa/phase-c10.8a-report.md)); C.10.8 rehearsed the private staging and prepared the first pilot ([report](qa/phase-c10.8-report.md)); C.10.7 tried everything built before again ([report](qa/phase-c10.7-report.md)); C.10.4 prepared the handover to a developer ([report](qa/phase-c10.4-report.md)). A new developer starts at the [handbook](handbook/README.md); the test by an independent person is still to come (OA-C104-01). What came before: [merges](#merges-since-rc1), [reports](qa/README.md#historical-reports-and-evidence).
 
 **Where the code is:**
 1. **Release candidate `v1.0.0-rc.1`** — immutable tag at `2392b27` on `main` (C.9R/C.9V content). Not deployed.
@@ -35,12 +35,19 @@ A yes to one of them is not a yes to the next. No percentages: they would hide w
 | Question | Answer on 24 December 2026 | What it rests on |
 |---|---|---|
 | **Is the software correct?** | No known serious error is open. It is not proven free of errors | Tests, reference cases worked out by hand, two reviews by automated reviewers. No engineer has checked the figures |
-| **Can it be demonstrated?** | Yes, with synthetic data | `npm run demo`; every screen at five widths |
+| **Can it be demonstrated?** | Yes, with synthetic data | `npm run demo`; journey A shows the first offering from end to end; every screen at five widths |
 | **Is the software ready for a private staging?** | Yes, as a **new candidate** with the corrections. rc.4 does not have them | Rehearsed from the empty server to the recovery on one computer and in CI |
 | **Is there an infrastructure?** | **No.** No server, no account, no domain confirmed, no published image | [107](107-staging-readiness.md): 0 of 10 steps |
 | **Has somebody independent examined it?** | **No person has.** Two automated reviews | [109](109-independent-assessment-packages.md): seven packages, none carried out |
-| **Is it ready for a real customer?** | **No** | Needs an accepted staging, an engineer's check, agreement and privacy notice, a trial of Field |
+| **Is it ready for a real customer?** | **No** | Needs an accepted staging, an engineer's check, agreement and privacy notice, a provider for e-mail (nobody can be invited without it), a trial of Field |
 | **Can it be sold?** | **No** | Needs a pilot that succeeded, a penetration test, contracts, support |
+
+## C.11B in one paragraph
+
+No new product. The first customer was rehearsed in the screens with invented people: seventeen steps, from the organisation to the farewell. What stood in the way was corrected; the most serious
+errors were that a photograph from a telephone carried the place where it was taken, and that in production the first administrator of an organisation would have got no invitation. An organisation can take all
+its records along (built, off until REAP decides), and Energy and Field show a privacy notice (a draft). The update from rc.4 was tried with records that rc.4 had made: no figure in kilowatt-hours and no issued report changed.
+These corrections are on `main`, not in rc.4. Developer-verified; no customer and no person outside the development has tried it.
 
 ## C.11A in one paragraph
 

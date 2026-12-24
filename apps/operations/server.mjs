@@ -8,7 +8,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleBff, hsts, proxyApi, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
+import { guarded, handleBff, hsts, proxyApi, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const APP = path.join(root, 'dist');
@@ -35,7 +35,7 @@ async function file(dir, rel, { b64 = false } = {}) {
 /** demo = development/test; staging and production disable prototypes and dev shortcuts. */
 export function createServer({ env = process.env.TROPOS_ENV || 'development' } = {}) {
   const demo = env === 'development' || env === 'test';
-  return http.createServer(async (req, res) => {
+  return http.createServer(guarded(async (req, res) => {
     const reply = (status, type, body, extra = {}) => { res.writeHead(status, { ...base, 'Content-Type': type, ...extra }); res.end(req.method === 'HEAD' ? undefined : body); };
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return reply(400, 'text/plain', 'Bad request'); }
@@ -67,7 +67,7 @@ export function createServer({ env = process.env.TROPOS_ENV || 'development' } =
     const index = await file(APP, '/index.html');
     if (!index) return reply(503, 'text/plain', 'Operations app not built. Run: npm run build -w tropos-operations');
     return reply(200, index.type, index.body, { 'Content-Security-Policy': APP_CSP, 'Cache-Control': 'no-store' });
-  });
+  }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

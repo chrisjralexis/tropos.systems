@@ -194,9 +194,10 @@ const received = (what = 'alerts') => JSON.parse(run('curl', ['-s', '--noproxy',
 export const alertsArrived = (key) => { const got = received().filter((a) => a.body.key?.startsWith(key)); return { ok: got.length > 0, actual: got.length ? `${got.length} × ${key} arrived at the receiver` : `${key} was sent and did not arrive` }; };
 
 /** People at work while something happens: six visitors with addresses of their own. Resolves to their added counts. */
+const HEAD_START = 5000;
 async function atWork(seconds, during) {
   const s = state(), { people } = peopleNow(), loads = [0, 1, 2, 3, 4, 5].map((i) => { const e = { LOAD_SECONDS: String(seconds), LOAD_DOMAIN: DOMAIN, LOAD_TOKENS: JSON.stringify([people[i % 2]]) }; return new Promise((ok) => { let t = ''; const c = spawn('docker', visitor(s, ['/w/rehearsal/load.mjs'], e), { cwd: ROOT, env: { ...shell(), ...e } }); c.stdout.on('data', (d) => (t += d)); c.on('close', () => { try { ok(JSON.parse(t)); } catch { ok({ requests: 0, failed: 1, limited: 0, longestGapMs: 0, failures: [{ why: 'a visitor ended early' }] }); } }); }); });
-  await new Promise((r) => setTimeout(r, 5000)); await during();
+  await new Promise((r) => setTimeout(r, HEAD_START)); await during();
   const all = await Promise.all(loads), sum = (k) => all.reduce((a, l) => a + l[k], 0);
   return { seconds, requests: sum('requests'), failed: sum('failed'), limited: sum('limited'), failures: all.flatMap((l) => l.failures).sort((a, b) => a.at - b.at) };
 }
@@ -230,7 +231,11 @@ async function roll({ image }) {
   if (image) { run('docker', ['image', 'inspect', next], { allowFail: false }); writeFileSync(f('staging.env'), readFileSync(f('staging.env'), 'utf8').replace(/^TROPOS_IMAGE=.*$/m, `TROPOS_IMAGE="${next}"`)); say(`rolling update to ${image}`); }
   let took = 0, web = null;
   if (image) { stack(['run', '--rm', 'migrate']); say(`    migrated by the new image, while the old one runs: ${psql('SELECT count(*) || \' applied, head \' || max(name) FROM schema_migrations')}`); }
-  const began = Date.now(), seen = await atWork(60, async () => {
+  // On the clock of the requests, which have run for five seconds then. Before C.11B it began with the preparation; on a busy machine that takes long, and
+  // the pause of the web servers was counted as a failure of the API copies.
+  let began = 0;
+  const seen = await atWork(60, async () => {
+    began = Date.now() - HEAD_START;
     await new Promise((ok) => { const c = spawn('bash', ['scripts/rolling-restart.sh'], { cwd: ROOT, env: { ...shell(), COMPOSE: composeCommand() } }); for (const o of [c.stdout, c.stderr]) o.on('data', (d) => process.stdout.write(`    ${d}`)); c.on('close', (code) => { took = Math.round((Date.now() - t) / 1000); if (code) process.exitCode = 1; ok(); }); });
     // Each web server exists once. Its update is the one moment in which people notice something; how long, is measured here.
     if (image && !process.exitCode) { web = Date.now() - began; stack(['up', '-d']); }

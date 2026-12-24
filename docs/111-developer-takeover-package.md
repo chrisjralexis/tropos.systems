@@ -1,4 +1,4 @@
-# 111 · Takeover package for a professional developer (C.10.9, C.11A)
+# 111 · Takeover package for a professional developer (C.10.9, C.11A, C.11B)
 
 24 December 2026. For REAP, to appoint somebody; for that person, to begin. It brings the pieces together and links to the one place where each is kept.
 
@@ -32,10 +32,42 @@
 | What each source file is for, with the routes of each module | [Codebase map](handbook/reference/codebase-map.md), generated and checked |
 | Which screen calls which path | [Client → API map](handbook/reference/client-api-map.md) |
 | Every table and column; every setting, role and capability | [Data dictionary](handbook/reference/schema.md), [reference](57-reference.md) |
-| What the API answers | [`openapi.yaml`](api/openapi.yaml): 218 of 369 operations with a described answer that every test checks |
+| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 223 of 374 operations altogether |
+| **Only the first offering: what belongs to it, where the rules are, which test protects what** | [Part 2a](#2a-the-first-offering-from-the-inside) |
 | One guide for each product | [Handbook, products](handbook/README.md#products) |
 
 Three ideas explain most of the code: **the database refuses what the API should have refused** (row-level security, triggers); **a missing value is missing** and is never shown as zero; **one person prepares, another decides** (reports, commissioning, closing, refunds, support access).
+
+## 2a. The first offering, from the inside
+
+One page to read before touching Energy or Field. Everything else in the repository may wait.
+
+| Question | Answer |
+|---|---|
+| **What belongs to it** | `apps/energy`, `apps/field`, the part of `apps/operations` that creates organisations and invites people, `services/core-api`, `packages/shared`, `packages/ui-web`. **Not:** Driver, Transition, Edge, Intelligence, charging, payments, live connections to manufacturers |
+| **The way of a customer** | Seventeen steps, who does each, where: [113](113-first-customer-journey.md) |
+| **Where energy is calculated** | Which reading counts, and the origin of each channel: `services/core-api/src/services/energy-basis.ts`, the only place. Figures from it: `modules/energy.ts` (page, chart), `services/energy-report*.ts` (report). Formulas and factors: `packages/shared/src/domain`. Meaning of each figure: [data standard](standards/DATA-STANDARDS.md) |
+| **How the origin of a reading is kept** | `energy_intervals` has source, quality and provider for the row, and `channel_provenance` for a channel that came from elsewhere. An import changes only the columns it has. A stronger origin is not replaced by a weaker one (`packages/shared/src/domain/data-precedence.ts`). What rc.4 left behind: [114 §3](114-upgrade-from-rc4.md#3--readings-whose-origin-cannot-be-proved) |
+| **How customers are kept apart** | Row-level security in PostgreSQL. `db.tx(ctxFor(p), …)` sets the organisations of the caller for one transaction; the login of the server has no right to pass it. `db.sys()` passes it, is counted in [a list](security/privileged-paths.json), and each use checks the right first. Another customer's identifier gets 404 |
+| **How REAP may work at a customer's facility** | A *service delegation*: REAP asks for facilities, activities and a period, the customer approves. A visit needs role, delegation and assignment, checked again when the work arrives. Days are days in Grenada. `modules/field-edge.ts`, `modules/field.ts` |
+| **What a person and an organisation can take along** | A person: `services/own-export.ts`. An organisation: `services/organisation-export.ts`, off until REAP decides ([112](112-organisation-copy-and-leaving.md)). The notice is a draft: `packages/shared/src/privacy-notice.ts`. Photographs without a place: `apps/field/src/photo-position.ts` |
+| **Which rules nobody has approved** | Sentences of reports, forms and checklists of Field, periods of retention, who may approve, the tariff and the emission factor for customers, the privacy notice, who may take the copy of an organisation: [owner register](qa/owner-action-register.md). In the software they are drafts, off, or the strictest choice. **Do not decide them while programming** |
+
+**Which test protects which step.** `npx vitest run <name>` in `services/core-api`; `npx playwright test <file> --trace off` in the root.
+
+| Step | Core | Browser |
+|---|---|---|
+| Organisation, people, invitations, access ended | `phase2-core`, `c7-messages`, `oidc`, `c92-admin-concurrency` | `operations.spec.ts` |
+| Import and origin | `energy-import`, `c11a-channel-merge` | `energy.spec.ts` |
+| Every figure, asked for in five places | `c11a-energy-reference` | `c101-live-figures.spec.ts` |
+| Service date, commissioning, closing | `c961-commissioning-*`, `c106-energy-lifecycle`, `c107-closed-facility` | `c106-lifecycle.spec.ts` |
+| Jobs and the customer's answer | `energy-services`, `c9r-maintenance-*` | `energy.spec.ts` |
+| Delegation, visit, offline, review | `c9f1-field-visits`, `c11a-field-together` | `field.spec.ts`, `field-offline.spec.ts`, `field-phone.spec.ts` |
+| Reports | `c962-*`, `c963-report-hardening` | `c7-energy-reporting.spec.ts` |
+| One customer never sees another | `security-audit`, `isolation-matrix`, `c107-doors` (every operation with the identifiers of another customer) | — |
+| Copies, privacy, leaving | `c11a-own-export`, `c11b-organisation-copy`, `c11b-leaving`, `c11b-privacy-notice` | `c11b-privacy-and-copy.spec.ts` |
+| Requests and answers as in the document | every test, by the harness; `c11b-requests` | — |
+| **All of it, one customer after the other** | `c108-pilot-rehearsal` | `c11b-first-customer.spec.ts` |
 
 ## 3. How far each product is
 
@@ -66,6 +98,8 @@ Three ideas explain most of the code: **the database refuses what the API should
 | Older screens of Operations repeat styles in place | Slower changes there | B27 |
 | One class holds most of Operations, one context most of the Driver | The same | [Technical debt](handbook/11-technical-debt.md) |
 | The copy of everything a customer has is switched off; an organisation cannot be removed | Decisions before the first contract ends | B61, [112](112-organisation-copy-and-leaving.md) |
+| Without a provider for e-mail nobody can be invited in production: a link is only sent, never shown | The first real customer waits for it | A4, OA-19 |
+| Readings that rc.4 may have relabelled cannot be corrected by a program | Only if rc.4 is ever used with real files | [114 §3](114-upgrade-from-rc4.md#3--readings-whose-origin-cannot-be-proved) |
 | The privacy notice in Energy and Field is a draft that nobody can acknowledge in production | Needs the text that counsel approves | B65, [108 §6](108-first-pilot-review-package.md#6--privacy-notice-statement-by-statement) |
 | The web servers run once each | About five seconds of interruption at an update | B62 |
 | Periods of retention, approval of reports, support hours are not decided | The software does the strictest thing, or nothing | [Owner register](qa/owner-action-register.md) |
@@ -82,7 +116,7 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | Change the database | A new file in `database/migrations`, never an applied one · [§7.6](handbook/07-database.md#76--migrations) |
 | Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
 | See a whole staging on one computer | `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `faults`, `down` |
-| Deploy the first time, update, go back | [110](110-private-staging-one-page.md); limits of going back: [42](42-deployment.md) |
+| Deploy the first time, update, go back | [110](110-private-staging-one-page.md); from rc.4, and when not to go back: [114](114-upgrade-from-rc4.md); older versions: [42](42-deployment.md) |
 | Back up and restore | `scripts/backup-nightly.sh` (both, to a second provider, read back), `scripts/restore-check.sh`; single parts: `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
 | Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |
 | Work with people and access | [Technical ownership](handbook/16-technical-ownership.md) |
@@ -128,11 +162,11 @@ Eight hours are one engineer-day of the [register](qa/remaining-developer-work.m
 |---|---|---:|
 | **T** | **Take over:** first week, one change released, one rehearsal and one restore | 32–40 |
 | **S1** | Server, containers, names, certificates, access (lines 11, 15 to 17) | 20–36 |
-| **S2** | PostgreSQL, storage, second copy, restore (12, 13, 19) | 20–40 |
+| **S2** | PostgreSQL, storage, second copy, restore (12, 13, 19). The scripts exist and were rehearsed; the provider's side does not | 16–32 |
 | **S3** | Sign-in with the real provider, second factor, invitations, removal of a person (14) | 16–32 |
 | **S4** | Release and publication of the image, scans (9, 10) | 6–12 |
 | **S5** | Watching, alerts, acceptance S1 to S19, corrections (18, 20) | 18–32 |
-| | *Private staging, S1 to S5* | ***80–152*** |
+| | *Private staging, S1 to S5* | ***76–144*** |
 | **P1** | E-mail for invitations: provider, records in DNS, returned messages (A4) | 8–24 |
 | **P2** | First customer: organisation, facilities, files of the portal, fourteen days beside it, two reports, help | 24–48 |
 | **P3** | What engineer, counsel and owner decide: sentences, periods, who approves (B36 to B38, N10) | 8–40 |
@@ -140,10 +174,22 @@ Eight hours are one engineer-day of the [register](qa/remaining-developer-work.m
 | **A1** | Corrections after the penetration test (A7) | 40–80 |
 | **A2** | Corrections after the accessibility review (A11, A20) | 24–40 |
 | **A3** | Field on real telephones, corrections | 16–24 |
-| **A4** | One export of everything, removal of an organisation (B61) | 24–40 |
-| | *Before customers pay* | ***104–184*** |
-| | **All together, without charging, Driver in stores, live connections and Edge** | **256–488** |
-| | **To plan with: 25 to 30 % more**, for what the audit's kind of finding, a provider's peculiarities and learning will cost | **320–635** |
+| **A4** | Turn on the copy of an organisation's records after the decision, with the changes that counsel asks for (B61) | 8–16 |
+| | *Before customers pay* | ***88–160*** |
+| | **All together, without charging, Driver in stores, live connections and Edge** | **236–456** |
+| | **To plan with: 25 to 30 % more**, for what the audit's kind of finding, a provider's peculiarities and learning will cost | **295–595** |
+
+**What C.11A and C.11B took off the list.** The copy of everything an organisation has, with its test (16 to 24 hours of A4). The set-up of the database that works without a superuser, the nightly copy to a second provider and
+the check of a restore (4 to 8 hours of S2). Not taken off, although something was built: the privacy notice (B65), because its text is missing, and the first customer (P2), because a rehearsal does not replace one.
+**What was added.** Removing an organisation for good was hidden in A4 and is work of its own: 24 to 40 hours, before the first contract ends, after REAP's rule. It is not in the sum.
+
+**What these hours do not contain.** Each has its own budget and its own calendar:
+
+| | What | Who offers it | Where it is described |
+|---|---|---|---|
+| Fees of specialists | Penetration test, accessibility review, counsel (privacy, contract), engineer who signs for calculations and reports | Independent; at least two offers each | [109](109-independent-assessment-packages.md), [108](108-first-pilot-review-package.md) |
+| Hosting and accounts | Server, PostgreSQL, two storages, identity provider, e-mail, watching, domain | Providers, monthly | [93](93-infrastructure-schedule-and-budget.md) |
+| The pilot itself | Fourteen days beside the portal, then two monthly reports: **ten to twelve weeks of calendar time**, whatever is programmed. REAP's own people: administrator, manager, second reviewer, technician, supervisor | REAP and the customer | [113](113-first-customer-journey.md), [108](108-first-pilot-review-package.md) |
 
 Later and separate: Driver on telephones and in stores 40–80 plus accounts (A8, A21, B22); one manufacturer connection 40–80 each (B18); payments 80–120 (A2); real chargers 80–160 plus hardware (A3); older screens on the design system 120–200 (B27); Edge on a bench 40–80 plus hardware.
 
@@ -186,7 +232,7 @@ This plan is for full time, and only if every account exists by day 10. At half 
 
 | Days | Developer | Owner, at the same time |
 |---|---|---|
-| 1–5 | [First day and first week](handbook/12-onboarding.md): everything runs, a request followed to its SQL, one small change merged, one rehearsal of staging, one restore. **R1** | Lines 1, 2, 5 and 6. The accounts take longest |
+| 1–5 | [First week, day by day](handbook/12-onboarding.md#122--first-week): everything runs, the first customer's way walked by hand, one small change merged, one rehearsal of staging, one restore. **R1** | Lines 1, 2, 5 and 6. The accounts take longest |
 | 6–10 | Scan of all images. A written view on `libc6`, HAProxy and ClamAV with a recommendation. The questions the documents left open, corrected there | Lines 7 and 8 |
 | 11–15 | Server, database, storage, names (lines 11 to 13, 15) | Environments and approvers (line 10) |
 | 16–20 | Identity provider, settings, first start (14, 16, 17) | Names the person who gets alerts, and a deputy |

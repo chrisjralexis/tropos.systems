@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Before the next candidate: the update from rc.4, and the takeover (C.11B)
+
+- **Added:** the check before an update names readings whose origin rc.4 may have changed. It changes nothing, because the right origin cannot be known.
+- **Added (docs):** [from rc.4 to the next candidate, and back](docs/114-upgrade-from-rc4.md), tried with records that rc.4 had made; what belongs to the first offering, and which test protects which step ([111 part 2a](docs/111-developer-takeover-package.md#2a-the-first-offering-from-the-inside)); a first week with five tasks.
+- **Changed (API document):** every request body of Energy, Field and what belongs to them is described as Core reads it: 49 were missing, 11 said less. A test fails when they differ. No request is accepted or refused differently.
+- **Fixed (web servers), reliability:** when a browser went away in the middle of sending something, the web server of the application could stop, and Docker had to start it again; everybody who used it at that moment was interrupted. A request that breaks off ends only itself now. Older than rc.1. Core and the entrance for gateways were not affected.
+- **Fixed (Core):** the copy of an organisation's records kept a listener for each piece of a large table until the table was written.
+- **Fixed (rehearsal):** on a busy computer the short pause of the web servers during an update was counted as a failure of the API copies.
+- **Fixed (website):** Energy and Field show a draft of a privacy notice; the website said that it was still to be written. Not published.
+
 ### The first customer, from the contract to the farewell (C.11B)
 
 - **Added (Energy):** *Waiting for you*, above the portfolio: approvals, finished jobs, reports, reviews and dates that this person can decide.

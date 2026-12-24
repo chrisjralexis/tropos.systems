@@ -318,7 +318,7 @@ advisories of 22 December.
 | N10 | Requests about personal data | **Seen, not decided:** a page for administrators that reads only. Erasing is off (`PRIVACY_ERASURE`) until REAP has decided who approves it (OA-C108-02). Then: buttons, a second person if wanted, a time limit | 1–2, after the decision |
 | N13 | Screens to correct a vehicle, for depots and department budgets, and to register a charger | Unchanged; belongs to a charging pilot | 3 |
 | B27 | Design System 2.0 on remaining screens | Partial. Priority screens 77 % (unchanged); every React file 37 % → 38 % | 15–25 |
-| — | Answers in the API document | 218 of 369 operations since C.10.9 (137 before). Next: what `live.ts` of Operations reads, then Transition | Small for each area |
+| — | Answers in the API document | 223 of 374 operations since C.11B (218 of 369 before), and every request body of Energy, Field and what belongs to them. **What is left belongs to products that are not in the first offering**. Next: what `live.ts` of Operations reads, then Transition | Small for each area |
 | B61 | One export of everything a customer has (energy, reports, documents, equipment, work), and the removal of an organisation at the end of a contract | Not built: files one by one, and a task in the database ([108 §8](../108-first-pilot-review-package.md#8--leaving-the-pilot)) | 3–5, before the first contract ends; the rule is REAP's (D11) |
 | B62 | The web servers of the applications run once each: an update interrupts them for about 5 seconds | Accepted for a private staging. A second copy of each removes it | 1–2, before a promised availability |
 | B63 | Two API copies may both send the alert that the worker has stopped | Accepted: twice is better than never | — |
@@ -338,7 +338,7 @@ first Energy pilot about 15–30 after Gates C and P.
 | B65 | Energy and Field show no privacy notice; Tropos Driver does. The version and the acknowledgement exist in the API (`/v1/me/privacy`) | Not built: it waits for a text that counsel has approved (D7) | 0.5–1, before the first customer |
 | B66 | No file of a real portal has ever been imported | Cannot be done before a customer allows it ([108 §14](../108-first-pilot-review-package.md#14--what-was-still-missing-review-of-23-december-2026-c109)) | 0.5 for each kind of portal |
 | B67 | Short instructions for a customer and for a technician | [Draft](../pilot/first-steps.md); names and telephone numbers are REAP's | — |
-| — | The same work in engineer-hours, for a contract: private staging 80–152, first Energy pilot 40–112, before customers pay 104–184, takeover 32–40 | [111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | — |
+| — | The same work in engineer-hours, for a contract: private staging 76–144, first Energy pilot 40–112, before customers pay 88–160, takeover 32–40 (C.11B) | [111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | — |
 
 ## C.11A changes
 
@@ -357,6 +357,9 @@ first Energy pilot about 15–30 after Gates C and P.
 |---|---|---|---|
 | **B61** | One copy of everything an organisation has; leaving | **The copy is built, tested and off** ([112](../112-organisation-copy-and-leaving.md)). Leaving is rehearsed without deleting. **Open, for REAP and counsel:** what is in it, who may ask (OA-C11B-01); what is deleted and when (D11, OA-C963-02) | 1–2 to turn the copy on after the decision; deletion 3–5 after its own |
 | **B65** | Privacy notice in Energy and Field | **The page, versions and acknowledgement are built;** the text is a draft and is marked as one. A draft cannot be acknowledged in production. **Open:** the approved text, and whether it has to be read first (D7, OA-15) | 0.5 after the text |
+| B70 | A file that somebody uploads in Tropos Energy, or that another program sends, keeps the place in a photograph | Tropos Field removes it on the telephone ([19 §3d](../19-privacy.md)). For the others counsel says first whether it has to go: an inspection may need it | 0.5–1 |
+| B71 | Readings that rc.4 may have relabelled | Named by the check before an update, not corrected ([114 §3](../114-upgrade-from-rc4.md#3--readings-whose-origin-cannot-be-proved)). rc.4 has never had real files | — |
+| — | Hours | **236–456, with a reserve 295–595** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). Removing an organisation (24–40) stands beside it | — |
 
 ## D · Technical debt (known)
 

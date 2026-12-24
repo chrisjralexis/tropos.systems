@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { proxyApi, securityHeaders } from '../tools/bff.mjs';
+import { guarded, proxyApi, securityHeaders } from '../tools/bff.mjs';
 import { startedDirectly } from './platform.mjs';
 
 const dir = path.resolve(process.argv[2] ?? 'apps/driver/dist-demo-live');
@@ -19,7 +19,7 @@ export function resolveStatic(root, pathname) {
 }
 
 export function createDriverServer(root = dir) {
-  return http.createServer(async (req, res) => {
+  return http.createServer(guarded(async (req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400, securityHeaders); return res.end('Bad request'); }
     if (pathname.startsWith('/api/')) return proxyApi(req, res, pathname, apiBase);
@@ -36,7 +36,7 @@ export function createDriverServer(root = dir) {
       } catch { /* next */ }
     }
     res.writeHead(404, securityHeaders); res.end();
-  });
+  }));
 }
 
 if (startedDirectly(import.meta.url)) {

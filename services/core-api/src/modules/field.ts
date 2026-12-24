@@ -44,6 +44,18 @@ const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activ
     JOIN tenants ot ON ot.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
     LEFT JOIN service_delegations d ON d.id=v.delegation_id`;
 
+// What an operation of the telephone carries, for each kind. docs/api/openapi.yaml describes the same (test/openapi.ts holds one against the other).
+const ObsP = z.object({ kind: z.enum(OBSERVATION_KINDS), severity: z.enum(['low', 'medium', 'high', 'critical']).optional(), text: z.string().trim().min(1).max(4000),
+  deviceId: z.string().max(64).optional(), documentId: z.string().max(64).optional(), recordedAt: z.iso.datetime({ offset: true }),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), source: z.enum(LOCATION_SOURCES) }).optional() });
+const MeasP = z.object({ parameter: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/), value: z.number().finite(), unit: z.string().trim().min(1).max(16), provenance: z.enum(MEASUREMENT_PROVENANCE),
+  method: z.string().max(500).optional(), instrumentId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), observedAt: z.iso.datetime({ offset: true }),
+  supersedesId: z.string().max(64).optional(), correctionReason: z.string().trim().min(5).max(500).optional() });
+const FormP = z.object({ formKey: z.string().max(64), answers: z.record(z.string(), z.unknown()) });
+const TransP = z.object({ action: z.enum(OFFLINE_VISIT_ACTIONS), note: z.string().max(2000).optional() });
+const TimeP = z.object({ kind: z.enum(['travel', 'work', 'standby']), startedAt: z.iso.datetime({ offset: true }), endedAt: z.iso.datetime({ offset: true }), note: z.string().max(1000).optional() });
+export const SYNC_PAYLOADS = { 'visit.transition': TransP, 'observation.create': ObsP, 'measurement.create': MeasP, 'form.save': FormP, 'time.record': TimeP };
+
 export function registerField(app: Hono<Env>, deps: Deps) {
   // ── Authority ──
   async function delegatedSites(p: Principal): Promise<string[]> {
@@ -388,15 +400,6 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     baseVersion: z.number().int().nonnegative().nullable().optional(), payload: z.record(z.string(), z.unknown()), createdAt: z.iso.datetime({ offset: true }).optional(),
   });
   const SyncReq = z.object({ protocol: z.literal(FIELD_SYNC_PROTOCOL), operations: z.array(Op).min(1).max(200) });
-  const ObsP = z.object({ kind: z.enum(OBSERVATION_KINDS), severity: z.enum(['low', 'medium', 'high', 'critical']).optional(), text: z.string().trim().min(1).max(4000),
-    deviceId: z.string().max(64).optional(), documentId: z.string().max(64).optional(), recordedAt: z.iso.datetime({ offset: true }),
-    location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), source: z.enum(LOCATION_SOURCES) }).optional() });
-  const MeasP = z.object({ parameter: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/), value: z.number().finite(), unit: z.string().trim().min(1).max(16), provenance: z.enum(MEASUREMENT_PROVENANCE),
-    method: z.string().max(500).optional(), instrumentId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), observedAt: z.iso.datetime({ offset: true }),
-    supersedesId: z.string().max(64).optional(), correctionReason: z.string().trim().min(5).max(500).optional() });
-  const FormP = z.object({ formKey: z.string().max(64), answers: z.record(z.string(), z.unknown()) });
-  const TransP = z.object({ action: z.enum(OFFLINE_VISIT_ACTIONS), note: z.string().max(2000).optional() });
-  const TimeP = z.object({ kind: z.enum(['travel', 'work', 'standby']), startedAt: z.iso.datetime({ offset: true }), endedAt: z.iso.datetime({ offset: true }), note: z.string().max(1000).optional() });
 
   /** The certificate on record at that moment. Recorded again (a mistyped date), the same certificate counts with its corrected date; one that only
    *  the instrument's own row knows (recorded by an earlier build) counts from the last change of that row. */

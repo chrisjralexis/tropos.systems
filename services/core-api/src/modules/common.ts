@@ -58,7 +58,10 @@ export function requireAuth(c: Context<Env>): Principal {
 
 /** Half of an emoji, where a page, a phone or `slice` cut a text in the middle of one, is no character: a JSON column refuses the whole record. It becomes "\uFFFD". */
 export const wellFormed = (s: string) => Buffer.from(s, 'utf8').toString('utf8');
+/** For the tests only: hears which schema reads the body of which request, so that docs/api/openapi.yaml can be held against it (test/openapi.ts). */
+export const reads: { heard?: (method: string, path: string, schema: z.ZodType) => void } = {};
 export async function body<S extends z.ZodType>(c: Context<Env>, schema: S): Promise<z.infer<S>> {
+  reads.heard?.(c.req.method, c.req.path, schema);
   let raw: unknown;
   try {
     const text = await c.req.text();

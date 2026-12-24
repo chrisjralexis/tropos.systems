@@ -43,14 +43,17 @@ export const hsts = () => (process.env.HSTS === 'on' ? { 'Strict-Transport-Secur
  * and then on Linux), and the person reads "could not be reached" instead of "larger than 8 MB" (B51). Nothing above the
  * limit is kept in memory. A sender that goes on beyond four times the limit (at least 1 MB more) is cut off, and one that is
  * too slow by the server's own request timeout, as with any upload.
+ * undefined: the sender went away before the end (C.11B). Nobody is there to answer, and nothing may be passed on: it is not what they meant to send.
  */
 async function readBody(req, limit) {
   let chunks = [], size = 0;
-  for await (const c of req) {
-    size += c.length;
-    if (size <= limit) chunks.push(c); else chunks = [];
-    if (size > limit + Math.max(1024 * 1024, 3 * limit)) return null;
-  }
+  try {
+    for await (const c of req) {
+      size += c.length;
+      if (size <= limit) chunks.push(c); else chunks = [];
+      if (size > limit + Math.max(1024 * 1024, 3 * limit)) return null;
+    }
+  } catch { return undefined; }
   return size > limit ? null : Buffer.concat(chunks);
 }
 
@@ -74,6 +77,7 @@ export async function proxyApi(req, res, pathname, apiBase) {
     return res.end(JSON.stringify({ error: { code: 'bad_request', message: 'Invalid API path', correlationId: 'proxy' } }));
   }
   const body = await readBody(req, pathname === '/api/v1/documents/upload' ? MAX_UPLOAD : IMPORT_PATH.test(pathname) ? MAX_IMPORT : TRANSITION_PATH.test(pathname) ? MAX_TRANSITION : MAX_BODY);
+  if (body === undefined) return res.destroy();
   if (body === null) {
     // Close the connection: a client that was cut off may still be sending, so it cannot be used again.
     res.writeHead(413, { ...securityHeaders, 'Content-Type': 'application/json', Connection: 'close' });
@@ -212,6 +216,7 @@ export async function handleBff(req, res, pathname, opts) {
   const core = (path, init) => fetch(new URL(path, opts.apiBase), { ...init, redirect: 'error', signal: AbortSignal.timeout(upstreamTimeoutMs()), headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor(req), ...(init.headers || {}) } });
   const maxAge = (s) => Math.max(60, Math.floor((Date.parse(s.refreshExpiresAt) - Date.now()) / 1000));
   const body = await readBody(req, 16 * 1024);
+  if (body === undefined) { res.destroy(); return true; }
   if (body === null) { send(413, { error: { code: 'bad_request' } }); return true; }
   try {
     if (pathname === '/bff/session') {
@@ -289,6 +294,16 @@ export async function handleBff(req, res, pathname, opts) {
  * on a just-closed pooled connection could go unanswered (the probable cause of the Firefox CI timeout loading
  * Transition after the server had been idle for about two minutes). headersTimeout must exceed keepAliveTimeout.
  */
+/**
+ * C.11B: the handler of a web server, so that a fault in one request ends that request. Node ends the whole process when nobody catches the error of
+ * an asynchronous handler, and with it the requests of everybody else. The fault is written down, without the address's query: it can hold a code.
+ */
+export const guarded = (handler) => (req, res, ...more) => Promise.resolve().then(() => handler(req, res, ...more)).catch((e) => {
+  console.error(JSON.stringify({ level: 'error', msg: 'web server: a request failed', method: req.method, path: String(req.url).split('?')[0].slice(0, 120), error: String(e?.message ?? e).slice(0, 200) }));
+  if (res.headersSent) return res.destroy();
+  res.writeHead(500, { ...securityHeaders, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('Something went wrong');
+});
+
 export function keepAlive(server) {
   server.keepAliveTimeout = 120_000;
   server.headersTimeout = 125_000;

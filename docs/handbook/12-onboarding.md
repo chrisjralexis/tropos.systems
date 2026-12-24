@@ -74,13 +74,17 @@ The three most common causes: a busy port, an old copy, Expo started in the wron
 
 ## 12.2 · First week
 
-| Day | Focus | You are done when |
+Five tasks, in this order. They follow the first offering, Energy and Field, because that is what is asked of you first ([what belongs to it](../111-developer-takeover-package.md#2a-the-first-offering-from-the-inside)). Core and the other products can wait.
+
+| Day | Task | You are done when |
 |---|---|---|
-| 1 | The checklist above | Everything runs; you can find a screen's code |
-| 2 | **Core and data.** [6 · Security](06-security.md), [7 · Database](07-database.md); the API suite on PostgreSQL 16 ([§4.7](04-local-setup.md#47--postgresql-locally-as-ci-runs-it)); read `isolation-matrix.test.ts` | You can explain how a request becomes SQL that sees one organisation only, and when `db.sys()` is allowed |
-| 3 | **Your product.** Its [guide](README.md#products), its browser tests, its limitations | You can say what the product does *not* do |
-| 4 | **A small change, from test to pull request** (§12.3) | All eight checks are green |
-| 5 | **Operation and release.** [9 · Deployment](09-deployment.md), [docs/96](../96-release-governance-and-procedure.md); the backup drill against a local PostgreSQL; the [risks](../64-risk-register.md) and the [open work](../qa/remaining-developer-work.md) | You know how a release, a rollback and a restore work, and what waits for whom |
+| 1 | **Run it.** The checklist above | Everything runs; you can find a screen's code |
+| 2 | **Be the first customer.** `npm run demo`, journey A in the Experience Centre. Then the [seventeen steps](../113-first-customer-journey.md) with an organisation of your own, by hand. Import a file you made yourself, with one mistake in it | You have an issued report whose sum you added up yourself, and a list of what you had to look up |
+| 3 | **Follow a reading.** From the file to the report: `modules/energy-import.ts` → `services/energy-basis.ts` → page, chart, report. Change one number in a [reference case](../samples/energy/reference/README.md) and see which tests fail. Then [6 · Security](06-security.md), [7 · Database](07-database.md) and `isolation-matrix.test.ts`, on PostgreSQL 16 ([§4.7](04-local-setup.md#47--postgresql-locally-as-ci-runs-it)) | You can say which reading counts and why, and how a request becomes a transaction that sees one customer only |
+| 4 | **Change something small,** from test to pull request (§12.3). Good first ones: what you had to look up on day 2 | All eight checks are green |
+| 5 | **Break it and bring it back.** `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `down`; `scripts/backup-nightly.sh` against it, then damage a copy and let `restore-check.sh` find it. Read [9 · Deployment](09-deployment.md), [96](../96-release-governance-and-procedure.md), [114](../114-upgrade-from-rc4.md), the [open work](../qa/remaining-developer-work.md) | You restored a copy, and you can say what would stop a release today |
+
+At the end of the week, give REAP one page: what works, what the documents did not answer, what you would do first.
 
 ## 12.3 · Your first change
 
