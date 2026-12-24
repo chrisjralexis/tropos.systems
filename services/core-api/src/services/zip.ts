@@ -37,7 +37,7 @@ export class ZipWriter {
     if (packed) {
       const deflate = createDeflateRaw(), source = seen();
       // An error of the source has to reach the reader of the other side, or it would wait for ever.
-      const feeding = (async () => { try { for await (const c of source) if (!deflate.write(c)) await new Promise<void>((ok) => { deflate.once('drain', ok); deflate.once('close', ok); }); deflate.end(); } catch (e) { deflate.destroy(e as Error); } })();
+      const feeding = (async () => { try { for await (const c of source) if (!deflate.write(c)) await new Promise<void>((ok) => { const go = () => { deflate.off('drain', go).off('close', go); ok(); }; deflate.on('drain', go).on('close', go); }); deflate.end(); } catch (e) { deflate.destroy(e as Error); } })();
       try { for await (const c of deflate) await this.out(c as Uint8Array); } finally { deflate.destroy(); await feeding; }
     } else for await (const c of seen()) await this.out(c);
     const stored = this.at - start;

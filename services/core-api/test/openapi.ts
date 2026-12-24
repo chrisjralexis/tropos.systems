@@ -8,6 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { parse } from 'yaml';
+import { z } from 'zod';
+import { reads } from '../src/modules/common';
 import type { harness } from './helpers';
 
 export type S = Record<string, any>;
@@ -60,6 +62,31 @@ export function problemsOf(method: string, url: string, status: number, json: un
   const path = status < 300 ? pathOf(url) : undefined, s = path ? schemaOf(path, method.toLowerCase(), status) : undefined;
   return s ? [...check(json, s), ...undescribed(json, s)] : [];
 }
+
+// ── What an operation reads (C.11B) ──
+/** The areas whose requests the document describes: the first offering. A body that Core reads there must stand in the document exactly as Core reads it. */
+const DESCRIBED = /^\/v1\/(energy|field|service-delegations|assets|inspections|findings|warranty-claims|work-orders|maintenance|alarms|documents|organisation|invitations|memberships|users|tenants|auth|me\/(privacy|profile|export|erasure))\b/;
+/** The schema of the code as JSON Schema, without what says nothing to a reader: the expression behind a named format and the largest integer. */
+export function wanted(s: z.ZodType): S {
+  const tidy = (x: any): any => {
+    if (Array.isArray(x)) return x.map(tidy);
+    if (!x || typeof x !== 'object') return x;
+    const o = Object.fromEntries(Object.entries(x).filter(([k, v]) => k !== '$schema' && !(k === 'pattern' && x.format) && !(k === 'maximum' && v === Number.MAX_SAFE_INTEGER) && !(k === 'minimum' && v === Number.MIN_SAFE_INTEGER) && !(k === 'propertyNames')).map(([k, v]) => [k, k === 'default' ? v : tidy(v)]));
+    return o;
+  };
+  return tidy(z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' }));
+}
+export const same = (x: unknown): string => JSON.stringify(x, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const documented = (s?: S): S | undefined => (s?.$ref ? resolve(s.$ref) : s);
+/** Operations whose body was read in this file, with what is wrong with the document (null: nothing). */
+export const readBodies = new Map<string, string | null>();
+reads.heard = (method, path, s) => {
+  const p = pathOf(path), op = `${method.toLowerCase()} ${p ?? path}`; if (readBodies.has(op)) return;
+  const want = wanted(s);
+  const have = p ? documented(spec.paths[p][method.toLowerCase()]?.requestBody?.content?.['application/json']?.schema) : undefined;
+  readBodies.set(op, !DESCRIBED.test(p ?? path) || same(have) === same(want) ? null : `the document does not describe the body as Core reads it. Core: ${JSON.stringify(want)}`);
+};
+export const bodyProblemOf = (method: string, url: string) => readBodies.get(`${method.toLowerCase()} ${pathOf(url)}`) ?? null;
 
 /** Every operation of an area of the document, as "get /v1/field/visits". */
 export const operationsOf = (area: Area) => Object.entries(spec.paths as S).filter(([p]) => within(area)(p)).flatMap(([p, item]) => Object.keys(item as S).map((m) => `${m} ${p}`)).sort();

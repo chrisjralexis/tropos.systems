@@ -60,6 +60,7 @@
 | Order of the remaining phases | [89](89-roadmap-c9-to-e.md) |
 | **Takeover by a professional developer:** the job, the way to staging in order, hours, contract results, first 30 days (parts 8 and 11: draft) | [111](111-developer-takeover-package.md) |
 | **The copy of an organisation's records, and what happens when a customer leaves** (what a customer receives: draft) | [112](112-organisation-copy-and-leaving.md) |
+| **From rc.4 to the next candidate, and back:** what was compared, readings whose origin cannot be proved, when not to go back | [114](114-upgrade-from-rc4.md) |
 | **The first customer from the contract to the farewell:** seventeen steps, who does each and where, what stood in the way | [113](113-first-customer-journey.md) |
 | **First pilot: scope, decisions, agreement, forms** (draft, not approved) | [108](108-first-pilot-review-package.md), [first steps for a customer and a technician](pilot/first-steps.md) |
 | **Independent assessments: what to hand over** (none has taken place) | [109](109-independent-assessment-packages.md) |

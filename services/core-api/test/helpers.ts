@@ -6,7 +6,7 @@ import { migrate } from '../src/db/migrate';
 import { seed } from '../src/db/seed';
 import { openDb, type Db } from '../src/db/db';
 import type { Deps } from '../src/modules/common';
-import { problemsOf } from './openapi';
+import { bodyProblemOf, problemsOf } from './openapi';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,6 +60,7 @@ export async function harness(env: Record<string, string> = {}) {
       let json: any = null;
       try { json = text ? JSON.parse(text) : null; } catch { json = text; }
       expect(problemsOf(method, path, r.status, json), `${method} ${path}: the answer and docs/api/openapi.yaml`).toEqual([]);
+      expect(bodyProblemOf(method, path), `${method} ${path}`).toBeNull();
       return { status: r.status, json, headers: r.headers };
     },
     forget(email: string) { tokens.delete(email); },

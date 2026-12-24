@@ -164,4 +164,6 @@ Repeated on 23 December 2026 (C.10.8), now as one command (§2): five steps as e
 
 Repeated on 23 December 2026 (C.10.9): tests and all five steps as expected; 37 files, 1.9 MB. Each of the 15 pages at 1440 and 390 px: nothing wider than the screen, one main heading, every picture loads. The largest part of a page stands after 0.04 to 0.23 seconds, on the first visit after 0.9 seconds; that is on one computer, without a network between. The labels still say "pilot preparation" and "not yet operated for customers", which is true. Nothing was published, registered or switched on.
 
+Repeated on 24 December 2026 (C.11B): one sentence about privacy notices corrected; tests and all five steps as expected.
+
 Repeated on 24 December 2026 (C.11A), after the texts and the movement of the pages had changed: tests and all five steps as expected; 37 files, 1.9 MB. An independent audit had found words that were hard to read while a page moved in. Every text of 15 pages is read now at 320, 390, 768 and 1440 px with the movement at its beginning, and nothing is below the contrast that is asked for (WCAG 2.2, 1.4.3). Nothing was published.

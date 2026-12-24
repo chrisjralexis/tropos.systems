@@ -196,7 +196,7 @@ export const PAGES = [
         ['verify', 'Use by technicians on their own phones: no field trial has taken place yet'],
         ['planned', 'Applications for the iOS and Android stores'],
       ] },
-      { type: 'text', h: 'What Field does not do', p: ['Field does not follow people. There is no location tracking, no productivity score and no pay calculation. “Verified” means that a supervisor checked the record; it is not commissioning acceptance or an engineer’s approval.'] },
+      { type: 'text', h: 'What Field does not do', p: ['Field does not follow people. There is no location tracking, no productivity score and no pay calculation, and the place that a telephone writes into a photograph is removed before the photograph is kept. “Verified” means that a supervisor checked the record; it is not commissioning acceptance or an engineer’s approval.'] },
       { type: 'related', h: 'Works with', items: [['energy', 'The alarm, the work order and the report are in Energy.'], ['edge', 'Readings from the site show the equipment before and after the visit.']] },
       DEMO_CTA,
     ],
@@ -372,7 +372,7 @@ export const PAGES = [
   },
   {
     // C.9.1.5: linked from the footer, not the main navigation. Accurate for this static site only; the products have
-    // their own privacy notice (Driver: tropos-privacy-2026-11-draft), and counsel approves both before publication.
+    // their own drafts (packages/shared/src/privacy-notice.ts), and counsel approves both before publication.
     slug: 'privacy', nav: 'Privacy', footer: true, title: 'Privacy',
     lede: 'This website collects no personal information through cookies, scripts or forms.',
     sections: [
@@ -381,7 +381,7 @@ export const PAGES = [
         'The organisation that hosts it may keep standard server logs, such as the address that asked for a page and the time. REAP has not chosen that organisation yet. Which one it is, what it logs and for how long is stated here before the website is published.',
       ] },
       { type: 'text', h: 'The Tropos products', p: [
-        'The Tropos applications are separate from this website and process personal information, for example names, work and charging sessions. Tropos Driver shows a draft privacy notice. The notices of the other applications are still to be written and approved before customers use them.',
+        'The Tropos applications are separate from this website and process personal information, for example names, work and charging sessions. Tropos Driver, Tropos Energy and Tropos Field show drafts of a privacy notice. The notices of the other applications are still to be written. Counsel has approved none of them, and that has to happen before customers use them.',
         'This statement is a draft and will be reviewed by counsel before the website is published.',
       ] },
     ],

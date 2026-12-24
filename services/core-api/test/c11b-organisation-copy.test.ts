@@ -1,6 +1,7 @@
 // C.11B, B61: one file with everything an organisation has in Energy and Field. Two invented customers; the file is read by the checker that uses
 // nothing of Tropos (scripts/check-organisation-copy.mjs).
-import { createHash } from 'node:crypto';
+import { ZipWriter } from '../src/services/zip';
+import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCsvRecords } from '@tropos/shared';
 // @ts-expect-error a script without types
@@ -110,6 +111,17 @@ describe('a copy that does not come to its end', () => {
     const r = await ask(B_OWNER, B), reader = r.body!.getReader(); await reader.read(); await reader.cancel();
     await expect.poll(async () => (await sys(`SELECT count(*)::int n FROM audit_events WHERE action='organisation.export.failed' AND detail->>'reason'='reader_gone'`))[0].n).toBe(1);
     expect((await copy(B_OWNER, B)).manifest.complete).toBe(true);
+  });
+});
+
+describe('a large table and a slow reader', () => {
+  it('nothing is left behind for each piece that has to wait', async () => {
+    const said: string[] = [], hear = (w: Error) => said.push(w.message); process.on('warning', hear);
+    try {
+      const zip = new ZipWriter(async () => { await new Promise((ok) => setImmediate(ok)); }, new Date('2026-12-24T00:00:00Z'));
+      const file = await zip.file('large.csv', (function* () { for (let i = 0; i < 60; i++) yield randomBytes(200_000); })()); await zip.end(); await new Promise((ok) => setImmediate(ok));
+      expect(file.bytes).toBe(12_000_000); expect(said.filter((m) => /listeners/i.test(m))).toEqual([]);
+    } finally { process.off('warning', hear); }
   });
 });
 

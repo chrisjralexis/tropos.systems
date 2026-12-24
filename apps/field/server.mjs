@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleBff, hsts, proxyApi, securityHeaders, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
+import { guarded, handleBff, hsts, proxyApi, securityHeaders, keepAlive, stopOnSignal } from '../../tools/bff.mjs';
 
 const DIST = fileURLToPath(new URL('./dist/', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.map': 'application/json' };
@@ -16,7 +16,7 @@ const apiBase = () => process.env.TROPOS_API_URL || 'http://127.0.0.1:4000';
 
 export function createServer({ env = process.env.TROPOS_ENV || 'development' } = {}) {
   const demo = env === 'development' || env === 'test';
-  return http.createServer(async (req, res) => {
+  return http.createServer(guarded(async (req, res) => {
     const reply = (status, type, body, extra = {}) => { res.writeHead(status, { ...securityHeaders, ...hsts(), 'Permissions-Policy': FIELD_PERMISSIONS, 'Content-Type': type, ...extra }); res.end(req.method === 'HEAD' ? undefined : body); };
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { return reply(400, 'text/plain', 'Bad request'); }
@@ -34,7 +34,7 @@ export function createServer({ env = process.env.TROPOS_ENV || 'development' } =
     if (path.extname(pathname) && pathname !== '/') return reply(404, 'text/plain', 'Not found');
     try { return reply(200, types['.html'], await readFile(path.join(DIST, 'index.html')), { 'Content-Security-Policy': FIELD_CSP, 'Cache-Control': 'no-store' }); }
     catch { return reply(503, 'text/plain', 'Field app not built. Run: npm run build -w @tropos/field'); }
-  });
+  }));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

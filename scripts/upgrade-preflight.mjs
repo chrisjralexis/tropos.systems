@@ -30,6 +30,18 @@ const CHECKS = [
     sql: `SELECT dataset_id || ' ' || coalesce(system_id,'') || ' ' || metric || ' ' || technology AS key, count(*)::int AS n FROM transition_observations GROUP BY dataset_id, system_id, period_label, metric, technology HAVING count(*) > 1` },
 ];
 
+// Not a reason to stop, and nothing that could be corrected by a program (docs/114 §3). Until 1.0.0-rc.4, a file without a column gave that column's
+// earlier values its own origin. The audit log holds that a file replaced readings, when and for which days, but not which columns it had. So these are
+// the readings whose stated origin CANNOT BE PROVED for every channel; some of them are right.
+const DOUBT = `SELECT i.energy_site_id AS site, min((i.interval_start AT TIME ZONE s.timezone)::date)::text AS first, max((i.interval_start AT TIME ZONE s.timezone)::date)::text AS last, count(*)::int AS n
+  FROM energy_intervals i JOIN energy_sites s ON s.id = i.energy_site_id
+  WHERE i.provider = 'csv_import' AND i.channel_provenance = '{}'::jsonb
+    AND num_nonnulls(i.generation_kwh, i.consumption_kwh, i.grid_import_kwh, i.grid_export_kwh, i.battery_charge_kwh, i.battery_discharge_kwh, i.poa_irradiation_kwh_m2) > 1
+    AND EXISTS (SELECT 1 FROM audit_events a WHERE a.action = 'energy.import.csv' AND a.target_id = i.energy_site_id AND (a.detail->>'corrected')::int > 0
+      AND i.interval_start BETWEEN (a.detail->>'first')::timestamptz AND (a.detail->>'last')::timestamptz
+      AND a.occurred_at < coalesce((SELECT applied_at FROM schema_migrations WHERE name = '0097_privacy_notice_acknowledgements.sql'), 'infinity'))
+  GROUP BY 1 ORDER BY 1`;
+
 const c = new pg.Client({ connectionString: url });
 await c.connect();
 let failed = 0;
@@ -46,6 +58,11 @@ try {
       failed++;
       console.log(`FAIL  ${k.name}: ${rows.length} conflicting key(s), e.g. ${rows.slice(0, 5).map((r) => `${r.key}×${r.n}`).join(', ')}`);
     } else console.log(`PASS  ${k.name}`);
+  }
+  if (applied.has('0024_channel_provenance.sql')) {
+    const rows = (await c.query(DOUBT)).rows;
+    if (!rows.length) console.log('PASS  the origin of every imported reading can be relied on');
+    for (const r of rows) console.log(`NOTE  ${r.site}: ${r.n} imported readings from ${r.first} to ${r.last} whose origin cannot be proved for every channel (docs/114 §3). Nothing is changed; it does not prevent the upgrade`);
   }
 } finally { await c.end(); }
 console.log(failed ? `preflight: ${failed} check(s) failed. Resolve them (finance or support decision) before migrating.` : 'preflight: safe to migrate');
