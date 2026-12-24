@@ -36,6 +36,8 @@ export const SCREENS = {
   energyPortfolio: { file: 'energy-portfolio.jpg', alt: 'Tropos Energy portfolio: what needs attention first, then the facilities with generation, performance and data completeness', caption: 'The portfolio starts with what needs a person.', ...wide },
   energySite: { file: 'energy-site.jpg', alt: 'Tropos Energy page of one solar facility, with generation against expected yield and the source of every figure', caption: 'One facility: each figure says whether it was measured, calculated, estimated or simulated.', ...wide },
   field: { file: 'field-visit.jpg', alt: 'Tropos Field on a phone: a service visit with its state, the instructions and the work that can be recorded', caption: 'A visit on a technician’s phone. It also works without a connection.', ...phone },
+  fieldRecord: { file: 'field-record.jpg', alt: 'Tropos Field on a phone without a connection: an observation is written and its kind is chosen', caption: 'Writing down what was seen. The phone has no connection; the work goes on.', ...phone },
+  fieldWaiting: { file: 'field-waiting.jpg', alt: 'Tropos Field on a phone without a connection: the observation is in the list of the visit and waits to be sent', caption: 'Kept on the phone, and marked as not yet sent.', ...phone },
   fieldReview: { file: 'field-review.jpg', alt: 'Field work in Tropos Energy: planning a visit, with tabs for the review queue, work that was not saved, instruments and service delegations', caption: 'The supervisor’s side: plan a visit here, and check in the review queue what came back.', ...wide },
   edge: { file: 'edge-connectivity.jpg', alt: 'Edge and connectivity in Tropos Energy: a laboratory gateway with its contact, equipment communication, age of readings and losses as separate facts', caption: 'A laboratory gateway reading a simulator: contact, equipment, freshness and losses are separate facts.', ...wide },
   operations: { file: 'operations-overview.jpg', alt: 'Tropos Operations overview for a charging operator: what needs attention, charger status, sessions and revenue', caption: 'The operator’s day: faults, disputes and payments that do not match come first.', ...wide },
@@ -79,7 +81,11 @@ export const SEGMENTS = [
     offer: ['Submissions with validation; review and approval by different people', 'Indicators with documented methods, coverage and uncertainty', 'Commercial data shared only with consent and disclosure controls'], products: ['transition'] },
 ];
 
-const DEMO_CTA = { type: 'cta', h: 'See it in a guided demonstration', p: CONTACT.email ? 'Demonstrations use synthetic data. Write to us to arrange one.' : 'Demonstrations use synthetic data. Enquiries open once privacy and delivery arrangements are approved.', link: 'contact', label: 'About demonstrations' };
+/** What the site says instead once the public demonstration is online (build with SITE_DEMO_URL; docs/106 §12). Until then nothing points to it. */
+export const DEMO_OPEN = { h: 'See Tropos at work', p: 'Open Tropos Energy in the browser, or see the other products in guided previews. Invented facilities, no account.', label: 'Explore the demonstration',
+  energy: { h: 'Try Tropos Energy', p: 'The real application with invented facilities: from an alarm to the repair and the report. No account; changes are not possible.', label: 'Open the Energy demonstration' },
+  preview: { h: 'See it in a guided preview', p: 'Pictures of the demonstration, step by step, with what is not connected yet. Synthetic data.', label: 'See the preview' } };
+const DEMO_CTA = { type: 'cta', demo: true, h: 'See it in a guided demonstration', p: CONTACT.email ? 'Demonstrations use synthetic data. Write to us to arrange one.' : 'Demonstrations use synthetic data. Enquiries open once privacy and delivery arrangements are approved.', link: 'contact', label: 'About demonstrations' };
 
 export const PAGES = [
   {
@@ -354,6 +360,7 @@ export const PAGES = [
         ['planned', 'Institutions: a defined dataset under a written agreement, with review and approval by the institution'],
       ] },
       { type: 'text', h: 'Conditions', p: ['No pilot has started, and none is announced here. Pilots begin only with written consent from the data owner, agreed acceptance criteria and the required approvals.'] },
+      { type: 'cta', demo: 'open' },
       { type: 'cta', h: 'Interested in a pilot?', p: CONTACT.email ? 'Tell us about the systems you have in mind.' : 'Enquiries are not open yet. The contact page says how to reach us as soon as they are.', link: 'contact', label: 'Contact' },
     ],
   },
@@ -367,6 +374,7 @@ export const PAGES = [
         ['demo', 'One journey from start to finish, for example from an alarm to a checked visit and a reviewed report'],
         ['demo', 'What Tropos says when data is missing, late or not comparable'],
       ] },
+      { type: 'cta', demo: 'open' },
       { type: 'text', h: 'Sign in', p: ['Product sign-in links appear here when the products are available to customers.'], signin: true },
     ],
   },

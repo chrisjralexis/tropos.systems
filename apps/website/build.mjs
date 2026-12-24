@@ -11,7 +11,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTACT, GROUPS, PAGES, PRODUCTS, SCREENS, SCREEN_NOTE, SEGMENTS, SITE, STATUS } from './src/content.mjs';
+import { CONTACT, DEMO_OPEN, GROUPS, PAGES, PRODUCTS, SCREENS, SCREEN_NOTE, SEGMENTS, SITE, STATUS } from './src/content.mjs';
 import { CSS } from './src/styles.mjs';
 import { architectureSvg, ecosystemSvg, ICON, LOGO, productIcon } from './src/art.mjs';
 import { headersFile } from './deploy/headers.mjs';
@@ -24,6 +24,10 @@ if (publish && !/^https:\/\/[a-z0-9.-]+$/i.test(siteUrl)) { console.error('SITE_
 const apps = (() => { try { return JSON.parse(process.env.SITE_APP_URLS ?? '{}'); } catch { return {}; } })();
 const appLinks = Object.entries({ energy: 'Tropos Energy', operations: 'Tropos Operations', transition: 'Tropos Transition', driver: 'Tropos Driver' })
   .filter(([k]) => /^https:\/\//.test(apps[k] ?? '')).map(([k, label]) => [apps[k], label]);
+
+// The address of the public demonstration (docs/115), only after it is online and checked: SITE_DEMO_URL=https://demo.tropos.systems. Without it no page names it.
+const demoUrl = (process.env.SITE_DEMO_URL ?? '').replace(/\/$/, '');
+if (demoUrl && !/^https:\/\/[a-z0-9.-]+$/i.test(demoUrl)) { console.error('SITE_DEMO_URL is an address of the form https://demo.<domain>'); process.exit(2); }
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, 'assets'), { recursive: true });
@@ -85,7 +89,7 @@ function render(p) {
         return `<section class="s-catalogue" aria-label="Products"><div class="wrap">${GROUPS.map((g) => `<div class="cgroup"><h2 id="${g.id}">${esc(g.h)}</h2><p>${esc(g.p)}</p><div class="cards${PRODUCTS.filter((x) => x.group === g.id).length === 2 ? ' two' : ''}">${PRODUCTS.filter((x) => x.group === g.id).map((x) => { const pic = SCREENS[x.screen]; return `<a class="card reveal" href="${href(x.slug)}"><span class="pic${pic.w < pic.h ? ' phone' : ''}"><img src="${src(pictures[x.screen])}" alt="" width="${pic.w}" height="${pic.h}" loading="lazy" decoding="async"></span><span class="txt"><h3>${productIcon(x.slug)}${esc(x.name)}</h3><p>${esc(x.p)}</p><p class="who">For ${esc(x.who.charAt(0).toLowerCase() === 'e' && x.who.startsWith('EV') ? x.who : x.who.charAt(0).toLowerCase() + x.who.slice(1))}</p><span class="go">About ${esc(x.name)} ${arrow}</span></span></a>`; }).join('')}</div></div>`).join('')}<p class="picnote">${esc(SCREEN_NOTE)}</p></div></section>`;
       case 'service':
         return wrap(`<div class="service">${head}<p class="sub">${esc(s.sub)}</p><p class="intro">${esc(s.p)}</p><div class="pillars">${s.items.map((x) => `<div class="pillar reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>
-<p class="service-note">${tag('planned')} ${esc(s.note)}</p><p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p></div>`, 'tinted');
+<p class="service-note">${tag('planned')} ${esc(s.note)}</p><p>${demoUrl ? `<a class="textlink" href="${esc(demoUrl)}/energy/">See the kind of evidence it works with ${arrow}</a><br>` : ''}<a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p></div>`, 'tinted');
       case 'core':
         return wrap(`${head}<p>${esc(s.p)}</p><div class="values">${s.items.map((x) => `<div class="value reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'dark');
       case 'chain':
@@ -123,6 +127,11 @@ function render(p) {
       case 'lost':
         return wrap(`${head}<ul class="related">${PRODUCTS.map((x) => `<li><a href="${href(x.slug)}">${productIcon(x.slug)}<b>${esc(x.name)}</b><span>${esc(x.kicker)}</span></a></li>`).join('')}</ul><p class="after"><a class="textlink" href="${href('index')}">Start page ${arrow}</a></p>`);
       case 'cta':
+        if (s.demo === 'open' && !demoUrl) return ''; // says something only when there is something to open
+        if (s.demo && demoUrl) {
+          const d = p.slug === 'energy' ? DEMO_OPEN.energy : product ? DEMO_OPEN.preview : DEMO_OPEN;
+          return wrap(`<div class="cta reveal"><div><h2 id="${id}">${esc(d.h)}</h2><p>${esc(d.p)}</p></div><a class="btn" href="${esc(demoUrl)}/${product ? `${p.slug}/` : ''}">${esc(d.label)}</a></div>`);
+        }
         return wrap(`<div class="cta reveal"><div>${head}<p>${esc(s.p)}</p></div><a class="btn" href="${href(s.link)}">${esc(s.label)}</a></div>`);
       case 'text':
       default:
@@ -135,7 +144,7 @@ function render(p) {
   const art = p.heroArt === 'ecosystem' ? `<div class="hero-art">${ecosystemSvg()}</div>` : p.heroScreen ? `<div class="hero-art">${shot(p.heroScreen, 'framed')}</div>` : '';
   const crumbs = product ? `<nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="${href('products')}">Products</a></li><li><span aria-current="page">${esc(product.name)}</span></li></ol></nav>` : '';
   const hero = `<div class="hero${art ? (phoneHero ? ' with-phone' : ' with-art') : ''}${p.slug === 'index' ? ' home' : ''}"><div class="wrap hero-grid"><div>
-${crumbs}${p.eyebrow ? `<p class="eyebrow rise">${product ? productIcon(p.slug) : ''}${esc(p.eyebrow)}</p>` : ''}<h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1><p class="lede rise">${esc(p.lede)}</p>${p.slug === 'index' ? `<p class="ctas rise"><a class="btn" href="${href('products')}">Explore the products ${arrow}</a><a class="btn ghost" href="${href('solutions')}">Find your sector</a></p>` : ''}</div>${art}</div></div>`;
+${crumbs}${p.eyebrow ? `<p class="eyebrow rise">${product ? productIcon(p.slug) : ''}${esc(p.eyebrow)}</p>` : ''}<h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1><p class="lede rise">${esc(p.lede)}</p>${p.slug === 'index' ? `<p class="ctas rise"><a class="btn" href="${href('products')}">Explore the products ${arrow}</a><a class="btn ghost" href="${href('solutions')}">Find your sector</a>${demoUrl ? `<a class="btn ghost" href="${esc(demoUrl)}/">Explore the demonstration</a>` : ''}</p>` : ''}</div>${art}</div></div>`;
 
   const main = ['solutions', 'about', 'pilot', 'contact'].map((slug) => PAGES.find((x) => x.slug === slug));
   const plist = (g) => `<ul>${PRODUCTS.filter((x) => x.group === g.id).map((x) => `<li><a class="p" href="${href(x.slug)}"${here_(x.slug)}>${productIcon(x.slug)}<b>${esc(x.name)}</b><span>${esc(x.kicker)}</span></a></li>`).join('')}</ul>`;
@@ -205,6 +214,6 @@ writeFileSync(path.join(out, 'robots.txt'), publish ? `User-agent: *\nAllow: /\n
 if (publish) writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.filter((p) => !p.hidden).map((p) => `  <url><loc>${siteUrl}/${address(p.slug)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Response headers for hosts that read this file (Cloudflare Pages, Netlify). Other hosts: deploy/.
 writeFileSync(path.join(out, '_headers'), headersFile({ publish, assets: readdirSync(path.join(out, 'assets')).filter((f) => /\.[0-9a-f]{10}\.\w+$/.test(f)).sort().map((f) => `assets/${f}`) }));
-const waits = [!Object.values(CONTACT).some(Boolean) && 'contact details not approved (OA-26)', /draft/.test(JSON.stringify(PAGES.find((p) => p.slug === 'privacy'))) && 'privacy statement not reviewed by counsel (OA-15)', !appLinks.length && 'no sign-in links'].filter(Boolean);
+const waits = [!Object.values(CONTACT).some(Boolean) && 'contact details not approved (OA-26)', /draft/.test(JSON.stringify(PAGES.find((p) => p.slug === 'privacy'))) && 'privacy statement not reviewed by counsel (OA-15)', !appLinks.length && 'no sign-in links', !demoUrl && 'no link to the demonstration (SITE_DEMO_URL)'].filter(Boolean);
 console.log(`website: ${PAGES.length} pages → ${path.relative(process.cwd(), out) || out} (${publish ? `PUBLICATION build for ${siteUrl}` : 'not for publication: noindex, robots disallow'})`);
 if (publish) console.log(`  before it goes online: ${waits.join('; ')}`);

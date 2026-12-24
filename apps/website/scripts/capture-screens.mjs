@@ -35,6 +35,9 @@ const shots = [
   { key: 'edge', url: ENERGY + as('facilities', '#/edge'), ready: async (p) => { await p.getByRole('button', { name: /Details/ }).first().click(); await p.waitForTimeout(1200); } },
   { key: 'fieldReview', url: ENERGY + as('service.manager', '#/field'), ready: async (p) => { await p.getByText('Change person…').first().waitFor(); await p.getByText('Visits', { exact: true }).first().waitFor(); } },
   { key: 'field', url: FLD + as('field.technician', '#/'), ready: async (p) => { await p.locator('.fd-visit').first().click(); await p.getByText('Recorded on this visit').waitFor(); } },
+  // The visit is under way and the connection is cut (docs/115: the guided preview of Field). The observation stays in this browser.
+  { key: 'fieldRecord', url: FLD + as('field.technician', '#/'), ready: async (p) => { await offlineObservation(p); await atTop(p.getByRole('heading', { name: 'Add an observation' })); } },
+  { key: 'fieldWaiting', url: FLD + as('field.technician', '#/'), ready: async (p) => { await offlineObservation(p); await p.getByRole('button', { name: 'Record observation' }).click(); await p.waitForTimeout(800); await atTop(p.getByRole('heading', { name: /Recorded on this visit/ })); } },
   { key: 'operations', url: `${OPS}/?role=operator`, ready: (p) => p.getByTestId('data-notice').waitFor() },
   { key: 'transition', url: TRN + as('transition.viewer', '#/dashboard/GD'), ready: (p) => p.getByText('Renewable generation share').first().waitFor() },
   { key: 'transitionRegional', url: TRN + as('transition.fourcountries', '#/regional'), ready: (p) => p.getByRole('heading', { name: 'Renewable share of generation' }).waitFor() },
@@ -45,6 +48,14 @@ const shots = [
     await p.waitForTimeout(2500);
   } },
 ];
+const atTop = (l) => l.evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
+async function offlineObservation(p) {
+  await p.locator('.fd-visit').first().click(); await p.getByText('Recorded on this visit').waitFor();
+  for (const name of ['Accept', 'Start']) { const b = p.getByRole('button', { name: new RegExp(`^${name}( visit)?$`) }); if (await b.count()) { await b.first().click(); await p.waitForTimeout(1200); } }
+  await p.getByRole('button', { name: /^(Download for offline use|Refresh offline copy)$/ }).click(); await p.getByText(/^Offline copy until/).waitFor(); await p.waitForTimeout(800);
+  await p.context().setOffline(true); await p.waitForTimeout(1500);
+  await p.getByLabel(/^Type/).first().selectOption('defect'); await p.getByLabel(/^What you observed/).fill('Fan of inverter 2 blocked by dust. The air outlet is hot.');
+}
 const only = process.argv[2]?.split(',');
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 for (const s of shots) {
