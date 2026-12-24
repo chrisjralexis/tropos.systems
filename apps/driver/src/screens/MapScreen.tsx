@@ -215,7 +215,7 @@ export default function MapScreen() {
 
       {mapMode === 'map' && filteredSites.length > 0 && (
         <View style={[styles.bottomCardWrap, { bottom: 92 + insets.bottom }]} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
-          <Pressable style={styles.bottomCard} onPress={() => openStation(sheetSite.id)}>
+          <Pressable accessibilityRole="button" style={styles.bottomCard} onPress={() => openStation(sheetSite.id)}>
             <View style={styles.grabber} />
             <NetworkRow site={sheetSite} />
             <Text style={styles.cardTitle}>{sheetSite.name}</Text>

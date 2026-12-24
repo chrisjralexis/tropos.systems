@@ -12,7 +12,7 @@ export default function ReceiptSheet() {
   return (
     <Modal visible={!!receipt} transparent animationType="fade" onRequestClose={closeReceipt}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeReceipt} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={closeReceipt} />
         <View style={styles.sheet} accessibilityViewIsModal>
           <View style={styles.grabber} />
           {receipt && (
@@ -60,7 +60,7 @@ export default function ReceiptSheet() {
                 </Pressable>
               </View>
 
-              <Pressable style={styles.closeBtn} onPress={closeReceipt}>
+              <Pressable accessibilityRole="button" style={styles.closeBtn} onPress={closeReceipt}>
                 <Text style={styles.closeBtnText}>Close</Text>
               </Pressable>
             </>

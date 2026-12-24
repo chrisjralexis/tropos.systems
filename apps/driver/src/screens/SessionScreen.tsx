@@ -180,10 +180,10 @@ function DemoSession() {
             stop the session — you are only charged for {kwh} kWh.
           </Text>
           <View style={styles.pausedActions}>
-            <Pressable style={styles.retryBtn} onPress={resumeSession}>
+            <Pressable accessibilityRole="button" style={styles.retryBtn} onPress={resumeSession}>
               <Text style={styles.retryBtnText}>Retry connection</Text>
             </Pressable>
-            <Pressable style={styles.endBtn} onPress={stopSession}>
+            <Pressable accessibilityRole="button" style={styles.endBtn} onPress={stopSession}>
               <Text style={styles.endBtnText}>End session</Text>
             </Pressable>
           </View>
@@ -210,11 +210,11 @@ function DemoSession() {
           <Pressable style={styles.secondaryBtn} onPress={goIssue} accessibilityRole="button">
             <Text style={styles.secondaryBtnText}>Support</Text>
           </Pressable>
-          <Pressable style={styles.secondaryBtn} onPress={goIssue}>
+          <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={goIssue}>
             <Text style={styles.secondaryBtnText}>Report issue</Text>
           </Pressable>
         </View>
-        <Pressable style={styles.stopBtn} onPress={stopSession}>
+        <Pressable accessibilityRole="button" style={styles.stopBtn} onPress={stopSession}>
           <Text style={styles.stopBtnText}>Stop charging</Text>
         </Pressable>
       </View>

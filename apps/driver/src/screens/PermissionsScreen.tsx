@@ -72,7 +72,7 @@ function DemoPermissions() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <Pressable style={styles.backBtn} onPress={goEv} hitSlop={6}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={goEv} hitSlop={6}>
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <Text style={styles.title}>Vehicle permissions</Text>
@@ -119,7 +119,7 @@ function DemoPermissions() {
         </Text>
       </View>
 
-      <Pressable style={styles.disconnectBtn} onPress={goGarage}>
+      <Pressable accessibilityRole="button" style={styles.disconnectBtn} onPress={goGarage}>
         <Text style={styles.disconnectText}>Disconnect this vehicle</Text>
       </Pressable>
       <Text style={styles.disconnectNote}>

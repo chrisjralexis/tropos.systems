@@ -28,7 +28,7 @@ export default function ScenarioSwitcher() {
 
   return (
     <>
-      <Pressable
+      <Pressable accessibilityRole="button"
         style={[styles.fab, { bottom: insets.bottom + 96 }]}
         onPress={() => setOpen(true)}
         hitSlop={10}
@@ -39,7 +39,7 @@ export default function ScenarioSwitcher() {
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.grabber} />
             <Text style={styles.title}>Demo scenario</Text>
@@ -49,7 +49,7 @@ export default function ScenarioSwitcher() {
               {SCENARIOS.map((s) => {
                 const active = s.key === scenario;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityState={{ selected: active }}
                     key={s.key}
                     style={[styles.option, active && styles.optionActive]}
                     onPress={() => {

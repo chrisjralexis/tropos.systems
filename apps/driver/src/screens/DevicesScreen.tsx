@@ -71,7 +71,7 @@ function DemoDevices() {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.headerRow}>
-        <Pressable style={styles.backBtn} onPress={goPrivacy} hitSlop={6}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={goPrivacy} hitSlop={6}>
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <Text style={styles.title}>Devices &amp; sign-ins</Text>
@@ -127,7 +127,7 @@ function DemoDevices() {
         </Text>
       </View>
 
-      <Pressable style={styles.signOutBtn} onPress={logOut}>
+      <Pressable accessibilityRole="button" style={styles.signOutBtn} onPress={logOut}>
         <Text style={styles.signOutText}>Sign out of all devices</Text>
       </Pressable>
     </ScrollView>

@@ -68,7 +68,7 @@ export default function ConsentScreen() {
         <Pressable style={[styles.primaryBtn, live && !veh && { opacity: 0.5 }]} onPress={authoriseVehicle} disabled={live && !veh} accessibilityRole="button">
           <Text style={styles.primaryBtnText}>{live ? (veh ? 'Share simulated data for this vehicle' : 'Add a vehicle first') : 'Continue to BYD to sign in'}</Text>
         </Pressable>
-        <Pressable style={styles.ghostBtn} onPress={goGarage}>
+        <Pressable accessibilityRole="button" style={styles.ghostBtn} onPress={goGarage}>
           <Text style={styles.ghostBtnText}>Not now</Text>
         </Pressable>
       </View>

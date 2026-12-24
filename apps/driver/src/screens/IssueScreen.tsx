@@ -183,7 +183,7 @@ function DemoIssue() {
             </View>
           </View>
 
-          <Pressable style={styles.primaryBtn} onPress={goHistory}>
+          <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={goHistory}>
             <Text style={styles.primaryBtnText}>Back to history</Text>
           </Pressable>
         </View>
@@ -225,7 +225,7 @@ function DemoIssue() {
             </Text>
           </View>
 
-          <Pressable style={styles.sendBtn} onPress={() => sendIssue(note)}>
+          <Pressable accessibilityRole="button" style={styles.sendBtn} onPress={() => sendIssue(note)}>
             <Text style={styles.sendBtnText}>Send to REAP operations</Text>
           </Pressable>
         </View>

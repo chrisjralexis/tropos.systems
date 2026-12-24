@@ -146,7 +146,7 @@ function DemoComplete() {
 
       <View style={styles.bottom}>
         <View style={styles.actionsRow}>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={styles.actionBtn}
             onPress={() =>
               openReceipt({
@@ -161,11 +161,11 @@ function DemoComplete() {
           >
             <Text style={styles.actionBtnText}>View receipt</Text>
           </Pressable>
-          <Pressable style={styles.actionBtn} onPress={goIssue}>
+          <Pressable accessibilityRole="button" style={styles.actionBtn} onPress={goIssue}>
             <Text style={styles.actionBtnText}>Report issue</Text>
           </Pressable>
         </View>
-        <Pressable style={styles.doneBtn} onPress={goHome}>
+        <Pressable accessibilityRole="button" style={styles.doneBtn} onPress={goHome}>
           <Text style={styles.doneBtnText}>Done</Text>
         </Pressable>
       </View>

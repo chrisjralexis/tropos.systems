@@ -15,7 +15,7 @@ export default function SignInScreen() {
     // Live: the managed identity provider handles passwords and MFA; Tropos never sees them.
     return (
       <View style={[styles.container, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 40 }]}>
-        <Pressable style={styles.backBtn} onPress={goWelcome} accessibilityLabel="Back">
+        <Pressable accessibilityRole="button" style={styles.backBtn} onPress={goWelcome} accessibilityLabel="Back">
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <Text style={styles.title}>Sign in</Text>
@@ -42,7 +42,7 @@ export default function SignInScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 40 }]}>
-      <Pressable style={styles.backBtn} onPress={goWelcome}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={goWelcome}>
         <Text style={styles.backChevron}>‹</Text>
       </Pressable>
 
@@ -76,10 +76,10 @@ export default function SignInScreen() {
       <Text style={styles.forgot}>Forgot password</Text>
 
       <View style={styles.bottom}>
-        <Pressable style={styles.primaryBtn} onPress={goHome}>
+        <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={goHome}>
           <Text style={styles.primaryBtnText}>Continue</Text>
         </Pressable>
-        <Pressable style={styles.secondaryBtn} onPress={goHome}>
+        <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={goHome}>
           <Text style={styles.secondaryBtnText}>Continue as visitor</Text>
         </Pressable>
         <Text style={styles.caption}>
