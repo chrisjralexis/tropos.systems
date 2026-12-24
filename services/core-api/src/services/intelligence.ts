@@ -19,6 +19,7 @@
 //     a short-lived in-memory cache (per process) de-duplicates identical requests.
 // AI never acts: tools are read-only by type, run with the caller's authorisation, and there is no tool that changes
 // equipment, money, customers or official records (docs/84 §2).
+import { isCopilotQuestion } from '@tropos/shared';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Config } from '../config';
@@ -63,8 +64,10 @@ const tokensOf = (s: string) => Math.ceil(s.length / 4);
 export const reserveTokensOf = (s: string) => Math.ceil(s.length / 2) + 16;
 
 /** The in-process mock: deterministic, free, no network. It exercises the full gateway path without an external
- *  model. It does not understand a question: it looks for two words of the suggested questions (docs/85) and otherwise
- *  returns the first values, one possible cause and one check. */
+ *  model. It does not understand a question. For the suggested questions (docs/85) it returns the first values, one
+ *  possible cause and one check. To anything else it answers only with values that the question names, and otherwise says
+ *  that the indicators do not answer it: "is this inverter safe to touch?" is not answered by a list of figures (C.11C). */
+const namedIn = (question: string, id: string) => id.startsWith('value:') && id.slice(6).split('_').filter((w) => w !== 'estimated').every((w) => new RegExp(`\\b${w}\\b`, 'i').test(question));
 export function createMockProvider(): AiProvider {
   return {
     name: 'mock', model: 'tropos-mock-1', external: false,
@@ -73,7 +76,8 @@ export function createMockProvider(): AiProvider {
       try { offered = JSON.parse(r.prompt.slice(r.prompt.indexOf(EVIDENCE_START) + EVIDENCE_START.length, r.prompt.lastIndexOf(EVIDENCE_END))) as typeof offered; } catch { /* nothing offered */ }
       const first = (kind: Statement['kind'], n: number) => offered.filter((s) => s.kind === kind).slice(0, n).map((s) => s.id);
       const question = r.prompt.slice(0, r.prompt.indexOf(EVIDENCE_START)), missing = offered.filter((s) => s.text.startsWith('There is no value')).slice(0, 8).map((s) => s.id);
-      const statements = /site visit/i.test(question) ? [...first('check', 4), ...first('hypothesis', 2)] : /no data/i.test(question) && missing.length ? missing
+      const typed = question.replace(/^Question: /, '').trim(), named = offered.filter((s) => namedIn(typed, s.id)).slice(0, 6).map((s) => s.id);
+      const statements = !isCopilotQuestion(typed) ? named : /site visit/i.test(question) ? [...first('check', 4), ...first('hypothesis', 2)] : /no data/i.test(question) && missing.length ? missing
         : [...first('observation', 6), ...first('hypothesis', 1), ...first('check', 1)];
       const text = JSON.stringify({ answered: statements.length > 0, statements });
       return { text, inputTokens: tokensOf(r.system + r.prompt), outputTokens: Math.min(tokensOf(text), r.maxOutputTokens) };
