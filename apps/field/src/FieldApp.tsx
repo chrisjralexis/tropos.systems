@@ -3,7 +3,7 @@
 // the server does not apply is shown, never retried silently. Nothing that approves, accepts, authorises, disposes of
 // evidence, commands equipment or changes permissions is possible here — online or offline.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, TroposApiError, type KeyValueStore } from '@tropos/api-client';
+import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, ownDataCopy, TroposApiError, type KeyValueStore } from '@tropos/api-client';
 import { DEFAULT_TIMEZONE, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, calibrationState, diagnosticLine, localDate, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
 import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, saveFile, useScreen, type Tone } from '@tropos/ui-web';
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
@@ -171,7 +171,7 @@ export function FieldApp() {
   }, [auth.mode, token]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmOut, setConfirmOut] = useState<number | null>(null);
   const myData = async () => { // C.10.9: also here, not in Tropos Driver only
-    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await client.request('POST', '/v1/me/export', {}), null, 2)); setToast({ msg: 'A copy of what Tropos holds about you was saved as a file.', tone: 'ok' }); }
+    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await ownDataCopy(client.request), null, 2)); setToast({ msg: 'A copy of what Tropos holds about you was saved as a file.', tone: 'ok' }); }
     catch (e) { setToast({ msg: failureText(e), tone: 'warn' }); }
   };
   const signOut = async (force = false) => {

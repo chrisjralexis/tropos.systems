@@ -7,6 +7,7 @@
 //   • configurable retention policies, enforced by the daily `retention.sweep` job.
 import { recordSecurityEvent } from '../services/security';
 import { clientIp } from '../http/client-ip';
+import { NOT_INCLUDED, PARTS_HOURS, countOwn, positionOf, readOwn } from '../services/own-export';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { Deps, Env } from './common';
@@ -27,34 +28,6 @@ async function prefs(q: Queryable, userId: string) {
   return { noticeVersion: (r.notice_version as string) ?? null, noticeAcknowledgedAt: iso(r.notice_acknowledged_at), productUpdates: !!r.product_updates, researchContact: !!r.research_contact,
     // C.7.3: e-mail copies of operational notifications are opt-in (off by default).
     notify: { session: !!r.notify_session, receipts: !!r.notify_receipts, support: !!r.notify_support, fleet: !!r.notify_fleet, email: !!r.notify_email } };
-}
-
-/** Everything Tropos holds about one person, as a portable bundle (no other people's data). */
-export async function exportBundle(q: Queryable, userId: string) {
-  const one = async (sql: string, args: unknown[] = [userId]) => (await q.query<Row>(sql, args)).rows;
-  const user = (await one('SELECT id, email, display_name, phone, locale, created_at, last_login_at, mfa_enrolled FROM users WHERE id=$1'))[0];
-  return {
-    format: 'tropos.export.v1',
-    user,
-    memberships: await one('SELECT m.tenant_id, t.name AS tenant_name, m.role, m.site_ids FROM memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=$1'),
-    privacy: await prefs(q, userId),
-    consents: await one('SELECT id, vehicle_id, purpose, provider, scopes, notice_version, granted_at, revoked_at FROM consents WHERE subject_user_id=$1 ORDER BY granted_at'),
-    vehicles: await one('SELECT id, make, model, plate, battery_kwh, inlet, telematics, created_at FROM vehicles WHERE owner_user_id=$1'),
-    vehicleTelemetry: await one(`SELECT t.vehicle_id, t.observed_at, t.soc_pct, t.range_km, t.charging, t.lat, t.lng, t.provider FROM vehicle_telemetry t JOIN vehicles v ON v.id=t.vehicle_id WHERE v.owner_user_id=$1 ORDER BY t.observed_at DESC LIMIT 5000`),
-    chargingSessions: await one('SELECT id, site_id, connector_no, vehicle_id, state, requested_at, started_at, ended_at, meter_start_wh, meter_stop_wh, gross_minor, net_minor, tax_minor, currency, payment_method FROM charging_sessions WHERE user_id=$1 ORDER BY requested_at'),
-    payments: await one('SELECT id, session_id, amount_minor, currency, status, provider, receipt_number, created_at FROM payments WHERE user_id=$1 ORDER BY created_at'),
-    homeCharging: await one('SELECT id, vehicle_id, started_at, ended_at, energy_kwh, tariff_minor_per_kwh, cost_minor, currency, note, source, created_at, updated_at FROM home_charging_entries WHERE user_id=$1 ORDER BY started_at'),
-    walletLedger: await one('SELECT kind, amount_minor, currency, session_id, payment_id, created_at FROM ledger_entries WHERE user_id=$1 ORDER BY created_at'),
-    supportCases: await one('SELECT id, category, site_id, session_id, description, state, decision, decision_reason, created_at FROM support_cases WHERE reporter_user_id=$1 ORDER BY created_at'),
-    notifications: await one('SELECT kind, title, body, created_at, read_at FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1000'),
-    sessions: await one('SELECT id, method, mfa, created_at, last_used_at, expires_at, revoked_at FROM auth_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 200'),
-    // Tropos Field (C.10.9): what is recorded about the person who works. The words about a customer's installation are the customer's and are not in it.
-    fieldVisits: await one('SELECT id, activity, state, scheduled_start, scheduled_end, submitted_at, created_at FROM service_visits WHERE assignee_user_id=$1 ORDER BY created_at'),
-    fieldTime: await one('SELECT id, visit_id, kind, started_at, ended_at, note, status, decided_at, decision_note FROM field_time_entries WHERE user_id=$1 ORDER BY started_at'),
-    fieldNotes: await one('SELECT id, visit_id, kind, recorded_at, lat, lng, location_source FROM field_observations WHERE author_user_id=$1 ORDER BY recorded_at'),
-    uploads: await one('SELECT id, kind, filename, created_at FROM documents WHERE uploaded_by=$1 AND deleted_at IS NULL ORDER BY created_at'),
-    accountActivity: await one('SELECT occurred_at, action, category, target_type, target_id FROM audit_events WHERE actor_user_id=$1 ORDER BY occurred_at DESC LIMIT 2000'),
-  };
 }
 
 /** Erase personal data for one user. Financial and audit records keep only the pseudonymous id. */
@@ -165,13 +138,28 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     await recordSecurityEvent(deps, { kind: 'data.export', userId: p.userId, ip: clientIp(c, deps.cfg.TRUSTED_PROXY_HOPS) });
     const id = newId('dsr');
     const bundle = await deps.db.sys(async (q) => {
-      const b = await exportBundle(q, p.userId);
-      await q.query(`INSERT INTO data_requests (id, user_id, kind, state, requested_at, completed_at, result) VALUES ($1,$2,'export','completed',$3,$3,$4)`, [id, p.userId, deps.now().toISOString(), JSON.stringify({ sizeBytes: JSON.stringify(b).length })]);
+      const stored = await countOwn(q, p.userId), { records, next } = await readOwn(q, p.userId, null); // before this request is recorded
+      const user = (await q.query<Row>('SELECT id, email, display_name, phone, locale, created_at, last_login_at, mfa_enrolled FROM users WHERE id=$1', [p.userId])).rows[0];
+      // Every list has its key, also one that starts in a later part.
+      const b = { format: 'tropos.export.v1', completeness: { complete: next == null, next, stored, notIncluded: NOT_INCLUDED }, user, privacy: await prefs(q, p.userId), ...Object.fromEntries(Object.keys(stored).map((k) => [k, []])), ...records };
+      await q.query(`INSERT INTO data_requests (id, user_id, kind, state, requested_at, completed_at, result) VALUES ($1,$2,'export','completed',$3,$3,$4)`, [id, p.userId, deps.now().toISOString(), JSON.stringify({ sizeBytes: JSON.stringify(b).length, records: Object.values(stored).reduce((x, y) => x + y, 0), inParts: next != null })]);
       await audit(q, c, { tenantId: null, action: 'privacy.export.generated', category: 'data_access', targetType: 'user', targetId: p.userId, detail: { request: id } });
       return b;
     });
     c.header('content-disposition', `attachment; filename="tropos-export-${deps.now().toISOString().slice(0, 10)}.json"`);
     return c.json({ requestId: id, generatedAt: deps.now().toISOString(), ...bundle });
+  });
+
+  /** The rest of a copy that is too large for one answer (C.11A). It belongs to a request of the caller; it is not a new copy and has no count of its own. */
+  app.post('/v1/me/export/:id/parts', async (c) => {
+    const p = requireAuth(c), { after } = await body(c, z.object({ after: z.string().min(1).max(400) }));
+    const since = new Date(deps.now().getTime() - PARTS_HOURS * 3_600_000).toISOString();
+    const part = await deps.db.sys(async (q) => {
+      if (!(await q.query(`SELECT 1 FROM data_requests WHERE id=$1 AND user_id=$2 AND kind='export' AND requested_at > $3`, [c.req.param('id'), p.userId, since])).rows.length) throw notFound('export');
+      if (!positionOf(after)) throw new ApiError('bad_request', 'after must be the "next" of the answer before');
+      return readOwn(q, p.userId, after);
+    });
+    return c.json({ requestId: c.req.param('id'), ...part });
   });
 
   const EraseIn = z.object({ confirm: z.literal('ERASE MY ACCOUNT'), reason: z.string().max(500).optional() });

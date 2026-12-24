@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState } from 'react-native';
 import type { VehicleCreateRequest, VehicleDto } from '@tropos/shared';
-import { idempotencyKey, TroposApiError, type ChargingSummary, type HomeChargingInput, type HomeChargingLog, type LedgerEntry, type ResolvedCharger, type Spending } from '@tropos/api-client';
+import { idempotencyKey, ownDataCopy, TroposApiError, type ChargingSummary, type HomeChargingInput, type HomeChargingLog, type LedgerEntry, type ResolvedCharger, type Spending } from '@tropos/api-client';
 import { api, API_URL, describeError, fetchSites, IS_LIVE, onSessionExpired, pickConnector, type LiveSession } from '../data/live';
 import { oidcSignIn, signInSandbox, signOut as authSignOut } from '../data/auth';
 import { deliverFile } from '../data/files';
@@ -467,7 +467,7 @@ export function useLiveDriver() {
     privacy, me,
     setNotify: async (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => { try { await api.request('POST', '/v1/me/privacy', { notify: { [k]: on } }); await reload(); } catch (e) { setError(describeError(e)); } },
     acknowledgeNotice: async () => { try { await api.request('POST', '/v1/me/privacy', { acknowledgeNotice: privacy?.currentNoticeVersion }); await reload(); } catch (e) { setError(describeError(e)); } },
-    exportData: async () => { try { const b = await api.request('POST', '/v1/me/export', {}); await deliverFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(b, null, 2), 'application/json'); return true; } catch (e) { setError(describeError(e)); return false; } },
+    exportData: async () => { try { const b = await ownDataCopy(api.request); await deliverFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(b, null, 2), 'application/json'); return true; } catch (e) { setError(describeError(e)); return false; } },
     requestErasure: async () => { try { await api.request('POST', '/v1/me/erasure', { confirm: 'ERASE MY ACCOUNT' }); await reload(); return true; } catch (e) { setError(describeError(e)); return false; } },
     downloadReceipt: async (sessionId: string, name: string) => { try { const html = await api.request<string>('GET', `/v1/sessions/${sessionId}/receipt`); await deliverFile(`${name}.html`, html, 'text/html'); return true; } catch (e) { setError(describeError(e)); return false; } },
     /** Product news is off unless the driver turns it on (privacy preferences in Tropos Core). */

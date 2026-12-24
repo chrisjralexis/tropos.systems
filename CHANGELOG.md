@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent audit: approvals of a customer, and the copy of one's own data (C.11A)
+
+- **Fixed (Field):** a request for a customer's approval that was made after 20:00 in Grenada started tomorrow. The customer approved it, and the dispatcher was told that the job was finished or not permitted. The days of an approval are days in Grenada now, on every computer, and the form says so.
+- **Added (Field):** an approval that starts on a later day is named in planning with its first day. It is no longer mistaken for a refusal; nothing can be planned before that day.
+- **Fixed (Energy):** the page for planning a visit asked the API for its lists again and again, without end, when it was opened for a job that is finished or not permitted.
+- **Fixed (all web applications):** Back returned some lines too high when a part of the page above arrived late.
+- **Fixed (privacy):** the copy of one's own data left out old notifications, vehicle readings, sign-ins and actions above fixed numbers, and did not say so. Every record is in it now, a large copy comes in parts, and the file states how many records are stored and what is not in it, and why. It also holds what was missing entirely: assignments of vehicles, favourites, wallet balance, support messages, registered phones, requests, steps and measurements in Field, use of the assistant.
+
 ### Findings of an independent audit: energy figures (C.11A)
 
 - **Fixed (Energy): an import could change the origin of a value that it did not contain.** Hourly consumption, worked out by Tropos, became "reported" when a file with generation was imported later. Every channel keeps its own source and quality now, in any order of files, also battery and irradiation. A corrected file reaches its channel beside readings of a portal; until now it was ignored there.

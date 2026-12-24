@@ -528,8 +528,15 @@ components:
         notIncluded: { type: array, items: { type: string }, description: what the package leaves out on purpose }
     FieldDispatchJobList:
       type: object
-      required: [data, truncated]
+      required: [data, truncated, startsLater]
       properties:
+        startsLater:
+          type: array
+          description: 'delegations of the caller''s provider that the customer approved and that are not in force yet, the first 50: visits can be planned from effectiveFrom. No job is listed for them'
+          items:
+            type: object
+            required: [id, provider, organisation, siteNames, activities, effectiveFrom]
+            properties: { id: { type: string }, provider: { type: string }, organisation: { type: string }, siteNames: { type: array, items: { type: string } }, activities: { type: array, items: { type: string } }, effectiveFrom: { type: string, format: date-time } }
         truncated: { type: boolean, description: 'true: there are more than 500 open jobs and not all are listed' }
         data:
           type: array
@@ -2153,12 +2160,20 @@ components:
     OwnProfile: { type: object, required: [id, email, displayName, phone, locale], properties: { id: { type: string }, email: { type: string }, displayName: { type: string }, phone: { type: [string, 'null'] }, locale: { type: string } } }
     OwnExport:
       type: object
-      description: 'Everything about the caller, with the names of the database, at most five times a day. It is a file for the person, not an interface: more parts can be added'
-      required: [requestId, generatedAt, format, user, privacy, memberships, consents, vehicles, vehicleTelemetry, chargingSessions, payments, homeCharging, walletLedger, supportCases, notifications, sessions, accountActivity, fieldVisits, fieldTime, fieldNotes, uploads]
+      description: 'The caller''s own data, with the names of the database, at most five times a day. It is a file for the person, not an interface: more parts may be added. Every list is read from the oldest record to the newest and none is cut unsaid; completeness says how many records are stored and, for a large copy, where to go on (C.11A)'
+      required: [requestId, generatedAt, format, user, privacy, memberships, consents, vehicles, vehicleTelemetry, chargingSessions, payments, homeCharging, walletLedger, supportCases, notifications, sessions, accountActivity, fieldVisits, fieldTime, fieldNotes, uploads, completeness, privacyRequests, vehicleAssignments, walletBalances, favouriteSites, supportMessages, pushDevices, fieldMeasurements, fieldSteps, assistantUse]
       properties:
         requestId: { type: string }
         generatedAt: { type: string, format: date-time }
         format: { type: string }
+        completeness:
+          type: object
+          required: [complete, next, stored, notIncluded]
+          properties:
+            complete: { type: boolean, description: 'false: there is more, ask for it with next at /v1/me/export/{id}/parts' }
+            next: { type: [string, 'null'] }
+            stored: { type: object, additionalProperties: { type: integer }, description: records of each list that are stored at this moment }
+            notIncluded: { type: array, items: { type: string }, description: 'what Tropos also holds and is not in the file, and why' }
         user: { type: object, additionalProperties: true, description: the account }
         privacy: { $ref: '#/components/schemas/PrivacyPreferences' }
         memberships: { type: array, items: { type: object, additionalProperties: true } }
@@ -2177,6 +2192,20 @@ components:
         fieldTime: { type: array, items: { type: object, additionalProperties: true } }
         fieldNotes: { type: array, items: { type: object, additionalProperties: true } }
         uploads: { type: array, items: { type: object, additionalProperties: true } }
+        privacyRequests: { type: array, items: { type: object, additionalProperties: true } }
+        vehicleAssignments: { type: array, items: { type: object, additionalProperties: true } }
+        walletBalances: { type: array, items: { type: object, additionalProperties: true } }
+        favouriteSites: { type: array, items: { type: object, additionalProperties: true } }
+        supportMessages: { type: array, items: { type: object, additionalProperties: true } }
+        pushDevices: { type: array, items: { type: object, additionalProperties: true } }
+        fieldMeasurements: { type: array, items: { type: object, additionalProperties: true } }
+        fieldSteps: { type: array, items: { type: object, additionalProperties: true } }
+        assistantUse: { type: array, items: { type: object, additionalProperties: true } }
+    OwnExportPart:
+      type: object
+      description: 'The records after a position, in the same lists as OwnExport. Join them to the lists of the first answer'
+      required: [requestId, records, next]
+      properties: { requestId: { type: string }, records: { type: object, additionalProperties: { type: array, items: { type: object, additionalProperties: true } } }, next: { type: [string, 'null'], description: null when nothing is left } }
     ErasureRequested: { type: object, required: [id, state, note], properties: { id: { type: string }, state: { type: string, enum: [pending] }, note: { type: string } } }
     Alive: { type: object, required: [status], properties: { status: { type: string, enum: [ok] } } }
     Ready:
@@ -3106,7 +3135,9 @@ paths:
   /v1/me/profile:
     post: { summary: 'Update the caller''s display name, phone and locale', responses: { '200': { description: updated, content: { application/json: { schema: { $ref: '#/components/schemas/OwnProfile' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/me/export:
-    post: { summary: 'Generate a portable JSON export of everything Tropos holds about the caller (audited as data access)', responses: { '200': { description: export bundle (tropos.export.v1), content: { application/json: { schema: { $ref: '#/components/schemas/OwnExport' } } } }, '401': { $ref: '#/components/responses/Error' } } }
+    post: { summary: 'A portable JSON copy of the caller''s own data (audited as data access). It says how many records are stored, and how to get the rest of a large copy', responses: { '200': { description: export bundle (tropos.export.v1), content: { application/json: { schema: { $ref: '#/components/schemas/OwnExport' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } } }
+  /v1/me/export/{id}/parts:
+    post: { summary: 'C.11A The rest of a copy that is too large for one answer (20,000 records): the records after the given next. Only for a copy the caller asked for in the last 24 hours; it does not count for the daily limit', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [after], properties: { after: { type: string, maxLength: 400 } } } } } }, responses: { '200': { description: the next records, content: { application/json: { schema: { $ref: '#/components/schemas/OwnExportPart' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
   /v1/me/erasure:
     post: { summary: 'Request account erasure (confirm phrase required). Reviewed by a platform administrator', responses: { '201': { description: pending, content: { application/json: { schema: { $ref: '#/components/schemas/ErasureRequested' } } } }, '409': { description: already pending }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/privacy/requests:

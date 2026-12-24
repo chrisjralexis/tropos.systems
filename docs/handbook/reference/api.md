@@ -23,9 +23,9 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 369.
+**Operations:** 370.
 
-## System and identity (20)
+## System and identity (21)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -45,7 +45,8 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/invitations/accept` | Accept an invitation (dev - returns a token; OIDC - links the signed-in IdP subject; the token's verified e-mail must be the invited address); single use under concurrency |  | 201 400 403 409 422 | [identity.ts](../../../services/core-api/src/modules/identity.ts) |
 | GET | `/v1/me` | Caller identity, memberships and effective permissions |  | 200 400 401 403 | [auth.ts](../../../services/core-api/src/modules/auth.ts) |
 | POST | `/v1/me/erasure` | Request account erasure (confirm phrase required). Reviewed by a platform administrator |  | 201 400 401 409 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
-| POST | `/v1/me/export` | Generate a portable JSON export of everything Tropos holds about the caller (audited as data access) |  | 200 401 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
+| POST | `/v1/me/export` | A portable JSON copy of the caller's own data (audited as data access). It says how many records are stored, and how to get the rest of a large copy |  | 200 401 429 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
+| POST | `/v1/me/export/{id}/parts` | C.11A The rest of a copy that is too large for one answer (20,000 records): the records after the given next. Only for a copy the caller asked for in the last 24 hours; it does not count for the daily limit |  | 200 400 401 404 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | GET | `/v1/me/privacy` | The caller's privacy preferences, consents, data requests and the current privacy-notice version (draft pending counsel) |  | 200 401 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | POST | `/v1/me/privacy` | Acknowledge the current privacy notice and/or update preferences (product updates, research contact, notification categories). Audited without personal content |  | 200 400 401 | [privacy.ts](../../../services/core-api/src/modules/privacy.ts) |
 | GET | `/v1/meta` *(public)* | Environment, simulation flags and notices |  | 200 | [system.ts](../../../services/core-api/src/modules/system.ts) |

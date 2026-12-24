@@ -27,3 +27,13 @@ test('Field: a technician saves a copy of their own data, on a phone of 320 pixe
   const data = JSON.parse(await copyOf(page)); expect(data).toMatchObject({ user: { email: 'field.technician@example.invalid' } }); for (const part of ['fieldVisits', 'fieldTime', 'fieldNotes', 'uploads']) expect(Array.isArray(data[part]), part).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('a large copy comes in parts: one file with all of them, or no file (C.11A)', async ({ page }) => {
+  let part2: 'ok' | 'down' = 'down'; const asked: unknown[] = [], files: string[] = []; page.on('download', (d) => { files.push(d.suggestedFilename()); });
+  await page.route('**/v1/me/export', async (r) => { const a = await r.fetch(), b = await a.json(); await r.fulfill({ response: a, json: { ...b, completeness: { ...b.completeness, complete: false, next: 'the-rest', stored: { ...b.completeness.stored, notifications: b.notifications.length + 1 } } } }); });
+  await page.route('**/v1/me/export/*/parts', (r) => { asked.push(r.request().postDataJSON()); return part2 === 'ok' ? r.fulfill({ json: { requestId: 'x', next: null, records: { notifications: [{ title: 'SYNTHETIC last one' }] } } }) : r.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'injected', correlationId: 'e2e-c11a' } } }); });
+  await page.goto('http://127.0.0.1:5174/?as=facilities%40example.invalid#/'); await page.getByRole('button', { name: 'Download my data' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /injected|not available|try again/i })).toBeVisible(); expect(files).toEqual([]);
+  part2 = 'ok'; const data = JSON.parse(await copyOf(page)); expect(asked).toEqual([{ after: 'the-rest' }, { after: 'the-rest' }]);
+  expect(data.notifications.at(-1)).toEqual({ title: 'SYNTHETIC last one' }); expect(data.completeness).toMatchObject({ complete: true, next: null, received: { notifications: data.notifications.length } }); expect(data.completeness.notIncluded.length).toBeGreaterThan(0);
+});

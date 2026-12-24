@@ -68,9 +68,9 @@ describe('home charging log (C.9.4.6)', () => {
     expect(e.status).toBe(200);
     expect(e.json).toMatchObject({ energyKwh: 19, costMinor: 1800, tariffMinorPerKwh: null, note: null });
     const [u] = await sys(`SELECT id FROM users WHERE email=$1`, [U.driver]);
-    const { exportBundle } = await import('../src/modules/privacy');
-    const b = await h.deps.db.sys((q) => exportBundle(q, u.id));
-    expect(b.homeCharging.map((r: any) => r.id)).toContain(id);
+    const { readOwn } = await import('../src/services/own-export');
+    const b = await h.deps.db.sys((q) => readOwn(q, u.id, null));
+    expect(b.records.homeCharging!.map((r: any) => r.id)).toContain(id);
     expect((await h.req('POST', `/v1/me/home-charging/${id}/delete`, { as: U.driver, body: {} })).status).toBe(200);
     expect((await h.req('POST', `/v1/me/home-charging/${id}/delete`, { as: U.driver, body: {} })).status).toBe(404);
   });

@@ -4,10 +4,10 @@
 // from Tropos Core (`/v1/energy/...`), keeping the design's labels, provenance badges and layout.
 // Phase 2 additions (asset register edits, work orders, client report, simulated ingestion)
 // use the same card, pill and type styles as the design. See docs/14-energy.md.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
 import { ErrorState, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
-import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
+import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, ownDataCopy, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
@@ -200,7 +200,14 @@ export function EnergyApp() {
   const raw = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`) : null, [token, siteId]);
 
   const can = (perm: string) => !!me?.permissions.includes(perm);
-  const toast = (msg: string, tone = 'ok') => { setUi((u) => ({ ...u, toast: { msg, tone } })); setTimeout(() => setUi((u) => (u.toast?.msg === msg ? { ...u, toast: null } : u)), 5000); };
+  // One function for the life of the page (C.11A). Panels load their lists in effects that use `toast` and `fetcher`. Both used to be new at every
+  // drawing, so a panel that said something while loading loaded again, said it again, and asked the API some 45 times a second.
+  // `done` counts what was done: then, and at a sign-in, `fetcher` is a new one and every panel on the page loads again.
+  const [done, setDone] = useState(0);
+  const toast = useCallback((msg: string, tone = 'ok') => {
+    if (tone === 'ok') setDone((n) => n + 1);
+    setUi((u) => ({ ...u, toast: { msg, tone } })); setTimeout(() => setUi((u) => (u.toast?.msg === msg ? { ...u, toast: null } : u)), 5000);
+  }, []);
   // The answer says whether it was done: a form closes and empties itself only then (C.10.9). Two clicks are one change: the client sees to it.
   const act = async (key: string, fn: () => Promise<unknown>, ok: string): Promise<boolean> => {
     setUi((u) => ({ ...u, busy: key }));
@@ -227,7 +234,7 @@ export function EnergyApp() {
     store.set(null); setToken(null); location.hash = '';
   };
   const authHeader = async () => ({ authorization: `Bearer ${auth.mode === 'oidc' ? await holder.accessToken() : token}` });
-  const fetcher = answeredBy(async (path, init = {}) => fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...(await authHeader()) } }));
+  const fetcher = useMemo(() => answeredBy(async (path, init = {}) => fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), ...(await authHeader()) } })), [token, auth.mode, done]); // eslint-disable-line react-hooks/exhaustive-deps
   const uploadFile = async (ownerType: string, ownerId: string, file: File, kind: string) => {
     setUi((u) => ({ ...u, busy: 'upload' }));
     try {
@@ -245,7 +252,7 @@ export function EnergyApp() {
   // C.10.9: the copy of one's own data was offered in Tropos Driver only; the people of a pilot use Energy and Field. Not `act`: an open form keeps its text.
   const myData = async () => {
     setUi((u) => ({ ...u, busy: 'my-data' }));
-    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await client.request('POST', '/v1/me/export', {}), null, 2)); toast('A copy of what Tropos holds about you was saved as a file.'); }
+    try { saveFile(`tropos-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await ownDataCopy(client.request), null, 2)); toast('A copy of what Tropos holds about you was saved as a file.'); }
     catch (e) { toast(errText(e), 'warn'); } finally { setUi((u) => ({ ...u, busy: '' })); }
   };
   const downloadDoc = async (id: string, name: string) => {

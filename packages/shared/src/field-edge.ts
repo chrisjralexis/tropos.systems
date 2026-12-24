@@ -2,6 +2,9 @@
 // the Core API; these constants let apps and the agent use the same vocabulary.
 
 /** Activities a customer can delegate to a service provider for named installations. */
+import { localDate, localPeriod } from './domain/periods';
+import { DEFAULT_TIMEZONE } from './units';
+
 export const DELEGATION_ACTIVITIES = ['service_visit', 'preventive_maintenance', 'corrective_maintenance', 'inspection',
   'commissioning_support', 'measurement', 'uav_inspection', 'energy_audit', 'diagnostic_session'] as const;
 export type DelegationActivity = (typeof DELEGATION_ACTIVITIES)[number];
@@ -22,6 +25,18 @@ export type DelegationState = DelegationStatus | 'expired' | 'scheduled';
 
 /** The longest delegation period a single approval may cover. */
 export const MAX_DELEGATION_DAYS = 3 * 365;
+
+/**
+ * The days of a delegation, first and last included, as two instants. A day is a day in Grenada (DEFAULT_TIMEZONE), whatever clock the
+ * computer of the person has: a request made at 21:00 in Grenada, when it is already tomorrow in UTC, starts today (C.11A). Null: not a date.
+ */
+export function delegationPeriod(firstDay: string, lastDay: string): { effectiveFrom: string; expiresAt: string } | null {
+  const a = localPeriod(firstDay, DEFAULT_TIMEZONE), b = localPeriod(lastDay, DEFAULT_TIMEZONE);
+  if (a?.kind !== 'day' || b?.kind !== 'day') return null;
+  return { effectiveFrom: a.from, expiresAt: new Date(Date.parse(b.to) - 1000).toISOString() };
+}
+/** What a new request suggests: from today to 90 days later, in Grenada. */
+export const suggestedDelegationDays = (now: Date) => ({ from: localDate(now, DEFAULT_TIMEZONE), to: localDate(new Date(now.getTime() + 90 * 86_400_000), DEFAULT_TIMEZONE) });
 
 export function delegationState(d: { status: DelegationStatus; effectiveFrom: string; expiresAt: string }, now: Date): DelegationState {
   if (d.status !== 'active') return d.status;

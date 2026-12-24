@@ -90,19 +90,20 @@ test('Back: a scroll of the browser before the screen is drawn does not count as
   await expect.poll(() => scrolled(page)).toBe(400);
 });
 
-test('Back: a line above that settles later does not move the reader, and the reader can still move', async ({ page }) => {
+// 80 px (C.11A): more than 40 were taken for a person who drags the scroll bar, and the place was given up. It happened when work arrived late on the portfolio.
+for (const px of [30, 80]) test(`Back: ${px} px above that settle later do not move the reader, and the reader can still move`, async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto(`${ENERGY}/${as('energy.manager')}#/`);
   await expect(page.getByText('1 job overdue')).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => scrollTo(0, 400)); await expect.poll(() => scrolled(page)).toBe(400);
   await page.getByRole('link', { name: 'Maintenance', exact: true }).click();
   await expect(page).toHaveTitle('Maintenance · Tropos Energy');
-  // The page is 30 px longer above the reader when it is drawn, and settles a moment later (in Firefox it was 3 px).
-  await page.evaluate(() => addEventListener('popstate', () => { const e = document.createElement('div'); e.id = 'late'; e.style.height = '30px'; document.body.prepend(e); }, { once: true }));
+  // The page is longer above the reader when it is drawn, and settles a moment later (in Firefox it was 3 px).
+  await page.evaluate((h) => addEventListener('popstate', () => { const e = document.createElement('div'); e.id = 'late'; e.style.height = `${h}px`; document.body.prepend(e); }, { once: true }), px);
   await page.goBack();
   await expect(page).toHaveTitle('Portfolio · Tropos Energy');
   await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelector('#late')!.remove());
+  await page.evaluate(() => { document.querySelector('#late')!.remove(); void document.body.offsetHeight; }); // laid out at once: the scroll is told before the new size
   await expect.poll(() => scrolled(page)).toBe(400);
   await page.waitForTimeout(300);
   expect(await scrolled(page)).toBe(400);

@@ -236,6 +236,15 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return { tenant_id: wo.tenant_id, energy_site_id: wo.energy_site_id, provider_tenant_id: provider };
   }
   /** Delegations in force for organisations in which `p` dispatches. */
+  /** Approved, but not in force yet: for a dispatcher the difference between "wait until that day" and "refused" (C.11A). It opens nothing: no job, no name of a person. */
+  async function startingLater(p: Principal) {
+    const providers = tenantsWithAny(p, ['field.dispatch']);
+    if (!providers.length) return [];
+    return (await deps.db.sys((q) => q.query<Row>(`SELECT d.id, t.name AS provider, o.name AS customer, d.effective_from, d.activities, (SELECT coalesce(jsonb_agg(e.name ORDER BY e.name), '[]') FROM energy_sites e WHERE e.id = ANY(d.energy_site_ids)) AS sites
+      FROM service_delegations d JOIN tenants t ON t.id=d.provider_tenant_id JOIN tenants o ON o.id=d.customer_tenant_id
+      WHERE d.status='active' AND d.provider_tenant_id = ANY($1::text[]) AND d.effective_from > $2 AND d.expires_at > $2 ORDER BY d.effective_from, d.id LIMIT 50`, [providers, deps.now()]))).rows
+      .map((d) => ({ id: d.id, provider: d.provider, organisation: d.customer, siteNames: d.sites, activities: d.activities, effectiveFrom: iso(d.effective_from) }));
+  }
   async function delegationsOf(p: Principal) {
     const providers = tenantsWithAny(p, ['field.dispatch']);
     if (!providers.length) return [];
@@ -253,7 +262,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       FROM work_orders w JOIN energy_sites e ON e.id=w.energy_site_id JOIN tenants t ON t.id=w.tenant_id
       WHERE w.state NOT IN ('done','cancelled') AND (w.tenant_id = ANY($1::text[]) OR w.energy_site_id = ANY($2::text[]))
       ORDER BY w.due_on NULLS LAST, w.created_at DESC, w.id LIMIT 500`, [own, [...new Set(delegations.flatMap((d) => d.sites))]]))).rows;
-    return c.json({ truncated: rows.length === 500, data: rows.flatMap((w) => {
+    return c.json({ truncated: rows.length === 500, startsLater: await startingLater(p), data: rows.flatMap((w) => {
       const suited = WORK_ORDER_ACTIVITIES[s(w.kind)] ?? DELEGATION_ACTIVITIES;
       const job = { workOrderId: w.id, title: w.title, kind: w.kind, state: w.state, dueOn: w.due_on ? String(iso(w.due_on)).slice(0, 10) : null, energySiteId: w.energy_site_id, siteName: w.site_name, organisation: w.tenant_name, openVisits: w.open_visits };
       const out: unknown[] = [];
