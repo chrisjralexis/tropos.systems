@@ -30,7 +30,7 @@ export const PRODUCTS: Record<ProductId, { name: string; title: string; descript
 export const appTitle = (product: ProductId, section?: string) => (section ? `${section} · ${PRODUCTS[product].title}` : PRODUCTS[product].title);
 
 /** Proposed for Phase 6.8 planning only (docs/branding/domain-architecture.md). Not in use. */
-export const PROPOSED_DOMAINS = { primary: 'tropos.systems', secondary: 'tropossystems.com', state: 'intended by the owner: ownership not verified, nothing configured or legally cleared' } as const;
+export const PROPOSED_DOMAINS = { primary: 'tropos.systems', secondary: 'tropos.systems.com', state: 'intended by the owner: ownership not verified, nothing configured or legally cleared' } as const;
 
 /**
  * URL of another Tropos application. `configured` comes from deployment configuration (for example a value served

@@ -143,7 +143,7 @@ For a preview, which must stay out of search engines: `node apps/website/scripts
 | **Contact** | Contact page without a form | A form needs a provider, protection from abuse, somebody who answers, and a new privacy text |
 | **Analytics** | None | Needs a new privacy text; the content policy refuses scripts today |
 | **Sign-in links** (`SITE_APP_URLS`) | None | Only to production, never to staging |
-| **`tropossystems.com`** | Nothing | If REAP holds it: permanent redirect to `https://tropos.systems` |
+| **`tropos.systems.com`** | Nothing | If REAP holds it: permanent redirect to `https://tropos.systems` |
 
 ## 8 · Going back
 

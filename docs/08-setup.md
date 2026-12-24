@@ -7,7 +7,7 @@
 Prerequisites: Node 22+, npm 10+, Git. PostgreSQL 16 is optional (PGlite is embedded).
 
 ```sh
-git clone https://github.com/chrisjralexis/troposEVapp && cd troposEVapp
+git clone https://github.com/chrisjralexis/tropos.systems && cd tropos.systems
 git checkout feature/tropos-phase5.1-product-polish   # latest work; main does not contain the ecosystem yet
 npm install                 # one install for every workspace
 cp .env.example .env        # optional; defaults work for development
@@ -23,7 +23,7 @@ npm run dev                 # API :4000 · Energy :5174 · Operations :3000 (/li
 
 **Whole ecosystem, one command:** `npm run demo` builds Operations, exports the Driver for the web (first run only; `-- --rebuild` to refresh) and starts the Core API (4000), Operations (3000), Energy (5174) and Driver web (8081). Open **http://localhost:3000/start.html**, the Tropos Experience Centre, which links every app and demonstration role. On Replit the Run button does the same (private preview only; `.replit` maps the ports). **Replit compatibility has not been verified in a real Replit workspace**: the port mapping in `.replit` and the Experience Centre's Replit link rule are untested there. The demo refuses to start outside development, reports occupied ports instead of stopping other processes, waits for each app to become healthy and shows their status, and stops only what it started (Ctrl+C). `npm run demo:smoke` starts everything, checks every Experience Centre link, and shuts down; it runs in CI. Staging templates (not provisioned) are in `deploy/`.
 
-1. **Import from GitHub** → `chrisjralexis/troposEVapp`. The repo is private, so authorise the Replit GitHub app for it. Select branch `feature/tropos-ecosystem-foundation`.
+1. **Import from GitHub** → `chrisjralexis/tropos.systems`. The repo is private, so authorise the Replit GitHub app for it. Select branch `feature/tropos-ecosystem-foundation`.
 2. The root `.replit` runs `npm install && node scripts/dev-all.mjs` (Node 22 module).
 3. Webview port **3000** → Operations (`/live` for the API console, `/operations.dc.html` for the design prototype). Port **5174** → Energy. Port **4000** → API.
 4. No secrets are required for the sandbox. Use Replit **Secrets** (never `.env` in the repo) for anything else.

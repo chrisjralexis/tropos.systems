@@ -11,6 +11,27 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.0-rc.5] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.4, which should not be deployed.
+Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
+
+- **Added, changed, fixed and security:** the parts below.
+- **Breaking:** none. Five API operations are new, none was removed, no described field or parameter is gone, and nothing became required.
+- **Migrations:** `0097`, additive (one table). 1.0.0-rc.4 runs on it. Before an update from rc.4: [114](docs/114-upgrade-from-rc4.md).
+- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
+  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
+
+The parts follow, newest first, as they were merged.
+
+### The repository is called `tropos.systems`
+
+- **Changed:** the GitHub repository was called `troposEVapp`. The old address is forwarded; links in older reports stay as they were. Image names, deployment and the application identifiers do not contain the name and are unchanged.
+
 ### Beta test of the whole platform, part 2: use and appearance (C.11C)
 
 - **Fixed (Driver), accessibility:** 50 places to touch did not say that they are buttons, so a screen reader passed over what they do. They have a role, a name and a state now, and a test reads the source for new ones. Not heard with a real screen reader.
@@ -29,21 +50,6 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Field):** work that a supervisor sent back shows the reason also when the phone holds an offline copy, and can be taken up again at once. Before, the phone showed its old copy, and the next step was refused as a conflict.
 - **Fixed (Field):** a double tap on Start, Pause, Resume or Submit is one step. Before, the second one was sent too, refused, and shown as something that "needs attention".
 - **Fixed (Intelligence, test model):** a question that the figures do not answer is answered with that sentence, not with a list of unrelated figures.
-
-## [1.0.0-rc.5] — release candidate for private staging
-
-Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
-separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.4, which should not be deployed.
-Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
-
-- **Added, changed, fixed and security:** the parts below.
-- **Breaking:** none. Five API operations are new, none was removed, no described field or parameter is gone, and nothing became required.
-- **Migrations:** `0097`, additive (one table). 1.0.0-rc.4 runs on it. Before an update from rc.4: [114](docs/114-upgrade-from-rc4.md).
-- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
-  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
-- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
-
-The parts follow, newest first, as they were merged.
 
 ### Before the next candidate: the update from rc.4, and the takeover (C.11B)
 

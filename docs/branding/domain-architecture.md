@@ -31,7 +31,7 @@ A test (`services/core-api/test/brand.test.ts`) keeps the HTML in step with `bra
 | Domain | Proposed role |
 |---|---|
 | `tropos.systems` | Primary: product applications and API |
-| `tropossystems.com` | Secondary: redirect to the primary, and brand protection |
+| `tropos.systems.com` | Secondary: redirect to the primary, and brand protection |
 
 ## Proposed sub-domain layout
 
@@ -55,5 +55,5 @@ To decide in Phase 6.8, after trademark clearance and purchase.
 2. Purchase both domains under the company's registrar account, with registry lock and DNSSEC where offered.
 3. For each environment, set the app URLs in deployment configuration (not in code). Register the OIDC redirect URIs per app and environment at the identity provider.
 4. Issue TLS certificates (automated renewal). Set HSTS on the primary only after every sub-domain serves HTTPS.
-5. Point `tropossystems.com` at the primary with a permanent redirect.
+5. Point `tropos.systems.com` at the primary with a permanent redirect.
 6. Update CSP, CORS and cookie domains together. Re-run the security headers test and the end-to-end suite against the new origins.

@@ -12,8 +12,8 @@ What has been tried on Windows, macOS and Linux: [4 · Local setup](04-local-set
 - [ ] **Clone and look.** The commands only look and install; they change no settings.
 
 ```sh
-git clone https://github.com/chrisjralexis/troposEVapp.git
-cd troposEVapp
+git clone https://github.com/chrisjralexis/tropos.systems.git
+cd tropos.systems
 node scripts/preflight.mjs      # says what is missing: Node 22, Git, disk space, busy ports
 npm ci                          # exact versions from the lockfile; never `npm install` for a first set-up
 ```
