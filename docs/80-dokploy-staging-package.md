@@ -51,13 +51,13 @@ flowchart LR
    - Compose path: `deploy/compose.staging.yml`.
    - Additional compose file: `deploy/compose.dokploy.yml`.
 3. **Environment.** Enter the variables from §4 in Dokploy's Environment tab (secrets there, never in git). Set `TROPOS_IMAGE` to the digest of the published image; a tag is refused. Never build on the server.
-4. **Database.** Run `deploy/managed-db-setup.sql` once as the provider's administrator, with both passwords. **After the first migration run the two `GRANT` lines of its block E**; until then the API cannot start, because the roles do not exist before. Allow-list the server's egress address on the database firewall.
+4. **Database.** Run `deploy/managed-db-setup.sql` once as the provider's administrator ([110 §4](110-private-staging-one-page.md#4-first-deployment), step 2). It must end with 0; it makes the roles, their rights and the database, and nothing has to be granted after the migration (C.11A). Allow-list the server's egress address on the database firewall.
 5. **Validate.** On an administrator's machine, against the same values. The second form also compares the file with what Docker would run: a variable left in the shell silently wins over the file.
 
    ```bash
    node scripts/check-deploy.mjs --env staging.env
-   docker compose --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json > resolved.json   # contains secrets: delete it afterwards
-   node scripts/check-deploy.mjs --env staging.env --resolved resolved.json && rm resolved.json
+   # Through a pipe, never into a file: the resolved configuration has every secret in clear text
+   docker compose --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json | node scripts/check-deploy.mjs --env staging.env --resolved -
    ```
 6. **Deploy manually.** No automatic deploy on push: disable Dokploy auto-deploy and webhooks for this service. Run the migration preflight (§6), then deploy.
 7. **Verify.** Run the acceptance tests in §10.
@@ -107,7 +107,7 @@ npm run db:preflight -- "$DATABASE_URL"
 # Backup before migrating
 scripts/db-backup.sh ./backups
 export COMPOSE="docker compose -p <project> --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml"
-# First deployment: migrate, the two GRANT lines of managed-db-setup.sql block E, start
+# First deployment: managed-db-setup.sql has ended with 0; migrate, start
 $COMPOSE run --rm migrate && $COMPOSE up -d
 # Every later update: migrate with the SAME image the app will run; the two API copies one after the other; then the rest
 $COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d
@@ -125,7 +125,7 @@ $COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d
 
 | Item | Method | Drill |
 |---|---|---|
-| Database | Provider point-in-time recovery, plus `scripts/db-backup.sh` before every deploy | [58 §3](58-operations-runbook.md), on a second database |
+| Database | Provider point-in-time recovery; every night `scripts/backup-nightly.sh`, with a copy at another provider; `scripts/db-backup.sh` before every deploy | [58 §3](58-operations-runbook.md), on a second database |
 | Object storage | Bucket versioning, plus `scripts/objects-backup.sh` | `scripts/objects-restore.sh` to a scratch bucket, then `cli.mjs documents-verify` |
 | Rollback (code) | Set `TROPOS_IMAGE` to the previous digest and update as in §6, without the migration. **Not to rc.2 without a decision:** rc.2 shows a closed facility as operating ([42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)) | Practised in the acceptance tests |
 | Rollback (data) | Restore the pre-deploy backup only if a migration damaged data ([79 §6](79-release-manifest-and-consolidation.md#6-rollback)) | |

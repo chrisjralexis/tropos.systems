@@ -18,14 +18,15 @@ node scripts/staging-rehearsal.mjs accept    # the acceptance tests of part 5, a
 node scripts/staging-rehearsal.mjs down      # removes containers, data, passwords and keys
 ```
 
-If this works, the software is ready. Everything below is about the accounts and the server.
+If this works, the software and these instructions fit together. What it does **not** show is in part 9. Everything below is about the accounts and the server.
 
 ## 1. Infrastructure
 
 | | What | At least | What you need from it |
 |---|---|---|---|
 | Server | Ubuntu 24.04 LTS, Docker with Compose; Dokploy if REAP wants its web page | 4 virtual processors, 8 GB of memory, 80 GB of disk | Its address. Open: 80 and 443; 22 only for named addresses |
-| Database | Managed PostgreSQL **16** with point-in-time recovery | 1 processor, 2 GB, 50 connections | Administrator address, certificate of the authority (CA) as a file |
+| Database | Managed PostgreSQL **16** or later with point-in-time recovery, reached from the server only, encrypted connections only | 1 processor, 2 GB, 50 connections (about 35 are used; a smaller plan needs smaller limits in part B of the set-up file) | Administrator address, certificate of the authority (CA) as a file. The administrator must be allowed to create roles and databases (`CREATEROLE`, `CREATEDB`); no superuser is needed |
+| Image registry | The private package `ghcr.io/…/tropos` | — | A machine account that may **read this package and nothing else**, and its token (part 3) |
 | File storage | A private S3 bucket that keeps versions and accepts the request for encryption ([four conditions](78-staging-setup-guide.md#1-infrastructure-requirements)) | — | Address, region, name, a key for this bucket only |
 | Second storage | At another provider, for the copies | — | Address, name, a key |
 | Sign-in | An OpenID Connect provider with two-step sign-in | — | Part 2 |
@@ -41,7 +42,9 @@ Each one goes from where it is made straight into the settings on the server (pa
 | Setting | Where it comes from |
 |---|---|
 | `SESSION_SECRET`, `PAYMENT_WEBHOOK_SECRET` | You make them, each its own: `openssl rand -base64 48` |
-| Two database passwords | You make them: `openssl rand -hex 24`. One for the owner of the schema, one for the running system |
+| Two database passwords | You make them: `openssl rand -hex 24`. One for the owner of the schema, one for the running system. Two different ones |
+| Token of the registry | GitHub, machine account: a token (classic) with `read:packages` only, with an end date |
+| Key of the second storage | That provider: may write, read and list in this bucket, and **not delete** |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The storage provider: a key that can use this bucket and nothing else |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The sign-in provider: one web application, code with PKCE |
 | `ALERT_WEBHOOK_URL`, `ERROR_REPORT_URL` | The services that receive them |
@@ -73,8 +76,22 @@ Check it. Values are never printed:
 ```bash
 export COMPOSE="docker compose -p tropos-staging --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml"
 node scripts/check-deploy.mjs --env staging.env
-$COMPOSE config --format json > resolved.json && node scripts/check-deploy.mjs --env staging.env --resolved resolved.json; rm -f resolved.json
+$COMPOSE config --format json | node scripts/check-deploy.mjs --env staging.env --resolved -
 ```
+
+The second line shows what Docker would really run. It has **every secret in clear text**, so it goes through the pipe and never into a file.
+
+Fetch the image, and make sure that it is the released one:
+
+```bash
+read -rs TOKEN && printf %s "$TOKEN" | docker login ghcr.io -u <machine account> --password-stdin; unset TOKEN
+IMAGE=$(sed -n 's/^TROPOS_IMAGE=//p' staging.env); docker pull "$IMAGE" && docker logout ghcr.io    # without logout the token stays on the server
+docker image inspect --format '{{join .RepoDigests "\n"}}' "$IMAGE"           # the digest in the record of the release
+docker run --rm "$IMAGE" node -p process.env.TROPOS_BUILD_SHA                 # the first 12 characters of the released commit
+```
+
+A digest names exactly one content: Docker refuses anything else under it. That it is the **right** one is what you compare with the record. If the record names a proof of origin: `gh attestation verify "oci://$IMAGE" --repo <owner>/<repository>`. The two images of others (balancer, scanner) have their digests in `deploy/compose.staging.yml`.
+**No image of Tropos is published yet** (OA-24); until then this step cannot be done, and a staging cannot be built.
 
 Without Dokploy: leave out `compose.dokploy.yml` and put a server for certificates in front ([`deploy/Caddyfile.example`](../deploy/Caddyfile.example)). With it: [80 §3](80-dokploy-staging-package.md#3-dokploy-instructions).
 
@@ -83,12 +100,11 @@ Without Dokploy: leave out `compose.dokploy.yml` and put a server for certificat
 | | Do | You see |
 |---|---|---|
 | 1 | `docker network create dokploy-network` (Dokploy has made it already) | A name, or "already exists" |
-| 2 | As the administrator of the database: `psql "<administrator address>" -v owner_password=… -v runtime_password=… -f deploy/managed-db-setup.sql` | `CREATE ROLE`, `CREATE DATABASE`, `ALTER ROLE` |
+| 2 | Once, as the administrator of the database; the passwords are typed, not written into the command: `read -rs TROPOS_OWNER_PASSWORD; read -rs TROPOS_RUNTIME_PASSWORD; export TROPOS_OWNER_PASSWORD TROPOS_RUNTIME_PASSWORD`, then `psql -X "<administrator address, without its password>" -f deploy/managed-db-setup.sql; echo "ended with $?"`, then `unset` both | A table with five roles, `t` in each line, "roles and database are ready", **ended with 0**. With anything else stop: the line above names the reason. It can be run again |
 | 3 | `$COMPOSE run --rm migrate` | `applied: 0001_…`, about four seconds |
-| 4 | **Once, after the first migration,** as the administrator in the database `tropos`: `GRANT tropos_system TO tropos_runtime; GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE;` | `GRANT ROLE` twice. Without it the API does not start |
-| 5 | `$COMPOSE up -d` with `--profile field --profile edge` before `up` if chosen | After about five minutes, most of them for the scanner, all "healthy" in `$COMPOSE ps` |
-| 6 | `$COMPOSE exec api node services/core-api/dist/cli.mjs verify --send-test-alert` | "all required checks passed"; "MFA" stays a WARN, because a person has to look at the provider. The alert arrives |
-| 7 | `$COMPOSE exec api node services/core-api/dist/cli.mjs bootstrap-admin <e-mail>` | A link, shown once and valid for two days. Hand it over in person. The person opens it and signs in with two steps |
+| 4 | `$COMPOSE up -d` with `--profile field --profile edge` before `up` if chosen | After about five minutes, most of them for the scanner, all "healthy" in `$COMPOSE ps` |
+| 5 | `$COMPOSE exec api node services/core-api/dist/cli.mjs verify --send-test-alert` | "all required checks passed"; "MFA" stays a WARN, because a person has to look at the provider. The alert arrives |
+| 6 | `$COMPOSE exec api node services/core-api/dist/cli.mjs bootstrap-admin <e-mail>` | A link, shown once and valid for two days. Hand it over in person. The person opens it and signs in with two steps |
 
 **Later updates:** a copy of the database (part 6), the new digest in `staging.env`, then `$COMPOSE run --rm migrate && scripts/rolling-restart.sh && $COMPOSE up -d`. Nobody notices the change of the API; each web server is away for about five seconds.
 
@@ -109,17 +125,21 @@ The formal acceptance is S1 to S19 with one command: [80 §10](80-dokploy-stagin
 
 ## 6. Backup
 
-Three things, all three needed: the point-in-time recovery of the provider, versions in the bucket, and a daily copy at another provider. The daily copy, on the server:
+Three things, all three needed: the point-in-time recovery of the provider, versions in the bucket, and a daily copy at another provider. The daily copy, on the server, as `/etc/cron.d/tropos-backup`:
 
-```bash
-set -a; . /etc/tropos/backup.env; set +a      # see below; chmod 600
-scripts/db-backup.sh /var/backups/tropos && scripts/objects-backup.sh /var/backups/tropos
+```
+10 2 * * * tropos /opt/tropos/scripts/backup-nightly.sh /etc/tropos/backup.env /var/backups/tropos >> /var/log/tropos-backup.log 2>&1
 ```
 
-`backup.env` has, each value **in quotes** (an address contains `&`), `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) and `BACKUP_PING_URL` (a backup that never ran is noticed).
+It copies the database and the files, sends both to the other provider, reads them back and compares. When a part fails it ends with an error and an alert. Run it by hand first; the last line begins with the time and `complete:`.
+
+`backup.env` (chmod 600, or it refuses) has, each value **in quotes** (an address contains `&`), `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) `BACKUP_PING_URL` (a backup that never ran is noticed) and the settings of the second storage, `OFFSITE_…`, as described at the top of `scripts/backup-nightly.sh`. Old copies on the server are removed only when `KEEP_LOCAL_DAYS` says so, and at the other provider by a rule of its bucket: how long, REAP decides.
 Here `sslrootcert=` is the place of the certificate **on the server**, not the one inside the containers. Without the programs `psql`, `pg_dump` and `aws`: `PG_DOCKER_IMAGE=postgres:16`, `AWS_DOCKER_IMAGE=amazon/aws-cli` and `TOOL_DOCKER_ARGS="--network host -v /etc/tropos/pg-ca.crt:/etc/tropos/pg-ca.crt:ro"` in the same file.
 
-Then copy the folder to the second storage. **A backup counts only after a restore:** [58 §3](58-operations-runbook.md#3--restore-procedure), into a new database and an empty bucket, once before anybody is invited and then every month.
+**A backup counts only after a restore**, and there are two kinds:
+
+- **Every week, by itself:** `TROPOS_IMAGE=<digest> scripts/restore-check.sh /var/backups/tropos` restores the newest copy into a throwaway database, compares every table and file, and removes it. Best on another machine. It shows that the copy is complete.
+- **Once before anybody is invited, then every month, by a person:** [58 §3](58-operations-runbook.md#3--restore-procedure) with the real provider, into a new database and an empty bucket. Only this shows that the service can be brought back, and how long it takes.
 
 ## 7. The way back
 
@@ -141,7 +161,8 @@ The first four mistakes were made on purpose with the rehearsal of part 0 (23 De
 |---|---|
 | `DATABASE_URL must use sslmode=verify-full` | The end of the address is missing (part 3) |
 | `unable to verify the first certificate` | `PG_CA_CERT` is the certificate of another authority, or its line breaks were lost |
-| `runtime database login "tropos_runtime" is not separated from the schema owner … cannot SET ROLE tropos_app` | Step 4 of part 4 |
+| `runtime database login "tropos_runtime" is not separated from the schema owner … cannot SET ROLE tropos_app` | The set-up of the database did not end with 0 (part 4, step 2). Run it again |
+| `must be able to SET ROLE "tropos_owner"` | A set-up file from before C.11A; use the one of this release |
 | The check names a variable whose value in the shell "wins over the file" | A variable of the same name is set on this computer: `unset` it |
 | `migrate` ends with an error | Nothing of it was kept. Read the message, do not start the API |
 | No certificate in the browser | The name does not lead to the server yet, or port 80 is closed |
@@ -151,3 +172,29 @@ The first four mistakes were made on purpose with the rehearsal of part 0 (23 De
 | Every page answers, `/api/readyz` does not | The web servers live, the API does not: its log |
 
 Who is called when it stops later, and what each failure looks like: [58 §7](58-operations-runbook.md#7--when-a-part-fails).
+
+## 9. What the rehearsal shows, and what only the real place can show
+
+| | Shown on one machine, with synthetic data | Shown only at the provider |
+|---|---|---|
+| Database | Roles, rights, migrations; set-up by an administrator who is no superuser | Its own rules for that administrator, connection limits, point-in-time recovery |
+| Certificates, names | A certificate authority made for the rehearsal | The public ones, and their renewal |
+| Sign-in | A stand-in for the provider | Two-step sign-in, the exact addresses, removal of a person |
+| Files | A stand-in for the bucket | Encryption, versions, rights of the key |
+| Backup | Made, sent, read back, restored and compared | Duration with real amounts, the second provider, the night in which it fails |
+| Failure | Parts stopped on purpose | The network, the provider, and whether a person is reached |
+
+A recovery on this machine is therefore **not** a recovery test of the service. Never enter one in the place of the other.
+
+## 10. Who answers (to be filled in by REAP before anybody is invited)
+
+DRAFT, NOT APPROVED. The software cannot decide these, and no name is assumed. A staging without them may run for tests of REAP's own people; no customer is invited to it.
+
+| | Name | Reached how, and when |
+|---|---|---|
+| **Incident owner:** receives the alerts, decides what is done (OA-27) | open | open |
+| Deputy, when the incident owner cannot be reached | open | open |
+| Tells customers, and in which words | open | open |
+| May restore a copy, and decides about work that is lost | open | open |
+| Holds the administrator access of each account (register, part 2) | open | open |
+| **Accepts the staging:** S1 to S19 seen, and the drill of part 6 done | open | date, build, result |

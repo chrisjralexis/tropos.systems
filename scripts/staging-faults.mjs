@@ -16,7 +16,7 @@ const people = E.FAULTS_PEOPLE ? JSON.parse(E.FAULTS_PEOPLE) : { people: [{}] },
 const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 << 20, ...o });
 const docker = (...a) => { const r = sh('docker', a); if (r.status) throw new Error(`docker ${a.slice(0, 3).join(' ')}: ${r.stderr.trim().slice(-200)}`); return r.stdout.trim(); };
 const compose = (args, o) => sh(CMD, [...COMPOSE, ...args], o), box = (n) => `${P}-${n}-1`, out = (n) => `${P}-outside-${n}-1`;
-const psql = (sql) => docker('exec', out('postgres'), 'psql', '-X', '-U', 'provider_admin', '-d', 'tropos', '-qtA', '-c', sql);
+const psql = (sql) => docker('exec', out('postgres'), 'psql', '-X', '-U', 'provider_root', '-d', 'tropos', '-qtA', '-c', sql);
 const started = (n) => docker('inspect', '--format', '{{.State.StartedAt}}', n), logs = (n, since) => { const r = sh('docker', ['logs', '--since', since, n]); return r.stdout + r.stderr; };
 
 async function ask(p, { method = 'GET', token = A.token, body, headers = {}, ms = 75_000 } = {}) {

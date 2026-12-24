@@ -494,6 +494,7 @@ Folder: `scripts`
 | File | What it is for |
 |---|---|
 | [`backup-drill.mjs`](../../../scripts/backup-drill.mjs) | Backup → restore → verify drill covering database records AND uploaded files. node scripts/backup-drill.mjs &lt;source-db-url&gt; &lt;target-db-url (empty database)&gt; Starts a sandbox API on the source database with local object storage, … |
+| [`backup-nightly.sh`](../../../scripts/backup-nightly.sh) | One nightly run: the database, the stored files, and a copy of both at ANOTHER provider, read back and compared (C.11A). scripts/backup-nightly.sh &lt;settings file&gt; &lt;folder on this server&gt; /etc/cron.d/tropos-backup: 10 2 * * * … |
 | [`backup-tools.sh`](../../../scripts/backup-tools.sh) | Shared by db-backup.sh, db-restore.sh, db-verify.sh and the two objects-*.sh. |
 | [`backup-verify.mjs`](../../../scripts/backup-verify.mjs) | Cross-check a restored database against restored object storage: every stored document row must have its object, and the object's SHA-256 must equal the hash recorded at upload. |
 | [`base-image-digests.mjs`](../../../scripts/base-image-digests.mjs) | Are the images we pin still current, and is the Node.js inside our image behind a security release? |
@@ -511,7 +512,7 @@ Folder: `scripts`
 | [`container-smoke.mjs`](../../../scripts/container-smoke.mjs) | Container smoke test: checks the production image running under deploy/compose.staging.yml + deploy/compose.smoke.yml (mock IdP) from the outside, the way a load balancer and a browser would. |
 | [`db-backup.sh`](../../../scripts/db-backup.sh) | Logical backup of a Tropos PostgreSQL database (custom format, compressed), with a manifest of what is in it. |
 | [`db-restore.sh`](../../../scripts/db-restore.sh) | Restore a Tropos backup into an EMPTY target database, check it against the backup's manifest, then apply newer migrations. |
-| [`db-runtime-login.mjs`](../../../scripts/db-runtime-login.mjs) | C.9V VG-04: create (or refresh) a RUNTIME login for the API and worker on a disposable or rehearsal database, the way an administrator does on managed PostgreSQL (deploy/managed-db-setup.sql block E). |
+| [`db-runtime-login.mjs`](../../../scripts/db-runtime-login.mjs) | C.9V VG-04: create (or refresh) a RUNTIME login for the API and worker on a disposable or rehearsal database, the way an administrator does on managed PostgreSQL (deploy/managed-db-setup.sql). |
 | [`db-since.sh`](../../../scripts/db-since.sh) | What would be missing if a backup were restored now? |
 | [`db-tls-assurance.mjs`](../../../scripts/db-tls-assurance.mjs) | Database transport and role assurance. |
 | [`db-verify.sh`](../../../scripts/db-verify.sh) | Is a restored copy the same as the backup, to the last row? |
@@ -541,6 +542,7 @@ Folder: `scripts`
 | [`license-inventory.mjs`](../../../scripts/license-inventory.mjs) | Production dependency and licence inventory from the CycloneDX SBOM (npm sbom). |
 | [`load-mixed.mjs`](../../../scripts/load-mixed.mjs) | Longer, MIXED synthetic workload against a running Tropos API (local rehearsal stack; never production). |
 | [`load-test.mjs`](../../../scripts/load-test.mjs) | Small, dependency-free load test for Tropos Core (demo/test profiles only — it signs in with synthetic accounts). |
+| [`managed-db-check.sh`](../../../scripts/managed-db-check.sh) | Does deploy/managed-db-setup.sql work at a provider? |
 | [`mock-idp.mjs`](../../../scripts/mock-idp.mjs) | Dependency-free MOCK OpenID provider for smoke and browser tests (never for real use). |
 | [`objects-backup.sh`](../../../scripts/objects-backup.sh) | Backup of uploaded documents (object storage) to accompany a database backup. |
 | [`objects-restore.sh`](../../../scripts/objects-restore.sh) | Restore an objects backup into an EMPTY target (never over live storage), verifying checksums. scripts/objects-restore.sh backups/tropos-objects-&lt;stamp&gt;.tar.gz /restore/objects S3_ENDPOINT=https://… scripts/objects-restore.sh … |
@@ -556,6 +558,7 @@ Folder: `scripts`
 | [`rehearsal-checks.mjs`](../../../scripts/rehearsal-checks.mjs) | Deployment rehearsal checks beyond the container smoke, run against a running staging-shaped stack (the local rehearsal, or a real staging deployment with a test organisation). |
 | [`release-checks.mjs`](../../../scripts/release-checks.mjs) | Release gate (C.9.1.2, strengthened in C.9.2.2). Establishes that the EXACT release commit passed the EXPECTED CI workflow, run by GitHub Actions in THIS repository, and that every required job of that run's latest attempt … |
 | [`release-dry-run.sh`](../../../scripts/release-dry-run.sh) | Build, verify, scan and record a release image WITHOUT publishing it. |
+| [`restore-check.sh`](../../../scripts/restore-check.sh) | Can the newest copy be restored? |
 | [`rolling-restart.sh`](../../../scripts/rolling-restart.sh) | Planned rolling restart (or rolling update to a new image) of the two API replicas, one at a time. |
 | [`staging-acceptance-field-edge.mjs`](../../../scripts/staging-acceptance-field-edge.mjs) | ST-06: staging acceptance for Tropos Field and Tropos Edge, from the outside: people go through the web servers, the gateway through the Edge ingress, exactly as deployed. |
 | [`staging-acceptance.mjs`](../../../scripts/staging-acceptance.mjs) | The staging acceptance tests S1 to S19 (docs/80 §10) in one place, with evidence for each. |

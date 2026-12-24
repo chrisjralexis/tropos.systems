@@ -75,7 +75,7 @@ Put the values in the provider's secret manager; never in a file in the reposito
 
 ## 4 · First deployment (staging first, then the Energy pilot)
 
-1. **REAP:** open the accounts; create the PostgreSQL database and its two logins (`deploy/managed-db-setup.sql`; its two `GRANT` lines again after the first migration); create the bucket (private, encrypted, versioned), the IdP tenant with MFA, and the alert and error destinations.
+1. **REAP:** open the accounts; create the PostgreSQL database and its two logins (`deploy/managed-db-setup.sql`, which must end with 0); create the bucket (private, encrypted, versioned), the IdP tenant with MFA, and the alert and error destinations.
 2. Load the secrets into the provider's secret manager from the template.
 3. Run the CI-built image once as a one-off task: `node services/core-api/dist/cli.mjs migrate`.
 4. Start 2 API replicas (`ENGINE=off`), **exactly one** worker (`ENGINE=on`), and the Operations and Energy web servers. Start ClamAV on the private network.

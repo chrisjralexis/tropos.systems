@@ -3,7 +3,7 @@
 # Usage: TARGET_DATABASE_URL=postgres://<schema owner>… scripts/db-restore.sh backups/tropos-YYYYMMDDTHHMMSSZ.dump
 # Never restore over a live database: restore into a new one, verify, then switch the app's DATABASE_URL.
 #   TROPOS_IMAGE=…@sha256:…   the release's own image applies the migrations, as in a deployment (default: this checkout)
-# After it, as the provider's administrator: the two GRANT lines of deploy/managed-db-setup.sql block E, when the server is a new one.
+# On a new server run deploy/managed-db-setup.sql first: roles belong to a server and are in no dump.
 set -euo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 : "${TARGET_DATABASE_URL:?set TARGET_DATABASE_URL (an empty database)}"

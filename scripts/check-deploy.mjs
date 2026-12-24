@@ -3,8 +3,8 @@
 //
 //   node scripts/check-deploy.mjs                       # the staging compose files in this repository
 //   node scripts/check-deploy.mjs --env staging.env     # also an operator's env file (values are never printed)
-//   docker compose -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json > resolved.json
-//   node scripts/check-deploy.mjs --resolved resolved.json [--rehearsal]   # what Docker would actually run (C.9.0.9B)
+//   docker compose --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json | node scripts/check-deploy.mjs --env staging.env --resolved -
+//   … --resolved <file | -> [--rehearsal]   # what Docker would actually run (C.9.0.9B)
 //
 // Topology rules (deploy/compose.staging.yml + compose.dokploy.yml):
 //   • no service in the base staging file publishes a host port; no database container in it;
@@ -208,7 +208,7 @@ export function checkEnv(env) {
     if (m) {
       if (m.searchParams.get('sslmode') !== 'verify-full' || m.searchParams.get('sslrootcert') !== CA_PATH) out.push(`MIGRATION_DATABASE_URL: must set sslmode=verify-full and sslrootcert=${CA_PATH}`);
       if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(m.username))) out.push('MIGRATION_DATABASE_URL: connects as an administrator role; use the non-superuser owner');
-      if (u && decodeURIComponent(m.username) === decodeURIComponent(u.username)) out.push('DATABASE_URL: uses the same login as MIGRATION_DATABASE_URL; the API must run as the separate runtime login (managed-db-setup.sql block E)');
+      if (u && decodeURIComponent(m.username) === decodeURIComponent(u.username)) out.push('DATABASE_URL: uses the same login as MIGRATION_DATABASE_URL; the API must run as the separate runtime login (managed-db-setup.sql)');
       if (u && (m.hostname !== u.hostname || m.pathname !== u.pathname)) out.push('MIGRATION_DATABASE_URL: must name the same host and database as DATABASE_URL');
     }
   }
@@ -270,14 +270,17 @@ if (startedDirectly(import.meta.url)) {
   // `yaml` is loaded only for YAML input, so --resolved (JSON) runs without installed dependencies (CI container job).
   const { parse } = r > 0 ? { parse: null } : await import('yaml');
   const read = (f) => parse(readFileSync(path.join(ROOT, f), 'utf8'), { merge: true });
+  // C.11A: `-` reads the resolved configuration from the pipe. It has every secret in clear text and does not belong in a file.
+  let resolved = null;
+  if (r > 0) { const from = process.argv[r + 1]; try { resolved = JSON.parse(readFileSync(from === '-' ? 0 : from, 'utf8')); } catch { console.error('deployment configuration: the resolved configuration could not be read. Did `docker compose config` end with an error?'); process.exit(2); } }
   const problems = r > 0
-    ? checkResolved(JSON.parse(readFileSync(process.argv[r + 1], 'utf8')), process.argv.includes('--rehearsal') ? 'rehearsal' : 'staging')
+    ? checkResolved(resolved, process.argv.includes('--rehearsal') ? 'rehearsal' : 'staging')
     : checkCompose(read('deploy/compose.staging.yml'), read('deploy/compose.dokploy.yml'));
   const i = process.argv.indexOf('--env');
   if (i > 0) {
     const env = parseEnv(readFileSync(process.argv[i + 1], 'utf8'));
     problems.push(...checkEnv(env).map((p) => `env: ${p}`));
-    if (r > 0) problems.push(...checkEnvReached(env, JSON.parse(readFileSync(process.argv[r + 1], 'utf8'))).map((p) => `env: ${p}`));
+    if (r > 0) problems.push(...checkEnvReached(env, resolved).map((p) => `env: ${p}`));
   }
   if (problems.length) { console.error(`deployment configuration: ${problems.length} problem(s)\n  - ${problems.join('\n  - ')}`); process.exit(1); }
   console.log('deployment configuration: ok');

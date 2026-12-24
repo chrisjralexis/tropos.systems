@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent audit: private staging, and security evidence (C.11A)
+
+- **Fixed (deployment):** the set-up of a managed database went on after an error and ended as if it had worked, and it needed a superuser, which a provider does not give. It ends at the first error now, can be run again, works for an administrator who may create roles and databases, takes the passwords from the environment, and nothing has to be granted by hand after the first migration. CI runs it as such an administrator (`scripts/managed-db-check.sh`); the rehearsal of the staging did it as a superuser and could not notice.
+- **Fixed (deployment):** the resolved configuration, with every secret in clear text, was written to a file for the check. It goes through a pipe now.
+- **Added:** `scripts/backup-nightly.sh` makes the copy of database and files, sends it to a second provider with a key of its own, reads it back and compares it. `scripts/restore-check.sh` restores the newest copy into a throwaway database and compares every table and file.
+- **Added (docs):** [110](docs/110-private-staging-one-page.md) says how the image is fetched and recognised, what a rehearsal shows and what only the provider can show, and which people REAP has to name.
+- **Added (tests):** every operation of the API is asked with the name and with real identifiers of another organisation; none opens.
+- **Added (security):** [what REAP has to decide](docs/security/c11a-release-security-decision.md) about the known weaknesses in the images, with fresh evidence. Nothing was accepted. The image check makes sure that no system locale is in the image, on which that assessment rests.
+
 ### Findings of an independent audit: approvals of a customer, and the copy of one's own data (C.11A)
 
 - **Fixed (Field):** a request for a customer's approval that was made after 20:00 in Grenada started tomorrow. The customer approved it, and the dispatcher was told that the job was finished or not permitted. The days of an approval are days in Grenada now, on every computer, and the form says so.

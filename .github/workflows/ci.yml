@@ -99,6 +99,8 @@ jobs:
       - run: npm test -w @tropos/core-api
         env:
           TEST_DATABASE_URL: postgres://tropos_owner:devpass@localhost:5432/tropos_test
+      - name: Managed database set-up as an administrator who is no superuser (C.11A)
+        run: scripts/managed-db-check.sh postgres:16
       - name: Backup → restore → verify (scripts/db-*.sh)
         env: { PG_DOCKER_IMAGE: 'postgres:16' }
         run: |

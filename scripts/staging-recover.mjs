@@ -39,14 +39,14 @@ export async function recover(c) { // c: what scripts/staging-rehearsal.mjs lend
   say('2 · a new database server and an empty bucket, as at the provider'); t = Date.now();
   outside(['--profile', 'restore', 'up', '-d', '--quiet-pull', 'postgres-restored']);
   // Over TCP: a new container first runs a server for its set-up, which answers on the socket only and is stopped again a moment later.
-  await c.until('the second database', 60, () => outside(['exec', '-T', 'postgres-restored', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_admin'], { allowFail: true }).status === 0);
-  const admin = (args, input) => outside(['exec', '-T', 'postgres-restored', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'provider_admin', ...args], input ? { input } : {}).stdout.trim();
+  await c.until('the second database', 60, () => outside(['exec', '-T', 'postgres-restored', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_root'], { allowFail: true }).status === 0);
+  const admin = (args, input, user = 'provider_admin') => outside(['exec', '-T', 'postgres-restored', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', user, ...args], input ? { input } : {}).stdout.trim();
+  admin(['-d', 'postgres', '-q', '-c', 'CREATE ROLE provider_admin LOGIN CREATEROLE CREATEDB'], undefined, 'provider_root'); // no superuser, as at a provider (C.11A)
   admin(['-d', 'postgres', '-v', `owner_password=${s.secrets.dbOwner}`, '-v', `runtime_password=${s.secrets.dbRuntime}`, '-q', '-f', '-'], readFileSync('deploy/managed-db-setup.sql', 'utf8'));
   if (bucket(s, RESTORED_BUCKET).status) stop('the second bucket could not be made');
 
   say('3 · restoration'); t = Date.now(); const dump = newest('.dump'), target = url('tropos_owner', s.secrets.dbOwner, 'pg-restored');
   const restored = script('db-restore.sh', [dump], { TARGET_DATABASE_URL: target, TROPOS_IMAGE: s.image }); say(`    ${restored.split('\n').find((l) => l.startsWith('VERIFIED'))}`);
-  admin(['-d', 'tropos', '-q', '-c', 'GRANT tropos_system TO tropos_runtime', '-c', 'GRANT tropos_app TO tropos_runtime WITH INHERIT FALSE']);
   say(`    ${script('objects-restore.sh', [newest('.tar.gz'), `s3://${RESTORED_BUCKET}`], { S3_SERVER_SIDE_ENCRYPTION: 'AES256' }).replace(/restored to .* \(/, 'restored (')}`);
 
   say('4 · the same release on the copy');
