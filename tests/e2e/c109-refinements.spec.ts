@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+// Requests that a page makes in the background may still be under way when a test has seen what it wanted (C.10.3).
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 /** What a person does: open the chooser and take a file, also the one that is chosen already. The browser alone decides whether the page hears of it (setInputFiles would always say so). */
 async function choose(page: Page, input: Locator, path: string) {
   const opened = page.waitForEvent('filechooser'); await input.click(); await opened;

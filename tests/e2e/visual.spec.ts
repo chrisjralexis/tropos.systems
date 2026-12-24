@@ -6,6 +6,9 @@
 // missing or different snapshot fails. Times, ages and live figures are masked; data is synthetic.
 import { test, expect } from '@playwright/test';
 
+// Requests that a page makes in the background may still be under way when a test has seen what it wanted (C.10.3).
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test.skip(!process.env.VISUAL, 'visual snapshots are opt-in: set VISUAL=1');
 test.use({ viewport: { width: 390, height: 844 } });
 const opts = { fullPage: false, maxDiffPixelRatio: 0.01, animations: 'disabled' as const };

@@ -2,6 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
+// Requests that a page makes in the background may still be under way when a test has seen what it wanted (C.10.3).
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 async function copyOf(page: Page) {
   const saved = page.waitForEvent('download'); await page.getByRole('button', { name: 'Download my data' }).click(); const file = await saved;
   expect(file.suggestedFilename()).toMatch(/^tropos-export-\d{4}-\d{2}-\d{2}\.json$/); await expect(page.getByText('A copy of what Tropos holds about you was saved as a file.')).toBeVisible();
