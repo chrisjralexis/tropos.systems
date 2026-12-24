@@ -80,8 +80,8 @@ Smoke-test the demo without leaving it running: `npm run demo:smoke`. It checks 
 Install [Node.js 22 LTS](https://nodejs.org) and [Git](https://git-scm.com/downloads), open a **new** PowerShell window, then run one line at a time:
 
 ```powershell
-git clone https://github.com/chrisjralexis/troposEVapp.git
-cd troposEVapp
+git clone https://github.com/chrisjralexis/tropos.systems.git
+cd tropos.systems
 node scripts/preflight.mjs
 npm ci
 npm run demo

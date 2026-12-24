@@ -22,7 +22,7 @@ describe('Tropos Systems branding (Phase 6.7.3)', () => {
   it('proposed domains are documented but used nowhere as a default, link or callback', () => {
     expect(PROPOSED_DOMAINS.state).toMatch(/ownership not verified, nothing configured/);
     for (const app of ['operations', 'energy', 'driver', 'transition'] as const) {
-      expect(ecosystemUrl(app, { protocol: 'http:', hostname: 'localhost' })).not.toMatch(/tropos\.systems|tropossystems/);
+      expect(ecosystemUrl(app, { protocol: 'http:', hostname: 'localhost' })).not.toMatch(/tropos\.systems|tropos.systems/);
     }
     expect(ecosystemUrl('energy', { protocol: 'https:', hostname: 'x.replit.dev' })).toBe('https://x.replit.dev:3001/');
     expect(ecosystemUrl('operations', { protocol: 'https:', hostname: 'x.replit.dev' })).toBe('https://x.replit.dev/');

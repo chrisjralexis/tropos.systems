@@ -118,13 +118,13 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
   const pkgPath = path.join(root, 'package.json');
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : null;
   if (!pkg || !Array.isArray(pkg.workspaces) || !existsSync(path.join(root, 'services/core-api'))) {
-    add('Repository', { level: 'fail', title: `This is not the Tropos repository root (${root})`, fix: 'cd into the folder that contains package.json, apps/ and services/ (the troposEVapp checkout), then run this again.' });
+    add('Repository', { level: 'fail', title: `This is not the Tropos repository root (${root})`, fix: 'cd into the folder that contains package.json, apps/ and services/ (the tropos.systems checkout), then run this again.' });
   } else {
     add('Repository', { level: 'ok', title: `Tropos repository at ${root}` });
     if (path.resolve(process.cwd()) !== path.resolve(root)) add('Repository', { level: 'warn', title: `You are in ${process.cwd()}, not the repository root`, fix: `cd "${root}" before running npm commands.` });
     if (git.ok) {
       const top = sh('git', ['rev-parse', '--show-toplevel'], root);
-      if (!top.ok) add('Repository', { level: 'fail', title: 'The folder is not a Git checkout (downloaded as a ZIP?)', fix: 'Clone it instead: `git clone https://github.com/chrisjralexis/troposEVapp.git`, then `cd troposEVapp`.' });
+      if (!top.ok) add('Repository', { level: 'fail', title: 'The folder is not a Git checkout (downloaded as a ZIP?)', fix: 'Clone it instead: `git clone https://github.com/chrisjralexis/tropos.systems.git`, then `cd tropos.systems`.' });
       else {
         const head = sh('git', ['rev-parse', 'HEAD'], root).out;
         const branch = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root).out;

@@ -2,6 +2,8 @@
 
 Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.5**, a release candidate for private staging ([CHANGELOG](CHANGELOG.md)). It is released only when its annotated tag exists; `v1.0.0-rc.4` is the earlier tag. Nothing is deployed. The products share one backend, identity model and data standard:
 
+Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards the old address. In a copy you already have: `git remote set-url origin https://github.com/chrisjralexis/tropos.systems.git`; the name of the folder does not matter.
+
 | Product | What it is |
 |---|---|
 | **Driver** | EV charging app |

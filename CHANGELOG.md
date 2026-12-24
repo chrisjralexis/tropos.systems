@@ -28,6 +28,10 @@ Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
 
 The parts follow, newest first, as they were merged.
 
+### The repository is called `tropos.systems`
+
+- **Changed:** the GitHub repository was called `troposEVapp`. The old address is forwarded; links in older reports stay as they were. Image names, deployment and the application identifiers do not contain the name and are unchanged.
+
 ### Beta test of the whole platform, part 2: use and appearance (C.11C)
 
 - **Fixed (Driver), accessibility:** 50 places to touch did not say that they are buttons, so a screen reader passed over what they do. They have a role, a name and a state now, and a test reads the source for new ones. Not heard with a real screen reader.
