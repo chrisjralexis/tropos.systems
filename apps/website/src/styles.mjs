@@ -163,7 +163,7 @@ section.tinted .t-planned{background:#fff}
 .related a{display:grid;grid-template-columns:30px 1fr;gap:2px 14px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;text-decoration:none;color:inherit;transition:border-color var(--base) var(--ease),background var(--base) var(--ease)}
 .related a:hover{border-color:#A9C6C5;background:#FCFDFC}.related .picon{width:26px;height:26px;color:var(--accent);grid-row:span 2}
 .related b{font-weight:600}.related span{color:var(--text2);font-size:.9688rem;line-height:1.5}
-.service .sub{color:var(--accent);font-weight:500;margin:0 0 12px}.service .intro{max-width:62ch}.service-note{margin:28px 0 8px;color:var(--text2);max-width:70ch}.service-note .tag{margin-right:8px}
+.service .pillars{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.service .sub{color:var(--accent);font-weight:500;margin:0 0 12px}.service .intro{max-width:62ch}.service-note{margin:28px 0 8px;color:var(--text2);max-width:70ch}.service-note .tag{margin-right:8px}
 .relation{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
 .relation>div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px}.relation h3{font-size:1.5rem;margin:0 0 2px}.relation .sub{color:var(--accent);font-weight:500;margin:0 0 12px}.relation p{margin:0;color:var(--text2)}
 .picnote{margin:28px 0 0;font-size:.8125rem;color:var(--muted)}.after{margin:28px 0 0}

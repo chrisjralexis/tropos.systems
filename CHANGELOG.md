@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent audit: the website (C.11A)
+
+- **Fixed (website):** words were hard to read while a page moved in. Text shifts into its place now and does not fade.
+- **Changed (website):** statements that were stronger than the software were corrected, and the labels say more exactly how far something is: implemented, laboratory-tested, synthetic demonstration, awaiting real-world validation, planned.
+- **Added (website):** the start page names the first service, the REAP Solar Asset Performance Service, powered by Tropos Energy and Tropos Field, as "in preparation". The website is still not published.
+- **Fixed (web applications):** in a form with several fields in a row, a field without a note under it stood lower than its neighbours.
+
 ### Findings of an independent audit: private staging, and security evidence (C.11A)
 
 - **Fixed (deployment):** the set-up of a managed database went on after an error and ended as if it had worked, and it needed a superuser, which a provider does not give. It ends at the first error now, can be run again, works for an administrator who may create roles and databases, takes the passwords from the environment, and nothing has to be granted by hand after the first migration. CI runs it as such an administrator (`scripts/managed-db-check.sh`); the rehearsal of the staging did it as a superuser and could not notice.

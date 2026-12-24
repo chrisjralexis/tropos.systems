@@ -126,7 +126,7 @@ input:is([type='date'], [type='time'], [type='month'], [type='datetime-local']):
 .tp-tab__count { margin-left: 6px; font: 500 11px var(--tp-font-mono); color: var(--tp-color-text-muted); }
 
 /* Forms */
-.tp-field { display: grid; gap: 6px; min-width: 0; }
+.tp-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .tp-field__label { font-size: var(--tp-type-small-size); font-weight: 600; color: var(--tp-color-text); }
 .tp-field__hint { font-size: var(--tp-type-caption-size); color: var(--tp-color-text-muted); }
 .tp-field__error { font-size: var(--tp-type-caption-size); color: var(--tp-color-danger-text); font-weight: 500; }

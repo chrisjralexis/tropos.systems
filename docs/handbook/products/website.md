@@ -44,9 +44,10 @@ Browser check (accessibility, 320 px and wider): `tests/e2e/c9-website.spec.ts`.
 ## Rules that must stay
 
 - **No script, also not for menus and movement.** Menus use the browser's own popovers, movement is CSS, and there is none for people who asked for less.
+- **Movement never fades.** Text may shift into its place; it has its full contrast from the first moment. A test reads it with the movement at its beginning.
 - **Core is infrastructure,** not a product for sale: it is explained where the products share it.
 - **Every capability has a status label,** and the labels are explained on every page.
-- **No claims that are not true today:** no customers, partners, testimonials, prices, certificates or savings. A test looks for them.
+- **No claims that are not true today:** no customers, partners, testimonials, prices, certificates or savings. No statement that is stronger than the software either ("nothing is lost", "always available"). Tests look for them.
 - Pictures are ours, of synthetic data, and say so.
 - The privacy page describes this site only.
 

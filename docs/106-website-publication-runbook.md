@@ -19,7 +19,9 @@ Six answers are needed (OA-26). Without a domain or a reviewed text, nothing can
 | 5 | Which version? | the number of the commit that you have looked at | Ask the developer for a preview, then name what you saw |
 | 6 | Who publishes, on which day, and who looks at it afterwards? | two names, one date | Not on a Friday |
 
-Read every page once, on a telephone too, and ask at each label: *is this true today?* **Working software**: built and tested, no customer. **Demonstration**: invented data. **Awaiting external verification**: built, never tried with the real thing. **Planned**: does not exist.
+Read every page once, on a telephone too, and ask at each label: *is this true today?* **Implemented**: built and tested, no customer yet. **Laboratory-tested**: tried with a simulator, no real equipment. **Synthetic demonstration**: invented data. **Awaiting real-world validation**: built, never tried with the real thing. **Planned**: does not exist.
+
+**The start page names a service of REAP** (C.11A): *REAP Solar Asset Performance Service, powered by Tropos Energy and Tropos Field*, marked as "in preparation". Read it as a promise to customers: is this the service REAP will offer, under this name? If not, say so before the text goes to counsel.
 
 You do not have to decide now: sign-in links, analytics, a form, a second language. The site has none of them, and needs none.
 
@@ -161,3 +163,5 @@ Only on the development machine, with a made-up certificate: the publication bui
 Repeated on 23 December 2026 (C.10.8), now as one command (§2): five steps as expected. Every page was read again against what the software does today; no label had to change.
 
 Repeated on 23 December 2026 (C.10.9): tests and all five steps as expected; 37 files, 1.9 MB. Each of the 15 pages at 1440 and 390 px: nothing wider than the screen, one main heading, every picture loads. The largest part of a page stands after 0.04 to 0.23 seconds, on the first visit after 0.9 seconds; that is on one computer, without a network between. The labels still say "pilot preparation" and "not yet operated for customers", which is true. Nothing was published, registered or switched on.
+
+Repeated on 24 December 2026 (C.11A), after the texts and the movement of the pages had changed: tests and all five steps as expected; 37 files, 1.9 MB. An independent audit had found words that were hard to read while a page moved in. Every text of 15 pages is read now at 320, 390, 768 and 1440 px with the movement at its beginning, and nothing is below the contrast that is asked for (WCAG 2.2, 1.4.3). Nothing was published.

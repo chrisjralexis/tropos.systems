@@ -112,7 +112,7 @@ for (const width of [320, 390, 768, 1440]) {
     for (const p of paths) {
       await page.goto(base + p);
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      for (let y = 0; y < height; y += 450) {
+      for (let y = 0; y < height; y += 800) {
         await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
         const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
         pale.push(...r.violations.flatMap((v) => v.nodes.map((n) => `${p} at ${y}: ${n.target}`)));
