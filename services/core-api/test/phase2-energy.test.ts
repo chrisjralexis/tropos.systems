@@ -23,6 +23,9 @@ describe('energy assets', () => {
     expect(t.json.portfolio.estimatedSavings).toBeNull();
     const m = await h.req('GET', '/v1/energy/sites', { as: U.harbour });
     expect(m.json.data.find((x: any) => x.id === 'esite_harbour_cold').estimatedSavings.amountMinor).toBeGreaterThan(0);
+    // C.11D: a planned facility (the annex above) saves nothing yet, and does not hide the total of the others.
+    expect(m.json.data.map((x: any) => [x.id, x.lifecycle])).toContainEqual(['esite_harbour_annex', 'planned']);
+    expect(m.json.portfolio.estimatedSavings).toEqual(m.json.data.find((x: any) => x.id === 'esite_harbour_cold').estimatedSavings);
   });
 });
 

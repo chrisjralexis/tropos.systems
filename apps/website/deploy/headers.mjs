@@ -20,9 +20,10 @@ export const NOINDEX = { 'X-Robots-Tag': 'noindex, nofollow' };
 /** Files in /assets carry their content in their name; pages are asked for again after five minutes. */
 export const CACHE = { assets: `public, max-age=${YEAR}, immutable`, pages: 'public, max-age=300, must-revalidate', /** An unknown address may exist a minute later. */ lost: 'no-cache' };
 
-export function headersFor(pathname, { publish }) {
-  const asset = pathname.startsWith('/assets/');
-  return { ...SECURITY, ...(publish ? {} : NOINDEX), 'Cache-Control': asset ? CACHE.assets : CACHE.pages };
+/** `security`: the public demonstration (tools/public-demo) is a site of its own with its own policy. */
+export function headersFor(pathname, { publish, security = SECURITY }) {
+  const asset = /^\/(?:energy\/)?assets\//.test(pathname);
+  return { ...security, ...(publish ? {} : NOINDEX), 'Cache-Control': asset ? CACHE.assets : CACHE.pages };
 }
 /** What a Cache-Control header says, whatever its spaces, order and capitals: "public,max-age=60" and "max-age=60, public" are the same. */
 export const cacheRules = (value) => Object.fromEntries(String(value ?? '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).sort().map((x) => { const [k, v] = x.split('='); return [k.trim(), v === undefined ? true : v.trim().replace(/^"|"$/g, '')]; }));
@@ -31,7 +32,7 @@ export const sameCache = (a, b) => JSON.stringify(cacheRules(a)) === JSON.string
 /** The rules for a host that reads `_headers`. Cache-Control is written for each file that exists, never for "/assets/*": Netlify also uses
  *  such a rule for the answer 404, so a file that was missing for a moment stayed missing for a year in a browser that had asked for it
  *  (found on the live site by an independent audit, C.11D). Everything else is asked for again, which is what these hosts do without a rule. */
-export function headersFile({ publish, assets }) {
+export function headersFile({ publish, assets, security = SECURITY }) {
   const block = (p, h) => `${p}\n${Object.entries(h).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`;
-  return [block('/*', { ...SECURITY, ...(publish ? {} : NOINDEX) }), ...assets.map((f) => block(`/${f}`, { 'Cache-Control': CACHE.assets }))].join('\n');
+  return [block('/*', { ...security, ...(publish ? {} : NOINDEX) }), ...assets.map((f) => block(`/${f}`, { 'Cache-Control': CACHE.assets }))].join('\n');
 }

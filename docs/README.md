@@ -29,6 +29,7 @@
 | Identity, e-mail, messages | [94](94-identity-and-email-activation.md), [77](77-transactional-communications.md) |
 | Integrations | [82](82-api-guide-and-integration-register.md) register, [95](95-integration-activation-register.md) activation, [06](06-integrations.md) test plan before any live connection; designs: [21](21-payments.md) payments, [22](22-vendor-integrations.md) solar vendors, [23](23-telematics.md) vehicles, [24](24-ocpp-csms.md) and [48](48-csms-integration.md) charging, [45](45-huawei-fusionsolar.md) and [56](56-huawei-pilot-plan.md) Huawei, [46](46-energy-vendor-roadmap.md) other brands |
 | Energy data | [53](53-energy-data.md), [73](73-energy-pilot-onboarding.md) onboarding by file, [samples](samples/energy/README.md) |
+| Public demonstration | [115](115-public-demonstration.md) what it is, how it is built, publishing, costs |
 | Corporate website | [106](106-website-publication-runbook.md) publishing on `tropos.systems`; [81](81-domains-dns-and-website.md) domains; [guide](handbook/products/website.md) |
 | Driver | [55](55-driver-maps-offline.md) maps and offline, [70](70-driver-native-testing.md) and [104](104-mobile-readiness.md) phones |
 | Transition | [69](69-tropos-transition.md), [71](71-transition-submission-workshop.md) submissions, [72](72-transition-reporting.md) reports, [75](75-cross-product-reporting.md) contributions from other products (off) |

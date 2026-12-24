@@ -34,6 +34,8 @@
     "demo": "node scripts/demo.mjs",
     "preflight": "node scripts/preflight.mjs",
     "demo:smoke": "node scripts/demo.mjs --smoke",
+    "build:public-demo": "node tools/public-demo/build.mjs",
+    "preview:public-demo": "npm run build:public-demo && node tools/public-demo/serve.mjs 4700",
     "demo:edge": "node scripts/demo-edge.mjs",
     "demo:preview-check": "node scripts/preview-tour.mjs",
     "db:preflight": "node scripts/upgrade-preflight.mjs",

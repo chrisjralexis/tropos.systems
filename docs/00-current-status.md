@@ -17,7 +17,7 @@
 | | State | Data |
 |---|---|---|
 | Corporate website, <https://tropos.systems> | **Online** ([106](106-website-publication-runbook.md)) | None |
-| Public demonstration | **Not online** | Invented |
+| Public demonstration | **Prepared, not online:** built and tested on a development computer ([115](115-public-demonstration.md)) | Invented |
 | Private staging | **Not deployed:** no server, no account ([107](107-staging-readiness.md)) | Invented at first |
 | Production, for customers | **Does not exist** | |
 | Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | |

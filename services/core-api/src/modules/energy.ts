@@ -206,9 +206,10 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       avoidedKgCo2: totalled.some((s) => s.avoidedKgCo2 != null) ? totalled.reduce((a, s) => a + (s.avoidedKgCo2 ?? 0), 0) : null,
       avoidedSitesReporting: operatingNow.filter((s) => s.avoidedKgCo2 != null).length,
       openAlarms: open.reduce((a, s) => a + s.openAlarms, 0),
-      // Portfolio total only when every site reports in one currency — never sum across currencies.
+      // Portfolio total only when every site in service reports in one currency — never sum across currencies. A planned facility saves
+      // nothing yet; until C.11D one of them was enough to hide the total of all others ("Not shared with your role").
       estimatedSavings: (() => {
-        const cur = [...new Set(totalled.map((s) => s.estimatedSavings?.currency ?? null))];
+        const cur = [...new Set(totalled.filter((s) => s.lifecycle !== 'planned').map((s) => s.estimatedSavings?.currency ?? null))];
         return money0 && cur.length === 1 && cur[0] ? money(totalled.reduce((a, s) => a + (s.estimatedSavings?.amountMinor ?? 0), 0), cur[0]) : null;
       })(),
     };

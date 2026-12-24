@@ -1,0 +1,25 @@
+/* The bar above the public demonstration, in the colours and type of Tropos Energy. */
+.demo { background: #f7f3dc; color: #14151a; border-bottom: 1px solid #d9d2a3; font: 400 13.5px/1.5 Archivo, sans-serif; }
+.demo p { margin: 0; }
+.demo__bar, .demo__panel, .demo__step { max-width: 1240px; margin: 0 auto; padding: 8px 16px; box-sizing: border-box; }
+.demo__bar { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; justify-content: space-between; }
+.demo__links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.demo a, .demo__plain, .demo__links button { color: #174c4f; font: 600 13px Archivo, sans-serif; min-height: 32px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.demo__panel, .demo__step { border-top: 1px solid #e6dfb6; padding-block: 12px; }
+.demo__panel > p { max-width: 78ch; }
+.demo__panel ul { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+.demo__panel li button { width: 100%; min-height: 56px; padding: 10px 14px; text-align: left; background: #fff; border: 1px solid #cfc78f; border-radius: 10px; cursor: pointer; color: inherit; font: 400 12.5px/1.45 Archivo, sans-serif; }
+.demo__panel li button:hover { border-color: #174c4f; }
+.demo__panel li b, .demo__panel li span { display: block; }
+.demo__panel li b { font: 600 14.5px Archivo, sans-serif; }
+.demo__step { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; justify-content: space-between; }
+.demo__step > div:first-child { flex: 1 1 420px; max-width: 82ch; }
+.demo__step small { font: 500 12px Archivo, sans-serif; color: #54576a; }
+.demo__step h2 { margin: 2px 0; font: 600 16px Archivo, sans-serif; }
+.demo__move { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.demo__move button:not(.demo__plain) { min-height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #174c4f; background: #fff; color: #174c4f; font: 600 13px Archivo, sans-serif; cursor: pointer; }
+.demo__move button.demo__next:not(.demo__plain) { background: #174c4f; color: #fff; }
+.demo__move button:disabled { opacity: 0.45; cursor: default; }
+.demo :focus-visible { outline: 3px solid #2b54d8; outline-offset: 2px; }
+@media (min-width: 1024px) and (min-height: 700px) { #notice { position: sticky; top: 0; z-index: 30; } .tp-sections { position: static; } }
+@media print { .demo__links, .demo__panel, .demo__step { display: none; } }

@@ -35,6 +35,9 @@ import { Template } from './Template';
 import { onDay, chartPeriod, periodStart, periodWords } from './dates';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
+/** The public demonstration (apps/energy/demo, docs/115) is this application with recorded answers and without an account. What belongs to an account
+ *  (the synthetic accounts, sign out, personal data) is left out when it is built. In every other build this is false and nothing changes. */
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === 'yes';
 const kv: KeyValueStore = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* ignore */ } },
@@ -42,14 +45,14 @@ const kv: KeyValueStore = {
 // Staging/production: refresh token in an HttpOnly cookie (server.mjs /bff), access token in memory only.
 const holder = createBffSessionHolder('');
 const store = {
-  get: () => { try { return sessionStorage.getItem('tropos.energy.token'); } catch { return null; } },
+  get: () => { if (PUBLIC_DEMO) return 'demonstration'; try { return sessionStorage.getItem('tropos.energy.token'); } catch { return null; } },
   set: (v: string | null) => { try { if (v) sessionStorage.setItem('tropos.energy.token', v); else sessionStorage.removeItem('tropos.energy.token'); } catch { /* storage unavailable */ } },
 };
 
 // Synthetic development accounts only (example.invalid). Real sign-in uses the managed identity provider.
 const ROLE_LABEL: Record<string, string> = { energy_manager: 'Asset manager', energy_owner: 'Energy client', om_technician: 'O&M technician', site_owner: 'Site owner', platform_admin: 'Platform admin',
   field_technician: 'Field technician', field_engineer: 'Field engineer', field_supervisor: 'Field supervisor', dispatcher: 'Dispatcher', service_manager: 'Service manager' };
-export const ACCOUNTS = [
+export const ACCOUNTS = PUBLIC_DEMO ? [] : [
   { email: 'energy.manager@example.invalid', label: 'REAP asset manager', note: 'All REAP-managed client portfolios', scope: 'all sites' },
   { email: 'engineering.reviewer@example.invalid', label: 'REAP engineering reviewer', note: 'Reviews and approves reports another person prepared', scope: 'all sites' },
   { email: 'host@example.invalid', label: 'Coral Cove Resort (fictional)', note: 'Solar + battery + EV charging host', scope: '1 site' },
@@ -58,7 +61,7 @@ export const ACCOUNTS = [
 ];
 /** C.9I: Experience Centre deep links may also open Field work in Energy as REAP's synthetic field roles. The sign-in
  *  list above is unchanged; this only widens the development-only ?as= allow-list. */
-export const DEEP_LINK_ACCOUNTS = [...ACCOUNTS.map((a) => a.email), 'service.manager@example.invalid', 'field.supervisor@example.invalid'];
+export const DEEP_LINK_ACCOUNTS = PUBLIC_DEMO ? [] : [...ACCOUNTS.map((a) => a.email), 'service.manager@example.invalid', 'field.supervisor@example.invalid'];
 
 const P = {
   measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device' },
@@ -438,7 +441,7 @@ export function EnergyApp() {
   const signedIn = !!token && !!me;
   const v = {
     // Development sign-in only: link back to the Experience Centre (the QA entry point).
-    centreUrl: auth.mode === 'dev' ? experienceCentreUrl(location) : null,
+    centreUrl: auth.mode === 'dev' && !PUBLIC_DEMO ? experienceCentreUrl(location) : null, publicDemo: PUBLIC_DEMO,
     signedIn, isSignin: !token, isPortfolio: !!token && !siteId, isSite: signedIn && !!siteId && !!siteName, hasSite: !!d, waiting: waiting && !site.error, withPeriod: !waiting,
     accounts: auth.mode === 'oidc'
       ? [{ email: '', label: 'Sign in with your REAP account', note: auth.error || (auth.profile === 'staging' ? 'Closed beta · invited users only · simulated vendor data' : 'Managed identity provider'), scope: 'MFA for managers', pick: () => signIn('') }]
@@ -454,7 +457,7 @@ export function EnergyApp() {
       // C.9F.1: Field Manager — dispatch, review, sync exceptions and service delegations.
       ...((me?.permissions ?? []).some((p) => ['field.dispatch', 'field.review', 'delegations.manage', 'delegations.approve'].includes(p)) ? [{ href: '#/field', label: 'Field work', on: route.name === 'field' ? 'page' : undefined }] : []),
       // C.9E.1: Edge gateways, equipment communication and observed values (read-only acquisition).
-      ...((me?.permissions ?? []).includes('energy.read') ? [{ href: '#/edge', label: 'Edge & connectivity', on: route.name === 'edge' ? 'page' : undefined }] : []),
+      ...((me?.permissions ?? []).includes('energy.read') && !PUBLIC_DEMO ? [{ href: '#/edge', label: 'Edge & connectivity', on: route.name === 'edge' ? 'page' : undefined }] : []),
     ],
     // C.9.6.3 (B34): the portfolio has two views, assets and maintenance (#/maintenance), both limited by the API.
     portfolioTitle: VIEW_TITLE[route.name as keyof typeof VIEW_TITLE],

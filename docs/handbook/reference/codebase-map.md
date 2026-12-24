@@ -495,6 +495,13 @@ Folder: `tools`
 | [`bff.mjs`](../../../tools/bff.mjs) | Backend-for-frontend helpers shared by the Operations and Energy web servers. |
 | [`demo-status.mjs`](../../../tools/demo-status.mjs) | State of the local demonstration for the Experience Centre: which applications answer, their version and the revision. |
 | [`edge-ingress.mjs`](../../../tools/edge-ingress.mjs) | Tropos Edge ingress (staging gap ST-02/ST-03): the ONLY public route for gateways. |
+| [`public-demo/build.mjs`](../../../tools/public-demo/build.mjs) | Builds the public demonstration into public-demo/: the Experience Centre and the interactive Energy demonstration, as static files (docs/115). npm run build:public-demo for this computer, not to be indexed DEMO_PUBLISH=yes … |
+| [`public-demo/centre.mjs`](../../../tools/public-demo/centre.mjs) | The pages of the public Experience Centre (docs/115): static, without scripts, in the design of the corporate website (its styles, icons and pictures are used, not copied). build.mjs writes them beside the Energy demonstration. |
+| [`public-demo/check.mjs`](../../../tools/public-demo/check.mjs) | Checks a running copy of the public demonstration from outside (docs/115 §7). |
+| [`public-demo/headers.mjs`](../../../tools/public-demo/headers.mjs) | The response headers of the public demonstration (docs/115 §5): those of the corporate website, with a policy of its own, because the Energy demonstration is an application. |
+| [`public-demo/portfolio.ts`](../../../tools/public-demo/portfolio.ts) | The invented portfolio of the public demonstration (C.11D, docs/115). |
+| [`public-demo/previews.mjs`](../../../tools/public-demo/previews.mjs) | What the public Experience Centre says (docs/115). |
+| [`public-demo/serve.mjs`](../../../tools/public-demo/serve.mjs) | Shows the built demonstration on this computer with the headers it will have: npm run preview:public-demo, or serve.mjs [port]. |
 | [`vite-api-proxy.mjs`](../../../tools/vite-api-proxy.mjs) | The path /api of the development servers, with the same rules as the servers of a deployment. |
 
 ## Commands for development, checks, release and operation
@@ -537,7 +544,7 @@ Folder: `scripts`
 | [`driver-server.mjs`](../../../scripts/driver-server.mjs) | Serves the exported Tropos Driver web build with a same-origin /api proxy to the Core API, so the demo needs no CORS or build-time host. |
 | [`driver-web-check.mjs`](../../../scripts/driver-web-check.mjs) | Starts Tropos Driver for the web exactly as documented (`npm run web -w tropos-driver -- --clear`), asks for the page and for the application itself, and stops it. |
 | [`ds-adoption.mjs`](../../../scripts/ds-adoption.mjs) | C.9.6 §6.4: Design System 2.0 adoption, measured the same way before and after. node scripts/ds-adoption.mjs [baseRef] (default base 53e50c9, the C.9.6 starting commit) For each priority screen file it counts recurring … |
-| [`e2e-prepare.mjs`](../../../scripts/e2e-prepare.mjs) | Npm run e2e:prepare: builds what the browser tests open (playwright.config.ts): the four web applications and the Driver twice, once with its built-in demo data (dist-demo) and once against Tropos Core on this computer … |
+| [`e2e-prepare.mjs`](../../../scripts/e2e-prepare.mjs) | Npm run e2e:prepare: builds what the browser tests open (playwright.config.ts): the four web applications, the public demonstration, and the Driver twice, once with its built-in demo data (dist-demo) and once against Tropos Core … |
 | [`edge-sizing.mjs`](../../../scripts/edge-sizing.mjs) | Edge sizing (staging gap ST-04): database, backup and request load for a number of gateways, from MEASURED row sizes. node scripts/edge-sizing.mjs --gateways 5 --devices 2 --parameters 4 --poll 60 --retention-days 365 node … |
 | [`gallery-html.mjs`](../../../scripts/gallery-html.mjs) | Curated before/after gallery from two ui-gallery.mjs captures. node scripts/gallery-html.mjs docs/screenshots/c96 → writes gallery.html next to before/ and after/ |
 | [`gallery-validate.mjs`](../../../scripts/gallery-validate.mjs) | A gallery capture is evidence only if it shows the page it claims to show. |

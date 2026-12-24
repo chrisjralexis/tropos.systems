@@ -18,6 +18,11 @@ never moved to another commit (a correction is a new version).
 - **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
 - **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
+### A demonstration for the public, prepared (C.11D, part 2)
+
+- **Added:** a public Experience Centre and Tropos Energy to try in the browser: the real application with invented facilities, three guided journeys, no account and no server. The answers are calculated by the real Tropos Core when it is built. Changes are refused, and the application says so. **Not published:** [115](docs/115-public-demonstration.md).
+- **Fixed (Core, Energy):** one planned facility in a portfolio hid the estimated savings of all others, with the words "Not shared with your role, or no tariff recorded".
+
 ## [1.0.0-rc.5] — release candidate for private staging
 
 Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
