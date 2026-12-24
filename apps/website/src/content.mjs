@@ -372,17 +372,18 @@ export const PAGES = [
   },
   {
     // C.9.1.5: linked from the footer, not the main navigation. Accurate for this static site only; the products have
-    // their own drafts (packages/shared/src/privacy-notice.ts), and counsel approves both before publication.
+    // their own drafts (packages/shared/src/privacy-notice.ts). The owner decided on 24 December 2026 to publish this statement
+    // without a review by counsel (OA-15); it says so. When the host changes, this page changes first.
     slug: 'privacy', nav: 'Privacy', footer: true, title: 'Privacy',
     lede: 'This website collects no personal information through cookies, scripts or forms.',
     sections: [
       { type: 'text', h: 'This website', p: [
         'This website sets no cookies, runs no scripts, has no forms and contacts no other website when you read it. Its typeface is served from this site.',
-        'The organisation that hosts it may keep standard server logs, such as the address that asked for a page and the time. REAP has not chosen that organisation yet. Which one it is, what it logs and for how long is stated here before the website is published.',
+        'Netlify, a company in the United States, hosts this website for REAP. As every web server does, it receives the internet address (IP address) of the device that asks for a page, and the time, and keeps them in its logs for a limited period. How long, and what else Netlify does with them, is described in Netlify’s own privacy statement. REAP uses no visitor statistics and does not try to find out who you are.',
       ] },
       { type: 'text', h: 'The Tropos products', p: [
         'The Tropos applications are separate from this website and process personal information, for example names, work and charging sessions. Tropos Driver, Tropos Energy and Tropos Field show drafts of a privacy notice. The notices of the other applications are still to be written. Counsel has approved none of them, and that has to happen before customers use them.',
-        'This statement is a draft and will be reviewed by counsel before the website is published.',
+        'This is REAP’s own statement of 24 December 2026. A lawyer has not reviewed it yet. When something changes, it is corrected here.',
       ] },
     ],
   },
