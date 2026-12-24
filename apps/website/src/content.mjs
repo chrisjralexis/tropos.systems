@@ -1,6 +1,7 @@
 // Tropos Systems corporate website: CONTENT (C.9.0.14; redesigned C.9.2.6; seven products C.10.6). Every capability
 // carries an honest status:
-//   live      — working software in Tropos today (tested; not yet operated for customers)
+//   live      — implemented: working software in Tropos today (tested; not yet operated for customers)
+//   lab       — tested in the laboratory: against a simulator and broken connections, never with real equipment
 //   demo      — shown in the demonstration with synthetic or simulated data
 //   verify    — built, but the external system (vendor, provider, equipment) has not been verified for real
 //   planned   — on the roadmap, not built
@@ -9,9 +10,10 @@
 // real or REAP facility. "Tropos Systems" is a working name, subject to trademark clearance.
 // Where a statement about a product comes from: docs/handbook/products/<product>.md. Change that page first.
 export const STATUS = {
-  live: { label: 'Working software', note: 'Built and tested in Tropos today; not yet operated for customers.' },
-  demo: { label: 'Demonstration', note: 'Shown with synthetic or simulated data.' },
-  verify: { label: 'Awaiting external verification', note: 'Built, but not yet verified with real equipment, people in the field or provider accounts.' },
+  live: { label: 'Implemented', note: 'Built and tested in Tropos today; not yet operated for customers.' },
+  lab: { label: 'Laboratory-tested', note: 'Built, and tested with a simulator and interrupted connections. No real equipment yet.' },
+  demo: { label: 'Synthetic demonstration', note: 'Shown with synthetic or simulated data.' },
+  verify: { label: 'Awaiting real-world validation', note: 'Built, but not yet verified with real equipment, people in the field or provider accounts.' },
   planned: { label: 'Planned', note: 'On the roadmap; not built.' },
 };
 
@@ -46,7 +48,7 @@ export const SCREEN_NOTE = 'Tropos demonstration with synthetic data: the organi
 
 /** The portfolio, in the three groups of the Products page. */
 export const GROUPS = [
-  { id: 'assets', h: 'Renewable assets', p: 'From the reading on site to the reviewed report: three products that follow one piece of equipment.' },
+  { id: 'assets', h: 'Renewable assets', p: 'From the reading on site to the reviewed report: three products with one register of equipment.' },
   { id: 'mobility', h: 'Electric mobility', p: 'The same charging session, seen by the people who run it and by the person who drives away.' },
   { id: 'insight', h: 'Institutions and insight', p: 'Figures that can be defended: published by a person who may, explained from the evidence.' },
 ];
@@ -62,7 +64,7 @@ export const PRODUCTS = [
 
 export const SEGMENTS = [
   { id: 'renewable-companies', h: 'Renewable energy companies', need: 'Several sites, several inverter brands, and clients who expect regular, credible reporting.',
-    offer: ['One portfolio view across brands, with data quality shown for every figure', 'Client reports with review and sign-off, exportable for each customer', 'Maintenance and work orders tied to the alarms that triggered them'], products: ['energy', 'field', 'edge'] },
+    offer: ['One portfolio view across brands, with the completeness of the data beside each facility', 'Client reports with review and sign-off, exportable for each customer', 'Maintenance and work orders tied to the alarms that triggered them'], products: ['energy', 'field', 'edge'] },
   { id: 'asset-owners', h: 'Solar asset owners', need: 'Clear answers to “is my system performing, and if not, why?” without reading an inverter portal.',
     offer: ['Generation against expected yield, with the method explained', 'Missing data shown as missing, never as zero', 'Documents, warranties and maintenance history in one place'], products: ['energy', 'intelligence'] },
   { id: 'engineering-om', h: 'Engineering and O&M companies', need: 'Field work that follows from evidence and leaves a record a client can trust.',
@@ -81,36 +83,46 @@ const DEMO_CTA = { type: 'cta', h: 'See it in a guided demonstration', p: 'Demon
 
 export const PAGES = [
   {
-    slug: 'index', nav: 'Home', summary: 'One platform for renewable energy assets, field service, EV charging and national energy-transition data, engineered for small grids and island realities.', title: 'Energy and mobility intelligence for small-island markets',
+    slug: 'index', nav: 'Home', summary: 'One platform for renewable energy assets, field service, EV charging and national energy-transition data, designed for small grids and island realities.', title: 'Energy and mobility intelligence for small-island markets',
     eyebrow: 'Built in Grenada · for the Caribbean',
-    lede: 'Tropos brings renewable energy assets, field service, EV charging and national energy-transition data onto one secure platform, engineered for small grids, mixed equipment and island realities.',
+    lede: 'Tropos brings renewable energy assets, field service, EV charging and national energy-transition data onto one platform, designed for small grids, mixed equipment and island realities.',
     heroArt: 'ecosystem',
     sections: [
       // C.9.6.1 (package F): lead with the problems customers bring, in their words; each answer states only what the
       // software does today. No customer, result or saving is claimed.
       { type: 'pillars', h: 'The questions Tropos is built to answer', items: [
-        { h: '“Is my solar plant really performing?”', p: 'Generation is compared with an expected-yield model for days with data, gaps in the data are shown as gaps, and every figure says whether it was measured, calculated or estimated.' },
+        { h: '“Is my solar plant really performing?”', p: 'Generation is compared with an expected-yield model for days with data, missing data is shown as missing, and each performance indicator names its method and whether its data was measured, reported, calculated, estimated or simulated.' },
         { h: '“What was done on site, and who checked it?”', p: 'A visit follows from a work order, is recorded where the work happens, and is checked by someone who did not do it. The customer decides who may enter.' },
         { h: '“Which charger needs attention, and why?”', p: 'Faulted and silent chargers, open disputes and payments that do not match come first, each with the record behind it and a way to act.' },
         { h: '“Can we publish this figure?”', p: 'Indicators carry their numerator, denominator, method and review status. Nothing is published without review and approval by different people.' },
       ] },
+      // C.11A: what REAP prepares to offer first. A service of people, supported by software; nothing of it has been sold or delivered.
+      { type: 'service', h: 'REAP Solar Asset Performance Service', sub: 'Powered by Tropos Energy and Tropos Field', p: 'The first thing REAP prepares to offer is not software alone. REAP’s engineers assess how a solar facility performs, and Tropos holds the evidence.', items: [
+        { h: 'Performance assessment', p: 'What the facility produced, against what it should have produced, with the method stated.' },
+        { h: 'Data reconciliation', p: 'The figures of the inverter portal, the meter and the files put side by side, and the differences explained.' },
+        { h: 'Problems found from evidence', p: 'Each finding refers to the readings, alarms or observations behind it.' },
+        { h: 'Maintenance coordination', p: 'What is due and what is overdue, from the finding to the closed job.' },
+        { h: 'Accountable visits', p: 'Who went, with the customer’s approval, what was recorded, and who checked it.' },
+        { h: 'Reports an engineer has reviewed', p: 'Reviewed and approved by a second person before the customer receives them.' },
+      ], note: 'In preparation. The service is not open yet, no facility is under it, and no result or saving is promised here.', link: ['pilot', 'How the first pilots are prepared'] },
       { type: 'portfolio', h: 'Seven products on one platform', p: 'Energy, Operations, Driver and Transition each work on their own. Field, Edge and Intelligence extend Energy. All of them share Tropos Core: one identity, one data model and one security boundary per organisation.' },
-      { type: 'chain', h: 'From the equipment to the reviewed report', p: 'Energy, Field and Edge follow the same piece of equipment, so a reading, a visit and a report refer to the same thing.' },
+      { type: 'chain', h: 'From the equipment to the reviewed report', p: 'Energy, Field and Edge use one register of equipment, so that a reading, a visit and a report can refer to the same piece. Shown with a simulator and invented facilities.' },
       { type: 'feature', h: 'Four countries, one way of counting', screen: 'transitionRegional', p: [
         'Tropos Transition is built for national institutions and for the region. The demonstration covers Grenada, Barbados, Saint Lucia and Jamaica, and compares any two, three or four of them.',
         'The figures in it are invented: no institution of any country has adopted Tropos or supplied data. Where methods or periods differ, Tropos says that the figures cannot be compared.',
       ], link: ['transition', 'About Tropos Transition'] },
       { type: 'values', h: 'Built on honest data and strong boundaries', items: [
-        { h: 'Provenance on every figure', p: 'Where a number came from, and how fresh it is, travels with it.' },
+        { h: 'Provenance beside the figures', p: 'Readings keep their source. Performance indicators and reports say where their data came from and what is missing.' },
         { h: 'Each organisation separate', p: 'Row-level isolation in the database; access is granted, recorded and auditable.' },
-        { h: 'No silent control', p: 'Tropos monitors equipment. It does not switch inverters, batteries or chargers.' },
+        { h: 'No silent control', p: 'Tropos has no way to send a command to an inverter or a battery. A charging session is started or stopped, and a charger restarted, only when a person asks for it, and each request is recorded.' },
         { h: 'Consent before sharing', p: 'Commercial data reaches an institution only with consent and disclosure controls.' },
       ] },
       { type: 'segments-teaser', h: 'Who Tropos is for' },
-      { type: 'status', h: 'Where Tropos stands today', p: ['Tropos is in pilot preparation. The software is built and tested; it has not yet been operated for customers, and no customer, partner or institution is named on this site.'], items: [
+      { type: 'status', h: 'Where Tropos stands today', p: ['Tropos is in pilot preparation. The software is built and tested with synthetic data; it has not yet been operated for customers or tested by an independent security company, and no customer, partner or institution is named on this site.'], items: [
         ['live', 'Tropos Core: organisations, roles, data isolation, audit trail, invitations and background processing'],
         ['live', 'The Energy, Field, Operations, Driver (web) and Transition applications'],
-        ['demo', 'Tropos Edge reading a simulator; Tropos Intelligence with a built-in test model'],
+        ['lab', 'Tropos Edge, reading a simulator'],
+        ['demo', 'Tropos Intelligence with a built-in test model; every organisation, facility and figure shown'],
         ['verify', 'Connections to inverters, meters, chargers, payment and identity providers'],
         ['planned', 'Customer pilots and native mobile app store releases'],
       ] },
@@ -125,7 +137,7 @@ export const PAGES = [
       { type: 'core', h: 'Tropos Core, shared by all seven', p: 'Core is the foundation behind every product, not a product of its own.', items: [
         { h: 'Identity and roles', p: 'One account for each person; roles for each organisation. Access is granted, recorded and can be withdrawn.' },
         { h: 'Separate organisations', p: 'The database itself keeps each organisation’s data apart, whichever product asks.' },
-        { h: 'Provenance and audit', p: 'Where each figure came from, and who changed what and when.' },
+        { h: 'Provenance and audit', p: 'Where readings came from, and who changed what and when.' },
         { h: 'One programming interface', p: 'Every product uses the same documented interface; there is no second, hidden one.' },
       ] },
       DEMO_CTA,
@@ -138,7 +150,7 @@ export const PAGES = [
     sections: [
       { type: 'feature', h: 'Performance you can explain', screen: 'energySite', p: [
         'Generation is compared with what the site should have produced, and every indicator states its method: specific yield, performance ratio where irradiance is measured, availability, self-consumption, losses and avoided emissions.',
-        'Data completeness is shown beside each site, so a quiet day is never confused with a missing day.',
+        'Data completeness is shown beside each site, so that a quiet day can be told from a day without data.',
       ] },
       { type: 'items', h: 'What it does', items: [
         ['live', 'Portfolio that starts with what needs attention, then generation, availability and alarms against expected yield'],
@@ -153,7 +165,7 @@ export const PAGES = [
         ['planned', 'First pilot with two or three operating installations; further inverter brands; forecasting and anomaly detection'],
       ] },
       { type: 'related', h: 'Works with', items: [['field', 'Send a technician under the work order, and get back a checked record.'], ['edge', 'Read the equipment on site directly, and see when a gateway goes silent.'], ['intelligence', 'Ask why a site performed as it did, with the figures behind the answer.']] },
-      { type: 'text', h: 'Monitoring, not control', p: ['Tropos reads data from equipment; it does not send commands to inverters, batteries or chargers. Any future control capability would require separate engineering, safety review and the asset owner’s written authorisation.'] },
+      { type: 'text', h: 'Monitoring, not control', p: ['Tropos Energy reads data; it does not send commands to inverters or batteries. Requests to chargers belong to Tropos Operations, and a person makes them. Any future control capability would require separate engineering, safety review and the asset owner’s written authorisation.'] },
       DEMO_CTA,
     ],
   },
@@ -168,9 +180,10 @@ export const PAGES = [
         { h: 'The technician records on site', p: 'Observations, measurements, photographs and a form. Without a signal, the work stays on the phone and is sent once when the connection returns.' },
         { h: 'Someone else checks it', p: 'A supervisor who did not do the work verifies the record or asks for changes. The customer keeps the record.' },
       ] },
-      { type: 'feature', h: 'Nothing is lost, and nothing is overwritten', screen: 'fieldReview', p: [
+      { type: 'feature', h: 'Built so that work is not lost or overwritten', screen: 'fieldReview', p: [
         'Each change carries its own identity. Sent twice, it is applied once. If somebody changed the visit in the meantime, the difference waits for a person: Tropos never decides silently which version wins.',
         'Work from someone whose access has ended is held back for the supervisor. It is neither applied nor thrown away.',
+        'What the technician has not sent yet is on that phone only. A phone that is lost or erased before it has sent its work takes that work with it.',
       ] },
       { type: 'items', h: 'What it does', items: [
         ['live', 'Visits on a phone: accept, download, start, pause, submit; an installable web application'],
@@ -189,23 +202,23 @@ export const PAGES = [
     ],
   },
   {
-    slug: 'edge', nav: 'Edge', product: true, title: 'Tropos Edge', eyebrow: 'Read-only site data',
-    lede: 'Software for a small computer on site that reads equipment, keeps the readings when the connection fails, and sends them signed. It cannot write to the equipment.',
+    slug: 'edge', nav: 'Edge', product: true, summary: 'Software for a small computer on site: it reads equipment, keeps readings through an interrupted connection and signs what it sends. Read-only.', title: 'Tropos Edge', eyebrow: 'Read-only site data',
+    lede: 'Software for a small computer on site that reads equipment, keeps the readings when the connection fails, and sends them signed. It has no function that writes to equipment.',
     heroScreen: 'edge',
     sections: [
       { type: 'pillars', h: 'Built for islands, outages and doubt', items: [
-        { h: 'Outages do not make gaps', p: 'Readings are kept on the gateway and sent when the connection returns. They are deleted only when Tropos has confirmed that it holds them.' },
+        { h: 'Made for interrupted connections', p: 'Readings are kept on the gateway, as many as its storage holds, and sent when the connection returns. They are deleted only when Tropos has confirmed that it holds them. While the gateway itself has no power, nothing is read.' },
         { h: 'Losses are reported', p: 'If the store fills up or a file is damaged, the gateway says what was lost. A missing value is never replaced by a zero or a guess.' },
-        { h: 'Every message is signed', p: 'A gateway has its own key, which never leaves it. A person approves it by comparing a fingerprint, and can revoke it at once.' },
+        { h: 'Every message is signed', p: 'A gateway makes its own key and sends only the public half. The other half is a file on the gateway, so whoever can open that computer can copy it. A person approves a gateway by comparing a fingerprint, and can revoke it at once.' },
       ] },
       { type: 'items', h: 'What it does', items: [
         ['live', 'Enrolment with a single-use code, approval by fingerprint, revocation'],
-        ['live', 'Reads equipment over Modbus TCP with read functions only; write functions are refused in the code'],
-        ['live', 'Keeps readings through an outage and delivers them once; counts and reports what was lost'],
+        ['lab', 'Reads equipment over Modbus TCP with read functions only; write functions are refused in the code'],
+        ['lab', 'Keeps readings through an outage and delivers them once; counts and reports what was lost'],
         ['live', 'Four separate facts for each gateway in Tropos Energy: in contact, equipment answering, age of the last reading, anything lost'],
         ['live', 'An operator is alerted once when a gateway’s health reports stop arriving or are refused'],
-        ['live', 'Diagnostic windows during a visit, with readings before and after the work'],
-        ['demo', 'The laboratory gateway reads a simulator that describes no real product'],
+        ['lab', 'Diagnostic windows during a visit, with readings before and after the work'],
+        ['demo', 'The gateway in the demonstration reads a simulator that describes no real product'],
         ['verify', 'Real meters, inverters and gateway computers: no equipment has been connected yet'],
         ['planned', 'Laboratory tests with real equipment; profiles for named models, from the manufacturer’s documentation'],
       ] },
@@ -231,7 +244,7 @@ export const PAGES = [
         ['demo', 'Chargers and charging sessions run on a simulator in the demonstration'],
         ['verify', 'OCPP chargers through the CitrineOS back-end, card payments and vehicle telematics'],
       ] },
-      { type: 'text', h: 'Financial integrity', p: ['Every amount is stored in minor units with its currency, amounts in different currencies are never added, every refund and dispute is recorded with who acted and why, and a session is always priced by the tariff in force when it started. Payments in the demonstration are simulated; no live payment provider is connected.'] },
+      { type: 'text', h: 'How money is recorded', p: ['Amounts are stored in the smallest unit of their currency, amounts in different currencies are not added, refunds and disputes are recorded with who acted and why, and a session is priced by the tariff in force when it started. These rules are tested with invented payments. No payment provider is connected, no real money has passed through Tropos, and no accountant or auditor has examined it.'] },
       { type: 'related', h: 'Works with', items: [['driver', 'The driver sees the same session, price and receipt.'], ['energy', 'Solar, battery and charging at the same property.']] },
       DEMO_CTA,
     ],
@@ -305,16 +318,16 @@ export const PAGES = [
     sections: [{ type: 'segments' }, DEMO_CTA],
   },
   {
-    slug: 'about', nav: 'About', summary: 'Tropos is developed in Grenada by REAP for energy and mobility needs that large platforms rarely fit: small grids, mixed equipment and island logistics.', title: 'About Tropos Systems', eyebrow: 'Caribbean origins',
-    lede: 'Tropos is developed in Grenada by REAP to serve energy and mobility needs that large off-the-shelf platforms rarely fit: small grids, mixed equipment, island logistics and institutional reporting.',
+    slug: 'about', nav: 'About', summary: 'Tropos is developed in Grenada by REAP for the energy and mobility needs of small islands: small grids, mixed equipment and island logistics.', title: 'About Tropos Systems', eyebrow: 'Caribbean origins',
+    lede: 'Tropos is developed in Grenada by REAP for the energy and mobility needs of small islands, as REAP sees them in its own work: small grids, mixed equipment, island logistics and institutional reporting.',
     sections: [
       { type: 'text', h: 'Why Tropos', p: [
         'Small-island energy systems combine utility-scale and rooftop solar, batteries, a growing number of electric vehicles and public institutions that must report on national commitments. The data sits in different vendor portals and spreadsheets.',
-        'Tropos brings these together on one secure platform, with each organisation’s data kept separate and shared only with consent.',
+        'Tropos brings these together on one platform, with each organisation’s data kept separate and shared with others only with consent.',
       ] },
       { type: 'relation', h: 'Tropos and REAP', items: [
         { h: 'REAP', sub: 'The company', p: 'Renewable Energy Asset Performance Ltd., a renewable energy engineering company in Grenada. REAP develops Tropos, and uses its own engineering practice to decide what the software must be able to answer.' },
-        { h: 'Tropos', sub: 'The software', p: 'A family of seven products. An organisation that uses Tropos has its own account and its own data. REAP sees that data only where the organisation has given it a role.' },
+        { h: 'Tropos', sub: 'The software', p: 'A family of seven products. An organisation that uses Tropos has its own account and its own data. REAP’s staff use that data only where the organisation has given them a role, or has approved support for a limited time. As the operator of the service, REAP also runs the systems on which the data is stored; an agreement with each customer says who may do what there.' },
       ] },
       { type: 'text', h: 'Long-term direction', p: [
         'The first priority is dependable monitoring and reporting for renewable assets, then charging and fleet operations, then institutional reporting under formal agreements.',
@@ -365,10 +378,10 @@ export const PAGES = [
     sections: [
       { type: 'text', h: 'This website', p: [
         'This website sets no cookies, runs no scripts, has no forms and contacts no other website when you read it. Its typeface is served from this site.',
-        'The organisation hosting it may keep standard server logs (such as the address that requested a page and the time) to keep the service secure. Those logs are not used to identify or profile visitors.',
+        'The organisation that hosts it may keep standard server logs, such as the address that asked for a page and the time. REAP has not chosen that organisation yet. Which one it is, what it logs and for how long is stated here before the website is published.',
       ] },
       { type: 'text', h: 'The Tropos products', p: [
-        'The Tropos applications are separate from this website and have their own privacy notice, shown before an account is used.',
+        'The Tropos applications are separate from this website and process personal information, for example names, work and charging sessions. Tropos Driver shows a draft privacy notice. The notices of the other applications are still to be written and approved before customers use them.',
         'This statement is a draft and will be reviewed by counsel before the website is published.',
       ] },
     ],

@@ -157,12 +157,13 @@ main section.tight{padding-top:0}
 .state li{padding-left:24px;position:relative}
 .state li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.32}
 .tag{display:inline-block;font-weight:500;font-size:.8125rem;line-height:1.4;border-radius:999px;padding:4px 12px;white-space:nowrap}
-.t-live{background:var(--okBg);color:var(--ok)}.t-demo{background:var(--infoBg);color:var(--info)}.t-verify{background:var(--warnBg);color:var(--warn)}.t-planned{background:var(--planBg);color:var(--plan)}
+.t-live{background:var(--okBg);color:var(--ok)}.t-demo{background:var(--infoBg);color:var(--info)}.t-lab{background:var(--teal50);color:var(--accent)}.t-verify{background:var(--warnBg);color:var(--warn)}.t-planned{background:var(--planBg);color:var(--plan)}
 section.tinted .t-planned{background:#fff}
 .related{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
 .related a{display:grid;grid-template-columns:30px 1fr;gap:2px 14px;height:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;text-decoration:none;color:inherit;transition:border-color var(--base) var(--ease),background var(--base) var(--ease)}
 .related a:hover{border-color:#A9C6C5;background:#FCFDFC}.related .picon{width:26px;height:26px;color:var(--accent);grid-row:span 2}
 .related b{font-weight:600}.related span{color:var(--text2);font-size:.9688rem;line-height:1.5}
+.service .sub{color:var(--accent);font-weight:500;margin:0 0 12px}.service .intro{max-width:62ch}.service-note{margin:28px 0 8px;color:var(--text2);max-width:70ch}.service-note .tag{margin-right:8px}
 .relation{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
 .relation>div{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px}.relation h3{font-size:1.5rem;margin:0 0 2px}.relation .sub{color:var(--accent);font-weight:500;margin:0 0 12px}.relation p{margin:0;color:var(--text2)}
 .picnote{margin:28px 0 0;font-size:.8125rem;color:var(--muted)}.after{margin:28px 0 0}
@@ -180,7 +181,8 @@ footer h2{font-size:.875rem;color:var(--onDark);margin:0 0 12px;font-weight:600;
 footer ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}footer li a{display:inline-flex;align-items:center;min-height:28px}
 footer a{color:var(--onDarkMuted);text-decoration:none}footer a:hover{color:var(--onDark);text-decoration:underline}footer a[aria-current=page]{color:var(--onDark)}
 footer .fine{border-top:1px solid rgba(255,255,255,.1);margin-top:40px;padding-top:20px;font-size:.8438rem;max-width:none}
-/* ── Movement ── */
+/* ── Movement ── Text moves and never fades (C.11A): while it came in, it was below the contrast that people need to read it, and a reader who
+   stopped scrolling half-way stayed with half-visible text. */
 @media (prefers-reduced-motion:no-preference){
 html{scroll-behavior:smooth}
 @view-transition{navigation:auto}
@@ -194,13 +196,13 @@ html{scroll-behavior:smooth}
 .hero.home .eco-node{animation:appear 420ms var(--ease) backwards;animation-delay:200ms}
 .eco-node:nth-of-type(3){animation-delay:250ms!important}.eco-node:nth-of-type(4){animation-delay:300ms!important}.eco-node:nth-of-type(5){animation-delay:350ms!important}.eco-node:nth-of-type(6){animation-delay:400ms!important}.eco-node:nth-of-type(7){animation-delay:450ms!important}.eco-node:nth-of-type(8){animation-delay:500ms!important}
 .hero.home .eco-link{animation:flow 2.4s linear 2}
-@keyframes rise{from{opacity:0;translate:0 14px}}
-@keyframes appear{from{opacity:0}}
+@keyframes rise{from{translate:0 14px}}
+@keyframes appear{from{translate:0 8px}}
 @keyframes flow{to{stroke-dashoffset:-20}}
 }
-/* Sections come in as they are scrolled to, where the browser can tie an animation to scrolling. Nowhere else is anything hidden. */
+/* Sections come in as they are scrolled to, where the browser can tie an animation to scrolling. Nothing is hidden, there or elsewhere. */
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference) and (min-width:700px){
 .reveal{animation:reveal linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
-@keyframes reveal{from{opacity:.25;translate:0 22px}}
+@keyframes reveal{from{translate:0 22px}}
 }}
 @media print{*{animation:none!important;transition:none!important}header.site{position:static}.hero,.cta,section.dark,footer.site{background:#fff!important;color:#000!important}.hero *,.cta *,section.dark *,footer.site *{color:#000!important}.menu,.menu-btn,.more-btn{display:none!important}}`;
