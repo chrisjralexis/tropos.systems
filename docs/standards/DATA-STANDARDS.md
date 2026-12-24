@@ -18,6 +18,19 @@ Implemented in `packages/shared` (`units.ts`, `provenance.ts`, `domain/*`) and e
 | Availability | Charger: connector status + heartbeat freshness; a stale charger is never "available". Energy system: share of expected intervals reporting without fault |
 | Emissions | Versioned factors (`gd-grid-cm-2014`: 0.634 kg CO₂/kWh, UNFCCC CDM PSB0023, 2010–12 vintage, **status: verify**). Transport = ICE litres displaced × 2.31 kg/L − grid kWh × factor. Solar = generation × factor |
 
+## Rules that keep a figure honest (C.11A)
+
+An independent audit found that each of these had been broken somewhere. They hold for every new figure.
+
+| Rule | Where it is written | Watched by |
+|---|---|---|
+| **One rule decides which reading counts** (good quality, in service). Page, chart, list, report, comparison and national total ask the same function; no query has a condition of its own | `services/core-api/src/services/energy-basis.ts` | `c11a-energy-reference`: every case is asked for in five places |
+| **Each channel has its own source and quality.** Writing one channel never changes what is said about another | the same file; `channel_provenance` | `c11a-channel-merge` |
+| **A day belongs to the facility's clock** and has 92, 96 or 100 quarters | `localDate` and the periods in `packages/shared` | `clocks-*` of the reference cases |
+| **A day that people agree on belongs to REAP's clock** (approvals): `DEFAULT_TIMEZONE`, never the clock of the browser and never UTC | `delegationPeriod` in `packages/shared/src/field-edge.ts` | `c11a-field-together` |
+| **Outside the time of operation there is no figure.** The readings are kept and named | `energy-basis.ts` | `planned`, `service-dates` |
+| **A limit is said.** An answer or a file that stops at a number says so, with the number that exists | `services/own-export.ts` | `c11a-own-export` |
+
 ## Methodologies
 
 | Id | Formula | Notes |

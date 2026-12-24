@@ -2,9 +2,11 @@
 
 23 December 2026. **Developer-verified, with synthetic data.** Nothing was tagged, published, deployed, bought, registered or connected. No outside person has checked this phase.
 
+> **Corrected on 24 December 2026.** An [independent audit](c11a-audit-register.md) of the commit that brought this page found three high errors in Energy and Field. Three statements below were too strong when they were written and are marked with †. What holds today: [status](../00-current-status.md), [report of C.11A](phase-c11a-report.md).
+
 ## 1. Answer
 
-**The software is not what holds up a private staging. The recommendation is in two parts:**
+**The software is not what holds up a private staging.† The recommendation is in two parts:**
 
 | | |
 |---|---|
@@ -73,10 +75,10 @@ Checked and **not** a defect: pressing a save button twice does not save twice.
 | The same thing sent twice | Applied once: files, uploads, payments, visits, decisions | `c107-at-once`, `c94-upload-idempotency`, `field-offline` |
 | Stale readings | The page says up to when there are readings; a silent gateway raises an alert | `site-status`, `edge-monitor`, `c108-energy` |
 | Permissions | Every operation is tried without a sign-in and as a driver, and the data of another customer is refused | `isolation-matrix`, `c107-doors`, `c109-answers` |
-| Time zones | Days belong to the facility, also when clocks change | `timezones`, `local-periods`, `energy-import` |
+| Time zones | Days belong to the facility, also when clocks change † (M01: the import did it, the chart did not) | `timezones`, `local-periods`, `energy-import` |
 | A closed facility | History stays, nothing new starts, figures cover the days in service | `c107-closed-facility`, `c106-lifecycle` |
 | A failed upload | The file stays on the phone, or in the form, and can be sent again | `submit`, `field-phone`, `c109-refinements` |
-| Measured, reported, estimated, simulated, missing | Each figure says which it is | `c22-provenance`, `energy-import`, `c9-kpi-reference` |
+| Measured, reported, estimated, simulated, missing | Each figure says which it is † (H01: an import could change it) | `c22-provenance`, `energy-import`, `c9-kpi-reference` |
 
 **What failed on the way.** The first CI run of #89 stopped at three browser tests. All three were caused by the change itself: the facility list fitted the page to the last pixel on the development computer and was 10 px too wide in CI, and two older tests described the former list. The list has room to spare now, and a test measures the room. The whole browser suite should have been run before the push; it was from then on.
 On `main` after #89 the rehearsal of a recovery failed once: a new PostgreSQL container answers for a tenth of a second while it is only setting itself up, and our script took that for ready. Measured, reproduced and corrected: every wait asks in a way that the set-up cannot answer (`database-wait`). Only then was the job repeated. The product was not involved; the instructions for a real server are not either.

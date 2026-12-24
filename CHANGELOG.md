@@ -11,6 +11,11 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent audit: register and readiness (C.11A)
+
+- **Added (docs):** a [register](docs/qa/c11a-audit-register.md) of the nine findings with what became of each, and the [report](docs/qa/phase-c11a-report.md) of the phase. The [status](docs/00-current-status.md) answers seven questions about readiness one by one; statements that were too strong are marked where they stand.
+- **Changed (docs):** the [takeover package](docs/111-developer-takeover-package.md) names what the audit found and plans with a reserve: 320 to 635 engineer-hours. Rules that keep a figure honest are in the [data standard](docs/standards/DATA-STANDARDS.md).
+
 ### Findings of an independent audit: the website (C.11A)
 
 - **Fixed (website):** words were hard to read while a page moved in. Text shifts into its place now and does not fade.

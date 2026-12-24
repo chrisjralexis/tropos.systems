@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// Requests that a page makes in the background may still be under way when a test has seen what it wanted (C.10.3).
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test('design prototype is still served unchanged', async ({ page }) => {
   const r = await page.goto('http://127.0.0.1:3000/prototype/operations.dc.html');
   expect(r?.status()).toBe(200);

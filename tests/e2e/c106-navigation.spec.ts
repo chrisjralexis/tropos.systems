@@ -3,6 +3,9 @@
 // country or period before is ever shown under the new one. Synthetic data only.
 import { test, expect, type Page, type Route } from '@playwright/test';
 
+// Requests that a page makes in the background may still be under way when a test has seen what it wanted (C.10.3).
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test.use({ contextOptions: { reducedMotion: 'no-preference' } }); // with movement, unlike the rest of the suite
 
 const OPS = 'http://127.0.0.1:3000', ENERGY = 'http://127.0.0.1:5174', TRANSITION = 'http://127.0.0.1:5176', FIELD = 'http://127.0.0.1:5177', DRIVER = 'http://127.0.0.1:8081/';

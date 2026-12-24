@@ -1,12 +1,12 @@
 # Owner action register
 
-Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03, OA-C107-01 and 02, OA-C108-01 and 02, OA-C108A-01 and 02, OA-C109-01 in C.10. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
+Actions that only the owner (REAP) can take or approve. This is the single register: OA-01 to OA-23 were raised in C.8, OA-24 to OA-31 in C.9.0, OA-32 to OA-34 in C.9.1, OA-35 to OA-37 in C.9.2, OA-38 to OA-40 in C.9.3, OA-41 onwards in C.9.4, OA-C963-01 to 03 in C.9.6.3, and OA-C9R-01 to 03 in C.9R; OA-C9H-01 to 03 in C.9H; OA-C9I-01 to 05 in C.9I; OA-C10-01, OA-C101-01 and 02, OA-C102-01 and 02, OA-C104-01, OA-C105-01 and 02, OA-C106-01 to 03, OA-C107-01 and 02, OA-C108-01 and 02, OA-C108A-01 and 02, OA-C109-01 in C.10; OA-C11A-01 and 02 in C.11A. Entries marked Done or Decided are closed. **For the others: none of them has been done**: the software work never takes these steps on the owner's behalf.
 
 The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-to-e.md). The plain-language hosting steps are in the [owner's guide](../90-owner-domain-and-hosting-guide.md).
 
 ## What is still to decide, in order of importance
 
-Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the table below is named here once. Costs: [93](../93-infrastructure-schedule-and-budget.md). The way to staging in the order of the work, with what each step needs first: [111 §6](../111-developer-takeover-package.md#6-the-way-to-private-staging-in-order). What each step of a staging system needs: [107](../107-staging-readiness.md).
+Brought up to date on 24 December 2026, after the independent audit (C.11A). Every open entry of the table below is named here once. Costs: [93](../93-infrastructure-schedule-and-budget.md). The way to staging in the order of the work, with what each step needs first: [111 §6](../111-developer-takeover-package.md#6-the-way-to-private-staging-in-order). What each step of a staging system needs: [107](../107-staging-readiness.md).
 
 **Now, without cost**
 
@@ -23,7 +23,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 |---:|---|---|
 | 5 | **OA-14** the budget · **OA-C109-01** the professional developer | Nothing can be ordered without the first, and nobody sets it up without the second |
 | 6 | **OA-09** domain and DNS · **OA-10, OA-33** server · **OA-11** PostgreSQL · **OA-12** storage · **OA-13** identity provider | They take the longest |
-| 7 | **OA-C105-01** `libc6` | Stops the image. Decide when the server is ready, after a new scan |
+| 7 | **OA-C11A-01** a new candidate, `1.0.0-rc.5` · **OA-C105-01** `libc6` ([one page to decide on](../security/c11a-release-security-decision.md)) | rc.4 does not have the corrections of the audit. `libc6` stops the image: decide when the server is ready, after a new scan |
 | 8 | **OA-42, OA-C9R-01** HAProxy, ClamAV, Traefik | The same scan |
 | 9 | **OA-24, OA-40** publish the image, privately · **OA-08** GitHub environments | Needs 7 |
 | 10 | **OA-39** who may reach staging · **OA-27** who answers an incident · **OA-C9V-06** database login · **OA-C961-02** storage check · **OA-C96-02, OA-C106-03** the daily look for forgotten files | While it is set up |
@@ -46,7 +46,7 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 | # | Decision |
 |---:|---|
 | 19 | **OA-04** licence · **OA-05** trade mark · **OA-18, OA-30** prices · **OA-C963-03** promised response times · **OA-36** share of a charger host |
-| 20 | **OA-26** the website: [six answers on one page](../106-website-publication-runbook.md#0--for-the-owner-one-page) |
+| 20 | **OA-26**, **OA-C11A-02** the website and the name of the first service: [six answers on one page](../106-website-publication-runbook.md#0--for-the-owner-one-page) |
 | 21 | **OA-C9H-01, 02, 03** employee trial, Edge laboratory, gateways to buy |
 | 22 | **OA-16, OA-17, OA-31** external AI · **OA-22** statistics authority · **OA-23** drones · **OA-C96-03** competitor pages |
 
@@ -143,3 +143,5 @@ Brought up to date on 23 December 2026 for `1.0.0-rc.4`. Every open entry of the
 | OA-C108A-01 | Ask the engineering lead to confirm how a partly recorded day counts in the expected generation: by its intervals between 06:00 and 18:00 on the facility's clock ÷ 48, the same daylight as for availability ([definition](../standards/DATA-STANDARDS.md)). Before C.10.8A it was ÷ 96 over 24 hours | A portal without rows at night halved the expectation and hid a weak plant. Complete days are the same either way. It belongs to the check of the calculations ([109 §5](../109-independent-assessment-packages.md#5--energy-calculations-and-reports)) | A report that carries REAP's name | Before the pilot |
 | OA-C108A-02 | **Done 23 Dec 2026.** The annotated tag `v1.0.0-rc.4` names `a1ce372`, after all eight checks, both native builds, the start on Windows and the developer commands on Windows and macOS passed on that `main` commit ([evidence](c10.2-release-readiness.md#16-nomination-of-100-rc4)). Publishing an image (OA-C105-01, then OA-24) and deploying are separate | A tag can never be moved | — | Done |
 | OA-C109-01 | Appoint a professional developer who brings Tropos to private staging and looks after it, and a deputy. Prepared: [what the job is, 256 to 488 engineer-hours, what a contract can ask for and how each result is checked, whom to look for, the first 30 days](../111-developer-takeover-package.md). Its parts 8 and 11 are drafts: change them, and have counsel read the contract. Prices and offers stay out of the repository | The software cannot be deployed by those who wrote it: accounts, servers and secrets belong to REAP and to a person it trusts | Private staging, and everything after it | With OA-14 |
+| OA-C11A-01 | Decide on a new candidate, `1.0.0-rc.5`, from `main` as it is after C.11A ([proposal](phase-c11a-report.md#16-release-candidate)). Two approvals: the pull request that sets the version, then the tag on one named commit | rc.4 has errors in figures of Energy and in approvals of Field that are corrected since | Private staging | With OA-C105-01, when the server is ordered. Earlier has no use |
+| OA-C11A-02 | Say whether **REAP Solar Asset Performance Service, powered by Tropos Energy and Tropos Field** is the service and the name REAP wants. The website, not published, names it as "in preparation", without prices, savings or promises | It would be REAP's first public offer | Website | With OA-26 |

@@ -49,3 +49,20 @@ the history without making the product better.
 | The payment simulator answers questions that a real provider may answer differently (late capture, "not found") | Assumptions about money | Check against the provider's documentation and test account | with the integration |
 | Export is switched off, with the reason, on nine Operations screens without a live table | Less export; never wrong data | Add a live table when the screen gets one | M |
 | Diagrams are checked for structure, not drawn | A diagram could look broken on GitHub | Draw them once in CI with `mermaid` in Chromium | S |
+
+## 11.4 · The large files, after the audit (C.11A)
+
+An independent audit named six large files (L01) and asked to divide them only where that has a shown benefit. Looked at on 24 December 2026; changes are counted since `v1.0.0-rc.1`:
+
+| File | Lines | Changes, of them corrections | Judgement |
+|---|---:|---:|---|
+| `services/core-api/src/services/energy-basis.ts` | 77 | new | **Extracted in C.11A.** Which reading counts, and how two sources of one interval join, was written in several places and differed (H01, H02). It is written once now |
+| `packages/shared/src/field-edge.ts` | — | — | The days of an approval were worked out in two screens. One function now (H03) |
+| `apps/operations/src/OpsApp.tsx` | 1,568 | 10, 3 | Not divided. No audited error came from it. Way out: §11.2, one view at a time, with the next change of a view |
+| `apps/driver/src/state/AppState.tsx` | 1,165 | 2, 0 | Not divided: it hardly changes, and Driver is not in the first offering |
+| `services/core-api/src/modules/transition.ts` | 1,017 | 5, 3 | Not divided: long, in clear sections |
+| `apps/field/src/FieldApp.tsx` | 767 | 14, 6 | **The next one to divide,** when Field changes after the first trial with technicians: visit, evidence and time entries are separate screens in one file |
+| `services/core-api/src/modules/field.ts` | 730 | 10, 4 | Not divided: the rules are in the database and in `packages/shared`, the file is routes |
+| `services/core-api/src/modules/energy-reports.ts` | 591 | 5, 2 | Not divided: the figures come from `energy-basis` and `services/energy-report-input.ts` |
+
+Dividing them now would touch about 5,800 lines without correcting an error, just before a candidate and a change of developer. A new developer who divides `FieldApp.tsx` also learns the product by it.
