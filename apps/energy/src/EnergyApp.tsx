@@ -461,9 +461,9 @@ export function EnergyApp() {
         : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} open={route.tab} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
-        : route.name === 'privacy' ? <PrivacyPage key={token ?? ""} request={client.request} noticeKey="work" sections={WORK_NOTICE} failure={errText} actions={<Button loading={ui.busy === 'my-data'} onClick={() => void myData()}>Download my data</Button>}>
+        : route.name === 'privacy' ? <div style={{ marginTop: 12 }}><PrivacyPage key={token ?? ""} request={client.request} noticeKey="work" sections={WORK_NOTICE} failure={errText} actions={<Button loading={ui.busy === 'my-data'} onClick={() => void myData()}>Download my data</Button>}>
             {(me?.permissions ?? []).includes('organisation.export') ? <OrganisationCopy fetcher={fetcher} accountKey={token ?? ''} /> : null}
-          </PrivacyPage>
+          </PrivacyPage></div>
         // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
         : !portfolio.data ? (portfolio.error ? null : <PortfolioLoading />)
         : <PortfolioWorkspace sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
