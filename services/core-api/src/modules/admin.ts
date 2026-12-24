@@ -8,6 +8,7 @@ import { profileOf } from '../config';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, requireAuth } from './common';
 import { ctxFor, hasPerm } from '../auth/principal';
+import { sendInvitation } from './identity';
 import { ApiError } from '../http/errors';
 import { redactString } from '../obs/log';
 
@@ -126,7 +127,8 @@ export function registerOnboarding(app: Hono<Env>, deps: Deps) {
         [invId, req.id, req.adminEmail, createHash('sha256').update(token).digest('hex'), p.userId, expires]);
       await audit(q, c, { tenantId: req.id, action: 'tenant.onboarded', category: 'config', targetType: 'tenant', targetId: req.id, detail: { kind: req.kind, plan: req.planId } });
     });
-    return c.json({ id: req.id, adminInvitation: { id: invId, expiresAt: expires, ...(deps.cfg.TROPOS_ENV === 'production' ? {} : { token }) } }, 201);
+    const delivery = await sendInvitation(deps, { id: invId, tenantId: req.id, email: req.adminEmail, role: 'org_admin', token, expires, by: p.userId });
+    return c.json({ id: req.id, adminInvitation: { id: invId, expiresAt: expires, delivery, ...(deps.cfg.TROPOS_ENV === 'production' ? {} : { token }) } }, 201);
   });
 
   const DeptIn = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), name: z.string().min(2).max(80), budgetMinor: z.number().int().min(0).max(1_000_000_000).default(0) });

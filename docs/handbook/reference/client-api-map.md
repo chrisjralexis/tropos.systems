@@ -49,6 +49,7 @@
 | [`Reports.tsx`](../../../apps/energy/src/Reports.tsx) | `/v1/energy/report-revisions/{…}`<br>`/v1/energy/report-revisions/{…}/acknowledgements`<br>`/v1/energy/report-revisions/{…}/document`<br>`/v1/energy/reports/{…}`<br>`/v1/energy/reports/{…}/revisions`<br>`/v1/energy/sites/{…}/commissioning`<br>`/v1/energy/sites/{…}/reports`<br>`/v1/field/visits` |
 | [`SetupSummary.tsx`](../../../apps/energy/src/SetupSummary.tsx) | `/v1/energy/sites/{…}/commissioning`<br>`/v1/energy/sites/{…}/onboarding` |
 | [`SolarResource.tsx`](../../../apps/energy/src/SolarResource.tsx) | `/v1/public-data/solar-resource` |
+| [`Waiting.tsx`](../../../apps/energy/src/Waiting.tsx) | `/v1/energy/waiting` |
 
 ## Tropos Transition
 

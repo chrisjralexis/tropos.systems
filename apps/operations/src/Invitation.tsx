@@ -12,6 +12,9 @@ const store: KeyValueStore = {
   set: (k, v) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* unavailable */ } },
 };
 
+/** Where the role leads: an owner of a solar system was left in Operations, which has nothing for them (C.11B). */
+export const appOf = (role: string) => (/^(energy_|om_)/.test(role) ? 'Tropos Energy' : /^(field_technician|field_engineer)$/.test(role) ? 'Tropos Field' : /^(field_supervisor|dispatcher|service_manager)$/.test(role) ? 'Tropos Energy, under Field work' : role === 'fleet_driver' ? 'Tropos Driver' : 'Tropos Operations');
+
 export function AcceptOrgInvitation({ token }: { token: string }) {
   const [mode, setMode] = useState<'dev' | 'oidc' | null | 'unreachable'>(null);
   const [name, setName] = useState('');
@@ -30,7 +33,8 @@ export function AcceptOrgInvitation({ token }: { token: string }) {
       const b = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg({ tone: 'warn', text: b?.error?.message ?? 'The invitation could not be accepted.' }); return; }
       store.set(INVITE_KEY, null);
-      setMsg({ tone: 'ok', text: 'Invitation accepted. In this sandbox, sign in from the Experience Centre with the synthetic account; in production you sign in with your organisation account.' });
+      const app = appOf(String((b as { role?: string }).role ?? ''));
+      setMsg({ tone: 'ok', text: `Invitation accepted. Your work is in ${app}. In this sandbox, sign in from the Experience Centre with the synthetic account; in production you open that application and sign in with your organisation account.` });
     } catch { setMsg({ tone: 'warn', text: 'Tropos could not be reached. Check your connection and try again; the invitation is still valid.' }); }
     finally { setBusy(false); }
   };

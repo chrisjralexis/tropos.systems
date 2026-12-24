@@ -113,6 +113,16 @@ describe('C.7.3 transactional messages', () => {
     expect(id).toBeTruthy();
   });
 
+  it('C.11B: the first administrator of a new organisation gets the link too, and only the link that works', async () => {
+    const r = await h.req('POST', '/v1/tenants', { as: U.admin, body: { id: 'ten_c11b_first', name: 'SYNTHETIC First Customer', kind: 'energy_client', planId: 'energy_per_site', products: ['energy'], adminEmail: 'c11b.first@example.invalid' } });
+    expect(r.status).toBe(201); expect(r.json.adminInvitation.delivery).toBe('queued');
+    await runJobs();
+    const mail = outbox().filter((m) => m.to === 'c11b.first@example.invalid'); expect(mail).toHaveLength(1);
+    expect(mail[0]!.text).toContain(r.json.adminInvitation.token); expect(mail[0]!.text).toContain('SYNTHETIC First Customer');
+    expect((await h.req('POST', '/v1/invitations/accept', { body: { token: r.json.adminInvitation.token, displayName: 'SYNTHETIC administrator' } })).status).toBeLessThan(300);
+    expect((await sys(`SELECT secret_ciphertext, state FROM outbound_messages WHERE subject_id=$1`, [r.json.adminInvitation.id]))[0]).toEqual({ secret_ciphertext: null, state: 'sent' });
+  });
+
   it('administrators see delivery state (redacted recipients, no bodies or secrets); others cannot', async () => {
     const r = await h.req('GET', '/v1/platform/messages', { as: U.admin });
     expect(r.status).toBe(200);

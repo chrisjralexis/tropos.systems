@@ -129,3 +129,15 @@ Procedure: `docs/17-release-gates.md §4`, updated in Phase 3:
 - **Not decided** (D7, OA-15): the text; whether a person has to read it before the first use; whether employees and customers need different texts.
 
 **To put an approved text in force:** change the text and the version (without `-draft`) and set `approved` in `packages/shared/src/privacy-notice.ts`, in a pull request that names REAP's approval. Everybody is then shown the new version as unread. If it has to be read before the first use, that is a small change in both applications; it was not built, because nobody has decided it.
+
+## 3d · Photographs from Tropos Field (C.11B)
+
+A telephone writes the place where it was into every photograph. Until C.11B, Tropos kept it, and the customer could read from a file where a technician had been,
+although Tropos Field says that it does not follow where people are.
+
+- Tropos Field takes the position out **on the telephone, before the photograph is kept there**: the GPS part of Exif, XMP and text blocks, and whatever is hung on behind the picture (some telephones add a short film). JPEG, PNG and WebP.
+- What stays: the picture, byte for byte, its orientation, and in a JPEG or WebP when and with what device it was taken. That belongs to the evidence.
+- A photograph that cannot be read is refused, and the technician takes it again.
+
+**What this does not do:** it changes no photograph that was stored before; it does not look into a PDF; it does not apply to a file that somebody uploads in Tropos Energy, or that another program sends to the API. And it does not blur a face: a photograph can show people, and the draft notice says so.
+**For REAP and counsel:** whether the time and the device may stay, and whether photographs that exist when real use begins have to be checked. Today only invented ones exist.

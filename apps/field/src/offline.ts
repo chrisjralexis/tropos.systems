@@ -18,6 +18,7 @@
 //    a photo is enough for that on a phone with little memory). It is never sent. Saving the record removes it in the same
 //    write that queues the record, so a saved record can never come back as a draft and be recorded twice.
 //  • Browser storage is protected by the device lock and browser profile only. It is not validated secure storage.
+import { withoutPosition } from './photo-position';
 import { FIELD_OFFLINE_SCHEMA, FIELD_SYNC_MAX_BYTES, FIELD_SYNC_RESULTS, WORK_PACKAGE_OFFLINE_HOURS, type FieldSyncKind, type FieldSyncResult } from '@tropos/shared';
 
 export interface KV {
@@ -181,6 +182,11 @@ export class FieldStore {
   async enqueueEvidence(visitId: string, file: Blob, filename: string, contentType: string, observation: EvidenceOp['observation']): Promise<string> {
     if (file.size > 15 * 1024 * 1024) throw new Error('Files above 15 MB cannot be sent as evidence from Field (large survey data needs a separate route).');
     const { queue } = this.k, pk = this.pkg(visitId), dk = this.draftKey(visitId);
+    // The place where a photograph was taken is not kept, neither here nor anywhere else (C.11B).
+    if (contentType.startsWith('image/')) {
+      try { file = new Blob([withoutPosition(new Uint8Array(await file.arrayBuffer())) as Uint8Array<ArrayBuffer>], { type: contentType }); }
+      catch { throw new Error('This photograph cannot be read. Take it again, or choose another.'); }
+    }
     return this.kv.update([queue, pk, dk], (c) => {
       const pkg = c[pk] as WorkPackage | undefined;
       if (!pkg || this.expired(pkg)) throw new Error('Download the visit before working offline (or the offline copy has expired).');

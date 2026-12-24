@@ -156,7 +156,7 @@ test('organisation admin invites a driver from Users & access', async ({ page })
   await page.getByRole('link', { name: /^Users/ }).first().click();
   await page.getByLabel('Email').fill(`e2e.${Date.now()}@example.invalid`);
   await page.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByText(/single-use invitation code/)).toBeVisible();
+  await expect(page.getByText(/give this link to e2e\..*yourself/)).toBeVisible(); await expect(page.getByText(/^http.*\/\?invite=/)).toBeVisible(); // a link, not a bare code (C.11B)
   await expect(page.getByText('PENDING').first()).toBeVisible();
 });
 
@@ -164,8 +164,9 @@ test('platform admin onboards an organisation', async ({ page }) => {
   await page.goto(`${OPS}/?role=admin`);
   await signedIn(page);
   const id = `ten_e2e_${Date.now().toString(36)}`;
-  await page.getByLabel('Organisation id').fill(id);
   await page.getByLabel('Name', { exact: true }).fill('E2E Fleet (fictional)');
+  await expect(page.getByLabel('Organisation id')).toHaveValue('ten_e2e_fleet_fictional'); // suggested from the name (C.11B)
+  await page.getByLabel('Organisation id').fill(id);
   await page.getByLabel('First administrator email').fill('e2e.admin@example.invalid');
   await page.getByRole('button', { name: 'Create organisation' }).click();
   await expect(page.getByText(/Organisation created/)).toBeVisible();

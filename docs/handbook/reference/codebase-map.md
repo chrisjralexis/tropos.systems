@@ -29,6 +29,7 @@ Folder: `services/core-api/src/modules`
 | [`energy-onboarding.ts`](../../../services/core-api/src/modules/energy-onboarding.ts) | Onboarding checklist for a solar asset owner. | `/v1/energy` |
 | [`energy-reports.ts`](../../../services/core-api/src/modules/energy-reports.ts) | Controlled engineering reports. | `/v1/energy` (13) |
 | [`energy-services.ts`](../../../services/core-api/src/modules/energy-services.ts) | Tropos Energy — performance analytics and REAP technical services. | `/v1/energy` (3), `/v1/inspections` (6), `/v1/findings` (3), `/v1/warranty-claims` (3) |
+| [`energy-waiting.ts`](../../../services/core-api/src/modules/energy-waiting.ts) | GET /v1/energy/waiting: what waits for an answer of the person who asks (C.11B). | `/v1/energy` |
 | [`energy.ts`](../../../services/core-api/src/modules/energy.ts) | Tropos Energy API: solar/storage site summaries, performance, recommendations, EV balance and work orders. | `/v1/energy` (5), `/v1/work-orders` (2) |
 | [`field-diagnostics.ts`](../../../services/core-api/src/modules/field-diagnostics.ts) | Edge diagnostic sessions inside Field visits (migration 0081; ADR-0010 §1; docs/98 §7 step 3). | `/v1/field` (5) |
 | [`field-edge.ts`](../../../services/core-api/src/modules/field-edge.ts) | What Field and Edge share: permission for a service partner, labels of equipment, and which source of a value wins (ADR-0009, ADR-0010; docs/98 §2; migration 0069). | `/v1/service-delegations` (4), `/v1/assets`, `/v1/energy` (3) |
@@ -160,6 +161,7 @@ Folder: `packages/shared/src`
 | [`api-types.ts`](../../../packages/shared/src/api-types.ts) | Wire DTOs returned by the Core API (v1). Keep in sync with docs/api/openapi.yaml. |
 | [`brand.ts`](../../../packages/shared/src/brand.ts) | Tropos Systems branding (Phase 6.7.3): one place for the ecosystem and product names, the proposed tagline, product descriptions and application titles, so screens, page titles and documents stay consistent. |
 | [`capabilities.ts`](../../../packages/shared/src/capabilities.ts) | Subsystem capabilities and deployment profiles. |
+| [`codes.ts`](../../../packages/shared/src/codes.ts) | A code for something that a person has named: ten_ (organisation) or esite_ (facility), with small letters, numbers and "_" only. |
 | [`csv.ts`](../../../packages/shared/src/csv.ts) | One CSV writer for every Tropos export and one reader for every import (Operations, Energy, Transition, Core reports). |
 | [`design-tokens.ts`](../../../packages/shared/src/design-tokens.ts) | Tropos design language (Phase 6.6; Design System 2.0 in C.9.5 moved the values to @tropos/design-tokens): the palette the four applications already use, given semantic names. |
 | [`domain/charging.ts`](../../../packages/shared/src/domain/charging.ts) | Charging session + charger command lifecycles and tariff pricing. |
@@ -265,6 +267,7 @@ Folder: `apps/energy/src`
 | [`SiteWork.tsx`](../../../apps/energy/src/SiteWork.tsx) | Alarms and work orders of one facility (C.10.7: on the design system; before, the actions for an alarm stood in a second list below the first, and an alarm that was acknowledged or already had a job looked like one that nobody had … |
 | [`SolarResource.tsx`](../../../apps/energy/src/SolarResource.tsx) | Tropos Energy — Solar Resource Intelligence (Phase 6.7.3). |
 | [`Template.tsx`](../../../apps/energy/src/Template.tsx) | Shell: chrome, navigation, modals and toasts Ported from the original Tropos design prototype (design/claude-design-2026-11-30/Tropos Energy.dc.html) with tools/dc-to-react, then maintained by hand. |
+| [`Waiting.tsx`](../../../apps/energy/src/Waiting.tsx) | "Waiting for you" on the first page: what only the person who is signed in can answer (C.11B; Core: energy-waiting.ts). |
 | [`attention.ts`](../../../apps/energy/src/attention.ts) | One answer to "which facilities need somebody, and why". |
 | [`dates.ts`](../../../apps/energy/src/dates.ts) | One way to write a date on every Energy screen. |
 | [`edge-health.ts`](../../../apps/energy/src/edge-health.ts) | What Energy may say about a gateway's own health reports (B49). |
@@ -379,6 +382,7 @@ Folder: `apps/field/src`
 | [`main.tsx`](../../../apps/field/src/main.tsx) | Where the application starts. |
 | [`number.ts`](../../../apps/field/src/number.ts) | Reading a number a person typed on a phone. |
 | [`offline.ts`](../../../apps/field/src/offline.ts) | Tropos Field offline store (ADR-0009 §5 and §7; docs/98 §5). Pure logic over a small key-value interface so it can be tested without a browser. |
+| [`photo-position.ts`](../../../apps/field/src/photo-position.ts) | A telephone writes where it was into every photograph. |
 | [`submit.ts`](../../../apps/field/src/submit.ts) | What a technician should know before a visit leaves their hands. |
 | [`transport.ts`](../../../apps/field/src/transport.ts) | The network side of the offline store. |
 

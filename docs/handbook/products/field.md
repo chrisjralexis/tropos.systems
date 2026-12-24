@@ -31,6 +31,7 @@ The states and who may move between them are in `VISIT_ACTIONS` (`packages/share
 | `apps/field/src/FieldApp.tsx` | Screens: sign-in, visits, one visit, unsent work |
 | `apps/field/src/offline.ts` | The offline store: queue of operations, drafts, work packages. Pure logic, tested without a browser. **Read its header first** |
 | `apps/field/src/idb.ts` | The store in IndexedDB |
+| `apps/field/src/photo-position.ts` | Takes the position out of a photograph before it is kept |
 | `apps/field/src/transport.ts`, `submit.ts` | Sending the queue, uploading evidence, submitting |
 | `apps/field/public/sw.js` | Service worker: keeps the app's own files, never data |
 | `apps/field/server.mjs` | Production server: CSP, `/bff` session, `/api` proxy |
@@ -58,6 +59,7 @@ Endpoints: [API reference](../reference/api.md) (`/v1/field/…`, `/v1/service-d
 - **Measurements carry their origin** (`manual`, `instrument`, `imported`, `calculated`, `edge`, `synthetic`). "Calibrated" needs a stored document and a date that has not passed, both judged on the day the reading was taken, however late it arrives (`field_instrument_certificates`). An instrument taken out of use keeps the readings made before that.
 - **No acceptance limits.** Forms record what was seen. All templates are drafts until REAP engineering approves them.
 - **Hours are recorded, not measured.** The technician types from and to; a supervisor who did not work on the visit confirms or returns them. Hours that lie in the future are refused; hours of one person that overlap are pointed out to the supervisor, and nothing is deducted. They belong to the provider and are never shown to the customer. No pay, no rates, no comparison between people.
+- **A photograph has no position.** It is taken out on the phone, before the photograph is kept ([19 §3d](../../19-privacy.md)).
 - **Not built, by decision:** location tracking, productivity scores, pay or labour rates.
 
 ## Permissions and boundaries

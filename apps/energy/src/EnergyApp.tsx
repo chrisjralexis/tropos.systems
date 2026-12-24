@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
 import { Button, ErrorState, PrivacyPage, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
 import { OrganisationCopy } from './OrganisationCopy';
+import { WaitingForYou } from './Waiting';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, ownDataCopy, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
@@ -284,7 +285,7 @@ export function EnergyApp() {
   const known = siteId ? everySite.find((s) => s.id === siteId) : undefined;
   // C.9.1 (A11Y-C91-01, WCAG 2.4.3) and C.10.6: the browser tab, the scroll position and the keyboard follow the screen. A
   // period or a section of the same site is not another screen: the page stays where it is.
-  const [ask, question] = useAsk();
+  const [ask, question] = useAsk(), [setup, setSetup] = useState(0);
   const siteName = d?.name ?? known?.name;
   useScreen({
     product: 'Tropos Energy', title: !token ? null : siteId ? (siteName ? `${tab === 'overview' ? '' : `${SITE_TABS.find(([k]) => k === tab)![1]}, `}${siteName}` : null) : VIEW_TITLE[route.name as keyof typeof VIEW_TITLE],
@@ -466,7 +467,7 @@ export function EnergyApp() {
           </PrivacyPage></div>
         // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
         : !portfolio.data ? (portfolio.error ? null : <PortfolioLoading />)
-        : <PortfolioWorkspace sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
+        : <><WaitingForYou key={token ?? ''} fetcher={fetcher} accountKey={token ?? ''} /><PortfolioWorkspace register={writeEnergy ? () => setUi((u) => ({ ...u, form: 'site-new' })) : undefined} sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} /></>}
     </>) : token && !siteId && route.name === 'portfolio' && !account.error ? <PortfolioLoading /> : null,
     portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'privacy' ? 'What Tropos holds about you, and how to get a copy' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     backToPortfolio: () => { location.hash = portfolioReturn(); },
@@ -492,7 +493,7 @@ export function EnergyApp() {
     // C.9.1 (C91-ENG-02): an account without an Energy role (for example an organisation administrator, who manages people
     // but sees no energy data by role) is told what is missing and who can grant it, not shown a technical load error.
     error: me && !me.permissions.includes('energy.read')
-      ? `Your account (${me.roles || 'no role'}) has no access to energy data. An organisation administrator can invite you with the Energy owner or Energy manager role; an administrator can also hold one of those roles.`
+      ? `Your account has no access to energy data. ${me.tenants.some((t) => t.role === 'org_admin') ? 'As administrator you invite people, in Tropos Operations under Users & access. To see the facilities yourself you need the role Energy owner as well: another administrator of your organisation, or REAP, can give it to you.' : 'An administrator of your organisation, or REAP, can invite you with the role Energy owner or Energy manager.'}`
       : account.error && !me && token ? `Your account could not be read, so nothing is shown. ${account.error}`
       : portfolio.error ? `The portfolio could not be loaded. ${portfolio.error}` : site.error ? `This site could not be loaded. ${site.error}` : '',
     retry: me && !me.permissions.includes('energy.read') ? null : () => { account.reload(); portfolio.reload(); site.reload(); siteWork.reload(); }, // retrying cannot grant access
@@ -525,7 +526,7 @@ export function EnergyApp() {
       {can('energy.write') ? (ui.form === 'site-new'
       ? <SiteForm mode="create" tenants={[...new Map((me?.tenants ?? []).filter((t) => t.role === 'energy_manager' || t.role === 'platform_admin').map((t) => [t.id, { id: t.id, name: t.name }])).values()]}
           onCancel={() => setUi((u) => ({ ...u, form: null }))}
-          onSave={(f) => void act('site', () => client.request('POST', '/v1/energy/sites', { tenantId: f.tenantId, portfolio: f.portfolio, id: f.id, name: f.name, segment: f.segment, parish: f.parish, lat: Number(f.lat), lng: Number(f.lng), dcKwp: Number(f.dcKwp), ...(f.acKw ? { acKw: Number(f.acKw) } : {}), refYieldPerDay: Number(f.refYieldPerDay || 4.4), ...(f.targetCommissioningOn ? { targetCommissioningOn: f.targetCommissioningOn } : {}) }), 'Site registered.')} />
+          onSave={(f) => void act('site', () => client.request('POST', '/v1/energy/sites', { tenantId: f.tenantId, portfolio: f.portfolio, id: f.id, name: f.name, segment: f.segment, parish: f.parish, lat: Number(f.lat), lng: Number(f.lng), dcKwp: Number(f.dcKwp), ...(f.acKw ? { acKw: Number(f.acKw) } : {}), refYieldPerDay: Number(f.refYieldPerDay || 4.4), ...(f.targetCommissioningOn ? { targetCommissioningOn: f.targetCommissioningOn } : {}) }), 'Site registered. Next: say since when it has been in service.').then((done) => { if (done) location.hash = `#/site/${f.id}/commissioning`; })} />
       : <button onClick={() => setUi((u) => ({ ...u, form: 'site-new' }))} style={{ marginTop: '16px', minHeight: '34px', padding: '0 13px', border: '1px solid #174C4F', borderRadius: '8px', background: '#174C4F', color: '#F6F5F2', font: '600 12.5px Archivo,sans-serif', cursor: 'pointer' }}>Register a client site</button>) : null}
       {/* C.7.4: reporting consent for the organisation's administrator (Energy-only customers need no Operations access). */}
       {(me?.tenants ?? []).some((t) => t.role === 'org_admin')
@@ -539,9 +540,9 @@ export function EnergyApp() {
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
             onSave={(f) => void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, { name: f.name, dcKwp: Number(f.dcKwp), ...(f.acKw ? { acKw: Number(f.acKw) } : {}), ...(f.refYieldPerDay ? { refYieldPerDay: Number(f.refYieldPerDay) } : {}) }), 'Site updated.')} />
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
-      {tab === 'commissioning' ? <MainAndSide main={<CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} />}
-        side={<><LifecycleCards siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} />
-          {isClosed ? null : <OnboardingCard siteId={d.id} fetcher={fetcher} />}</>} /> : null}
+      {tab === 'commissioning' ? <MainAndSide main={<CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { setSetup((x) => x + 1); site.reload(); portfolio.reload(); }} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} />}
+        side={<><LifecycleCards key={`life-${setup}`} siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} />
+          {isClosed ? null : <OnboardingCard key={`setup-${setup}`} siteId={d.id} fetcher={fetcher} />}</>} /> : null}
       <Stack>
         {/* C.9.5: Overview stays concise; onboarding and commissioning have their own tab, linked from a summary. */}
         {tab === 'overview' && !isClosed ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}

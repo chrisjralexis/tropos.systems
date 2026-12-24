@@ -95,6 +95,8 @@ test('Phase C.1: site form preserves AC capacity and validates numeric inputs be
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await saved).status()).toBe(201);
   await expect(page.getByText('Site registered.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /commissioning/i }).first()).toBeVisible(); // the next step opens by itself (C.11B)
+  await page.goto(`${energy}/#/`);
   await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /C1 SYNTHETIC registered planned facility/ }).click();
   await expect(page.getByText(/223.2 kWp.*200 kW AC/).first()).toBeVisible();
   await expect(page.getByText(/planned, not yet commissioned/).first()).toBeVisible();

@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 373.
+**Operations:** 374.
 
 ## System and identity (21)
 
@@ -184,7 +184,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/vehicles` | The caller registers their own vehicle (personal, no telematics). Fleet vehicles are created in Operations |  | 201 400 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 | POST | `/v1/vehicles/{id}/archive` | Remove one of the caller's own vehicles (archived; receipts keep it). Refused while charging or while its data sharing is active |  | 200 404 409 | [vehicles.ts](../../../services/core-api/src/modules/vehicles.ts) |
 
-## Energy, assets and maintenance (82)
+## Energy, assets and maintenance (83)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -252,6 +252,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/energy/sites/{id}/update` | Update an energy site (energy.write). C.9.5 F1: targetCommissioningOn may change; commissionedOn is refused (400). |  | 200 400 401 404 409 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | GET | `/v1/energy/source-precedence` | Effective acquisition-source order per parameter (installation, then organisation, then the documented default), with origin | tenantId?, energySiteId? | 200 400 401 404 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
 | POST | `/v1/energy/source-precedence` | Set the source order for one parameter, for the organisation or one installation (energy.write; audited) |  | 200 400 401 403 404 422 | [field-edge.ts](../../../services/core-api/src/modules/field-edge.ts) |
+| GET | `/v1/energy/waiting` | C.11B What waits for an answer of the caller: a request of a service company, an issued report, finished work, a report to review, a date of service to confirm. Never what the caller prepared. Oldest first, at most 50. A list only; each decision checks the right again |  | 200 401 403 | [energy-waiting.ts](../../../services/core-api/src/modules/energy-waiting.ts) |
 | GET | `/v1/inspections` | Inspections for an energy site | energySiteId? | 200 404 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | POST | `/v1/inspections` | Record a structured inspection (thermal drone, electrical, power quality, commissioning, diagnostic, preventive, warranty assessment); thermography below 600 W/m² carries a validity note |  | 201 403 404 409 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | GET | `/v1/inspections/{id}` | Inspection with findings |  | 200 404 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |

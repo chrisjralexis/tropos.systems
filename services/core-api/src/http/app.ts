@@ -42,6 +42,7 @@ import { registerEdge } from '../modules/edge';
 import { createChargingService, type ChargingService } from '../services/charging';
 import { registerAdmin, registerJobsAdmin, registerOnboarding } from '../modules/admin';
 import { registerPrivacy } from '../modules/privacy';
+import { registerEnergyWaiting } from '../modules/energy-waiting';
 import { registerOrganisationExport } from '../modules/organisation-export';
 import { registerHomeCharging } from '../modules/home-charging';
 import { registerPlanning } from '../modules/planning';
@@ -213,6 +214,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerOnboarding(app, deps);
   registerPrivacy(app, deps);
   registerOrganisationExport(app, deps);
+  registerEnergyWaiting(app, deps);
   registerHomeCharging(app, deps);
   registerPlanning(app, deps);
   registerMaintenance(app, deps);

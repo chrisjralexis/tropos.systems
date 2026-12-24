@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### The first customer, from the contract to the farewell (C.11B)
+
+- **Added (Energy):** *Waiting for you*, above the portfolio: approvals, finished jobs, reports, reviews and dates that this person can decide.
+- **Fixed (Operations):** the form for invitations offered only the roles of a fleet; the owner of a solar system could not be invited. All roles are there, with what each may do, and an invitation is a link that can be copied.
+- **Fixed (Field), privacy:** a photograph taken with a telephone carried the position of the place where it was taken. It is taken out on the telephone, before the photograph is kept. Photographs that are stored already are not changed.
+- **Changed (Energy):** an empty portfolio says what to do; after registering a facility the next step opens; for a facility that has been running for long, the question since when stands at the top; identifiers are suggested from the name.
+- **Changed (Field):** a measurement is named in ordinary words, with suggestions.
+- **Changed (Experience Centre):** journey A goes the whole way, from the customer's facility to the accepted report.
+- **Added (docs):** [the seventeen steps](docs/113-first-customer-journey.md), who does each and where.
+
 ### What a customer needs before and after the first pilot (C.11B)
 
 - **Added (Core, Energy), switched off:** one file with everything an organisation has in Energy and Field: tables, documents, issued reports and a manifest with the checksum of each file. It is read as of one moment, whatever others write meanwhile, has no limit, and cannot be opened when the download broke off. What could not be given, and what is not in it on purpose, is named. `ORGANISATION_EXPORT` is off by default and refused in production until REAP has decided what a customer receives ([112](docs/112-organisation-copy-and-leaving.md)). `scripts/check-organisation-copy.mjs` checks a file without Tropos.

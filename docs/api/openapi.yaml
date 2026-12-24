@@ -2120,7 +2120,7 @@ components:
       required: [id, adminInvitation]
       properties:
         id: { type: string }
-        adminInvitation: { type: object, required: [id, expiresAt], properties: { id: { type: string }, expiresAt: { type: string, format: date-time }, token: { type: string, description: only outside production } } }
+        adminInvitation: { type: object, required: [id, expiresAt, delivery], properties: { id: { type: string }, expiresAt: { type: string, format: date-time }, delivery: { type: string, enum: [queued, rate_limited, duplicate, not_queued], description: 'state of the e-mail; without a mail provider nothing arrives' }, token: { type: string, description: only outside production } } }
     AccessMatrix:
       type: object
       required: [tenantId, roles, rows, monitoring, recentAccess, source]
@@ -2171,6 +2171,23 @@ components:
         consents: { type: array, items: { type: object, required: [id, vehicleId, purpose, provider, scopes, noticeVersion, grantedAt, revokedAt], properties: { id: { type: string }, vehicleId: { type: [string, 'null'] }, purpose: { type: string }, provider: { type: [string, 'null'] }, scopes: { type: array, items: { type: string } }, noticeVersion: { type: string }, grantedAt: { type: string, format: date-time }, revokedAt: { type: [string, 'null'], format: date-time } } } }
         requests: { type: array, items: { type: object, required: [id, kind, state, requestedAt, completedAt, note], properties: { id: { type: string }, kind: { $ref: '#/components/schemas/PrivacyRequestKind' }, state: { $ref: '#/components/schemas/PrivacyRequestState' }, requestedAt: { type: string, format: date-time }, completedAt: { type: [string, 'null'], format: date-time }, note: { type: [string, 'null'] } } } }
         retention: { type: array, items: { type: object, required: [dataClass, retainDays, action, basis], properties: { dataClass: { type: string }, retainDays: { type: [integer, 'null'], description: 'null: kept without an end' }, action: { type: string }, basis: { type: string } } } }
+    EnergyWaiting:
+      type: object
+      required: [truncated, data]
+      properties:
+        truncated: { type: boolean }
+        data:
+          type: array
+          items:
+            type: object
+            required: [kind, id, siteId, siteName, title, since]
+            properties:
+              kind: { type: string, enum: [approval, report, work, review, service_date] }
+              id: { type: string }
+              siteId: { type: string }
+              siteName: { type: string }
+              title: { type: [string, 'null'], description: 'service company, reference of the report, title of the job, or the date of service' }
+              since: { type: string, format: date-time }
     OrganisationExportInfo:
       type: object
       required: [available, reason, copiesPerDay, schema, schemaVersion, status, organisations, contents, notIncluded]
@@ -3175,6 +3192,8 @@ paths:
     post: { summary: 'A portable JSON copy of the caller''s own data (audited as data access). It says how many records are stored, and how to get the rest of a large copy', responses: { '200': { description: export bundle (tropos.export.v1), content: { application/json: { schema: { $ref: '#/components/schemas/OwnExport' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } } }
   /v1/me/export/{id}/parts:
     post: { summary: 'C.11A The rest of a copy that is too large for one answer (20,000 records): the records after the given next. Only for a copy the caller asked for in the last 24 hours; it does not count for the daily limit', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [after], properties: { after: { type: string, maxLength: 400 } } } } } }, responses: { '200': { description: the next records, content: { application/json: { schema: { $ref: '#/components/schemas/OwnExportPart' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/energy/waiting:
+    get: { summary: 'C.11B What waits for an answer of the caller: a request of a service company, an issued report, finished work, a report to review, a date of service to confirm. Never what the caller prepared. Oldest first, at most 50. A list only; each decision checks the right again', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EnergyWaiting' } } } }, '403': { description: no access to energy data }, '401': { $ref: '#/components/responses/Error' } } }
   /v1/organisation/export:
     get: { summary: 'C.11B (B61) Whether the caller may have a copy of the Energy and Field records of their organisation, what would be in it, what is not and why, and how many copies were made today. Needs organisation.export for every facility of the organisation', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrganisationExportInfo' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
     post:

@@ -111,7 +111,7 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
   return (
     <div style={stack}>
     <Card title="Service delegations" subtitle="A provider works on a customer's installations only for the activities and period the customer approved. A delegation grants no membership of the customer's organisation.">
-      {!rows.length ? <EmptyState title="No delegations" /> : null}
+      {!rows.length ? <EmptyState title="No approvals yet">When a service company asks to work at a facility, its request stands here, and nobody goes before it is approved.</EmptyState> : null}
       {rows.map((d) => {
         const canDecide = approver.has(d.customerTenantId) && !member.has(d.providerTenantId) && d.status === 'proposed';
         // Before a decision the customer approves or declines; only the provider can take its own request back.

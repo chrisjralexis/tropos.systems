@@ -2,7 +2,7 @@
 // equipment history, site onboarding, report schedules). Same card/pill/type system as the design.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, chooseAgain, ConfirmDialog, Field, fileText, Input, Select } from '@tropos/ui-web';
-import { DEFAULT_TIMEZONE, localDate } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, codeFrom, localDate } from '@tropos/shared';
 import { onDay } from './dates';
 import { failureText } from '@tropos/api-client';
 
@@ -58,23 +58,24 @@ export function PeriodChips({ value, onPick }: { value: string; onPick: (b: stri
 }
 
 export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: 'create' | 'edit'; initial?: Record<string, string>; tenants?: { id: string; name: string }[]; onSave: (f: Record<string, string>) => void; onCancel: () => void }) {
-  const [f, setF] = useState<Record<string, string>>(initial ?? { id: 'esite_', segment: 'commercial', parish: 'St. George', refYieldPerDay: '4.4', tenantId: tenants?.[0]?.id ?? '' });
+  const [f, setF] = useState<Record<string, string>>(initial ?? { segment: 'commercial', parish: 'St. George', refYieldPerDay: '4.4', tenantId: tenants?.[0]?.id ?? '' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const parishes = ['St. George', 'St. David', 'St. Andrew', 'St. Patrick', 'St. Mark', 'St. John', 'Carriacou', 'Petite Martinique'];
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(f); }} style={{ ...card, marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: '10px', alignItems: 'end' }}>
+    <form onSubmit={(e) => { e.preventDefault(); onSave({ ...f, id: f.id ?? codeFrom('esite_', f.name ?? '') }); }} style={{ ...card, marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: '10px', alignItems: 'end' }}>
       <h2 style={{ ...h2, gridColumn: '1 / -1' }}>{mode === 'create' ? 'Register a client site' : 'Edit site'}</h2>
       {mode === 'create' ? (<>
         <label style={lbl}>Client organisation<select value={f.tenantId} onChange={set('tenantId')} style={input}>{(tenants ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label style={lbl}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label>
         <label style={lbl}>Portfolio name<input required minLength={2} value={f.portfolio ?? ''} onChange={set('portfolio')} style={input} /></label>
-        <label style={lbl}>Site id<input required pattern="esite_[a-z0-9_]{3,40}" value={f.id} onChange={set('id')} style={input} /></label>
+        <label style={lbl}>Site id<input required pattern="esite_[a-z0-9_]{3,40}" title="esite_ and at least three small letters, numbers or _" value={f.id ?? codeFrom('esite_', f.name ?? '')} onChange={set('id')} style={input} /></label>
         <label style={lbl}>Segment<select value={f.segment} onChange={set('segment')} style={input}>{['residential', 'commercial', 'industrial', 'utility'].map((s) => <option key={s}>{s}</option>)}</select></label>
         <label style={lbl}>Parish<select value={f.parish} onChange={set('parish')} style={input}>{parishes.map((p) => <option key={p}>{p}</option>)}</select></label>
         <label style={lbl}>Latitude<input required type="number" min="11.9" max="12.6" step="any" inputMode="decimal" value={f.lat ?? ''} onChange={set('lat')} style={input} /></label>
         <label style={lbl}>Longitude<input required type="number" min="-61.85" max="-61.3" step="any" inputMode="decimal" value={f.lng ?? ''} onChange={set('lng')} style={input} /></label>
         <label style={lbl}>Target commissioning date (plan only)<input type="date" value={f.targetCommissioningOn ?? ''} onChange={set('targetCommissioningOn')} style={input} /></label>
       </>) : null}
-      <label style={lbl}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label>
+      {mode === 'edit' ? <label style={lbl}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
       <label style={lbl}>DC capacity (kWp)<input required type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.dcKwp ?? ''} onChange={set('dcKwp')} style={input} /></label>
       <label style={lbl}>AC capacity (kW)<input type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.acKw ?? ''} onChange={set('acKw')} style={input} /></label>
       <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
