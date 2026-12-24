@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Beta test of the whole platform, part 2: use and appearance (C.11C)
+
+- **Fixed (Driver), accessibility:** 50 places to touch did not say that they are buttons, so a screen reader passed over what they do. They have a role, a name and a state now, and a test reads the source for new ones. Not heard with a real screen reader.
+- **Fixed (Website):** on a phone the names in the picture of the products were too small to read. Not published.
+- **Fixed (Energy):** the pages of an owner no longer ask for a list that owners may not read. *Grid import / export* keeps number and unit together.
+- **Fixed (Energy, Operations, Transition):** the icon of the page was missing.
+- **Fixed (Transition):** the page of public data names the country, not its code.
+- **Fixed (Field):** the link *Privacy* is aligned with its neighbour and large enough to touch.
+
 ### Beta test of the whole platform, part 1: integrity (C.11C)
 
 - **Fixed (Core), data integrity:** a copy of one's own data that is read in several parts could join two different states and still call itself complete. Every part now shows the state of the first one; if something changed meanwhile, Core says so (409, `changed_meanwhile`), and the applications start again once.

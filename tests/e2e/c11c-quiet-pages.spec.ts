@@ -13,10 +13,12 @@ async function quiet(page: Page, url: string, ready: string | RegExp) {
 }
 const icon = async (page: Page) => page.locator('link[rel="icon"]').first().getAttribute('href');
 
-test('Energy: the pages of an owner and of the asset manager', async ({ page }) => {
+// Each account in a tab of its own: the demonstration's account link would otherwise ask once more as the previous person.
+test('Energy: the first page of an owner', async ({ page }) => {
   await quiet(page, 'http://127.0.0.1:5175/?as=host@example.invalid#/site/esite_coral_resort/overview', /Coral Cove/);
   expect(await icon(page)).toBe('/icon.svg');
-  await page.goto('about:blank');
+});
+test('Energy: the data page of the asset manager', async ({ page }) => {
   await quiet(page, 'http://127.0.0.1:5175/?as=energy.manager@example.invalid#/site/esite_harbour_cold/data', /Harbour Foods/);
 });
 test('Operations, Transition and Field', async ({ page, request }) => {
