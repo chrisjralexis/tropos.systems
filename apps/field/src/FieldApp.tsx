@@ -320,7 +320,14 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
     const p = await store.getPackage(id);
     setPkg(p);
     setQueued((await store.queue()).filter((o) => o.visitId === id));
-    if (online) { try { setErr(null); setDetail(await client.request<Detail>('GET', `/v1/field/visits/${id}`)); } catch (e) { setErr(e); } }
+    if (online) { try {
+      setErr(null);
+      const d = await client.request<Detail>('GET', `/v1/field/visits/${id}`);
+      setDetail(d);
+      // C.11C: someone else moved the visit on, for example a supervisor who sent it back with a reason. The copy on this device then
+      // says something old, and the next step based on it would be refused. Nothing waiting is lost: the store refuses if anything is.
+      if (p && d.visit.version > p.visit.version) { const fresh = await client.request<WorkPackage>('GET', `/v1/field/work-packages/${id}`).catch(() => null); if (fresh && await store.refreshPackage(fresh)) setPkg(fresh); }
+    } catch (e) { setErr(e); } }
   }, [client, store, id, online]);
   useEffect(() => { void load(); }, [load, tick]);
   useEffect(() => { if (warnings.length) { asked.current?.focus({ preventScroll: true }); asked.current?.scrollIntoView({ block: 'center' }); } }, [warnings]); // it opens below the fold on a phone
