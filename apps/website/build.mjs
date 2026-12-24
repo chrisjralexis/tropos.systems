@@ -3,7 +3,7 @@
 // Writes dist/ (HTML, CSS, fonts, pictures, icons, robots.txt, sitemap.xml, _headers). Independent of the products: no API
 // calls, no cookies, no secrets, no scripts and no third-party requests (the typeface is self-hosted, OFL-1.1; pictures are
 // our own, of synthetic demonstration data).
-// NOT PUBLISHED. By default every page is `noindex` and robots.txt disallows all crawling. A publication build needs
+// Online on tropos.systems since 24 December 2026 (docs/106); this program publishes nothing by itself. By default every page is `noindex` and robots.txt disallows all crawling. A publication build needs
 //   SITE_PUBLISH=yes SITE_URL=https://tropos.systems   (and the owner's approval: docs/106, OA-09, OA-15, OA-26)
 // Product sign-in links appear only when SITE_APP_URLS is set, e.g. '{"energy":"https://energy.<domain>/"}'.
 import { createHash } from 'node:crypto';

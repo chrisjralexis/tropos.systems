@@ -36,7 +36,7 @@ Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards 
 | `packages/api-client` | Typed client and sign-in helpers used by every app | — |
 | `packages/design-tokens` | Colours, sizes and spaces shared by mobile and web | — |
 | `packages/ui-web` | Components of the design system for the web applications | `/design-system.html` in Operations |
-| `apps/website` | Corporate website: static, built not for publication by default | `npm run build -w @tropos/website` |
+| `apps/website` | Corporate website, <https://tropos.systems>: static, built not for publication by default | `npm run build -w @tropos/website` |
 | `database/migrations` | PostgreSQL schema with row-level security ([data dictionary](docs/handbook/reference/schema.md)) | `npm run db:migrate` |
 | `docs/` | [Handbook](docs/handbook/README.md), ADRs, OpenAPI, runbooks, historical phase reports | [docs/README.md](docs/README.md) |
 

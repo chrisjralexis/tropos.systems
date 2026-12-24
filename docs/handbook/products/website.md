@@ -2,8 +2,8 @@
 
 **Purpose:** explain Tropos Systems to visitors: the products, the sectors they serve and, for each capability, how far it is.
 
-**Status:** built and tested, **not published**. Every build tells search engines to stay away unless it is a publication build.
-The owner intends to use `tropos.systems`. How to publish, check and go back: [docs/106](../../106-website-publication-runbook.md). What has to be decided first: [checklist](../../qa/c9.3-website-publication-checklist.md).
+**Status:** built, tested, and **online on <https://tropos.systems>** since 24 December 2026. Every build tells search engines to stay away unless it is a publication build.
+A merge changes nothing online: a person builds and uploads. How to publish, check and go back: [docs/106](../../106-website-publication-runbook.md). What has to be decided first: [checklist](../../qa/c9.3-website-publication-checklist.md).
 
 ## What it is
 
@@ -53,7 +53,7 @@ Browser check (accessibility, 320 px and wider): `tests/e2e/c9-website.spec.ts`.
 
 ## Limitations
 
-English only. No contact form: the owner has not chosen how enquiries are received. Contact details are missing and marked as such. Legal texts have not been reviewed by counsel (OA-15). The site was never on a real host.
+English only. No contact form: the owner has not chosen how enquiries are received. Contact details are missing and marked as such. Legal texts have not been reviewed by counsel (OA-15). The site is online on `tropos.systems` since 24 December 2026 (Netlify, uploaded by hand).
 
 ## Extending it safely
 

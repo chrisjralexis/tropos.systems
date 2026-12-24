@@ -1,6 +1,6 @@
 # Domains, DNS and corporate website (C.8.3)
 
-Status: **plan**. Nothing is published. The owner **intends** to use **`tropos.systems`** (C.10.6). The owner said on 24 December 2026 that it is held within the owner's group; nothing was changed in DNS from this project (OA-09). `<domain>` below stands for it. Examples use `example.invalid`.
+Status: **plan**. The website is online on `tropos.systems` since 24 December 2026; no address of the platform exists. The owner uses **`tropos.systems`** (C.10.6). The owner said on 24 December 2026 that it is held within the owner's group; the owner set the two DNS entries of the website (OA-09). `<domain>` below stands for it. Examples use `example.invalid`.
 
 The website is published on its own, by [docs/106](106-website-publication-runbook.md).
 

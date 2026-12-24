@@ -42,7 +42,7 @@ You will rent:
 - **DNS records:** `operations.staging`, `energy.staging` (and `transition.staging` only once that pilot is authorised), each an `A` record to the server's address.
 - **Proxy:** staging uses **"DNS only" (grey cloud)**, so that the server obtains its own certificates and sees real visitor addresses. Do **not** switch on the Cloudflare proxy (orange cloud) for staging. Production may use it only with the production edge configuration: `deploy/compose.edge-cloudflare.yml` (3 trusted hops), Traefik trusting only Cloudflare's addresses, a firewall that admits only Cloudflare, and SSL mode **Full (strict)** ([C.9.2 evidence §1](qa/c9.2-deployment-and-recovery-evidence.md)).
 - **Do not create** an `api.` record unless the engineer asks; it needs a different configuration.
-- **Corporate website:** a separate static site (`apps/website`). It is built **not for publication** by default. Publishing it is a separate decision after a counsel review of the text (OA-15).
+- **Corporate website:** a separate static site (`apps/website`). It is built **not for publication** by default. It is online on `tropos.systems` since 24 December 2026, by decision of the owner and without a review by counsel, which is still advised (OA-15).
 
 ## Incident response (minimum before any pilot)
 

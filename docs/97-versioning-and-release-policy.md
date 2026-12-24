@@ -50,7 +50,7 @@ first was **1.0.0-rc.1**, the current one is **1.0.0-rc.5**. While the Core API 
 | Core API | 1.0.0-rc.5 | defines the release candidate |
 | Energy, Operations, Transition | 0.1.0 | retained; first MINOR when their own contract changes |
 | Driver | 1.0.0 (iOS build 1, Android versionCode 1) | native identity preserved (§8) |
-| Website | 0.1.0 | unpublished |
+| Website | 0.1.0 | online on `tropos.systems` since 24 December 2026; the commit counts ([106](106-website-publication-runbook.md)) |
 | shared, api-client | 0.2.0 | internal libraries |
 | ui-web, design-tokens | 2.0.0 | Design System 2.0 |
 | Intelligence | — | inside the Core API; not separately packaged |
