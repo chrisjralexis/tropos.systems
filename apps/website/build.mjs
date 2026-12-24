@@ -7,7 +7,7 @@
 //   SITE_PUBLISH=yes SITE_URL=https://tropos.systems   (and the owner's approval: docs/106, OA-09, OA-15, OA-26)
 // Product sign-in links appear only when SITE_APP_URLS is set, e.g. '{"energy":"https://energy.<domain>/"}'.
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -204,7 +204,7 @@ for (const p of PAGES) { const f = path.join(out, file(p.slug)); mkdirSync(path.
 writeFileSync(path.join(out, 'robots.txt'), publish ? `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
 if (publish) writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.filter((p) => !p.hidden).map((p) => `  <url><loc>${siteUrl}/${address(p.slug)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Response headers for hosts that read this file (Cloudflare Pages, Netlify). Other hosts: deploy/.
-writeFileSync(path.join(out, '_headers'), headersFile({ publish }));
+writeFileSync(path.join(out, '_headers'), headersFile({ publish, assets: readdirSync(path.join(out, 'assets')).filter((f) => /\.[0-9a-f]{10}\.\w+$/.test(f)).sort().map((f) => `assets/${f}`) }));
 const waits = [!Object.values(CONTACT).some(Boolean) && 'contact details not approved (OA-26)', /draft/.test(JSON.stringify(PAGES.find((p) => p.slug === 'privacy'))) && 'privacy statement not reviewed by counsel (OA-15)', !appLinks.length && 'no sign-in links'].filter(Boolean);
 console.log(`website: ${PAGES.length} pages → ${path.relative(process.cwd(), out) || out} (${publish ? `PUBLICATION build for ${siteUrl}` : 'not for publication: noindex, robots disallow'})`);
 if (publish) console.log(`  before it goes online: ${waits.join('; ')}`);

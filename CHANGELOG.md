@@ -11,7 +11,12 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-Nothing yet.
+### The live website, corrected after an independent audit (C.11D, part 1)
+
+- **Fixed (Website):** an address under `/assets` that does not exist told the browser to remember for a year that it is missing. The rules for the host name each existing file now. Reaches visitors with the next upload.
+- **Fixed (check from outside):** cache rules are compared by what they say, not by their spaces; a script that the host adds is named, and still counted as a deviation.
+- **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
+- **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
 ## [1.0.0-rc.5] — release candidate for private staging
 

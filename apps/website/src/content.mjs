@@ -27,7 +27,7 @@ export const SITE = {
 
 /** Contact details appear only when REAP has approved them (OA-26). Null means "not published yet", and the page says so.
  *  Set them here, in a reviewed change; nothing is read from the environment, so a build cannot publish an address that
- *  nobody has seen in the code. */
+ *  nobody has seen in the code. An e-mail address here opens every page that says "not open yet" (C.11D); what has to be true first: docs/106 §11. */
 export const CONTACT = { email: null, phone: null, address: null };
 
 /** Screenshots: captured from the local demonstration (synthetic data) by scripts/capture-screens.mjs. */
@@ -79,7 +79,7 @@ export const SEGMENTS = [
     offer: ['Submissions with validation; review and approval by different people', 'Indicators with documented methods, coverage and uncertainty', 'Commercial data shared only with consent and disclosure controls'], products: ['transition'] },
 ];
 
-const DEMO_CTA = { type: 'cta', h: 'See it in a guided demonstration', p: 'Demonstrations use synthetic data. Enquiries open once privacy and delivery arrangements are approved.', link: 'contact', label: 'About demonstrations' };
+const DEMO_CTA = { type: 'cta', h: 'See it in a guided demonstration', p: CONTACT.email ? 'Demonstrations use synthetic data. Write to us to arrange one.' : 'Demonstrations use synthetic data. Enquiries open once privacy and delivery arrangements are approved.', link: 'contact', label: 'About demonstrations' };
 
 export const PAGES = [
   {
@@ -354,7 +354,7 @@ export const PAGES = [
         ['planned', 'Institutions: a defined dataset under a written agreement, with review and approval by the institution'],
       ] },
       { type: 'text', h: 'Conditions', p: ['No pilot has started, and none is announced here. Pilots begin only with written consent from the data owner, agreed acceptance criteria and the required approvals.'] },
-      { type: 'cta', h: 'Interested in a pilot?', p: 'Enquiries are not open yet. The contact page says how to reach us as soon as they are.', link: 'contact', label: 'Contact' },
+      { type: 'cta', h: 'Interested in a pilot?', p: CONTACT.email ? 'Tell us about the systems you have in mind.' : 'Enquiries are not open yet. The contact page says how to reach us as soon as they are.', link: 'contact', label: 'Contact' },
     ],
   },
   {
