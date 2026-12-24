@@ -2,7 +2,7 @@
 
 For the person who publishes `apps/website`. **Nothing here has been done.** No domain was registered or changed, no host was rented and nothing is online.
 
-`tropos.systems` is the domain the owner **intends** to use. Whether REAP holds it, and in which account, has not been checked from this project. That is the first step.
+**Decided by the owner on 24 December 2026:** publish on `tropos.systems`, which is held within the owner's group (stated by the owner, not checked from this project); host **Netlify**; no contact shown; **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. **Not online until §5 has been done and recorded.**
 
 What the website is and how to change it: [website guide](handbook/products/website.md). The platform's own hosts and their sign-in: [docs/81](81-domains-dns-and-website.md).
 

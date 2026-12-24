@@ -117,7 +117,7 @@ test('no absolute statement that the software cannot keep: security, loss, gaps,
   for (const [f, s] of pages(pub)) assert.doesNotMatch(words(s), absolute, f);
   const home = words(page(dist, 'index')), edge = words(page(dist, 'edge')), field = words(page(dist, 'field')), privacy = words(page(dist, 'privacy'));
   assert.match(home, /REAP Solar Asset Performance Service.*The service is not open yet, no facility is under it, and no result or saving is promised here/);
-  assert.match(home, /or tested by an independent security company/); assert.match(edge, /While the gateway itself has no power, nothing is read/); assert.match(field, /on that phone only/); assert.match(privacy, /REAP has not chosen that organisation yet/);
+  assert.match(home, /or tested by an independent security company/); assert.match(edge, /While the gateway itself has no power, nothing is read/); assert.match(field, /on that phone only/); assert.match(privacy, /Netlify, a company in the United States, hosts this website/); assert.doesNotMatch(privacy, /not chosen|before the website is published/);
 });
 
 test('no other company is named: the sample network of the demonstration has real brands and places in it, and they need permission first', () => {
@@ -163,7 +163,7 @@ test('accessibility basics: language, a skip link into the page with its heading
 test('a privacy statement is linked from every footer and claims nothing it cannot support', () => {
   for (const [f, s] of pages(dist)) assert.match(s, /<footer[^>]*>[\s\S]*href="[./]*privacy\/"/, f);
   assert.match(words(page(dist, 'privacy')), /no cookies, runs no scripts, has no forms/);
-  assert.match(words(page(dist, 'privacy')), /reviewed by counsel before the website is published/);
+  assert.match(words(page(dist, 'privacy')), /A lawyer has not reviewed it yet/);
 });
 
 test('every picture is our own, captioned as synthetic, described, and listed in the provenance record', () => {

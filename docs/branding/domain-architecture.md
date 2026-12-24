@@ -2,7 +2,7 @@
 
 **Status:**
 - "Tropos Systems" is the working commercial identity, subject to formal trademark clearance.
-- The owner **intends** to use `tropos.systems` (C.10.6). Whether REAP holds it has not been checked from this project. The rest below are proposals. Nothing is configured or legally cleared, and nothing in the code points to these domains; the website takes its address as a build setting ([docs/106](../106-website-publication-runbook.md)).
+- The owner **intends** to use `tropos.systems` (C.10.6). The owner said on 24 December 2026 that it is held within the owner's group. The rest below are proposals. Nothing is configured or legally cleared, and nothing in the code points to these domains; the website takes its address as a build setting ([docs/106](../106-website-publication-runbook.md)).
 
 ## What Phase 6.7.3 changed (reversible)
 

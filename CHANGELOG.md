@@ -28,6 +28,10 @@ Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
 
 The parts follow, newest first, as they were merged.
 
+### The website, ready to be published
+
+- **Changed (Website):** the privacy page names the host and says that a lawyer has not reviewed the statement: two sentences would have become untrue on the day of publication. The owner decided to publish on `tropos.systems` without that review and without contact details. **Not online yet.**
+
 ### The repository is called `tropos.systems`
 
 - **Changed:** the GitHub repository was called `troposEVapp`. The old address is forwarded; links in older reports stay as they were. Image names, deployment and the application identifiers do not contain the name and are unchanged.
