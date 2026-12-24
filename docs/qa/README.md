@@ -39,6 +39,7 @@ What was found, changed and tested in each phase. Numbers and states belong to t
 
 | Phase | Documents |
 |---|---|
+| C.11D | [report](phase-c11d-report.md): website corrections, public demonstration |
 | C.11C | [report](phase-c11c-report.md), [register of the beta test](c11c-beta-register.md) |
 | C.11 | **[C.11B: the first customer, from the contract to the farewell](phase-c11b-report.md)**, **[C.11A: what an independent audit found, and what was done](phase-c11a-report.md)**, [register of its findings](c11a-audit-register.md) |
 | C.10 | **[C.10.9: last refinement, preparation of private staging, takeover by a developer](phase-c10.9-report.md)**, [C.10.8A: findings of an independent assessment, readiness for rc.4](phase-c10.8a-report.md), [C.10.8: private staging assurance and the first pilot](phase-c10.8-report.md), [C.10.7: quality assurance and hardening](phase-c10.7-report.md), [C.10.6: functions, navigation and website](phase-c10.6-report.md), [C.10.5: reliability and staging preparation](phase-c10.5-report.md), [C.10.4: developer handover](phase-c10.4-report.md), [C.10.3C](phase-c10.3c-report.md), [C.10.3B](phase-c10.3b-report.md), [C.10.3A](phase-c10.3a-report.md), [release readiness of rc.2, and what follows it](c10.2-release-readiness.md), [C.10.1](phase-c10.1-report.md) |

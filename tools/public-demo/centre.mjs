@@ -9,6 +9,7 @@ export const EXTRA_CSS = `
 .disclosure{background:#F7F3DC;color:#14151A;border-bottom:1px solid #D9D2A3;font-size:.9375rem;line-height:1.45}.disclosure p{margin:0;padding:10px 0;font-weight:600}
 .badge{display:inline-block;font-size:.8125rem;font-weight:500;line-height:1.4;border-radius:999px;padding:4px 12px;margin:0 0 12px;align-self:flex-start}.b-try{background:var(--okBg);color:var(--ok)}.b-see{background:var(--infoBg);color:var(--info)}
 .pstep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px 60px;align-items:center;padding:36px 0;border-top:1px solid var(--line2)}.pstep.plain{grid-template-columns:1fr}.pstep p{color:var(--text2);max-width:58ch;margin:0}.pstep small{color:var(--accent);font-weight:600;font-size:.9375rem}.pstep h2{font-size:1.5rem;margin:4px 0 10px}
+header.site .bar{padding-block:8px}
 .top{color:var(--onDark);font-weight:600;font-size:.9375rem;min-height:44px;display:inline-flex;align-items:center}
 @media (max-width:900px){.pstep{grid-template-columns:1fr}}`;
 

@@ -229,3 +229,11 @@ test('cache rules are compared by what they say, not by how they are written (C.
   for (const other of ['public, max-age=3153600, immutable', 'public, max-age=31536000', 'private, max-age=31536000, immutable', '', undefined]) assert.ok(!sameCache(other, CACHE.assets), String(other));
   assert.deepEqual(cacheRules('no-cache'), { 'no-cache': true });
 });
+
+test('the public demonstration is named only in a build that is given its address, and then on every page that offers it (C.11D)', () => {
+  const url = 'https://demo.example.invalid', offers = ['index', 'energy', 'field', 'pilot', 'contact', 'solutions'], open = path.join(kept, 'open');
+  for (const dir of [dist, pub]) for (const slug of offers) assert.ok(!/demo\.|Explore the demonstration|undefined/.test(page(dir, slug)), slug);
+  try { build({ SITE_DEMO_URL: url }); cpSync(dist, open, { recursive: true }); assert.throws(() => build({ SITE_DEMO_URL: 'javascript:alert(1)' })); } finally { build({}); }
+  for (const slug of offers) assert.ok(page(open, slug).includes(`href="${url.replace(/&/g, '&#38;')}/${['energy', 'field'].includes(slug) ? `${slug}/` : ''}"`), slug);
+  assert.ok(!page(open, 'privacy').includes(url));
+});

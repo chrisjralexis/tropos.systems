@@ -11,7 +11,8 @@ export const JOURNEYS = [['owner', 'My facilities at a glance', 'For the owner o
 export const PREVIEWS = {
   field: { lede: 'A visit from the work order to the checked record, on a phone. This is a preview in pictures: Tropos Field is not open to visitors, because it works with photographs, files and locations.', steps: [
     { h: 'The visit', p: 'The technician sees the job, the instructions and the equipment before leaving. The list stays on the phone, also without a signal.', screen: 'field' },
-    { h: 'What was seen and measured', p: 'Observations, measurements with their unit and instrument, photographs and a form for the kind of visit. Everything is kept on the phone until Tropos has confirmed it.' },
+    { h: 'What was seen and measured', p: 'Observations, measurements with their unit and instrument, photographs and a form for the kind of visit. Without a signal the work goes on.', screen: 'fieldRecord' },
+    { h: 'Nothing is lost on the way', p: 'What was recorded stays on the phone, marked as not yet sent, until Tropos has confirmed it. It is sent once, also when the connection fails in between.', screen: 'fieldWaiting' },
     { h: 'Somebody else checks', p: 'A supervisor who did not do the work verifies the record or asks for changes. A visit that was changed by two people waits for a decision; nothing is overwritten.', screen: 'fieldReview' }],
     try: ['../energy/?journey=fault', 'See the result of such a visit in the Energy demonstration'] },
   edge: { lede: 'Software for a small computer on site. In the demonstration it reads a simulator; no real equipment has been connected. It has no function that writes to equipment.', steps: [
