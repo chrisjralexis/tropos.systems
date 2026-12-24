@@ -246,3 +246,21 @@ test('opening offline after a restart: only the last person signed in, for a lim
   await forgetPerson(kv);
   assert.equal(await rememberedPerson(kv, T0), null);
 });
+
+test('a double tap on a step of the visit is one step, also while the first is on its way; a real second change is kept', async () => {
+  const s = new FieldStore(memoryKV(), 'usr_a', () => T0, ids);
+  await s.savePackage(pkg({ visit: { id: 'svv_1', version: 3, state: 'accepted', form: null } } as never));
+  const first = await s.enqueue('visit.transition', 'svv_1', { action: 'start' });
+  assert.equal(await s.enqueue('visit.transition', 'svv_1', { action: 'start' }), first);
+  assert.equal((await s.getPackage('svv_1'))!.visit.version, 4); // the next change is based on one step, not two
+  let during = '';
+  await s.flush({ async upload() { return { id: 'x' }; }, async sync(ops) { during = await s.enqueue('visit.transition', 'svv_1', { action: 'start' }); return ops.map((o) => ({ opId: o.opId, result: 'applied' as const })); } });
+  assert.equal(during, first);
+  assert.deepEqual([(await s.queue()).length, (await s.attention()).length], [0, 0]);
+  for (const action of ['pause', 'resume', 'pause']) await s.enqueue('visit.transition', 'svv_1', { action });
+  assert.equal((await s.queue()).length, 3);
+  // Refused by the server and corrected by the person: the same step can be asked for again.
+  await s.flush(transport((ops) => ops.map((o) => ({ opId: o.opId, result: 'rejected', reason: 'r' }))).t);
+  await s.enqueue('visit.transition', 'svv_1', { action: 'pause' });
+  assert.equal((await s.queue()).length, 1);
+});

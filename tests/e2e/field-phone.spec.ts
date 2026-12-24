@@ -165,3 +165,31 @@ test('the application can be installed, and typing does not zoom the page on iPh
   const small = await page.locator('input:not([type=checkbox]):not([type=file]), select, textarea').evaluateAll((els) => els.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).length);
   expect(small).toBe(0);
 });
+
+test('a double tap on a step of the visit leaves nothing that "needs attention"', async ({ page, request }) => {
+  const id = await openStartedVisit(page, request, 'double tap');
+  await page.getByRole('button', { name: 'Pause' }).dblclick();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Resume' }).dblclick();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled();
+  expect((await detail(request, id)).visit.state).toBe('in_progress');
+  await page.getByRole('link', { name: /^Sync/ }).click();
+  await expect(page.getByText('Nothing needs attention.')).toBeVisible();
+});
+
+test('work that is sent back says why, and can be taken up again at once from the copy on the phone', async ({ page, request }) => {
+  const id = await openStartedVisit(page, request, 'sent back');
+  await page.getByLabel('What you observed').fill('SYNTHETIC: cover removed');
+  await page.getByRole('button', { name: 'Record observation' }).click();
+  await expect.poll(async () => (await detail(request, id)).observations.length).toBe(1);
+  await page.getByRole('button', { name: 'Submit for review' }).click();
+  await expect.poll(async () => (await detail(request, id)).visit.state).toBe('submitted');
+  await call(request, 'field.supervisor@example.invalid', 'POST', `/v1/field/visits/${id}/transition`, { action: 'request_changes', note: 'SYNTHETIC: the label is not readable' });
+  await page.reload();
+  await expect(page.getByText('SYNTHETIC: the label is not readable')).toBeVisible();
+  await page.getByRole('button', { name: 'Start visit' }).click();
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toBeEnabled();
+  expect((await detail(request, id)).visit.state).toBe('in_progress');
+  await page.getByRole('link', { name: /^Sync/ }).click();
+  await expect(page.getByText('Nothing needs attention.')).toBeVisible();
+});

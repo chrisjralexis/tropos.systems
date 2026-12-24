@@ -104,7 +104,7 @@ export function registerJobsAdmin(app: Hono<Env>, deps: Deps) {
 /** Organisation onboarding (platform admin) and department management (organisation admin). */
 export function registerOnboarding(app: Hono<Env>, deps: Deps) {
   const TenantIn = z.object({
-    id: z.string().regex(/^ten_[a-z0-9_]{3,40}$/), name: z.string().min(3).max(120), kind: z.enum(['cpo', 'fleet', 'government', 'site_host', 'energy_client', 'consumer']),
+    id: z.string().regex(/^ten_[a-z0-9_]{3,40}$/), name: z.string().trim().min(3).max(120), kind: z.enum(['cpo', 'fleet', 'government', 'site_host', 'energy_client', 'consumer']),
     territory: z.string().regex(/^[A-Z]{2}$/).default('GD'), planId: z.string().max(40), products: z.array(z.enum(['driver', 'operations', 'energy'])).min(1),
     adminEmail: z.email().max(254),
   });
@@ -131,7 +131,7 @@ export function registerOnboarding(app: Hono<Env>, deps: Deps) {
     return c.json({ id: req.id, adminInvitation: { id: invId, expiresAt: expires, delivery, ...(deps.cfg.TROPOS_ENV === 'production' ? {} : { token }) } }, 201);
   });
 
-  const DeptIn = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), name: z.string().min(2).max(80), budgetMinor: z.number().int().min(0).max(1_000_000_000).default(0) });
+  const DeptIn = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), name: z.string().trim().min(2).max(80), budgetMinor: z.number().int().min(0).max(1_000_000_000).default(0) });
   app.post('/v1/departments', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, DeptIn);

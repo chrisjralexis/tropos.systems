@@ -165,6 +165,10 @@ export class FieldStore {
       if (!pkg || this.expired(pkg)) throw new Error('Download the visit before working offline (or the offline copy has expired).');
       let baseVersion: number | null | undefined;
       if (kind === 'visit.transition') {
+        // A double tap is one step: the same step asked for again while the first still waits, or is on its way, is that one.
+        // (Judged by the queue, not by the local state, which may be older than the server's.)
+        const step = ((c[queue] as QueuedOp[] | undefined) ?? []).findLast((o) => o.visitId === visitId && o.kind === 'visit.transition');
+        if (step?.kind === 'visit.transition' && step.payload.action === payload.action) return { set: {}, result: step.opId };
         baseVersion = pkg.visit.version;
         pkg.visit.version += 1; // the next action is based on the version this one will create
         pkg.visit.state = ({ start: 'in_progress', pause: 'paused', resume: 'in_progress', submit: 'submitted' } as Record<string, string>)[payload.action as string] ?? pkg.visit.state;

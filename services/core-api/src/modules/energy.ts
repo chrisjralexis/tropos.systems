@@ -366,7 +366,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       customerAck: w.customer_ack_status ? { status: w.customer_ack_status, at: iso(w.customer_ack_at), note: w.customer_ack_note ?? null } : null })) });
   });
 
-  const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional() });
+  const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().trim().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional() });
   app.post('/v1/work-orders', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, WorkOrder);

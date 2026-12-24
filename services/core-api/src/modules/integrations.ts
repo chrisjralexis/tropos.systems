@@ -77,7 +77,7 @@ export function registerIntegrations(app: Hono<Env>, deps: Deps) {
     return c.json(view((await conn(id))!, true), 201);
   });
 
-  const Toggle = z.object({ enabled: z.boolean(), reason: z.string().min(3).max(300) });
+  const Toggle = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(300) });
   app.post('/v1/energy/connections/:id/enable', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Toggle);
@@ -101,7 +101,7 @@ export function registerIntegrations(app: Hono<Env>, deps: Deps) {
   // Historical backfill (Phase 6 WS5): move the fetch cursor back to a local date. The runner then walks forward one
   // vendor window per poll, inside the daily quota, until it reaches the present. Read-only; existing values are
   // upserted by precedence and missing intervals never overwrite held data.
-  const Backfill = z.object({ from: z.iso.date(), reason: z.string().min(3).max(300) });
+  const Backfill = z.object({ from: z.iso.date(), reason: z.string().trim().min(3).max(300) });
   app.post('/v1/energy/connections/:id/backfill', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Backfill);

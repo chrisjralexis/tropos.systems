@@ -404,7 +404,7 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
     return c.json({ ...out, ...(deps.cfg.TROPOS_ENV === 'production' ? {} : { token }) }, 201);
   });
 
-  const AcceptIn = z.object({ token: z.string().min(20).max(100), displayName: z.string().min(2).max(80) });
+  const AcceptIn = z.object({ token: z.string().min(20).max(100), displayName: z.string().trim().min(2).max(80) });
   app.post('/v1/transition/invitations/accept', async (c) => {
     const req = await body(c, AcceptIn);
     // OIDC: accepted only by the invited person, signed in with a verified e-mail (same rule as C.3 INV-02).

@@ -11,7 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-Nothing yet.
+### Beta test of the whole platform, part 1: integrity (C.11C)
+
+- **Fixed (Core), data integrity:** a copy of one's own data that is read in several parts could join two different states and still call itself complete. Every part now shows the state of the first one; if something changed meanwhile, Core says so (409, `changed_meanwhile`), and the applications start again once.
+- **Fixed (Core):** the limit of five copies in 24 hours holds when several are asked for at the same moment.
+- **Security (Core):** one person has one valid invitation link for each organisation and role: a newer one replaces it, and changing or ending somebody's access also ends what was still open. A closed account accepts nothing.
+- **Fixed (Core):** required texts (names, titles, reasons) that consist only of blanks are refused; closing an account with an unreadable request gives a clear answer instead of an error of the server.
+- **Fixed (Field):** work that a supervisor sent back shows the reason also when the phone holds an offline copy, and can be taken up again at once. Before, the phone showed its old copy, and the next step was refused as a conflict.
+- **Fixed (Field):** a double tap on Start, Pause, Resume or Submit is one step. Before, the second one was sent too, refused, and shown as something that "needs attention".
+- **Fixed (Intelligence, test model):** a question that the figures do not answer is answered with that sentence, not with a list of unrelated figures.
 
 ## [1.0.0-rc.5] — release candidate for private staging
 

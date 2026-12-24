@@ -183,7 +183,7 @@ export function registerSaas(app: Hono<Env>, deps: Deps) {
     tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), planId: z.string().max(40), bundle: z.array(z.string().max(40)).max(5).default([]),
     billingPeriod: z.enum(['monthly', 'quarterly', 'annual', 'agreement']), trialDays: z.number().int().min(1).max(90).optional(),
     agreementRef: z.string().max(80).optional(), priceRef: z.string().max(80).optional(),
-    limits: z.partialRecord(z.enum(UNITS), z.union([z.number().int().min(0).max(100_000), z.literal('unlimited')])).default({}), reason: z.string().min(10).max(500),
+    limits: z.partialRecord(z.enum(UNITS), z.union([z.number().int().min(0).max(100_000), z.literal('unlimited')])).default({}), reason: z.string().trim().min(10).max(500),
   });
   // Create or replace the current subscription (the previous one is cancelled, kept for history).
   app.post('/v1/platform/subscriptions', async (c) => {
@@ -210,7 +210,7 @@ export function registerSaas(app: Hono<Env>, deps: Deps) {
     return c.json({ id, status: trialEnd ? 'trial' : 'active', currentPeriodEnd: end, trialEndsOn: trialEnd }, 201);
   });
 
-  const StatusIn = z.object({ status: z.enum(['active', 'past_due', 'cancelled']), reason: z.string().min(10).max(500) });
+  const StatusIn = z.object({ status: z.enum(['active', 'past_due', 'cancelled']), reason: z.string().trim().min(10).max(500) });
   app.post('/v1/platform/subscriptions/:id/status', async (c) => {
     const p = requireAuth(c);
     if (!isPlatform(p)) throw new ApiError('forbidden', 'platform admin only');

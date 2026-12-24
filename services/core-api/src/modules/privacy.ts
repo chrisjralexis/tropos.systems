@@ -8,7 +8,7 @@
 //   • configurable retention policies, enforced by the daily `retention.sweep` job.
 import { recordSecurityEvent } from '../services/security';
 import { clientIp } from '../http/client-ip';
-import { NOT_INCLUDED, PARTS_HOURS, countOwn, positionOf, readOwn } from '../services/own-export';
+import { NOT_INCLUDED, PARTS_HOURS, countOwn, positionOf, readOwn, stateOf, type State } from '../services/own-export';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { NOTICES, type NoticeKey } from '@tropos/shared';
@@ -152,18 +152,22 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     // Exports are complete copies of a person's data: at most EXPORTS_PER_DAY per account per day,
     // each recorded as a security event (a burst can indicate a stolen session).
     const since = new Date(deps.now().getTime() - 86_400_000).toISOString();
-    const recent = Number((await deps.db.sys((q) => q.query<Row>(`SELECT count(*) n FROM data_requests WHERE user_id=$1 AND kind='export' AND requested_at > $2`, [p.userId, since]))).rows[0]!.n);
-    if (recent >= EXPORTS_PER_DAY) throw new ApiError('rate_limited', `data exports are limited to ${EXPORTS_PER_DAY} per day`);
+    const today = async (q: Queryable) => { if (Number((await q.query<Row>(`SELECT count(*) n FROM data_requests WHERE user_id=$1 AND kind='export' AND requested_at > $2`, [p.userId, since])).rows[0]!.n) >= EXPORTS_PER_DAY) throw new ApiError('rate_limited', `data exports are limited to ${EXPORTS_PER_DAY} per day`); };
+    await deps.db.sys(today);
     await recordSecurityEvent(deps, { kind: 'data.export', userId: p.userId, ip: clientIp(c, deps.cfg.TRUSTED_PROXY_HOPS) });
     const id = newId('dsr');
-    const bundle = await deps.db.sys(async (q) => {
-      const stored = await countOwn(q, p.userId), { records, next } = await readOwn(q, p.userId, null); // before this request is recorded
+    // Everything as of one moment, before this request is recorded.
+    const { state, ...bundle } = await deps.db.snapshot(null, async (q) => {
+      const state = await stateOf(q, p.userId), stored = await countOwn(q, p.userId), { records, next } = await readOwn(q, p.userId, null, undefined, state);
       const user = (await q.query<Row>('SELECT id, email, display_name, phone, locale, created_at, last_login_at, mfa_enrolled FROM users WHERE id=$1', [p.userId])).rows[0];
       // Every list has its key, also one that starts in a later part.
-      const b = { format: 'tropos.export.v1', completeness: { complete: next == null, next, stored, notIncluded: NOT_INCLUDED }, user, privacy: await prefs(q, p.userId), ...Object.fromEntries(Object.keys(stored).map((k) => [k, []])), ...records };
-      await q.query(`INSERT INTO data_requests (id, user_id, kind, state, requested_at, completed_at, result) VALUES ($1,$2,'export','completed',$3,$3,$4)`, [id, p.userId, deps.now().toISOString(), JSON.stringify({ sizeBytes: JSON.stringify(b).length, records: Object.values(stored).reduce((x, y) => x + y, 0), inParts: next != null })]);
+      return { state, format: 'tropos.export.v1', completeness: { complete: next == null, next, stored, notIncluded: NOT_INCLUDED }, user, privacy: await prefs(q, p.userId), ...Object.fromEntries(Object.keys(stored).map((k) => [k, []])), ...records };
+    });
+    await deps.db.sys(async (q) => {
+      // Asked again, one after the other: copies that begin at the same moment do not pass the limit together (C.11C).
+      await q.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [p.userId]); await today(q);
+      await q.query(`INSERT INTO data_requests (id, user_id, kind, state, requested_at, completed_at, result) VALUES ($1,$2,'export','completed',$3,$3,$4)`, [id, p.userId, deps.now().toISOString(), JSON.stringify({ sizeBytes: JSON.stringify(bundle).length, records: Object.values(bundle.completeness.stored).reduce((x, y) => x + y, 0), inParts: bundle.completeness.next != null, state })]);
       await audit(q, c, { tenantId: null, action: 'privacy.export.generated', category: 'data_access', targetType: 'user', targetId: p.userId, detail: { request: id } });
-      return b;
     });
     c.header('content-disposition', `attachment; filename="tropos-export-${deps.now().toISOString().slice(0, 10)}.json"`);
     return c.json({ requestId: id, generatedAt: deps.now().toISOString(), ...bundle });
@@ -173,10 +177,14 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
   app.post('/v1/me/export/:id/parts', async (c) => {
     const p = requireAuth(c), { after } = await body(c, z.object({ after: z.string().min(1).max(400) }));
     const since = new Date(deps.now().getTime() - PARTS_HOURS * 3_600_000).toISOString();
-    const part = await deps.db.sys(async (q) => {
-      if (!(await q.query(`SELECT 1 FROM data_requests WHERE id=$1 AND user_id=$2 AND kind='export' AND requested_at > $3`, [c.req.param('id'), p.userId, since])).rows.length) throw notFound('export');
+    const id = c.req.param('id');
+    const part = await deps.db.snapshot(null, async (q) => {
+      const made = (await q.query<{ result: { state?: State } | null }>(`SELECT result FROM data_requests WHERE id=$1 AND user_id=$2 AND kind='export' AND requested_at > $3`, [id, p.userId, since])).rows[0];
+      if (!made) throw notFound('export');
       if (!positionOf(after)) throw new ApiError('bad_request', 'after must be the "next" of the answer before');
-      return readOwn(q, p.userId, after);
+      const state = made.result?.state && { ...made.result.state, request: id };
+      if (!state || (await stateOf(q, p.userId, state)).sum !== state.sum) throw new ApiError('conflict', 'Your data changed while the copy was being made, so the parts would not fit together. Begin a new copy.', { reason: 'changed_meanwhile' });
+      return readOwn(q, p.userId, after, undefined, state);
     });
     return c.json({ requestId: c.req.param('id'), ...part });
   });
@@ -255,7 +263,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     return [...(deps.cfg.PRIVACY_ERASURE === 'off' ? ['erasure_off' as const] : []), ...(num(open.n) > 0 ? ['session_in_progress' as const] : []), ...(w && num(w.balance_minor) > 0 ? ['wallet_balance' as const] : [])];
   };
 
-  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().min(5).max(500) });
+  const Decide = z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().min(5).max(500) });
   app.post('/v1/privacy/requests/:id/decide', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');
@@ -287,7 +295,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
     const rows = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM retention_policies ORDER BY data_class'))).rows;
     return c.json({ status: 'proposal — confirm with counsel before production', data: rows.map((r) => ({ dataClass: r.data_class, retainDays: r.retain_days == null ? null : num(r.retain_days), action: r.action, basis: r.basis, updatedAt: iso(r.updated_at) })) });
   });
-  const RetIn = z.object({ retainDays: z.number().int().min(1).max(3650), reason: z.string().min(5).max(300) });
+  const RetIn = z.object({ retainDays: z.number().int().min(1).max(3650), reason: z.string().trim().min(5).max(300) });
   app.post('/v1/privacy/retention/:dataClass', async (c) => {
     const p = requireAuth(c);
     if (!isPlatformAdmin(p)) throw new ApiError('forbidden', 'platform admin only');

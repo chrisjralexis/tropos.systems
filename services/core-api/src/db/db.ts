@@ -34,8 +34,8 @@ export interface Db extends Queryable {
   sys<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
   /** RLS-scoped transaction for request handling. */
   tx<T>(ctx: DbContext, fn: (q: Queryable) => Promise<T>): Promise<T>;
-  /** As tx, but read only and as of one moment: every query sees the database as it was at the first one, whatever others write meanwhile (C.11B). */
-  snapshot<T>(ctx: DbContext, fn: (q: Queryable) => Promise<T>): Promise<T>;
+  /** As tx, but read only and as of one moment: every query sees the database as it was at the first one, whatever others write meanwhile (C.11B). null: as sys. */
+  snapshot<T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>): Promise<T>;
   exec(sql: string): Promise<void>;
   /** Run a multi-statement SQL script atomically (migrations). */
   script(sql: string): Promise<void>;

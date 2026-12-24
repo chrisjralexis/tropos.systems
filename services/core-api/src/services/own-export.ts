@@ -4,6 +4,9 @@
 // somebody who asked for everything got the newest part and could not know. Now nothing is left out unsaid:
 //   • every list is read from the oldest record to the newest, and the number of records stored is counted beside it;
 //   • one answer holds at most ROWS_PER_ANSWER records. What is left is asked for with `next`; the apps do that by themselves and save one file;
+//   • all parts show ONE state (C.11C). A checksum of every list is kept with the request, and each part is read together with a new one, as of one
+//     moment. When anything was added, changed or removed since the first part, the rest is refused and the copy has to begin again: a file that
+//     mixes two states would look complete and never have been true. Counting is not enough: one record gone and one more is the same number;
 //   • what is not in the file on purpose is named in it (NOT_INCLUDED), with the reason.
 // Every statement here has the person's own id as its only parameter besides the position. No other person's record can be reached.
 import type { Queryable } from '../db/db';
@@ -67,6 +70,27 @@ export function positionOf(next: string): { list: OwnList; at: string | null; id
   } catch { return null; }
 }
 
+/**
+ * What the making of the copy itself, and working on, leaves behind: not part of the state. The log of actions is only added to, so the copy ends at the last
+ * entry of its beginning; the request for the copy is not in it. When a session was used last changes by itself and is not in the checksum.
+ */
+export interface State { sum: string; lastAction: number; request?: string }
+function fromOf(name: OwnList, s?: Pick<State, 'lastAction' | 'request'>): string {
+  const { from } = OWN_LISTS[name];
+  if (name === 'accountActivity' && s) return `${from} AND id <= ${Number(s.lastAction)}`;
+  if (name === 'privacyRequests' && s?.request) { if (!/^[\w-]{1,80}$/.test(s.request)) throw new Error('not the id of a request'); return `${from} AND id <> '${s.request}'`; }
+  return from;
+}
+const SUMMED: Partial<Record<OwnList, string>> = { sessions: 'id, method, mfa, user_agent, created_at, expires_at, revoked_at' };
+/** The checksum of all lists as they are now. Without `of`: at the beginning, up to the last action until now. */
+export async function stateOf(q: Queryable, userId: string, of?: Pick<State, 'lastAction' | 'request'>): Promise<State> {
+  const lastAction = of?.lastAction ?? Number((await q.query<Row>('SELECT coalesce(max(id), 0) AS n FROM audit_events WHERE actor_user_id=$1', [userId])).rows[0]!.n);
+  const s = { lastAction, request: of?.request };
+  // The sum of the first 60 bits of the checksum of every record: no order and no memory needed, whatever their number.
+  const r = (await q.query<Row>(`SELECT md5(concat_ws('|', ${NAMES.map((n) => `(SELECT count(*) || ':' || coalesce(sum(('x' || substr(md5(x::text), 1, 15))::bit(60)::bigint), 0) FROM (SELECT ${SUMMED[n] ?? OWN_LISTS[n].cols} FROM ${fromOf(n, s)}) x)`).join(', ')})) AS sum`, [userId])).rows[0]!;
+  return { sum: String(r.sum), lastAction };
+}
+
 /** How many records of each list are stored now. */
 export async function countOwn(q: Queryable, userId: string): Promise<Record<OwnList, number>> {
   const r = (await q.query<Row>(`SELECT ${NAMES.map((n) => `(SELECT count(*) FROM ${OWN_LISTS[n].from}) AS "${n}"`).join(', ')}`, [userId])).rows[0]!;
@@ -74,13 +98,13 @@ export async function countOwn(q: Queryable, userId: string): Promise<Record<Own
 }
 
 /** The records after a position, list by list, at most `limit`. `next` is null when there are no more. */
-export async function readOwn(q: Queryable, userId: string, after: string | null, limit = ROWS_PER_ANSWER): Promise<{ records: Partial<Record<OwnList, Row[]>>; next: string | null }> {
+export async function readOwn(q: Queryable, userId: string, after: string | null, limit = ROWS_PER_ANSWER, state?: Pick<State, 'lastAction' | 'request'>): Promise<{ records: Partial<Record<OwnList, Row[]>>; next: string | null }> {
   const start = after == null ? { list: NAMES[0]!, at: null, id: null } : positionOf(after)!, records: Partial<Record<OwnList, Row[]>> = {};
   let left = limit;
   for (const name of NAMES.slice(NAMES.indexOf(start.list))) {
     if (left === 0) return { records, next: encode(name) };
     const l: List = OWN_LISTS[name], resumed = name === start.list && start.at != null;
-    const rows = (await q.query<Row>(`SELECT ${l.cols}, (${l.at})::text AS _at, (${l.id})::text AS _id FROM ${l.from}${resumed ? ` AND (${l.at}, (${l.id})::text COLLATE "C") > ($2::timestamptz, $3::text COLLATE "C")` : ''}
+    const rows = (await q.query<Row>(`SELECT ${l.cols}, (${l.at})::text AS _at, (${l.id})::text AS _id FROM ${fromOf(name, state)}${resumed ? ` AND (${l.at}, (${l.id})::text COLLATE "C") > ($2::timestamptz, $3::text COLLATE "C")` : ''}
       ORDER BY ${l.at}, (${l.id})::text COLLATE "C" LIMIT ${left + 1}`, resumed ? [userId, start.at, start.id] : [userId])).rows;
     const more = rows.length > left, page = more ? rows.slice(0, left) : rows, last = page.at(-1);
     records[name] = page.map(({ _at, _id, ...r }) => r); left -= page.length;

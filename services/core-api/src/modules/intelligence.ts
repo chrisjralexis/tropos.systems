@@ -27,7 +27,7 @@ const PriceIn = z.object({
   provider: z.string().regex(/^[a-z0-9_-]{2,40}$/), model: z.string().regex(/^[A-Za-z0-9._:-]{2,80}$/), effectiveFrom: z.iso.datetime(),
   inputUsdPerMTok: z.number().min(0).max(1000), outputUsdPerMTok: z.number().min(0).max(1000), source: z.string().min(5).max(300),
 });
-const EmergencyIn = z.object({ off: z.boolean(), reason: z.string().min(5).max(300) });
+const EmergencyIn = z.object({ off: z.boolean(), reason: z.string().trim().min(5).max(300) });
 
 export function registerIntelligence(app: Hono<Env>, deps: Deps) {
   app.get('/v1/platform/ai', async (c) => {
@@ -96,8 +96,8 @@ export function registerIntelligence(app: Hono<Env>, deps: Deps) {
 
   // C.9.0 (AI-05b): resolve an unknown outcome from the provider's own usage records.
   const ResolveIn = z.discriminatedUnion('state', [
-    z.object({ state: z.literal('released'), note: z.string().min(5).max(300) }),
-    z.object({ state: z.literal('settled'), inputTokens: z.number().int().min(0).max(10_000_000), outputTokens: z.number().int().min(0).max(10_000_000), note: z.string().min(5).max(300) }),
+    z.object({ state: z.literal('released'), note: z.string().trim().min(5).max(300) }),
+    z.object({ state: z.literal('settled'), inputTokens: z.number().int().min(0).max(10_000_000), outputTokens: z.number().int().min(0).max(10_000_000), note: z.string().trim().min(5).max(300) }),
   ]);
   app.post('/v1/platform/ai/usage/:id/resolve', async (c) => {
     requirePlatform(c);

@@ -15,7 +15,7 @@ const SiteCreate = z.object({
   tenantId: z.string().regex(/^ten_[a-z0-9_]+$/),
   id: z.string().regex(/^[a-z0-9-]{3,48}$/),
   network: z.string().min(2).max(16),
-  name: z.string().min(3).max(120),
+  name: z.string().trim().min(3).max(120),
   address: z.string().min(3).max(200),
   parish: z.enum(GRENADA_PARISHES),
   lat: z.number().min(11.9).max(12.6),
@@ -38,7 +38,7 @@ const TariffCreate = z.object({
   idleGraceMin: z.number().int().min(0).max(120).default(10),
   sessionFeeMinor: z.number().int().min(0).max(10_000).default(0),
   effectiveFrom: z.iso.datetime().optional(),
-  reason: z.string().min(3).max(300),
+  reason: z.string().trim().min(3).max(300),
 });
 
 export function registerNetwork(app: Hono<Env>, deps: Deps) {

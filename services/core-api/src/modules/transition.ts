@@ -616,7 +616,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
 
   // ── submissions: CSV → validation → workflow ──
   const Submit = z.object({
-    jurisdiction: CODE, agencyId: z.string().max(64), kind: z.enum(DATASET_KINDS), period: PERIOD, title: z.string().min(5).max(200),
+    jurisdiction: CODE, agencyId: z.string().max(64), kind: z.enum(DATASET_KINDS), period: PERIOD, title: z.string().trim().min(5).max(200),
     csv: z.string().min(10).max(2_000_000, 'CSV file larger than 2 MB; split it by period or agency'), sourceStatement: z.string().min(10).max(500), evidenceRef: z.string().max(300).optional(), synthetic: z.boolean(),
   });
   app.post('/v1/transition/submissions', async (c) => {
@@ -851,7 +851,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   });
 
   // Country-owned regional sharing decision (publishers only).
-  const Share = z.object({ optIn: z.boolean(), reason: z.string().min(3).max(300) });
+  const Share = z.object({ optIn: z.boolean(), reason: z.string().trim().min(3).max(300) });
   app.post('/v1/transition/jurisdictions/:code/sharing', async (c) => {
     const p = requireAuth(c);
     const code = arg(CODE, c.req.param('code'));

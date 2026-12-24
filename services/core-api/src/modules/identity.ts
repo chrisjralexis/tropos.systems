@@ -10,6 +10,7 @@ import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { hasPerm, tenantsWith } from '../auth/principal';
 import { assertWithinLimit } from './saas';
 import { queueMessage } from '../services/messages';
+import type { Queryable } from '../db/db';
 import { ApiError, notFound } from '../http/errors';
 
 type Row = Record<string, unknown>;
@@ -38,6 +39,17 @@ export async function sendInvitation(deps: Deps, i: { id: string; tenantId: stri
   } catch (e) { deps.errors.capture(e, { component: 'invitation.message' }); return 'not_queued'; }
 }
 
+/**
+ * C.11C: at most one open link for a person, an organisation and a role. Before, each new invitation left the earlier ones valid: whoever took one back, or took
+ * the access away, left a way in for up to seven days. Called when somebody is invited again, and when access is granted, narrowed or taken away.
+ * The locks make simultaneous calls wait for each other. role null: every role.
+ */
+async function endOpenInvitations(q: Queryable, tenantId: string, email: string, role: string | null, at: string): Promise<void> {
+  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`invitation:${tenantId}:${email.toLowerCase()}`]);
+  await q.query('UPDATE invitations SET revoked_at=$4 WHERE tenant_id=$1 AND lower(email)=lower($2) AND ($3::text IS NULL OR role=$3) AND accepted_at IS NULL AND revoked_at IS NULL', [tenantId, email, role, at]);
+}
+const emailOf = async (q: Queryable, userId: string) => String((await q.query<Row>('SELECT email FROM users WHERE id=$1', [userId])).rows[0]?.email ?? '');
+
 export function registerIdentity(app: Hono<Env>, deps: Deps) {
   const Invite = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), email: z.email().max(254), role: z.enum(ROLES), siteIds: z.array(z.string().max(64)).max(50).optional() });
   app.post('/v1/invitations', async (c) => {
@@ -50,6 +62,7 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     const id = newId('inv');
     const expires = new Date(deps.now().getTime() + 7 * 86_400_000).toISOString();
     await deps.db.tx({ tenantIds: [req.tenantId], userId: p.userId }, async (q) => {
+      await endOpenInvitations(q, req.tenantId, req.email, req.role, deps.now().toISOString());
       await q.query(`INSERT INTO invitations (id,tenant_id,email,role,site_ids,token_hash,invited_by,expires_at) VALUES ($1,$2,lower($3),$4,$5,$6,$7,$8)`,
         [id, req.tenantId, req.email, req.role, req.siteIds ?? null, sha(token), p.userId, expires]);
       await audit(q, c, { tenantId: req.tenantId, action: 'user.invited', category: 'auth', targetType: 'invitation', targetId: id, detail: { role: req.role } });
@@ -84,7 +97,7 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     return c.json({ id: inv.id, state: 'revoked' });
   });
 
-  const Accept = z.object({ token: z.string().min(20).max(100), displayName: z.string().min(2).max(80) });
+  const Accept = z.object({ token: z.string().min(20).max(100), displayName: z.string().trim().min(2).max(80) });
   app.post('/v1/invitations/accept', async (c) => {
     const req = await body(c, Accept);
     // OIDC: the invitee must be signed in with the identity provider, AS THE INVITED PERSON (C.3 INV-02): the token's
@@ -111,7 +124,8 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
       if (!inv || inv.revoked_at || inv.accepted_at || Date.parse(iso(inv.expires_at)!) < deps.now().getTime()) throw new ApiError('unprocessable', 'invitation is invalid, used, revoked or expired');
       if (idpEmail !== null && idpEmail.trim().toLowerCase() !== String(inv.email).trim().toLowerCase())
         throw new ApiError('forbidden', 'this invitation was sent to a different e-mail address; sign in as the invited person');
-      const existing = (await q.query<Row>('SELECT id, session_epoch, auth_subject FROM users WHERE lower(email)=lower($1)', [inv.email])).rows[0];
+      const existing = (await q.query<Row>('SELECT id, session_epoch, auth_subject, disabled_at FROM users WHERE lower(email)=lower($1)', [inv.email])).rows[0];
+      if (existing?.disabled_at) throw new ApiError('forbidden', 'this account is deactivated; an administrator has to reactivate it first');
       // Platform staff never become members of customer organisations: their access is by approved grant only.
       if (existing && inv.tenant_id !== 'ten_platform' && (await q.query<Row>(`SELECT 1 FROM memberships WHERE user_id=$1 AND role='platform_admin'`, [existing.id])).rows[0])
         throw new ApiError('forbidden', 'platform administrators cannot join customer organisations; request support access instead');
@@ -154,6 +168,7 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
         await assertWithinLimit(deps, q, req.tenantId, 'user');
       await q.query(`INSERT INTO memberships (tenant_id,user_id,role,site_ids,granted_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id,user_id,role) DO UPDATE SET site_ids=EXCLUDED.site_ids, granted_by=EXCLUDED.granted_by`,
         [req.tenantId, req.userId, req.role, req.siteIds ?? null, p.userId]);
+      await endOpenInvitations(q, req.tenantId, await emailOf(q, req.userId), req.role, deps.now().toISOString()); // an older link would overwrite what was decided now
       await audit(q, c, { tenantId: req.tenantId, action: 'membership.granted', category: 'auth', targetType: 'user', targetId: req.userId, detail: { role: req.role, siteIds: req.siteIds ?? null } });
     });
     return c.json({ userId: req.userId, tenantId: req.tenantId, role: req.role, siteIds: req.siteIds ?? null }, 201);
@@ -167,7 +182,7 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     if (!canAdminister(p, req.tenantId, req.role)) throw new ApiError('forbidden', 'cannot revoke this role in this organisation');
     const n = await deps.db.sys(async (q) => {
       const r = await q.query<Row>('DELETE FROM memberships WHERE tenant_id=$1 AND user_id=$2 AND role=$3 RETURNING 1', [req.tenantId, req.userId, req.role]);
-      if (r.rows.length) await q.query('UPDATE users SET session_epoch = session_epoch + 1 WHERE id=$1', [req.userId]);
+      if (r.rows.length) { await q.query('UPDATE users SET session_epoch = session_epoch + 1 WHERE id=$1', [req.userId]); await endOpenInvitations(q, req.tenantId, await emailOf(q, req.userId), req.role, deps.now().toISOString()); }
       await audit(q, c, { tenantId: req.tenantId, action: 'membership.revoked', category: 'auth', targetType: 'user', targetId: req.userId, detail: { role: req.role } });
       return r.rows.length;
     });
@@ -184,9 +199,12 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     // Must administer EVERY organisation the user belongs to (or be platform admin).
     const ok = ms.every((m) => canAdminister(p, m.tenant_id as string, m.role as Role));
     if (!ok) throw new ApiError('forbidden', 'user belongs to organisations or roles you do not administer');
-    const reason = disable ? ((await c.req.json().catch(() => ({}))) as { reason?: string }).reason ?? 'deactivated by administrator' : null;
+    let given: unknown = {}; if (disable) try { given = JSON.parse((await c.req.text()) || '{}'); } catch { throw new ApiError('bad_request', 'body must be JSON'); }
+    const said = z.object({ reason: z.string().max(500).optional() }).safeParse(given); if (!said.success) throw new ApiError('bad_request', 'reason must be a text of at most 500 characters');
+    const reason = disable ? said.data.reason ?? 'deactivated by administrator' : null;
     await deps.db.sys(async (q) => {
       await q.query(`UPDATE users SET disabled_at=$2, disabled_reason=$3, session_epoch = session_epoch + 1 WHERE id=$1`, [target, disable ? deps.now().toISOString() : null, reason]);
+      if (disable) for (const t of new Set(ms.map((m) => m.tenant_id as string))) await endOpenInvitations(q, t, await emailOf(q, target), null, deps.now().toISOString());
       for (const t of new Set(ms.map((m) => m.tenant_id as string))) await audit(q, c, { tenantId: t, action: disable ? 'user.deactivated' : 'user.reactivated', category: 'auth', targetType: 'user', targetId: target });
     });
     if (disable) await deps.sessions.revokeAll(target, 'deactivated');
@@ -211,10 +229,10 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     await deps.db.sys(async (q) => {
       const u = (await q.query<Row>('SELECT email FROM users WHERE id=$1', [target])).rows[0]!;
       await q.query('UPDATE users SET auth_subject=NULL, session_epoch = session_epoch + 1 WHERE id=$1', [target]);
+      await endOpenInvitations(q, first.tenant_id as string, String(u.email), first.role as string, deps.now().toISOString());
       await q.query(`INSERT INTO invitations (id,tenant_id,email,role,site_ids,token_hash,invited_by,expires_at) SELECT $1,$2,email,$3,(SELECT site_ids FROM memberships WHERE user_id=$6 AND tenant_id=$2 AND role=$3),$4,$5,$7 FROM users WHERE id=$6`,
         [id, first.tenant_id, first.role, sha(token), p.userId, target, expires]);
       for (const t of new Set(ms.map((m) => m.tenant_id as string))) await audit(q, c, { tenantId: t, action: 'user.recovery.started', category: 'auth', targetType: 'user', targetId: target });
-      void u;
     });
     await deps.sessions.revokeAll(target, 'account_recovery');
     return c.json({ userId: target, invitationId: id, expiresAt: expires, ...(deps.cfg.TROPOS_ENV === 'production' ? {} : { token }) }, 201);

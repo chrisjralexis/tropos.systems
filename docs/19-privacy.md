@@ -70,8 +70,12 @@ Two different things are called "export". They must not be mixed up in a contrac
 | Exists | Yes, `POST /v1/me/export` | **No.** Single facilities and reports can be saved one by one. One copy of everything is built and switched off until REAP has decided what it holds ([112](112-organisation-copy-and-leaving.md)) |
 
 **Complete means:** every list is given from the oldest record to the newest. `completeness.stored` in the file is the number of records of each
-list when the copy was asked for, `completeness.received` what is in the file, `completeness.complete` whether nothing is missing. Until C.11A
+list when the copy was asked for, `completeness.received` what is in the file, `completeness.complete` whether exactly these are in it. Until C.11A
 five lists were cut (1,000 notifications, 5,000 vehicle readings, 200 sign-ins, 2,000 actions; the newest were given) and the file did not say so.
+
+**One state (C.11C):** all parts of a copy show the person's data as of one moment. Every part is compared with a checksum of the first; when something was added, changed or
+removed meanwhile, the rest is refused and the app begins once more. Before, a record that went and another that came left the number right, and a copy that had never been true
+called itself complete. Not part of the state: what is recorded after the copy began (the log of actions ends there), the request for the copy itself, and when a session was last used.
 
 **Large copies:** one answer holds at most 20,000 records. The rest is asked for with `POST /v1/me/export/{id}/parts`, by the same person, within
 24 hours. When a part cannot be read, the app saves nothing and says so. A tool that uses the API itself must follow `completeness.next` until it is null.

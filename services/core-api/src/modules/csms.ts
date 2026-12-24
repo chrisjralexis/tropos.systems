@@ -78,7 +78,7 @@ export function registerCsms(app: Hono<Env>, deps: Deps, ingest: CsmsIngest) {
       startedAt: iso(t.started_at), endedAt: iso(t.ended_at), lastEventAt: iso(t.last_event_at), offlineEvents: num(t.offline_events), stopReason: t.stop_reason ?? null })) });
   });
 
-  const Resolve = z.object({ note: z.string().min(10).max(1000) });
+  const Resolve = z.object({ note: z.string().trim().min(10).max(1000) });
   app.post('/v1/csms/transactions/:id/resolve', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Resolve);
