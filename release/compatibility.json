@@ -29,7 +29,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.4",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "214c07553a31158194e2cdb9e1986fea67e6ce247186e94a227f4911012706b7",
+    "openapiSha256": "debc93c5a1614803ccf996a55feb2235911a6d508575967c5024009e080c662d",
     "supportedMajors": ["v1"]
   },
   "protocols": {
@@ -39,7 +39,7 @@
     "edgeAgent":          { "supported": [">=0.1.0"], "status": "draft" },
     "equipmentProfiles":  { "status": "draft", "note": "synthetic.inverter@1 only (synthetic); no real equipment profile is written until official firmware-specific documentation is obtained" }
   },
-  "methodologies": { "reportRenderer": "tropos.energy.report/2.7", "register": "docs/handbook/reference (generated); Transition methodology register in the database" },
+  "methodologies": { "reportRenderer": "tropos.energy.report/2.8", "register": "docs/handbook/reference (generated); Transition methodology register in the database" },
   "requiredChecks": "release/required-checks.json",
   "integrations": { "register": "docs/95-integration-activation-register.md", "liveManufacturerIntegrations": "disabled", "payments": "simulated or off", "equipmentControl": "disabled", "externalAi": "off" }
 }

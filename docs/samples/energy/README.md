@@ -9,3 +9,5 @@
 | `utility-cumulative-sample.csv` | Utility-scale PV, export meter | `interval=15&mode=cumulative` | Cumulative registers are differenced. A meter replacement (the register falls) is recorded as **missing**, never as a negative interval |
 
 The test `services/core-api/test/energy-samples.test.ts` checks every file against the import rules (docs/53 §2).
+
+**With expected results, worked out by hand:** [reference cases](reference/README.md).

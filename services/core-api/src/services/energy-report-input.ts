@@ -1,11 +1,12 @@
 // What a client report of one facility and period says, gathered from the database: the same input for a preview
 // (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. The words and the layout are
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
-import { DEFAULT_TIMEZONE, localPeriod, serviceWindow } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, expectedIntervals, serviceWindow } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
 import { iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
 import { PERF_SITE_SQL, sitePerformance } from '../modules/energy-services';
+import { RECEIVED, usable, WHOLE } from './energy-basis';
 import type { ReportInput, ReportKind } from './energy-report';
 
 type Row = Record<string, unknown>;
@@ -23,10 +24,10 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     const [summary] = await summarise(q, [s], from, to, deps.now());
     const perfRow = (await q.query<Row>(PERF_SITE_SQL, [siteId])).rows[0]!;
     const perf = await sitePerformance(q, perfRow, from, to, deps.now());
-    const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(generation_kwh) g, sum(consumption_kwh) c, count(*) n, count(*) FILTER (WHERE quality IN ('missing','suspect')) m
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), to.toISOString(), tz])).rows;
-    const monthly = kind === 'annual' ? (await q.query<Row>(`SELECT to_char(interval_start AT TIME ZONE $4, 'YYYY-MM') AS m, sum(generation_kwh) g, count(*) FILTER (WHERE quality NOT IN ('missing','suspect')) ok
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), to.toISOString(), tz])).rows : [];
+    const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(${usable('generation_kwh')}) g, sum(${usable('consumption_kwh')}) c, count(*) FILTER (WHERE ${WHOLE}) whole
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), perf.until.toISOString(), tz])).rows;
+    const monthly = kind === 'annual' ? (await q.query<Row>(`SELECT to_char(interval_start AT TIME ZONE $4, 'YYYY-MM') AS m, sum(${usable('generation_kwh')}) g, count(*) FILTER (WHERE ${RECEIVED}) ok
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), perf.until.toISOString(), tz])).rows : [];
     const alarms = (await q.query<Row>('SELECT * FROM alarms WHERE energy_site_id=$1 AND raised_at < $3 AND (cleared_at IS NULL OR cleared_at >= $2) ORDER BY raised_at', [s.id, from.toISOString(), to.toISOString()])).rows;
     const wos = (await q.query<Row>('SELECT * FROM work_orders WHERE energy_site_id=$1 AND created_at < $3 AND (state NOT IN (\'done\',\'cancelled\') OR updated_at >= $2) ORDER BY created_at', [s.id, from.toISOString(), to.toISOString()])).rows;
     const insp = (await q.query<Row>(`SELECT * FROM inspections WHERE energy_site_id=$1 AND performed_on < $3::date AND (performed_on >= $2::date OR status <> 'closed') ORDER BY performed_on`, [s.id, from.toISOString().slice(0, 10), to.toISOString().slice(0, 10)])).rows;
@@ -38,14 +39,15 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
   if (!out) return null;
   if (!showMoney) out.summary.estimatedSavings = null;
   const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? null : String(v).slice(0, 10));
-  /** Days of a month in which readings were expected: those on which the facility was in service. */
-  const daysIn = (m: string) => { const p = localPeriod(m, out.tz)!; return Math.round(serviceWindow(new Date(p.from), new Date(p.to), out.tz, day(out.s.commissioned_on), day(out.s.closed_on)).days); };
+  /** Readings expected in a month: while the facility was in service, by its own clock. */
+  const life = serviceWindow(new Date(0), new Date(8.64e14), out.tz, day(out.s.commissioned_on), day(out.s.closed_on));
+  const expectedIn = (m: string) => expectedIntervals(m, 'month', out.tz, life);
   const input: ReportInput = {
     kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis,
     site: { ...out.summary, commissionedOn: day(out.s.commissioned_on) },
     kpis: out.perf.kpis,
-    daily: out.daily.map((d) => ({ day: day(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.m) === 0 && num(d.n) === 96 })),
-    monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: num(m.g), completeness: daysIn(String(m.m)) ? Math.min(1, num(m.ok) / (daysIn(String(m.m)) * 96)) : 0 })),
+    daily: out.daily.map((d) => ({ day: day(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(day(d.d)!, 'day', out.tz) })),
+    monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: m.g == null ? null : num(m.g), completeness: expectedIn(String(m.m)) ? Math.min(1, num(m.ok) / expectedIn(String(m.m))) : 0 })),
     alarms: out.alarms.map((a) => ({ severity: a.severity as string, message: a.message as string, raisedAt: iso(a.raised_at)!, clearedAt: iso(a.cleared_at) })),
     workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: day(w.due_on), findings: (w.findings as string) ?? null })),
     inspections: out.insp.map((i) => ({ id: i.id as string, kind: i.kind as string, title: i.title as string, performedOn: day(i.performed_on)!, standard: (i.standard as string) ?? null, status: i.status as string,

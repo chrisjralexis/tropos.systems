@@ -10,7 +10,7 @@
 // accepting a risk and warranty decisions need energy.write. Everything is tenant-isolated (RLS) and audited.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { computePerformance, emissionFactor, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate, serviceWindow } from '@tropos/shared';
+import { computePerformance, emissionFactor, type PerformanceInput, KPI_METHODS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
@@ -18,6 +18,7 @@ import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import { deriveRecommendations, type DataBasis } from '../services/energy-report';
 import { copilotCautions, copilotEvidence } from '../services/copilot-evidence';
+import { CHANNELS, markOf } from '../services/energy-basis';
 import { ApiError, notFound } from '../http/errors';
 import { lifecycleAt, serviceOf } from './energy';
 
@@ -44,10 +45,21 @@ const PROV_ORDER = ['measured', 'reported', 'calculated', 'estimated', 'simulate
  * and any per-channel provenance (migration 0024), the same rule the site summary already applies per channel.
  */
 export function intervalProvenance(r: Row): (typeof PROV_ORDER)[number] {
-  const marks: string[] = [r.quality === 'simulated' ? 'simulated' : String(r.source ?? 'measured')];
-  const ch = (r.channel_provenance ?? {}) as Record<string, { source?: string; quality?: string }>;
-  for (const v of Object.values(ch)) marks.push(v?.quality === 'simulated' ? 'simulated' : String(v?.source ?? 'measured'));
+  // Of the channels that hold something; the mark of the row alone says nothing about a channel that came from elsewhere (C.11A).
+  const holding = CHANNELS.filter(([, col]) => r[col] != null), over = holding.length ? holding : CHANNELS;
+  const marks = over.map(([k]) => markOf(r, k)).map((m) => (m.quality === 'simulated' ? 'simulated' : m.source as string));
   return PROV_ORDER[Math.max(...marks.map((m) => Math.max(0, PROV_ORDER.indexOf(m as never))))]!;
+}
+
+const PERF_CHANNEL = { generation: 'gen', consumption: 'cons', grid_import: 'imp', grid_export: 'exp', battery_charge: 'bch', battery_discharge: 'bdis', poa_irradiation: 'poa' } as const;
+/** One row for the calculator: only the channels that count, each with its own provenance (energy-basis.ts). */
+export function performanceInterval(r: Row) {
+  const out = { t: new Date(r.interval_start as string).getTime(), gen: null, cons: null, imp: null, exp: null, bch: null, bdis: null, poa: null, missing: true, sources: {} } as PerformanceInput['intervals'][number];
+  for (const [k, col] of CHANNELS) {
+    const m = markOf(r, k); if (r[col] == null || m.quality === 'missing' || m.quality === 'suspect') continue;
+    out[PERF_CHANNEL[k]] = Number(r[col]); out.missing = false; out.sources![PERF_CHANNEL[k]] = m.quality === 'simulated' ? 'simulated' : m.source;
+  }
+  return out;
 }
 
 /** Performance indicators for one site row (joined with its territory) over [from, to). Used by the API and client reports. */
@@ -55,7 +67,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const service = serviceOf(s, from, to), days = service.days; // readings are expected only while the facility was in service
   const data = {
     iv: (await q.query<Row>(`SELECT interval_start, generation_kwh, consumption_kwh, grid_import_kwh, grid_export_kwh, battery_charge_kwh, battery_discharge_kwh, poa_irradiation_kwh_m2, source, quality, channel_provenance
-      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`, [s.id, service.from.toISOString(), to.toISOString()])).rows, // from its first day of service on (C.10.8)
+      FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`, [s.id, service.from.toISOString(), service.to.toISOString()])).rows, // from its first day of service on (C.10.8)
     // With the days each was in service: a replacement begins on the day of the exchange, and what it replaced ends there (C.10.7).
     devices: (await q.query<Row>(`SELECT d.id, d.kind, d.capacity_kwh, d.decommissioned_on::text AS last_day, (SELECT max(o.decommissioned_on)::text FROM energy_devices o WHERE o.replaced_by = d.id) AS replaced_on
       FROM energy_devices d WHERE d.energy_site_id=$1`, [s.id])).rows,
@@ -76,8 +88,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const n = (v: unknown) => (v == null ? null : Number(v));
   const kpis = planned ? [] : computePerformance({
     dcKwp: num(s.dc_kwp), days, service: { from: service.from.getTime(), to: service.to.getTime() }, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), timeZone: zone,
-    intervals: data.iv.map((r) => ({ t: new Date(r.interval_start as string).getTime(), gen: n(r.generation_kwh), cons: n(r.consumption_kwh), imp: n(r.grid_import_kwh), exp: n(r.grid_export_kwh),
-      bch: n(r.battery_charge_kwh), bdis: n(r.battery_discharge_kwh), poa: n(r.poa_irradiation_kwh_m2), source: intervalProvenance(r), missing: r.quality === 'missing' || r.quality === 'suspect' })),
+    intervals: data.iv.map((r) => performanceInterval(r)),
     inverterCount: inverters.reduce((a, d) => a + d.share, 0), batteryUsableKwh: battery || null,
     // A fault of a device that was taken out ends with its service, also when nobody cleared the alarm.
     inverterFaults: data.alarms.filter((a) => inverterOf.has(a.device_id as string) && (a.severity === 'major' || a.severity === 'critical'))
@@ -89,10 +100,10 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   });
   const sim = data.iv.filter((r) => r.quality === 'simulated').length;
   const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed'
-    : data.iv.some((r) => r.quality !== 'missing' && intervalProvenance(r) !== 'measured') ? 'reported' : 'measured'; // C.10.9: a file is not a measurement of Tropos
+    : data.iv.some((r) => !performanceInterval(r).missing && intervalProvenance(r) !== 'measured') ? 'reported' : 'measured'; // C.10.9: a file is not a measurement of Tropos
   // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
-  const newest = data.iv.reduce((t, r) => (r.quality === 'missing' || r.quality === 'suspect' ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
-  return { days, since: service.from, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
+  const newest = data.iv.reduce((t, r) => (performanceInterval(r).missing ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
+  return { days, since: service.from, until: planned ? service.from : service.to, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
 }
 
 /** The same fact for a reader of an AI answer: the facility was in service on only some of the days asked about. */

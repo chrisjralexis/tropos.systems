@@ -12,8 +12,12 @@ Tests: `services/core-api/test/energy-import.test.ts`.
 | Rule | How it is enforced |
 |---|---|
 | **Missing is not zero** | Empty cells, gaps, suspect values and meter resets are stored as `NULL` and shown as "—". KPIs say how many intervals they rest on, and they are not computed when coverage is too low. |
+| **One rule for every figure** | Page, chart, list, indicators, reports and the assistant take the same readings: a channel counts when it is neither missing nor suspect, and was read while the facility was in service (`services/core-api/src/services/energy-basis.ts`, since C.11A). A new figure uses these expressions and never its own |
+| **Outside the time of operation** | Readings from before the first or after the last day are kept and exported (`in_service` = no), and are in no figure, bar or report. The page says how many there are |
+| **A day is not always 96 intervals** | 92 or 100 when clocks change (`expectedIntervals`) |
 | **Every value has a source** | Each interval carries:<ul><li>`source`: measured / reported / calculated / estimated</li><li>`quality`</li><li>`provider`</li></ul> |
-| **No invented resolution** | Hourly data split into 15-minute rows is marked `calculated`, never `measured` or `reported`. |
+| **Each channel has its own source** | `source`, `quality` and `provider` are those of the row. A channel that came from elsewhere has its own entry in `channel_provenance`. Imports and connectors decide precedence **for each channel** and never touch the origin of another (`mergeInterval`, since C.11A) |
+| **No invented resolution** | Hourly data split into 15-minute rows is marked `calculated`, never `measured` or `reported`. The same for the hourly values of a manufacturer's connection (since C.11A) |
 | **Live data wins** | Intervals written by a live connector (`measured`) are never overwritten by an import. They are counted in the result as `keptMeasured`. |
 | **Corrections are visible** | An import that changes an earlier one counts each replaced interval as `corrected` and writes an audit entry with the file's SHA-256. If a report was prepared for that time, the people who prepare reports see that its readings have changed since; the issued document stays what was issued. |
 | **Read-only** | No import, export or connector can change equipment settings (`ENERGY_CONTROL_ENABLED = false`). |
@@ -92,8 +96,8 @@ The response holds the validation report, plus the counts `written`, `corrected`
 
 ## 3 · Export: `GET /v1/energy/sites/{id}/intervals.csv`
 
-Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`
-and `provider`. Missing values are empty cells, never zero. The export can be imported again
+Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`,
+`provider`, `channel_provenance` and `in_service`. Missing values are empty cells, never zero. The export can be imported again
 for 15-minute data (since C.10.8): gaps stay gaps, missing and doubtful values (including irradiation) become gaps, simulated ones are refused.
 A channel with its own entry in `channel_provenance` is judged by that entry, not by the row.
 

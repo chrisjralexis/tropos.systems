@@ -16,7 +16,7 @@ import { EdgeWorkspace } from './EdgeConnectivity';
 import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
-import { deviceState, SiteStatus, workToDo } from './SiteStatus';
+import { deviceState, outsideNote, SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
 import { nightsOnly, type SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
@@ -297,7 +297,9 @@ export function EnergyApp() {
       tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of expected 15-min intervals'),
     ];
     // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.
-    const series = wholePeriod(d.series, d.period, bucket, d.timezone), none = series.filter(silent).length;
+    // Before the first and after the last day of operation no day is "without data" (C.11A).
+    const inService = (t: string) => !d.commissionedOn || (t.slice(0, 10) >= d.commissionedOn.slice(0, bucket === 'year' ? 4 : bucket === 'month' ? 7 : 10) && (!d.closedOn || t.slice(0, 10) <= d.closedOn));
+    const series = wholePeriod(d.series, d.period, bucket, d.timezone).filter((x) => !silent(x) || inService(x.t)), none = series.filter(silent).length;
     const val = (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kWh`);
     if (series.length) {
       const max = Math.max(1, ...series.map((x) => Math.max(x.generationKwh ?? 0, x.consumptionKwh ?? 0)));
@@ -323,7 +325,7 @@ export function EnergyApp() {
       readout = { date: chartPeriod(sx.t, bucket), gen: val(sx.generationKwh), con: val(sx.consumptionKwh), state: silent(sx) ? 'no data received' : sx.complete ? `complete ${bucket}` : `◌ incomplete ${bucket} — some intervals missing` };
       chartLabel = `${BUCKET_TITLE[bucket]}, ${series.length} periods in local time (${d.timezone})${none ? `, ${none} without data` : ''}. Generation ${fmtKwh(d.generationKwh)}, consumption ${fmtKwh(d.consumptionKwh)}. Use Show table for values.`;
     } else {
-      chartLabel = isPlanned ? 'No data: this facility is planned and has no telemetry yet.' : 'No intervals received in this period.';
+      chartLabel = isPlanned ? 'No figures: this facility is planned.' : 'No intervals received in this period.';
     }
   }
   const writeEnergy = can('energy.write') && !isClosed;
@@ -464,7 +466,7 @@ export function EnergyApp() {
     },
     site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · ${(d as any).dataByFile ? `readings by file, up to ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local` : `telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}`}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
     closed: isClosed ? { on: onDay(d!.closedOn), href: `#/site/${d!.id}/commissioning` } : null,
-    siteTiles, days, ticks, readout, chartLabel,
+    siteTiles, days, ticks, readout, chartLabel, outsideService: outsideNote(d?.outsideService?.readings, !!isPlanned),
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),

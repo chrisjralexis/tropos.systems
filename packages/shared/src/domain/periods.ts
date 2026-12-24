@@ -91,5 +91,19 @@ export function serviceWindow(from: Date, to: Date, timeZone: string, firstDay: 
   return { from: new Date(a), to: new Date(b), days: (b - a) / 86_400_000 };
 }
 
+/**
+ * How many 15-minute readings a complete hour, day, month or year of a facility's calendar has: 92, 96 or 100 for a day when clocks change, 8 for
+ * an hour that exists twice. `label` is the start of the bucket in local time ("2026-11-01T01"). Only the part within `service` counts: before
+ * the first and after the last day of operation nothing is expected (C.11A; it was 96 for every day).
+ */
+export function expectedIntervals(label: string, bucket: 'hour' | 'day' | 'month' | 'year', timeZone: string, service?: { from: Date; to: Date }): number {
+  const p = localPeriod(label.slice(0, { hour: 10, day: 10, month: 7, year: 4 }[bucket]), timeZone);
+  if (!p) return 0;
+  const a = Math.max(Date.parse(p.from), service?.from.getTime() ?? -Infinity), b = Math.min(Date.parse(p.to), service?.to.getTime() ?? Infinity), Q = 900_000;
+  if (bucket !== 'hour') return Math.max(0, Math.round((b - a) / Q));
+  let n = 0; for (let t = a; t < b; t += Q) if (localHour(t, timeZone) === Number(label.slice(11, 13))) n++;
+  return n;
+}
+
 /** The current local month label (YYYY-MM) in a zone. */
 export const localMonthOf = (at: Date, timeZone: string) => localDate(at, timeZone).slice(0, 7);

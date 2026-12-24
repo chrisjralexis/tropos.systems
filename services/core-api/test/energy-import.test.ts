@@ -65,7 +65,7 @@ describe('import API → data appears in client reports (workflow 5)', () => {
     const exp = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-11-10&to=2026-11-11', { as: U.harbour })).json);
     const rows = exp.split('\r\n').filter((l) => /^\d{4}/.test(l));
     expect(rows).toHaveLength(48);
-    expect(rows.find((l) => l.startsWith('2026-11-10T16:30'))).toMatch(/^2026-11-10T16:30:00.000Z,,2,0.5,1.75,,,,reported,good,csv_import,$/); // missing stays empty; channel_provenance (0024) empty
+    expect(rows.find((l) => l.startsWith('2026-11-10T16:30'))).toMatch(/^2026-11-10T16:30:00.000Z,,2,0.5,1.75,,,,reported,good,csv_import,,yes$/); // missing stays empty; channel_provenance (0024) empty
     const rep = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/report?from=2026-11-10&to=2026-11-11', { as: U.harbour })).json);
     expect(rep).toContain('Harbour Foods — CSV-onboarded roof');
     // C.10.9: not synthetic, and not "received telemetry" either: this test used to ask for that and for the basis "measured".
@@ -287,7 +287,7 @@ describe('C.10.8A: what the integration of the independent findings adds', () =>
     const exported = String((await h.req('GET', '/v1/energy/sites/esite_harbour_csv/intervals.csv?from=2026-10-05&to=2026-10-06', { as: U.energyMgr })).json); expect(exported).toMatch(/,calculated,good,csv_import,/);
     expect((await post(U.energyMgr, 'esite_harbour_csv', exported)).json).toMatchObject({ written: 0, corrected: 0, unchanged: 4 });
     // A spreadsheet leaves out the last, empty cell of a row when it saves the file. It is still the same file.
-    const saved = exported.split('\r\n').map((l, i) => (i && l.endsWith(',') ? l.slice(0, -1) : l)).join('\r\n'); expect(saved).not.toBe(exported);
+    const saved = exported.split('\r\n').map((l, i) => (i ? l.replace(/,,(?:yes|no)$/, '') : l)).join('\r\n'); expect(saved).not.toBe(exported);
     expect((await post(U.energyMgr, 'esite_harbour_csv', saved)).json).toMatchObject({ written: 0, corrected: 0, unchanged: 4, report: { warnings: [] } });
   });
   it('a row that ends before a column of energy is missing there, and that is said before the import', () => {

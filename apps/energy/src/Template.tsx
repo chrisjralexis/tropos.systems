@@ -218,6 +218,7 @@ export function Template({ v }: { v: V }) {
                     No data
                   </span>
                 </div>
+                {v.outsideService ? <p style={{ margin: '10px 0 0', font: '400 12.5px/1.5 Archivo,sans-serif', color: '#5F6270' }}>{v.outsideService}</p> : null}
                 {v.waiting ? <div className="tp-root" style={{ marginTop: '30px' }}><p role="status" className="tp-sr">Loading the chosen period…</p><Skeleton height={246} /></div> : null}
                 {v.showChart ? (
                   <>
