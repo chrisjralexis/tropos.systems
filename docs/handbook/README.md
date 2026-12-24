@@ -54,7 +54,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 | Tropos Field (service work on site) | [products/field.md](products/field.md) |
 | Tropos Edge (read-only gateway) | [products/edge.md](products/edge.md) |
 | Tropos Intelligence (off; synthetic only) | [products/intelligence.md](products/intelligence.md) |
-| Corporate website (not published) | [products/website.md](products/website.md) |
+| Corporate website (<https://tropos.systems>) | [products/website.md](products/website.md) |
 
 Every guide answers the same questions: purpose, workflows, code, API, data, rules, permissions, tests, configuration, integration status, limitations, and how to extend it safely.
 

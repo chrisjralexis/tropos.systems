@@ -2,7 +2,9 @@
 
 For the person who publishes `apps/website`. **Nothing here has been done.** No domain was registered or changed, no host was rented and nothing is online.
 
-**Decided by the owner on 24 December 2026:** publish on `tropos.systems`, which is held within the owner's group (stated by the owner, not checked from this project); host **Netlify**; no contact shown; **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. **Not online until §5 has been done and recorded.**
+**Decided by the owner on 24 December 2026:** publish on `tropos.systems`, which is held within the owner's group (stated by the owner, not checked from this project); host **Netlify**; no contact shown; **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. 
+
+**Online since 24 December 2026** at <https://tropos.systems>, approved and done by the owner. Version: `a80b1dc` (the files uploaded are the same, byte by byte, as a build of that commit). Host: Netlify, by hand (a folder is uploaded; nothing is published by itself when `main` changes). DNS stays at the registrar: `A @` and `CNAME www`; the entries that refuse e-mail in the name of the domain were kept, and have to change first when e-mail is set up. The check of §6 passed on the owner's computer, as the owner reported; the development computer cannot reach the address. **Before it, by decision, not done:** a review by counsel (OA-15). **To change it:** correct, merge, build as in §2, upload to the same project at Netlify, run §6, write the new commit here. **To go back:** Netlify keeps the earlier uploads.
 
 What the website is and how to change it: [website guide](handbook/products/website.md). The platform's own hosts and their sign-in: [docs/81](81-domains-dns-and-website.md).
 

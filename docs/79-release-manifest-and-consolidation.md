@@ -33,7 +33,7 @@ All Tropos work lives in **25 stacked draft pull requests**. Each targets the pr
 | Commit manifest | `git log --oneline origin/main..release/1.0` | every phase commit; the PR #26 commit list is the readable form |
 | SBOM | `npm sbom --omit dev --sbom-format cyclonedx` (run in CI) | CycloneDX 1.5, 535 production components at C.9.0 |
 | Licences | `docs/sbom/licences.md`, checked in CI (`license-inventory.mjs --check`) | 0 flagged for review |
-| Corporate website | `apps/website` (static, separate from the image) | not published; `noindex` by default |
+| Corporate website | `apps/website` (static, separate from the image) | online on `tropos.systems` since 24 December 2026; every other build is `noindex` |
 
 ### Migration checksum continuity
 
@@ -292,7 +292,7 @@ Each step needs REAP's explicit approval. **None has been taken.**
 | Minimum compatible application schema | `0065_report_integrity_hardening.sql` (0065 breaking; 0066, 0067 additive with minimum 0065) |
 | Application packages | Platform and Core API 1.0.0-rc.1; Energy 0.1.0; Operations 0.1.0; Transition 0.1.0; shared 0.2.0; api-client 0.2.0; Driver 1.0.0 (EAS, separate) |
 | Runtime | Node 22; PostgreSQL 16 (managed, TLS); S3-compatible private bucket; ClamAV |
-| Build artifacts | `tropos:<sha>` image from `deploy/Dockerfile` (distroless, OS-patch manifest verified in CI); web apps inside the image; website static (`apps/website/dist`, unpublished) |
+| Build artifacts | `tropos:<sha>` image from `deploy/Dockerfile` (distroless, OS-patch manifest verified in CI); web apps inside the image; website static (`apps/website/dist`, separate from every release) |
 | Third-party images | HAProxy `haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61`; ClamAV `clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd` (rehearsed C.9R); Traefik managed by Dokploy (record digest at VM build); PostgreSQL image for rehearsal only |
 | Required configuration | `deploy/staging.env.example` (all names); secrets per [runbook §9](qa/c9r-staging-runbook.md#9-secrets-and-access-register-c6) |
 | Integration activation | Energy connectors **off**; payments sandbox; AI off; e-mail off; equipment control disabled; commercial-to-institutional reporting refused in production; destructive orphan deletion off outside development |

@@ -28,9 +28,9 @@ Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
 
 The parts follow, newest first, as they were merged.
 
-### The website, ready to be published
+### The website is online
 
-- **Changed (Website):** the privacy page names the host and says that a lawyer has not reviewed the statement: two sentences would have become untrue on the day of publication. The owner decided to publish on `tropos.systems` without that review and without contact details. **Not online yet.**
+- **Changed (Website):** the privacy page names the host and says that a lawyer has not reviewed the statement: two sentences would have become untrue on the day of publication. The owner decided to publish on `tropos.systems` without that review and without contact details. It is online since 24 December 2026, by the owner; [106](docs/106-website-publication-runbook.md) says how it is changed and taken back.
 
 ### The repository is called `tropos.systems`
 

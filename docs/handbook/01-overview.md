@@ -14,7 +14,7 @@ Tropos, by REAP (Renewable Energy Asset Performance Ltd., Grenada), is one platf
 | **Tropos Field** (alpha) | technicians and engineers on site; supervisors and customers in Energy | visits, offline records, evidence, review, delegated access to a customer's installation |
 | **Tropos Edge** (laboratory alpha) | installations with a gateway | reads equipment, stores and delivers readings; cannot write to equipment |
 | **Tropos Intelligence** (off) | users of Energy | explains results that were already calculated, in Tropos's own words |
-| **Corporate website** (not published) | visitors | describes the products and how far each capability is |
+| **Corporate website** (<https://tropos.systems>) | visitors | describes the products and how far each capability is |
 
 Each has a [product guide](README.md#products). Versions of each component: `release/compatibility.json`.
 

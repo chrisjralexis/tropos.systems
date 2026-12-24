@@ -9,7 +9,7 @@
     "transition":    { "path": "apps/transition",        "version": "0.1.0", "status": "release-candidate", "api": "v1", "note": "opt-in capability; off in default staging" },
     "driver":        { "path": "apps/driver",            "version": "1.0.0", "status": "release-candidate", "api": "v1",
                        "native": { "iosBuildNumber": "1", "androidVersionCode": 1, "runtimeVersionPolicy": "appVersion", "bundleId": "gd.reap.tropos.driver", "androidPackage": "gd.reap.tropos.driver", "storePublication": "not authorised", "physicalDeviceValidation": "outstanding" } },
-    "website":       { "path": "apps/website",           "version": "0.1.0", "status": "unpublished" },
+    "website":       { "path": "apps/website",           "version": "0.1.0", "status": "published" },
     "shared":        { "path": "packages/shared",        "version": "0.2.0", "status": "internal" },
     "api-client":    { "path": "packages/api-client",    "version": "0.2.0", "status": "internal", "api": "v1" },
     "edge-protocol": { "path": "packages/edge-protocol", "version": "0.1.0-alpha.1", "status": "internal", "note": "Edge telemetry protocol 1, request signing and profile format shared by the agent and the Core API" },
