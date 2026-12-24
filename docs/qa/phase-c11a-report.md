@@ -44,31 +44,31 @@ On `ed8abbf`, five of the auditor's seven tests failed; the other two show thing
 | The auditor's seven tests | All pass on the last commit of this phase |
 | [21 cases worked out by hand](../samples/energy/reference/README.md) | Each asked for in five places; one answer |
 | **Faults made on purpose** in the corrected files | 13: 11 were caught by tests, 2 change nothing that anybody can see. The old set-up file fails its check, the old styles fail the contrast test |
-| Core on PostgreSQL 16 | 1,501 passed, 7 skipped (CI) |
-| Core on the embedded database | 1,470 passed, 38 skipped, which need PostgreSQL (CI) |
-| Chromium, the whole suite | @@CHROMIUM@@ |
-| Firefox, WebKit, emulated telephones | @@CROSS@@ |
-| Every screen of Energy, Field, Operations, Driver and Transition at 320, 390, 768, 1024 and 1440 px | @@SWEEP@@ |
+| Core on PostgreSQL 16 | 1,503 passed, 7 skipped (CI, #95) |
+| Core on the embedded database | 1,472 passed, 38 skipped, which need PostgreSQL (CI, #95) |
+| Chromium, the whole suite | 410 passed, and 4 for sign-in with an identity provider (CI, #95) |
+| Firefox, WebKit, emulated telephones | 90 passed (CI, #95) |
+| Every screen of Energy, Field, Operations, Driver and Transition at 320, 390, 768, 1024 and 1440 px | 615 visits, no finding |
 | Types, secrets, documents, API document, versions, libraries, applications, website | 22 checks, all passed |
 | Data of another organisation | Every operation asked with its name and with real identifiers, in CI; 12,740 requests more, by hand. Nothing opened |
 | Staging on one computer, from the empty database to the recovery on a new server | Up in 26 seconds; 15 of 19 acceptance tests passed, 4 need a real host; 149 tables compared equal after the recovery |
 | Migration and the way back | In CI on every pull request; no migration in this phase |
 | Website, publication and preview | All five steps of the rehearsal; 37 files, 1.9 MB |
-| First day of a new developer, from an empty folder | @@ONBOARD@@ |
+| First day of a new developer, from an empty folder | `npm ci` 14 seconds, the demonstration ready after 22, `npm run check` passed (1,472 API tests on the embedded database), the Energy browser tests 29 of 29 |
 
 **Could not be run, and why:** anything on a hosted system (0 of 19 acceptance tests; no account); real telephones, real equipment, a real portal's file, a real identity provider (none available); a screen reader (needs a person). There is no formatter or linter in this repository, so none was run; types, unused names and the rules above are checked instead.
 
-**What failed on the way.** In the first CI run of #93 one Firefox test had to be repeated by the test program, which our CI counts as a failure. The cause was real: the tabs of Field work jumped by their own height while the facilities loaded, and the click went beside them. It is corrected, with a test. One Driver test lost a race on the development computer; it waited for the wrong thing and was corrected. One sweep failed because a source file was edited while it ran. No check was weakened, no limit raised, no failed job repeated without its cause.
+**What failed on the way.** In the first CI run of #93 one Firefox test had to be repeated by the test program, which our CI counts as a failure. The cause was real: the tabs of Field work jumped by their own height while the facilities loaded, and the click went beside them. It is corrected, with a test. One Driver test lost a race on the development computer; it waited for the wrong thing and was corrected. One sweep failed because a source file was edited while it ran. On `main` after #94 one browser test that had passed was reported as failed: the page was still asking for something in the background when the test ended. Six files of tests had this gap; it is closed (#96), and a check refuses a new one. The product was not involved. No check was weakened, no limit raised, no failed job repeated without its cause.
 
 ## 5. Pull requests
 
 | Pull request | Content | Merged as |
 |---|---|---|
 | [#92](https://github.com/chrisjralexis/troposEVapp/pull/92) | Energy: H01, H02, M01, M02, reference cases | `3f2b464` |
-| [#93](https://github.com/chrisjralexis/troposEVapp/pull/93) | Field H03, copy of one's own data M03 | @@S93@@ |
-| @@P94@@ | Deployment M04, security evidence | @@S94@@ |
-| @@P95@@ | Website M05, statements, first service | @@S95@@ |
-| @@P96@@ | This report, register, status and handover documents | The commit of this page |
+| [#93](https://github.com/chrisjralexis/troposEVapp/pull/93) | Field H03, copy of one's own data M03 | `6c3cf3e` |
+| [#94](https://github.com/chrisjralexis/troposEVapp/pull/94) | Deployment M04, security evidence | `eb2be6b` |
+| [#95](https://github.com/chrisjralexis/troposEVapp/pull/95) | Website M05, statements, first service | `0e09054` |
+| [#96](https://github.com/chrisjralexis/troposEVapp/pull/96) | This report, register, status and handover documents | The commit of this page |
 
 Each was merged with all eight required checks passed on exactly that commit, and `main` was looked at after each merge before the next one.
 
