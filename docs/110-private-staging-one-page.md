@@ -11,7 +11,7 @@ Beside them a load balancer and a malware scanner. A browser reaches only the we
 Needs Docker, openssl, Node.js 22 and about 6 GB of memory. Everything from outside is a stand-in; the settings are the real ones.
 
 ```bash
-git clone https://github.com/chrisjralexis/troposEVapp.git && cd troposEVapp && git checkout v1.0.0-rc.4 && npm ci
+git clone https://github.com/chrisjralexis/troposEVapp.git && cd troposEVapp && git checkout v1.0.0-rc.5 && npm ci
 docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12 HEAD) -t tropos:rehearsal .
 node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge
 node scripts/staging-rehearsal.mjs accept    # the acceptance tests of part 5, as far as one machine can
@@ -149,7 +149,7 @@ Here `sslrootcert=` is the place of the certificate **on the server**, not the o
 | The version before | The new one does not work | Its digest in `staging.env`, then as an update **without** `migrate`. If its `/readyz` says "not ready", a migration does not allow it: do not force it |
 | The copy | The data itself is damaged | [58 §3](58-operations-runbook.md#3--restore-procedure). What was recorded since is lost, so the owner decides |
 
-On the very first deployment there is no version before: `$COMPOSE down`, and if nothing was entered yet, a new empty database. Before going back to 1.0.0-rc.3 or rc.2, read [42](42-deployment.md#from-100-rc4-back-to-100-rc3): both bring something back that must not happen.
+On the very first deployment there is no version before: `$COMPOSE down`, and if nothing was entered yet, a new empty database. Before going back to 1.0.0-rc.4, read [114 §5](114-upgrade-from-rc4.md#5--back-or-forward); to rc.3 or rc.2, [42](42-deployment.md#from-100-rc4-back-to-100-rc3): both bring something back that must not happen.
 
 ## 8. When it does not start
 

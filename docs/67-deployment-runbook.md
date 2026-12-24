@@ -94,7 +94,7 @@ Put the values in the provider's secret manager; never in a file in the reposito
 5. **Verify:** `cli.mjs verify --url …`.
 
 **Rollback** (docs/42, docs/66 §3):
-1. **To rc.3 or rc.2: stop and read [42](42-deployment.md#from-100-rc4-back-to-100-rc3) first.** rc.2 shows a closed facility as operating; with rc.3 one administrator can erase a person's data for good.
+1. **To rc.4: read [114 §5](114-upgrade-from-rc4.md#5--back-or-forward); to rc.3 or rc.2: stop and read [42](42-deployment.md#from-100-rc4-back-to-100-rc3) first.** rc.2 shows a closed facility as operating; with rc.3 one administrator can erase a person's data for good.
    For other versions: redeploy the previous image tag if every newer migration declares compatibility with it.
 2. Restore the backup only if the **data** must be reverted: [58 §3](58-operations-runbook.md).
 

@@ -81,6 +81,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
   3. Never hand-edit production schemas.
 * **Before every production migration:** take a backup, and record the backup id with the release.
 
+### From 1.0.0-rc.5 back to 1.0.0-rc.4
+
+rc.4 runs on the same database and no record is lost, but its errors come back, and what a file relabels meanwhile stays wrong. When it is right, and what not to do meanwhile: [114 §5](114-upgrade-from-rc4.md#5--back-or-forward).
+
 ### From 1.0.0-rc.4 back to 1.0.0-rc.3
 
 rc.3 runs on the same database and no record is lost, also after a facility has been closed. It takes the previous image and no restore ([110 §7](110-private-staging-one-page.md#7-the-way-back)).

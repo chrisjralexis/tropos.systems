@@ -10,7 +10,7 @@ import type { Deps, Env } from './common';
 import { profileOf } from '../config';
 
 /** Version of this build: package version + image/commit id (TROPOS_BUILD_SHA, set by the Docker build). */
-export const VERSION = '1.0.0-rc.4';
+export const VERSION = '1.0.0-rc.5';
 /** C.9V VG-06: the committed compatibility manifest, bundled at build time (build identity stays in TROPOS_BUILD_SHA). */
 const RELEASE = {
   ecosystem: compat.ecosystem.version, channel: compat.ecosystem.channel, apiContract: compat.api.contractVersion,
