@@ -12,6 +12,16 @@
 5. **Version `1.0.0-rc.5`** — set on `main`, **not tagged**: the tag is the owner's decision ([notes](../release/notes/v1.0.0-rc.5.md), [release readiness §17](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5), OA-C11A-01). It is rc.4 plus C.10.9 to C.11C.
 6. **Staging and commercial releases** — none exist. What is done and what is missing: [staging readiness](107-staging-readiness.md).
 
+**What exists on the internet, 24 December 2026.** One thing: the website.
+
+| | State | Data |
+|---|---|---|
+| Corporate website, <https://tropos.systems> | **Online** ([106](106-website-publication-runbook.md)) | None |
+| Public demonstration | **Not online** | Invented |
+| Private staging | **Not deployed:** no server, no account ([107](107-staging-readiness.md)) | Invented at first |
+| Production, for customers | **Does not exist** | |
+| Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | |
+
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
 
 ## Products

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTACT, GROUPS, PAGES, PRODUCTS, SCREENS, SEGMENTS } from '../src/content.mjs';
-import { CACHE, NOINDEX, SECURITY } from '../deploy/headers.mjs';
+import { CACHE, NOINDEX, SECURITY, cacheRules, sameCache } from '../deploy/headers.mjs';
 import { createSiteServer } from '../scripts/serve.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,4 +211,21 @@ test('served as a host would: pages, a real 404 at any depth, long caching only 
       for (const bad of ['/_headers', '/../package.json', '/%2e%2e/package.json', '/assets/', '/%']) assert.equal((await get(bad)).status, 404, bad);
     } finally { srv.close(); }
   }
+});
+
+test('the rules for a host that reads _headers keep every existing file for a year, and nothing that is missing (C.11D)', () => {
+  for (const dir of [dist, pub]) {
+    const rules = readFileSync(path.join(dir, '_headers'), 'utf8').split(/\n\n+/).map((b) => b.trim().split('\n')).map(([p, ...h]) => [p, h.map((x) => x.trim())]);
+    // As Netlify does it: a rule holds for a path whether the file exists or not.
+    const cache = (at) => rules.filter(([p]) => (p.endsWith('*') ? at.startsWith(p.slice(0, -1)) : p === at)).flatMap(([, h]) => h).find((x) => /^cache-control:/i.test(x));
+    const named = readdirSync(path.join(dir, 'assets')).filter((f) => !f.endsWith('.txt')); assert.ok(named.length > 10);
+    for (const f of named) assert.ok(sameCache(cache(`/assets/${f}`)?.replace(/^[^:]+:/, ''), CACHE.assets), f);
+    for (const at of ['/assets/no-such-file.css', '/assets/', '/no/such/page', '/']) assert.equal(cache(at), undefined, at);
+  }
+});
+
+test('cache rules are compared by what they say, not by how they are written (C.11D)', () => {
+  assert.ok(sameCache('public,max-age=31536000,immutable', CACHE.assets)); assert.ok(sameCache('Immutable, max-age=31536000 , public', CACHE.assets));
+  for (const other of ['public, max-age=3153600, immutable', 'public, max-age=31536000', 'private, max-age=31536000, immutable', '', undefined]) assert.ok(!sameCache(other, CACHE.assets), String(other));
+  assert.deepEqual(cacheRules('no-cache'), { 'no-cache': true });
 });

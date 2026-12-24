@@ -1,7 +1,7 @@
 # 107 · What stands between 1.0.0-rc.5 and a private staging system
 
 23 December 2026. One list, from the [owner register](qa/owner-action-register.md), the [staging runbook](qa/c9r-staging-runbook.md#5-private-staging-deployment-procedure-c3) and the
-[Dokploy package](80-dokploy-staging-package.md). **The way itself, on one page for a developer who does not know Tropos: [110](110-private-staging-one-page.md).** This page says what is done and what is missing. **Nothing is provisioned, published or deployed.** `1.0.0-rc.5` is set and has no tag yet ([nomination](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5)); the last tag is `v1.0.0-rc.4` at `a1ce372` ([evidence](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4)).
+[Dokploy package](80-dokploy-staging-package.md). **The way itself, on one page for a developer who does not know Tropos: [110](110-private-staging-one-page.md).** This page says what is done and what is missing. **Nothing of the platform is provisioned, published or deployed.** (The corporate website is online since 24 December 2026. It is a separate thing and proves nothing here.) `1.0.0-rc.5` is set and has no tag yet ([nomination](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5)); the last tag is `v1.0.0-rc.4` at `a1ce372` ([evidence](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4)).
 
 | Part | Done | Open |
 |---|---:|---:|

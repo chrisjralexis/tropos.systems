@@ -4,7 +4,7 @@ For the person who publishes `apps/website`. **Nothing here has been done.** No 
 
 **Decided by the owner on 24 December 2026:** publish on `tropos.systems`, which is held within the owner's group (stated by the owner, not checked from this project); host **Netlify**; no contact shown; **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. 
 
-**Online since 24 December 2026** at <https://tropos.systems>, approved and done by the owner. Version: `a80b1dc` (the files uploaded are the same, byte by byte, as a build of that commit). Host: Netlify, by hand (a folder is uploaded; nothing is published by itself when `main` changes). DNS stays at the registrar: `A @` and `CNAME www`; the entries that refuse e-mail in the name of the domain were kept, and have to change first when e-mail is set up. The check of §6 passed on the owner's computer, as the owner reported; the development computer cannot reach the address. **Before it, by decision, not done:** a review by counsel (OA-15). **To change it:** correct, merge, build as in §2, upload to the same project at Netlify, run §6, write the new commit here. **To go back:** Netlify keeps the earlier uploads.
+**Online since 24 December 2026** at <https://tropos.systems>, approved and done by the owner. Version: `a80b1dc` (the files uploaded are the same, byte by byte, as a build of that commit). Host: Netlify, by hand (a folder is uploaded; nothing is published by itself when `main` changes). DNS stays at the registrar: `A @` and `CNAME www`; the entries that refuse e-mail in the name of the domain were kept, and have to change first when e-mail is set up. The check of §6 was run from outside by an independent auditor on 24 December 2026: **33 of 36 checks passed.** The three others are explained and corrected in §10; two of the corrections reach the visitor only with the next upload. (This page said for some hours that every check had passed. That was wrong.) **Before it, by decision, not done:** a review by counsel (OA-15). **To change it:** correct, merge, build as in §2, upload to the same project at Netlify, run §6, write the new commit here. **To go back:** Netlify keeps the earlier uploads.
 
 What the website is and how to change it: [website guide](handbook/products/website.md). The platform's own hosts and their sign-in: [docs/81](81-domains-dns-and-website.md).
 
@@ -169,3 +169,32 @@ Repeated on 23 December 2026 (C.10.9): tests and all five steps as expected; 37 
 Repeated on 24 December 2026 (C.11B): one sentence about privacy notices corrected; tests and all five steps as expected.
 
 Repeated on 24 December 2026 (C.11A), after the texts and the movement of the pages had changed: tests and all five steps as expected; 37 files, 1.9 MB. An independent audit had found words that were hard to read while a page moved in. Every text of 15 pages is read now at 320, 390, 768 and 1440 px with the movement at its beginning, and nothing is below the contrast that is asked for (WCAG 2.2, 1.4.3). Nothing was published.
+
+## 10 · What the live site showed, and Netlify's own script
+
+An independent audit read the live site on 24 December 2026 (version `a80b1dc`). Pages, links, addresses, redirects and security headers were right. Three checks were not:
+
+| | Finding | Correction |
+|---|---|---|
+| A | An address under `/assets` that does not exist answered 404 **and** "keep for a year" | Netlify uses a rule for `/assets/*` for missing files too. `_headers` now names each existing file; a missing one gets no such rule. **In the repository; online with the next upload** |
+| B | Netlify writes its badge into every page: a `<script>` from `/.netlify/scripts/` | Not ours to remove in the files. See below |
+| C | `public,max-age=…` was refused because the check expected a space | The check compares what the rule says. The check for missing files is as strict as before |
+
+**The badge.** Since August 2026 Netlify adds "Powered by Netlify" to new projects on the free plan. Reports of other users say that the switch is under *Project configuration → General → Powered by Netlify badge* and that it needs a paid plan (Personal, about 9 US dollars a month). This was read, not tried: look there first.
+
+- **The script is delivered, and it does not run.** Our policy says `script-src 'none'`, so the browser refuses it: no badge, no request to Netlify's script, no data. A browser test shows this with the policy as it is.
+- What stays: the page is not byte for byte what was built, and the check of §6 goes on reporting it. That is on purpose.
+- **Do not** weaken the policy, and do not hide the badge with style rules: the badge may be a condition of the free plan. Ways out, all the owner's decision: the switch or the paid plan; another host.
+
+**What the free plan can carry.** 300 credits a month; a publication costs 15, a gigabyte of traffic about 20 (third-party figures of 2026; look at the account). When they are used up, **every project of the account pauses until the next month**, and more cannot be bought. For the website alone this is plenty: a first visit takes about 0.3 MB. It is the reason not to put a demonstration with many files into the same account.
+
+## 11 · An address for enquiries
+
+Nothing is built that collects enquiries, and no mailbox exists. The names `hello` and `pilots` at the domain are proposals. When an address is approved, it is **one line**: `CONTACT.email` in `apps/website/src/content.mjs`. The contact page, the pilot page and the calls to action then change from "not open yet" by themselves. A plain `mailto:` link; no form, no tracker, no customer system.
+
+Before that line is changed, in this order:
+
+1. **A mailbox** with a provider, read every working day by a named person and a deputy.
+2. **The mail records of the domain.** Today `v=spf1 -all`, an empty DKIM key and DMARC `p=reject` tell the world that nobody may send mail as `tropos.systems`. This is right without a mailbox and **stops every answer** with one. Set the provider's MX, SPF and DKIM first, send a test to two different providers, and only then change DMARC back to `reject`.
+3. **The privacy page:** who reads the mail, with which provider, how long it is kept.
+4. **What happens with an enquiry:** who answers, within which time, and that no confidential file is asked for by mail.

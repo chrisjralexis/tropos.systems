@@ -13,6 +13,7 @@ test.beforeAll(async () => {
   base = await new Promise<string>((ok, no) => { server.stdout!.on('data', (d) => { const m = /http:\/\/127\.0\.0\.1:\d+/.exec(String(d)); if (m) ok(m[0]); }); server.on('exit', () => no(new Error('the preview server stopped'))); });
 });
 test.afterAll(() => { server.kill(); });
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 for (const width of [320, 640, 1024, 1440]) { // 640: a window of 1280 px at 200 %
@@ -121,3 +122,16 @@ for (const width of [320, 390, 768, 1440]) {
     expect(pale).toEqual([]);
   });
 }
+
+test('a script that a host writes into the page does not run: the policy refuses it, and nothing is asked for (C.11D)', async ({ page }) => {
+  const answered: string[] = [], stopped: string[] = [], refused: string[] = [];
+  // Chromium reports a request that the policy stopped as failed with "csp"; it never left the browser.
+  page.on('response', (r) => answered.push(new URL(r.url()).pathname)); page.on('requestfailed', (r) => stopped.push(`${new URL(r.url()).pathname} ${r.failure()?.errorText}`)); page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) refused.push(m.text()); });
+  await page.route(`${base}/`, async (route) => {
+    const r = await route.fetch(); // as Netlify's free plan does it
+    await route.fulfill({ response: r, body: (await r.text()).replace('</body>', '<script async src="/.netlify/scripts/hud"></script><script>document.title = "it ran"</script></body>') });
+  });
+  await page.goto(`${base}/`); await page.waitForLoadState('networkidle');
+  expect(await page.title()).not.toBe('it ran'); expect(answered.filter((p) => p.startsWith('/.netlify'))).toEqual([]);
+  expect(stopped).toEqual(['/.netlify/scripts/hud csp']); expect(refused.length).toBeGreaterThan(0);
+});
