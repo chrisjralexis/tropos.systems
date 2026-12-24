@@ -23,6 +23,11 @@ never moved to another commit (a correction is a new version).
 - **Added:** a public Experience Centre and Tropos Energy to try in the browser: the real application with invented facilities, three guided journeys, no account and no server. The answers are calculated by the real Tropos Core when it is built. Changes are refused, and the application says so. **Not published:** [115](docs/115-public-demonstration.md).
 - **Fixed (Core, Energy):** one planned facility in a portfolio hid the estimated savings of all others, with the words "Not shared with your role, or no tariff recorded".
 
+### The website can point to the demonstration (C.11D, part 3)
+
+- **Added (Website):** links to the public demonstration on the start page, the product pages, the solutions, the pilot and contact pages and the REAP service. They are off until the build is given the address ([106 §12](docs/106-website-publication-runbook.md)). Two real pictures of Field work without a connection.
+- [Report of C.11D](docs/qa/phase-c11d-report.md).
+
 ## [1.0.0-rc.5] — release candidate for private staging
 
 Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's

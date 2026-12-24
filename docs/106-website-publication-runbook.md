@@ -198,3 +198,15 @@ Before that line is changed, in this order:
 2. **The mail records of the domain.** Today `v=spf1 -all`, an empty DKIM key and DMARC `p=reject` tell the world that nobody may send mail as `tropos.systems`. This is right without a mailbox and **stops every answer** with one. Set the provider's MX, SPF and DKIM first, send a test to two different providers, and only then change DMARC back to `reject`.
 3. **The privacy page:** who reads the mail, with which provider, how long it is kept.
 4. **What happens with an enquiry:** who answers, within which time, and that no confidential file is asked for by mail.
+
+## 12 · The link to the public demonstration
+
+The site names no demonstration that a visitor cannot open. The links exist and are off: the start page, the page of each product, the solutions, the pilot and contact pages, and the REAP Solar Asset Performance Service.
+
+When the demonstration is online and `node tools/public-demo/check.mjs https://demo.tropos.systems` has no ✗ ([115 §7](115-public-demonstration.md)), build the website with its address and upload it as usual:
+
+```sh
+SITE_PUBLISH=yes SITE_URL=https://tropos.systems SITE_DEMO_URL=https://demo.tropos.systems npm run build -w @tropos/website
+```
+
+Without `SITE_DEMO_URL` the next build has no link again. If the demonstration is taken away, publish the website without it first.

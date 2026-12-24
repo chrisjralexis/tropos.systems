@@ -68,7 +68,7 @@ Read in December 2026; prices change, look before you decide.
 
 | | Carries | Cost | For the demonstration |
 |---|---|---|---|
-| **Cloudflare Pages, free** (recommended) | Requests for static files are free and not limited; 1,000 files for each upload by hand; 100 header rules | 0 | We have 96 files and 82 rules. A subdomain works with one CNAME; the DNS stays where it is |
+| **Cloudflare Pages, free** (recommended) | Requests for static files are free and not limited; 1,000 files for each upload by hand; 100 header rules | 0 | We have 98 files and 84 rules. A subdomain works with one CNAME; the DNS stays where it is |
 | Netlify, a second free account | 300 credits a month, a publication 15, a gigabyte about 20 | 0 | Enough, but when the credits are used up the demonstration pauses until the next month |
 | Netlify, the account of the website | The same 300 credits **for both** | 0 | **Not recommended:** a busy demonstration would pause tropos.systems |
 | Netlify Personal | 1,000 credits | about 9 US dollars a month | Possible; one place for both |
@@ -110,7 +110,7 @@ cd public-demo && zip -qr ../tropos-demo.zip . && cd ..
 
 **Then by hand**, on a phone and a computer: the three journeys to the end; open the issued report; select "Accept revision 1" (it must say that nothing was changed); the links to tropos.systems.
 
-**Only then the website** may point to it ([106](106-website-publication-runbook.md)).
+**Only then the website** may point to it: one setting and a new upload ([106 §12](106-website-publication-runbook.md)).
 
 **Back to an earlier version:** in the project under *Deployments*, choose the last good one and *Rollback*; if that is not offered, upload the earlier zip. **Take it away:** remove the custom domain and the CNAME. The website does not depend on it.
 
