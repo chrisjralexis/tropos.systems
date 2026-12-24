@@ -42,7 +42,7 @@ export default function ConnectScreen() {
           </Pressable>
         ) : null}
         {!live ? (
-        <Pressable style={styles.routeCard} onPress={goConsent}>
+        <Pressable accessibilityRole="button" style={styles.routeCard} onPress={goConsent}>
           <View style={styles.routeHead}>
             <Text style={styles.routeTitle}>Manufacturer account</Text>
             <View style={[styles.pill, styles.pillBrand]}>
@@ -67,7 +67,7 @@ export default function ConnectScreen() {
 
         ) : null}
 
-        <Pressable style={styles.routeCard} onPress={live ? undefined : goConsent} disabled={live}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: live }} style={styles.routeCard} onPress={live ? undefined : goConsent} disabled={live}>
           <View style={styles.routeHead}>
             <Text style={styles.routeTitle}>Fleet or telematics account</Text>
             <View style={[styles.pill, styles.pillAmber]}>
@@ -79,7 +79,7 @@ export default function ConnectScreen() {
           </Text>
         </Pressable>
 
-        <Pressable style={styles.routeCard} onPress={goVehicle}>
+        <Pressable accessibilityRole="button" style={styles.routeCard} onPress={goVehicle}>
           <View style={styles.routeHead}>
             <Text style={styles.routeTitle}>Add it manually</Text>
             <View style={[styles.pill, styles.pillNeutral]}>

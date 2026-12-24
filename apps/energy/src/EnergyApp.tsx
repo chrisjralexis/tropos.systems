@@ -200,9 +200,10 @@ export function EnergyApp() {
   const deployment = useLoad<{ capabilities: Record<string, { mode: string }> }>(() => client.request('GET', '/v1/capabilities'), []);
   const monitoring = deployment.data?.capabilities?.energy_monitoring?.mode ?? null; // null: not known (yet), and then nothing is claimed
   const adapters = useLoad<{ data: any[] }>(token ? () => client.request('GET', '/v1/integrations/adapters') : null, [token]);
-  const raw = useLoad<{ data: any[] }>(token && siteId ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`) : null, [token, siteId]);
 
   const can = (perm: string) => !!me?.permissions.includes(perm);
+  const mayWrite = can('energy.write'); // Core gives received payloads only to people who may write; others do not ask (C.11C: a refusal on every site page)
+  const raw = useLoad<{ data: any[] }>(token && siteId && mayWrite ? () => client.request('GET', `/v1/integrations/raw?energySiteId=${siteId}`) : null, [token, siteId, mayWrite]);
   // One function for the life of the page (C.11A). Panels load their lists in effects that use `toast` and `fetcher`. Both used to be new at every
   // drawing, so a panel that said something while loading loaded again, said it again, and asked the API some 45 times a second.
   // `done` counts what was done: then, and at a sign-in, `fetcher` is a new one and every panel on the page loads again.
@@ -303,7 +304,7 @@ export function EnergyApp() {
       // C.9.0 (KPI-01): a ratio is only as good as its weakest input; derived from simulated data it is simulated, not "calculated".
       tile('SELF-CONSUMPTION', pct(isPlanned ? null : d.selfConsumption), isPlanned || d.selfConsumption == null ? 'unavailable' : weakestSrc([d.provenance?.generation, d.provenance?.gridExport, 'calculated']), 'Share of generation used on site'),
       tile('SELF-SUFFICIENCY', pct(isPlanned ? null : d.selfSufficiency), isPlanned || d.selfSufficiency == null ? 'unavailable' : weakestSrc([d.provenance?.consumption, d.provenance?.gridImport, 'calculated']), 'Share of load met without the grid'),
-      isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', `${fmtKwh(d.gridImportKwh)} / ${fmtKwh(d.gridExportKwh)}`, weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
+      isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', [d.gridImportKwh, d.gridExportKwh].map((v) => fmtKwh(v).replace(' ', '\u00A0')).join(' / '), weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
       tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of expected 15-min intervals'),
     ];
     // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.

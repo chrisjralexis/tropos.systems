@@ -141,7 +141,7 @@ function DemoScan() {
   return (
     <View style={[styles.container, { paddingTop: insets.top + 18, paddingBottom: insets.bottom + 30 }]}>
       <View style={styles.topRow}>
-        <Pressable style={styles.backBtn} onPress={goStation}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn} onPress={goStation}>
           <Text style={styles.backChevron}>‹</Text>
         </Pressable>
         <Text style={styles.topLabel}>SCAN CHARGER QR</Text>
@@ -172,7 +172,7 @@ function DemoScan() {
           <InfoRow label="Tariff" value={`${currencyLabel} ${priceKwh}/kWh`} />
           <InfoRow label="Pay with" value="Visa ···· 4417" last />
         </View>
-        <Pressable style={styles.startBtn} onPress={startSession}>
+        <Pressable accessibilityRole="button" style={styles.startBtn} onPress={startSession}>
           <Text style={styles.startBtnText}>Start charging</Text>
         </Pressable>
         <Text style={styles.holdCaption}>

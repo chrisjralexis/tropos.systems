@@ -57,7 +57,7 @@ export default function HomeChargeScreen() {
             Waiting for the off-peak window. Charging starts at <Text style={styles.heroPanelStrong}>22:00</Text> and
             should reach 90% by 03:40.
           </Text>
-          <Pressable style={styles.chargeNowBtn} onPress={startSession}>
+          <Pressable accessibilityRole="button" style={styles.chargeNowBtn} onPress={startSession}>
             <Text style={styles.chargeNowText}>Charge now instead</Text>
           </Pressable>
         </View>
@@ -130,10 +130,10 @@ export default function HomeChargeScreen() {
           </View>
         </View>
         <View style={styles.reimbursementActions}>
-          <Pressable style={styles.secondaryBtn} onPress={goHistory}>
+          <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={goHistory}>
             <Text style={styles.secondaryBtnText}>View claim</Text>
           </Pressable>
-          <Pressable style={styles.secondaryBtn} onPress={goWallet}>
+          <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={goWallet}>
             <Text style={styles.secondaryBtnText}>Guest access</Text>
           </Pressable>
         </View>

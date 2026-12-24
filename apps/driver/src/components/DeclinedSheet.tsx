@@ -19,7 +19,7 @@ function LiveDeclined() {
   return (
     <Modal visible={declinedOpen} transparent animationType="fade" onRequestClose={closeDeclined}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeDeclined} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={closeDeclined} accessibilityLabel="Close" />
         <View style={styles.sheet} accessibilityViewIsModal>
           <View style={styles.grabber} />
           <View style={styles.statusRow}>
@@ -56,7 +56,7 @@ function DemoDeclined() {
   return (
     <Modal visible={declinedOpen} transparent animationType="fade" onRequestClose={closeDeclined}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closeDeclined} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={closeDeclined} />
         <View style={styles.sheet}>
           <View style={styles.grabber} />
 
@@ -74,12 +74,12 @@ function DemoDeclined() {
           </Text>
 
           <View style={styles.actions}>
-            <Pressable style={styles.primaryBtn} onPress={payFromBalance}>
+            <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={payFromBalance}>
               <Text style={styles.primaryBtnText}>
                 Use wallet balance ({currencyLabel} {balance})
               </Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.secondaryBtn}
               onPress={() => {
                 closeDeclined();
@@ -88,7 +88,7 @@ function DemoDeclined() {
             >
               <Text style={styles.secondaryBtnText}>Choose another card</Text>
             </Pressable>
-            <Pressable style={styles.cancelBtn} onPress={closeDeclined}>
+            <Pressable accessibilityRole="button" style={styles.cancelBtn} onPress={closeDeclined}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </Pressable>
           </View>

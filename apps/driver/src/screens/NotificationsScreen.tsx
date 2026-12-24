@@ -30,7 +30,7 @@ export default function NotificationsScreen() {
       <View style={styles.header}>
         <ScreenHeader title="Notifications" onBack={goHome} />
         {!live && hasUnread && (
-          <Pressable onPress={markAllRead} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={markAllRead} hitSlop={8}>
             <Text style={styles.markAllRead}>Mark all read</Text>
           </Pressable>
         )}
@@ -50,7 +50,7 @@ export default function NotificationsScreen() {
           <View>
             <SectionLabel style={styles.groupLabel}>TODAY</SectionLabel>
             <View style={styles.list}>
-              <Pressable style={[styles.item, styles.itemUnreadSession]} onPress={goComplete}>
+              <Pressable accessibilityRole="button" style={[styles.item, styles.itemUnreadSession]} onPress={goComplete}>
                 <View style={styles.itemHead}>
                   <Text style={styles.itemTitle}>Charging complete</Text>
                   <Text style={styles.itemTime}>14:25</Text>
@@ -60,7 +60,7 @@ export default function NotificationsScreen() {
                 </Text>
               </Pressable>
 
-              <Pressable style={[styles.item, styles.itemUnreadAvailability]} onPress={goStation}>
+              <Pressable accessibilityRole="button" style={[styles.item, styles.itemUnreadAvailability]} onPress={goStation}>
                 <View style={styles.itemHead}>
                   <Text style={styles.itemTitle}>Connector free</Text>
                   <Text style={styles.itemTime}>11:08</Text>
@@ -125,7 +125,7 @@ export default function NotificationsScreen() {
           <Text style={styles.emptyBody}>
             Session updates, outages and price changes for your saved sites will appear here.
           </Text>
-          <Pressable style={styles.replayBtn} onPress={resetUnread}>
+          <Pressable accessibilityRole="button" style={styles.replayBtn} onPress={resetUnread}>
             <Text style={styles.replayBtnText}>Replay alerts</Text>
           </Pressable>
         </View>

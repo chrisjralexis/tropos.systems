@@ -119,7 +119,7 @@ function DemoVehicle() {
     <View style={[styles.container, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 40 }]}>
       <View style={styles.headerRow}>
         <Text style={styles.step}>STEP 2 OF 3 — VEHICLE</Text>
-        <Pressable onPress={goHome} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={goHome} hitSlop={8}>
           <Text style={styles.skip}>Skip</Text>
         </Pressable>
       </View>
@@ -152,7 +152,7 @@ function DemoVehicle() {
         {CONNECTORS.map((c) => {
           const selected = c === connector;
           return (
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityState={{ selected }}
               key={c}
               style={[styles.connectorChip, selected && styles.connectorChipSelected]}
               onPress={() => setConnector(c)}
@@ -164,7 +164,7 @@ function DemoVehicle() {
       </View>
 
       <View style={styles.spacer} />
-      <Pressable style={styles.saveBtn} onPress={goHome}>
+      <Pressable accessibilityRole="button" style={styles.saveBtn} onPress={goHome}>
         <Text style={styles.saveBtnText}>Save vehicle</Text>
       </Pressable>
     </View>

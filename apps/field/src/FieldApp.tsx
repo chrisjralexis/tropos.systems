@@ -228,7 +228,7 @@ export function FieldApp() {
           : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={() => void syncNow()} online={online && !!me} changed={() => setTick((t) => t + 1)} />
           : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
         <p className="fd-foot">Data on this device is protected by the device lock and this browser profile only. Offline copies expire; signing out removes what has been sent.</p>
-        {online && me && route.name !== 'privacy' ? <p><Button onClick={() => void myData()} title="Everything Tropos holds about you, as a file">Download my data</Button> <a href="#/privacy">Privacy</a></p> : null}
+        {online && me && route.name !== 'privacy' ? <div className="fd-row fd-mine"><Button onClick={() => void myData()} title="Everything Tropos holds about you, as a file">Download my data</Button><a href="#/privacy">Privacy</a></div> : null}
       </div>
     </AppShell>
   );

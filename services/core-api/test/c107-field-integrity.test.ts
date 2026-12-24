@@ -32,8 +32,8 @@ beforeAll(async () => {
 afterAll(async () => { await h.close(); });
 
 it('a step that is not possible is refused in plain words (C.11C)', async () => {
-  const r = await req('POST', `/v1/field/visits/${visit}/transition`, TECH, { action: 'start' });
-  expect(r.status).toBe(409); expect(r.json.error.message).toBe('an in progress visit cannot be started');
+  const r = await req('POST', `/v1/field/visits/${visit}/transition`, TECH, { action: 'resume' });
+  expect(r.status).toBe(409); expect(r.json.error.message).toBe('an in progress visit cannot be resumed');
 });
 
 describe('a reading is judged on the day it was taken, not on the day it arrives', () => {

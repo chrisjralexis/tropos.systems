@@ -162,10 +162,10 @@ export default function HomeScreen() {
             today.
           </Text>
           <View style={styles.faultActions}>
-            <Pressable style={styles.faultPrimaryBtn} onPress={goMap}>
+            <Pressable accessibilityRole="button" style={styles.faultPrimaryBtn} onPress={goMap}>
               <Text style={styles.faultPrimaryText}>Nearest alternative</Text>
             </Pressable>
-            <Pressable style={styles.faultSecondaryBtn} onPress={() => openStation('reap-grand-anse')}>
+            <Pressable accessibilityRole="button" style={styles.faultSecondaryBtn} onPress={() => openStation('reap-grand-anse')}>
               <Text style={styles.faultSecondaryText}>See site</Text>
             </Pressable>
           </View>

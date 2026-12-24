@@ -29,11 +29,11 @@ export function ecosystemSvg() {
 <circle cx="300" cy="262" r="124" fill="url(#eco-g)"/>
 ${nodes.map(([, , x, y]) => `<line class="eco-link" x1="300" y1="262" x2="${x}" y2="${y}" stroke="#2F6E71" stroke-width="1.5" stroke-dasharray="4 6"/>`).join('')}
 <circle cx="300" cy="262" r="72" fill="#123A3C" stroke="#E3E52C" stroke-width="2"/>
-<text x="300" y="257" text-anchor="middle" fill="#F6F5F2" ${F} font-size="19" font-weight="600">Tropos Core</text>
-<text x="300" y="279" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">identity · isolation · audit</text>
+<text class="eco-n" x="300" y="257" text-anchor="middle" fill="#F6F5F2" ${F} font-size="19" font-weight="600">Tropos Core</text>
+<text class="eco-s" x="300" y="279" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">identity · isolation · audit</text>
 ${nodes.map(([n, s, x, y]) => `<g class="eco-node"><rect x="${x - 72}" y="${y - 29}" width="144" height="58" rx="14" fill="#0F3335" stroke="#3B7C7F"/>
-<text x="${x}" y="${y - 3}" text-anchor="middle" fill="#F6F5F2" ${F} font-size="15" font-weight="600">${n}</text>
-<text x="${x}" y="${y + 16}" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">${s}</text></g>`).join('')}
+<text class="eco-n" x="${x}" y="${y - 3}" text-anchor="middle" fill="#F6F5F2" ${F} font-size="15" font-weight="600">${n}</text>
+<text class="eco-s" x="${x}" y="${y + 16}" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">${s}</text></g>`).join('')}
 </svg>`;
 }
 

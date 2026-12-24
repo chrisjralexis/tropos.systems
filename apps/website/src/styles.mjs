@@ -78,6 +78,8 @@ nav.desktop a[aria-current]::after{content:"";position:absolute;left:13px;right:
 .btn.ghost{background:transparent;color:var(--onDark);border-color:rgba(246,245,242,.38)}.btn.ghost:hover{background:rgba(255,255,255,.08);border-color:rgba(246,245,242,.7)}
 .arrow{display:inline-block;transition:translate var(--base) var(--ease)}a:hover>.arrow,a:hover .arrow{translate:4px 0}
 .hero-art svg{width:100%;height:auto}
+/* On a phone the picture is a third of its size: only the names, large enough to read (C.11C). */
+@media (max-width:480px){.eco-s{display:none}.eco-n{font-size:25px;transform:translateY(12px)}svg>.eco-n{font-size:21px;transform:translateY(11px)}.eco-node rect{transform:scale(1.22);transform-box:fill-box;transform-origin:center}}
 /* Pictures */
 .shot{margin:0}.shot img{border-radius:12px;border:1px solid var(--line2);box-shadow:var(--shadow);background:#fff}
 .shot figcaption{font-size:.8125rem;line-height:1.5;color:var(--muted);margin-top:12px}.shot figcaption b{display:block;font-weight:600;color:var(--text2);font-size:.875rem}

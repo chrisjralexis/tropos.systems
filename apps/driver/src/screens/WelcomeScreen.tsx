@@ -19,10 +19,10 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.actions}>
-        <Pressable style={styles.primaryBtn} onPress={goVehicle}>
+        <Pressable accessibilityRole="button" style={styles.primaryBtn} onPress={goVehicle}>
           <Text style={styles.primaryBtnText}>Create account</Text>
         </Pressable>
-        <Pressable style={styles.secondaryBtn} onPress={goSignIn}>
+        <Pressable accessibilityRole="button" style={styles.secondaryBtn} onPress={goSignIn}>
           <Text style={styles.secondaryBtnText}>Sign in</Text>
         </Pressable>
         <View style={styles.brandRow}>

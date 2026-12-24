@@ -86,7 +86,7 @@ function DemoRewards() {
           <View style={styles.codeField}>
             <Text style={styles.codeText}>TROPOS-AC482</Text>
           </View>
-          <Pressable style={styles.copyBtn} onPress={copyCode}>
+          <Pressable accessibilityRole="button" style={styles.copyBtn} onPress={copyCode}>
             <Text style={styles.copyBtnText}>{copyLabel}</Text>
           </Pressable>
         </View>
@@ -115,7 +115,7 @@ function DemoRewards() {
         </Card>
       </View>
 
-      <Pressable style={styles.shareBtn} onPress={copyCode}>
+      <Pressable accessibilityRole="button" style={styles.shareBtn} onPress={copyCode}>
         <Text style={styles.shareBtnText}>Share your code</Text>
       </Pressable>
     </ScrollView>

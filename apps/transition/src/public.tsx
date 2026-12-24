@@ -54,7 +54,7 @@ export function PublicReferenceOnly({ items }: { items: PublicRestricted[] }) {
     <section className="card" aria-labelledby="pub-ref-h">
       <h2 id="pub-ref-h">Reference only: values not shown</h2>
       <p className="sub">Tropos holds these indicators for internal licence review. Commercial display has not been confirmed by the data owner, so their values are not shown, served or exported. Follow the link to read them at the source.</p>
-      <ul>{items.map((i) => <li key={i.code}><b>{i.name}</b> <span className="mono sub">{i.code}</span> · {i.publisher}, {i.dataset}{i.provider ? <> · original data: {i.provider.split(';')[0]!.replace(/,\s*uri:.*$/, '')}</> : null}{i.originalUrl ? <> · <a href={i.originalUrl} target="_blank" rel="noopener noreferrer">Original source</a></> : null}</li>)}</ul>
+      <ul style={{ paddingLeft: 20, lineHeight: 1.45 }}>{items.map((i) => <li key={i.code} style={{ marginTop: 6 }}><b>{i.name}</b> <span className="mono sub">{i.code}</span> · {i.publisher}, {i.dataset}{i.provider ? <> · original data: {i.provider.split(';')[0]!.replace(/,\s*uri:.*$/, '')}</> : null}{i.originalUrl ? <> · <a href={i.originalUrl} target="_blank" rel="noopener noreferrer">Original source</a></> : null}</li>)}</ul>
     </section>
   );
 }
@@ -70,10 +70,10 @@ export function PublicProfile({ client, code, bearer, terr }: { client: Client; 
     if (!r.ok) return;
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `tropos-public-${code}.csv`; a.click(); URL.revokeObjectURL(a.href);
   };
-  if (d.error || !d.data) return <section className="card"><h2>Public reference data · {code}</h2><Pending s={d} what="public data" /></section>;
+  if (d.error || !d.data) return <section className="card"><h2>Public reference data · {terr?.name ?? code}</h2><Pending s={d} what="public data" /></section>;
   const inds = d.data.indicators;
   const restricted = d.data.restricted ?? [];
-  if (!inds.length) return <><section className="card" aria-labelledby="pub-h"><h2 id="pub-h">Public reference data · {code}</h2><p className="sub">No public indicator is cleared for display for {code} yet. Sources stay hidden until their licence allows it (see Sources and documents).</p></section><PublicReferenceOnly items={restricted} /></>;
+  if (!inds.length) return <><section className="card" aria-labelledby="pub-h"><h2 id="pub-h">Public reference data · {terr?.name ?? code}</h2><p className="sub">No public indicator is cleared for display for {terr?.name ?? code} yet. Sources stay hidden until their licence allows it (see Sources and documents).</p></section><PublicReferenceOnly items={restricted} /></>;
   const by = (c: string) => inds.find((i) => i.code === c);
   const TILES = ['SP.POP.TOTL', 'NY.GDP.MKTP.CD', 'EG.ELC.ACCS.ZS', 'EG.ELC.RNEW.ZS', 'EG.FEC.RNEW.ZS', 'EG.USE.ELEC.KH.PC'];
   const gaps = inds.filter((i) => !latestOf(i.observations));
