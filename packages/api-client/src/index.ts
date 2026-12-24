@@ -106,6 +106,7 @@ export interface EnergySiteDetail extends EnergySiteSummaryDto {
   bucket: 'day' | 'hour'; timezone: string;
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */
   series: { t: string; generationKwh: number | null; consumptionKwh: number | null; gridImportKwh: number | null; gridExportKwh: number | null; batterySocPct: number | null; complete: boolean }[];
+  /** Readings of the period from before or after the time of operation: kept and exported, in no figure (C.11A). */ outsideService: { readings: number; first: string | null; last: string | null };
   /** What is open comes first; `…Truncated`: older finished ones are not listed. */ alarmsTruncated: boolean; workOrdersTruncated: boolean;
   alarms: { id: string; deviceId: string | null; severity: string; message: string; source: string; raisedAt: string; clearedAt: string | null; acknowledgedAt: string | null; /** Its open job. */ workOrder: { id: string; title: string } | null }[];
   workOrders: { id: string; kind: string; title: string; state: string; dueOn: string | null; alarmId: string | null; deviceId: string | null; assigneeUserId: string | null; findings: string | null; completedAt: string | null;

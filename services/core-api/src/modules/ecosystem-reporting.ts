@@ -11,6 +11,7 @@
 //  • What leaves this module: aggregates by period with small-count (records and organisations) and secondary
 //    suppression, a coverage statement and provenance. Never organisation names or ids, sites, sessions, drivers,
 //    vehicles, customers or money. The tables have no grant to the application role (migration 0046).
+import { inService, usable } from '../services/energy-basis';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { CONTRIBUTION_INDICATORS, CONTRIBUTION_MAX_SHARE, CONTRIBUTION_METHOD_VERSION, CONTRIBUTION_MIN_ORGANISATIONS, CONTRIBUTION_MIN_RECORDS, CONTRIBUTION_RULES, contributionIndicator, localPeriod,
@@ -63,14 +64,14 @@ async function units(q: Queryable, o: { code: string; indicator: ContributionInd
     return rows.map((r) => ({ m: String(r.m), t: String(r.t), key: 's', n: num(r.n), mwh: num(r.mwh), bad: num(r.bad) }));
   }
   // Generation: a site is synthetic for the year if any of its intervals is simulated (a mixed site never counts as real).
-  const rows = (await q.query<Row>(`WITH site AS (SELECT e.id, e.tenant_id, bool_or(i.quality = 'simulated') sim FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id
-        WHERE i.interval_start >= $1 AND i.interval_start < $2 AND e.territory=$3 GROUP BY 1, 2)
+  const rows = (await q.query<Row>(`WITH site AS (SELECT e.id, e.tenant_id, e.timezone, e.commissioned_on, e.closed_on, bool_or(i.quality = 'simulated') sim FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id
+        WHERE i.interval_start >= $1 AND i.interval_start < $2 AND e.territory=$3 GROUP BY e.id)
       SELECT to_char(i.interval_start AT TIME ZONE $4, 'YYYY-MM') m, s.tenant_id t, s.id k,
-        count(*) FILTER (WHERE i.quality NOT IN ('missing','suspect') AND i.generation_kwh IS NOT NULL) good,
-        coalesce(sum(i.generation_kwh) FILTER (WHERE i.quality NOT IN ('missing','suspect')), 0) / 1000.0 mwh,
-        count(*) FILTER (WHERE i.quality IN ('missing','suspect') OR i.generation_kwh IS NULL) bad
+        count(${usable('generation_kwh', 'i.')}) good,
+        coalesce(sum(${usable('generation_kwh', 'i.')}), 0) / 1000.0 mwh,
+        count(*) - count(${usable('generation_kwh', 'i.')}) bad
       FROM energy_intervals i JOIN site s ON s.id=i.energy_site_id
-      WHERE i.interval_start >= $1 AND i.interval_start < $2 AND s.sim = $5
+      WHERE i.interval_start >= $1 AND i.interval_start < $2 AND s.sim = $5 AND ${inService('i', 's')}
       GROUP BY 1, 2, 3`, args)).rows;
   return rows.map((r) => ({ m: String(r.m), t: String(r.t), key: String(r.k), n: num(r.good) > 0 ? 1 : 0, mwh: num(r.mwh), bad: num(r.bad) }));
 }

@@ -20,6 +20,11 @@ const jobs = (n: number, kind = '') => `${n} ${kind}job${n === 1 ? '' : 's'}`;
 export const deviceState = (x: { status: string; adapter: string }, planned: boolean, invented: boolean) =>
   planned ? 'PLANNED' : x.status === 'faulted' ? 'FAULTED' : x.status === 'maintenance' ? 'MAINTENANCE' : x.adapter === 'none' ? 'NO TELEMETRY' : invented ? 'SIMULATED' : 'NOT CONNECTED';
 
+/** Readings from outside the time of operation are kept, and no figure has them (C.11A). */
+export const outsideNote = (n: number | undefined, planned: boolean) => !n ? null : planned
+  ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'reading is' : 'readings are'} kept from before this facility is in service. They are in the export and in no figure.`
+  : `${n.toLocaleString('en-GB')} ${n === 1 ? 'reading' : 'readings'} of this period ${n === 1 ? 'is' : 'are'} from before or after the time of operation. They are kept, are in the export, and are in no figure.`;
+
 export type Answer = { q: string; a: string; tone: Tone; detail: string; tab?: string };
 
 const DAYLIGHT = [6, 18]; // local hours, as in the data-based availability KPI

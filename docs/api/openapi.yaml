@@ -1237,7 +1237,7 @@ components:
       allOf:
         - { $ref: '#/components/schemas/EnergySiteSummary' }
         - type: object
-          required: [bucket, reportPeriod, series, alarmsTruncated, workOrdersTruncated, alarms, workOrders, integrations]
+          required: [bucket, reportPeriod, series, outsideService, alarmsTruncated, workOrdersTruncated, alarms, workOrders, integrations]
           properties:
             bucket: { type: string, enum: [hour, day, month, year] }
             reportPeriod: { $ref: '#/components/schemas/EnergyCalendarPeriod' }
@@ -1253,7 +1253,8 @@ components:
                   gridImportKwh: { type: [number, 'null'] }
                   gridExportKwh: { type: [number, 'null'] }
                   batterySocPct: { type: [number, 'null'] }
-                  complete: { type: boolean, description: every expected 15-minute interval has arrived }
+                  complete: { type: boolean, description: 'every 15-minute interval expected while the facility was in service has arrived and counts; a day has 92, 96 or 100 of them' }
+            outsideService: { type: object, required: [readings, first, last], description: 'readings of the period from before the first or after the last day of operation: kept and exported, and in no figure and no bucket', properties: { readings: { type: integer }, first: { type: [string, 'null'], format: date-time }, last: { type: [string, 'null'], format: date-time } } }
             alarmsTruncated: { type: boolean, description: 'true: more than 200; open ones come first' }
             workOrdersTruncated: { type: boolean, description: 'true: more than 200; open ones come first' }
             alarms:

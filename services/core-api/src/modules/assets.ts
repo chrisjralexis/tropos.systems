@@ -330,12 +330,13 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   const ReportQ = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional(), format: z.enum(['html', 'csv']).default('html'), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance') });
   type ReportReq = { from?: string; to?: string; kind: ReportKind };
   async function buildReport(p: Principal, siteId: string, rq: ReportReq) {
-    const to = rq.to ? localStart(rq.to) : localStartOfToday(deps.now());
-    const from = rq.from ? localStart(rq.from) : new Date(to.getTime() - (rq.kind === 'annual' ? 365 : 30) * 86_400_000);
+    const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, timezone FROM energy_sites WHERE id=$1', [siteId]))).rows[0];
+    if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
+    const zone = String(site.timezone ?? DEFAULT_TIMEZONE); // the facility's own calendar (C.11A: it was Grenada's, and a day elsewhere lost its last hours)
+    const to = rq.to ? localStart(rq.to, zone) : localStartOfToday(deps.now(), zone);
+    const from = rq.from ? localStart(rq.from, zone) : new Date(to.getTime() - (rq.kind === 'annual' ? 365 : 30) * 86_400_000);
     if (!(from < to)) throw new ApiError('bad_request', 'from must be before to');
     if (to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
-    const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id FROM energy_sites WHERE id=$1', [siteId]))).rows[0];
-    if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
     const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
     const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, money, rq.kind);
     if (!built) throw notFound('energy site');
@@ -436,7 +437,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
       for (const r of rows) {
         // Vendor-reported generation fills/overrides the interval; other channels are kept.
         await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,$4,'reported',$5,$6,$7)
-          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source='reported', provider=EXCLUDED.provider, received_at=EXCLUDED.received_at,
+          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source='reported', provider=EXCLUDED.provider, received_at=EXCLUDED.received_at, channel_provenance=energy_intervals.channel_provenance - 'generation',
           quality=CASE WHEN EXCLUDED.quality='missing' THEN 'missing' ELSE 'simulated' END
           WHERE tropos_interval_rank(energy_intervals.source, energy_intervals.quality, energy_intervals.provider) = 0 -- simulated data never displaces real data`,
           [s.tenant_id, s.id, r.intervalStart, r.generationKwh, r.quality === 'missing' ? 'missing' : 'simulated', `sim.${a.key}`, deps.now().toISOString()]);

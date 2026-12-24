@@ -7,6 +7,7 @@ import type { Hono } from 'hono';
 import { localDate, DEFAULT_TIMEZONE, csvCell } from '@tropos/shared';
 import { z } from 'zod';
 import { avoidedTransportKg, localHour as zoneHour, MIN_AGGREGATE_GROUP, permissionsFor, ROLES, type Role } from '@tropos/shared';
+import { inService, usable } from '../services/energy-basis';
 import { dataBasis, reportBasis, sourceOf, suppressGroups, territoryFactor, territoryScope } from '../services/aggregate';
 import type { Deps, Env } from './common';
 import { cut, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday, REPORT_ZONE } from './common';
@@ -326,8 +327,8 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const r = await deps.db.sys(async (q) => ({
       ch: (await q.query<Row>(`SELECT count(*)::int n, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0)/1000.0 kwh, bool_or(cs.simulated) sim,
           count(*) FILTER (WHERE cs.simulated)::int nsim FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE ${chWhere} AND ${b.sessions('cs')}`, args)).rows[0]!,
-      solar: (await q.query<Row>(`SELECT count(DISTINCT i.energy_site_id)::int n, sum(i.generation_kwh) FILTER (WHERE i.quality NOT IN ('missing','suspect')) kwh, bool_or(i.quality='simulated') sim
-          FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id WHERE ${ivWhere} AND ${b.intervals('i')}`, args)).rows[0]!,
+      solar: (await q.query<Row>(`SELECT count(DISTINCT i.energy_site_id)::int n, sum(${usable('generation_kwh', 'i.')}) kwh, bool_or(i.quality='simulated') sim
+          FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id WHERE ${ivWhere} AND ${b.intervals('i')} AND ${inService('i', 'e')}`, args)).rows[0]!,
       excluded: b.includeSynthetic ? null : (await q.query<Row>(`SELECT (SELECT count(*) FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE ${chWhere} AND cs.simulated) sessions,
           (SELECT count(*) FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id WHERE ${ivWhere} AND i.quality='simulated') intervals`, args)).rows[0]!,
     }));

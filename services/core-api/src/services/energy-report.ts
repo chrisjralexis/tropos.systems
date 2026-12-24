@@ -21,7 +21,9 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-/** 2.7 (C.10.9): readings from a file or a portal are called that, no longer "received telemetry".
+/** 2.8 (C.11A): doubtful readings are in no day and no month, as in no total; a day of 23 or 25 hours can be complete; each indicator names the
+ *  origin of its own channel; a month without data is "not known" and not 0.
+ *  2.7 (C.10.9): readings from a file or a portal are called that, no longer "received telemetry".
  *  2.6 (C.10.9): a source without readings at night is named.
  *  2.5 (C.10.8A): days with data are counted in daylight, so the expected generation of a partly recorded day is another one. A report that was
  *  approved with the figure before and not yet issued goes back for review.
@@ -29,7 +31,7 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.7';
+export const RENDERER_VERSION = 'tropos.energy.report/2.8';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -51,7 +53,7 @@ export interface ReportInput {
   site: EnergySiteSummaryDto & { commissionedOn: string | null };
   kpis?: KpiValue[];
   daily: { day: string; generationKwh: number | null; consumptionKwh: number | null; complete: boolean }[];
-  monthly?: { month: string; generationKwh: number; completeness: number }[];
+  monthly?: { month: string; generationKwh: number | null; completeness: number }[];
   alarms: { severity: string; message: string; raisedAt: string; clearedAt: string | null }[];
   workOrders: { kind: string; title: string; state: string; dueOn: string | null; findings: string | null }[];
   inspections?: ReportInspection[];

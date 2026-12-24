@@ -76,6 +76,7 @@ Folder: `services/core-api/src/services`
 | [`diagnostic-report.ts`](../../../services/core-api/src/services/diagnostic-report.ts) | Edge diagnostic summary for a Field visit, rendered from a snapshot taken when the draft was prepared. |
 | [`disclosure.ts`](../../../services/core-api/src/services/disclosure.ts) | Disclosure control for cross-product contributions (Phase C.6.0, revision control rebuilt in C.7.1). |
 | [`edge-monitor.ts`](../../../services/core-api/src/services/edge-monitor.ts) | Edge monitoring (staging gap ST-05): what an operator needs to know about gateways without watching a screen. |
+| [`energy-basis.ts`](../../../services/core-api/src/services/energy-basis.ts) | Which readings count, and where each channel of a reading came from: the one place for both (C.11A). |
 | [`energy-connectors.ts`](../../../services/core-api/src/services/energy-connectors.ts) | Polling runner for read-only energy vendor connections (integration_connections, mode live_readonly). |
 | [`energy-report-input.ts`](../../../services/core-api/src/services/energy-report-input.ts) | What a client report of one facility and period says, gathered from the database: the same input for a preview (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. |
 | [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |

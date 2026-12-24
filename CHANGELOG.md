@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Findings of an independent audit: energy figures (C.11A)
+
+- **Fixed (Energy): an import could change the origin of a value that it did not contain.** Hourly consumption, worked out by Tropos, became "reported" when a file with generation was imported later. Every channel keeps its own source and quality now, in any order of files, also battery and irradiation. A corrected file reaches its channel beside readings of a portal; until now it was ignored there.
+- **Fixed (Energy): the chart and the headline used different readings.** Doubtful readings were in the bars, in the days and months of a report and in the comparison with charging, but not in the total. One rule decides for all of them now.
+- **Fixed (Energy):** a day of 23 or 25 hours can be complete; a period in a report is that of the facility's own clock, not of Grenada's; a planned facility has no production in its chart, and what was read before or after the time of operation is named beside it and marked in the export; a month without data in the annual review is "not known" and not 0; the solar share of charging is shown only where generation and demand are both known; hours of a manufacturer's connection that Tropos divides are "calculated".
+- **Changed (reports):** each indicator names the origin of its own channel. Renderer 2.8: a report that was approved and not yet issued goes back for review.
+- **Changed (national reports):** generation counts only facilities in service.
+- **Added:** [reference cases](docs/samples/energy/reference/README.md) with answers worked out by hand; the same figure is checked in five places.
+
 ### For the developer who takes over (C.10.9)
 
 - **Added (docs):** a [takeover package](docs/111-developer-takeover-package.md) for a professional developer: overview, map, limits, the way to private staging in the order of the work, hours, contract results that can be checked (draft), first 30 days, who is responsible for what. [First steps](docs/pilot/first-steps.md) for a customer and a technician (draft).

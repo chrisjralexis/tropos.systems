@@ -10,6 +10,7 @@
 //  • Raw retention: every payload is stored in telemetry_raw (sha256-deduplicated) before normalising.
 //  • Failures: exponential backoff (interval × 2^n, capped at 6 h); auth failures stop polling
 //    until an operator re-enables; stale data (no success for 3 intervals) raises an alert.
+import { CHANNELS } from './energy-basis';
 import { createHash } from 'node:crypto';
 import { zoneOffsetHours } from '@tropos/shared';
 import type { Deps } from '../modules/common';
@@ -27,6 +28,10 @@ function secret(env: NodeJS.ProcessEnv, ref: string | null): { primary: string |
   if (!m) return { primary: null, next: null, name: null };
   return { primary: env[m[1]!] || null, next: env[`${m[1]}_NEXT`] || null, name: m[1]! };
 }
+
+/** Every channel that a row holds beside generation keeps its own mark (migration 0024; battery and irradiation since C.11A). */
+const KEEP_OTHERS = `(energy_intervals.channel_provenance - 'generation')${CHANNELS.filter(([c]) => c !== 'generation').map(([c, col]) => ` || CASE WHEN energy_intervals.${col} IS NOT NULL AND NOT energy_intervals.channel_provenance ? '${c}'
+                THEN jsonb_build_object('${c}', jsonb_build_object('source', energy_intervals.source, 'quality', energy_intervals.quality, 'provider', energy_intervals.provider)) ELSE '{}'::jsonb END`).join('')}`;
 
 export async function pollConnections(deps: Deps, opts: PollOptions = {}): Promise<PollResult[]> {
   if (deps.cfg.ENERGY_CONNECTORS !== 'on' && !opts.force) return [];
@@ -123,15 +128,14 @@ async function pollOne(deps: Deps, c: Row, env: NodeJS.ProcessEnv, fetchImpl: ty
           await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,NULL,'reported','missing',$4,$5) ON CONFLICT DO NOTHING`,
             [c.tenant_id, c.energy_site_id, r.intervalStart, conn.key, now.toISOString()]);
         } else {
-          await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,$4,'reported',$5,$6,$7)
-            ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source='reported', quality=EXCLUDED.quality, provider=EXCLUDED.provider, received_at=EXCLUDED.received_at,
+          // An hour of the vendor divided into quarters was worked out by Tropos: calculated, like an hourly file (docs/53 §1; C.11A).
+          await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,$4,$8,$5,$6,$7)
+            ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source=EXCLUDED.source, quality=EXCLUDED.quality, provider=EXCLUDED.provider, received_at=EXCLUDED.received_at,
               -- The row now carries the vendor's provenance; other channels it already held keep their OWN (migration 0024).
-              channel_provenance = (energy_intervals.channel_provenance - 'generation')
-                || CASE WHEN energy_intervals.consumption_kwh IS NOT NULL AND NOT energy_intervals.channel_provenance ? 'consumption' THEN jsonb_build_object('consumption', jsonb_build_object('source', energy_intervals.source, 'quality', energy_intervals.quality, 'provider', energy_intervals.provider)) ELSE '{}'::jsonb END
-                || CASE WHEN energy_intervals.grid_import_kwh IS NOT NULL AND NOT energy_intervals.channel_provenance ? 'grid_import' THEN jsonb_build_object('grid_import', jsonb_build_object('source', energy_intervals.source, 'quality', energy_intervals.quality, 'provider', energy_intervals.provider)) ELSE '{}'::jsonb END
-                || CASE WHEN energy_intervals.grid_export_kwh IS NOT NULL AND NOT energy_intervals.channel_provenance ? 'grid_export' THEN jsonb_build_object('grid_export', jsonb_build_object('source', energy_intervals.source, 'quality', energy_intervals.quality, 'provider', energy_intervals.provider)) ELSE '{}'::jsonb END
-            WHERE tropos_interval_rank(energy_intervals.source, energy_intervals.quality, energy_intervals.provider) <= tropos_interval_rank('reported', EXCLUDED.quality, EXCLUDED.provider)`,
-            [c.tenant_id, c.energy_site_id, r.intervalStart, r.generationKwh, r.quality, conn.key, now.toISOString()]);
+              channel_provenance = ${KEEP_OTHERS}
+            WHERE tropos_interval_rank(energy_intervals.source, energy_intervals.quality, energy_intervals.provider) <= tropos_interval_rank(EXCLUDED.source, EXCLUDED.quality, EXCLUDED.provider)
+              AND NOT (EXCLUDED.generation_kwh IS NULL AND energy_intervals.generation_kwh IS NOT NULL AND energy_intervals.quality <> 'simulated') -- a doubtful hour without a value takes nothing away`,
+            [c.tenant_id, c.energy_site_id, r.intervalStart, r.generationKwh, r.quality, conn.key, now.toISOString(), 'derivation' in r && r.derivation === 'hourly_split' ? 'calculated' : 'reported']);
         }
         stored++;
       }

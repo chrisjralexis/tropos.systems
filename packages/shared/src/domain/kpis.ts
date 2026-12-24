@@ -45,7 +45,8 @@ export interface PerformanceInput {
   timeZone: string;
   /** Each channel is independent: null = not provided for that interval (never treated as zero).
    *  `missing` excludes the whole interval (explicit gap or suspect data). `source` is the row's provenance. */
-  intervals: { t: number; gen: number | null; cons: number | null; imp: number | null; exp: number | null; bch: number | null; bdis: number | null; poa: number | null; missing: boolean; source?: 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' }[];
+  intervals: { t: number; gen: number | null; cons: number | null; imp: number | null; exp: number | null; bch: number | null; bdis: number | null; poa: number | null; missing: boolean; source?: 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated';
+    /** Where one channel came from, when that is not `source` (C.11A): generation is not "calculated" because consumption beside it was. */ sources?: Partial<Record<'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa', 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated'>> }[];
   /** Inverters in service, weighted by time: one that was replaced half-way and its successor count as one. */
   inverterCount: number; batteryUsableKwh: number | null;
   inverterFaults: { raisedAt: number; clearedAt: number | null }[];
@@ -75,10 +76,10 @@ export const NIGHTS_MISSING = 'the readings between 06:00 and 18:00 are complete
 type Iv = PerformanceInput['intervals'][number];
 type Ch = 'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa';
 
-/** Weakest provenance among the rows that contributed (a total is only as good as its worst input). */
-function weakest(rows: Iv[], floor: Exclude<Provenance, 'unavailable'> = 'measured'): Exclude<Provenance, 'unavailable'> {
+/** Weakest provenance among the channels that contributed (a total is only as good as its worst input). */
+function weakest(rows: Iv[], channels: Ch[], floor: Exclude<Provenance, 'unavailable'> = 'measured'): Exclude<Provenance, 'unavailable'> {
   let w = ORDER.indexOf(floor);
-  for (const r of rows) w = Math.max(w, ORDER.indexOf(r.source ?? 'measured'));
+  for (const r of rows) for (const c of channels) if (r[c] != null) w = Math.max(w, ORDER.indexOf(r.sources?.[c] ?? r.source ?? 'measured'));
   return ORDER[w]!;
 }
 
@@ -109,21 +110,21 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const add = (id: string, value: number | null, provenance: Provenance, note?: string) =>
     out.push({ id, value, unit: KPI_METHODS.find((m) => m.id === id)!.unit, provenance: value == null ? 'unavailable' : provenance, ...(note ? { note } : {}) });
 
-  add('generation', G.length ? r1(gen) : null, weakest(G), G.length ? coverNote(G) : 'no generation data in the period');
-  add('specific_yield', G.length && i.dcKwp > 0 ? Math.round((gen / i.dcKwp) * 100) / 100 : null, weakest(G, 'calculated'), coverNote(G));
+  add('generation', G.length ? r1(gen) : null, weakest(G, ['gen']), G.length ? coverNote(G) : 'no generation data in the period');
+  add('specific_yield', G.length && i.dcKwp > 0 ? Math.round((gen / i.dcKwp) * 100) / 100 : null, weakest(G, ['gen'], 'calculated'), coverNote(G));
   const poa = total(G.map((x) => x.poa ?? 0));
-  add('performance_ratio', poaComplete && poa > 0 ? pct(gen / i.dcKwp / poa) : null, weakest(G, 'calculated'), poaComplete ? undefined : 'needs measured irradiation for every interval — not shown without it');
+  add('performance_ratio', poaComplete && poa > 0 ? pct(gen / i.dcKwp / poa) : null, weakest(G, ['gen', 'poa'], 'calculated'), poaComplete ? undefined : 'needs measured irradiation for every interval — not shown without it');
   add('expected_generation', expected == null ? null : r1(expected), 'estimated', expected == null ? (!G.length ? 'no generation data in the period' : coveredDays > 0 ? 'reference yield not configured' : 'no generation data in daylight hours') : undefined);
   // C.9.0 (KPI-01): a result derived from simulated inputs is simulated, whatever the method (weakest input wins).
-  add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, 'estimated'));
-  add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, 'estimated'));
+  add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, ['gen'], 'estimated'));
+  add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, ['gen'], 'estimated'));
   const dayData = inService(daylight);
   // Phase 6.5: availability needs telemetry for (nearly) the whole daylight period. Dividing by REPORTED intervals
   // only made half a day of data look like 100 %; alarms alone (no telemetry) made inverters look 100 % available.
   const daylightExpected = Math.max(1, Math.round(i.days * DAYLIGHT_INTERVALS));
   const daylightCovered = dayData.length / daylightExpected >= MIN_COVERAGE;
   const daylightNote = dayData.length ? `needs reporting for at least ${MIN_COVERAGE * 100} % of daylight intervals (has ${Math.round((dayData.length / daylightExpected) * 100)} %)` : 'no telemetry in daylight hours';
-  add('plant_availability', daylightCovered ? pct(dayData.filter((x) => (x.gen ?? 0) > 0).length / dayData.length) : null, weakest(dayData, 'calculated'), daylightCovered ? undefined : daylightNote);
+  add('plant_availability', daylightCovered ? pct(dayData.filter((x) => (x.gen ?? 0) > 0).length / dayData.length) : null, weakest(dayData, ['gen'], 'calculated'), daylightCovered ? undefined : daylightNote);
   const periodEnd = i.service?.to ?? i.periodEnd, periodStart = i.service?.from ?? i.periodEnd - i.days * 86_400_000;
   const daylightHours = i.days * 12;
   if (i.inverterCount > 0 && !daylightCovered) add('inverter_availability', null, 'calculated', dayData.length ? daylightNote : 'no telemetry: fault alarms alone cannot show availability');
@@ -133,28 +134,28 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
       const a = Math.max(f.raisedAt, periodStart), b = Math.min(f.clearedAt ?? periodEnd, periodEnd);
       for (let t = Math.floor(a / 3_600_000) * 3_600_000; t < b; t += 3_600_000) { const h = localHour(t, i.timeZone); if (h >= 6 && h < 18) faultH += (Math.min(b, t + 3_600_000) - Math.max(a, t)) / 3_600_000; }
     }
-    add('inverter_availability', pct(Math.max(0, 1 - faultH / (i.inverterCount * daylightHours))), i.alarmSource === 'simulated' ? 'simulated' : weakest(dayData, 'calculated'));
+    add('inverter_availability', pct(Math.max(0, 1 - faultH / (i.inverterCount * daylightHours))), i.alarmSource === 'simulated' ? 'simulated' : weakest(dayData, ['gen'], 'calculated'));
   } else add('inverter_availability', null, 'calculated', 'no inverters registered');
   // Import and export are independent channels: one being metered says nothing about the other.
-  add('grid_import', I.length ? r1(val(I, 'imp')) : null, weakest(I), I.length ? coverNote(I) : 'no grid import data');
-  add('grid_export', E.length ? r1(val(E, 'exp')) : null, weakest(E), E.length ? coverNote(E) : 'no grid export data');
+  add('grid_import', I.length ? r1(val(I, 'imp')) : null, weakest(I, ['imp']), I.length ? coverNote(I) : 'no grid import data');
+  add('grid_export', E.length ? r1(val(E, 'exp')) : null, weakest(E, ['exp']), E.length ? coverNote(E) : 'no grid export data');
   // Ratios use only intervals where both inputs exist, and only when those cover nearly all generation.
   const GE = both('gen', 'exp');
   const pairedOk = G.length > 0 && GE.length / G.length >= MIN_COVERAGE;
   const genP = val(GE, 'gen'), expP = val(GE, 'exp');
-  add('self_consumption', pairedOk && genP > 0 ? pct((genP - expP) / genP) : null, weakest(GE, 'calculated'),
+  add('self_consumption', pairedOk && genP > 0 ? pct((genP - expP) / genP) : null, weakest(GE, ['gen', 'exp'], 'calculated'),
     pairedOk ? undefined : G.length ? 'needs grid export for the same intervals as generation' : undefined);
   const peak = C.length ? Math.max(...C.map((x) => (x.cons as number) * 4)) : null;
-  const hourlyCons = C.some((x) => x.source === 'calculated');
-  add('peak_demand', peak == null ? null : r1(peak), weakest(C, 'calculated'), !C.length ? 'no consumption data' : hourlyCons ? 'includes hourly data: the true 15-minute peak may be higher' : coverNote(C));
+  const hourlyCons = C.some((x) => (x.sources?.cons ?? x.source) === 'calculated');
+  add('peak_demand', peak == null ? null : r1(peak), weakest(C, ['cons'], 'calculated'), !C.length ? 'no consumption data' : hourlyCons ? 'includes hourly data: the true 15-minute peak may be higher' : coverNote(C));
   const B = both('bch', 'bdis');
   const bch = val(B, 'bch'), bdis = val(B, 'bdis');
-  add('battery_round_trip', B.length && bch > 0 && i.days >= 7 ? pct(bdis / bch) : null, weakest(B, 'calculated'), !BC.length && !BD.length ? 'no battery data' : !B.length ? 'needs both charge and discharge data' : i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : undefined);
-  add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, 'calculated'), coverNote(BD));
+  add('battery_round_trip', B.length && bch > 0 && i.days >= 7 ? pct(bdis / bch) : null, weakest(B, ['bch', 'bdis'], 'calculated'), !BC.length && !BD.length ? 'no battery data' : !B.length ? 'needs both charge and discharge data' : i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : undefined);
+  add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, ['bdis'], 'calculated'), coverNote(BD));
   const selfKwh = Math.max(0, genP - expP);
   const savings = pairedOk && i.tariffs.importMinorPerKwh != null && i.tariffs.exportMinorPerKwh != null ? Math.round(selfKwh * i.tariffs.importMinorPerKwh + expP * i.tariffs.exportMinorPerKwh) : null;
-  add('estimated_savings', savings, weakest(GE, 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
-  add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, 'estimated'));
+  add('estimated_savings', savings, weakest(GE, ['gen', 'exp'], 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
+  add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'));
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
   const byDay = inService(inDaylight(anyData)).length / daylightExpected;
   add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated', i.days > 0 && onlyNightsMissing(cover(anyData), byDay) ? NIGHTS_MISSING : undefined);
