@@ -4,8 +4,8 @@
 // evidence, commands equipment or changes permissions is possible here — online or offline.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, failureText, ownDataCopy, TroposApiError, type KeyValueStore } from '@tropos/api-client';
-import { DEFAULT_TIMEZONE, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, calibrationState, diagnosticLine, localDate, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
-import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, fmtDate, saveFile, useScreen, type Tone } from '@tropos/ui-web';
+import { DEFAULT_TIMEZONE, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS, WORK_NOTICE, calibrationState, diagnosticLine, localDate, type FormTemplate, type Me, type VisitDiagnostics } from '@tropos/shared';
+import { AppShell, Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, PrivacyPage, Select, Skeleton, TextArea, fmtDate, saveFile, useScreen, type Tone } from '@tropos/ui-web';
 import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclusive, type OfflinePerson, type OpOutcome, type QueuedOp, type VisitDraft, type WorkPackage } from './offline';
 import { idbKV } from './idb';
 import { flipSign, NUMBER_HINT, readNumber } from './number';
@@ -40,8 +40,8 @@ const words = (s: string) => s.replace(/_/g, ' ');
 type Visit = WorkPackage['visit'] & { title: string; siteName: string | null; activity: string; providerTenantId: string | null; delegationInForce: boolean | null; scheduledStart: string | null;
   can: { work: boolean }; reviewNote: string | null; workOrder: { title: string | null }; organisation?: string | null; instructions?: string | null; verificationMeaning: string };
 type Auth = { mode: 'dev' | 'oidc' | null; error: string; checking: boolean };
-type Route = { name: 'visits' } | { name: 'visit'; id: string } | { name: 'sync' };
-const parse = (): Route => { const m = /^#\/visit\/([A-Za-z0-9_-]+)/.exec(location.hash); return m ? { name: 'visit', id: m[1]! } : location.hash === '#/sync' ? { name: 'sync' } : { name: 'visits' }; };
+type Route = { name: 'visits' } | { name: 'visit'; id: string } | { name: 'sync' } | { name: 'privacy' };
+const parse = (): Route => { const m = /^#\/visit\/([A-Za-z0-9_-]+)/.exec(location.hash); return m ? { name: 'visit', id: m[1]! } : location.hash === '#/sync' ? { name: 'sync' } : location.hash === '#/privacy' ? { name: 'privacy' } : { name: 'visits' }; };
 
 export function FieldApp() {
   const [auth, setAuth] = useState<Auth>({ mode: null, error: '', checking: true });
@@ -216,18 +216,19 @@ export function FieldApp() {
           </Notice>
         ) : null}
         {toast ? <div role="status" className={`fd-toast fd-toast--${toast.tone}`}>{toast.msg} <button className="fd-x" aria-label="Dismiss" onClick={() => setToast(null)}>×</button></div> : null}
+        {route.name === 'privacy' ? <PrivacyScreen client={client} online={online && !!me} myData={() => void myData()} /> : null}
         {storeState === 'newer' ? (
           <Notice tone="danger" title="This device holds work from a newer version of Tropos Field" role="alert">
             <p>Nothing has been changed or lost. Connect to the internet and reload this page to get the current version; your work will then be shown and sent. Do not clear the browser's data.</p>
             <Button variant="primary" onClick={() => location.reload()}>Reload</Button>
           </Notice>
         ) : null}
-        {store && storeState === 'ok' ? (route.name === 'visit'
+        {store && storeState === 'ok' && route.name !== 'privacy' ? (route.name === 'visit'
           ? <VisitScreen key={route.id} id={route.id} client={client} store={store} online={online && !!me} tick={tick} bump={() => setTick((t) => t + 1)} sync={syncNow} setToast={setToast} />
           : route.name === 'sync' ? <SyncScreen store={store} tick={tick} syncing={syncing} onSync={() => void syncNow()} online={online && !!me} changed={() => setTick((t) => t + 1)} />
           : <VisitsScreen client={client} store={store} online={online && !!me} tick={tick} />) : null}
         <p className="fd-foot">Data on this device is protected by the device lock and this browser profile only. Offline copies expire; signing out removes what has been sent.</p>
-        {online && me ? <p><Button onClick={() => void myData()} title="Everything Tropos holds about you, as a file">Download my data</Button></p> : null}
+        {online && me && route.name !== 'privacy' ? <p><Button onClick={() => void myData()} title="Everything Tropos holds about you, as a file">Download my data</Button> <a href="#/privacy">Privacy</a></p> : null}
       </div>
     </AppShell>
   );
@@ -252,6 +253,14 @@ function SignIn({ auth, onSignIn }: { auth: Auth; onSignIn: (email: string) => v
 
 /** Each screen names itself: the browser tab, the scroll position and the focus follow (shared with the other applications, C.10.6). */
 const useFieldScreen = (screen: string | undefined, title: string | null) => useScreen({ product: 'Tropos Field', screen, title });
+
+/** C.11B (B65): what Tropos holds about the person, and the draft notice. Not kept on the device: it could be out of date. */
+function PrivacyScreen({ client, online, myData }: { client: ReturnType<typeof createTroposClient>; online: boolean; myData: () => void }) {
+  useFieldScreen('privacy', 'Privacy and your data');
+  return <><h1 className="fd-h1">Privacy and your data</h1><p><a href="#/">Back to my visits</a></p>
+    {online ? <PrivacyPage request={client.request} noticeKey="work" sections={WORK_NOTICE} failure={failureText} actions={<Button onClick={myData}>Download my data</Button>} />
+      : <Notice title="Connect and sign in to read this page"><p>The notice and your data are not kept on this device.</p></Notice>}</>;
+}
 
 function VisitsScreen({ client, store, online, tick }: { client: ReturnType<typeof createTroposClient>; store: FieldStore; online: boolean; tick: number }) {
   useFieldScreen('visits', 'My visits');

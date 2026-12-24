@@ -66,6 +66,9 @@ export const PERMISSIONS = [
   'field.review', // review submitted visits: verify or request changes
   'delegations.manage', // provider side: propose and revoke service delegations
   'delegations.approve', // customer side: approve, decline and revoke delegations for its installations
+  // C.11B: the complete copy of an organisation's Energy and Field records. Only for the customer's own people whose role covers every
+  // facility; never through support access. Who should hold it is REAP's decision (OA-C11B-01).
+  'organisation.export',
   'users.manage',
   'tenants.manage',
   'support.manage',
@@ -92,7 +95,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   org_admin: P('sites.read', 'sessions.read', 'vehicles.read', 'users.manage', 'reports.tenant', 'audit.read', 'delegations.manage', 'delegations.approve'),
   gov_analyst: P('sites.read_public', 'reports.aggregate'),
   utility_analyst: P('sites.read_public', 'reports.aggregate'),
-  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant', 'reports.acknowledge', 'delegations.approve'),
+  energy_owner: P('energy.read', 'workorders.read', 'reports.tenant', 'reports.acknowledge', 'delegations.approve', 'organisation.export'),
   energy_manager: P('sites.read', 'energy.read', 'energy.write', 'workorders.read', 'workorders.write', 'reports.tenant', 'reports.prepare', 'reports.approve', 'reports.issue', 'audit.read', 'delegations.approve'),
   om_technician: P('sites.read', 'energy.read', 'workorders.read', 'workorders.write', 'field.work'),
   field_technician: P('sites.read', 'energy.read', 'workorders.read', 'field.work'),

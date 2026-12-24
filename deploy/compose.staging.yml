@@ -84,6 +84,7 @@ x-api-env: &api-env
   ALLOW_UNVERIFIED_CONNECTORS: "off"
   CHARGING_ADAPTER: sim                     # CitrineOS/OCPP: not verified against a live CSMS
   ALLOW_UNVERIFIED_CSMS: "off"
+  ORGANISATION_EXPORT: ${ORGANISATION_EXPORT:-off}   # synthetic: copies of invented organisations (docs/112); production refuses it
   CROSS_PRODUCT_REPORTING: "off"            # commercial → government reporting: needs an approved reporting plan
   CONTRIBUTION_REVISIONS: frozen            # DEC-C5-01 until a methodology is approved
   AI_PROVIDER: "off"                        # C.8.6 Tropos Intelligence: external AI disabled (docs/83)

@@ -6,7 +6,8 @@
 // use the same card, pill and type styles as the design. See docs/14-energy.md.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoad } from './load';
-import { ErrorState, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
+import { Button, ErrorState, PrivacyPage, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
+import { OrganisationCopy } from './OrganisationCopy';
 import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, ownDataCopy, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
@@ -23,7 +24,7 @@ import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { LifecycleCards } from './Lifecycle';
 import { SetupSummary } from './SetupSummary';
-import { endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
+import { WORK_NOTICE, endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { answeredBy } from './unanswered';
@@ -103,12 +104,13 @@ export const SITE_TABS = [
   ['inspections', 'Inspections'], ['documents', 'Documents & warranty'], ['reports', 'Reports'], ['data', 'Data & integrations'],
 ] as const;
 type SiteTab = (typeof SITE_TABS)[number][0];
-const VIEW_TITLE = { portfolio: 'Portfolio', maintenance: 'Maintenance', field: 'Field work', edge: 'Edge & connectivity' } as const;
-type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field'; tab: string } | { name: 'edge' } | { name: 'site'; id: string; tab: SiteTab };
+const VIEW_TITLE = { portfolio: 'Portfolio', maintenance: 'Maintenance', field: 'Field work', edge: 'Edge & connectivity', privacy: 'Privacy and your data' } as const;
+type Route = { name: 'portfolio' } | { name: 'maintenance' } | { name: 'field'; tab: string } | { name: 'edge' } | { name: 'privacy' } | { name: 'site'; id: string; tab: SiteTab };
 const parseRoute = (): Route => {
   if (/^#\/maintenance(\?|$)/.test(location.hash)) return { name: 'maintenance' };
   if (/^#\/field(\/[a-z]+)?(\?|$)/.test(location.hash)) return { name: 'field', tab: /^#\/field\/([a-z]+)/.exec(location.hash)?.[1] ?? '' };
   if (/^#\/edge$/.test(location.hash)) return { name: 'edge' };
+  if (/^#\/privacy$/.test(location.hash)) return { name: 'privacy' };
   const m = location.hash.match(/^#\/site\/([a-z0-9_]+)(?:\/([a-z]+))?$/);
   if (!m) return { name: 'portfolio' };
   const tab = (SITE_TABS.find(([id]) => id === m[2])?.[0] ?? 'overview') as SiteTab;
@@ -459,11 +461,14 @@ export function EnergyApp() {
         : route.name === 'field' ? <FieldWorkspace fetcher={fetcher} open={route.tab} permissions={me?.permissions ?? []} tenants={me?.tenants ?? []} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast} />
         : route.name === 'edge' ? <EdgeWorkspace fetcher={fetcher} sites={sites.map((x) => ({ id: x.id, tenantId: x.tenantId, name: x.name }))} toast={toast}
             canWrite={(t) => (me?.tenants ?? []).some((m) => m.id === t && m.role === 'energy_manager')} />
+        : route.name === 'privacy' ? <PrivacyPage key={token ?? ""} request={client.request} noticeKey="work" sections={WORK_NOTICE} failure={errText} actions={<Button loading={ui.busy === 'my-data'} onClick={() => void myData()}>Download my data</Button>}>
+            {(me?.permissions ?? []).includes('organisation.export') ? <OrganisationCopy fetcher={fetcher} accountKey={token ?? ''} /> : null}
+          </PrivacyPage>
         // Without an answer there is no portfolio to describe: no zeros, no "nothing needs attention" (C.10.6).
         : !portfolio.data ? (portfolio.error ? null : <PortfolioLoading />)
         : <PortfolioWorkspace sites={sites} closed={closedSites} pf={pf} periodLabel="last 30 days" work={siteWork.data?.attention ?? []} loadingWork={siteWork.loading} missing={!seesWork ? 'work-not-shared' : siteWork.error ? 'work' : null} />}
     </>) : token && !siteId && route.name === 'portfolio' && !account.error ? <PortfolioLoading /> : null,
-    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
+    portfolioSub: route.name === 'maintenance' ? 'Work orders, due dates and attention across the facilities you can see' : route.name === 'field' ? 'Plan visits, check what technicians recorded, and approve service providers' : route.name === 'privacy' ? 'What Tropos holds about you, and how to get a copy' : route.name === 'edge' ? 'Gateways, equipment communication, telemetry freshness and observed values, shown as separate facts' : pf ? `Last 30 days${sites[0]?.period ? ` (${periodWords(sites[0].period)})` : ''} · ${operating.length} operating site${operating.length === 1 ? '' : 's'}${sites.length > operating.length ? ` + ${sites.length - operating.length} planned` : ''} · ${pf.dcKwp.toFixed(1)} kWp DC` : '',
     backToPortfolio: () => { location.hash = portfolioReturn(); },
     tabs: siteId ? SITE_TABS.map(([id, label]) => ({ id, label, href: `#/site/${siteId}/${id}`, current: id === tab, count: id === 'maintenance' ? (d?.alarms ?? []).filter((a) => !a.clearedAt).length || null : null })) : null,
     show: {
@@ -482,7 +487,7 @@ export function EnergyApp() {
 
     // Phase 2
     // Field work needs no facilities to be drawn. The line above it went away a moment later, and its tabs jumped by their own height from under the pointer (C.11A).
-    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && !(route.name === 'field' && me) && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !d && !known)),
+    loading: !!token && ((route.name !== 'portfolio' && account.loading && !me) || (route.name !== 'portfolio' && !((route.name === 'field' || route.name === 'privacy') && me) && portfolio.loading && !portfolio.data) || (!!siteId && site.loading && !d && !known)),
     // Phase 6.6: say what could not be loaded, in plain words (failureText), not only the server's message.
     // C.9.1 (C91-ENG-02): an account without an Energy role (for example an organisation administrator, who manages people
     // but sees no energy data by role) is told what is missing and who can grant it, not shown a technical load error.

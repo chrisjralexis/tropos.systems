@@ -33,7 +33,7 @@ export default defineConfig({
     ] : []),
   ],
   webServer: [
-    { command: 'npm run start -w @tropos/core-api', url: 'http://127.0.0.1:4000/readyz', env: { PORT: '4000', TROPOS_ENV: 'test', CROSS_PRODUCT_REPORTING: 'on', RATE_LIMIT_PER_MIN: '5000', AUTH_RATE_LIMIT_PER_MIN: '1000', RATE_LIMIT_PER_USER_PER_MIN: '100000', CSMS_INGEST_TOKEN_CITRINEOS: 'e2e-csms-token-0123456789abcdefghijklmn' }, reuseExistingServer: false, timeout: 120_000 },
+    { command: 'npm run start -w @tropos/core-api', url: 'http://127.0.0.1:4000/readyz', env: { PORT: '4000', TROPOS_ENV: 'test', CROSS_PRODUCT_REPORTING: 'on', ORGANISATION_EXPORT: 'synthetic', RATE_LIMIT_PER_MIN: '5000', AUTH_RATE_LIMIT_PER_MIN: '1000', RATE_LIMIT_PER_USER_PER_MIN: '100000', CSMS_INGEST_TOKEN_CITRINEOS: 'e2e-csms-token-0123456789abcdefghijklmn' }, reuseExistingServer: false, timeout: 120_000 },
     { command: 'npx vite --port 5174 --strictPort', cwd: 'apps/energy', url: 'http://127.0.0.1:5174', reuseExistingServer: false, timeout: 60_000 },
     // Production-style Energy server (built app + same-origin /api proxy), as deployed: report sign-off is tested through it.
     { command: 'node server.mjs', cwd: 'apps/energy', url: 'http://127.0.0.1:5175/', env: { PORT: '5175', TROPOS_ENV: 'test' }, reuseExistingServer: false },

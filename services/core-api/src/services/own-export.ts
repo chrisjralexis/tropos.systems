@@ -19,6 +19,7 @@ interface List { cols: string; from: string; at: string; id: string }
 export const OWN_LISTS = {
   memberships: { cols: 'm.tenant_id, t.name AS tenant_name, m.role, m.site_ids', from: 'memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=$1', at: 'to_timestamp(0)', id: `m.tenant_id || '/' || m.role` },
   consents: { cols: 'id, vehicle_id, purpose, provider, scopes, notice_version, granted_at, revoked_at', from: 'consents WHERE subject_user_id=$1', at: 'granted_at', id: 'id' },
+  noticesRead: { cols: 'notice, version, acknowledged_at', from: 'privacy_notice_acknowledgements WHERE user_id=$1', at: 'acknowledged_at', id: `notice || '/' || version` },
   privacyRequests: { cols: 'id, kind, state, requested_at, completed_at', from: 'data_requests WHERE user_id=$1', at: 'requested_at', id: 'id' },
   vehicles: { cols: 'id, make, model, plate, battery_kwh, inlet, telematics, created_at', from: 'vehicles WHERE owner_user_id=$1', at: 'created_at', id: 'id' },
   vehicleTelemetry: { cols: 't.vehicle_id, t.observed_at, t.soc_pct, t.range_km, t.charging, t.lat, t.lng, t.provider', from: 'vehicle_telemetry t JOIN vehicles v ON v.id=t.vehicle_id WHERE v.owner_user_id=$1', at: 't.observed_at', id: 't.vehicle_id' },

@@ -18,6 +18,8 @@
 //   • /api/* is a same-origin proxy to Core (bearer token from memory); bodies ≤ 64 KB, except the
 //     document upload route (15 MB) and the energy CSV import (8 MB, the Core API's limit).
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 const MAX_BODY = 64 * 1024;
 /** Append this hop to X-Forwarded-For (Core trusts the rightmost TRUSTED_PROXY_HOPS entries). */
@@ -52,6 +54,7 @@ async function readBody(req, limit) {
   return size > limit ? null : Buffer.concat(chunks);
 }
 
+const EXPORT_PATH = '/api/v1/organisation/export';
 export async function proxyApi(req, res, pathname, apiBase) {
   const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   let target;
@@ -86,13 +89,23 @@ export async function proxyApi(req, res, pathname, apiBase) {
   const limitMs = upstreamTimeoutMs(slow);
   try {
     // No redirect may carry a bearer token or request body to another destination.
-    const r = await fetch(target, { method: req.method, headers: fwd, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body, redirect: 'error', signal: AbortSignal.timeout(limitMs) });
+    // The time limit of a copy is until it begins; after that Core ends it when nobody reads (organisation-export.ts).
+    const begin = new AbortController(), timer = pathname === EXPORT_PATH ? setTimeout(() => begin.abort(Object.assign(new Error('no answer'), { name: 'TimeoutError' })), limitMs) : null;
+    if (timer) res.once('close', () => begin.abort());
+    const r = await fetch(target, { method: req.method, headers: fwd, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body, redirect: 'error', signal: timer ? begin.signal : AbortSignal.timeout(limitMs) });
+    if (timer) clearTimeout(timer);
     const out = { ...securityHeaders, ...hsts(), 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' };
     // Report integrity headers must survive the proxy: approval names x-report-material-sha256 and acknowledgement names
     // x-report-artifact-sha256 (C.9.6.3); the others tell the client which variant and state it received.
     // Retry-After: how long to wait after a 429 or a restart; the page's client reads it (C.10.8: it never arrived).
     for (const h of ['retry-after', 'x-correlation-id', 'content-disposition', 'content-security-policy', 'x-report-sha256', 'x-report-artifact-sha256', 'x-report-content-sha256',
       'x-report-material-sha256', 'x-report-variant', 'x-report-state', 'x-report-stored']) { const v = r.headers.get(h); if (v) out[h] = v; }
+    if (r.ok && pathname === EXPORT_PATH) {
+      // C.11B: the copy of an organisation can be large. It is passed on piece by piece, as fast as the browser takes it. If it breaks off, the
+      // connection is cut: a normal end would make half a file look whole.
+      res.writeHead(r.status, out);
+      return await pipeline(Readable.fromWeb(r.body), res);
+    }
     const bytes = Buffer.from(await r.arrayBuffer());
     res.writeHead(r.status, out);
     res.end(bytes);

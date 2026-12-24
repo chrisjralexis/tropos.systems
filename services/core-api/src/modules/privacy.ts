@@ -1,5 +1,6 @@
 // Privacy self-service and governance:
-//   • preferences & privacy-notice acknowledgement (auditable)
+//   • preferences & privacy-notice acknowledgement (auditable). Two notices: that of Tropos Driver, and that for people who work with Energy and
+//     Field (C.11B). Each version is acknowledged for itself; a draft only where people are invented, never in production
 //   • data export (portable JSON bundle of the caller's own data)
 //   • erasure requests → reviewed by a platform administrator → personal data removed or
 //     anonymised, while financial records, receipts and the audit trail are PRESERVED
@@ -10,6 +11,7 @@ import { clientIp } from '../http/client-ip';
 import { NOT_INCLUDED, PARTS_HOURS, countOwn, positionOf, readOwn } from '../services/own-export';
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { NOTICES, type NoticeKey } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
@@ -17,7 +19,8 @@ import type { Queryable } from '../db/db';
 
 type Row = Record<string, unknown>;
 export const EXPORTS_PER_DAY = 5;
-export const PRIVACY_NOTICE_VERSION = 'tropos-privacy-2026-11-draft';
+export const PRIVACY_NOTICE_VERSION = NOTICES.driver.version;
+const keyOf = (version: string) => (Object.keys(NOTICES) as NoticeKey[]).find((k) => NOTICES[k].version === version);
 
 const DEFAULT_PREFS = { noticeVersion: null as string | null, noticeAcknowledgedAt: null as string | null, productUpdates: false, researchContact: false,
   notify: { session: true, receipts: true, support: true, fleet: true, email: false } };
@@ -28,6 +31,16 @@ async function prefs(q: Queryable, userId: string) {
   return { noticeVersion: (r.notice_version as string) ?? null, noticeAcknowledgedAt: iso(r.notice_acknowledged_at), productUpdates: !!r.product_updates, researchContact: !!r.research_contact,
     // C.7.3: e-mail copies of operational notifications are opt-in (off by default).
     notify: { session: !!r.notify_session, receipts: !!r.notify_receipts, support: !!r.notify_support, fleet: !!r.notify_fleet, email: !!r.notify_email } };
+}
+
+/** The notices, and which version of each this person has read. An earlier version is named, and does not count for the present one. */
+async function noticesOf(q: Queryable, userId: string, draftsRefused: boolean) {
+  const read = (await q.query<Row>('SELECT notice, version, acknowledged_at FROM privacy_notice_acknowledgements WHERE user_id=$1 ORDER BY acknowledged_at DESC, version', [userId])).rows;
+  return Object.values(NOTICES).map((n) => {
+    const own = read.filter((r) => r.notice === n.key), now = own.find((r) => r.version === n.version);
+    return { key: n.key, version: n.version, status: n.status, title: n.title, acknowledgedAt: iso(now?.acknowledged_at) ?? null, canAcknowledge: n.status === 'approved' || !draftsRefused,
+      earlier: own.filter((r) => r !== now).map((r) => ({ version: String(r.version), acknowledgedAt: iso(r.acknowledged_at) })) };
+  });
 }
 
 /** Erase personal data for one user. Financial and audit records keep only the pseudonymous id. */
@@ -42,6 +55,7 @@ export async function eraseUser(q: Queryable, userId: string, at: string) {
   await run('homeCharging', `DELETE FROM home_charging_entries WHERE user_id=$1`);
   await run('notifications', `DELETE FROM notifications WHERE user_id=$1`);
   await run('pushTokens', `DELETE FROM push_tokens WHERE user_id=$1`);
+  await run('noticesRead', `DELETE FROM privacy_notice_acknowledgements WHERE user_id=$1`);
   await run('preferences', `DELETE FROM privacy_preferences WHERE user_id=$1`);
   await run('sessions', `UPDATE auth_sessions SET revoked_at=coalesce(revoked_at,$2), revoked_reason='erased', user_agent=NULL WHERE user_id=$1`, [userId, at]);
   await run('exports', `UPDATE data_requests SET result=NULL WHERE user_id=$1 AND kind='export'`);
@@ -91,6 +105,7 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
   app.get('/v1/me/privacy', async (c) => {
     const p = requireAuth(c);
     const r = await deps.db.sys(async (q) => ({
+      notices: await noticesOf(q, p.userId, deps.cfg.TROPOS_ENV === 'production'),
       preferences: await prefs(q, p.userId),
       consents: (await q.query<Row>('SELECT id, vehicle_id, purpose, provider, scopes, notice_version, granted_at, revoked_at FROM consents WHERE subject_user_id=$1 ORDER BY granted_at DESC', [p.userId])).rows
         .map((x) => ({ id: x.id, vehicleId: x.vehicle_id, purpose: x.purpose, provider: x.provider, scopes: x.scopes, noticeVersion: x.notice_version, grantedAt: iso(x.granted_at), revokedAt: iso(x.revoked_at) })),
@@ -104,13 +119,15 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
   });
 
   const PrefsIn = z.object({
-    acknowledgeNotice: z.literal(PRIVACY_NOTICE_VERSION).optional(),
+    acknowledgeNotice: z.enum([NOTICES.driver.version, NOTICES.work.version]).optional(),
     productUpdates: z.boolean().optional(), researchContact: z.boolean().optional(),
     notify: z.object({ session: z.boolean().optional(), receipts: z.boolean().optional(), support: z.boolean().optional(), fleet: z.boolean().optional(), email: z.boolean().optional() }).optional(),
   });
   app.post('/v1/me/privacy', async (c) => {
     const p = requireAuth(c);
-    const req = await body(c, PrefsIn);
+    const req = await body(c, PrefsIn), notice = req.acknowledgeNotice ? NOTICES[keyOf(req.acknowledgeNotice)!] : null, driver = notice?.key === 'driver';
+    // Nobody real is asked to agree to a text that nobody has approved.
+    if (notice?.status === 'draft' && deps.cfg.TROPOS_ENV === 'production') throw new ApiError('conflict', 'This notice is a draft. It can be read, but not acknowledged, until REAP has approved it.', { reason: 'notice_is_draft' });
     const out = await deps.db.sys(async (q) => {
       const cur = await prefs(q, p.userId);
       const n = { ...cur.notify, ...(req.notify ?? {}) };
@@ -119,7 +136,9 @@ export function registerPrivacy(app: Hono<Env>, deps: Deps) {
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$11,$10)
         ON CONFLICT (user_id) DO UPDATE SET notice_version=EXCLUDED.notice_version, notice_acknowledged_at=EXCLUDED.notice_acknowledged_at, product_updates=EXCLUDED.product_updates,
           research_contact=EXCLUDED.research_contact, notify_session=EXCLUDED.notify_session, notify_receipts=EXCLUDED.notify_receipts, notify_support=EXCLUDED.notify_support, notify_fleet=EXCLUDED.notify_fleet, notify_email=EXCLUDED.notify_email, updated_at=EXCLUDED.updated_at`,
-        [p.userId, req.acknowledgeNotice ?? cur.noticeVersion, req.acknowledgeNotice ? now : cur.noticeAcknowledgedAt, req.productUpdates ?? cur.productUpdates, req.researchContact ?? cur.researchContact, n.session, n.receipts, n.support, n.fleet, now, n.email]);
+        [p.userId, driver ? notice!.version : cur.noticeVersion, driver ? now : cur.noticeAcknowledgedAt, req.productUpdates ?? cur.productUpdates, req.researchContact ?? cur.researchContact, n.session, n.receipts, n.support, n.fleet, now, n.email]);
+      // The first time counts: reading the same version again changes nothing.
+      if (notice) await q.query('INSERT INTO privacy_notice_acknowledgements (user_id, notice, version, acknowledged_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [p.userId, notice.key, notice.version, now]);
       // Auditable: what changed (flags only, no personal content).
       await audit(q, c, { tenantId: null, action: req.acknowledgeNotice ? 'privacy.notice.acknowledged' : 'privacy.preferences.updated', category: 'consent', targetType: 'user', targetId: p.userId,
         detail: { notice: req.acknowledgeNotice ?? null, productUpdates: req.productUpdates, researchContact: req.researchContact, notify: req.notify ?? null } });
