@@ -22,6 +22,9 @@ import { keepAlive, stopOnSignal } from './bff.mjs';
 /** Edge protocol 1 body limit (packages/edge-protocol MAX_BATCH_BYTES; a test keeps the two equal). */
 export const MAX_BATCH_BYTES = 256 * 1024;
 const SMALL = 8 * 1024;
+/** A body above the limit is read and thrown away up to this size before 413 is answered. Closing while the proxy in front is still sending resets the
+ *  connection, and the gateway is told 502 instead of 413: it would keep the batch and send the same one again (C.11E). Larger ones are cut off at once. */
+export const DISCARD_BYTES = 1024 * 1024;
 export const ROUTES = {
   'POST /v1/edge/enrol': { limit: SMALL, group: 'enrol' },
   'GET /v1/edge/config': { limit: 0, group: 'gateway' },
@@ -72,15 +75,23 @@ export function createIngress({ apiBase = process.env.TROPOS_API_URL, env = proc
     if (!(route.group === 'enrol' ? enrol : gateway)(address(req))) return answer(429, 'rate_limited', 'too many requests', { 'Retry-After': '60' });
     if (inFlight >= maxInFlight) return answer(503, 'busy', 'too many requests in progress', { 'Retry-After': '5' });
     if (req.headers['content-encoding']) return answer(415, 'unsupported', 'compressed bodies are not accepted');
-    if (Number(req.headers['content-length'] ?? 0) > route.limit) return answer(413, 'payload_too_large', `request body above ${route.limit} bytes`);
+    const declared = Number(req.headers['content-length'] ?? 0), refuseLarge = () => answer(413, 'payload_too_large', `request body above ${route.limit} bytes`);
+    if (declared > DISCARD_BYTES) return refuseLarge();
+    let tooLarge = declared > route.limit;
 
     inFlight += 1;
-    const slow = setTimeout(() => { answer(408, 'timeout', 'the request took too long to arrive'); req.destroy(); }, bodyMs);
+    const slow = setTimeout(() => { if (tooLarge) refuseLarge(); else answer(408, 'timeout', 'the request took too long to arrive'); req.destroy(); }, bodyMs);
     try {
       const chunks = []; let size = 0;
-      for await (const c of req) { size += c.length; if (size > route.limit) return answer(413, 'payload_too_large', `request body above ${route.limit} bytes`); chunks.push(c); }
+      for await (const c of req) {
+        size += c.length;
+        if (size > DISCARD_BYTES) return refuseLarge();
+        if (size > route.limit) tooLarge = true;
+        if (tooLarge) chunks.length = 0; else chunks.push(c);
+      }
       clearTimeout(slow);
       if (res.headersSent) return;
+      if (tooLarge) return refuseLarge();
       const headers = { 'x-forwarded-for': [req.headers['x-forwarded-for'], req.socket.remoteAddress].filter(Boolean).join(', ') };
       for (const h of FORWARDED_HEADERS) if (typeof req.headers[h] === 'string') headers[h] = req.headers[h];
       const r = await fetch(new URL(req.url, upstream), { method: req.method, headers, body: req.method === 'GET' ? undefined : Buffer.concat(chunks), redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
