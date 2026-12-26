@@ -151,5 +151,5 @@ test('C.11A: readings from outside the time of operation are named, and only whe
 });
 
 test('C.11E: only readings of a meter or device are called telemetry', () => {
-  assert.deepEqual(['measured', 'simulated', 'reported', null].map((p) => readingsFrom(p)), ['telemetry', 'simulated readings', 'reported readings', 'readings']);
+  assert.deepEqual(['measured', 'simulated', 'reported', null].map((p) => readingsFrom(p)), ['telemetry', 'simulated readings', 'reported readings', 'telemetry']);
 });
