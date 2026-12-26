@@ -19,6 +19,7 @@ a warranty case, a person's acknowledgement and a copy of personal data. Then 71
 | Readings in the export | The same values and origins; one new column, `in_service` |
 | The visit that was open | Submitted by the technician and verified by the supervisor afterwards |
 | Back to rc.4, on the updated database | It starts, reports `schemaAhead`, and gives all 71 answers as before |
+| Again on 26 December 2026, both images, two copies of the API, requests all the time | Update 1,292 requests, back 1,290: none failed while the API changed. About 70 failed each time in the five seconds in which the web servers are exchanged (B62) |
 
 ## 2 · What people notice
 

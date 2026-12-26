@@ -263,7 +263,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/maintenance/plans` | Create a preventive maintenance plan (work orders are generated 7 days ahead of each due date) |  | 201 404 409 422 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | POST | `/v1/maintenance/plans/{id}/deactivate` | Stop generating work orders from a plan |  | 200 404 | [maintenance.ts](../../../services/core-api/src/modules/maintenance.ts) |
 | GET | `/v1/warranty-claims` | Warranty claims for an energy site | energySiteId? | 200 404 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
-| POST | `/v1/warranty-claims` | Open a warranty claim for a device (energy.write) |  | 201 403 404 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
+| POST | `/v1/warranty-claims` | Open a warranty claim for a device (energy.write) |  | 200 201 403 404 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | POST | `/v1/warranty-claims/{id}/status` | Advance a claim; "replaced" registers the replacement device and decommissions the old one |  | 200 403 404 409 422 | [energy-services.ts](../../../services/core-api/src/modules/energy-services.ts) |
 | GET | `/v1/work-orders` | Work orders (workorders.read; site grants honoured). Filters: energySiteId, chargerId, assignedTo=me |  | 200 403 | [energy.ts](../../../services/core-api/src/modules/energy.ts) |
 | POST | `/v1/work-orders` | Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404) that has no open work order |  | 201 400 404 409 | [energy.ts](../../../services/core-api/src/modules/energy.ts) |

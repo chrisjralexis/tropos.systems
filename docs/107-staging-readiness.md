@@ -7,7 +7,7 @@
 |---|---:|---:|
 | [1. Software](#1-software-done) | 17 | 0 |
 | [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
-| [3. Accounts](#3-accounts-and-access) | 1 | 7 |
+| [3. Accounts](#3-accounts-and-access) | 2 | 6 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
 | [6. Outside validation](#6-validation-by-others) | 0 | 7 |
@@ -62,7 +62,7 @@ REAP owns every account, with two-step sign-in and a second person who can get i
 |---|---|---|
 | ☑ | GitHub, with protected `main` and release tags | OA-C9V-01 |
 | ☐ | A second administrator for GitHub | OA-C9V-02 |
-| ☐ | Domain and DNS | OA-09 |
+| ☑ | Domain and DNS: `tropos.systems`, held within the owner's group; the owner has added records to it. Names for staging come with the server. Open: a written right for REAP to use it | OA-09 |
 | ☐ | Server | OA-10, OA-33 |
 | ☐ | Managed PostgreSQL 16 | OA-11 |
 | ☐ | Object storage | OA-12 |
@@ -104,6 +104,42 @@ These can only be done there. Most of them were rehearsed with containers and si
 | ☐ | Load on the real server | [93 §2](93-infrastructure-schedule-and-budget.md) |
 | ☐ | Signed acceptance | OA-37 |
 
+### The nineteen, one by one (26 December 2026, C.11E)
+
+Rehearsed on one machine from a fresh copy of the repository, commit `a8c227c`, by the developer. **Hosted: 0 of 19. A rehearsal is never an acceptance.** All of them are built: `scripts/staging-acceptance.mjs`, [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) says when each one passes.
+**D** developer, **O** owner, **I** incident owner. Hours are for doing it on the real system, once the accounts exist; they are inside S1 to S5 of [111 §7](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours), not beside them.
+
+| # | Test | On one machine | On the real system | What is missing | Who | Hours |
+|---|---|---|---|---|---|---:|
+| S1 | Settings | passed | NOT RUN | Settings with real values | D | 1–2 |
+| S2 | What can be reached | passed | REQUIRES INFRASTRUCTURE | Server, firewall; a look from outside | D | 1–2 |
+| S3 | HTTPS on every host | passed, own authority | REQUIRES INFRASTRUCTURE | Names, public certificates | D | 1–2 |
+| S4 | The API has no address of its own | passed | REQUIRES INFRASTRUCTURE | The same | D | 0.5 |
+| S5 | Sign-in and session | passed, invented provider | REQUIRES INFRASTRUCTURE | **Decision:** which identity provider (OA-13) | O, D | 4–8 |
+| S6 | The deployed version | passed | REQUIRES INFRASTRUCTURE | **Decision:** tag, `libc6`, publication of the image (OA-C11A-01, OA-C105-01, OA-24) | O, D | 0.5 |
+| S7 | Database: migrations, rights, encryption | passed | REQUIRES INFRASTRUCTURE | **Decision:** provider and budget (OA-11, OA-14) | O, D | 2–4 |
+| S8 | The way back | done by `recover`, see below | REQUIRES INFRASTRUCTURE | A copy of the provider, restored | D | 3–6 |
+| S9 | Copies of database and files | done by `recover` | REQUIRES INFRASTRUCTURE | Second storage at another provider | D | 2–4 |
+| S10 | External AI is off | passed | NOT RUN | Two invented customers on the system | D | 0.5 |
+| S11 | A malicious file | passed | NOT RUN | The scanner with its real list | D | 0.5 |
+| S12 | Two customers | passed | NOT RUN | The same two customers | D | 0.5 |
+| S13 | Payments, manufacturers, equipment off | passed | NOT RUN | — | D | 0.5 |
+| S14 | The administrator sees no customer's data | passed | NOT RUN | — | D | 0.5 |
+| S15 | The scanner stops | done by `faults` | REQUIRES INFRASTRUCTURE | Access to the server | D | 0.5–1 |
+| S16 | One API copy after the other restarts | done by `roll`, in CI | REQUIRES INFRASTRUCTURE | The same | D | 0.5–1 |
+| S17 | Field and gateways only if chosen | passed | REQUIRES OWNER | **Decision:** whether they are in the first staging | O, D | 0.5 |
+| S18 | An alert reaches a person | passed, invented receiver | REQUIRES OWNER | **Decision:** who that person is, and the deputy (OA-27) | O, I | 1–2 |
+| S19 | The audit chain | passed | NOT RUN | — | D | 0.5 |
+
+Evidence: accepted means the record that `staging-acceptance.mjs --class hosted` writes, with the digest of the image, and for S2, S5, S8, S9, S15, S16 and S18 the entry of the person who looked. **Then the owner signs (OA-37).**
+
+The four that the command does not do by itself were done by the other commands of the rehearsal the same day: 
+
+- **S8, S9:** copy while the system runs (2.4 s), a new database server and an empty bucket, restored and compared: 150 tables with 505 rows, rights and policies, 3 files. Usable again after 15.6 s. With invented small amounts: the duration says nothing about real ones.
+- **S15:** the scanner stopped; the upload stayed locked and was released 28 s after the scanner came back.
+- **S16:** one of two API copies died: 34 requests, none failed.
+- Beside them eleven more failures: database away and restarted, worker dead and away, storage and sign-in away, a migration that breaks off, an update without its migration, two migrations at once, the same upload twice. All as [58 §7](58-operations-runbook.md#7--when-a-part-fails) says; nothing was lost or recorded twice.
+
 ## 6. Validation by others
 
 Not needed to start a private staging with synthetic data. Needed before customers, and staging is where most of it is done.
@@ -122,7 +158,7 @@ Not needed to start a private staging with synthetic data. Needed before custome
 
 Every step with who does it, what it needs first and when it is done: [111 §6](111-developer-takeover-package.md#6-the-way-to-private-staging-in-order). In short:
 
-1. The tag (part 2): done.
+1. The tag `v1.0.0-rc.5` (part 2): **open**, and it waits on purpose for the server and `libc6`.
 2. Accounts and the budget (parts 2 and 3). They take the longest and need no software.
 3. When the server is ready: scan all images again. If Debian has not corrected `libc6` by then, decide on it.
 4. Publish the image.

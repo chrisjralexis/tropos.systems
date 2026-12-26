@@ -83,7 +83,7 @@ One page to read before touching Energy or Field. Everything else in the reposit
 | **Driver** | Every journey in the web version; both native builds compile | A real telephone, a store | Simulated |
 | **Transition** | Submission, review by three people, publication, comparison of countries | An institution, an approved method | Demonstration |
 | **Intelligence** | Explains figures with sentences that Tropos wrote | A real model: external AI is off | Off |
-| **Website** | Built and rehearsed on one computer | Publication, domain | Ready for a decision |
+| **Website**, public demonstration | Both online, static, without accounts or data of customers ([00](00-current-status.md)) | A review by counsel | Online |
 
 **Evidence on every pull request:** eight required checks ([inventory](../release/required-checks.json)): about 1,500 tests of the API on PostgreSQL 16 and nearly as many on the embedded database, about 400 browser tests in Chromium, 86 across Firefox, WebKit and emulated telephones, the image started and attacked with a test virus, a whole staging stack taken down, restored and compared.
 **Numbers are not quality:** the last outside review ([C.10.8A](qa/phase-c10.8a-report.md)) found eight errors, although every test had passed. C.10.9 found more of the same kind ([report](qa/phase-c10.9-report.md#3-defects-found-and-corrected)), and an independent audit after it nine findings, three of them high ([register](qa/c11a-audit-register.md)). Expect the next reviewer to find something too.
@@ -133,7 +133,7 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | 2 | Decide who hosts, and approve the budget | O | — | Written approval | OA-14, [93](93-infrastructure-schedule-and-budget.md) |
 | 3 | Appoint the developer; contract with confidentiality and rights in the work | O | 2 | Signed; access as contributor | [16 §3](handbook/16-technical-ownership.md#3--when-a-developer-starts) |
 | 4 | First day and first small change, without help | D | 3 | [109 §1](109-independent-assessment-packages.md#1--a-new-developer) passed | [Onboarding](handbook/12-onboarding.md) |
-| 5 | Register the domain; DNS under a company account | O | 2 | The company can change a name | OA-09, [90](90-owner-domain-and-hosting-guide.md) |
+| 5 | ☑ The domain is registered and the owner can change its records. Open: the written right of REAP to use it | O | — | Written | OA-09, [90](90-owner-domain-and-hosting-guide.md) |
 | 6 | Open the accounts: server, PostgreSQL 16, storage, second storage, identity provider, alerts | O | 2 | Two administrators each, second factor on | OA-10 to OA-13, OA-27 |
 | 7 | Decide on `libc6`: wait, or accept with an end date in the source | O | — | Entry in the register; if accepted, in `deploy/trivyignore.yaml` of a **new** candidate | OA-C105-01 |
 | 8 | Decide on HAProxy and ClamAV | O | — | The same | OA-42, OA-C9R-01 |
@@ -161,12 +161,12 @@ Eight hours are one engineer-day of the [register](qa/remaining-developer-work.m
 | | Work | Hours |
 |---|---|---:|
 | **T** | **Take over:** first week, one change released, one rehearsal and one restore | 32–40 |
-| **S1** | Server, containers, names, certificates, access (lines 11, 15 to 17) | 20–36 |
+| **S1** | Server, containers, names, certificates, access (lines 11, 15 to 17) | 18–34 |
 | **S2** | PostgreSQL, storage, second copy, restore (12, 13, 19). The scripts exist and were rehearsed; the provider's side does not | 16–32 |
 | **S3** | Sign-in with the real provider, second factor, invitations, removal of a person (14) | 16–32 |
 | **S4** | Release and publication of the image, scans (9, 10) | 6–12 |
 | **S5** | Watching, alerts, acceptance S1 to S19, corrections (18, 20) | 18–32 |
-| | *Private staging, S1 to S5* | ***76–144*** |
+| | *Private staging, S1 to S5* | ***74–142*** |
 | **P1** | E-mail for invitations: provider, records in DNS, returned messages (A4) | 8–24 |
 | **P2** | First customer: organisation, facilities, files of the portal, fourteen days beside it, two reports, help | 24–48 |
 | **P3** | What engineer, counsel and owner decide: sentences, periods, who approves (B36 to B38, N10) | 8–40 |
@@ -176,11 +176,12 @@ Eight hours are one engineer-day of the [register](qa/remaining-developer-work.m
 | **A3** | Field on real telephones, corrections | 16–24 |
 | **A4** | Turn on the copy of an organisation's records after the decision, with the changes that counsel asks for (B61) | 8–16 |
 | | *Before customers pay* | ***88–160*** |
-| | **All together, without charging, Driver in stores, live connections and Edge** | **236–456** |
-| | **To plan with: 25 to 30 % more**, for what the audit's kind of finding, a provider's peculiarities and learning will cost | **295–595** |
+| | **All together, without charging, Driver in stores, live connections and Edge** | **234–454** |
+| | **To plan with: 25 to 30 % more**, for what the audit's kind of finding, a provider's peculiarities and learning will cost | **293–590** |
 
 **What C.11A and C.11B took off the list.** The copy of everything an organisation has, with its test (16 to 24 hours of A4). The set-up of the database that works without a superuser, the nightly copy to a second provider and
 the check of a restore (4 to 8 hours of S2). Not taken off, although something was built: the privacy notice (B65), because its text is missing, and the first customer (P2), because a rehearsal does not replace one.
+**C.11E took off 2 hours:** the domain exists and the owner has changed its records three times (S1). A first command that could not work, and wrong lines in 107 and in this table, are corrected; that saves a bad first hour and is not counted. **Nothing else became smaller,** because no server, provider, person or real file was added.
 **What was added.** Removing an organisation for good was hidden in A4 and is work of its own: 24 to 40 hours, before the first contract ends, after REAP's rule. It is not in the sum.
 
 **What these hours do not contain.** Each has its own budget and its own calendar:

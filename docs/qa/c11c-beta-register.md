@@ -33,8 +33,8 @@
 
 | | What | Why |
 |---|---|---|
-| R1 (P3) | The same warranty claim sent five times at once through the API makes five drafts | The button cannot do it; a drafted claim can be closed. A key against repetition belongs to the next change of that form |
-| R2 (P3) | A work order accepts a due date in the year 1900 | It is shown as overdue at once, so nobody is misled. A limit would be a rule that REAP has not given |
+| R1 (P3) **corrected in C.11E** | The same warranty claim sent five times at once through the API makes five drafts | The button cannot do it; a drafted claim can be closed. A key against repetition belongs to the next change of that form |
+| R2 (P3) **corrected in C.11E:** a year before 2000 or after 2099 is refused as a slip | A work order accepts a due date in the year 1900 | It is shown as overdue at once, so nobody is misled. A limit would be a rule that REAP has not given |
 | R3 (P3) | The demonstration's payment comparison starts "not balanced": two old payments are unknown to the invented provider, which forgets everything at a restart | The comparison is right. With a real provider the records stay there |
 | R4 (P3) | Driver in a browser forgets the sign-in when the page is loaded again | On purpose: no key is kept in the browser. The running charge is found again after signing in |
 

@@ -359,7 +359,7 @@ first Energy pilot about 15–30 after Gates C and P.
 | **B65** | Privacy notice in Energy and Field | **The page, versions and acknowledgement are built;** the text is a draft and is marked as one. A draft cannot be acknowledged in production. **Open:** the approved text, and whether it has to be read first (D7, OA-15) | 0.5 after the text |
 | B70 | A file that somebody uploads in Tropos Energy, or that another program sends, keeps the place in a photograph | Tropos Field removes it on the telephone ([19 §3d](../19-privacy.md)). For the others counsel says first whether it has to go: an inspection may need it | 0.5–1 |
 | B71 | Readings that rc.4 may have relabelled | Named by the check before an update, not corrected ([114 §3](../114-upgrade-from-rc4.md#3--readings-whose-origin-cannot-be-proved)). rc.4 has never had real files | — |
-| — | Hours | **236–456, with a reserve 295–595** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). Removing an organisation (24–40) stands beside it | — |
+| — | Hours | **234–454, with a reserve 293–590** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). Removing an organisation (24–40) stands beside it | — |
 
 ## D · Technical debt (known)
 

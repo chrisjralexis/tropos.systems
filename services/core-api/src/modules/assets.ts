@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { DEFAULT_TIMEZONE, GRENADA_PARISHES, VENDORS, localDate, zoneOffsetHours, canMoveWorkOrder, type WorkOrderState } from '@tropos/shared';
 import { ENERGY_SITES } from '@tropos/shared/fixtures';
 import type { Deps, Env } from './common';
-import { stillIs, audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, requireAuth, systemActor, localStart, localStartOfToday } from './common';
+import { stillIs, audit, body, encodeCursor, iso, newId, num, pageParams, queryParams, requireAuth, systemActor, localStart, localStartOfToday, plausibleYear } from './common';
 import { recordSecurityEvent } from '../services/security';
 import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -83,6 +83,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   app.post('/v1/energy/sites/:id/devices', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, DeviceIn);
+    plausibleYear(req.warrantyUntil, 'the end of the warranty'); plausibleYear(req.installedOn, 'the installation');
     const s = await writable(p, c.req.param('id'));
     if (req.adapter !== 'none' && !VENDORS.some((v) => v.key === req.adapter)) throw new ApiError('bad_request', 'unknown adapter key (see /v1/integrations/vendors)');
     const id = newId('edev');
@@ -101,7 +102,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   const DevicePatch = z.object({ status: z.enum(['in_service', 'faulted', 'maintenance', 'decommissioned']).optional(), warrantyUntil: z.iso.date().nullable().optional(), model: z.string().trim().min(1).max(80).optional(), adapter: z.string().max(40).optional() });
   app.post('/v1/energy/devices/:id/update', async (c) => {
     const p = requireAuth(c);
-    const req = await body(c, DevicePatch);
+    const req = await body(c, DevicePatch); plausibleYear(req.warrantyUntil, 'the end of the warranty');
     const d = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM energy_devices WHERE id=$1', [c.req.param('id')]))).rows[0];
     if (!d) throw notFound('device');
     await writable(p, d.energy_site_id as string);
