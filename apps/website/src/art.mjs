@@ -17,23 +17,33 @@ const P = {
 };
 export const productIcon = (slug) => `<svg class="picon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[slug] ?? ''}</svg>`;
 
-/** The ecosystem: Tropos Core at the centre, the seven products around it. */
-export function ecosystemSvg() {
-  const R = 212, names = [['Energy', 'Solar & storage'], ['Edge', 'Site data'], ['Operations', 'Charging & fleets'], ['Driver', 'EV drivers'], ['Transition', 'Institutions'], ['Intelligence', 'Explanations'], ['Field', 'Service work']];
-  const nodes = names.map(([n, s], i) => { const a = (-90 + (360 / names.length) * i) * Math.PI / 180; return [n, s, Math.round(300 + R * 1.12 * Math.cos(a)), Math.round(262 + R * Math.sin(a))]; });
-  return `<svg viewBox="-20 0 640 520" role="img" aria-labelledby="eco-t eco-d" xmlns="http://www.w3.org/2000/svg">
-<title id="eco-t">The Tropos ecosystem</title>
-<desc id="eco-d">Tropos Core sits at the centre, providing identity, data isolation, audit and provenance. Around it are seven products: Energy for solar and storage, Edge for data from the site, Operations for charging and fleets, Driver for EV drivers, Transition for institutions, Intelligence for explanations, and Field for service work.</desc>
+/** Icons of the contact page and of actions. Decorative: words always stand beside them. */
+const A = {
+  enquiry: '<rect x="3" y="5" width="18" height="14" rx="2.4"/><path d="M3.6 7l8.4 6.2L20.4 7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.4M12 7.7h.01"/>',
+  pilot: '<path d="M5 21V4M5 4.6c4.7-2.6 8.3 2.6 14 0v9c-5.7 2.6-9.3-2.6-14 0"/>',
+  partner: '<circle cx="8.4" cy="12" r="5.4"/><circle cx="15.6" cy="12" r="5.4"/>',
+  zoom: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L21 21M10.5 7.8v5.4M7.8 10.5h5.4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+};
+export const icon = (name) => `<svg class="aicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${A[name] ?? ''}</svg>`;
+
+/** The platform: Tropos Core at the centre and the seven products around it, each a link to its page. `href` gives the address of a product. */
+export function ecosystemSvg(href) {
+  const R = 206, list = [['energy', 'Energy', 'Solar and storage'], ['edge', 'Edge', 'Site data'], ['operations', 'Operations', 'EV charging'], ['driver', 'Driver', 'Motorists'], ['transition', 'Transition', 'Institutions'], ['intelligence', 'Intelligence', 'Analysis'], ['field', 'Field', 'Service visits']];
+  const nodes = list.map(([k, n, s], i) => { const a = (-90 + (360 / list.length) * i) * Math.PI / 180; return { k, n, s, x: Math.round(300 + R * 1.13 * Math.cos(a)), y: Math.round(262 + R * Math.sin(a)) }; });
+  return `<svg viewBox="-20 0 640 520" role="group" aria-labelledby="eco-t" xmlns="http://www.w3.org/2000/svg">
+<title id="eco-t">The seven Tropos products, connected through Tropos Core</title>
 <defs><radialGradient id="eco-g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#E3E52C" stop-opacity=".2"/><stop offset="1" stop-color="#E3E52C" stop-opacity="0"/></radialGradient></defs>
-<g fill="none" stroke="#1C4A4C"><ellipse cx="300" cy="262" rx="${Math.round(R * 1.12)}" ry="${R}"/><ellipse cx="300" cy="262" rx="140" ry="128" stroke-dasharray="2 7"/></g>
+<g fill="none" stroke="#1C4A4C"><ellipse cx="300" cy="262" rx="${Math.round(R * 1.13)}" ry="${R}"/><ellipse cx="300" cy="262" rx="140" ry="128" stroke-dasharray="2 7"/></g>
 <circle cx="300" cy="262" r="124" fill="url(#eco-g)"/>
-${nodes.map(([, , x, y]) => `<line class="eco-link" x1="300" y1="262" x2="${x}" y2="${y}" stroke="#2F6E71" stroke-width="1.5" stroke-dasharray="4 6"/>`).join('')}
-<circle cx="300" cy="262" r="72" fill="#123A3C" stroke="#E3E52C" stroke-width="2"/>
-<text class="eco-n" x="300" y="257" text-anchor="middle" fill="#F6F5F2" ${F} font-size="19" font-weight="600">Tropos Core</text>
-<text class="eco-s" x="300" y="279" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">identity · isolation · audit</text>
-${nodes.map(([n, s, x, y]) => `<g class="eco-node"><rect x="${x - 72}" y="${y - 29}" width="144" height="58" rx="14" fill="#0F3335" stroke="#3B7C7F"/>
-<text class="eco-n" x="${x}" y="${y - 3}" text-anchor="middle" fill="#F6F5F2" ${F} font-size="15" font-weight="600">${n}</text>
-<text class="eco-s" x="${x}" y="${y + 16}" text-anchor="middle" fill="#B4CFCE" ${F} font-size="11.5">${s}</text></g>`).join('')}
+${nodes.map(({ k, n, s, x, y }) => `<a class="eco-node" href="${href(k)}" aria-label="Tropos ${n}: ${s}"><line class="eco-link" x1="300" y1="262" x2="${x}" y2="${y}" stroke="#2F6E71" stroke-width="1.5"/><line class="eco-pulse" x1="300" y1="262" x2="${x}" y2="${y}" pathLength="100" stroke="#E3E52C" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="7 200" stroke-dashoffset="8"/>
+<g class="eco-box"><rect x="${x - 82}" y="${y - 30}" width="164" height="60" rx="15" fill="#0F3335" stroke="#3B7C7F"/><svg class="eco-i" x="${x - 68}" y="${y - 13}" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#E3E52C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[k]}</svg>
+<text class="eco-w" x="${x - 30}" y="${y - 3}" fill="#F6F5F2" ${F} font-size="16" font-weight="600">${n}</text><text class="eco-w" x="${x - 30}" y="${y + 16}" fill="#B4CFCE" ${F} font-size="12.5">${s}</text>
+<text class="eco-m" x="${x}" y="${y + 9}" text-anchor="middle" fill="#F6F5F2" ${F} font-size="26" font-weight="600">${n}</text></g></a>`).join('\n')}
+<circle class="eco-core" cx="300" cy="262" r="72" fill="#123A3C" stroke="#E3E52C" stroke-width="2"/>
+<g class="eco-w" text-anchor="middle" ${F}><text x="300" y="258" fill="#F6F5F2" font-size="19" font-weight="600">Tropos Core</text><text x="300" y="280" fill="#B4CFCE" font-size="12">one shared record</text></g>
+<text class="eco-m" x="300" y="270" text-anchor="middle" fill="#F6F5F2" ${F} font-size="26" font-weight="600">Core</text>
 </svg>`;
 }
 
@@ -47,10 +57,10 @@ ${boxes.map((b, i) => `<rect x="${(160 + i * (w + gap)).toFixed(1)}" y="${y}" wi
   };
   return `<svg viewBox="0 0 880 330" role="img" aria-labelledby="arch-t arch-d" xmlns="http://www.w3.org/2000/svg">
 <title id="arch-t">How the Tropos platform fits together</title>
-<desc id="arch-d">Four layers. People: asset owners, technicians, operators, drivers and institutions. Products: Energy, Field, Edge, Operations, Driver, Transition and Intelligence. Tropos Core: organisations and roles, row-level isolation, audit and provenance, on PostgreSQL and private object storage. Sources: inverter portals, site equipment, OCPP chargers, vehicles and licensed public data, read only.</desc>
+<desc id="arch-d">Four layers. People: asset owners, technicians, operators, drivers and institutions. Products: Energy, Field, Edge, Operations, Driver, Transition and Intelligence. Tropos Core: accounts and roles, separation of data, source and history. Sources: portal exports, site equipment, chargers, vehicles and public statistics.</desc>
 ${row(0, 'PEOPLE', ['Asset owners', 'Technicians', 'Operators', 'Drivers', 'Institutions'], '#FFFFFF', '#E4E2DD')}
 ${row(86, 'PRODUCTS', ['Energy', 'Field', 'Edge', 'Operations', 'Driver', 'Transition', 'Intelligence'], '#EAF2F1', '#B9D3D1', '#174C4F', 13)}
-${row(172, 'TROPOS CORE', ['Organisations & roles', 'Row-level isolation', 'Audit & provenance'], '#0E2E30', '#0E2E30', '#F6F5F2')}
-${row(258, 'SOURCES', ['Inverter portals', 'Site equipment', 'OCPP chargers', 'Vehicles', 'Public data'], '#FCFCE6', '#E3E52C')}
+${row(172, 'TROPOS CORE', ['Accounts and roles', 'Separation of data', 'Source and history'], '#0E2E30', '#0E2E30', '#F6F5F2')}
+${row(258, 'SOURCES', ['Portal exports', 'Site equipment', 'Chargers', 'Vehicles', 'Public statistics'], '#FCFCE6', '#E3E52C')}
 </svg>`;
 }

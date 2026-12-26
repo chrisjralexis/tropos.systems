@@ -484,8 +484,9 @@ Folder: `apps/website/src`
 | File | What it is for |
 |---|---|
 | [`art.mjs`](../../../apps/website/src/art.mjs) | Inline SVG artwork for the corporate website (C.9.2.6; seven products C.10.6). |
-| [`content.mjs`](../../../apps/website/src/content.mjs) | Tropos Systems corporate website: CONTENT (C.9.0.14; redesigned C.9.2.6; seven products C.10.6). Every capability carries an honest status: live — implemented: working software in Tropos today (tested; not yet operated for … |
-| [`styles.mjs`](../../../apps/website/src/styles.mjs) | Tropos Systems website stylesheet (C.9.2.6; refined C.10.6). Brand: deep teal, off-white and lime (the products' palette). |
+| [`contact.mjs`](../../../apps/website/src/contact.mjs) | The four public addresses of Tropos Systems by REAP and the subject of every enquiry link, in one place (C.11F). |
+| [`content.mjs`](../../../apps/website/src/content.mjs) | Tropos Systems corporate website: CONTENT (C.9.0.14; rewritten C.11F). How it is written: docs/handbook/17-editorial-guide.md. |
+| [`styles.mjs`](../../../apps/website/src/styles.mjs) | Tropos Systems website stylesheet (C.9.2.6; refined C.10.6 and C.11F). Also used by the Experience Centre (tools/public-demo). |
 
 ## Web servers and proxies
 

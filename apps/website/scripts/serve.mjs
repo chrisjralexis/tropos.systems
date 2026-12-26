@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CACHE, headersFor, SECURITY } from '../deploy/headers.mjs';
 
-export const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+export const DIST = process.env.SITE_OUT ? path.resolve(process.env.SITE_OUT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.woff': 'font/woff' };
 /** Is this build meant for publication? The build says so itself; a preview server never guesses. */
 const published = (dir) => /^Allow: \/$/m.test(readFileSync(path.join(dir, 'robots.txt'), 'utf8'));

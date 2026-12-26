@@ -12,13 +12,14 @@ connection to the products or their data. It can be hosted anywhere.
 
 | File | Role |
 |---|---|
-| `apps/website/src/content.mjs` | **All text:** pages, products, sectors, status labels |
+| `apps/website/src/content.mjs` | **All text:** pages, products, sectors, status labels. How it is written: [editorial guide](../17-editorial-guide.md) |
+| `apps/website/src/contact.mjs` | **The four public addresses,** and the recipient and subject of every enquiry link. Nothing else in the site writes an address |
 | `apps/website/src/styles.mjs`, `src/art.mjs` | Styles; diagrams and logo as SVG |
 | `apps/website/build.mjs` | Writes `dist/`: a folder for each page, files with their content in the name, `_headers`, `robots.txt`, sitemap |
 | `apps/website/deploy/headers.mjs` | The security headers, in one place |
 | `apps/website/scripts/check-site.mjs` | Checks a running copy from outside ([docs/106 §6](../../106-website-publication-runbook.md#6--check-from-outside)) |
 | `apps/website/assets/` | Pictures of the products with synthetic data; origin and checksums in `PROVENANCE.md` |
-| `apps/website/scripts/capture-screens.mjs` | Takes the pictures again from a running demo |
+| `apps/website/scripts/capture-screens.mjs` | Takes the pictures again: Energy from the public demonstration, the others from a running demo |
 | `apps/website/deploy/Caddyfile` | Host configuration for a server of its own; a test compares it with the headers |
 
 It has no API, database, roles or sign-in. Links to the products appear only if `SITE_APP_URLS` is set.
@@ -32,28 +33,32 @@ npm run rehearse -w @tropos/website   # publication and preview with the real se
 npm test -w @tropos/website
 ```
 
-Browser check (accessibility, 320 px and wider): `tests/e2e/c9-website.spec.ts`.
+Browser checks: `tests/e2e/c9-website.spec.ts` (accessibility, 320 px and wider, menus, movement) and `c11f-website-interaction.spec.ts` (cards, enlarged pictures, the example, contact; also in Firefox and WebKit).
 
 ## Configuration
 
 | Setting | Effect |
 |---|---|
 | `SITE_PUBLISH=yes` with `SITE_URL=https://…` | Publication build: canonical links, sitemap, indexing allowed. **Needs the owner's approval** (OA-09, OA-15, OA-26) |
-| `SITE_APP_URLS` | JSON with the products' addresses, for sign-in links |
+| `SITE_APP_URLS` | JSON with the products' addresses, for sign-in links on the contact page. Without it the page does not mention sign-in |
+| `SITE_DEMO_URL` | Address of the public demonstration, for the links to it ([106 §12](../../106-website-publication-runbook.md)) |
+| `SITE_OUT` | Another output folder, for tests |
 
 ## Rules that must stay
 
-- **No script, also not for menus and movement.** Menus use the browser's own popovers, movement is CSS, and there is none for people who asked for less.
+- **No script, also not for menus, enlarged pictures and movement.** Menus and pictures are the browser's own popovers, the example on the home page is six `details` of one name, movement is CSS, and there is none for people who asked for less.
+- **A card that can be opened is one link over its whole surface** (`.lift`): the link of its heading is stretched over it. No second control on it. A card without a destination does not use the class. An address that can be copied stands above the link.
+- **Enquiries are `mailto:` links with a subject from `contact.mjs`.** No form, no copy of the message, no record or name in the link. A new purpose is a new route there, and a line in the test.
 - **Movement never fades.** Text may shift into its place; it has its full contrast from the first moment. A test reads it with the movement at its beginning.
 - **Core is infrastructure,** not a product for sale: it is explained where the products share it.
-- **Every capability has a status label,** and the labels are explained on every page.
+- **Every product says at the top how far it is,** and every capability under "Current position" has an explained label.
 - **No claims that are not true today:** no customers, partners, testimonials, prices, certificates or savings. No statement that is stronger than the software either ("nothing is lost", "always available"). Tests look for them.
-- Pictures are ours, of synthetic data, and say so.
-- The privacy page describes this site only.
+- Pictures are ours, of sample data, and say so.
+- The privacy page describes this site, the public demonstration and correspondence by email.
 
 ## Limitations
 
-English only. No contact form: the owner has not chosen how enquiries are received. Contact details are missing and marked as such. Legal texts have not been reviewed by counsel (OA-15). The site is online on `tropos.systems` since 24 December 2026 (Netlify, uploaded by hand).
+English only. No contact form: enquiries are written in the visitor's own mail program (four addresses, approved by the owner on 26 December 2026). Whether mail is delivered and answered is not tested by this repository. Legal texts have not been reviewed by counsel (OA-15). The site is online on `tropos.systems` since 24 December 2026 (Netlify, uploaded by hand).
 
 ## Extending it safely
 

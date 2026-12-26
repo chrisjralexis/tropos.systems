@@ -26,8 +26,8 @@ export default defineConfig({
     // engines and with mobile emulation. Emulation is not a real iPhone, Safari or Android device. C.10.6: also moving between
     // screens (Back, focus, scrolling), where the engines differ most.
     ...(process.env.PW_CROSS_BROWSER ? [
-      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(qa-sweep|c106-navigation)\.spec\.ts/ },
-      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /(qa-sweep|c106-navigation)\.spec\.ts/ },
+      { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: /(qa-sweep|c106-navigation|c11f-website-interaction)\.spec\.ts/ },
+      { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: /(qa-sweep|c106-navigation|c11f-website-interaction)\.spec\.ts/ },
       { name: 'mobile-webkit', use: { ...devices['iPhone 13'] }, testMatch: /qa-sweep\.spec\.ts/ },
       { name: 'mobile-chromium', use: { ...devices['Pixel 7'] }, testMatch: /qa-sweep\.spec\.ts/ },
     ] : []),

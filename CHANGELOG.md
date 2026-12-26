@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### The website, rewritten and opened to enquiries (C.11F, part 1)
+
+- **Changed (Website):** every page rewritten in plain professional English; the home page shows about half of the words it had. How we write is a guide now ([17](docs/handbook/17-editorial-guide.md)).
+- **Added (Website):** four addresses for enquiries, each with its subject, from one file. No form, no script, nothing stored. The privacy page describes correspondence by email and the demonstration.
+- **Added (Website):** product cards that open as a whole and rise under the pointer; pictures that enlarge; an example in six stages; products that can be opened from the picture on the home page. New pictures of Energy from the public demonstration.
+- **Fixed (Website):** pressing outside the open menu also opened what lay under the pointer.
+- **Removed (Website):** "Enquiries are not open yet" and the empty sign-in section.
+
 ### The live website, corrected after an independent audit (C.11D, part 1)
 
 - **Fixed (Website):** an address under `/assets` that does not exist told the browser to remember for a year that it is missing. The rules for the host name each existing file now. Reaches visitors with the next upload.
