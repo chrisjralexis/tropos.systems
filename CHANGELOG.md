@@ -18,6 +18,12 @@ never moved to another commit (a correction is a new version).
 - **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
 - **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
+### The way to staging, walked again as a stranger (C.11E, part 3)
+
+- **Fixed (Edge ingress):** a batch above the limit is refused with 413 also while the reverse proxy is still sending it. About 1 of 100 such answers had become 502, which a gateway takes for "try the same again later".
+- **Fixed (documents):** the first command of the staging guide named a tag that does not exist; two pages disagreed about it. The nineteen acceptance tests have a table: rehearsed, hosted, missing, who, hours.
+- **Repeated:** the synthetic pilot, recalculated with another program; a whole staging on one machine from a fresh copy, with recovery and twelve failures. **Hosted: nothing.**
+
 ### Small faults of the beta test (C.11E, part 2)
 
 - **Fixed (Core, Energy):** a warranty claim could name a finding of another facility; it is refused. The same claim sent twice is one draft.

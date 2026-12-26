@@ -11,12 +11,14 @@ Beside them a load balancer and a malware scanner. A browser reaches only the we
 Needs Docker, openssl, Node.js 22 and about 6 GB of memory. Everything from outside is a stand-in; the settings are the real ones.
 
 ```bash
-git clone https://github.com/chrisjralexis/tropos.systems.git && cd tropos.systems && git checkout v1.0.0-rc.5 && npm ci
+git clone https://github.com/chrisjralexis/tropos.systems.git && cd tropos.systems && npm ci    # main; the tag v1.0.0-rc.5 does not exist yet
 docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12 HEAD) -t tropos:rehearsal .
 node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge
 node scripts/staging-rehearsal.mjs accept    # the acceptance tests of part 5, as far as one machine can
 node scripts/staging-rehearsal.mjs down      # removes containers, data, passwords and keys
 ```
+
+About four minutes for the image and the start, five seconds for `accept`. Behind a company proxy that opens encrypted connections, or without the Debian archive: `--network host --secret id=extra_ca,src=<certificate.pem> --build-arg HTTPS_PROXY --build-arg OS_PATCH=skip`. Such an image is marked and can never be released.
 
 If this works, the software and these instructions fit together. What it does **not** show is in part 9. Everything below is about the accounts and the server.
 

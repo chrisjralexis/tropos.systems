@@ -54,7 +54,7 @@ npm run e2e:prepare && npx playwright test tests/e2e/energy.spec.ts --trace off
 | First `npm run demo` until it is ready; later starts | 30 seconds; 11 seconds |
 | `npm run check` | 22 minutes, nearly all of it the API suite |
 | `npm run e2e:prepare`; the Energy browser test | 1 minute; 1½ minutes |
-| All browser tests, one after the other | about 11 minutes |
+| All browser tests, one after the other | about 16 minutes (438 on 26 December 2026) |
 
 The API suite prints little while it runs. [Faster, in four parts](05-development.md#5--testing-strategy).
 
