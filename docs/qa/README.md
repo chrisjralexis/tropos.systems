@@ -39,7 +39,7 @@ What was found, changed and tested in each phase. Numbers and states belong to t
 
 | Phase | Documents |
 |---|---|
-| C.11E | [execution register](c11e-register.md) |
+| C.11E | [report](phase-c11e-report.md), [register](c11e-register.md): what is online, labels of origin, the way to staging, foundations for MRV of programmes |
 | C.11D | [report](phase-c11d-report.md): website corrections, public demonstration |
 | C.11C | [report](phase-c11c-report.md), [register of the beta test](c11c-beta-register.md) |
 | C.11 | **[C.11B: the first customer, from the contract to the farewell](phase-c11b-report.md)**, **[C.11A: what an independent audit found, and what was done](phase-c11a-report.md)**, [register of its findings](c11a-audit-register.md) |

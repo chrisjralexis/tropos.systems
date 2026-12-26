@@ -18,6 +18,11 @@ never moved to another commit (a correction is a new version).
 - **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
 - **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
+### MRV of programmes: a decision, no product (C.11E, part 4)
+
+- **Added (documents):** where it would belong ([ADR-0012](docs/adr/0012-programme-mrv-in-transition.md), proposed), what exists and what is missing ([116](docs/116-programme-mrv.md)), and what REAP owns, uses and should settle ([117](docs/117-intellectual-property-inventory.md), DRAFT — NOT APPROVED).
+- **Added (tests only):** a reference calculation of cropping intensity with 27 tests. No route, table, screen or dependency.
+
 ### The way to staging, walked again as a stranger (C.11E, part 3)
 
 - **Fixed (Edge ingress):** a batch above the limit is refused with 413 also while the reverse proxy is still sending it. About 1 of 100 such answers had become 502, which a gateway takes for "try the same again later".
