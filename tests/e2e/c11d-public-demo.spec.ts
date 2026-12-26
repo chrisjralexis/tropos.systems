@@ -78,8 +78,9 @@ test('the report opens as it was issued, and nothing can be changed or pretended
   await page.getByText(/^TRP-PERF-/).first().click();
   const [report] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'View issued document' }).click()]);
   await expect(report.locator('body')).toContainText('Old Mill Cold Store'); await expect(report.locator('body')).toContainText(/synthetic/i); await report.close();
-  await page.getByRole('button', { name: 'Accept revision 1' }).click();
-  await expect(page.getByText(/Not available in this demonstration\. Nothing was changed\./).first()).toBeVisible();
+  // It was accepted when the demonstration was made: said once, and not asked again (C.11E).
+  await expect(page.getByText(/^You accepted revision 1 on 4 Dec 2026/)).toBeVisible(); await expect(page.getByRole('button', { name: /^(Accept revision|Dispute)/ })).toHaveCount(0);
+  await expect(page.getByText(/simulated readings up to date/)).toBeVisible(); await expect(page.locator('main')).not.toContainText(/telemetry live/);
   await page.goto(`${base}/energy/#/site/esite_nutmeg_bay/performance`); await settled(page);
   await page.getByRole('button', { name: 'How did this site perform over the last 30 days?' }).click(); await expect(page.getByRole('heading', { name: /What the figures say/ })).toBeVisible();
   await page.getByLabel('Your question').fill('Switch the inverter off'); await page.getByRole('button', { name: 'Ask', exact: true }).click();
@@ -87,12 +88,22 @@ test('the report opens as it was issued, and nothing can be changed or pretended
   await expect(page.getByRole('button', { name: /Sign out|Download my data/ })).toHaveCount(0);
 });
 
+test('back, forward, reload and an unknown address leave a page that says where one is (C.11E)', async ({ page }) => {
+  await page.goto(`${base}/energy/#/`); await settled(page);
+  await page.getByRole('link', { name: 'Cinnamon Hill Market' }).first().click(); await expect(page.getByRole('heading', { name: 'Cinnamon Hill Market' })).toBeVisible();
+  await page.getByRole('link', { name: 'Reports', exact: true }).click(); await expect(page).toHaveURL(/cinnamon_hill\/reports$/);
+  await page.goBack(); await expect(page).toHaveURL(/cinnamon_hill/); await page.goBack(); await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  await page.goForward(); await expect(page.getByRole('heading', { name: 'Cinnamon Hill Market' })).toBeVisible(); await page.reload(); await expect(page.getByRole('heading', { name: 'Cinnamon Hill Market' })).toBeVisible();
+  await page.goto(`${base}/energy/#/site/esite_unknown/overview`); await expect(page.getByText('This part is not included in the demonstration.').first()).toBeVisible(); await expect(page.getByRole('link', { name: 'Assets' })).toBeVisible();
+  await page.goto(`${base}/energy/#/nothing/here`); await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+});
+
 test('addresses and requests made by hand find nothing', async ({ page, request }) => {
   await page.goto(`${base}/energy/?as=energy.manager@example.invalid#/`); await settled(page);
   await expect(page.locator('header').first()).toContainText('Facility owner (invented)');
   const ask = (path: string, init?: RequestInit) => page.evaluate(async ([p, i]) => { const r = await fetch(p as string, i as RequestInit); return [r.status, ((await r.json()) as { error?: { code: string } }).error?.code]; }, [path, init] as const);
-  for (const p of ['/api/v1/admin/users', '/api/v1/energy/sites/esite_other', '/api/v1/organisation/export', '/api/v1/me/export']) expect(await ask(p), p).toEqual([403, 'demonstration']);
-  for (const p of ['/api/v1/auth/dev-login', '/api/v1/work-orders', '/bff/refresh']) expect(await ask(p, { method: 'POST', body: '{}' }), p).toEqual([403, 'demonstration']);
+  for (const p of ['/api/v1/admin/users', '/api/v1/energy/sites/esite_other', '/api/v1/organisation/export', '/api/v1/me/export']) expect(await ask(p), p).toEqual([422, 'demonstration']);
+  for (const p of ['/api/v1/auth/dev-login', '/api/v1/work-orders', '/bff/refresh']) expect(await ask(p, { method: 'POST', body: '{}' }), p).toEqual([422, 'demonstration']);
   expect(await page.evaluate(() => fetch('/version.json').then(() => 'sent', (e) => (e as Error).message))).toBe('The demonstration sends nothing.');
   await page.goto(`${base}/energy/#/privacy`); await expect(page.getByText(/not included in the demonstration/).first()).toBeVisible();
   // The host itself: no API, no notes for the host, no files that were not meant to be there.

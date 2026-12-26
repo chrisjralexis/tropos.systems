@@ -199,6 +199,10 @@ describe('C963-07 / C963-08 · acknowledgement binding, withdrawal and supersess
     const again = await ackReport(h, rv, U.harbour, 'disputed', 'Changed my mind.');
     expect(again.status).toBe(409);
     expect(again.json.error.message).toMatch(/already recorded a decision/);
+    // C.11E: the answer says whose it is, so that the screen does not offer a second one. Staff see it as somebody else's.
+    const seen = async (as: string) => { const [r] = await sys('SELECT report_id FROM energy_report_revisions WHERE id=$1', [rv]); return (await h.req('GET', `/v1/energy/reports/${r.report_id}`, { as })).json.revisions.find((x: any) => x.id === rv).acknowledgements; };
+    expect(await seen(U.harbour)).toMatchObject([{ status: 'accepted', mine: true }]);
+    expect(await seen(U.energyMgr)).toMatchObject([{ status: 'accepted', mine: false }]);
     await expect(app(`UPDATE report_acknowledgements SET status='disputed' WHERE id=$1`, [ok.json.id])).rejects.toThrow(/permission denied/); // no grant
     await expect(sys(`UPDATE report_acknowledgements SET status='disputed' WHERE id=$1`, [ok.json.id])).rejects.toThrow(/permanent/); // and a trigger
   });

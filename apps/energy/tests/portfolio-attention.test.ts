@@ -36,7 +36,7 @@ test('data gaps and missing data are watch items, not inferred faults', () => {
   assert.deepEqual(attentionOf({ ...base, generationKwh: null, underperformance: null }), { level: 'watch', reasons: ['no generation data in the period'] });
 });
 test('C.10.1: with measured sunlight the reason is a performance ratio, not a share of expected generation', () => {
-  assert.deepEqual(attentionOf({ ...base, underperformance: { ratio: 0.68, severity: 'watch', basis: 'irradiance-adjusted' } }), { level: 'watch', reasons: ['performance ratio 68 % (adjusted for measured sunlight)'] });
+  assert.deepEqual(attentionOf({ ...base, underperformance: { ratio: 0.68, severity: 'watch', basis: 'irradiance-adjusted' } }), { level: 'watch', reasons: ['performance ratio 68 % (adjusted for the sunlight received)'] });
 });
 test('C.10.1: "Vs expected" is generation over the expected-yield model for every site, and unknown when there is nothing to compare', () => {
   assert.equal(vsExpected({ lifecycle: 'operating', generationKwh: 970, expectedKwh: 1000 }), 0.97); // the column showed PR (80 %) for such a site

@@ -1576,11 +1576,12 @@ components:
         withdrawnReason: { type: [string, 'null'], description: 'internal; only for the people who work on reports' }
     EnergyReportAcknowledgement:
       type: object
-      required: [id, status, at, variant, format, contentSha256, artifactSha256]
+      required: [id, status, at, mine, variant, format, contentSha256, artifactSha256]
       properties:
         id: { type: string }
         status: { type: string, enum: [accepted, disputed] }
         at: { type: string, format: date-time }
+        mine: { type: boolean, description: 'the answer of the person who asks; each person answers a revision once' }
         variant: { type: [string, 'null'], enum: [full, restricted, null] }
         format: { type: [string, 'null'], enum: [html, csv, null] }
         contentSha256: { type: [string, 'null'], description: 'null: this viewer may not see that variant' }

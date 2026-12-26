@@ -18,7 +18,7 @@ import { EdgeWorkspace } from './EdgeConnectivity';
 import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
-import { deviceState, outsideNote, SiteStatus, workToDo } from './SiteStatus';
+import { deviceState, outsideNote, readingsFrom, SiteStatus, workToDo } from './SiteStatus';
 import { PortfolioLoading, PortfolioWorkspace } from './PortfolioWorkspace';
 import { nightsOnly, type SiteWork } from './attention';
 import { silent, wholePeriod } from './series';
@@ -481,7 +481,7 @@ export function EnergyApp() {
       equipment: tab === 'equipment', alarms: tab === 'overview' || tab === 'maintenance', workOrders: tab === 'overview' || tab === 'maintenance',
       clientReport: tab === 'reports', ingestion: tab === 'data',
     },
-    site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · ${(d as any).dataByFile ? `readings by file, up to ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local` : `telemetry ${(d as any).telemetryFreshness === 'live' ? 'live' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}`}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
+    site: !d ? { name: siteName ?? '', sub: ' ' } : d ? { name: d.name, sub: `${d.portfolio} · ${d.segment} · ${d.parish} · ${d.dcKwp.toFixed(1)} kWp${d.acKw != null ? ` / ${d.acKw.toFixed(0)} kW AC` : ''}${d.recordKind === 'synthetic' ? ' · synthetic demo asset' : d.recordKind === 'project' ? ' · REAP project record' : ''} · ${(d as any).dataByFile ? `readings by file, up to ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local` : `${readingsFrom((d as any).latestProvenance)} ${(d as any).telemetryFreshness === 'live' ? 'up to date' : (d as any).telemetryFreshness === 'stale' ? `stale (latest ${new Date(String((d as any).latestIntervalAt)).toLocaleString('en-GB', { timeZone: d.timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} local)` : 'not available'}`}${isPlanned ? ` · planned${d.commissionedOn ? ', target commissioning ' + onDay(d.commissionedOn) : ', not yet commissioned'}` : d.commissionedOn ? ' · commissioned ' + onDay(d.commissionedOn) : ''} · times in ${d.timezone}` } : { name: '', sub: '' },
     closed: isClosed ? { on: onDay(d!.closedOn), href: `#/site/${d!.id}/commissioning` } : null,
     siteTiles, days, ticks, readout, chartLabel, outsideService: outsideNote(d?.outsideService?.readings, !!isPlanned),
     showChart: !waiting && !ui.asTable && days.length > 0, showTable: !waiting && ui.asTable && days.length > 0,
