@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
 import { readFileSync } from 'node:fs';
-import { createIngress, createLimiter, FORWARDED_HEADERS, MAX_BATCH_BYTES, ROUTES } from '../../tools/edge-ingress.mjs';
+import { createIngress, createLimiter, FORWARDED_HEADERS, MAX_BATCH_BYTES, DISCARD_BYTES, ROUTES } from '../../tools/edge-ingress.mjs';
 
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 async function setup(t, { env = {}, handler } = {}) {
@@ -69,6 +69,23 @@ test('body limits: the protocol maximum passes, one byte more is 413 (declared o
   assert.equal((await send('POST', '/v1/edge/telemetry', { headers: { 'content-encoding': 'gzip' }, body: 'x' })).status, 415);
   assert.equal((await send('GET', '/v1/edge/config', { headers: { 'content-length': '3' }, body: 'abc' })).status, 413);
   assert.equal(seen.length, 1);
+});
+
+test('a sender that is still writing gets the 413: the rest of the body is thrown away first, up to a limit (C.11E)', async (t) => {
+  const { port, seen } = await setup(t);
+  /** Writes in pieces and reads the answer only when everything is written, as a reverse proxy does. */
+  const slowly = (size, piece = 32 * 1024) => new Promise((resolve) => {
+    const c = net.connect(port, '127.0.0.1'); let got = '', left = size, over = false;
+    const done = (v) => { over = true; c.destroy(); resolve(v); };
+    c.on('error', (e) => done(e.code)).on('close', () => done(got || 'closed')).on('data', (d) => { got += d; if (/\r\n\r\n./.test(got)) done(got); }).pause();
+    c.write(`POST /v1/edge/telemetry HTTP/1.1\r\nHost: edge\r\nContent-Length: ${size}\r\n\r\n`);
+    const next = () => { if (over) return; if (left <= 0) { c.resume(); return; } const n = Math.min(piece, left); left -= n; c.write(Buffer.alloc(n, 32), () => setImmediate(next)); };
+    next();
+  });
+  for (let i = 0; i < 20; i++) { const r = await slowly(MAX_BATCH_BYTES + 1); assert.match(r, /^HTTP\/1\.1 413/, `attempt ${i}`); assert.doesNotMatch(r, /connection: close/i); }
+  assert.match(await slowly(DISCARD_BYTES), /^HTTP\/1\.1 413/);
+  assert.doesNotMatch(await slowly(16 * DISCARD_BYTES), /^HTTP\/1\.1 2/); // nobody can make it read without end
+  assert.equal(seen.length, 0);
 });
 
 test('enrolment has its own, stricter limit per address; the address is the one the reverse proxy saw', async (t) => {

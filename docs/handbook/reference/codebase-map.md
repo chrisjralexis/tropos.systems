@@ -274,6 +274,7 @@ Folder: `apps/energy/src`
 | [`fieldApi.ts`](../../../apps/energy/src/fieldApi.ts) | Field work in Energy: what the dispatch, review, exception and delegation panels share. |
 | [`load.ts`](../../../apps/energy/src/load.ts) | Data loading that cannot show one site's or one account's data under another. |
 | [`main.tsx`](../../../apps/energy/src/main.tsx) | Where the application starts. |
+| [`report-decision.ts`](../../../apps/energy/src/report-decision.ts) | What the customer can still decide about a report (C.11E). |
 | [`series.ts`](../../../apps/energy/src/series.ts) | Every hour, day, month or year of the period has its place in the chart. |
 | [`unanswered.ts`](../../../apps/energy/src/unanswered.ts) | What a person reads when Tropos Core gave no answer (C.10.7). |
 

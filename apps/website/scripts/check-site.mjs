@@ -30,6 +30,7 @@ try {
     const got = home.headers[k.toLowerCase()] ?? '', want = base.protocol === 'http:' ? v.replace('; upgrade-insecure-requests', '') : v;
     say(got === want, `${k}${got === want ? '' : `: "${got}" instead of "${want}"`}`);
   }
+  const version = await get(at('/version.json')); say(version.status === 200, `built from ${version.status === 200 ? JSON.parse(version.body).commit : 'an unknown revision: version.json is missing (a build from before C.11E)'}`);
   const robots = await get(at('/robots.txt')), tag = home.headers['x-robots-tag'] ?? '';
   if (preview) say(/noindex/.test(tag) && /Disallow: \/\n/.test(robots.body) && /name="robots" content="noindex/.test(home.body), 'not indexed: header, robots.txt and page say so');
   else {

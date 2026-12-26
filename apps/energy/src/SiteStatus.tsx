@@ -31,6 +31,10 @@ const DAYLIGHT = [6, 18]; // local hours, as in the data-based availability KPI
 const localHour = (iso: string, tz: string) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso)));
 const ago = (iso: string, now: number) => { const h = (now - Date.parse(iso)) / 3_600_000; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`; };
 
+/** What stands above a facility. "Telemetry live" was said of everything that is not a file, also of a simulator and of a manufacturer's portal (C.11E).
+ *  Where nothing has arrived, it is telemetry that is "not available". */
+export const readingsFrom = (provenance: string | null | undefined) => (provenance === 'simulated' ? 'simulated readings' : provenance == null || provenance === 'measured' ? 'telemetry' : 'reported readings');
+
 /**
  * C.9.6.3 (C963-11): "in service" (the commissioning lifecycle), "generating now" (the latest received interval) and
  * "generated in the period" are different questions. Generation earlier in the period is never taken as evidence that

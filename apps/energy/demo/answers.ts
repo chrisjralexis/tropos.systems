@@ -23,7 +23,7 @@ export function narrowWork(whole: string, q: URLSearchParams): string {
 
 export function createAnswers(rec: Recording, onUnknown: (key: string) => void = () => {}) {
   const known = new Map(Object.entries(rec.answers).map(([k, a]) => { const m = /^(\S+) (\S+)(?: (.*))?$/s.exec(k)!; return [keyOf(m[1]!, new URL(m[2]!, 'https://x.invalid')) + (m[3] ? ` ${m[3]}` : ''), a] as const; }));
-  const refuse = (message: string) => new Response(JSON.stringify({ error: { code: 'demonstration', message } }), { status: 403, headers: { 'content-type': 'application/json' } });
+  const refuse = (message: string) => new Response(JSON.stringify({ error: { code: 'demonstration', message } }), { status: 422, headers: { 'content-type': 'application/json' } }); // 422: the words are shown as they are; 403 would speak of an account
   return (url: URL, init: { method?: string; body?: unknown } = {}): Response => {
     const method = (init.method ?? 'GET').toUpperCase(), key = keyOf(method, url);
     const a = known.get(method === 'GET' ? key : `${key} ${typeof init.body === 'string' ? init.body : ''}`);

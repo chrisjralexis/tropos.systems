@@ -1,6 +1,6 @@
 # 115 · The public demonstration
 
-**State, 24 December 2026: built and tested on a development computer. Not published. The owner has not approved a publication yet.** Nothing in this document says that a customer uses Tropos, and a working demonstration completes no step of the staging acceptance ([107](107-staging-readiness.md)).
+**Online since 25 December 2026** at <https://demo.tropos.systems>, published by the owner: Cloudflare Pages, project `tropos-demo`, uploaded by hand, files of `dd9444e`. The result of the check from outside (§7) is not recorded yet; the current state is in [00](00-current-status.md). Nothing in this document says that a customer uses Tropos, and a working demonstration completes no step of the staging acceptance ([107](107-staging-readiness.md)).
 
 It is one set of static files with two parts:
 
@@ -50,7 +50,7 @@ B is not needed to show Energy and would be a second system to look after before
 | Who | Anybody | Invited people | Customers |
 | Data | Invented, inside the files | Invented at first | Real |
 | Sign-in, database, storage, keys | **None** | Its own ([107](107-staging-readiness.md)) | Its own |
-| State | Prepared | Not deployed | Does not exist |
+| State | Online | Not deployed | Does not exist |
 
 Use another project at the host for the demonstration, not the one of the website. The address `energy.tropos.systems` is reserved for the real application. No requirement of staging or production was changed for the demonstration.
 
@@ -79,7 +79,7 @@ A first visit to the Energy demonstration takes about 0.4 MB, one to the Experie
 
 Sources: [custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/), [upload by hand](https://developers.cloudflare.com/pages/get-started/direct-upload/), [prices](https://developers.cloudflare.com/pages/functions/pricing/) and [limits](https://developers.cloudflare.com/workers/platform/limits/) of Cloudflare; [credits](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/) of Netlify.
 
-## 7 · Publishing it (after the owner's approval)
+## 7 · Publishing it, and every new version (after the owner's approval)
 
 **Build**, from a commit on `main` whose checks have passed. The build refuses a changed working copy:
 

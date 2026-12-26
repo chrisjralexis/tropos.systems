@@ -6,6 +6,7 @@
 // Online on tropos.systems since 24 December 2026 (docs/106); this program publishes nothing by itself. By default every page is `noindex` and robots.txt disallows all crawling. A publication build needs
 //   SITE_PUBLISH=yes SITE_URL=https://tropos.systems   (and the owner's approval: docs/106, OA-09, OA-15, OA-26)
 // Product sign-in links appear only when SITE_APP_URLS is set, e.g. '{"energy":"https://energy.<domain>/"}'.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -210,6 +211,9 @@ ${p.sections.map(section).join('\n')}
 }
 
 for (const p of PAGES) { const f = path.join(out, file(p.slug)); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, render(p)); }
+// Which revision is online can be asked from outside (C.11E): until then it was found by comparing the files.
+const git = (...a) => { try { return execFileSync('git', a, { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+writeFileSync(path.join(out, 'version.json'), `${JSON.stringify({ name: 'Tropos corporate website', commit: `${git('rev-parse', '--short=12', 'HEAD') || 'unknown'}${git('status', '--porcelain', '--', '.') ? ' with local changes' : ''}` }, null, 1)}\n`);
 writeFileSync(path.join(out, 'robots.txt'), publish ? `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
 if (publish) writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.filter((p) => !p.hidden).map((p) => `  <url><loc>${siteUrl}/${address(p.slug)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Response headers for hosts that read this file (Cloudflare Pages, Netlify). Other hosts: deploy/.

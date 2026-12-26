@@ -271,7 +271,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const money = au.money;
     const own = money || a.variant === 'restricted';
     const noteVisible = au.staff || money || a.acknowledged_by === viewerId;
-    return { id: a.id as string, status: a.status as string, at: iso(a.acknowledged_at), variant: (a.variant as string | null) ?? null, format: (a.artifact_format as string | null) ?? null,
+    return { id: a.id as string, status: a.status as string, at: iso(a.acknowledged_at), mine: a.acknowledged_by === viewerId, variant: (a.variant as string | null) ?? null, format: (a.artifact_format as string | null) ?? null,
       ...(nm ? { note: noteVisible ? ((a.note as string | null) ?? null) : null, noteWithheld: !noteVisible && a.note != null, by: nm(a.acknowledged_by) } : {}),
       // The digest of what this person acknowledged, only when the viewer may see that variant.
       contentSha256: own ? (a.report_sha256 as string) : null, artifactSha256: own ? ((a.artifact_sha256 as string | null) ?? null) : null };

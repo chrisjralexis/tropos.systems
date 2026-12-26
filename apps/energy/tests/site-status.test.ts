@@ -3,7 +3,7 @@
 // are hidden when the role may not see them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceState, outsideNote, siteAnswers, workToDo } from '../src/SiteStatus';
+import { deviceState, outsideNote, readingsFrom, siteAnswers, workToDo } from '../src/SiteStatus';
 
 const NOW = Date.parse('2026-11-20T15:00:00Z'); // 11:00 in Grenada (UTC-4): daylight
 const recent = new Date(NOW - 30 * 60_000).toISOString();
@@ -148,4 +148,8 @@ test('C.11A: readings from outside the time of operation are named, and only whe
   assert.equal(outsideNote(0, true), null); assert.equal(outsideNote(undefined, false), null);
   assert.match(outsideNote(1, true)!, /^1 reading is kept from before this facility is in service\..*no figure/);
   assert.match(outsideNote(1200, false)!, /^1,200 readings of this period are from before or after the time of operation/);
+});
+
+test('C.11E: only readings of a meter or device are called telemetry', () => {
+  assert.deepEqual(['measured', 'simulated', 'reported', null].map((p) => readingsFrom(p)), ['telemetry', 'simulated readings', 'reported readings', 'telemetry']);
 });

@@ -30,7 +30,7 @@ export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | n
   if (s && s.lifecycle !== 'planned') {
     // With measured sunlight the finding is a performance ratio, not a share of the expected generation (C.10.1).
     const u = s.underperformance;
-    const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for measured sunlight)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
+    const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for the sunlight received)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
     if (u?.severity === 'investigate') serious.push(why); else if (u?.severity === 'watch') rest.push(why);
     if (s.generationKwh == null) rest.push('no generation data in the period');
     else { const share = received(s); if (share != null && share < 0.9 && !nightsOnly(s)) rest.push(`data completeness ${Math.round(share * 100)} %${s.dataByFile ? ' up to the last file' : ''}`); }

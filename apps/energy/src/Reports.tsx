@@ -7,11 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 import { responseText } from './load';
 import { Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, ErrorState, Field, Input, Notice, Select, Skeleton, TextArea, type Tone } from '@tropos/ui-web';
 import { todayHere } from '@tropos/shared';
+import { decisionOn } from './report-decision';
 import { reason } from './unanswered';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type State = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
-type Ack = { id?: string; status: 'accepted' | 'disputed'; note?: string | null; noteWithheld?: boolean; by?: string | null; at: string | null; variant?: string | null; format?: string | null; contentSha256?: string | null };
+type Ack = { id?: string; /** the answer of the person who looks */ mine?: boolean; status: 'accepted' | 'disputed'; note?: string | null; noteWithheld?: boolean; by?: string | null; at: string | null; variant?: string | null; format?: string | null; contentSha256?: string | null };
 type Revision = { id: string; revision: number; state: State; replacedBy?: string | null; reason: string | null; contentSha256: string; variant: 'full' | 'restricted'; containsFinancial: boolean;
   preparedBy: string; preparedByName?: string | null; preparedAt: string | null; submittedAt: string | null; approvedBy: string | null; approvedByName?: string | null; approvedAt: string | null;
   issuedBy: string | null; issuedByName?: string | null; issuedAt: string | null; supersededAt: string | null; withdrawnAt: string | null; withdrawnReason: string | null;
@@ -205,6 +206,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
   const canEdit = d.canPrepare && (cur.state === 'draft' || cur.state === 'changes_requested');
   const reviewedThis = reviewed?.revisionId === cur.id;
   const readIssued = !!issued && read?.revisionId === issued.id;
+  const answer = decisionOn(d), open = answer && !answer.own ? answer.revision : null; // what this person can still answer
   const replacement = (v: Revision) => d.revisions.find((x) => x.id === v.replacedBy);
   return (
     <Card title={<><span className="tp-mono">{d.reference}</span> · {KIND[d.kind] ?? d.kind}</>} subtitle={period(d)} actions={<Badge tone={STATE[cur.state].tone} dot>{STATE[cur.state].label} · Rev {cur.revision}</Badge>}>
@@ -221,7 +223,9 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         {cur.state === 'in_review' && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
         {cur.state === 'in_review' && d.canApprove && !own ? <Notice tone="info" title="Review.">{reviewedThis ? 'You have opened this revision. Approve or return it.' : 'Open the revision first; the approval names exactly the rendering you opened.'}</Notice> : null}
         {cur.state === 'approved' && staff ? <Notice tone="info" title="Approved, not yet issued.">Issue it to make it visible to the customer. Issuing stores the document and its digest; nothing is sent.</Notice> : null}
-        {d.canAcknowledge && issued && !readIssued ? <Notice tone="info">Open the issued document to accept or dispute it. Your decision is recorded against the exact document you opened. Opening it does not record that you read it; accepting is your explicit decision, and it is not an engineering approval.</Notice> : null}
+        {answer?.own ? <Notice tone={answer.own.status === 'accepted' ? 'ok' : 'warn'} title={`You ${answer.own.status} revision ${answer.revision.revision} on ${when(answer.own.at)}.`}>{answer.own.status === 'accepted' ? 'Your answer is recorded and cannot be changed here. If something is wrong, tell REAP: a correction is a new revision, and you are asked again.' : 'REAP follows up. A correction is a new revision, and you are asked again.'}</Notice> : null}
+        {open && answer!.others.length ? <Notice tone="info">{answer!.others.map((a) => `${a.by ?? 'Another person'} ${a.status} this revision on ${when(a.at)}.`).join(' ')} You can still record your own answer.</Notice> : null}
+        {open && !readIssued ? <Notice tone="info">Open the issued document to accept or dispute it. Your decision is recorded against the exact document you opened. Opening it does not record that you read it; accepting is your explicit decision, and it is not an engineering approval.</Notice> : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Button onClick={() => void openDoc(cur, 'html')}>{cur.issuedAt ? (cur.state === 'issued' ? 'View issued document' : 'View document (historical)') : 'Preview this revision'}</Button>
@@ -234,7 +238,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
           {staff && ['draft', 'in_review', 'changes_requested', 'approved'].includes(cur.state) ? <Button variant="ghost" onClick={() => setText({ kind: 'comment', value: '' })}>Comment…</Button> : null}
           {d.canIssue && d.canPrepare && (cur.state === 'issued' || cur.state === 'withdrawn' || (cur.state === 'superseded' && !d.revisions.some((v) => ['draft', 'in_review', 'changes_requested', 'approved'].includes(v.state)))) ? <Button onClick={() => setText({ kind: 'revise', value: '' })}>Start corrected revision…</Button> : null}
           {d.canIssue && ['draft', 'changes_requested', 'approved', 'issued'].includes(cur.state) ? <Button variant="danger" onClick={() => setText({ kind: 'withdraw', value: '' })}>Withdraw…</Button> : null}
-          {d.canAcknowledge && issued ? <><Button variant="primary" disabled={!readIssued} onClick={() => void post(`/v1/energy/report-revisions/${issued.id}/acknowledgements`, ackBody('accepted'), 'Report accepted.', 'accept')} loading={busy === 'accept'}>Accept revision {issued.revision}</Button>
+          {open ? <><Button variant="primary" disabled={!readIssued} onClick={() => void post(`/v1/energy/report-revisions/${open.id}/acknowledgements`, ackBody('accepted'), 'Report accepted.', 'accept')} loading={busy === 'accept'}>Accept revision {open.revision}</Button>
             <Button disabled={!readIssued} onClick={() => setText({ kind: 'dispute', value: '' })}>Dispute…</Button></> : null}
         </div>
         {text ? (

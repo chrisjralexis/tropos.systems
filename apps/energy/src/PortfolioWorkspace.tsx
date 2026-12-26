@@ -127,7 +127,7 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
               { id: 'alarms', header: 'Alarms', numeric: true, sort: (r) => r.s.openAlarms, cell: (r) => r.s.openAlarms ? <Badge tone="danger">{r.s.openAlarms}</Badge> : '0' },
               { id: 'attention', header: 'Attention', sort: (r) => (r.a ? (r.a.level === 'investigate' ? 2 : 1) : 0), cell: (r) => r.a ? <Badge tone={(r.a.level === 'investigate' ? 'danger' : 'warn') as Tone} title={r.a.reasons.join('; ')}>{r.a.level === 'investigate' ? 'Investigate' : 'Watch'}</Badge> : r.s.lifecycle === 'planned' ? '—' : <Badge tone="ok">On track</Badge> },
             ]} />
-          <Notice tone="info">“Vs expected” compares generation with the expected-yield model, which is an estimate. The performance ratio (PR) also allows for the sunlight received, and is shown only where a sensor measures it. Planned facilities carry no generation, yield or savings.</Notice>
+          <Notice tone="info">“Vs expected” compares generation with the expected-yield model, which is an estimate. The performance ratio (PR) also allows for the sunlight received, and is shown only where readings of the sunlight exist. Planned facilities carry no generation, yield or savings.</Notice>
         </div>
       </Card>
       {closed.length ? (

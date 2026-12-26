@@ -12,15 +12,23 @@
 5. **Version `1.0.0-rc.5`** — set on `main`, **not tagged**: the tag is the owner's decision ([notes](../release/notes/v1.0.0-rc.5.md), [release readiness §17](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5), OA-C11A-01). It is rc.4 plus C.10.9 to C.11C.
 6. **Staging and commercial releases** — none exist. What is done and what is missing: [staging readiness](107-staging-readiness.md).
 
-**What exists on the internet, 24 December 2026.** One thing: the website.
+**What exists on the internet, last looked at on 26 December 2026.** Two sets of files. **No customer platform:** neither has an account, a database or a customer's data.
 
-| | State | Data |
-|---|---|---|
-| Corporate website, <https://tropos.systems> | **Online** ([106](106-website-publication-runbook.md)) | None |
-| Public demonstration | **Prepared, not online:** built and tested on a development computer ([115](115-public-demonstration.md)) | Invented |
-| Private staging | **Not deployed:** no server, no account ([107](107-staging-readiness.md)) | Invented at first |
-| Production, for customers | **Does not exist** | |
-| Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | |
+| | State | Where, which revision | Evidence |
+|---|---|---|---|
+| 1 · Corporate website, <https://tropos.systems> | **Online** since 24 December 2026 ([106](106-website-publication-runbook.md)) | Netlify, by hand. `a80b1dc` on 24 December; whether the corrected files of C.11D were uploaded since is **not recorded** | Check from outside of 24 December, sent by the owner: 33 of 36 |
+| 2 · Public demonstration, <https://demo.tropos.systems>: Experience Centre, and Energy to try with invented data | **Online** since 25 December 2026, published by the owner ([115](115-public-demonstration.md)) | Cloudflare Pages, by hand, project `tropos-demo`. The files given to the owner are `dd9444e` | The owner's word of 25 December, the DNS record, and an observation of 26 December. **The result of the check is not recorded yet** |
+| 3 · Demonstration of all applications (`npm run demo`) | On a developer's own computer only, never on the internet | The revision checked out | Runs in every release check |
+| 4 · Private staging | **Not deployed:** no server, no account ([107](107-staging-readiness.md)) | | |
+| 5 · Production, for customers | **Does not exist** | | |
+| Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | | [release readiness §17](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5) |
+
+The computers on which Tropos is developed by Claude cannot open these addresses. Whoever looks next, runs both checks and writes the date, the revision and the result into this table:
+
+```bash
+node apps/website/scripts/check-site.mjs https://tropos.systems --www www.tropos.systems
+node tools/public-demo/check.mjs https://demo.tropos.systems
+```
 
 **Which code a demonstration is running:** `npm run demo` prints the git revision and every component version. The API reports it at `http://localhost:4000/v1/meta` as `"build"`; the Experience Centre shows it at the top.
 
@@ -46,7 +54,7 @@ A yes to one of them is not a yes to the next. No percentages: they would hide w
 | Question | Answer on 24 December 2026 | What it rests on |
 |---|---|---|
 | **Is the software correct?** | No known serious error is open. It is not proven free of errors | Tests, reference cases worked out by hand, two reviews by automated reviewers. No engineer has checked the figures |
-| **Can it be demonstrated?** | Yes, with synthetic data. For the public: prepared, not online ([115](115-public-demonstration.md)) | `npm run demo`; journey A shows the first offering from end to end; every screen at five widths |
+| **Can it be demonstrated?** | Yes, with synthetic data. Energy also publicly, on <https://demo.tropos.systems> ([115](115-public-demonstration.md)) | `npm run demo`; journey A shows the first offering from end to end; every screen at five widths |
 | **Is the software ready for a private staging?** | Yes, as a **new candidate** with the corrections. rc.4 does not have them, `1.0.0-rc.5` does; it has no tag yet | Rehearsed from the empty server to the recovery on one computer and in CI |
 | **Is there an infrastructure?** | **No.** No server, no account, no published image; the domain is registered | [107](107-staging-readiness.md): 0 of 10 steps |
 | **Has somebody independent examined it?** | **No person has.** Two automated reviews | [109](109-independent-assessment-packages.md): seven packages, none carried out |

@@ -18,6 +18,14 @@ never moved to another commit (a correction is a new version).
 - **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
 - **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
+### Reports ask once, and labels say where readings come from (C.11E, part 1)
+
+- **Fixed (Energy):** a customer who had accepted or disputed a report was offered both buttons again as soon as the document was opened. Core refused the second answer; now the page says what was answered, and asks again only for a new revision. An answer of a colleague is shown, and leaves one's own.
+- **Fixed (Energy):** "telemetry live" stood above every facility that is not fed by a file, also above simulated readings and those of a manufacturer's portal. "Adjusted for measured sunlight" and "at a customer MEASURED" in the demonstration were wrong in the same way.
+- **Fixed (demonstration):** an address outside of it blamed "your account".
+- **Added (Core):** `mine` in the answers to a report. **Added (Website):** `version.json` names the revision that is online.
+- **Changed (documents):** one table of what is online, where, in which revision and by which evidence ([status](docs/00-current-status.md)). The demonstration is online since 25 December 2026.
+
 ### A demonstration for the public, prepared (C.11D, part 2)
 
 - **Added:** a public Experience Centre and Tropos Energy to try in the browser: the real application with invented facilities, three guided journeys, no account and no server. The answers are calculated by the real Tropos Core when it is built. Changes are refused, and the application says so. **Not published:** [115](docs/115-public-demonstration.md).

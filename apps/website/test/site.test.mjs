@@ -237,3 +237,7 @@ test('the public demonstration is named only in a build that is given its addres
   for (const slug of offers) assert.ok(page(open, slug).includes(`href="${url.replace(/&/g, '&#38;')}/${['energy', 'field'].includes(slug) ? `${slug}/` : ''}"`), slug);
   assert.ok(!page(open, 'privacy').includes(url));
 });
+
+test('the build says from which revision it is, and nothing else about this computer (C.11E)', () => {
+  for (const dir of [dist, pub]) { const v = JSON.parse(readFileSync(path.join(dir, 'version.json'), 'utf8')); assert.deepEqual(Object.keys(v), ['name', 'commit']); assert.match(v.commit, /^([0-9a-f]{12}( with local changes)?|unknown)$/); }
+});
