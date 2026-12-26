@@ -18,6 +18,12 @@ never moved to another commit (a correction is a new version).
 - **Fixed (documents):** the record of the publication said that every check had passed; it was 33 of 36.
 - **Added:** an address for enquiries is one line, and the pages follow it; what has to be true first is in [106 §11](docs/106-website-publication-runbook.md). No address is shown.
 
+### Small faults of the beta test (C.11E, part 2)
+
+- **Fixed (Core, Energy):** a warranty claim could name a finding of another facility; it is refused. The same claim sent twice is one draft.
+- **Fixed (Core):** a planned date with a year such as 0026 or 1900 is refused in words that name the date.
+- **Added (test):** long names of facilities and customers on narrow screens and with enlarged text.
+
 ### Reports ask once, and labels say where readings come from (C.11E, part 1)
 
 - **Fixed (Energy):** a customer who had accepted or disputed a report was offered both buttons again as soon as the document was opened. Core refused the second answer; now the page says what was answered, and asks again only for a new revision. An answer of a colleague is shown, and leaves one's own.

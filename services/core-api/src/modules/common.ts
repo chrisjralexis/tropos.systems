@@ -72,6 +72,12 @@ export async function body<S extends z.ZodType>(c: Context<Env>, schema: S): Pro
   return r.data;
 }
 
+/** A planned date with a year that nobody can have meant is a slip of the keyboard: a date field takes "0026" for 26 (C.11E). It is said in words that
+ *  the screens show as they are. No rule about how far ahead or back somebody plans. */
+export function plausibleYear(date: string | null | undefined, what: string): void {
+  if (date && (date < '2000' || date >= '2100')) throw new ApiError('bad_request', `check the year of ${what}: ${date}`);
+}
+
 /** One value from the address (path or query). A malformed value is the caller's mistake: 400, never an internal error. */
 export function arg<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
   const r = schema.safeParse(value);

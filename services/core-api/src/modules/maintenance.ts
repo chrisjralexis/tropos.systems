@@ -8,7 +8,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE } from './common';
+import { cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE, plausibleYear } from './common';
 import { localDate } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -126,6 +126,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
   app.post('/v1/maintenance/plans', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, PlanIn);
+    plausibleYear(req.firstDueOn, 'the first date');
     const s = await energySiteFor(p, req.energySiteId, 'workorders.write');
     if (req.deviceId && !(await deps.db.sys((q) => q.query<Row>('SELECT 1 FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, s.id]))).rows[0]) throw notFound('device');
     await assigneeOk(s.tenantId, s.id, req.assigneeUserId);

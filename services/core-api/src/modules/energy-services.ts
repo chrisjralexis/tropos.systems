@@ -364,12 +364,19 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!siteAllowed(p, 'energy.write', d.tenant_id as string, d.energy_site_id as string)) throw new ApiError('forbidden', 'energy.write required');
     const id = newId('wcl');
     const now = deps.now().toISOString();
-    await deps.db.tx({ tenantIds: [d.tenant_id as string], userId: p.userId }, async (q) => {
+    const drafted = await deps.db.tx({ tenantIds: [d.tenant_id as string], userId: p.userId }, async (q) => {
+      // The finding belongs to the same facility (C.11E; it was not looked at, so that a claim could name a finding of another one).
+      if (req.findingId && !(await q.query('SELECT 1 FROM inspection_findings WHERE id=$1 AND energy_site_id=$2 AND tenant_id=$3', [req.findingId, d.energy_site_id, d.tenant_id])).rows[0]) throw notFound('finding');
+      // The same claim twice is one draft: sent again after a lost answer, or by two people at once (C.11E). Locked, so that both cannot be first.
+      await q.query('SELECT 1 FROM energy_devices WHERE id=$1 FOR UPDATE', [d.id]);
+      const same = (await q.query<Row>(`SELECT id FROM warranty_claims WHERE device_id=$1 AND status='draft' AND fault_description=$2 AND finding_id IS NOT DISTINCT FROM $3 LIMIT 1`, [d.id, req.faultDescription, req.findingId ?? null])).rows[0];
+      if (same) return same.id as string;
       await q.query(`INSERT INTO warranty_claims (id,tenant_id,energy_site_id,device_id,finding_id,fault_description,manufacturer_ref,history,created_by,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
         [id, d.tenant_id, d.energy_site_id, d.id, req.findingId ?? null, req.faultDescription, req.manufacturerRef ?? null, JSON.stringify([{ at: now, status: 'draft', by: p.userId }]), p.userId, now]);
       await audit(q, c, { tenantId: d.tenant_id as string, action: 'warranty.claim.created', category: 'energy', targetType: 'device', targetId: d.id as string, detail: { claim: id } });
+      return null;
     });
-    return c.json({ id, status: 'draft', deviceId: d.id, warrantyUntil: iso(d.warranty_until)?.slice(0, 10) ?? null }, 201);
+    return c.json({ id: drafted ?? id, status: 'draft', deviceId: d.id, warrantyUntil: iso(d.warranty_until)?.slice(0, 10) ?? null }, drafted ? 200 : 201);
   });
 
   app.get('/v1/warranty-claims', async (c) => {

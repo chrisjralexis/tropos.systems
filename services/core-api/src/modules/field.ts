@@ -20,7 +20,7 @@ import {
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { stillIs, audit, body, iso, newId, requireAuth } from './common';
+import { stillIs, audit, body, iso, newId, requireAuth, plausibleYear } from './common';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
@@ -649,6 +649,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
   app.post('/v1/field/instruments/:id/calibration', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Calibration);
+    plausibleYear(req.dueOn, 'the next calibration');
     const tenants = tenantsWithAny(p, ['field.review']);
     const i = tenants.length ? (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>('SELECT * FROM field_instruments WHERE id=$1', [c.req.param('id')]))).rows[0] : undefined;
     if (!i) throw notFound('instrument');

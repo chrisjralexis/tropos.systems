@@ -17,7 +17,7 @@ import {
   DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
   MIN_COVERAGE, DEFAULT_TIMEZONE, expectedIntervals, localDate, serviceWindow } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
+import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth, plausibleYear } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
@@ -372,6 +372,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, WorkOrder);
     if (!req.energySiteId && !req.chargerId) throw new ApiError('bad_request', 'energySiteId or chargerId required');
+    plausibleYear(req.dueOn, 'the due date');
     // Resolve the owning tenant and site from the asset — never trust a client-supplied tenant.
     let tenantId: string, energySiteId: string | null = null, siteId: string | null = null;
     if (req.chargerId) {
