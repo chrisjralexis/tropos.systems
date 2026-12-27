@@ -11,7 +11,7 @@ export const STATUS = {
   live: { label: 'Implemented', note: 'Built and tested. Not yet in service with customers.' },
   lab: { label: 'Laboratory testing', note: 'Tested with a simulator and interrupted connections. No physical equipment so far.' },
   verify: { label: 'Awaiting validation', note: 'Built, and still to be proved with real equipment, provider accounts or field users.' },
-  planned: { label: 'Planned', note: 'Not yet developed.' },
+  planned: { label: 'Planned', note: 'Not yet started.' },
 };
 /** How far a product has come, in one label. "Available" is not among them: nothing is in service with a customer. */
 export const STAGE = {
@@ -111,7 +111,7 @@ export const PAGES = [
         { h: 'Maintenance coordination', p: 'Findings followed through to a work order, a service visit and a verified record.' },
         { h: 'Reviewed reporting', p: 'Reports approved by a second person before they are issued.' },
       ], note: 'The service is being prepared for its first pilots and has not yet been delivered to a customer. Performance figures show where to look; establishing the physical cause of a shortfall requires investigation on site.', link: ['pilot', 'About the pilot programme'] },
-      { type: 'portfolio', h: 'Seven products, one platform', p: 'Select a product to see what it does and how far its development has progressed.' },
+      { type: 'portfolio', h: 'Explore the platform', p: 'Select a product to see what it does and how far its development has progressed.' },
       { type: 'walk', h: 'From a reading to a reviewed report', p: 'An example of how Tropos Energy and Tropos Field work together. Select a stage.' },
       { type: 'feature', h: 'National indicators that can be explained', screen: 'transitionRegional', p: [
         'Two countries may report the same renewable share and mean different things. One includes rooftop solar; the other counts only the utility’s own plants. Tropos Transition keeps the methodology, coverage and reporting boundary with every indicator, and identifies comparisons that are not valid.',
@@ -170,7 +170,7 @@ export const PAGES = [
   {
     slug: 'field', nav: 'Field', product: true, seo: 'Tropos Field: service visits for solar maintenance teams', summary: 'Field service management for renewable energy: customer authorisation, technician assignment, offline site records, evidence and supervisor review.',
     title: 'Tropos Field', strap: 'A dependable record of every service visit.',
-    lede: 'For the technicians, coordinators and supervisors who maintain energy installations, including REAP’s own field team.',
+    lede: 'For the technicians, coordinators and supervisors who maintain energy installations, including REAP technicians.',
     heroScreen: 'field',
     sections: [
       { type: 'steps', h: 'A service visit from start to finish', items: [
@@ -195,7 +195,7 @@ export const PAGES = [
         ['verify', 'Use by technicians on their own phones. A field trial has not yet taken place, and the inspection forms are drafts awaiting engineering approval'],
         ['planned', 'Applications for the iOS and Android stores'],
       ] },
-      { type: 'text', h: 'Respect for the people doing the work', p: ['Tropos Field does not track location, score productivity or calculate pay. Verification means that a supervisor has checked the record. It is not commissioning acceptance or an engineer’s certificate.'] },
+      { type: 'text', h: 'Scope and limits', p: ['Tropos Field does not track location, score productivity or calculate pay. Verification means that a supervisor has checked the record. It is not commissioning acceptance or an engineer’s certificate.'] },
       { type: 'related', h: 'Works with', items: [['energy', 'The alarm, the work order and the customer report.'], ['edge', 'Readings taken before and after the work.']] },
       { type: 'enquiry' },
     ],
@@ -343,11 +343,11 @@ export const PAGES = [
     lede: 'Tropos Systems is developed by Renewable Energy Asset Performance Ltd. (REAP), a renewable energy engineering company based in Grenada.',
     sections: [
       { type: 'text', h: 'Where Tropos began', p: [
-        'Managing renewable energy installations often means consulting one portal for each inverter brand, a spreadsheet for the equipment, a folder of maintenance reports and the memory of whoever last visited the site. Answering a simple question about performance can take a day of preparation.',
+        'Managing renewable energy installations often means consulting one portal for each inverter brand, a spreadsheet for the equipment, a folder of maintenance reports and the memory of whoever last visited the site. Even a simple question about performance then requires a good deal of preparation.',
         'Tropos was developed to bring those records together, so that the engineer’s time goes into assessment and the owner receives an answer that can be checked.',
       ] },
       { type: 'cap', h: 'Shaped by Caribbean operating conditions', items: [
-        { h: 'Small electricity systems', p: 'On a small grid, a single plant or a passing cloud bank can be a noticeable share of supply. Performance has to be assessed in that context.' },
+        { h: 'Small electricity systems', p: 'On a small grid, one large solar plant or a passing bank of cloud can noticeably change the balance of supply. Performance has to be assessed in that context.' },
         { h: 'Many small installations', p: 'Generation is spread across hotels, shops, schools and homes, often with equipment from different manufacturers.' },
         { h: 'Travel between sites and islands', p: 'A return visit may need a ferry or a flight. Technicians benefit from knowing the equipment, the history and the likely parts before they leave.' },
         { h: 'Interrupted connections', p: 'Field records and site readings have to continue when the internet does not.' },
@@ -380,8 +380,8 @@ export const PAGES = [
         { h: 'Agree the scope', p: 'The installation, the period, the use of the data and the measures of success are set out in writing before anything begins.' },
         { h: 'Provide generation data', p: 'You export CSV files from the existing monitoring platform. Tropos checks them before use. No equipment is connected and no portal password is required.' },
         { h: 'Compare fourteen days', p: 'Tropos runs alongside the existing monitoring for fourteen days. Differences between the two are examined and explained.' },
-        { h: 'Review the results', p: 'A REAP engineer discusses the findings with you, including gaps in the data and any matters that warrant a site visit.' },
-        { h: 'Decide what follows', p: 'You decide whether monitoring should continue, and what happens to your data. There is no obligation to proceed.' },
+        { h: 'Review the results', p: 'A REAP engineer goes through the findings with you, including gaps in the data and any matters that warrant a site visit.' },
+        { h: 'Decide what follows', p: 'You decide whether monitoring should continue, and what happens to your data.' },
       ] },
       { type: 'cap', h: 'Other evaluations in preparation', items: [
         { h: 'Field service', p: 'Service visits recorded in Tropos Field by REAP technicians, beginning with practice work orders.', mail: ['pilotField', 'Express interest in Tropos Field'] },
@@ -392,7 +392,7 @@ export const PAGES = [
         'Your name, organisation, general location, approximate installed capacity, existing monitoring platform and requirements are useful, if you know them and are happy to share them.',
         'Please do not send passwords, monitoring credentials, customer files or detailed performance exports at this stage. An expression of interest does not guarantee selection and does not create a service agreement. The pilot has not yet started, and participation will be agreed individually.',
       ] },
-      { type: 'closing', h: 'Express interest in a pilot', p: 'We would like to hear about your installation and what you hope to learn from it.', actions: [['mail', 'pilotSolar', 'Write to the pilot team'], ['demo', 'energy/', 'Try Tropos Energy']] },
+      { type: 'closing', h: 'Express interest in a pilot', p: 'We would like to hear about your installation and what you hope to learn from it.', actions: [['mail', 'pilotSolar', 'Write to us about a pilot'], ['demo', 'energy/', 'Try Tropos Energy']] },
     ],
   },
   {

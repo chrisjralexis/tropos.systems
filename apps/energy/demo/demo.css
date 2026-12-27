@@ -9,17 +9,29 @@
 .demo__panel > p { max-width: 78ch; }
 .demo__panel ul { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .demo__panel li button { width: 100%; min-height: 56px; padding: 10px 14px; text-align: left; background: #fff; border: 1px solid #cfc78f; border-radius: 10px; cursor: pointer; color: inherit; font: 400 12.5px/1.45 Archivo, sans-serif; }
+.demo__panel li button { transition: border-color 180ms, box-shadow 220ms, translate 220ms; }
 .demo__panel li button:hover { border-color: #174c4f; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .demo__panel li button:hover { box-shadow: 0 12px 24px -14px rgba(11, 38, 39, 0.45); translate: 0 -2px; } }
 .demo__panel li b, .demo__panel li span { display: block; }
 .demo__panel li b { font: 600 14.5px Archivo, sans-serif; }
 .demo__step { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; justify-content: space-between; }
-.demo__step > div:first-child { flex: 1 1 420px; max-width: 82ch; }
-.demo__step small { font: 500 12px Archivo, sans-serif; color: #54576a; }
-.demo__step h2 { margin: 2px 0; font: 600 16px Archivo, sans-serif; }
+.demo__text { flex: 1 1 420px; max-width: 84ch; }
+.demo__progress { list-style: none; margin: 0 0 8px; padding: 0; display: flex; gap: 5px; max-width: 260px; }
+.demo__progress li { flex: 1; height: 5px; border-radius: 3px; background: #d9d2a3; transition: background 220ms; }
+.demo__progress .is-done { background: #6d8f90; }
+.demo__progress .is-now { background: #174c4f; }
+.demo .demo__show { margin-top: 2px; }
+.demo small { font: 500 12px Archivo, sans-serif; color: #54576a; }
+.demo h2 { margin: 2px 0; font: 600 16px Archivo, sans-serif; }
+.demo__end .demo__move { margin: 12px 0 14px; }
+.demo__end > .demo__move:last-child { margin-bottom: 2px; }
 .demo__move { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.demo__move button:not(.demo__plain) { min-height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid #174c4f; background: #fff; color: #174c4f; font: 600 13px Archivo, sans-serif; cursor: pointer; }
-.demo__move button.demo__next:not(.demo__plain) { background: #174c4f; color: #fff; }
+.demo__move :is(button, a):not(.demo__plain) { min-height: 40px; display: inline-flex; align-items: center; text-decoration: none; padding: 0 16px; border-radius: 8px; border: 1px solid #174c4f; background: #fff; color: #174c4f; font: 600 13px Archivo, sans-serif; cursor: pointer; }
+.demo__move .demo__next:not(.demo__plain) { background: #174c4f; color: #fff; }
 .demo__move button:disabled { opacity: 0.45; cursor: default; }
 .demo :focus-visible { outline: 3px solid #2b54d8; outline-offset: 2px; }
 @media (min-width: 1024px) and (min-height: 700px) { #notice { position: sticky; top: 0; z-index: 30; } .tp-sections { position: static; } }
-@media print { .demo__links, .demo__panel, .demo__step { display: none; } }
+/* The part of the application that the step speaks of. */
+[data-demo-look] { outline: 3px solid #174c4f; outline-offset: 4px; border-radius: 14px; box-shadow: 0 0 0 9px rgba(227, 229, 44, 0.45); }
+@media (prefers-reduced-motion: no-preference) { [data-demo-look] { animation: demo-look 700ms ease-out; } @keyframes demo-look { from { box-shadow: 0 0 0 22px rgba(227, 229, 44, 0); outline-color: transparent; } } }
+@media print { .demo__links, .demo__panel, .demo__step { display: none; } [data-demo-look] { outline: 0; box-shadow: none; } }

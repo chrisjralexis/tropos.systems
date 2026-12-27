@@ -168,6 +168,7 @@ test('enquiries: the pages offer what they should', () => {
   const on = (slug) => { const s = page(pub, slug); return links(s.slice(s.indexOf('<main'), s.indexOf('</main>'))).map((l) => `${l.to.split('@')[0]} ${l.subject}`); };
   for (const x of PRODUCTS) assert.ok(on(x.slug).includes(`enquiries ${ROUTES[x.slug][1]}`), x.slug);
   assert.ok(on('energy').includes('pilots Tropos Energy | Pilot Expression of Interest')); assert.ok(on('field').includes('pilots Tropos Field | Pilot Expression of Interest')); assert.ok(on('transition').includes('partnerships Tropos Transition | Institutional Collaboration'));
+  assert.deepEqual(on('index'), ['enquiries Tropos Systems | Commercial Enquiry']); assert.match(page(pub, 'index'), /<a class="btn" href="\.\/contact\/">Get in touch/);
   assert.ok(on('about').includes('info Tropos Systems | General Information')); assert.ok(on('pilot').every((x) => x.startsWith('pilots '))); assert.equal(new Set(on('pilot')).size, 4);
   const contact = page(pub, 'contact'); for (const a of Object.values(ADDRESS)) assert.match(contact, new RegExp(`<span class="addr" id="a-\\w+">${a}</span>`), a);
   for (const [f, s] of pages(pub)) assert.match(s.slice(s.indexOf('<footer')), /class="mail" href="mailto:info@tropos\.systems/, f);

@@ -35,4 +35,4 @@ Every image on the website is original to Tropos:
 | `transition-dashboard.jpg` | http://127.0.0.1:5176/ as transition.viewer, `#/dashboard/GD` | 1600×1000 | `c51676f25a7f7090` |
 | `transition-regional.jpg` | http://127.0.0.1:5176/ as transition.fourcountries, `#/regional` | 1600×1000 | `53c34ffc70ce7aba` |
 | `driver-home.jpg` | http://127.0.0.1:8081/ | 780×1688 | `c4dfcb8713f707f3` |
-| `social/tropos-social.png` | drawn | 1200×630 | `4ea076327dc2e64d` |
+| `social/tropos-social.png` | drawn | 1200×630 | `0a4daaee9707257b` |

@@ -13,7 +13,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMPANY, PRODUCT_ENQUIRY, addressOf, mailto } from './src/contact.mjs';
-import { GROUPS, PAGES, PARTNERS, PRODUCTS, SAMPLE, SCREENS, SCREEN_NOTE, SCREEN_SHORT, SEGMENTS, SITE, STAGE, STATUS, WALK } from './src/content.mjs';
+import { GROUPS, PAGES, PARTNERS, PRODUCTS, SCREENS, SCREEN_NOTE, SEGMENTS, SITE, STAGE, STATUS, WALK } from './src/content.mjs';
+import { esc, figures } from './src/figure.mjs';
 import { CSS } from './src/styles.mjs';
 import { architectureSvg, ecosystemSvg, icon, ICON, LOGO, productIcon } from './src/art.mjs';
 import { headersFile } from './deploy/headers.mjs';
@@ -50,7 +51,6 @@ const social = asset('tropos-social.png', readFileSync(path.join(here, 'assets',
 writeFileSync(path.join(out, 'favicon.svg'), ICON);
 for (const f of ['favicon.ico', 'apple-touch-icon.png']) copyFileSync(path.join(here, 'assets', 'icons', f), path.join(out, f));
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Every page is a folder with an index.html, so its address is /energy/ on any static host, without a rule for rewriting.
 const address = (slug) => (slug === 'index' ? '' : `${slug}/`);
 const file = (slug) => (slug === '404' ? '404.html' : `${address(slug)}index.html`);
@@ -66,15 +66,7 @@ function render(p) {
   const src = (f) => `${root}${f}`;
   const here_ = (slug) => (slug === p.slug ? ' aria-current="page"' : '');
 
-  /** A picture of the demonstration. It opens in a large view: a popover, so it needs no script, closes on Escape and gives the focus back. */
-  const views = new Map();
-  const shot = (k, cls = '') => {
-    const s = SCREENS[k], phone = s.w < s.h, img = `<img src="${src(pictures[k])}" width="${s.w}" height="${s.h}" alt="${esc(s.alt)}"`;
-    const load = cls.includes('framed') ? 'fetchpriority="high"' : 'loading="lazy"'; // hero pictures load at once
-    const first = !views.size; // what the pictures are is said beside the first one
-    views.set(k, `<div popover id="view-${k}" class="view" role="dialog" aria-label="Enlarged image"><div class="view-bar"><p><b>${esc(s.caption)}</b> <span>${esc(SAMPLE)}</span></p><button type="button" autofocus popovertarget="view-${k}" popovertargetaction="hide">${icon('close')}Close</button></div><div class="view-img${phone ? ' phone' : ''}" tabindex="0" role="region" aria-label="Image, can be scrolled">${img} loading="lazy" decoding="async"></div></div>`);
-    return `<figure class="shot ${cls}${phone ? ' phone' : ''}"><button type="button" class="zoom" popovertarget="view-${k}">${img} ${load} decoding="async"><span class="zoom-hint">${icon('zoom')}<span class="vh">Enlarge image</span></span></button><figcaption><span class="sample">${esc(SAMPLE)}</span>${esc(s.caption)}${first ? ` ${esc(SCREEN_SHORT)}` : ''}</figcaption></figure>`;
-  };
+  const { shot, views } = figures((k) => src(pictures[k]));
   const tag = (st) => `<span class="tag t-${st}">${esc(STATUS[st].label)}</span>`;
   const stage = (x) => `<span class="tag g-${x.stage}">${esc(STAGE[x.stage].label)}</span>`;
   const opens = (x) => `<span class="tag g-demo">${x.demo === 'open' ? 'Interactive demo' : 'Guided preview'}</span>`;
@@ -91,7 +83,7 @@ function render(p) {
   const section = (s) => {
     const id = idOf(s.h ?? s.type), head = s.h ? `<h2 id="${id}">${esc(s.h)}</h2>` : '';
     const wrap = (inner, cls = '') => `<section class="s-${s.type}${cls ? ` ${cls}` : ''}"${s.h ? ` aria-labelledby="${id}"` : ''}><div class="wrap">${inner}</div></section>`;
-    const more = s.link ? `<p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p>` : '';
+    const more = s.link ? `<p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])}${arrow}</a></p>` : '';
     switch (s.type) {
       case 'problem':
       case 'feature':
@@ -103,7 +95,7 @@ function render(p) {
       case 'walk':
         return wrap(`${head}<p class="intro">${esc(s.p)}</p><div class="walk">${WALK.map((x, i) => `<details name="walk"${i === 0 ? ' open' : ''}><summary><span class="n" aria-hidden="true">${i + 1}</span><span class="t">${esc(x.h)}</span></summary><div class="panel">${shot(x.screen)}<div class="panel-text"><p>${esc(x.p)}</p><dl><div><dt>Responsible</dt><dd>${esc(x.who)}</dd></div><div><dt>Result</dt><dd>${esc(x.result)}</dd></div></dl></div></div></details>`).join('')}<p class="walk-none">Select a stage to see what happens and who is responsible.</p></div>`);
       case 'cap':
-        return wrap(`${head}${s.p ? `<p class="intro">${esc(s.p)}</p>` : ''}<div class="caps">${s.items.map((x) => `<div class="capability reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p>${x.mail ? `<p class="cap-mail"><a class="textlink" href="${esc(mailto(x.mail[0]))}">${esc(x.mail[1])} ${arrow}</a></p>` : ''}</div>`).join('')}</div>`);
+        return wrap(`${head}${s.p ? `<p class="intro">${esc(s.p)}</p>` : ''}<div class="caps">${s.items.map((x) => `<div class="capability reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p>${x.mail ? `<p class="cap-mail"><a class="textlink" href="${esc(mailto(x.mail[0]))}">${esc(x.mail[1])}${arrow}</a></p>` : ''}</div>`).join('')}</div>`);
       case 'catalogue':
         return `<section class="s-catalogue" aria-label="Products"><div class="wrap">${GROUPS.map((g) => { const list = PRODUCTS.filter((x) => x.group === g.id); return `<div class="cgroup"><h2 id="${g.id}">${esc(g.h)}</h2><p>${esc(g.p)}</p><ul class="cards${list.length === 2 ? ' two' : ''}">${list.map((x) => { const pic = SCREENS[x.screen]; return `<li class="card lift reveal"><span class="pic${pic.w < pic.h ? ' phone' : ''}"><img src="${src(pictures[x.screen])}" alt="" width="${pic.w}" height="${pic.h}" loading="lazy" decoding="async"></span><div class="txt"><p class="tags">${stage(x)}${demoUrl ? opens(x) : ''}</p><h3>${productIcon(x.slug)}<a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.p)}</p><p class="who">${esc(x.who)}</p><span class="go" aria-hidden="true">View product ${arrow}</span></div></li>`; }).join('')}</ul></div>`; }).join('')}<p class="picnote">${esc(SCREEN_NOTE)}</p></div></section>`;
       case 'steps':
@@ -129,7 +121,7 @@ function render(p) {
       case 'contact':
         return wrap(`<h2 id="${id}" class="vh">${esc(s.h)}</h2><ul class="contacts">${s.items.map((x) => `<li class="contact lift"><span class="cicon">${icon(x.icon)}</span><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p><span class="addr" id="a-${x.route}">${esc(addressOf(x.route))}</span><a class="go" href="${esc(mailto(x.route))}" aria-describedby="a-${x.route}">${esc(x.label)} ${arrow}</a></li>`).join('')}</ul><p class="after">${esc(s.after)}</p><address><b>${esc(COMPANY.sender)}</b><br>${esc(COMPANY.name)}<br>${esc(COMPANY.place)}</address>`);
       case 'lost':
-        return wrap(`${head}<ul class="related">${PRODUCTS.map((x) => `<li class="lift">${productIcon(x.slug)}<h3><a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.kicker)}</p>${arrow}</li>`).join('')}</ul><p class="after"><a class="textlink" href="${href('index')}">Return to the home page ${arrow}</a></p>`);
+        return wrap(`${head}<ul class="related">${PRODUCTS.map((x) => `<li class="lift">${productIcon(x.slug)}<h3><a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.kicker)}</p>${arrow}</li>`).join('')}</ul><p class="after"><a class="textlink" href="${href('index')}">Return to the home page${arrow}</a></p>`);
       case 'enquiry': {
         const e = PRODUCT_ENQUIRY[p.slug];
         return `<section class="s-cta" aria-labelledby="enquire"><div class="wrap"><div class="cta reveal"><div><h2 id="enquire">${esc(e.h)}</h2><p>${esc(e.p)}</p>${written(p.slug)}</div><div class="ctas">${button(mailto(p.slug), e.label)}${e.also ? button(mailto(e.also[0]), e.also[1], true) : ''}</div></div></div></section>`;
@@ -152,7 +144,7 @@ function render(p) {
     : product ? `${demoUrl ? button(`${demoUrl}/${p.slug}/`, product.demo === 'open' ? 'Open the interactive demo' : 'View the guided preview') : ''}${button(mailto(p.slug), PRODUCT_ENQUIRY[p.slug].label, !!demoUrl)}`
       : p.heroMail ? button(mailto(p.heroMail[0]), p.heroMail[1]) : '';
   const hero = `<div class="hero${art ? (phoneHero ? ' with-phone' : ' with-art') : ''}${p.slug === 'index' ? ' home' : ''}"><div class="wrap hero-grid"><div>
-${crumbs}<p class="eyebrow rise">${product ? `${productIcon(p.slug)}${esc(product.kicker)}` : esc(p.eyebrow ?? '')}</p><h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1>${p.strap ? `<p class="strap rise">${esc(p.strap)}</p>` : ''}<p class="lede rise">${esc(p.lede)}</p>${product ? `<p class="hero-stage">${stage(product)}<span>${esc(STAGE[product.stage].note)}</span></p>` : ''}${heroActions ? `<p class="ctas rise">${heroActions}</p>` : ''}${p.slug === 'index' ? `<p class="hero-more"><a href="${href('contact')}">Discuss your requirements ${arrow}</a></p>` : ''}</div>${art}</div></div>`.replace('<p class="eyebrow rise"></p>', '');
+${crumbs}<p class="eyebrow rise">${product ? `${productIcon(p.slug)}${esc(product.kicker)}` : esc(p.eyebrow ?? '')}</p><h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1>${p.strap ? `<p class="strap rise">${esc(p.strap)}</p>` : ''}<p class="lede rise">${esc(p.lede)}</p>${product ? `<p class="hero-stage">${stage(product)}<span>${esc(STAGE[product.stage].note)}</span></p>` : ''}${heroActions ? `<p class="ctas rise">${heroActions}</p>` : ''}${p.slug === 'index' ? `<p class="hero-more"><a href="${esc(mailto('commercial'))}">Discuss your requirements${arrow}</a></p>` : ''}</div>${art}</div></div>`.replace('<p class="eyebrow rise"></p>', '');
   const body = p.sections.map(section).join('\n'); // before the views are written: the sections name their pictures
 
   const main = ['solutions', 'about', 'pilot', 'contact'].map((slug) => PAGES.find((x) => x.slug === slug));

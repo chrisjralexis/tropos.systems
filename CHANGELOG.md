@@ -11,6 +11,13 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### The Experience Centre and the guided journeys (C.11F, part 2)
+
+- **Changed (demonstration):** the journey "From an alarm to a repair" stays with one facility, from the loss of output to the report. Before, it began at one and ended at another.
+- **Added (demonstration):** progress, a mark around the part that a step speaks of, exit and restart, and at the end a way to REAP. Nothing of the demonstration goes into an email.
+- **Changed (Experience Centre):** the cards, pictures and enquiries of the website; previews with their steps, neighbours and the state of the product; new words.
+- **Added (documents):** a design for an interactive demonstration of Transition ([115 §8](docs/115-public-demonstration.md#8--another-product-to-try)). Not built.
+
 ### The website, rewritten and opened to enquiries (C.11F, part 1)
 
 - **Changed (Website):** every page rewritten in plain professional English; the home page shows about half of the words it had. How we write is a guide now ([17](docs/handbook/17-editorial-guide.md)).
