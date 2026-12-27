@@ -11,6 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Energy and mobility intelligence: the website for customers, partners and investors (C.11G)
+
+- **Changed (Website):** the home page speaks for the whole platform: the brand line, what has to be managed after installation, three situations across the products, then the products and the first service. The example in six stages moved to the Energy page.
+- **Added (Website):** a page for partners and investors: need, order of steps, proposed commercial model, role of REAP, what is proved and what is not, and how to ask for more. No figure, offer of securities or fundraising. Two enquiry routes, both to `partnerships@`.
+- **Added (Website):** pointing at a product in the picture of the platform, or reaching it with the keyboard, shows what it works with. Each sector on the Solutions page leads to something to open.
+- **Changed (Website, phone):** products are compact rows, the menu begins with the pages and Contact, the footer has two columns; the button for enlarging a picture no longer covers a figure in it.
+- **Fixed (Website):** statements that went further than the software: weather in the comparison of fourteen days, files of real portals, Edge readings in performance figures, readiness of vehicles, damaged storage, parts in Field, who has reviewed the calculations.
+- **Changed (Experience Centre):** two situations beside the three journeys, one for charging and one for reporting, open the right step of a preview.
+- **Added (documents):** a recommendation for confidential documents, with decisions, checklist and a design prototype ([118](docs/118-partner-information-room.md)). Nothing is switched on.
+
 ### The Experience Centre and the guided journeys (C.11F, part 2)
 
 - **Changed (demonstration):** the journey "From an alarm to a repair" stays with one facility, from the loss of output to the report. Before, it began at one and ended at another.

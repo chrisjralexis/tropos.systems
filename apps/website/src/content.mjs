@@ -22,7 +22,7 @@ export const STAGE = {
 
 export const SITE = {
   name: 'Tropos Systems',
-  tagline: 'Energy performance, electric mobility and transition reporting. Developed in Grenada by REAP.',
+  tagline: 'Energy and mobility intelligence. Developed in Grenada for the Caribbean by REAP.',
   operator: 'Tropos Systems is developed by Renewable Energy Asset Performance Ltd. (REAP), Grenada.',
   nameNote: '“Tropos Systems” is a working name, subject to trademark clearance.',
 };
@@ -54,9 +54,9 @@ export const SAMPLE = 'Sample data';
 
 /** The seven products, in the three groups of the Products page. `demo`: what a visitor can open in the Experience Centre. */
 export const GROUPS = [
-  { id: 'assets', h: 'Renewable energy assets', p: 'Performance assessment, field service and site data for solar and battery installations. The three products share one equipment register.' },
-  { id: 'mobility', h: 'Electric mobility', p: 'One charging session, managed by the operator in Tropos Operations and followed by the motorist in Tropos Driver.' },
-  { id: 'insight', h: 'Reporting and analysis', p: 'National energy indicators prepared for publication, and explanations of performance results that can be traced to their source.' },
+  { id: 'assets', h: 'Renewable energy assets', p: 'Know how an installation is performing, send someone when it is worth the journey, and keep the evidence of what was done.' },
+  { id: 'mobility', h: 'Electric mobility', p: 'The operator and the motorist look at the same charging session. When something goes wrong, they start from the same facts.' },
+  { id: 'insight', h: 'Reporting and analysis', p: 'Figures that will be questioned, by a parliament, a lender or a client, need their method and their evidence beside them.' },
 ];
 export const PRODUCTS = [
   { slug: 'energy', group: 'assets', name: 'Tropos Energy', stage: 'pilot', demo: 'open', kicker: 'Solar and battery asset performance', short: 'Solar and battery performance, maintenance and reviewed reports.', p: 'Assess generation against expectation, manage maintenance and prepare reviewed reports for solar and battery installations.', who: 'Asset owners, asset managers and O&M companies', screen: 'energyPortfolio' },
@@ -65,68 +65,86 @@ export const PRODUCTS = [
   { slug: 'operations', group: 'mobility', name: 'Tropos Operations', stage: 'dev', demo: 'preview', kicker: 'EV charging and fleets', short: 'EV charging sites, sessions, tariffs and fleets.', p: 'Monitor chargers, investigate sessions, manage tariffs and disputes, and allocate fleet charging costs.', who: 'Charging operators, site hosts and fleet managers', screen: 'operations' },
   { slug: 'driver', group: 'mobility', name: 'Tropos Driver', stage: 'dev', demo: 'preview', kicker: 'EV charging for motorists', short: 'Compatible chargers, clear prices and receipts for motorists.', p: 'Find a compatible charger, check its price and status, follow the session and keep the receipt.', who: 'EV drivers', screen: 'driver' },
   { slug: 'transition', group: 'insight', name: 'Tropos Transition', stage: 'dev', demo: 'preview', kicker: 'National energy reporting', short: 'National energy indicators, reviewed and ready for publication.', p: 'Prepare, review and publish energy-transition indicators, with their methodology, coverage and reporting boundary.', who: 'Ministries, regulators, utilities and statistics offices', screen: 'transition' },
-  { slug: 'intelligence', group: 'insight', name: 'Tropos Intelligence', stage: 'dev', demo: 'preview', kicker: 'Evidence-based explanations', short: 'Performance results explained, with the evidence beside the answer.', p: 'Ask why a site performed as it did, and see the figures, the gaps and the limits behind the answer.', who: 'Asset managers and owners', screen: 'intelligence' },
+  { slug: 'intelligence', group: 'insight', name: 'Tropos Intelligence', stage: 'dev', demo: 'preview', kicker: 'Evidence-based explanations', short: 'Performance results explained, with the evidence beside the answer.', p: 'Ask how a site performed, and see the figures, the gaps and the limits behind the answer.', who: 'Asset managers and owners', screen: 'intelligence' },
 ];
 
 export const SEGMENTS = [
-  { id: 'asset-owners', h: 'Solar asset owners', need: 'You need to know whether the installation is delivering what it should, and to have that answer in writing.',
-    offer: ['Generation assessed against an expected yield for the site', 'Gaps in the data reported separately from low output', 'Warranties, equipment records and maintenance history in one place'], products: ['energy', 'intelligence'] },
-  { id: 'properties', h: 'Hotels and commercial properties', need: 'Solar generation, electricity demand and guest or staff charging increasingly share one site and one budget.',
-    offer: ['Generation and consumption reviewed together', 'Charging tariffs and receipts for guests, tenants and staff', 'Separate access for owners, managers and contractors'], products: ['energy', 'operations'] },
+  { id: 'asset-owners', h: 'Solar asset owners', need: 'An installation is bought to generate for decades. You need to know whether this year’s share arrived, and to have the answer in writing.',
+    offer: ['Generation assessed against a reference yield for the site', 'Gaps in the data reported separately from low output', 'Warranties, equipment records and maintenance history in one place'], products: ['energy', 'intelligence'], next: ['page', 'pilot', 'What a solar pilot involves'] },
+  { id: 'properties', h: 'Hotels and commercial properties', need: 'The solar installation was bought to reduce the electricity bill. You should be able to see how much of the property’s demand it is meeting, and when its output needs attention.',
+    offer: ['Generation and consumption reviewed together', 'Charging tariffs and receipts for guests, tenants and staff', 'Separate access for owners, managers and contractors'], products: ['energy', 'operations'], next: ['demo', 'energy/?journey=owner', 'Look at a portfolio in the demo'] },
   { id: 'renewable-companies', h: 'Renewable energy developers', need: 'A growing portfolio usually means several inverter brands, several portals and clients who expect consistent reporting.',
-    offer: ['One portfolio view across equipment brands', 'Commissioning records and acceptance by a second person', 'Client reports with documented review and approval'], products: ['energy', 'field', 'edge'] },
-  { id: 'engineering-om', h: 'Engineering and maintenance companies', need: 'Clients want evidence of what was found, what was done and who accepted the work.',
-    offer: ['Work orders linked to the alarms and readings that led to them', 'Site records with measurements, photographs and instrument details', 'Access limited to the installations and activities the client has authorised'], products: ['field', 'energy'] },
+    offer: ['One portfolio view across equipment brands', 'Commissioning records and acceptance by a second person', 'Client reports with documented review and approval'], products: ['energy', 'field', 'edge'], next: ['demo', 'energy/?journey=report', 'Open a sample client report'] },
+  { id: 'engineering-om', h: 'Engineering and maintenance companies', need: 'Clients expect a record of each repair: what was found, what was done and who accepted it.',
+    offer: ['Work orders linked to the alarms and readings that led to them', 'Site records with measurements, photographs and instrument details', 'Access limited to the installations and activities the client has authorised'], products: ['field', 'energy'], next: ['demo', 'energy/?journey=fault', 'Follow a repair in the demo'] },
   { id: 'charge-operators', h: 'EV charging operators', need: 'Drivers judge a network by whether the charger works and whether the price is right.',
-    offer: ['Charger faults and communication failures presented by urgency', 'Tariff history, so that each session keeps the price at which it began', 'Refunds, disputes and reconciliation with a full record'], products: ['operations', 'driver'] },
-  { id: 'fleets', h: 'Fleet managers', need: 'Vehicles have to be charged before the next departure, and the cost has to reach the right account.',
-    offer: ['Vehicle and driver assignments with charging readiness', 'Charging costs by vehicle and by driver', 'Advisory charging plans for staff to follow'], products: ['operations', 'driver'] },
+    offer: ['Charger faults and communication failures presented by urgency', 'Tariff history, so that each session keeps the price at which it began', 'Refunds, disputes and reconciliation with a full record'], products: ['operations', 'driver'], next: ['demo', 'operations/#step-2', 'See a session investigated'] },
+  { id: 'fleets', h: 'Fleet managers', need: 'You need to know the evening before which vehicles will be ready in the morning, and what charging them has cost.',
+    offer: ['Vehicle and driver assignments with charging readiness', 'Charging costs by vehicle and by driver', 'Advisory charging plans for staff to follow'], products: ['operations', 'driver'], next: ['demo', 'operations/#step-3', 'See a fleet prepared'] },
   { id: 'institutions', h: 'Utilities, regulators and ministries', need: 'National figures have to withstand questions about their source, their coverage and the way they were calculated.',
-    offer: ['Data submission, review and publication by separate people', 'Indicators with documented methodology, coverage and uncertainty', 'Regional comparison that identifies differences in reporting boundaries'], products: ['transition'] },
+    offer: ['Data submission, review and publication by separate people', 'Indicators with documented methodology, coverage and uncertainty', 'Regional comparison that identifies differences in reporting boundaries'], products: ['transition'], next: ['demo', 'transition/', 'Preview a national dashboard'] },
 ];
 
-/** The interactive example on the home page: who does what, and what it leaves behind. Only `auto` steps happen without a person. */
+/** The interactive example on the Tropos Energy page: who does what, and what it leaves behind. Only `auto` steps happen without a person. */
 export const WALK = [
   { h: 'Collect readings', who: 'Asset manager', p: 'Generation records exported from the existing monitoring portal are imported as CSV files. Each file is checked before its readings are accepted.', result: 'Validated readings that keep their source', screen: 'energySite' },
-  { h: 'Review performance', who: 'Asset manager or engineer', p: 'Output is compared with the expected yield for the site. Low output and missing data are reported separately.', result: 'Performance indicators and data completeness', screen: 'energyPortfolio' },
+  { h: 'Review performance', who: 'Asset manager or engineer', p: 'Output is compared with a reference yield for the site, which is not adjusted for the weather. Low output and missing data are reported separately.', result: 'Performance indicators and data completeness', screen: 'energyPortfolio' },
   { h: 'Investigate an issue', who: 'Engineer', p: 'The engineer considers the alarm, the equipment and earlier work, and decides whether a visit is justified. A shortfall does not raise a work order by itself.', result: 'A work order, where one is needed', screen: 'energyWork' },
   { h: 'Complete a service visit', who: 'Technician', p: 'Observations, measurements and photographs are recorded in Tropos Field while the technician is on site.', result: 'A dated record of the visit', screen: 'fieldRecord' },
   { h: 'Review the findings', who: 'Supervisor', p: 'Someone who did not carry out the work verifies the record or returns it for correction. Engineering acceptance is a separate decision.', result: 'A verified maintenance history', screen: 'energyMaintenance' },
   { h: 'Prepare the report', who: 'Engineer and approver', p: 'One person prepares the report and another approves it. A later correction is issued as a new revision.', result: 'An issued report the customer can accept or question', screen: 'energyReport' },
 ];
 
+/** "See Tropos at work": three situations on the home page, each across more than one product. Everything said happens in the demonstration or its
+ *  preview; `demo` is the address there. The first is the journey "From an alarm to a repair" (apps/energy/demo/journeys.ts). */
+export const WORK = [
+  { h: 'Solar output falls at a cold store', tag: 'Energy and Field', screen: 'energyMaintenance',
+    p: 'Generation at a cold store drops by about half. Are readings missing, or has equipment stopped?',
+    steps: ['The readings are complete, and one of the two inverters has stopped producing.', 'A technician finds a fan blocked by dust, replaces it and records the work in Tropos Field.', 'The lost output, the repair and the recovery appear in a report approved by a second person.'],
+    demo: ['energy/?journey=fault', 'Follow the repair in the demo'], page: ['energy', 'About Tropos Energy'] },
+  { h: 'A driver questions a charge', tag: 'Operations and Driver', screen: 'operations',
+    p: '“Charging stopped at 41% but I was billed for the full time.” The operator needs to answer fairly, and to be able to show why.',
+    steps: ['The dispute opens with the session it concerns: its timeline, the energy delivered and the messages from the charger.', 'The amount is checked against the tariff that applied when the session began.', 'A refund or a refusal is recorded with the reason. The driver has the same session and receipt in Tropos Driver.'],
+    demo: ['operations/#step-2', 'View the guided preview'], page: ['operations', 'About Tropos Operations'] },
+  { h: 'Four countries compare their progress', tag: 'Transition', screen: 'transitionRegional',
+    p: 'A regional analyst wants to set the renewable share of four countries side by side. One figure may include rooftop solar where another counts only the utility’s own plants.',
+    steps: ['Each indicator carries its method, its reporting period and what it covers.', 'Where a country has no data, or uses a different boundary, the comparison names it and gives the reason.', 'The analyst can present what is comparable, and explain what is not.'],
+    demo: ['transition/#step-3', 'View the guided preview'], page: ['transition', 'About Tropos Transition'] },
+];
+
 export const PAGES = [
   {
-    slug: 'index', nav: 'Home', seo: 'Tropos Systems: solar performance, EV charging and energy reporting', summary: 'Caribbean energy technology for solar performance monitoring, maintenance, EV charging and national energy reporting. Developed in Grenada by REAP.',
-    eyebrow: 'Developed in Grenada for the Caribbean', title: 'A clearer view of how energy systems perform',
-    lede: 'Tropos Systems brings solar performance monitoring, maintenance management, electric mobility and energy-transition reporting into one connected platform. It is developed by Renewable Energy Asset Performance Ltd. (REAP), a renewable energy engineering company.',
+    slug: 'index', nav: 'Home', seo: 'Tropos Systems | Energy and mobility intelligence', summary: 'Caribbean technology for solar performance, field service, EV charging, fleets and national energy reporting. Developed in Grenada by REAP.',
+    eyebrow: 'Developed in Grenada for the Caribbean', title: 'Energy and mobility intelligence',
+    lede: 'Solar plants, chargers and electric fleets have to perform for years after they are switched on. Tropos shows owners and operators how they are doing and what needs attention, and gives public institutions energy figures they can explain.',
+    by: 'By Renewable Energy Asset Performance Ltd. (REAP), a renewable energy engineering company.',
     heroArt: 'ecosystem',
     sections: [
-      { type: 'problem', h: 'Generation is only half of the question', screen: 'energyOverview',
-        p: ['A manufacturer’s monitoring portal shows what an inverter produced. The owner also needs to know whether that output was reasonable for the site, whether any readings are missing, and what was done about the last fault.',
-          'Tropos Energy works alongside the portal. It assesses the exported generation data against an expected yield and keeps the result with the maintenance record.'], link: ['energy', 'Explore Tropos Energy'] },
-      { type: 'service', h: 'REAP Solar Asset Performance Service', p: 'REAP’s first offering combines software with engineering review. Our engineers assess how an installation has performed, reconcile the available records and advise on what should be investigated.', items: [
-        { h: 'Performance assessment', p: 'Generation compared with expectation, with the method stated.' },
-        { h: 'Data reconciliation', p: 'Portal, meter and file records compared, and their differences explained.' },
-        { h: 'Maintenance coordination', p: 'Findings followed through to a work order, a service visit and a verified record.' },
-        { h: 'Reviewed reporting', p: 'Reports approved by a second person before they are issued.' },
-      ], note: 'The service is being prepared for its first pilots and has not yet been delivered to a customer. Performance figures show where to look; establishing the physical cause of a shortfall requires investigation on site.', link: ['pilot', 'About the pilot programme'] },
-      { type: 'portfolio', h: 'Explore the platform', p: 'Select a product to see what it does and how far its development has progressed.' },
-      { type: 'walk', h: 'From a reading to a reviewed report', p: 'An example of how Tropos Energy and Tropos Field work together. Select a stage.' },
-      { type: 'feature', h: 'National indicators that can be explained', screen: 'transitionRegional', p: [
-        'Two countries may report the same renewable share and mean different things. One includes rooftop solar; the other counts only the utility’s own plants. Tropos Transition keeps the methodology, coverage and reporting boundary with every indicator, and identifies comparisons that are not valid.',
-      ], link: ['transition', 'About Tropos Transition'] },
-      { type: 'segments-teaser', h: 'Designed for' },
-      { type: 'closing', h: 'Interested in Tropos Systems?', p: 'Speak with REAP about solar asset performance, electric mobility or institutional reporting.', actions: [['page', 'contact', 'Get in touch'], ['demo', '', 'Explore the demonstration']] },
+      { type: 'challenge', h: 'The work begins after installation', p: 'On a small island, the records needed to run energy infrastructure well are often spread across manufacturers’ portals, spreadsheets and the memory of whoever visited last.', items: [
+        { h: 'Solar and storage', p: 'An installation can fall short for months unnoticed. The portal shows production; nobody has compared it with what the site should deliver.', to: 'assets', label: 'Renewable energy assets' },
+        { h: 'Charging and fleets', p: 'A connector stops responding, a driver disputes a bill, a van is not ready for the morning. Each is easier to settle with the full record to hand.', to: 'mobility', label: 'Electric mobility' },
+        { h: 'Public reporting', p: 'Energy targets are tracked with data from many organisations. When methods differ, figures can disagree without anyone having made a mistake.', to: 'insight', label: 'Reporting and analysis' },
+      ] },
+      { type: 'work', h: 'See Tropos at work', p: 'Three situations from the demonstration, with fictional organisations and figures.' },
+      { type: 'portfolio', h: 'Seven products, one platform', p: 'Start with one and add others as the need grows. The label shows how far each has come.' },
+      { type: 'segments-teaser', h: 'Find your sector' },
+      { type: 'service', h: 'REAP Solar Asset Performance Service', p: 'The first offering pairs Tropos Energy with a REAP engineer. Owners keep their existing monitoring and receive a written assessment.', items: [
+        { h: 'How the site has performed', p: 'Generation against expectation, with the method stated.' },
+        { h: 'Where the record is incomplete', p: 'Missing readings and sources that disagree.' },
+        { h: 'What justifies a visit', p: 'Findings followed through to a checked repair.' },
+        { h: 'A report others can rely on', p: 'Prepared by one person, approved by another.' },
+      ], note: 'The service is being prepared for its first pilots and has not yet been delivered to a customer. Performance figures show where to look; establishing the physical cause of a shortfall requires investigation on site.', link: ['pilot', 'What a pilot involves'] },
+      { type: 'invite', h: 'A Caribbean starting point', p: ['Small grids, equipment from many manufacturers, sites on different islands and few specialists: Tropos was designed in Grenada for these conditions. Other island states share them, and REAP would like to hear from institutions, companies and investors who see the same need.'], link: ['partners', 'For partners and investors'], also: ['about', 'About REAP and Tropos'] },
+      { type: 'closing', h: 'Discuss your site, network or programme', p: 'Tell us what you operate and what you would like to know about it.', actions: [['page', 'contact', 'Get in touch'], ['page', 'pilot', 'Discuss a pilot']] },
     ],
   },
   {
     slug: 'products', nav: 'Products', seo: 'Solar, EV charging and energy reporting products', summary: 'Seven connected products for solar asset management, field service, EV charging, fleets and national energy reporting, with the current status of each.',
-    title: 'Seven products, one platform', eyebrow: 'The Tropos portfolio',
-    lede: 'Tropos Energy, Operations, Driver and Transition can each be used independently. Field, Edge and Intelligence extend Tropos Energy. All of them share the same accounts, permissions and audit record.',
+    title: 'The Tropos platform', eyebrow: 'Seven products, one shared record',
+    lede: 'A solar fault, a charging dispute and a national indicator look like separate concerns. Each depends on knowing where a figure came from, who checked it and what was done about it. That is what the seven products have in common.',
     sections: [
       { type: 'catalogue' },
-      { type: 'values', h: 'Tropos Core', p: 'The common foundation of all seven products. It is not offered separately.', items: [
+      { type: 'values', h: 'Tropos Core', p: 'The common foundation of all seven products. It is not offered separately. An organisation can begin with one product and add another without a second set of accounts or records.', items: [
         { h: 'Accounts and roles', p: 'One account for each person, with roles granted by each organisation and withdrawn when they are no longer needed.' },
         { h: 'Separation of data', p: 'Each organisation’s records are kept apart in the database itself, whichever product requests them.' },
         { h: 'Source and history', p: 'Readings keep their origin, and changes are recorded with the person who made them.' },
@@ -138,39 +156,39 @@ export const PAGES = [
   {
     slug: 'energy', nav: 'Energy', product: true, seo: 'Tropos Energy: solar performance monitoring and asset management', summary: 'Solar and battery asset management alongside manufacturer portals: performance assessment, data completeness, maintenance history and reviewed reports.',
     title: 'Tropos Energy', strap: 'Find out whether your solar installation is performing as it should.',
-    lede: 'Asset performance management for solar and battery installations, from a commercial rooftop to a utility-scale plant.',
+    lede: 'For owners, asset managers and engineers who answer for solar and battery installations, from a commercial rooftop to a utility-scale plant.',
     heroScreen: 'energyPortfolio',
     sections: [
-      { type: 'feature', h: 'Alongside the manufacturer’s portal', screen: 'energySite', p: [
+      { type: 'feature', h: 'Alongside the manufacturer’s portal', screen: 'energyOverview', p: [
         'Inverter portals are the right place to see live equipment status. They are less helpful when an owner has three brands on five roofs, or when a lender asks for twelve months of performance on one page.',
         'Tropos Energy brings those records into a single portfolio and assesses each site on the same basis. Every indicator states whether it is measured, reported by a file or portal, calculated, estimated or simulated.',
       ] },
-      { type: 'cap', h: 'What it covers', items: [
-        { h: 'Generation against expectation', p: 'Daily, monthly and annual output compared with an expected yield. Performance ratio is calculated where irradiance has been measured.' },
-        { h: 'Data completeness', p: 'The share of expected readings received, shown beside the result. A day without data is never counted as a day without generation.' },
-        { h: 'Equipment and warranty records', p: 'Serial numbers, documents, inspections and warranty dates for each device, including replaced equipment.' },
-        { h: 'Alarms and maintenance', p: 'Work orders, preventive plans and overdue work across the whole portfolio.' },
-        { h: 'Commissioning', p: 'A checklist and acceptance by a second person before a facility is treated as operating.' },
-        { h: 'Customer reporting', p: 'Reports are prepared, reviewed and issued. The issued version is preserved, and corrections become new revisions.' },
+      { type: 'cap', h: 'What an owner or engineer can see', items: [
+        { h: 'Whether the site is delivering', p: 'Output for the day, month and year is compared with a reference yield for the site. Where irradiance has been measured, the performance ratio takes the available sunlight into account.' },
+        { h: 'How far the figure can be trusted', p: 'The share of expected readings received stands beside the result. A day without data is never counted as a day without generation.' },
+        { h: 'What is still under warranty', p: 'Serial numbers, documents, inspections and warranty dates for each device, to be checked before a replacement is paid for.' },
+        { h: 'What is overdue', p: 'Open alarms, repairs and preventive work for every site on one page, with the person responsible.' },
+        { h: 'When a new plant is ready', p: 'A commissioning checklist and acceptance by a second person before a facility is treated as operating.' },
+        { h: 'What the client was told', p: 'Every issued report is preserved as it was sent. A correction becomes a new revision beside it.' },
       ] },
-      { type: 'feature', flip: true, h: 'From a low figure to a documented repair', screen: 'energyMaintenance', p: [
-        'A performance figure tells an engineer that something deserves attention. It does not identify a blocked fan, a failed string or a shaded module. Tropos Energy keeps the alarm, the investigation, the service visit and the finding together, so that the conclusion can be reviewed later.',
-      ] },
+      { type: 'walk', h: 'From a low figure to a documented repair', p: 'A performance figure tells an engineer that something deserves attention, not what is wrong. Select a stage to see how the question is settled, and by whom.' },
       { type: 'items', h: 'Current position', items: [
         ['live', 'Performance assessment, maintenance, commissioning, documents and reviewed reports'],
-        ['live', 'Import of historical and current readings from compatible CSV files, validated before use'],
+        ['live', 'Import of historical and current readings from CSV files, validated before use'],
+        ['verify', 'Files exported from real monitoring platforms. Each platform’s format has to be tested once before a pilot'],
         ['verify', 'Direct read-only connections to Huawei FusionSolar and SolarEdge, which still require a customer account for testing'],
+        ['planned', 'A reference yield adjusted for measured weather, and Tropos Edge readings in performance figures'],
         ['planned', 'Connections to further inverter brands, forecasting and anomaly detection'],
       ] },
       { type: 'text', h: 'Monitoring only', p: ['Tropos Energy reads data and has no function for sending commands to inverters or batteries. Its calculations support an engineer’s judgement and do not replace an inspection.'] },
-      { type: 'related', h: 'Works with', items: [['field', 'Plan a service visit from the work order and receive a verified record.'], ['edge', 'Collect readings from site equipment directly.'], ['intelligence', 'Ask for an explanation of a site’s results.']] },
+      { type: 'related', h: 'Works with', items: [['field', 'Plan a service visit from the work order and receive a verified record.'], ['edge', 'See readings from site equipment beside the equipment record. In laboratory testing.'], ['intelligence', 'Ask for an explanation of a site’s results.']] },
       { type: 'enquiry' },
     ],
   },
   {
     slug: 'field', nav: 'Field', product: true, seo: 'Tropos Field: service visits for solar maintenance teams', summary: 'Field service management for renewable energy: customer authorisation, technician assignment, offline site records, evidence and supervisor review.',
     title: 'Tropos Field', strap: 'A dependable record of every service visit.',
-    lede: 'For the technicians, coordinators and supervisors who maintain energy installations, including REAP technicians.',
+    lede: 'When an inverter fails for the second time, the engineer needs to know what was done the first time. Tropos Field keeps who went, what they found and measured, and who checked the record.',
     heroScreen: 'field',
     sections: [
       { type: 'steps', h: 'A service visit from start to finish', items: [
@@ -183,11 +201,11 @@ export const PAGES = [
         { h: 'Observations', p: 'Condition, defect type and severity, linked to the item of equipment.' },
         { h: 'Measurements', p: 'Value, unit and instrument, with the instrument’s calibration record available to the reviewer.' },
         { h: 'Photographic evidence', p: 'Images are checked for malicious content on arrival, and the location stored in the file is removed.' },
-        { h: 'Corrective action', p: 'What was replaced, adjusted or left for a further visit.' },
+        { h: 'Work done', p: 'The technician’s note of what was done and what remains. Parts and materials are not yet itemised.' },
       ] },
       { type: 'feature', h: 'Working without a connection', screen: 'fieldRecord', p: [
-        'Many installations are on roofs, in plant rooms or on another island. A technician can download the visit beforehand and continue recording with no signal. The work is sent when the phone is online and the application is open again.',
-        'Until then it exists only on that phone. If the device is lost, damaged or erased before it has synchronised, the unsent work is lost with it, and the application shows clearly what is still waiting.',
+        'Many installations are on roofs, in plant rooms or on another island. A technician can download the visit before leaving and complete the record with no signal. It is sent when the phone is online and the application is open again.',
+        'The application shows what is still waiting. Until it has been sent, the work exists only on that phone. If the device is lost or damaged first, the unsent work is lost with it.',
       ] },
       { type: 'items', h: 'Current position', items: [
         ['live', 'Visit planning, offline recording, evidence, time records, instrument register and supervisor review'],
@@ -195,7 +213,7 @@ export const PAGES = [
         ['verify', 'Use by technicians on their own phones. A field trial has not yet taken place, and the inspection forms are drafts awaiting engineering approval'],
         ['planned', 'Applications for the iOS and Android stores'],
       ] },
-      { type: 'text', h: 'Scope and limits', p: ['Tropos Field does not track location, score productivity or calculate pay. Verification means that a supervisor has checked the record. It is not commissioning acceptance or an engineer’s certificate.'] },
+      { type: 'text', h: 'For service companies', p: ['A maintenance company works in Tropos Field under its client’s authorisation, limited to the installations, activities and dates agreed. The finished record is kept with the client’s installation, where the next technician will find it.', 'Tropos Field does not track location, score productivity or calculate pay. Verification means that a supervisor has checked the record. It is not commissioning acceptance or an engineer’s certificate.'] },
       { type: 'related', h: 'Works with', items: [['energy', 'The alarm, the work order and the customer report.'], ['edge', 'Readings taken before and after the work.']] },
       { type: 'enquiry' },
     ],
@@ -203,14 +221,19 @@ export const PAGES = [
   {
     slug: 'edge', nav: 'Edge', product: true, seo: 'Tropos Edge: read-only data collection from energy equipment', summary: 'Gateway software that reads meters and inverters on site, holds readings during an internet outage and reports data loss. Read-only, in laboratory testing.',
     title: 'Tropos Edge', strap: 'Site readings that survive an interrupted connection.',
-    lede: 'Gateway software for renewable energy sites. It reads meters and inverters locally and forwards the readings to Tropos Energy.',
+    lede: 'When the internet fails at a site, monitoring can fail with it, and the day becomes a gap in the record. Tropos Edge is gateway software that goes on reading the equipment and forwards what it kept.',
     heroScreen: 'edge',
     sections: [
-      { type: 'cap', h: 'Four different kinds of failure', p: 'When readings stop arriving, the first question is where the fault lies. Tropos Edge reports each condition separately.', items: [
-        { h: 'Internet connection lost', p: 'The gateway continues to read the equipment and stores the results. They are sent when the connection returns.' },
+      { type: 'steps', h: 'An afternoon without a connection', items: [
+        { h: 'The line goes down', p: 'The gateway carries on reading the equipment on site and stores each reading with its time.' },
+        { h: 'Tropos Energy raises an alert', p: 'The gateway has stopped reporting. That is shown as a loss of contact, separately from the state of the equipment.' },
+        { h: 'The connection returns', p: 'The stored readings are sent and matched against what has already arrived, so that none is counted twice.' },
+        { h: 'What was lost is stated', p: 'If the outage outlasts the gateway’s storage, it reports how many readings are missing. They are not estimated.' },
+      ] },
+      { type: 'cap', h: 'When it is not the connection', p: 'An engineer has to know whether to call the internet provider or visit the inverter. Tropos Edge reports each condition separately.', items: [
         { h: 'Equipment not responding', p: 'The gateway is online but a meter or inverter has stopped answering. The affected device is identified.' },
         { h: 'Gateway without power', p: 'Nothing can be read during this period. It remains a gap in the record.' },
-        { h: 'Storage full or damaged', p: 'A long outage can exceed the available storage. The gateway reports how much was lost, and missing values are not estimated.' },
+        { h: 'Storage full or damaged', p: 'If storage fills, the gateway reports how many readings were lost. If it is damaged, it reports a loss of unknown size.' },
       ] },
       { type: 'text', h: 'Read-only by design', p: ['Tropos Edge uses only the read functions of the equipment’s communication protocol. It cannot change a setting, switch a device or adjust a battery, and Tropos Energy has no function to request it.'] },
       { type: 'items', h: 'Current position', items: [
@@ -223,23 +246,28 @@ export const PAGES = [
         'Tropos does not make or sell gateway hardware. The software is intended for a suitable small industrial computer, to be selected after laboratory testing.',
         'Each gateway holds its own signing key and is approved by a person, who compares a fingerprint before any reading is accepted. The private key is stored on the gateway, so physical access to that computer has to be controlled. A gateway’s approval can be withdrawn immediately.',
       ] },
-      { type: 'related', h: 'Works with', items: [['energy', 'Readings are attached to the registered equipment, with their source and age.'], ['field', 'A technician can compare readings from before and after the work.']] },
+      { type: 'related', h: 'Works with', items: [['energy', 'Readings appear beside the registered equipment, with their source and age. They do not yet feed performance figures or reports.'], ['field', 'A technician can compare readings from before and after the work.']] },
       { type: 'enquiry' },
     ],
   },
   {
     slug: 'operations', nav: 'Operations', product: true, seo: 'Tropos Operations: EV charging and fleet management', summary: 'EV charging management for operators, site hosts and fleets: charger availability, session investigation, tariffs, disputes, reconciliation and fleet costs.',
     title: 'Tropos Operations', strap: 'Keep chargers available and every session accounted for.',
-    lede: 'For organisations that operate EV charging sites and fleets.',
+    lede: 'See which chargers are out of service, settle a disputed session from its full record, and know which vehicles are ready for tomorrow.',
     heroScreen: 'operations',
     sections: [
-      { type: 'cap', h: 'Supporting the operator’s day', items: [
+      { type: 'steps', h: 'Getting a fleet ready for the morning', items: [
+        { h: 'The next departure', p: 'Each vehicle has a driver and a departure time. Where it shares its battery level, one without enough charge stands out. The connection to vehicles has so far been simulated.' },
+        { h: 'A plan for the night', p: 'Tropos Operations suggests which vehicles to charge and when. The fleet manager accepts the plan or changes it, and staff carry it out.' },
+        { h: 'The cost, where it belongs', p: 'Charging is allocated to the vehicle or the driver, so that it reaches the right account.' },
+      ] },
+      { type: 'cap', h: 'Running a charging network', items: [
         { h: 'Charger availability', p: 'Faults and chargers that have stopped communicating are listed in order of urgency, with the affected site.' },
         { h: 'Session investigation', p: 'When a driver says that a session ended early, the operator can review its timeline, energy, price and messages from the charger.' },
         { h: 'Tariff history', p: 'A tariff can be changed without altering past sessions. Each session keeps the price at which it began.' },
         { h: 'Refunds and disputes', p: 'Each decision is recorded with the person who made it and the reason.' },
         { h: 'Reconciliation', p: 'Charging transactions are compared with payment records, and differences are presented for review.' },
-        { h: 'Fleet activity', p: 'Vehicle assignments, readiness for the next journey and charging costs by vehicle or driver.' },
+        { h: 'Site hosts', p: 'A hotel or an employer can offer charging to guests, tenants or staff and see what each site delivers.' },
       ] },
       { type: 'items', h: 'Current position', items: [
         ['live', 'Network overview, tariffs, sessions, disputes, reconciliation, support cases and fleet management, tested with simulated chargers and payments'],
@@ -254,7 +282,7 @@ export const PAGES = [
   {
     slug: 'driver', nav: 'Driver', product: true, seo: 'Tropos Driver: find, use and pay for EV charging', summary: 'An EV charging application for motorists: compatible connectors, current charger status, prices, session progress, receipts and charging history.',
     title: 'Tropos Driver', strap: 'Find a charger that suits your car, and know the price before you plug in.',
-    lede: 'An EV charging application for motorists, connected to the same records as the charging operator.',
+    lede: 'On an island there may be only a handful of chargers within reach. A driver needs to know that the one ahead fits the car, is working, and what it will cost.',
     heroScreen: 'driver',
     sections: [
       { type: 'cap', h: 'Before, during and after a charge', items: [
@@ -277,7 +305,7 @@ export const PAGES = [
   {
     slug: 'transition', nav: 'Transition', product: true, seo: 'Tropos Transition: national energy statistics and indicators', summary: 'National energy reporting for ministries, regulators, utilities and statistics offices: indicators, methodologies, review, NDC tracking and comparison.',
     title: 'Tropos Transition', strap: 'National energy indicators with their evidence attached.',
-    lede: 'For ministries, regulators, utilities, statistics offices and regional institutions responsible for energy statistics and progress towards national targets.',
+    lede: 'When a national figure is questioned, the institution has to show its data, method, coverage and approval. Tropos Transition keeps these with every indicator, for ministries, regulators, utilities and statistics offices.',
     heroScreen: 'transition',
     sections: [
       { type: 'text', h: 'Why similar figures may not be comparable', p: [
@@ -308,8 +336,8 @@ export const PAGES = [
   },
   {
     slug: 'intelligence', nav: 'Intelligence', product: true, seo: 'Tropos Intelligence: explaining solar performance results', summary: 'Explanations of solar performance results that refer to the figures used, identify missing information and leave conclusions to engineering judgement.',
-    title: 'Tropos Intelligence', strap: '“Why was generation below expectation last month?”',
-    lede: 'Tropos Intelligence answers questions about a site’s results in plain language and refers to the figures behind each statement.',
+    title: 'Tropos Intelligence', strap: '“How did this site perform over the last 30 days?”',
+    lede: 'Tropos Intelligence answers in plain language and shows the figure behind each statement, so that an owner can follow it and an engineer can check it.',
     heroScreen: 'intelligence',
     sections: [
       { type: 'cap', h: 'What an answer contains', items: [
@@ -320,7 +348,7 @@ export const PAGES = [
       ] },
       { type: 'text', h: 'The limits of an explanation', p: [
         'Calculated performance figures can show that output fell on a certain day. They cannot show that a connector has corroded or that a tree has grown. Establishing a physical cause remains the work of an engineer with access to the site.',
-        'The language model selects from statements prepared and checked by Tropos. It does not write figures of its own, and an answer that does not match its evidence is rejected. It cannot operate equipment, approve a payment or change a record.',
+        'The language model is designed to select from statements prepared by Tropos. It does not write figures of its own, and an answer that does not match its evidence is rejected. It cannot operate equipment, approve a payment or change a record.',
       ] },
       { type: 'items', h: 'Current position', items: [
         ['live', 'Explanations of site results with their evidence, usage budgets and a control that disables the assistant'],
@@ -334,17 +362,17 @@ export const PAGES = [
   {
     slug: 'solutions', nav: 'Solutions', seo: 'Energy solutions for owners, operators and institutions', summary: 'How Tropos supports solar owners, hotels, developers, maintenance companies, EV charging operators, fleets, utilities and energy ministries.',
     title: 'Solutions by sector', eyebrow: 'Who Tropos is for',
-    lede: 'Select the description closest to your organisation to see which parts of Tropos apply to it.',
+    lede: 'Start with the problem you are trying to solve. Each section shows where Tropos can help and what you can look at today.',
     sections: [{ type: 'segments' }, { type: 'closing', h: 'Discuss your requirements', p: 'Tell us what you operate, how it is monitored today and what you would like to improve.', actions: [['mail', 'commercial', 'Send an enquiry'], ['demo', '', 'Explore the demonstration']] }],
   },
   {
     slug: 'about', nav: 'About', seo: 'About REAP and Tropos Systems: Caribbean energy technology', summary: 'Tropos is developed by Renewable Energy Asset Performance Ltd. (REAP), a renewable energy engineering company in Grenada, from practical requirements.',
     title: 'Engineering behind the software', eyebrow: 'About REAP and Tropos',
-    lede: 'Tropos Systems is developed by Renewable Energy Asset Performance Ltd. (REAP), a renewable energy engineering company based in Grenada.',
+    lede: 'Renewable Energy Asset Performance Ltd. (REAP) is an engineering company in Grenada. Tropos Systems is the platform it is developing to look after energy and mobility infrastructure across the Caribbean.',
     sections: [
       { type: 'text', h: 'Where Tropos began', p: [
         'Managing renewable energy installations often means consulting one portal for each inverter brand, a spreadsheet for the equipment, a folder of maintenance reports and the memory of whoever last visited the site. Even a simple question about performance then requires a good deal of preparation.',
-        'Tropos was developed to bring those records together, so that the engineer’s time goes into assessment and the owner receives an answer that can be checked.',
+        'Tropos brings those records together, so that the engineer’s time goes into assessment and the owner receives an answer that can be checked. The same need appeared in other places: in a charging session that nobody could reconstruct, and in a national figure whose method had been forgotten.',
       ] },
       { type: 'cap', h: 'Shaped by Caribbean operating conditions', items: [
         { h: 'Small electricity systems', p: 'On a small grid, one large solar plant or a passing bank of cloud can noticeably change the balance of supply. Performance has to be assessed in that context.' },
@@ -355,7 +383,7 @@ export const PAGES = [
         { h: 'National reporting', p: 'Institutions must report progress on energy targets, frequently from data held by many separate organisations.' },
       ] },
       { type: 'relation', h: 'REAP and Tropos', items: [
-        { h: 'REAP', sub: 'The company', p: 'Renewable Energy Asset Performance Ltd. provides the engineering direction for Tropos. Its practical requirements determine what the software calculates, what it records and where it leaves the decision to a professional.' },
+        { h: 'REAP', sub: 'The company', p: 'Renewable Energy Asset Performance Ltd. directs the development of Tropos. Its engineers will review the calculation methods before the first report is issued to a customer. In the pilots they will also review each assessment and discuss the findings with the owner.' },
         { h: 'Tropos Systems', sub: 'The platform', p: 'A family of seven products. Each organisation has its own account and controls access to its records. REAP’s staff may use a customer’s data only where the customer has granted a role or approved support for a limited period. As operator of the platform, REAP will also maintain the systems on which the data is stored, under an agreement with each customer.' },
       ] },
       { type: 'text', h: 'Current stage', p: [
@@ -363,22 +391,24 @@ export const PAGES = [
         'The initial focus is solar performance and field service in Grenada. Electric mobility and institutional reporting will follow as suitable partners and agreements are in place.',
       ] },
       { type: 'architecture', h: 'How the platform fits together' },
-      { type: 'closing', h: 'Speak with REAP', p: 'We welcome questions about the company and its work, media enquiries, and discussions with prospective partners.', actions: [['mail', 'general', 'Contact REAP'], ['page', 'contact', 'All contact options']] },
+      { type: 'closing', h: 'Speak with REAP', p: 'We welcome questions about the company and its work, media enquiries, and discussions with prospective partners.', actions: [['mail', 'general', 'Contact REAP'], ['page', 'partners', 'For partners and investors']] },
     ],
   },
   {
     slug: 'pilot', nav: 'Pilots', seo: 'Solar monitoring pilot programme in Grenada', summary: 'Register interest in the first Tropos Energy and Tropos Field pilots: a 14-day solar performance comparison reviewed by REAP engineers in Grenada.',
-    title: 'Register your interest in a Tropos pilot', eyebrow: 'Pilot programme',
-    lede: 'REAP is preparing an initial evaluation of Tropos Energy and Tropos Field with a small number of existing solar installations in Grenada.',
+    title: 'See how your solar site is performing', eyebrow: 'Pilot programme',
+    lede: 'REAP is preparing its first pilots with owners of commercial solar installations in Grenada. For fourteen days Tropos runs beside the monitoring you already have, and a REAP engineer goes through the result with you.',
     heroMail: ['pilot', 'Express interest in a pilot'],
     sections: [
-      { type: 'text', h: 'Purpose of the evaluation', p: [
-        'The proposed pilot will examine how generation records, performance assessments, maintenance information and service visits can be brought together to support asset management. The results will be compared with the monitoring already in place.',
-        'It is intended for owners and managers of operating commercial solar installations who can export generation data from their existing portal.',
+      { type: 'cap', h: 'What you would receive', items: [
+        { h: 'A comparison', p: 'What your site generated over the fourteen days, beside a reference yield for the site. The reference is not adjusted for the weather of those days, and the engineer will explain what that means for the result.' },
+        { h: 'An account of the data', p: 'Where readings are missing or two sources disagree, and how far that limits the result.' },
+        { h: 'Matters worth a visit', p: 'Findings that justify an inspection, and those that do not. The figures alone do not establish a physical cause.' },
+        { h: 'A conversation', p: 'Time with the engineer who reviewed the record, and no obligation to continue.' },
       ] },
       { type: 'steps', h: 'What participation would involve', items: [
         { h: 'Agree the scope', p: 'The installation, the period, the use of the data and the measures of success are set out in writing before anything begins.' },
-        { h: 'Provide generation data', p: 'You export CSV files from the existing monitoring platform. Tropos checks them before use. No equipment is connected and no portal password is required.' },
+        { h: 'Provide generation data', p: 'You need an operating installation and a monitoring platform that can export CSV files. Formats differ, so we test a sample file from your platform before the fourteen days begin. No equipment is connected and no portal password is required.' },
         { h: 'Compare fourteen days', p: 'Tropos runs alongside the existing monitoring for fourteen days. Differences between the two are examined and explained.' },
         { h: 'Review the results', p: 'A REAP engineer goes through the findings with you, including gaps in the data and any matters that warrant a site visit.' },
         { h: 'Decide what follows', p: 'You decide whether monitoring should continue, and what happens to your data.' },
@@ -392,19 +422,82 @@ export const PAGES = [
         'Your name, organisation, general location, approximate installed capacity, existing monitoring platform and requirements are useful, if you know them and are happy to share them.',
         'Please do not send passwords, monitoring credentials, customer files or detailed performance exports at this stage. An expression of interest does not guarantee selection and does not create a service agreement. The pilot has not yet started, and participation will be agreed individually.',
       ] },
-      { type: 'closing', h: 'Express interest in a pilot', p: 'We would like to hear about your installation and what you hope to learn from it.', actions: [['mail', 'pilotSolar', 'Write to us about a pilot'], ['demo', 'energy/', 'Try Tropos Energy']] },
+      { type: 'closing', h: 'Express interest in a pilot', p: 'We would like to hear about your installation and what you hope to learn from it.', actions: [['mail', 'pilotSolar', 'Write to us about a pilot'], ['demo', 'energy/?journey=report', 'Open a sample report']] },
+    ],
+  },
+  {
+    // Public, and written to stay so: no projection, valuation, price, cost, market size, customer or term. REAP is not announcing a fundraising;
+    // the notice at the end says it. What else exists is given on request (docs/118).
+    slug: 'partners', nav: 'Partners & investors', seo: 'Partners and investors: Caribbean energy technology', summary: 'The need behind Tropos Systems, the proposed commercial model, what has been tested, what is still to be proved, and how to begin a discussion with REAP.',
+    title: 'Partners and investors', eyebrow: 'Working with REAP', heroArt: 'ecosystem',
+    lede: 'Power plants now stand on hotel roofs and beside cold stores, and belong to businesses whose trade is something else. REAP is developing the engineering service and the software to look after them, beginning in Grenada.',
+    heroPage: [['mail', 'investor', 'Request a discussion'], ['hash', 'information', 'Further information']],
+    sections: [
+      { type: 'text', h: 'The opportunity', p: [
+        'A supermarket that installs solar becomes the owner of a small power plant. A property that installs chargers takes on tariffs, receipts and complaints. A ministry that sets a renewable target has to show, year after year, how far the country has come. Each has taken on a responsibility that lasts for decades, often without specialist staff or a complete record.',
+        'Tropos brings the records into one system, and REAP adds the engineering judgement. That can begin as a service for a few solar sites and extend, on the same software, to portfolios, charging networks and public institutions.',
+      ] },
+      { type: 'cap', tinted: true, h: 'The problems behind it', items: [
+        { h: 'Shortfalls that go unseen', p: 'An owner with three brands of inverter has three separate portals. Lost generation is found only when output is compared with expectation.' },
+        { h: 'Repairs without a record', p: 'When maintenance is kept apart from performance, nobody can say whether a repair restored the output.' },
+        { h: 'Sessions that cannot be explained', p: 'Charging disputes cost time and goodwill when tariff, session and payment are held in different places.' },
+        { h: 'Figures that do not compare', p: 'National indicators rest on different methods and boundaries, and conclusions are drawn from them regardless.' },
+      ] },
+      { type: 'text', h: 'Why begin in the Caribbean', p: [
+        'The region concentrates the difficulty. Electricity systems are small, equipment comes from many manufacturers, a replacement part or a specialist may be a flight away, and salt air and storms are hard on everything outdoors. REAP expects the same approach to be useful elsewhere, and the pilots will help to show whether it is.',
+        'Owners, engineers, utilities and ministries work close to one another, so a pilot can be followed at first hand and corrected quickly. Each territory has its own tariffs, taxes and rules, and Tropos treats them as separate from the start.',
+      ] },
+      { type: 'sequence', h: 'A service first, on a platform that can grow', p: 'The products will be offered in turn. Each step depends on what the previous one has shown.', items: [
+        { h: 'Solar performance and field service', p: 'REAP engineers use Tropos Energy and Tropos Field to assess and follow up commercial solar sites in Grenada.', products: ['energy', 'field'], stage: 'pilot' },
+        { h: 'Data direct from the site', p: 'Tropos Edge moves from the simulator to selected meters and inverters, and Tropos Intelligence explains the results.', products: ['edge', 'intelligence'], stage: 'lab' },
+        { h: 'Charging and fleets', p: 'Operators, hosts and motorists, once physical chargers and a payment provider have been connected and tested.', products: ['operations', 'driver'], stage: 'dev' },
+        { h: 'Institutional reporting', p: 'National indicators with an institution that has reviewed the methods and signed an agreement.', products: ['transition'], stage: 'dev' },
+      ] },
+      { type: 'table', h: 'Proposed commercial model', p: 'These are proposals to be tested in the first pilots. None of them is on sale yet.', head: ['Offer', 'Intended for', 'Proposed basis', 'Depends on'], rows: [
+        ['Engineering-supported performance service', 'Owners of commercial solar installations', 'Fee for the assessment and for later reviews', 'The first pilots in Grenada'],
+        ['Monitoring and reporting', 'Hotels, commercial properties, asset owners', 'Recurring, for each site', 'Direct portal connections, tested with customer accounts'],
+        ['Portfolio management software', 'Developers, asset managers, maintenance companies', 'Subscription', 'Several operating sites in regular use'],
+        ['Charging-network and fleet software', 'Charging operators, site hosts, fleet managers', 'Subscription', 'Physical chargers and payments in service'],
+        ['Institutional licence', 'Ministries, utilities, regulators', 'Licence under a formal agreement', 'A pilot with an institution, using methods it has reviewed'],
+        ['Implementation and support', 'All of the above', 'By agreement', 'A support team and agreed service levels'],
+      ] },
+      { type: 'relation', h: 'The role of REAP', items: [
+        { h: 'Engineering direction', sub: 'Methods and responsibility', p: 'REAP directs the development. Its engineers will review the calculation methods before the first report is issued to a customer.' },
+        { h: 'First service provider', sub: 'Tropos in daily use', p: 'REAP will be the first to work with the platform. Customers remain free to authorise another service company for their installations.' },
+        { h: 'Operator of the platform', sub: 'Separate from customers’ data', p: 'REAP’s staff see a customer’s records only where the customer has granted a role or approved support for a limited period. Every such access is recorded.' },
+      ] },
+      { type: 'columns', h: 'Where development stands', p: 'Tropos has been tested by its developers with sample data. No customer has used it and no independent company has examined it.', items: [
+        { h: 'Built and tested', list: ['Seven products on one shared platform, tested with sample data and simulated equipment', 'Performance calculations compared with cases worked by hand', 'Reports and national releases approved by different people', 'A public demonstration, open to anyone'] },
+        { h: 'Still to be proved', list: ['Results from operating installations', 'Meters, inverters and chargers on site', 'Use by technicians, operators and institutions in their daily work', 'What customers are prepared to pay for'] },
+        { h: 'The next evidence', list: ['Fourteen-day comparisons at commercial solar sites', 'An engineer’s review of the calculation methods', 'An independent security assessment', 'Tests with selected equipment'] },
+      ] },
+      { type: 'text', h: 'Beyond Grenada', p: [
+        'Expansion would follow the pilots, one territory at a time, with a local partner and verified tariffs, taxes and rules. The conditions that shaped Tropos are shared by other island states and by many places where assets are small, scattered and hard to visit.',
+        'A further direction is the monitoring of programmes. Counting installed systems is simple; a funder also has to show what each one has delivered since. Tropos Transition works today with national indicators; extending its approach to method, evidence and separate approval to programme-level monitoring and verification is a development objective. It has not been built, and no institution has approved it.',
+      ] },
+      { type: 'collaborate', h: 'Ways to work together', items: [
+        { h: 'Utilities and public institutions', p: 'Define one reporting or monitoring need and examine it with sample data before any of your own is shared.', route: 'partnerInstitution', label: 'Discuss institutional collaboration' },
+        { h: 'Energy and charging companies', p: 'Bring an operating site, a service team or a charging location to an evaluation with a written scope.', route: 'partnerBusiness', label: 'Discuss a commercial partnership' },
+        { h: 'Technology and research', p: 'Test equipment or a documented interface together, or examine a method with REAP’s engineers.', route: 'partnerTechnology', label: 'Discuss technology and research' },
+        { h: 'Finance and investment', p: 'Learn how the pilots will be judged, what they are expected to answer and how the company intends to develop.', route: 'investor', label: 'Request a discussion' },
+      ] },
+      { type: 'information', h: 'Further information', p: 'This website says what can be said to everyone. More detailed material is shared individually, after a conversation about its purpose, and may require a confidentiality agreement.',
+        open: ['What each product does and how far it has come', 'The proposed commercial model', 'The interactive demonstration', 'The terms on which a pilot would take place'],
+        request: ['Company profile and product capability statement', 'Technology overview and development roadmap', 'Pilot framework and its measures of success', 'Business information, for parties REAP has approved'],
+        note: 'Some of this material is still being prepared, and REAP will say which. There is no public registration and no shared password. Please do not send confidential documents with your request.', route: 'information', label: 'Request further information' },
+      { type: 'notice', h: 'About this page', p: 'This page is general information about a company and its development plans. It is not an offer of securities, an invitation to invest or financial advice, and REAP is not announcing a fundraising. Statements about future products, services and territories describe intentions, which may change.' },
     ],
   },
   {
     slug: 'contact', nav: 'Contact', seo: 'Contact Tropos Systems and REAP in Grenada', summary: 'Contact Tropos Systems by REAP about solar performance, EV charging, energy reporting, pilot participation or an institutional partnership.',
     title: 'Get in touch', eyebrow: 'Grenada, Caribbean',
-    lede: 'Whether you manage a solar installation, operate charging infrastructure or are considering an institutional partnership, we welcome the opportunity to discuss your requirements.',
+    lede: 'Tell us what you own, operate or oversee, and what you would like to know about it. We welcome the opportunity to discuss your requirements.',
     sections: [
       { type: 'contact', h: 'Choose the right contact', items: [
         { icon: 'enquiry', h: 'Product and technical enquiries', p: 'Discuss your energy assets, monitoring requirements or interest in a Tropos product.', route: 'commercial', label: 'Send an enquiry' },
         { icon: 'info', h: 'General information', p: 'For information about Tropos Systems and REAP, media enquiries and general correspondence.', route: 'general', label: 'Contact us' },
         { icon: 'pilot', h: 'Pilot programme', p: 'Express interest in evaluating Tropos with your organisation or solar installation.', route: 'pilot', label: 'Express your interest' },
-        { icon: 'partner', h: 'Partnerships', p: 'Explore institutional collaboration, commercial partnership, research or technology integration.', route: 'partnerBusiness', label: 'Discuss a partnership' },
+        { icon: 'partner', h: 'Partners and investors', p: 'Institutional collaboration, technology integration, research, commercial partnership and investor enquiries.', route: 'partnerBusiness', label: 'Discuss a partnership' },
       ], after: 'Each link opens your own email program. If you do not use one on this device, select an address to copy it.' },
       { type: 'partners' },
       { type: 'closing', h: 'See Tropos before you write', p: 'Tropos Energy can be tried in the browser with fictional facilities. No account is needed.', actions: [['demo', '', 'Explore the demonstration'], ['mail', 'demonstration', 'Request a guided demonstration']], signin: true },
@@ -425,13 +518,13 @@ export const PAGES = [
         'The public demonstration contains fictional organisations and sample data. It requires no account, and nothing you select or type in it is sent to REAP. Your place in a guided tour is remembered by your browser until you close the tab. The demonstration is hosted by Cloudflare, a company in the United States, which receives the same technical information as any web host.',
       ] },
       { type: 'text', h: 'Email correspondence', mail: 'privacy', p: [
-        'If you choose to write to us, REAP receives your email address and whatever you include in your message. We use it to respond to you and to discuss relevant services, a pilot or possible collaboration.',
+        'If you choose to write to us, REAP receives your email address and whatever you include in your message. We use it to respond to you and to discuss relevant services, a pilot, possible collaboration or a request for further information.',
         'The four published addresses separate product enquiries, general information, pilots and partnerships. Please do not send passwords, customer records or other sensitive information by email.',
         'For questions about your correspondence, or to ask us to correct or delete it, write to:',
       ] },
       { type: 'text', h: 'The Tropos applications', p: [
         'The Tropos applications are separate from this website and are not yet in service with customers. When they are, they will process personal information such as names, work records and charging sessions, under privacy notices of their own. Those notices are being prepared and will require legal review.',
-        'This statement was last revised by REAP on 26 December 2026. It has not been reviewed by a lawyer.',
+        'This statement was last revised by REAP on 27 December 2026. It has not been reviewed by a lawyer.',
       ] },
     ],
   },
@@ -447,5 +540,5 @@ export const PAGES = [
 export const PARTNERS = { h: 'Institutional and technical partnerships', p: 'REAP welcomes discussions with Caribbean and international organisations interested in energy performance monitoring, electric mobility, institutional reporting and digital tools for the energy transition.', items: [
   { h: 'Institutions', p: 'Ministries, energy agencies, regulators, utilities, regional organisations, research institutions and development partners.', route: 'partnerInstitution', label: 'Discuss institutional collaboration' },
   { h: 'Technology', p: 'Equipment manufacturers and software providers interested in tested, documented integration.', route: 'partnerTechnology', label: 'Discuss technology integration' },
-  { h: 'Business', p: 'Project developers, implementation partners, financing institutions and prospective investors.', route: 'partnerBusiness', label: 'Discuss a commercial partnership' },
+  { h: 'Business', p: 'Project developers, energy and charging companies, and implementation partners.', route: 'partnerBusiness', label: 'Discuss a commercial partnership' },
 ] };
