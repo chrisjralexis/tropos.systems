@@ -8,6 +8,9 @@ export const COMPANY = { sender: 'Tropos Systems by REAP', name: 'Renewable Ener
 /** Offered in the pilot email for the writer to fill in or delete. All of it is optional, and none of it is sensitive. */
 const PILOT_BODY = ['Any of the following would help us to understand your interest. Please leave out whatever you prefer not to share.', '', 'Name:', 'Organisation:', 'Country:', 'Type of installation:', 'Approximate installed capacity, if applicable:', 'Monitoring requirements:', '', 'Please do not send passwords, credentials, customer files or detailed operational records.'].join('\r\n');
 
+/** Offered in a request for further information (docs/118). The first two lines are what REAP needs to answer; the rest is optional. */
+const INFORMATION_BODY = ['Please tell us who you are and what you would like to know. Leave out whatever you prefer not to share.', '', 'Name:', 'Organisation:', 'Information requested:', 'Purpose, in a sentence:', '', 'Please do not send confidential documents, passwords or credentials.'].join('\r\n');
+
 /** route: [address, subject, optional body] */
 export const ROUTES = {
   commercial: ['enquiries', 'Tropos Systems | Commercial Enquiry'],
@@ -29,6 +32,8 @@ export const ROUTES = {
   partnerBusiness: ['partnerships', 'Tropos Systems | Commercial Partnership'],
   partnerTechnology: ['partnerships', 'Tropos Systems | Technology Partnership'],
   partnerInstitution: ['partnerships', 'Tropos Systems | Institutional Partnership'],
+  investor: ['partnerships', 'Tropos Systems | Investor and Finance Enquiry'],
+  information: ['partnerships', 'Tropos Systems | Request for Information', INFORMATION_BODY],
 };
 export const addressOf = (route) => ADDRESS[ROUTES[route][0]];
 /** The link of a route. An unknown route stops the build instead of leading nowhere. */

@@ -34,6 +34,7 @@
 | Driver | [55](55-driver-maps-offline.md) maps and offline, [70](70-driver-native-testing.md) and [104](104-mobile-readiness.md) phones |
 | Transition | [69](69-tropos-transition.md), [71](71-transition-submission-workshop.md) submissions, [72](72-transition-reporting.md) reports, [75](75-cross-product-reporting.md) contributions from other products (off), [116](116-programme-mrv.md) MRV of programmes: a proposal, nothing built |
 | What is whose | [117](117-intellectual-property-inventory.md) inventory for counsel (draft), [licences](sbom/licences.md) |
+| Partners and investors | [118](118-partner-information-room.md) what is public, a room for the rest (proposal, nothing switched on), decisions |
 | Field and Edge | [98](98-field-edge-contracts-and-plan.md) contracts and migration numbers |
 | Intelligence | [83](83-tropos-intelligence.md) architecture, [84](84-ai-governance.md) governance, [85](85-energy-copilot.md) Copilot, [105](105-intelligence-evaluation.md) evaluation |
 | Public data | [public-data](public-data/README.md): [sources](public-data/source-register.md), [licences](public-data/licensing-matrix.md), [dictionary](public-data/data-dictionary.md), [permission requests](public-data/permission-requests.md) |

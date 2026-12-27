@@ -189,7 +189,7 @@ test('as published: scripts run from the folder of the application only, so noth
 
 test('Experience Centre: a card opens as a whole, previews lead on and back, pictures enlarge (C.11F)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const [list, n] of [['.journeys > li', 3], ['.cards > li', 7]] as const) for (let i = 0; i < n; i++) {
+  for (const [list, n] of [['.journeys > li', 5], ['.cards > li', 7]] as const) for (let i = 0; i < n; i++) {
     await page.goto(`${base}/`); const card = page.locator(list).nth(i); expect(await page.locator(list).count()).toBe(n); await card.scrollIntoViewIfNeeded();
     const to = new URL(await card.locator('a').evaluate((a) => (a as HTMLAnchorElement).href)).pathname, b = (await card.boundingBox())!; await page.mouse.click(b.x + b.width - 14, b.y + 14); await expect.poll(() => new URL(page.url()).pathname).toBe(to);
   }
@@ -198,4 +198,8 @@ test('Experience Centre: a card opens as a whole, previews lead on and back, pic
   await page.getByRole('button', { name: /Enlarge image/ }).first().click(); await expect(page.locator('#view-field')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#view-field')).toBeHidden();
   for (const next of previews.slice(1)) { await page.locator('.pager li').last().getByRole('link').click(); await expect(page).toHaveURL(`${base}/${next}/`); }
   await page.getByRole('link', { name: 'Return to the Experience Centre' }).click(); await expect(page).toHaveURL(`${base}/`);
+});
+
+test('Experience Centre: larger text does not push the page sideways on a phone (C.11G)', async ({ page }) => {
+  for (const width of [360, 390]) for (const p of ['/', '/operations/']) { await page.setViewportSize({ width, height: 800 }); await page.goto(base + p); await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; }); expect(await page.evaluate(() => document.documentElement.scrollWidth), `${p} ${width}`).toBeLessThanOrEqual(width); }
 });

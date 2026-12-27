@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADDRESS, ROUTES, mailto } from '../src/contact.mjs';
-import { GROUPS, PAGES, PRODUCTS, SCREENS, SEGMENTS, STAGE } from '../src/content.mjs';
+import { GROUPS, PAGES, PRODUCTS, SCREENS, SEGMENTS, STAGE, WORK } from '../src/content.mjs';
+import { ECO, RELATIONS } from '../src/art.mjs';
 import { CACHE, NOINDEX, SECURITY, cacheRules, sameCache } from '../deploy/headers.mjs';
 import { createSiteServer } from '../scripts/serve.mjs';
 
@@ -51,7 +52,7 @@ test('seven products, each on the portfolio page, in the menus, with a page and 
     assert.match(page(dist, x.slug), /<figure class="shot[^"]*"><button type="button" class="zoom"[^>]*><img src="\.\.\/assets\//, x.slug);
     assert.match(page(dist, x.slug), new RegExp(`<h1[^>]*>${x.name}</h1>`));
   }
-  assert.match(page(dist, 'index'), /<a class="btn ghost" href="\.\/products\/">Discover our products/);
+  assert.match(page(dist, 'index'), /<a class="btn" href="\.\/products\/">Explore the platform/);
   assert.match(words(page(dist, 'products')), /The common foundation of all seven products\. It is not offered separately/);
 });
 
@@ -125,9 +126,9 @@ test('no absolute statement that the software cannot keep: security, loss, gaps,
 
 // C.11F: what the editorial guide (docs/handbook/17-editorial-guide.md) retired, and the marketing language it rules out.
 test('the retired phrases and generic marketing language do not come back', () => {
-  const retired = /needs a person|sends a person|customer allows it|someone else checks|how a visit goes|supervisor.s side|go and see|off means off|not a box|charger that fits|by a person who may|said, not drawn|outages and doubt|island realities|revolutionary|game.chang|cutting.edge|seamless|unlock the power|empowering|rapidly evolving|transforming the landscape|redefining|where innovation|comprehensive suite|unleash|synthetic/i;
+  const retired = /needs a person|sends a person|customer allows it|someone else checks|how a visit goes|supervisor.s side|go and see|off means off|not a box|charger that fits|by a person who may|said, not drawn|outages and doubt|island realities|revolutionary|game.chang|cutting.edge|seamless|unlock the power|empowering|rapidly evolving|transforming the landscape|redefining|where innovation|comprehensive suite|unleash|synthetic|built tropos for|built for the people|not just .{0,40}\bbut\b|rapidly|stakeholder/i;
   for (const [f, s] of pages(pub)) assert.doesNotMatch(words(s), retired, f);
-  const shown = page(pub, 'index').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/(<\/summary>)[\s\S]*?<\/details>/g, '$1').replace(/<figcaption>[\s\S]*?<\/figcaption>/g, ' ');
+  const shown = page(pub, 'index').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/(<\/summary>)[\s\S]*?<\/details>/g, '$1').replace(/<figcaption>[\s\S]*?<\/figcaption>/g, ' ').replace(/(<p class="eco-say"[^>]*><span>[^<]*<\/span>)[\s\S]*?<\/p>/, '$1') /* one of its sentences shows at a time */;
   const count = words(shown.slice(shown.indexOf('<main'), shown.indexOf('</main>'))).trim().split(' ').length; assert.ok(count < 640, `the home page shows ${count} words`);
 });
 
@@ -146,7 +147,7 @@ test('enquiries: every route goes to the approved address with the approved subj
     energy: `${E} Tropos Energy | Solar Asset Performance`, field: `${E} Tropos Field | Service and Maintenance`, edge: `${E} Tropos Edge | Equipment Monitoring`, operations: `${E} Tropos Operations | EV Charging and Fleets`,
     driver: `${E} Tropos Driver | General Enquiry`, intelligence: `${E} Tropos Intelligence | Energy Analytics`, transition: `${E} Tropos Transition | Energy Reporting`, transitionPartner: `${N} Tropos Transition | Institutional Collaboration`,
     pilot: `${P} Tropos Systems | Pilot Programme Interest`, pilotSolar: `${P} Tropos Energy | Pilot Expression of Interest`, pilotField: `${P} Tropos Field | Pilot Expression of Interest`, pilotInstitution: `${P} Tropos Transition | Institutional Pilot`,
-    partnerBusiness: `${N} Tropos Systems | Commercial Partnership`, partnerTechnology: `${N} Tropos Systems | Technology Partnership`, partnerInstitution: `${N} Tropos Systems | Institutional Partnership`,
+    partnerBusiness: `${N} Tropos Systems | Commercial Partnership`, partnerTechnology: `${N} Tropos Systems | Technology Partnership`, partnerInstitution: `${N} Tropos Systems | Institutional Partnership`, investor: `${N} Tropos Systems | Investor and Finance Enquiry`, information: `${N} Tropos Systems | Request for Information`,
   });
   assert.throws(() => mailto('nobody'), /unknown enquiry route/);
 });
@@ -156,7 +157,7 @@ test('enquiries: every link on every page is one of these routes, encoded, with 
     for (const l of links(s)) {
       assert.ok(known.has(`${l.to} ${l.subject}`), `${f}: ${l.to} ${l.subject}`); used.add(`${l.to} ${l.subject}`);
       assert.doesNotMatch(l.raw, /[ |]|\+/, `${f}: a space or a bar that is not encoded`); assert.ok(l.keys.every((k) => ['subject', 'body'].includes(k)), f);
-      assert.equal(!!l.body, l.to.startsWith('pilots@'), f); if (l.body) { assert.match(l.body, /leave out whatever you prefer/); assert.match(l.body, /Name:\r\n.*Organisation:\r\n.*Country:/s); assert.match(l.body, /do not send passwords/); }
+      assert.equal(!!l.body, l.to.startsWith('pilots@') || /Request for Information$/.test(l.subject), f); if (l.body) assert.match(l.body, /leave out whatever you prefer/i); if (l.to.startsWith('pilots@')) { assert.match(l.body, /leave out whatever you prefer/); assert.match(l.body, /Name:\r\n.*Organisation:\r\n.*Country:/s); assert.match(l.body, /do not send passwords/); }
     }
     for (const [a] of s.matchAll(/[\w.+-]+@[\w-]+\.[\w.]*\w/g)) assert.ok(Object.values(ADDRESS).includes(a), `${f}: ${a}`);
     assert.doesNotMatch(words(s), /not open yet|contact details (?:will )?appear|awaiting approval|coming soon|currently unavailable|sign-in is not available/i, f);
@@ -168,10 +169,27 @@ test('enquiries: the pages offer what they should', () => {
   const on = (slug) => { const s = page(pub, slug); return links(s.slice(s.indexOf('<main'), s.indexOf('</main>'))).map((l) => `${l.to.split('@')[0]} ${l.subject}`); };
   for (const x of PRODUCTS) assert.ok(on(x.slug).includes(`enquiries ${ROUTES[x.slug][1]}`), x.slug);
   assert.ok(on('energy').includes('pilots Tropos Energy | Pilot Expression of Interest')); assert.ok(on('field').includes('pilots Tropos Field | Pilot Expression of Interest')); assert.ok(on('transition').includes('partnerships Tropos Transition | Institutional Collaboration'));
-  assert.deepEqual(on('index'), ['enquiries Tropos Systems | Commercial Enquiry']); assert.match(page(pub, 'index'), /<a class="btn" href="\.\/contact\/">Get in touch/);
-  assert.ok(on('about').includes('info Tropos Systems | General Information')); assert.ok(on('pilot').every((x) => x.startsWith('pilots '))); assert.equal(new Set(on('pilot')).size, 4);
+  assert.deepEqual(on('index'), [], 'the home page leads to the pages where an enquiry is explained'); assert.match(page(pub, 'index'), /<a class="btn" href="\.\/contact\/">Get in touch/);
+  assert.ok(on('about').includes('info Tropos Systems | General Information')); for (const k of ['investor', 'information', 'partnerInstitution', 'partnerBusiness', 'partnerTechnology']) assert.ok(on('partners').includes(`partnerships ${ROUTES[k][1]}`), k); assert.ok(on('partners').every((x) => x.startsWith('partnerships ')));
+  assert.ok(on('pilot').every((x) => x.startsWith('pilots '))); assert.equal(new Set(on('pilot')).size, 4);
   const contact = page(pub, 'contact'); for (const a of Object.values(ADDRESS)) assert.match(contact, new RegExp(`<span class="addr" id="a-\\w+">${a}</span>`), a);
   for (const [f, s] of pages(pub)) assert.match(s.slice(s.indexOf('<footer')), /class="mail" href="mailto:info@tropos\.systems/, f);
+});
+
+// C.11G: what stands on the page for partners and investors is for everyone, and for good.
+test('partners and investors: proposals are called proposals, nothing is offered for sale, and nothing confidential is on the page', () => {
+  const s = page(pub, 'partners'), w = words(s);
+  assert.match(w, /proposals to be tested in the first pilots.*None of them is on sale yet/); assert.match(w, /No customer has used it and no independent company has examined it/);
+  assert.match(w, /not an offer of securities, an invitation to invest or financial advice, and REAP is not announcing a fundraising/); assert.match(w, /programme-level monitoring and verification is a development objective\. It has not been built, and no institution has approved it/);
+  assert.doesNotMatch(w, /\bvaluation|equity|shareholder|return on|\bROI\b|market size|TAM\b|projection|forecast revenue|raising (?:capital|funds)|seed round|our (?:partners|investors|revenue)|proven|market.ready|bankable|International Solar Alliance|\bISA\b|UNFCCC|(?:USD|US\$|EC\$|XCD|€|£)\s?\d|\d+(?:\.\d+)? ?(?:%|per cent|million|billion)/i);
+  assert.doesNotMatch(s, /log ?in|sign ?in|password"|data room/i, 'no door that leads nowhere'); assert.match(w, /no public registration and no shared password/);
+  for (const [f, x] of pages(pub)) if (f !== '404.html') assert.match(x.slice(x.indexOf('<header'), x.indexOf('</header>')), /href="[./]*partners\/"/, `${f}: in the main navigation`);
+});
+test('the picture of the platform and the three situations name real products, and lead to steps that exist', async () => {
+  const slugs = PRODUCTS.map((x) => x.slug).sort(); assert.deepEqual(ECO.map(([k]) => k).sort(), slugs); for (const r of RELATIONS) for (const k of r) assert.ok(slugs.includes(k), k);
+  const { PREVIEWS, JOURNEYS } = await import('../../../tools/public-demo/previews.mjs'), exists = (to) => { const [, slug, rest] = /^(\w+)\/(.*)$/.exec(to); if (slug === 'energy') return !rest || JOURNEYS.some(([k]) => rest === `?journey=${k}`); return !!PREVIEWS[slug] && (!rest || Number(/^#step-(\d)$/.exec(rest)?.[1]) <= PREVIEWS[slug].steps.length); };
+  for (const x of WORK) assert.ok(exists(x.demo[0]), x.demo[0]); for (const x of SEGMENTS) { assert.ok(x.next, x.id); if (x.next[0] === 'demo') assert.ok(exists(x.next[1]), x.next[1]); }
+  const files = pages(pub).map(([f]) => f); assert.ok(!files.some((f) => /room|prototype|confidential/i.test(f)), 'no draft and no restricted page in the public build');
 });
 
 test('sign-in links appear only for addresses that were given, and only to https; without one nothing is said', () => {
@@ -292,7 +310,7 @@ test('cache rules are compared by what they say, not by how they are written (C.
 
 test('the public demonstration is named only in a build that is given its address, and then on every page that offers it (C.11D)', () => {
   const url = 'https://demo.example.invalid', offers = ['index', 'energy', 'field', 'pilot', 'contact', 'solutions'], open = path.join(kept, 'open');
-  for (const dir of [dist, pub]) for (const slug of offers) assert.ok(!/demo\.|Explore the demonstration|Try Tropos Energy|undefined/.test(page(dir, slug)), slug);
+  for (const dir of [dist, pub]) for (const slug of offers) assert.ok(!/demo\.|Explore the demonstration|Try Tropos Energy|Experience Tropos|undefined/.test(page(dir, slug)), slug);
   try { build({ SITE_DEMO_URL: url }); cpSync(dist, open, { recursive: true }); assert.throws(() => build({ SITE_DEMO_URL: 'javascript:alert(1)' })); } finally { build({}); }
   for (const slug of offers) assert.ok(page(open, slug).includes(`href="${url.replace(/&/g, '&#38;')}/${['energy', 'field'].includes(slug) ? `${slug}/` : ''}"`), slug);
   for (const [f, s] of pages(open)) assert.ok(s.slice(s.indexOf('<footer')).includes(`href="${url}/">Demonstration`), f);

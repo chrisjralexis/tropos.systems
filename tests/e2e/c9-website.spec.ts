@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 
 const PRODUCTS = ['Tropos Energy', 'Tropos Field', 'Tropos Edge', 'Tropos Operations', 'Tropos Driver', 'Tropos Transition', 'Tropos Intelligence'];
-const paths = ['/', ...['products', 'energy', 'field', 'edge', 'operations', 'driver', 'transition', 'intelligence', 'solutions', 'about', 'pilot', 'contact', 'privacy'].map((p) => `/${p}/`), '/no/such/page'];
+const paths = ['/', ...['products', 'energy', 'field', 'edge', 'operations', 'driver', 'transition', 'intelligence', 'solutions', 'about', 'pilot', 'partners', 'contact', 'privacy'].map((p) => `/${p}/`), '/no/such/page'];
 let server: ChildProcess, base = '';
 test.beforeAll(async () => {
   execFileSync('node', ['apps/website/build.mjs'], { stdio: 'pipe' });
@@ -86,7 +86,7 @@ test('on a phone one menu holds everything, and the skip link leads past it', as
   await expect(menu).toBeVisible();
   expect(await fits(page)).toBe(true);
   await menu.getByRole('link', { name: 'Pilots' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Register your interest in a Tropos pilot' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'See how your solar site is performing' })).toBeVisible();
 });
 
 test('movement: what is scrolled to is fully visible, and nobody who prefers less of it gets any', async ({ page }) => {

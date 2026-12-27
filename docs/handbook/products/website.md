@@ -7,7 +7,7 @@ A merge changes nothing online: a person builds and uploads. How to publish, che
 
 ## What it is
 
-A static site: HTML, CSS, a font and pictures: a home page, all products, one page for each of the seven, solutions, pilot, about, contact and privacy. No scripts, forms, cookies, analytics or requests to other sites, and no
+A static site: HTML, CSS, a font and pictures: a home page, all products, one page for each of the seven, solutions, pilot, about, partners and investors, contact and privacy. No scripts, forms, cookies, analytics or requests to other sites, and no
 connection to the products or their data. It can be hosted anywhere.
 
 | File | Role |
@@ -46,10 +46,12 @@ Browser checks: `tests/e2e/c9-website.spec.ts` (accessibility, 320 px and wider,
 
 ## Rules that must stay
 
-- **No script, also not for menus, enlarged pictures and movement.** Menus and pictures are the browser's own popovers, the example on the home page is six `details` of one name, movement is CSS, and there is none for people who asked for less.
+- **No script, also not for menus, enlarged pictures and movement.** Menus and pictures are the browser's own popovers, the situations on the home page and the example on the Energy page are `details` of one name, movement is CSS, and there is none for people who asked for less.
 - **A card that can be opened is one link over its whole surface** (`.lift`): the link of its heading is stretched over it. No second control on it. A card without a destination does not use the class. An address that can be copied stands above the link.
 - **Enquiries are `mailto:` links with a subject from `contact.mjs`.** No form, no copy of the message, no record or name in the link. A new purpose is a new route there, and a line in the test.
 - **Movement never fades.** Text may shift into its place; it has its full contrast from the first moment. A test reads it with the movement at its beginning.
+- **The picture of the platform** shows which products work together: `RELATIONS` in `art.mjs` is the list, and the styles for pointing and for the keyboard are made from it.
+- **The page for partners and investors stays public in every word.** What is confidential is never in the build ([118](../../118-partner-information-room.md)). No sign-in link without a room behind it.
 - **Core is infrastructure,** not a product for sale: it is explained where the products share it.
 - **Every product says at the top how far it is,** and every capability under "Current position" has an explained label.
 - **No claims that are not true today:** no customers, partners, testimonials, prices, certificates or savings. No statement that is stronger than the software either ("nothing is lost", "always available"). Tests look for them.

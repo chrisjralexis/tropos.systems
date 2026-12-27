@@ -12,12 +12,16 @@ Write as an experienced renewable energy engineer speaking to a customer or a pr
 - **Use the trade's words** where the reader knows them, and explain them where they may not: expected yield, performance ratio, irradiance, reporting boundary.
 - **Let sentences differ in length.** Three short statements in a row sound like a machine. So does a paragraph in which every sentence has the same shape.
 - **One idea in a paragraph, one purpose in a section.** If nobody would miss it, delete it.
+- **State the problem, then the product.** What it costs somebody not to know comes first; the function that answers it follows. A list of functions is a product guide, not a page for a customer (C.11G).
+- **A scene at most twice on the whole site.** An opening with a van, a minister or a supermarket wears out quickly. Decorative wisdom ("lost generation does not announce itself") is cut.
+- **Never "built for the people who …"** or any other sentence that would fit every company.
 - **Give an example instead of an adjective.** "Three brands on five roofs" says more than "comprehensive".
 
 ## 2 · Names
 
 | Use | For |
 |---|---|
+| **Energy and mobility intelligence** | The brand line, decided by the owner on 27 December 2026. It is the heading of the home page, with "Developed in Grenada for the Caribbean" above it, and stays as it is |
 | **Tropos Systems** | The platform. "Tropos" is enough after the first mention |
 | **REAP**, introduced as Renewable Energy Asset Performance Ltd. (REAP) | The company: a renewable energy engineering company in Grenada. REAP offers services, answers enquiries and employs engineers. Software does none of these |
 | Tropos Energy, Field, Edge, Operations, Driver, Transition, Intelligence | The products, always with "Tropos" at first mention |
@@ -53,6 +57,10 @@ Every public statement must be true on the day it is published, of the whole and
 - **Automation:** say who decides. A low figure does not raise a work order; a completed visit is not engineering acceptance.
 - **Compatibility:** "compatible CSV files, validated before use". No unconditional support for a manufacturer. No equipment has been connected to Tropos Edge.
 - **Institutions:** no adoption, endorsement or official status. MRV of programmes is not a capability ([116](../116-programme-mrv.md)).
+- **Performance:** "reference yield" or "expected yield" is fixed and not adjusted for the weather of a period (B24). Say so wherever a short period is compared.
+- **Edge readings** appear beside the equipment; they do not feed performance figures yet.
+- **Methods:** REAP's engineers *will* review the calculations. Nobody has done so yet.
+- **Partners and investors:** offers are proposals. No projection, price, market size, valuation or term, no "our partners", and the notice that REAP is not announcing a fundraising. A figure about the market needs a source that somebody has opened ([118](../118-partner-information-room.md)).
 - **Commerce:** a pilot is being prepared. An enquiry is welcome and guarantees nothing. No prices, savings, response times or customers.
 - **Security and privacy:** no "fully secure", "always available", "nothing is lost". The privacy page describes what happens, and says that a lawyer has not reviewed it.
 
