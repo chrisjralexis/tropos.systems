@@ -123,6 +123,8 @@ The results of the commit that was merged stand in the checks of #112.
 
 **Found by Firefox and WebKit in the next run.** The cards of the products page slid by 22 px as they came into view, and a press near the edge could miss. A card holds still now. Text blocks still move.
 
+**After the merge, one failure on `main` (WebKit), a fault of the test.** It read the position of a panel and of its section one after the other while the page still scrolled. Read together in every frame of the scroll, the panel stays at least 35 px inside; read three frames apart, the same page seems wrong by up to 901 px. The test reads both at once now, with the same limit.
+
 ## 7. Speed
 
 A phone with a slow connection (1.6 Mbit/s, 150 ms, processor four times slower), median of three.
@@ -167,7 +169,7 @@ The home page loads one picture more, below the first screen. The shift on the p
 
 ## 10. For the owner
 
-1. **Test the four mailboxes in both directions before the upload.** In December the domain told the world that nobody may send mail in its name. If that is unchanged, enquiries may arrive and every answer is rejected ([106 §11](../106-website-publication-runbook.md#11--the-addresses-for-enquiries)).
+1. ~~Test the four mailboxes in both directions before the upload.~~ On 27 December 2026 the owner reported that mail works both ways; not checked from here ([106 §11](../106-website-publication-runbook.md#11--the-addresses-for-enquiries)).
 2. **Upload both folders,** then run the two checks and send the result.
 3. **Privacy:** how long correspondence is kept, who reads it, and a lawyer's review (OA-15).
 4. **Transition:** may fictional figures be tried interactively under the names of four real countries?
