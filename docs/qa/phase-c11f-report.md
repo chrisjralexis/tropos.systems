@@ -109,7 +109,17 @@ Four addresses, approved by the owner, in one file (`apps/website/src/contact.mj
 
 ## 6. Tests
 
-@@TESTS@@
+| What | Result |
+|---|---|
+| Website: words, links, addresses, structure, no script | 27 of 27 |
+| Website: cards, enlarged pictures, example, contact cards, picture of the platform | 9 of 9 in Chromium; the same nine run in Firefox and WebKit in CI |
+| Website: accessibility rules (axe), widths, headers | all, on every page |
+| Experience Centre and guide: journeys, keyboard, reduced motion, nothing sent, widths 320 to 1920 | 17 of 17 in Chromium. The demonstration does not run in Firefox or WebKit in CI |
+| Core API, not changed by this work | 1,560 on PostgreSQL, 1,526 on PGlite |
+
+The results of the commit that was merged stand in the checks of #112.
+
+**Found by Firefox in CI, a fault in every browser.** One page faded into the next. For about 300 ms the fade lay over the new page, and every press was lost. A decoration is not worth that: it is gone, and a test reads what lies under the pointer from the first moment. The test fails with the old style.
 
 ## 7. Speed
 

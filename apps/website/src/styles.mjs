@@ -26,7 +26,7 @@ h2{font-size:clamp(1.6875rem,3.1vw,2.5rem);font-weight:600;margin:0 0 16px}
 h3{font-size:1.1875rem;font-weight:600;margin:0 0 8px;letter-spacing:-.012em}
 p{text-wrap:pretty}
 /* Header and menus. Both menus are popovers: they open and close without a script, close on Escape and on a press outside. */
-header.site{background:var(--deep);color:var(--onDark);position:sticky;top:0;z-index:10;border-bottom:1px solid rgba(255,255,255,.09);view-transition-name:site-header}
+header.site{background:var(--deep);color:var(--onDark);position:sticky;top:0;z-index:10;border-bottom:1px solid rgba(255,255,255,.09)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px;min-height:var(--bar)}
 .brand{color:var(--onDark);text-decoration:none;display:inline-flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.13em;font-size:.875rem;white-space:nowrap}
 .brand b{font-weight:400;color:var(--onDarkMuted)}.brand svg{width:30px;height:30px;flex:none}
@@ -223,11 +223,9 @@ footer ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}footer li a{di
 footer a{color:var(--onDarkMuted);text-decoration:none}footer a:hover{color:var(--onDark);text-decoration:underline}footer a[aria-current=page]{color:var(--onDark)}
 footer .fine{border-top:1px solid rgba(255,255,255,.1);margin-top:40px;padding-top:20px;font-size:.8438rem;max-width:none}
 /* ── Movement ── Text moves and never fades (C.11A): while it came in, it was below the contrast that people need to read it, and a reader who
-   stopped scrolling half-way stayed with half-visible text. */
+   stopped scrolling half-way stayed with half-visible text. One page does not fade into the next (C.11F): while it did, about 300 ms, every press was lost. */
 @media (prefers-reduced-motion:no-preference){
 html{scroll-behavior:smooth}
-@view-transition{navigation:auto}
-::view-transition-old(root){animation-duration:140ms}::view-transition-new(root){animation-duration:220ms}
 .menu{opacity:0;translate:0 -10px;transition:opacity var(--base) var(--ease),translate var(--base) var(--ease),display var(--base) allow-discrete,overlay var(--base) allow-discrete}
 .menu:popover-open{opacity:1;translate:0 0}
 @starting-style{.menu:popover-open{opacity:0;translate:0 -10px}}

@@ -24,6 +24,7 @@ never moved to another commit (a correction is a new version).
 - **Added (Website):** four addresses for enquiries, each with its subject, from one file. No form, no script, nothing stored. The privacy page describes correspondence by email and the demonstration.
 - **Added (Website):** product cards that open as a whole and rise under the pointer; pictures that enlarge; an example in six stages; products that can be opened from the picture on the home page. New pictures of Energy from the public demonstration.
 - **Fixed (Website):** pressing outside the open menu also opened what lay under the pointer.
+- **Fixed (Website):** for about 300 ms after each change of page every press was lost, because one page faded into the next. The fade is gone.
 - **Removed (Website):** "Enquiries are not open yet" and the empty sign-in section.
 
 ### The live website, corrected after an independent audit (C.11D, part 1)

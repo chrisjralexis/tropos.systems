@@ -68,6 +68,15 @@ test('a finger needs one tap, and sees no hover', async ({ browser, browserName 
   await ctx.close();
 });
 
+test('a page can be used from its first moment: nothing lies over it after a change of page', async ({ page }) => {
+  // A fade between pages lay over the new one for 300 ms and took every press. Sampled in the page itself, because a test outside it comes too late.
+  await page.addInitScript(() => { const seen: string[] = []; Object.assign(window, { seen }); addEventListener('pageshow', () => { const t = performance.now(), f = () => { seen.push(document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.tagName ?? 'none'); if (performance.now() - t < 350) setTimeout(f, 25); else seen.push('end'); }; f(); }); });
+  await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`);
+  await page.locator('nav.desktop').getByRole('link', { name: 'Contact' }).click(); await expect(page).toHaveURL(`${base}/contact/`);
+  const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen); await expect.poll(async () => (await seen()).at(-1)).toBe('end');
+  expect((await seen()).length).toBeGreaterThan(5); expect(await seen()).not.toContain('HTML');
+});
+
 test('nobody who prefers less movement gets any from a card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`);
   const card = page.locator('.tiles > li').nth(1); await center(card); const b = await box(card); await page.mouse.move(b.x + 40, b.y + 40);
