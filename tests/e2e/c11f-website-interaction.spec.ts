@@ -92,7 +92,9 @@ test('what one presses holds still: a card does not slide after a jump down the 
 
 test('nobody who prefers less movement gets any from a card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`);
-  const card = page.locator('.tiles > li').nth(1); await center(card); const b = await box(card); await page.mouse.move(b.x + 40, b.y + 40);
+  const card = page.locator('.tiles > li').nth(1); await center(card);
+  await page.evaluate(async () => { await document.fonts.ready; for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame); }); // the place after a scroll is settled only in a later frame
+  const b = await box(card); await page.mouse.move(b.x + 40, b.y + 40);
   await page.waitForTimeout(100); expect(await box(card)).toEqual(b); expect(await card.evaluate((e) => getComputedStyle(e).scale)).toBe('none');
 });
 
@@ -152,13 +154,13 @@ test('the picture of the platform shows what works together, to a pointer and to
   test.skip(isMobile, 'a finger does not hover');
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`); const lime = 'rgb(227, 229, 44)';
   const lit = () => page.evaluate((c) => [...document.querySelectorAll('.eco-node')].filter((n) => getComputedStyle(n.querySelector('.eco-box > rect')!).stroke === c).map((n) => /n-(\w+)/.exec(n.getAttribute('class')!)![1]).sort(), lime);
-  const says = () => page.evaluate(() => [...document.querySelectorAll('.eco-say > *')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.textContent));
+  const says = () => page.evaluate(() => [...document.querySelectorAll('.eco-say')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => [...e.children].map((t) => t.textContent).join(' ')));
   const height = () => page.evaluate(() => document.documentElement.scrollHeight), at = await height();
   await page.mouse.move(2, 2); expect(await lit()).toEqual([]); expect(await says()).toEqual(['Select a product to see what it does.']);
   for (const [k, near] of [['energy', ['edge', 'energy', 'field', 'intelligence', 'operations']], ['driver', ['driver', 'operations']], ['transition', ['transition']]] as const) {
     await page.locator(`.n-${k} .eco-box > rect`).hover(); await expect.poll(lit).toEqual([...near]); expect(await says()).toHaveLength(1); expect((await says())[0]).toMatch(new RegExp(k, 'i')); expect(await height()).toBe(at);
   }
-  await page.mouse.move(2, 2); await page.keyboard.press('Tab'); await page.locator('.n-edge').focus(); await expect.poll(async () => (await says())[0]).toMatch(/^Edge/);
+  await page.mouse.move(2, 2); await expect.poll(says).toEqual(['Select a product to see what it does.']); await page.keyboard.press('Tab'); await page.locator('.n-edge').focus(); await expect.poll(async () => (await says())[0]).toMatch(/^Edge/);
 });
 
 test('See Tropos at work: one situation at a time, with the keyboard too, and the way on is a real page', async ({ page }) => {

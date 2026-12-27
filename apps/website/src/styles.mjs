@@ -94,7 +94,7 @@ body:has(.menu.phone:popover-open)>:is(main,footer){visibility:hidden}.menu.phon
 .eco-node:focus{outline:none}.eco-node:focus-visible .eco-box>rect{stroke:var(--lime);stroke-width:3}
 .eco-node:focus-visible .eco-link{stroke:var(--lime)}.eco-m{display:none}
 @media (hover:hover){.eco-node:hover .eco-link{stroke:var(--lime)}.eco-node:hover .eco-box>rect{stroke:var(--lime);fill:#154447}.eco-node:hover .eco-box{transform:scale(1.05)}}
-.eco-rel{transition:stroke var(--base) var(--ease)}.eco-say{display:grid;margin:6px 0 0;text-align:center;font-size:.9375rem;line-height:1.45;color:var(--onDarkMuted)}.eco-say>*{grid-area:1/1;max-width:44ch;margin:auto;text-wrap:balance}.eco-say>:not(:first-child){visibility:hidden}
+.eco-rel{transition:stroke var(--base) var(--ease)}.eco-say{pointer-events:none}.eco-node .eco-say{visibility:hidden}.eco-node:is(:hover,:focus-visible) .eco-say{visibility:visible}.eco-node:is(:hover,:focus-visible)~.eco-ask{visibility:hidden}.eco:hover .eco-node:not(:hover) .eco-say{visibility:hidden}
 ${ECO_CSS}
 @media (hover:none){.eco-say{display:none}}
 /* On a phone the picture is a third of its size: only the names, large enough to read (C.11C). */

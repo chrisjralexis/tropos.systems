@@ -77,6 +77,8 @@ Two expectations changed with the design: the heading of the pilot page, and the
 
 **Found by the second review, corrected, and tested since:** with enlarged text the panel of "See Tropos at work" ran into the next section; an address like `/partners/#information`, opened directly, could end behind the header; on a phone the keyboard reached what lay under the open menu; with enlarged text the Experience Centre was wider than a phone. The last three were there before this phase or came from an older pattern.
 
+**Found by WebKit in CI:** Safari's engine did not change the sentence below the picture of the platform, although it lit the boxes. The sentences are part of the picture now and need no such rule.
+
 The results of the merged commit stand in the checks of #114. This is no certificate of accessibility: nobody has tried the site with a screen reader.
 
 ## 9. Speed

@@ -128,7 +128,7 @@ test('no absolute statement that the software cannot keep: security, loss, gaps,
 test('the retired phrases and generic marketing language do not come back', () => {
   const retired = /needs a person|sends a person|customer allows it|someone else checks|how a visit goes|supervisor.s side|go and see|off means off|not a box|charger that fits|by a person who may|said, not drawn|outages and doubt|island realities|revolutionary|game.chang|cutting.edge|seamless|unlock the power|empowering|rapidly evolving|transforming the landscape|redefining|where innovation|comprehensive suite|unleash|synthetic|built tropos for|built for the people|not just .{0,40}\bbut\b|rapidly|stakeholder/i;
   for (const [f, s] of pages(pub)) assert.doesNotMatch(words(s), retired, f);
-  const shown = page(pub, 'index').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/(<\/summary>)[\s\S]*?<\/details>/g, '$1').replace(/<figcaption>[\s\S]*?<\/figcaption>/g, ' ').replace(/(<p class="eco-say"[^>]*><span>[^<]*<\/span>)[\s\S]*?<\/p>/, '$1') /* one of its sentences shows at a time */;
+  const shown = page(pub, 'index').replace(/<div class="hero-art">[\s\S]*?<\/svg><\/div>/, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/(<\/summary>)[\s\S]*?<\/details>/g, '$1').replace(/<figcaption>[\s\S]*?<\/figcaption>/g, ' ');
   const count = words(shown.slice(shown.indexOf('<main'), shown.indexOf('</main>'))).trim().split(' ').length; assert.ok(count < 640, `the home page shows ${count} words`);
 });
 
