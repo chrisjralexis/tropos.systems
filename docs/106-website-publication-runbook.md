@@ -195,7 +195,7 @@ Since 26 December 2026 the site invites enquiries, on the owner's instruction. F
 The mailboxes belong to the owner's Microsoft 365. Nothing here sends, reads or tests mail. **The owner checks before the upload:**
 
 1. **Each address receives** a message from an address outside the company, for example from a private mailbox, and somebody named reads it, with a deputy.
-2. **Answers arrive.** Until December 2026 the records of the domain told the world that nobody may send mail as `tropos.systems` (`v=spf1 -all`, an empty DKIM key, DMARC `p=reject`). If they are unchanged, enquiries may arrive while **every answer is rejected**. Microsoft 365 shows the MX, SPF and DKIM records that the domain needs. Then answer a test from two different providers and look into the spam folder.
+2. **Answers arrive.** Until December 2026 the records of the domain told the world that nobody may send mail as `tropos.systems` (`v=spf1 -all`, an empty DKIM key, DMARC `p=reject`). If they are unchanged, enquiries may arrive while **every answer is rejected**. Microsoft 365 shows the MX, SPF and DKIM records that the domain needs. Then answer a test from two different providers and look into the spam folder. **27 December 2026: the owner reports that mail works in both directions.** Which providers were tried was not said, and nothing was checked from this project.
 3. **The name that a recipient sees** is "Tropos Systems by REAP", and no internal address appears in the answer or its header `Reply-To`.
 4. **Open:** how long messages are kept, and who may read them. The privacy page makes no statement about either (OA-15).
 

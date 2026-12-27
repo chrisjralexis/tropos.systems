@@ -121,8 +121,9 @@ test('the example: one stage is open at a time, by pointer or keyboard, and says
       await expect(stages.nth(i).locator('dd').first()).toHaveText(who); await expect(stages.nth(i).locator('dd').first()).toBeVisible();
       expect(await fits(page)).toBe(true);
     }
-    // What belongs to the stage stays inside its section.
-    const end = await box(page.locator('.walk details[open] .panel')), section = await box(page.locator('.s-walk')); expect(end.y + end.h).toBeLessThanOrEqual(section.y + section.h);
+    // What belongs to the stage stays inside its section. Both are read in one go: the page still scrolls smoothly, and two readings differ by the way between.
+    const over = await page.evaluate(() => document.querySelector('.walk details[open] .panel')!.getBoundingClientRect().bottom - document.querySelector('.s-walk')!.getBoundingClientRect().bottom);
+    expect(over).toBeLessThanOrEqual(0);
   }
 });
 
