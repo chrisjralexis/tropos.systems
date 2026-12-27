@@ -241,7 +241,8 @@ html{scroll-behavior:smooth}
 @keyframes pulse{from{stroke-dashoffset:8}to{stroke-dashoffset:-102}}
 @keyframes lit{70%{stroke:#3B7C7F}85%{stroke:#E3E52C}}
 }
-/* Sections come in as they are scrolled to, where the browser can tie an animation to scrolling. Nothing is hidden, there or elsewhere. */
+/* Sections come in as they are scrolled to, where the browser can tie an animation to scrolling. Nothing is hidden, there or elsewhere.
+   Never on a card that opens a page: what one presses holds still (C.11F). */
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference) and (min-width:700px){
 .reveal{animation:reveal linear both;animation-timeline:view();animation-range:entry 0% entry 45%}
 @keyframes reveal{from{translate:0 22px}}

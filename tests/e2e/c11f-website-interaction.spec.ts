@@ -77,6 +77,19 @@ test('a page can be used from its first moment: nothing lies over it after a cha
   expect((await seen()).length).toBeGreaterThan(5); expect(await seen()).not.toContain('HTML');
 });
 
+test('what one presses holds still: a card does not slide after a jump down the page', async ({ page }) => {
+  // It moved by 22 px one frame after the jump, and a press near its edge missed it.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const at of ['', 'products/', 'energy/', 'contact/']) {
+    await page.goto(`${base}/${at}`); const cards = page.locator('.lift'); const n = await cards.count(); expect(n).toBeGreaterThan(2);
+    for (let i = 0; i < n; i++) {
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      const [first, then] = await cards.nth(i).evaluate(async (e) => { const frame = () => new Promise(requestAnimationFrame); await frame(); await frame(); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const y = () => e.getBoundingClientRect().y, a = y(); for (let k = 0; k < 4; k++) await frame(); return [a, y()] as const; });
+      expect(Math.abs(first - then), `${at} card ${i} moved`).toBeLessThan(1);
+    }
+  }
+});
+
 test('nobody who prefers less movement gets any from a card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`);
   const card = page.locator('.tiles > li').nth(1); await center(card); const b = await box(card); await page.mouse.move(b.x + 40, b.y + 40);

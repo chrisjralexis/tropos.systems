@@ -112,7 +112,7 @@ Four addresses, approved by the owner, in one file (`apps/website/src/contact.mj
 | What | Result |
 |---|---|
 | Website: words, links, addresses, structure, no script | 27 of 27 |
-| Website: cards, enlarged pictures, example, contact cards, picture of the platform | 9 of 9 in Chromium; the same nine run in Firefox and WebKit in CI |
+| Website: cards, enlarged pictures, example, contact cards, picture of the platform | 10 of 10 in Chromium; the same ten run in Firefox and WebKit in CI |
 | Website: accessibility rules (axe), widths, headers | all, on every page |
 | Experience Centre and guide: journeys, keyboard, reduced motion, nothing sent, widths 320 to 1920 | 17 of 17 in Chromium. The demonstration does not run in Firefox or WebKit in CI |
 | Core API, not changed by this work | 1,560 on PostgreSQL, 1,526 on PGlite |
@@ -120,6 +120,8 @@ Four addresses, approved by the owner, in one file (`apps/website/src/contact.mj
 The results of the commit that was merged stand in the checks of #112.
 
 **Found by Firefox in CI, a fault in every browser.** One page faded into the next. For about 300 ms the fade lay over the new page, and every press was lost. A decoration is not worth that: it is gone, and a test reads what lies under the pointer from the first moment. The test fails with the old style.
+
+**Found by Firefox and WebKit in the next run.** The cards of the products page slid by 22 px as they came into view, and a press near the edge could miss. A card holds still now. Text blocks still move.
 
 ## 7. Speed
 
@@ -134,7 +136,7 @@ A phone with a slow connection (1.6 Mbit/s, 150 ms, processor four times slower)
 | Experience Centre | 160 → 162 KB | 1,328 → 1,432 ms | 0 → 0 |
 | Energy demonstration | 337 → 339 KB | 1,716 → 1,740 ms | 0.08 → 0.07 |
 
-The home page loads one picture more, below the first screen. The stylesheet grew from 23 to 34 KB before compression.
+The home page loads one picture more, below the first screen. The shift on the products page is one line of the introduction that wraps differently when the font arrives; up to 0.1 counts as good. The stylesheet grew from 23 to 34 KB before compression.
 
 ## 8. Marks
 

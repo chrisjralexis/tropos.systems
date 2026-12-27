@@ -25,6 +25,7 @@ never moved to another commit (a correction is a new version).
 - **Added (Website):** product cards that open as a whole and rise under the pointer; pictures that enlarge; an example in six stages; products that can be opened from the picture on the home page. New pictures of Energy from the public demonstration.
 - **Fixed (Website):** pressing outside the open menu also opened what lay under the pointer.
 - **Fixed (Website):** for about 300 ms after each change of page every press was lost, because one page faded into the next. The fade is gone.
+- **Fixed (Website):** product cards slid by 22 px as they came into view, so that a press near the edge could miss. A card holds still until the pointer is on it.
 - **Removed (Website):** "Enquiries are not open yet" and the empty sign-in section.
 
 ### The live website, corrected after an independent audit (C.11D, part 1)
