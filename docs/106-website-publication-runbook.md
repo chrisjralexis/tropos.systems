@@ -35,7 +35,7 @@ On the day itself, look at three things: the padlock in the address bar, `www.tr
 |---|---|---|---|
 | 1 | Confirm that REAP holds `tropos.systems`: registrar, account, renewal date, two-step sign-in, transfer lock | Owner | OA-09 |
 | 2 | Legal texts reviewed: the privacy page, the name "Tropos Systems", the description of REAP | Counsel | OA-15, OA-05 |
-| 3 | Contact details to publish, or the decision to publish none | Owner | OA-26 |
+| 3 | Contact details: four addresses, approved on 26 December 2026. Receiving and answering tested (§11) | Owner | OA-26 |
 | 4 | Read every page. Each status label must still be true on that day | Owner, with a developer | OA-26 |
 | 5 | Approve one commit for publication, by its number | Owner | OA-26 |
 | 6 | Choose the host (§3) | Owner | OA-26 |
@@ -188,16 +188,16 @@ An independent audit read the live site on 24 December 2026 (version `a80b1dc`).
 
 **What the free plan can carry.** 300 credits a month; a publication costs 15, a gigabyte of traffic about 20 (third-party figures of 2026; look at the account). When they are used up, **every project of the account pauses until the next month**, and more cannot be bought. For the website alone this is plenty: a first visit takes about 0.3 MB. It is the reason not to put a demonstration with many files into the same account.
 
-## 11 · An address for enquiries
+## 11 · The addresses for enquiries
 
-Nothing is built that collects enquiries, and no mailbox exists. The names `hello` and `pilots` at the domain are proposals. When an address is approved, it is **one line**: `CONTACT.email` in `apps/website/src/content.mjs`. The contact page, the pilot page and the calls to action then change from "not open yet" by themselves. A plain `mailto:` link; no form, no tracker, no customer system.
+Since 26 December 2026 the site invites enquiries, on the owner's instruction. Four addresses, each for its purpose: `enquiries@tropos.systems` (products, technical questions, demonstrations), `info@tropos.systems` (company, media, privacy), `pilots@tropos.systems`, `partnerships@tropos.systems`. They and the subject of every link stand in `apps/website/src/contact.mjs`; the demonstration uses the same file. A link opens the visitor's own mail program. No form, no tracker, no customer system.
 
-Before that line is changed, in this order:
+The mailboxes belong to the owner's Microsoft 365. Nothing here sends, reads or tests mail. **The owner checks before the upload:**
 
-1. **A mailbox** with a provider, read every working day by a named person and a deputy.
-2. **The mail records of the domain.** Today `v=spf1 -all`, an empty DKIM key and DMARC `p=reject` tell the world that nobody may send mail as `tropos.systems`. This is right without a mailbox and **stops every answer** with one. Set the provider's MX, SPF and DKIM first, send a test to two different providers, and only then change DMARC back to `reject`.
-3. **The privacy page:** who reads the mail, with which provider, how long it is kept.
-4. **What happens with an enquiry:** who answers, within which time, and that no confidential file is asked for by mail.
+1. **Each address receives** a message from an address outside the company, for example from a private mailbox, and somebody named reads it, with a deputy.
+2. **Answers arrive.** Until December 2026 the records of the domain told the world that nobody may send mail as `tropos.systems` (`v=spf1 -all`, an empty DKIM key, DMARC `p=reject`). If they are unchanged, enquiries may arrive while **every answer is rejected**. Microsoft 365 shows the MX, SPF and DKIM records that the domain needs. Then answer a test from two different providers and look into the spam folder.
+3. **The name that a recipient sees** is "Tropos Systems by REAP", and no internal address appears in the answer or its header `Reply-To`.
+4. **Open:** how long messages are kept, and who may read them. The privacy page makes no statement about either (OA-15).
 
 ## 12 · The link to the public demonstration
 

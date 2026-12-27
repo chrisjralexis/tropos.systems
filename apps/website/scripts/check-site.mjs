@@ -7,6 +7,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import { PAGES } from '../src/content.mjs';
+import { ADDRESS } from '../src/contact.mjs';
 import { CACHE, SECURITY, cacheRules, sameCache } from '../deploy/headers.mjs';
 
 const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
@@ -43,7 +44,7 @@ try {
     say(pic?.status === 200 && /^image\//.test(pic.headers['content-type'] ?? ''), 'picture for social networks');
   }
   const lost = await get(at('/no/such/page'));
-  say(lost.status === 404 && /This page does not exist/.test(lost.body), `unknown address: ${lost.status}, own page`);
+  say(lost.status === 404 && /Page not found/.test(lost.body), `unknown address: ${lost.status}, own page`);
   say(['Content-Security-Policy', 'X-Content-Type-Options', 'X-Frame-Options'].every((k) => lost.headers[k.toLowerCase()]), 'unknown address: security headers');
   const gone = await get(at('/assets/no-such-file.css')), rule = cacheRules(gone.headers['cache-control']);
   say(gone.status === 404 && !rule.immutable && (rule['no-cache'] || rule['no-store'] || Number(rule['max-age'] ?? 0) <= 600), `a missing file is not kept as missing (${gone.headers['cache-control'] ?? 'no rule'})`);
@@ -51,6 +52,8 @@ try {
   const css = /<link rel="stylesheet" href="([^"]+)"/.exec(home.body)?.[1] ?? '', style = await get(at(css), { 'accept-encoding': 'gzip' });
   say(style.status === 200 && sameCache(style.headers['cache-control'], CACHE.assets), `files in /assets are cached for a year (${style.headers['cache-control'] ?? 'no rule'})`);
   say(preview || ['gzip', 'br', 'zstd'].includes(style.headers['content-encoding']), `compressed: ${style.headers['content-encoding'] ?? 'no'}`);
+  const contact = await get(at('/contact/')), written = new Set([...contact.body.matchAll(/mailto:([^?"]+)/g)].map((m) => m[1]));
+  say(Object.values(ADDRESS).every((x) => written.has(x)) && [...written].every((x) => Object.values(ADDRESS).includes(x)), `contact page: ${[...written].join(', ') || 'no address'}`);
   say(!/<script|<form|set-cookie/i.test(home.body + JSON.stringify(home.headers)), 'no scripts, forms or cookies');
   // The free plan of Netlify writes its badge into every page. It stays a finding: the page is not as built. The policy above keeps it from running.
   if (/\/\.netlify\/scripts\//.test(home.body)) console.log(`    Netlify added its own script to the page (docs/106 §10). ${/script-src 'none'/.test(home.headers['content-security-policy'] ?? '') ? "script-src 'none' refuses it, so it does not run." : 'NOTHING STOPS IT: the policy is missing.'}`);

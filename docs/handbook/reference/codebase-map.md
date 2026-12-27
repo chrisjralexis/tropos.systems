@@ -484,8 +484,10 @@ Folder: `apps/website/src`
 | File | What it is for |
 |---|---|
 | [`art.mjs`](../../../apps/website/src/art.mjs) | Inline SVG artwork for the corporate website (C.9.2.6; seven products C.10.6). |
-| [`content.mjs`](../../../apps/website/src/content.mjs) | Tropos Systems corporate website: CONTENT (C.9.0.14; redesigned C.9.2.6; seven products C.10.6). Every capability carries an honest status: live — implemented: working software in Tropos today (tested; not yet operated for … |
-| [`styles.mjs`](../../../apps/website/src/styles.mjs) | Tropos Systems website stylesheet (C.9.2.6; refined C.10.6). Brand: deep teal, off-white and lime (the products' palette). |
+| [`contact.mjs`](../../../apps/website/src/contact.mjs) | The four public addresses of Tropos Systems by REAP and the subject of every enquiry link, in one place (C.11F). |
+| [`content.mjs`](../../../apps/website/src/content.mjs) | Tropos Systems corporate website: CONTENT (C.9.0.14; rewritten C.11F). How it is written: docs/handbook/17-editorial-guide.md. |
+| [`figure.mjs`](../../../apps/website/src/figure.mjs) | A picture of the demonstration with its large view, for the corporate website and the Experience Centre (C.11F). |
+| [`styles.mjs`](../../../apps/website/src/styles.mjs) | Tropos Systems website stylesheet (C.9.2.6; refined C.10.6 and C.11F). Also used by the Experience Centre (tools/public-demo). |
 
 ## Web servers and proxies
 
@@ -497,11 +499,11 @@ Folder: `tools`
 | [`demo-status.mjs`](../../../tools/demo-status.mjs) | State of the local demonstration for the Experience Centre: which applications answer, their version and the revision. |
 | [`edge-ingress.mjs`](../../../tools/edge-ingress.mjs) | Tropos Edge ingress (staging gap ST-02/ST-03): the ONLY public route for gateways. |
 | [`public-demo/build.mjs`](../../../tools/public-demo/build.mjs) | Builds the public demonstration into public-demo/: the Experience Centre and the interactive Energy demonstration, as static files (docs/115). npm run build:public-demo for this computer, not to be indexed DEMO_PUBLISH=yes … |
-| [`public-demo/centre.mjs`](../../../tools/public-demo/centre.mjs) | The pages of the public Experience Centre (docs/115): static, without scripts, in the design of the corporate website (its styles, icons and pictures are used, not copied). build.mjs writes them beside the Energy demonstration. |
+| [`public-demo/centre.mjs`](../../../tools/public-demo/centre.mjs) | The pages of the public Experience Centre (docs/115): static, without scripts, in the design of the corporate website (its styles, icons, pictures, cards and enquiry links are used, not copied). build.mjs writes them beside the … |
 | [`public-demo/check.mjs`](../../../tools/public-demo/check.mjs) | Checks a running copy of the public demonstration from outside (docs/115 §7). |
 | [`public-demo/headers.mjs`](../../../tools/public-demo/headers.mjs) | The response headers of the public demonstration (docs/115 §5): those of the corporate website, with a policy of its own, because the Energy demonstration is an application. |
 | [`public-demo/portfolio.ts`](../../../tools/public-demo/portfolio.ts) | The invented portfolio of the public demonstration (C.11D, docs/115). |
-| [`public-demo/previews.mjs`](../../../tools/public-demo/previews.mjs) | What the public Experience Centre says (docs/115). |
+| [`public-demo/previews.mjs`](../../../tools/public-demo/previews.mjs) | What the public Experience Centre says (docs/115; how it is written: docs/handbook/17-editorial-guide.md). |
 | [`public-demo/serve.mjs`](../../../tools/public-demo/serve.mjs) | Shows the built demonstration on this computer with the headers it will have: npm run preview:public-demo, or serve.mjs [port]. |
 | [`vite-api-proxy.mjs`](../../../tools/vite-api-proxy.mjs) | The path /api of the development servers, with the same rules as the servers of a deployment. |
 

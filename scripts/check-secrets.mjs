@@ -33,7 +33,9 @@ const RULES = [
   ['secret-assignment', /\b[A-Z][A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*\s*[:=]\s*['"]?(?!\$\{|<|changeme|change-me|example|your-|xxx)[A-Za-z0-9_+/=-]{16,}/],
   // Personal data: contact details on real domains and real Caribbean telephone exchanges. Reserved domains
   // (*.invalid, example.com/.org/.net, RFC 2606/6761) and the fictitious exchanges 000 and 555 are fine.
-  ['email-real-domain', /\b[A-Za-z0-9._%+-]+@(?![A-Za-z0-9.-]*\.invalid\b)(?!example\.(com|org|net)\b)(?!users\.noreply\.github\.com\b)(?!anthropic\.com\b)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/],
+  // The four public business addresses that the owner approved for publication (C.11F, apps/website/src/contact.mjs) are named one by one: any other
+  // address at that domain is still refused.
+  ['email-real-domain', /\b(?!(?:enquiries|info|pilots|partnerships)@tropos\.systems\b)[A-Za-z0-9._%+-]+@(?![A-Za-z0-9.-]*\.invalid\b)(?!example\.(com|org|net)\b)(?!users\.noreply\.github\.com\b)(?!anthropic\.com\b)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/],
   ['phone-caribbean', /(\+?1[ .-]?)?\(?\b(268|246|284|345|441|473|649|664|721|758|767|784|809|829|849|868|869|876)\)?[ .-]?(?!000|555)[2-9][0-9]{2}[ .-]?[0-9]{4}\b/],
 ];
 // Files that are not scanned, with the reason. Everything else that git tracks is scanned, design references included.

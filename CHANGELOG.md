@@ -11,6 +11,23 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### The Experience Centre and the guided journeys (C.11F, part 2)
+
+- **Changed (demonstration):** the journey "From an alarm to a repair" stays with one facility, from the loss of output to the report. Before, it began at one and ended at another.
+- **Added (demonstration):** progress, a mark around the part that a step speaks of, exit and restart, and at the end a way to REAP. Nothing of the demonstration goes into an email.
+- **Changed (Experience Centre):** the cards, pictures and enquiries of the website; previews with their steps, neighbours and the state of the product; new words.
+- **Added (documents):** a design for an interactive demonstration of Transition ([115 §8](docs/115-public-demonstration.md#8--another-product-to-try)). Not built.
+
+### The website, rewritten and opened to enquiries (C.11F, part 1)
+
+- **Changed (Website):** every page rewritten in plain professional English; the home page shows about half of the words it had. How we write is a guide now ([17](docs/handbook/17-editorial-guide.md)).
+- **Added (Website):** four addresses for enquiries, each with its subject, from one file. No form, no script, nothing stored. The privacy page describes correspondence by email and the demonstration.
+- **Added (Website):** product cards that open as a whole and rise under the pointer; pictures that enlarge; an example in six stages; products that can be opened from the picture on the home page. New pictures of Energy from the public demonstration.
+- **Fixed (Website):** pressing outside the open menu also opened what lay under the pointer.
+- **Fixed (Website):** for about 300 ms after each change of page every press was lost, because one page faded into the next. The fade is gone.
+- **Fixed (Website):** product cards slid by 22 px as they came into view, so that a press near the edge could miss. A card holds still until the pointer is on it.
+- **Removed (Website):** "Enquiries are not open yet" and the empty sign-in section.
+
 ### The live website, corrected after an independent audit (C.11D, part 1)
 
 - **Fixed (Website):** an address under `/assets` that does not exist told the browser to remember for a year that it is missing. The rules for the host name each existing file now. Reaches visitors with the next upload.

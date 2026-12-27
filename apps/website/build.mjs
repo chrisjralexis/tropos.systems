@@ -5,20 +5,22 @@
 // our own, of synthetic demonstration data).
 // Online on tropos.systems since 24 December 2026 (docs/106); this program publishes nothing by itself. By default every page is `noindex` and robots.txt disallows all crawling. A publication build needs
 //   SITE_PUBLISH=yes SITE_URL=https://tropos.systems   (and the owner's approval: docs/106, OA-09, OA-15, OA-26)
-// Product sign-in links appear only when SITE_APP_URLS is set, e.g. '{"energy":"https://energy.<domain>/"}'.
+// Product sign-in links appear only when SITE_APP_URLS is set, e.g. '{"energy":"https://energy.<domain>/"}'. Enquiry links come from src/contact.mjs.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTACT, DEMO_OPEN, GROUPS, PAGES, PRODUCTS, SCREENS, SCREEN_NOTE, SEGMENTS, SITE, STATUS } from './src/content.mjs';
+import { COMPANY, PRODUCT_ENQUIRY, addressOf, mailto } from './src/contact.mjs';
+import { GROUPS, PAGES, PARTNERS, PRODUCTS, SCREENS, SCREEN_NOTE, SEGMENTS, SITE, STAGE, STATUS, WALK } from './src/content.mjs';
+import { esc, figures } from './src/figure.mjs';
 import { CSS } from './src/styles.mjs';
-import { architectureSvg, ecosystemSvg, ICON, LOGO, productIcon } from './src/art.mjs';
+import { architectureSvg, ecosystemSvg, icon, ICON, LOGO, productIcon } from './src/art.mjs';
 import { headersFile } from './deploy/headers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.join(here, 'dist');
+const out = process.env.SITE_OUT ? path.resolve(process.env.SITE_OUT) : path.join(here, 'dist'); // SITE_OUT: a folder of its own for a test that runs beside others
 const publish = process.env.SITE_PUBLISH === 'yes';
 const siteUrl = (process.env.SITE_URL ?? '').replace(/\/$/, '');
 if (publish && !/^https:\/\/[a-z0-9.-]+$/i.test(siteUrl)) { console.error('SITE_PUBLISH=yes needs SITE_URL=https://<approved domain>'); process.exit(2); }
@@ -49,7 +51,6 @@ const social = asset('tropos-social.png', readFileSync(path.join(here, 'assets',
 writeFileSync(path.join(out, 'favicon.svg'), ICON);
 for (const f of ['favicon.ico', 'apple-touch-icon.png']) copyFileSync(path.join(here, 'assets', 'icons', f), path.join(out, f));
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Every page is a folder with an index.html, so its address is /energy/ on any static host, without a rule for rewriting.
 const address = (slug) => (slug === 'index' ? '' : `${slug}/`);
 const file = (slug) => (slug === '404' ? '404.html' : `${address(slug)}index.html`);
@@ -65,97 +66,96 @@ function render(p) {
   const src = (f) => `${root}${f}`;
   const here_ = (slug) => (slug === p.slug ? ' aria-current="page"' : '');
 
-  const shot = (k, cls = '') => {
-    const s = SCREENS[k], phone = s.w < s.h;
-    const load = cls.includes('framed') ? 'fetchpriority="high"' : 'loading="lazy"'; // hero pictures load at once
-    return `<figure class="shot ${cls}${phone ? ' phone' : ''}"><img src="${src(pictures[k])}" width="${s.w}" height="${s.h}" alt="${esc(s.alt)}" ${load} decoding="async"><figcaption><b>${esc(s.caption)}</b>${esc(SCREEN_NOTE)}</figcaption></figure>`;
-  };
+  const { shot, views } = figures((k) => src(pictures[k]));
   const tag = (st) => `<span class="tag t-${st}">${esc(STATUS[st].label)}</span>`;
+  const stage = (x) => `<span class="tag g-${x.stage}">${esc(STAGE[x.stage].label)}</span>`;
+  const opens = (x) => `<span class="tag g-demo">${x.demo === 'open' ? 'Interactive demo' : 'Guided preview'}</span>`;
   const paras = (x) => (Array.isArray(x) ? x : x ? [x] : []).map((t) => `<p>${esc(t)}</p>`).join('\n');
-  /** What a product does, under the state each thing is in: the state is said once, with its meaning. */
+  /** What exists and what does not, under one explained label each. */
   const states = (items) => `<div class="states">${Object.keys(STATUS).filter((st) => items.some(([x]) => x === st)).map((st) => `<div class="state"><div>${tag(st)}<p class="note">${esc(STATUS[st].note)}</p></div><ul>${items.filter(([x]) => x === st).map(([, t]) => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+  const button = (to, label, ghost) => `<a class="btn${ghost ? ' ghost' : ''}" href="${esc(to)}">${esc(label)} ${arrow}</a>`;
+  /** An action of content.mjs: ['page', slug, label], ['mail', route, label] or ['demo', path, label]. Without a demonstration online the last one is left out. */
+  const target = ([kind, x]) => (kind === 'page' ? href(x) : kind === 'mail' ? mailto(x) : demoUrl ? `${demoUrl}/${x}` : null);
+  const actions = (list) => list.filter((a) => target(a)).map((a, i) => button(target(a), a[2], i > 0)).join('');
+  /** The address in words, for a visitor without a mail program: it can be selected and copied. */
+  const written = (route) => `<p class="addr-line">Email <span class="addr">${esc(addressOf(route))}</span></p>`;
 
   const section = (s) => {
     const id = idOf(s.h ?? s.type), head = s.h ? `<h2 id="${id}">${esc(s.h)}</h2>` : '';
     const wrap = (inner, cls = '') => `<section class="s-${s.type}${cls ? ` ${cls}` : ''}"${s.h ? ` aria-labelledby="${id}"` : ''}><div class="wrap">${inner}</div></section>`;
+    const more = s.link ? `<p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])}${arrow}</a></p>` : '';
     switch (s.type) {
-      case 'pillars':
-        return p.slug === 'index'
-          ? wrap(`<div class="split"><div class="head">${head}</div><dl class="qa">${s.items.map((x) => `<div class="reveal"><dt>${esc(x.h)}</dt><dd>${esc(x.p)}</dd></div>`).join('')}</dl></div>`)
-          : wrap(`${head}<div class="pillars">${s.items.map((x) => `<div class="pillar reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`);
-      case 'portfolio':
-        return wrap(`${head}<p class="intro">${esc(s.p)}</p><div class="portfolio">${GROUPS.map((g, i) => `<div class="group reveal${i === 0 ? ' wide' : ''}"><h3>${esc(g.h)}</h3><p>${esc(g.p)}</p><ul class="plist">${PRODUCTS.filter((x) => x.group === g.id).map((x) => `<li><a class="plink" href="${href(x.slug)}">${productIcon(x.slug)}<b>${esc(x.name)}</b><span class="d">${esc(x.p)}</span><span class="go">${esc(x.kicker)} ${arrow}</span></a></li>`).join('')}</ul></div>`).join('')}</div>
-<div class="corebar reveal"><b>Tropos Core</b><span>Shared by all seven: identity and roles, separate organisations, provenance, audit trail, one programming interface.</span></div>`, 'tinted');
-      case 'catalogue':
-        return `<section class="s-catalogue" aria-label="Products"><div class="wrap">${GROUPS.map((g) => `<div class="cgroup"><h2 id="${g.id}">${esc(g.h)}</h2><p>${esc(g.p)}</p><div class="cards${PRODUCTS.filter((x) => x.group === g.id).length === 2 ? ' two' : ''}">${PRODUCTS.filter((x) => x.group === g.id).map((x) => { const pic = SCREENS[x.screen]; return `<a class="card reveal" href="${href(x.slug)}"><span class="pic${pic.w < pic.h ? ' phone' : ''}"><img src="${src(pictures[x.screen])}" alt="" width="${pic.w}" height="${pic.h}" loading="lazy" decoding="async"></span><span class="txt"><h3>${productIcon(x.slug)}${esc(x.name)}</h3><p>${esc(x.p)}</p><p class="who">For ${esc(x.who.charAt(0).toLowerCase() === 'e' && x.who.startsWith('EV') ? x.who : x.who.charAt(0).toLowerCase() + x.who.slice(1))}</p><span class="go">About ${esc(x.name)} ${arrow}</span></span></a>`; }).join('')}</div></div>`).join('')}<p class="picnote">${esc(SCREEN_NOTE)}</p></div></section>`;
+      case 'problem':
+      case 'feature':
+        return wrap(`<div class="feature${s.flip ? ' flip' : ''}${s.screen && SCREENS[s.screen].w < SCREENS[s.screen].h ? ' narrow' : ''}"><div>${head}${paras(s.p)}${more}</div><div class="reveal">${shot(s.screen)}</div></div>`, s.type === 'feature' && !s.flip ? 'tinted' : '');
       case 'service':
-        return wrap(`<div class="service">${head}<p class="sub">${esc(s.sub)}</p><p class="intro">${esc(s.p)}</p><div class="pillars">${s.items.map((x) => `<div class="pillar reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>
-<p class="service-note">${tag('planned')} ${esc(s.note)}</p><p>${demoUrl ? `<a class="textlink" href="${esc(demoUrl)}/energy/">See the kind of evidence it works with ${arrow}</a><br>` : ''}<a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p></div>`, 'tinted');
-      case 'core':
-        return wrap(`${head}<p>${esc(s.p)}</p><div class="values">${s.items.map((x) => `<div class="value reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'dark');
-      case 'chain':
-        return wrap(`${head}<p class="intro">${esc(s.p)}</p><ol class="chain">
-<li class="reveal"><b>Read</b><p><a href="${href('edge')}">Edge</a> reads the equipment on site, keeps the readings through an outage and sends them signed.</p></li>
-<li class="reveal"><b>Notice</b><p><a href="${href('energy')}">Energy</a> compares them with what was expected. A problem becomes an alarm, then a work order.</p></li>
-<li class="reveal"><b>Go and see</b><p><a href="${href('field')}">Field</a> takes the technician through the visit, also offline. A supervisor checks the record.</p></li>
-<li class="reveal"><b>Report</b><p>Energy reports what was found and done, reviewed by a second person before the customer sees it.</p></li></ol>`);
+        return wrap(`<div class="service"><div>${head}<p class="intro">${esc(s.p)}</p><div class="service-note"><span class="tag g-pilot">${esc(STAGE.pilot.label)}</span><p>${esc(s.note)}</p></div>${more}</div><ol class="offer">${s.items.map((x) => `<li class="reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></li>`).join('')}</ol></div>`, 'dark');
+      case 'portfolio':
+        return wrap(`${head}<p class="intro">${esc(s.p)}</p><ul class="tiles">${PRODUCTS.map((x) => `<li class="tile lift${x.slug === 'energy' ? ' lead' : ''}"><div class="tile-top">${productIcon(x.slug)}${stage(x)}</div><h3><a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.short)}</p><span class="go" aria-hidden="true">${arrow}</span>${x.slug === 'energy' ? `<span class="tile-pic"><img src="${src(pictures[x.screen])}" width="1600" height="1000" alt="" loading="lazy" decoding="async"></span>` : ''}</li>`).join('')}</ul>`, 'tinted');
+      case 'walk':
+        return wrap(`${head}<p class="intro">${esc(s.p)}</p><div class="walk">${WALK.map((x, i) => `<details name="walk"${i === 0 ? ' open' : ''}><summary><span class="n" aria-hidden="true">${i + 1}</span><span class="t">${esc(x.h)}</span></summary><div class="panel">${shot(x.screen)}<div class="panel-text"><p>${esc(x.p)}</p><dl><div><dt>Responsible</dt><dd>${esc(x.who)}</dd></div><div><dt>Result</dt><dd>${esc(x.result)}</dd></div></dl></div></div></details>`).join('')}<p class="walk-none">Select a stage to see what happens and who is responsible.</p></div>`);
+      case 'cap':
+        return wrap(`${head}${s.p ? `<p class="intro">${esc(s.p)}</p>` : ''}<div class="caps">${s.items.map((x) => `<div class="capability reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p>${x.mail ? `<p class="cap-mail"><a class="textlink" href="${esc(mailto(x.mail[0]))}">${esc(x.mail[1])}${arrow}</a></p>` : ''}</div>`).join('')}</div>`);
+      case 'catalogue':
+        return `<section class="s-catalogue" aria-label="Products"><div class="wrap">${GROUPS.map((g) => { const list = PRODUCTS.filter((x) => x.group === g.id); return `<div class="cgroup"><h2 id="${g.id}">${esc(g.h)}</h2><p>${esc(g.p)}</p><ul class="cards${list.length === 2 ? ' two' : ''}">${list.map((x) => { const pic = SCREENS[x.screen]; return `<li class="card lift"><span class="pic${pic.w < pic.h ? ' phone' : ''}"><img src="${src(pictures[x.screen])}" alt="" width="${pic.w}" height="${pic.h}" loading="lazy" decoding="async"></span><div class="txt"><p class="tags">${stage(x)}${demoUrl ? opens(x) : ''}</p><h3>${productIcon(x.slug)}<a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.p)}</p><p class="who">${esc(x.who)}</p><span class="go" aria-hidden="true">View product ${arrow}</span></div></li>`; }).join('')}</ul></div>`; }).join('')}<p class="picnote">${esc(SCREEN_NOTE)}</p></div></section>`;
       case 'steps':
         return wrap(`${head}<ol class="steps">${s.items.map((x) => `<li class="reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></li>`).join('')}</ol>`);
-      case 'feature':
-        return wrap(`<div class="feature"><div>${head}${paras(s.p)}${s.link ? `<p><a class="textlink" href="${href(s.link[0])}">${esc(s.link[1])} ${arrow}</a></p>` : ''}</div><div class="reveal">${shot(s.screen)}</div></div>`, 'tinted');
       case 'values':
-        return wrap(`${head}<div class="values">${s.items.map((x) => `<div class="value reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'dark');
+        return wrap(`${head}${s.p ? `<p class="intro">${esc(s.p)}</p>` : ''}<div class="values">${s.items.map((x) => `<div class="value reveal"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'dark');
       case 'segments-teaser':
-        return wrap(`${head}<ul class="chips">${SEGMENTS.map((x) => `<li><a href="${href('solutions', `#${x.id}`)}">${esc(x.h)}</a></li>`).join('')}</ul>`);
+        return wrap(`<div class="who-row">${head}<ul class="chips">${SEGMENTS.map((x) => `<li><a href="${href('solutions', `#${x.id}`)}">${esc(x.h)}</a></li>`).join('')}</ul></div>`, 'slim');
       case 'segments':
         return `<section class="s-segments" aria-label="Sectors"><div class="wrap"><div class="segments">${SEGMENTS.map((x) => `<article class="segment" id="${x.id}" aria-labelledby="h-${x.id}">
 <h2 id="h-${x.id}">${esc(x.h)}</h2><p class="need">${esc(x.need)}</p><ul>${x.offer.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
-<p class="uses">${x.products.map((k) => `<a href="${href(k)}">${esc(bySlug[k].name)}</a>`).join(' · ')}</p></article>`).join('')}</div></div></section>`;
-      case 'status':
+<p class="uses">${x.products.map((k) => `<a href="${href(k)}">${productIcon(k)}${esc(bySlug[k].name)}</a>`).join('')}</p></article>`).join('')}</div></div></section>`;
       case 'items':
-        return wrap(`${head}${s.p ? `<div class="prose">${paras(s.p)}</div>` : ''}${states(s.items)}`, s.type === 'status' ? 'tinted' : '');
+        return wrap(`<div class="split"><div class="head">${head}</div><div>${states(s.items)}</div></div>`, 'tinted');
       case 'related':
-        return wrap(`${head}<ul class="related">${s.items.map(([k, t]) => `<li><a href="${href(k)}">${productIcon(k)}<b>${esc(bySlug[k].name)}</b><span>${esc(t)}</span></a></li>`).join('')}</ul>`, 'tight');
+        return wrap(`${head}<ul class="related">${s.items.map(([k, t]) => `<li class="lift">${productIcon(k)}<h3><a href="${href(k)}">${esc(bySlug[k].name)}</a></h3><p>${esc(t)}</p>${arrow}</li>`).join('')}</ul>`);
       case 'relation':
         return wrap(`${head}<div class="relation">${s.items.map((x) => `<div class="reveal"><h3>${esc(x.h)}</h3><p class="sub">${esc(x.sub)}</p><p>${esc(x.p)}</p></div>`).join('')}</div>`, 'tinted');
       case 'architecture':
         return wrap(`${head}<div class="diagram" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on a small screen)">${architectureSvg()}</div>`);
-      case 'contact': {
-        const rows = [['E-mail', CONTACT.email, CONTACT.email && `mailto:${CONTACT.email}`], ['Telephone', CONTACT.phone, CONTACT.phone && `tel:${CONTACT.phone.replace(/[^+\d]/g, '')}`], ['Address', CONTACT.address, null]].filter(([, v]) => v);
-        return wrap(`${head}${rows.length ? `<dl class="dl">${rows.map(([l, v, to]) => `<dt>${l}</dt><dd>${to ? `<a href="${esc(to)}">${esc(v)}</a>` : esc(v)}</dd>`).join('')}</dl>`
-          : '<p class="notice">Enquiries are not open yet. Contact details appear here once REAP has approved them, together with the arrangements for privacy. There is no form on this site.</p>'}`);
-      }
+      case 'partners':
+        return `<section class="s-partners tinted" aria-labelledby="partnerships"><div class="wrap"><h2 id="partnerships">${esc(PARTNERS.h)}</h2><p class="intro">${esc(PARTNERS.p)}</p><ul class="contacts three">${PARTNERS.items.map((x) => `<li class="contact lift"><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p><a class="go" href="${esc(mailto(x.route))}">${esc(x.label)} ${arrow}</a></li>`).join('')}</ul></div></section>`;
+      case 'contact':
+        return wrap(`<h2 id="${id}" class="vh">${esc(s.h)}</h2><ul class="contacts">${s.items.map((x) => `<li class="contact lift"><span class="cicon">${icon(x.icon)}</span><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p><span class="addr" id="a-${x.route}">${esc(addressOf(x.route))}</span><a class="go" href="${esc(mailto(x.route))}" aria-describedby="a-${x.route}">${esc(x.label)} ${arrow}</a></li>`).join('')}</ul><p class="after">${esc(s.after)}</p><address><b>${esc(COMPANY.sender)}</b><br>${esc(COMPANY.name)}<br>${esc(COMPANY.place)}</address>`);
       case 'lost':
-        return wrap(`${head}<ul class="related">${PRODUCTS.map((x) => `<li><a href="${href(x.slug)}">${productIcon(x.slug)}<b>${esc(x.name)}</b><span>${esc(x.kicker)}</span></a></li>`).join('')}</ul><p class="after"><a class="textlink" href="${href('index')}">Start page ${arrow}</a></p>`);
-      case 'cta':
-        if (s.demo === 'open' && !demoUrl) return ''; // says something only when there is something to open
-        if (s.demo && demoUrl) {
-          const d = p.slug === 'energy' ? DEMO_OPEN.energy : product ? DEMO_OPEN.preview : DEMO_OPEN;
-          return wrap(`<div class="cta reveal"><div><h2 id="${id}">${esc(d.h)}</h2><p>${esc(d.p)}</p></div><a class="btn" href="${esc(demoUrl)}/${product ? `${p.slug}/` : ''}">${esc(d.label)}</a></div>`);
-        }
-        return wrap(`<div class="cta reveal"><div>${head}<p>${esc(s.p)}</p></div><a class="btn" href="${href(s.link)}">${esc(s.label)}</a></div>`);
+        return wrap(`${head}<ul class="related">${PRODUCTS.map((x) => `<li class="lift">${productIcon(x.slug)}<h3><a href="${href(x.slug)}">${esc(x.name)}</a></h3><p>${esc(x.kicker)}</p>${arrow}</li>`).join('')}</ul><p class="after"><a class="textlink" href="${href('index')}">Return to the home page${arrow}</a></p>`);
+      case 'enquiry': {
+        const e = PRODUCT_ENQUIRY[p.slug];
+        return `<section class="s-cta" aria-labelledby="enquire"><div class="wrap"><div class="cta reveal"><div><h2 id="enquire">${esc(e.h)}</h2><p>${esc(e.p)}</p>${written(p.slug)}</div><div class="ctas">${button(mailto(p.slug), e.label)}${e.also ? button(mailto(e.also[0]), e.also[1], true) : ''}</div></div></div></section>`;
+      }
+      case 'closing': {
+        const mail = s.actions.find(([k]) => k === 'mail');
+        return `<section class="s-cta" aria-labelledby="${id}"><div class="wrap"><div class="cta reveal"><div>${head}<p>${esc(s.p)}</p>${mail ? written(mail[1]) : ''}</div><div class="ctas">${actions(s.actions)}</div></div>${s.signin && appLinks.length ? `<ul class="signin">${appLinks.map(([u, l]) => `<li><a href="${esc(u)}" rel="noopener">${esc(l)} sign-in</a></li>`).join('')}</ul>` : ''}</div></section>`;
+      }
       case 'text':
-      default:
-        return wrap(`<div class="split"><div class="head">${head}</div><div class="prose">${paras(s.p)}${s.signin ? (appLinks.length ? `<ul>${appLinks.map(([u, l]) => `<li><a href="${esc(u)}" rel="noopener">${esc(l)} sign-in</a></li>`).join('')}</ul>` : '<p class="notice">Sign-in is not available yet.</p>') : ''}</div></div>`);
+        return wrap(`<div class="split"><div class="head">${head}</div><div class="prose">${paras(s.p)}${s.mail ? `<p><a class="textlink" href="${esc(mailto(s.mail))}">${esc(addressOf(s.mail))}</a></p>` : ''}</div></div>`);
+      default: throw new Error(`unknown section: ${s.type}`);
     }
   };
 
   const product = bySlug[p.slug];
   const phoneHero = p.heroScreen && SCREENS[p.heroScreen].w < SCREENS[p.heroScreen].h;
-  const art = p.heroArt === 'ecosystem' ? `<div class="hero-art">${ecosystemSvg()}</div>` : p.heroScreen ? `<div class="hero-art">${shot(p.heroScreen, 'framed')}</div>` : '';
+  const art = p.heroArt === 'ecosystem' ? `<div class="hero-art">${ecosystemSvg(href)}</div>` : p.heroScreen ? `<div class="hero-art">${shot(p.heroScreen, 'framed')}</div>` : '';
   const crumbs = product ? `<nav aria-label="Breadcrumb"><ol class="crumbs"><li><a href="${href('products')}">Products</a></li><li><span aria-current="page">${esc(product.name)}</span></li></ol></nav>` : '';
+  const heroActions = p.slug === 'index' ? `${demoUrl ? button(`${demoUrl}/energy/`, 'Try Tropos Energy') : button(href('energy'), 'Explore Tropos Energy')}${button(href('products'), 'Discover our products', true)}`
+    : product ? `${demoUrl ? button(`${demoUrl}/${p.slug}/`, product.demo === 'open' ? 'Open the interactive demo' : 'View the guided preview') : ''}${button(mailto(p.slug), PRODUCT_ENQUIRY[p.slug].label, !!demoUrl)}`
+      : p.heroMail ? button(mailto(p.heroMail[0]), p.heroMail[1]) : '';
   const hero = `<div class="hero${art ? (phoneHero ? ' with-phone' : ' with-art') : ''}${p.slug === 'index' ? ' home' : ''}"><div class="wrap hero-grid"><div>
-${crumbs}${p.eyebrow ? `<p class="eyebrow rise">${product ? productIcon(p.slug) : ''}${esc(p.eyebrow)}</p>` : ''}<h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1><p class="lede rise">${esc(p.lede)}</p>${p.slug === 'index' ? `<p class="ctas rise"><a class="btn" href="${href('products')}">Explore the products ${arrow}</a>${demoUrl ? `<a class="btn ghost" href="${esc(demoUrl)}/">Explore the demonstration</a>` : `<a class="btn ghost" href="${href('solutions')}">Find your sector</a>`}</p>` : ''}</div>${art}</div></div>`;
+${crumbs}<p class="eyebrow rise">${product ? `${productIcon(p.slug)}${esc(product.kicker)}` : esc(p.eyebrow ?? '')}</p><h1 class="rise">${esc(p.title).replace(/\b\w+-\w+/g, (w) => `<span class="nb">${w}</span>`)}</h1>${p.strap ? `<p class="strap rise">${esc(p.strap)}</p>` : ''}<p class="lede rise">${esc(p.lede)}</p>${product ? `<p class="hero-stage">${stage(product)}<span>${esc(STAGE[product.stage].note)}</span></p>` : ''}${heroActions ? `<p class="ctas rise">${heroActions}</p>` : ''}${p.slug === 'index' ? `<p class="hero-more"><a href="${esc(mailto('commercial'))}">Discuss your requirements${arrow}</a></p>` : ''}</div>${art}</div></div>`.replace('<p class="eyebrow rise"></p>', '');
+  const body = p.sections.map(section).join('\n'); // before the views are written: the sections name their pictures
 
   const main = ['solutions', 'about', 'pilot', 'contact'].map((slug) => PAGES.find((x) => x.slug === slug));
   const plist = (g) => `<ul>${PRODUCTS.filter((x) => x.group === g.id).map((x) => `<li><a class="p" href="${href(x.slug)}"${here_(x.slug)}>${productIcon(x.slug)}<b>${esc(x.name)}</b><span>${esc(x.kicker)}</span></a></li>`).join('')}</ul>`;
   const groups = GROUPS.map((g) => `<div><h2>${esc(g.h)}</h2>${plist(g)}</div>`).join('');
   const inProducts = product ? ' aria-current="true"' : here_('products');
-  const navDesktop = `<nav aria-label="Main" class="desktop"><ul><li><a href="${href('products')}"${inProducts}>Products</a><button type="button" class="more-btn" popovertarget="menu-products" aria-label="Show the seven products"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 4.2l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>${main.map((n) => `<li><a href="${href(n.slug)}"${here_(n.slug)}>${esc(n.nav)}</a></li>`).join('')}</ul></nav>`;
-  const menus = `<div popover id="menu-products" class="menu"><nav aria-label="Products" class="wrap groups">${groups}<p class="all"><a href="${href('products')}">All products and how they fit together&nbsp;${arrow}</a></p></nav></div>
+  const navDesktop = `<nav aria-label="Main" class="desktop"><ul><li><a href="${href('products')}"${inProducts}>Products</a><button type="button" class="more-btn" popovertarget="menu-products" aria-label="Show the seven products"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 4.2l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>${main.map((n) => `<li><a${n.slug === 'contact' ? ' class="pill"' : ''} href="${href(n.slug)}"${here_(n.slug)}>${esc(n.nav)}</a></li>`).join('')}</ul></nav>`;
+  const menus = `<div popover id="menu-products" class="menu"><nav aria-label="Products" class="wrap groups">${groups}<p class="all"><a href="${href('products')}">Compare all products&nbsp;${arrow}</a></p></nav></div>
 <div popover id="menu-site" class="menu phone"><nav aria-label="Menu" class="groups">${groups}<div class="plain"><a href="${href('products')}"${here_('products')}>All products</a>${main.map((n) => `<a href="${href(n.slug)}"${here_(n.slug)}>${esc(n.nav)}</a>`).join('')}</div></nav></div>`;
 
-  const title = p.slug === 'index' ? `${SITE.name}: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}` : p.title.includes(SITE.name) ? p.title : `${p.title} · ${SITE.name}`;
+  const title = p.seo ? (p.seo.includes('Tropos') ? p.seo : `${p.seo} · ${SITE.name}`) : `${p.title} · ${SITE.name}`;
   const indexed = publish && !p.hidden;
   const url = `${siteUrl}/${address(p.slug)}`;
   const og = publish ? `<meta property="og:url" content="${esc(url)}">
@@ -187,24 +187,26 @@ ${indexed ? og : ''}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site"><div class="wrap bar">
-<a class="brand" href="${href('index')}" aria-label="Tropos Systems, start page">${LOGO}<span>TROPOS <b>SYSTEMS</b></span></a>
+<a class="brand" href="${href('index')}" aria-label="Tropos Systems, home">${LOGO}<span>TROPOS <b>SYSTEMS</b></span></a>
 ${navDesktop}
 <button type="button" class="menu-btn" popovertarget="menu-site"><svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true" focusable="false"><path d="M1 1.5h14M1 6h14M1 10.5h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Menu</button>
 </div></header>
 ${menus}
 <main id="main" tabindex="-1">
 ${hero}
-${p.sections.map(section).join('\n')}
+${body}
 </main>
 <footer class="site"><div class="wrap">
 <div class="cols">
-<div><a class="brand" href="${href('index')}" aria-label="Tropos Systems, start page">${LOGO}<span>TROPOS <b>SYSTEMS</b></span></a><p>${esc(SITE.tagline)}</p></div>
+<div class="about"><a class="brand" href="${href('index')}" aria-label="Tropos Systems, home">${LOGO}<span>TROPOS <b>SYSTEMS</b></span></a><p>${esc(SITE.tagline)}</p><p><a class="mail" href="${esc(mailto('general'))}">${esc(addressOf('general'))}</a><br>${esc(COMPANY.place)}</p></div>
 <div><h2>Products</h2><ul>${PRODUCTS.map((x) => `<li><a href="${href(x.slug)}"${here_(x.slug)}>${esc(x.name)}</a></li>`).join('')}</ul></div>
 <div><h2>Solutions</h2><ul>${SEGMENTS.map((x) => `<li><a href="${href('solutions', `#${x.id}`)}">${esc(x.h)}</a></li>`).join('')}</ul></div>
-<div><h2>Tropos</h2><ul><li><a href="${href('about')}"${here_('about')}>About Tropos and REAP</a></li><li><a href="${href('pilot')}"${here_('pilot')}>Pilot programme</a></li><li><a href="${href('contact')}"${here_('contact')}>Contact</a></li><li><a href="${href('privacy')}"${here_('privacy')}>Privacy</a></li></ul></div>
+<div><h2>Company</h2><ul><li><a href="${href('about')}"${here_('about')}>About REAP and Tropos</a></li>${demoUrl ? `<li><a href="${esc(demoUrl)}/">Demonstration</a></li>` : ''}<li><a href="${href('privacy')}"${here_('privacy')}>Privacy</a></li></ul>
+<h2>Contact</h2><ul><li><a href="${href('contact')}"${here_('contact')}>All contacts</a></li><li><a href="${esc(mailto('commercial'))}">Product enquiries</a></li><li><a href="${esc(mailto('general'))}">General information</a></li><li><a href="${href('pilot')}"${here_('pilot')}>Pilot programme</a></li><li><a href="${esc(mailto('partnerBusiness'))}">Partnerships</a></li></ul></div>
 </div>
-<p class="fine">${esc(SITE.operator)} ${esc(SITE.nameNote)} This site uses no cookies and no tracking. Pictures show the Tropos demonstration with synthetic data.</p>
+<p class="fine">${esc(SITE.operator)} ${esc(SITE.nameNote)} This website uses no cookies or tracking.</p>
 </div></footer>
+${[...views.values()].join('\n')}
 </body>
 </html>
 `;
@@ -218,6 +220,6 @@ writeFileSync(path.join(out, 'robots.txt'), publish ? `User-agent: *\nAllow: /\n
 if (publish) writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.filter((p) => !p.hidden).map((p) => `  <url><loc>${siteUrl}/${address(p.slug)}</loc></url>`).join('\n')}\n</urlset>\n`);
 // Response headers for hosts that read this file (Cloudflare Pages, Netlify). Other hosts: deploy/.
 writeFileSync(path.join(out, '_headers'), headersFile({ publish, assets: readdirSync(path.join(out, 'assets')).filter((f) => /\.[0-9a-f]{10}\.\w+$/.test(f)).sort().map((f) => `assets/${f}`) }));
-const waits = [!Object.values(CONTACT).some(Boolean) && 'contact details not approved (OA-26)', /draft/.test(JSON.stringify(PAGES.find((p) => p.slug === 'privacy'))) && 'privacy statement not reviewed by counsel (OA-15)', !appLinks.length && 'no sign-in links', !demoUrl && 'no link to the demonstration (SITE_DEMO_URL)'].filter(Boolean);
+const waits = [/not been reviewed by a lawyer/.test(JSON.stringify(PAGES.find((p) => p.slug === 'privacy'))) && 'privacy statement not reviewed by counsel (OA-15)', !appLinks.length && 'no sign-in links', !demoUrl && 'no link to the demonstration (SITE_DEMO_URL)'].filter(Boolean);
 console.log(`website: ${PAGES.length} pages → ${path.relative(process.cwd(), out) || out} (${publish ? `PUBLICATION build for ${siteUrl}` : 'not for publication: noindex, robots disallow'})`);
 if (publish) console.log(`  before it goes online: ${waits.join('; ')}`);

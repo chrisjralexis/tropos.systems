@@ -7,8 +7,8 @@ It is one set of static files with two parts:
 | Address in the build | What a visitor gets |
 |---|---|
 | `/` | The **Experience Centre**: all seven products, which one can be used and which are shown in pictures, and what Tropos Core does |
-| `/energy/` | **Tropos Energy, interactive:** the real application with an invented portfolio and three guided journeys |
-| `/field/`, `/edge/`, `/operations/`, `/driver/`, `/transition/`, `/intelligence/` | **Guided previews:** pictures of the local demonstration with an explanation. They say "Guided preview", not "interactive" |
+| `/energy/` | **Tropos Energy, interactive:** the real application with an invented portfolio and three guided journeys. The guide shows its progress, marks the part of the page it speaks of, can be left and restarted, and ends with a way to REAP. The repair journey stays with one facility |
+| `/field/`, `/edge/`, `/operations/`, `/driver/`, `/transition/`, `/intelligence/` | **Guided previews:** pictures of the demonstrations with an explanation, a list of steps, the products before and after, and the enquiry for that product. They say "Guided preview", not "interactive" |
 
 ## 1 · Try it here
 
@@ -108,7 +108,7 @@ cd public-demo && zip -qr ../tropos-demo.zip . && cd ..
 
 7. Wait for "Active" at Cloudflare, then `node tools/public-demo/check.mjs https://demo.tropos.systems`.
 
-**Then by hand**, on a phone and a computer: the three journeys to the end; open the issued report; select "Accept revision 1" (it must say that nothing was changed); the links to tropos.systems.
+**Then by hand**, on a phone and a computer: the three journeys to the end; open the issued report; the links to tropos.systems; one enquiry link (your mail program opens, nothing is sent).
 
 **Only then the website** may point to it: one setting and a new upload ([106 §12](106-website-publication-runbook.md)).
 
@@ -123,4 +123,24 @@ A change of content is a new build from `main` and a new upload. Nothing is publ
 3. A test that opens every page and finds no unanswered question.
 4. In `tools/public-demo`: the folder in `build.mjs`, the scripts of that folder in `headers.mjs`, the badge in `centre.mjs`.
 
-**Field** is the next candidate. It works with a store on the phone, photographs, files and the location; a public version must leave these out and would show less than the pictures do. It stays a preview until somebody needs more.
+**Field** stays a guided preview: it works with a store on the phone, photographs, files and accounts, and a public version without these would show less than the pictures do.
+
+### Tropos Transition: design for an interactive demonstration (C.11F, not built)
+
+**Wanted:** Grenada, Barbados, Saint Lucia and Jamaica at `/transition/`: national indicators, comparison, reporting periods, coverage, methods and the limits of comparison. Read-only, fictional figures. The guided preview stays until this has passed the same tests as Energy.
+
+**What is reused:** the application as it is, the fixtures of the four countries (`packages/shared/src/fixtures/transition.ts`), the recorder and `createAnswers`, the guide and its styles. No second Transition, no backend, no database on the internet.
+
+| Part | Work |
+|---|---|
+| Role | One recorded viewer who may see the four countries. Submissions, decisions, invitations and administration are not recorded; a change is refused as in Energy |
+| Recording | About ten read addresses for each country (`dashboard`, `series`, `report`, `quality`, `methods`, `register`, `ndc`, `releases`, …) and period. Comparison: 11 choices of two to four countries for each period. The reference country is applied in the browser. The size has to be measured |
+| Shared parts | `answers.ts`, `notice.tsx` and `demo.css` move from `apps/energy/demo` to a place that both use; journeys and enquiry links become parameters |
+| Fonts | **The limit that decides:** Energy publishes 60 font files, and Cloudflare Pages reads 100 header rules (87 are used). Two applications need one common font folder with the Latin files only |
+| Security policy | `script-src` gets the second folder and nothing else |
+| Words | The warning about fictional figures beside the name of a real country on **every** screen, also on a picture that somebody takes of it. Public statistics of the World Bank are left out, so that real and fictional figures never stand side by side |
+| Tests | Every page of every country and period without an unanswered question; every choice of countries; no request leaves the browser; 320 to 1920 px |
+
+**Before it begins, the owner decides** whether fictional figures may be tried interactively under the names of four real countries. The preview shows four pictures with a warning; an application invites copying single figures. The alternative is four invented countries, which costs new fixtures.
+
+**Size:** of the order of the Energy demonstration (C.11D, part 2), which was one work package with its own pull request; the shared parts are saved, the font folder and the comparison are added.

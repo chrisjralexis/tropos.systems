@@ -63,7 +63,7 @@ test('the menus open and close without a script: with the keyboard, by Escape, a
   await expect(menu).toBeHidden();
   await expect(open).toBeFocused();
   await open.click(); await expect(menu).toBeVisible();
-  await page.mouse.click(640, 860); await expect(menu).toBeHidden();
+  await page.mouse.click(640, 860); await expect(menu).toBeHidden(); await expect(page).toHaveURL(`${base}/`); await expect(page.locator('main')).toBeVisible(); // and nothing under the pointer was opened (C.11F)
   await open.click(); await menu.getByRole('link', { name: 'Tropos Edge' }).click();
   await expect(page).toHaveURL(`${base}/edge/`);
   await expect(page.getByRole('heading', { level: 1, name: 'Tropos Edge' })).toBeVisible();
@@ -86,20 +86,20 @@ test('on a phone one menu holds everything, and the skip link leads past it', as
   await expect(menu).toBeVisible();
   expect(await fits(page)).toBe(true);
   await menu.getByRole('link', { name: 'Pilots' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Pilot programme' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Register your interest in a Tropos pilot' })).toBeVisible();
 });
 
 test('movement: what is scrolled to is fully visible, and nobody who prefers less of it gets any', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${base}/`);
-  const moving = () => page.evaluate(() => document.getAnimations().length + [...document.querySelectorAll('.reveal, .rise, .menu, .eco-node')].filter((e) => { const s = getComputedStyle(e); return s.animationName !== 'none' || Number(s.opacity) < 1; }).length);
+  const moving = () => page.evaluate(() => document.getAnimations().length + [...document.querySelectorAll('.reveal, .rise, .menu, .eco-pulse, .panel')].filter((e) => { const s = getComputedStyle(e); return s.animationName !== 'none' || Number(s.opacity) < 1; }).length);
   expect(await moving()).toBe(0);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(`${base}/`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  for (const i of [0, 4, 8, 12]) {
+  for (let i = 0, n = await page.locator('.reveal').count(); i < n; i++) {
     const e = page.locator('.reveal').nth(i);
     await e.evaluate((x) => x.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect.poll(() => e.evaluate((x) => Number(getComputedStyle(x).opacity))).toBe(1);

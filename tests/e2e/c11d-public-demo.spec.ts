@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { ADDRESS } from '../../apps/website/src/contact.mjs';
 import { demoSecurity } from '../../tools/public-demo/headers.mjs';
 
 const SAYS = 'Interactive demonstration — synthetic data. Not a live customer installation.';
@@ -63,14 +64,40 @@ test('the filters and periods that a visitor can choose are answered too', async
 test('the three journeys lead through their steps, also with the keyboard, and survive a reload', async ({ page }) => {
   await page.goto(`${base}/`);
   for (const [name, steps] of [['My facilities at a glance', 6], ['From an alarm to a repair', 5], ['The monthly report', 3]] as const) {
-    await page.goto(`${base}/`); await page.getByRole('link', { name: new RegExp(`Start.*${name}`) }).click(); await settled(page);
+    await page.goto(`${base}/`); await page.getByRole('link', { name, exact: true }).click(); await settled(page);
     const guide = page.getByRole('region', { name: `Guided journey: ${name}` });
     for (let i = 1; i < steps; i++) { await expect(guide).toContainText(`step ${i} of ${steps}`); await guide.getByRole('button', { name: 'Next' }).focus(); await page.keyboard.press('Enter'); await settled(page); }
     await expect(guide).toContainText(`step ${steps} of ${steps}`);
     await page.reload(); await settled(page); await expect(guide).toContainText(`step ${steps} of ${steps}`);
     await guide.getByRole('button', { name: 'Finish' }).click(); await expect(guide).toHaveCount(0);
+    // The end offers a way to REAP, outside of the application, and nothing of the demonstration goes with it (C.11F).
+    const end = page.getByRole('region', { name: 'End of the journey' });
+    await expect(end.getByRole('link', { name: 'Discuss your installation' })).toHaveAttribute('href', 'mailto:enquiries@tropos.systems?subject=Tropos%20Energy%20%7C%20Solar%20Asset%20Performance');
+    await expect(end.getByRole('link', { name: 'Express interest in a pilot' })).toHaveAttribute('href', /^mailto:pilots@tropos\.systems\?subject=Tropos%20Energy%20%7C%20Pilot%20Expression%20of%20Interest&body=/);
+    for (const href of await end.locator('a[href^="mailto:"]').evaluateAll((l) => l.map((a) => decodeURIComponent((a as HTMLAnchorElement).href)))) expect(href).not.toMatch(/Old Mill|Nutmeg|Cinnamon|Spice|TRP-|invented/i);
+    await page.reload(); await settled(page); await expect(end).toBeVisible();
+    await end.getByRole('button', { name: 'Restart this journey' }).click(); await expect(guide).toContainText(`step 1 of ${steps}`);
+    await guide.getByRole('button', { name: 'Exit the guide' }).click(); await expect(guide).toHaveCount(0); await expect(end).toHaveCount(0);
   }
   expect(await unanswered(page)).toEqual([]);
+});
+
+test('the guide marks the part it speaks of, keeps it in view on a large screen, and leaves the page as it was (C.11F)', async ({ page }) => {
+  for (const [width, height] of [[1280, 860], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }); await page.goto('about:blank'); await page.goto(`${base}/energy/?journey=fault`); await settled(page);
+    const guide = page.getByRole('region', { name: /^Guided journey/ }), marked = page.locator('[data-demo-look]');
+    for (const [facility, heading] of [['Old Mill Cold Store', 'Daily generation and consumption'], ['Old Mill Cold Store', null], ['Old Mill Cold Store', 'Work orders'], ['Old Mill Cold Store', 'Visits by technicians'], ['Old Mill Cold Store', 'Engineering reports']] as const) {
+      await expect(page.getByRole('heading', { level: 1, name: facility })).toBeVisible(); // one story, one facility
+      if (!heading) await expect(marked).toHaveCount(0);
+      else {
+        await expect(marked).toHaveCount(1); await expect(marked.locator('h2, h3').first()).toContainText(heading);
+        if (width < 1000) await guide.getByRole('button', { name: 'Show the marked section' }).click();
+        await expect.poll(() => marked.evaluate((e) => { const r = e.getBoundingClientRect(), over = innerWidth >= 1024 ? document.getElementById('notice')!.getBoundingClientRect().bottom : 0; return r.top >= over - 1 && r.top < innerHeight - 60; }), { message: `${heading} at ${width} px` }).toBe(true);
+      }
+      expect(await fits(page)).toBe(true); await guide.getByRole('button', { name: /^(Next|Finish)$/ }).click();
+    }
+    await expect(marked).toHaveCount(0);
+  }
 });
 
 test('the report opens as it was issued, and nothing can be changed or pretended', async ({ page, context }) => {
@@ -138,7 +165,7 @@ test('every link of the Experience Centre leads somewhere', async ({ request }) 
   for (const p of ['/', ...previews.map((x) => `/${x}/`), '/no/such/page']) {
     const r = await request.get(base + p); expect(r.status(), p).toBe(p === '/no/such/page' ? 404 : 200);
     for (const [, h] of (await r.text()).matchAll(/ (?:href|src)="([^"]+)"/g) as Iterable<[string, string]>) {
-      const u = new URL(h, base + p); if (h.startsWith('#')) continue; if (u.origin === base) seen.add(u.origin + u.pathname); else expect(u.origin).toBe('https://tropos.systems');
+      const u = new URL(h, base + p); if (h.startsWith('#')) continue; if (u.protocol === 'mailto:') { expect(Object.values(ADDRESS)).toContain(u.pathname); expect(u.searchParams.get('subject')).toMatch(/^Tropos \w+ \| /); continue; } if (u.origin === base) seen.add(u.origin + u.pathname); else expect(u.origin).toBe('https://tropos.systems');
     }
   }
   for (const u of seen) expect((await request.get(u)).status(), u).toBe(200);
@@ -158,4 +185,17 @@ test('as published: scripts run from the folder of the application only, so noth
   expect(await page.evaluate(() => (window as unknown as { added?: boolean }).added)).toBeUndefined(); expect(asked).toBe(0);
   expect(problems.some((x) => /netlify.*violates.*script-src|script-src.*netlify/is.test(x))).toBe(true);
   problems.length = 0; // the refusal, and the address of this test
+});
+
+test('Experience Centre: a card opens as a whole, previews lead on and back, pictures enlarge (C.11F)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const [list, n] of [['.journeys > li', 3], ['.cards > li', 7]] as const) for (let i = 0; i < n; i++) {
+    await page.goto(`${base}/`); const card = page.locator(list).nth(i); expect(await page.locator(list).count()).toBe(n); await card.scrollIntoViewIfNeeded();
+    const to = new URL(await card.locator('a').evaluate((a) => (a as HTMLAnchorElement).href)).pathname, b = (await card.boundingBox())!; await page.mouse.click(b.x + b.width - 14, b.y + 14); await expect.poll(() => new URL(page.url()).pathname).toBe(to);
+  }
+  await page.goto(`${base}/field/`);
+  await page.getByRole('link', { name: 'Waiting to synchronise' }).click(); await expect(page.getByRole('heading', { name: 'Waiting to synchronise' })).toBeInViewport();
+  await page.getByRole('button', { name: /Enlarge image/ }).first().click(); await expect(page.locator('#view-field')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#view-field')).toBeHidden();
+  for (const next of previews.slice(1)) { await page.locator('.pager li').last().getByRole('link').click(); await expect(page).toHaveURL(`${base}/${next}/`); }
+  await page.getByRole('link', { name: 'Return to the Experience Centre' }).click(); await expect(page).toHaveURL(`${base}/`);
 });

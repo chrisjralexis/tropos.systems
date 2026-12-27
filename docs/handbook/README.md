@@ -41,6 +41,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 14. [Design language](14-design-language.md)
 15. [What to work on next: a prioritised way through the open work](15-developer-pathway.md)
 16. [Technical ownership: accounts, access, people who come and go](16-technical-ownership.md)
+17. [Editorial guide: how Tropos and REAP write for the public](17-editorial-guide.md)
 
 ### Products
 
@@ -86,6 +87,7 @@ Other documents may summarise these topics, but they must link here rather than 
 | Integrations: evidence level; steps to switch one on | `packages/shared/src/integration-register.ts` ([docs/82](../82-api-guide-and-integration-register.md)); [docs/95](../95-integration-activation-register.md) |
 | Risks | [docs/64-risk-register.md](../64-risk-register.md), updated by the [C.8 register](../qa/c8-readiness-and-risk-registers.md) |
 | Commercial launch prerequisites | [13-launch-prerequisites.md](13-launch-prerequisites.md) |
+| Words for the public | [17-editorial-guide.md](17-editorial-guide.md) |
 | Design language | [14-design-language.md](14-design-language.md); values in `packages/design-tokens/src/index.ts` |
 | Roles, permissions, capabilities, settings | [docs/57-reference.md](../57-reference.md) (generated) |
 | Schema | [reference/schema.md](reference/schema.md) (generated) |
