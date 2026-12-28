@@ -180,7 +180,7 @@ test('enquiries: the pages offer what they should', () => {
 test('partners and investors: proposals are called proposals, nothing is offered for sale, and nothing confidential is on the page', () => {
   const s = page(pub, 'partners'), w = words(s);
   assert.doesNotMatch(w, /Tropos in daily use|REAP engineers use Tropos Energy|Every such access is recorded/i);
-  assert.match(w, /proposed Grenada pilot/i);
+  assert.match(w, /Proposed for the first pilots in Grenada/); assert.match(w, /only through a role the customer has granted or support approved for a limited period/);
   assert.match(w, /proposals to be tested in the first pilots.*None of them is on sale yet/); assert.match(w, /No customer has used it and no independent company has examined it/);
   assert.match(w, /not an offer of securities, an invitation to invest or financial advice, and REAP is not announcing a fundraising/); assert.match(w, /programme-level monitoring and verification is a development objective\. It has not been built, and no institution has approved it/);
   assert.doesNotMatch(w, /\bvaluation|equity|shareholder|return on|\bROI\b|market size|TAM\b|projection|forecast revenue|raising (?:capital|funds)|seed round|our (?:partners|investors|revenue)|proven|market.ready|bankable|International Solar Alliance|\bISA\b|UNFCCC|(?:USD|US\$|EC\$|XCD|€|£)\s?\d|\d+(?:\.\d+)? ?(?:%|per cent|million|billion)/i);
@@ -241,7 +241,7 @@ test('accessibility basics: language, a skip link into the page with its heading
 test('a privacy statement is linked from every footer and claims nothing it cannot support', () => {
   assert.match(words(page(dist, 'privacy')), /REAP receives your email address and whatever you include/); assert.doesNotMatch(words(page(dist, 'privacy')), /collects no personal information|GDPR|compliant/i);
   for (const [f, s] of pages(dist)) assert.match(s, /<footer[^>]*>[\s\S]*href="[./]*privacy\/"/, f);
-  assert.match(words(page(dist, 'privacy')), /no cookies, scripts, forms or visitor statistics.*hosting provider may add a toolbar script/);
+  assert.match(words(page(dist, 'privacy')), /The pages REAP publishes contain no cookies, scripts, forms or visitor statistics.*Netlify, adds a small script.*instructs your browser not to run it/);
   assert.match(words(page(dist, 'privacy')), /has not been reviewed by a lawyer/);
 });
 
