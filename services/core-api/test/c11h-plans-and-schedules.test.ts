@@ -43,6 +43,17 @@ describe('preventive maintenance', () => {
   });
 });
 
+it('open work of somebody who lost access is named, and counts as unassigned', async () => {
+  const [tech] = await sql('SELECT id FROM users WHERE email=$1', [U.tech]), id = (await h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: SITE, kind: 'corrective', title: 'SYNTHETIC left behind', assigneeUserId: tech.id } })).json.id;
+  expect((await h.req('POST', `/v1/work-orders/${id}/assign`, { as: U.energyMgr, body: { assigneeUserId: tech.id } })).status).toBe(200);
+  const seen = async (q = '') => (await h.req('GET', `/v1/energy/maintenance/portfolio?siteId=${SITE}&pageSize=100${q}`, { as: U.energyMgr })).json, mine = (r: any) => r.workOrders.find((w: any) => w.id === id);
+  expect(mine(await seen()).assignee).toMatchObject({ id: tech.id, hasAccess: true }); expect(mine(await seen('&assignee=none'))).toBeUndefined();
+  const [m] = await sql(`DELETE FROM memberships WHERE user_id=$1 AND tenant_id='ten_harbour' RETURNING *`, [tech.id]);
+  const after = await seen(); expect(mine(after).assignee).toMatchObject({ id: tech.id, hasAccess: false }); expect(mine(await seen('&assignee=none'))).toBeTruthy();
+  const at = after.attention.find((x: any) => x.siteId === SITE); expect(at.withoutAccess).toBeGreaterThan(0); expect(at.reasons).toContainEqual(expect.stringMatching(/assigned to somebody without access/));
+  await sql('INSERT INTO memberships SELECT (jsonb_populate_record(null::memberships, $1::jsonb)).*', [JSON.stringify(m)]);
+});
+
 it('after an interruption every missed month gets its draft, once', async () => {
   const id = (await h.req('POST', '/v1/reports/schedules', { as: U.energyMgr, body: { energySiteId: SITE, cadence: 'monthly' } })).json.id;
   const months = async () => (await sql(`SELECT period_from::text AS f, period_to::text AS t FROM energy_reports WHERE energy_site_id=$1 AND kind='performance' ORDER BY 1`, [SITE])).map((r) => `${r.f} ${r.t}`);

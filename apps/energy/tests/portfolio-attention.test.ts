@@ -88,3 +88,8 @@ test('C.10.3B: a change of clock neither skips nor repeats a day, and nothing re
   assert.equal(wholePeriod([p('2026-12-30T00:00:00')], { from: '2026-12-22T04:00:00Z', to: '2026-12-23T04:00:00Z' }, 'day', TZ, now).length, 2);
   assert.deepEqual(wholePeriod([], { from: '2026-12-01T04:00:00Z', to: '2026-12-23T04:00:00Z' }, 'day', TZ, now), []);
 });
+test('C.11H: work of somebody who lost access is a reason to look, beside the others', () => {
+  const work = { siteId: 'a', siteName: 'A', organisation: 'O', overdue: 0, dueSoon: 1, severeFindings: 0, withoutAccess: 2, openAlarms: { critical: 0, major: 0, minor: 0 } };
+  assert.deepEqual(attentionOf(base, work), { level: 'watch', reasons: ['2 jobs assigned to somebody without access', '1 job due within 7 days'] });
+  assert.equal(attentionOf(base, { ...work, withoutAccess: 0, dueSoon: 0 }), null);
+});

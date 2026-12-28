@@ -21,6 +21,12 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Energy):** self-consumption and self-sufficiency are not known when more was exported than generated, or more imported than used (a battery charged from the grid, a meter to check). They were shown as a negative percentage, with savings on energy that the panels did not give.
 - **Added (Energy):** the check of a file says which timestamps are absent, when it holds no value at all, and which earlier readings it would remove.
 - **Changed (API):** a file without rows, or register readings without a consecutive pair, is answered with 422. New warning codes: `interval_gaps`, `no_values`, `empties_readings`.
+- **Fixed (Energy):** equipment that is marked as taken out has a last day; before, availability went on counting it. What was exchanged cannot be put back in the place of its successor, and equipment that comes back is counted against the plan.
+- **Fixed (Energy):** a preventive plan does not give work to somebody who has left, goes on with the new equipment after an exchange and ends with equipment that was taken out. One plan that fails no longer stops the plans of every customer.
+- **Fixed (Energy):** a report schedule prepares every month it missed during an interruption or a pause, and a period that fails raises an alert.
+- **Added (Energy):** open work of somebody who lost access is named in Maintenance and counts as unassigned.
+- **Changed (Energy):** an edit of a facility or of equipment keeps the values before and after in the audit log, and the form sends only what was changed. It says that capacity and reference yield apply to past periods too.
+- **Fixed (Core):** a background job whose lease ran out behind a slow one is not started twice. Days on which no worker ran are reconciled after the next start (up to seven).
 - **Fixed (Energy app):** file and settings cannot be changed while a file is checked or imported; the card starts afresh for another facility.
 
 ### Energy and mobility intelligence: the website for customers, partners and investors (C.11G)

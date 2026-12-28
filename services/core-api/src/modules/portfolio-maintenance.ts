@@ -6,7 +6,7 @@
 // never counted or shown.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { localDate } from '@tropos/shared';
+import { localDate, permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { iso, queryParams, requireAuth, REPORT_ZONE } from './common';
 import { ApiError } from '../http/errors';
@@ -79,6 +79,10 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
     const siteById = new Map(sites.map((s) => [s.id as string, s]));
     const assigneeIds = [...new Set(data.wos.map((w) => w.assignee_user_id).filter(Boolean))] as string[];
     const names = assigneeIds.length ? new Map((await deps.db.sys((db) => db.query<Row>('SELECT id, display_name FROM users WHERE id = ANY($1)', [assigneeIds]))).rows.map((u) => [u.id as string, u.display_name as string])) : new Map<string, string>();
+    // C.11H: a person can lose access while work is still in their name. Nobody else sees it as theirs to do, so it is said, and it counts as unassigned.
+    const access = assigneeIds.length ? (await deps.db.sys((db) => db.query<Row>(`SELECT m.user_id, m.tenant_id, m.role, m.site_ids FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.user_id = ANY($1) AND u.disabled_at IS NULL`, [assigneeIds]))).rows
+      .filter((m) => (permissionsFor([m.role as Role]) as Set<string>).has('workorders.write')) : [];
+    const canWork = (w: Row) => access.some((m) => m.user_id === w.assignee_user_id && m.tenant_id === w.tenant_id && (m.site_ids == null || (m.site_ids as string[]).includes(w.energy_site_id as string)));
     const findingByWo = new Map<string, Row>();
     for (const f of data.findings) if (f.work_order_id) findingByWo.set(f.work_order_id as string, f);
     const todayFor = (siteId: string) => localDate(now, String(siteById.get(siteId)?.timezone ?? REPORT_ZONE));
@@ -101,7 +105,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
         device: w.device_id ? `${w.manufacturer} ${w.device_model}${w.device_serial ? ` · serial ${w.device_serial}` : ''}` : null,
         deviceModel: w.device_id ? `${w.manufacturer} ${w.device_model}` : null, alarmId: (w.alarm_id as string | null) ?? null, alarm: w.alarm_message ? { severity: w.alarm_severity as string, message: w.alarm_message as string } : null,
         findingId: (f?.id as string | undefined) ?? null, severity: severity ?? null, severitySource: severity ? (severity === w.alarm_severity ? 'alarm' : 'inspection finding') : null,
-        assignee: w.assignee_user_id ? { id: w.assignee_user_id as string, name: names.get(w.assignee_user_id as string) ?? null } : null,
+        assignee: w.assignee_user_id ? { id: w.assignee_user_id as string, name: names.get(w.assignee_user_id as string) ?? null, hasAccess: canWork(w) } : null,
         dueOn, createdOn, completedOn, completedAt: iso(w.completed_at), planId: (w.plan_id as string | null) ?? null,
         dueStatus: dueStatus({ state: w.state as string, dueOn, completedOn }, today),
         daysOverdue: dueOn && w.state !== 'done' && w.state !== 'cancelled' && dueOn < today ? daysBetween(dueOn, today) : null,
@@ -165,10 +169,12 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
       if (n('critical') + n('major')) reasons.push(`${n('critical') + n('major')} open critical/major alarm(s)`);
       if (fs.some((f) => ['critical', 'major'].includes(f.severity as string))) reasons.push(`${fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length} open critical/major finding(s)`);
       if (ws.some((w) => w.dueStatus === 'due_soon')) reasons.push(`${ws.filter((w) => w.dueStatus === 'due_soon').length} due within ${DUE_SOON_DAYS} days`);
+      const left = ws.filter((w) => w.assignee && !w.assignee.hasAccess).length;
+      if (left) reasons.push(`${left} assigned to somebody without access`);
       return { siteId: s.id as string, siteName: s.name as string, organisation: s.tenant_name as string, portfolio: s.portfolio as string, planned: !s.commissioned_on, synthetic: s.record_kind === 'synthetic',
         overdue: ws.filter((w) => w.dueStatus === 'overdue').length, dueSoon: ws.filter((w) => w.dueStatus === 'due_soon').length, active: ws.length,
-        openAlarms: { critical: n('critical'), major: n('major'), minor: n('minor') }, openFindings: fs.length, severeFindings: fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length, reasons,
-        score: ws.filter((w) => w.dueStatus === 'overdue').length * 10 + (n('critical') * 8) + (n('major') * 4) + fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length * 3 + ws.filter((w) => w.dueStatus === 'due_soon').length };
+        withoutAccess: left, openAlarms: { critical: n('critical'), major: n('major'), minor: n('minor') }, openFindings: fs.length, severeFindings: fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length, reasons,
+        score: ws.filter((w) => w.dueStatus === 'overdue').length * 10 + (n('critical') * 8) + (n('major') * 4) + fs.filter((f) => ['critical', 'major'].includes(f.severity as string)).length * 3 + ws.filter((w) => w.dueStatus === 'due_soon').length + left * 3 };
     }).filter((a) => a.reasons.length).sort((a, b) => b.score - a.score || a.siteName.localeCompare(b.siteName));
 
     let rows = all;
@@ -176,7 +182,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
     if (q.state) rows = rows.filter((w) => (q.state === 'active' ? !['done', 'cancelled'].includes(w.state) : w.state === q.state));
     if (q.due) rows = rows.filter((w) => w.dueStatus === q.due);
     if (q.severity) rows = rows.filter((w) => w.severity === q.severity);
-    if (q.assignee) rows = rows.filter((w) => (q.assignee === 'none' ? !w.assignee : w.assignee?.id === (q.assignee === 'me' ? p.userId : q.assignee)));
+    if (q.assignee) rows = rows.filter((w) => (q.assignee === 'none' ? !w.assignee?.hasAccess : w.assignee?.id === (q.assignee === 'me' ? p.userId : q.assignee)));
     // Completed work is listed for the completion window only; active work of any age is always listed.
     rows = rows.filter((w) => w.state !== 'done' || inWindow(w) || (!w.completedOn && w.createdOn >= recurrenceFrom && !q.completedFrom && !q.completedTo));
     const cmp: Record<string, (a: (typeof all)[number], b: (typeof all)[number]) => number> = {

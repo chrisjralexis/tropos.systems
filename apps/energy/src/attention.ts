@@ -4,7 +4,7 @@
 import { onlyNightsMissing, type EnergySiteSummaryDto } from '@tropos/shared';
 
 /** A facility in the maintenance overview (GET /v1/energy/maintenance/portfolio, `attention`). */
-export interface SiteWork { siteId: string; siteName: string; organisation: string; overdue: number; dueSoon: number; severeFindings: number; openAlarms: { critical: number; major: number; minor: number } }
+export interface SiteWork { siteId: string; siteName: string; organisation: string; overdue: number; dueSoon: number; severeFindings: number; /** Open work of somebody who lost access (C.11H). */ withoutAccess?: number; openAlarms: { critical: number; major: number; minor: number } }
 export type Attention = { level: 'investigate' | 'watch'; reasons: string[] };
 type Summary = Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'> & ByFile;
 type ByFile = Partial<Pick<EnergySiteSummaryDto, 'dataByFile' | 'latestIntervalAt' | 'period' | 'commissionedOn' | 'daylightCompleteness'>>;
@@ -35,6 +35,7 @@ export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | n
     if (s.generationKwh == null) rest.push('no generation data in the period');
     else { const share = received(s); if (share != null && share < 0.9 && !nightsOnly(s)) rest.push(`data completeness ${Math.round(share * 100)} %${s.dataByFile ? ' up to the last file' : ''}`); }
   }
+  if (w?.withoutAccess) rest.push(`${many(w.withoutAccess, 'job')} assigned to somebody without access`);
   if (w?.dueSoon) rest.push(`${many(w.dueSoon, 'job')} due within 7 days`);
   return serious.length || rest.length ? { level: serious.length ? 'investigate' : 'watch', reasons: [...serious, ...rest] } : null;
 }
@@ -43,10 +44,10 @@ export interface Row { id: string; name: string; owner: string; attention: Atten
 /** Every facility that needs somebody, most urgent first. `ids`: only these (the filter of the page that asks). */
 export function attentionList(sites: (Summary & { id: string; name: string; portfolio: string })[], work: SiteWork[], ids?: Set<string>): Row[] {
   const byId = new Map(sites.map((s) => [s.id, s])), workOf = new Map(work.map((w) => [w.siteId, w]));
-  const rank = (id: string) => { const w = workOf.get(id); return (w ? w.overdue * 10 + w.openAlarms.critical * 8 + w.openAlarms.major * 4 + w.severeFindings * 3 + w.dueSoon : 0) + (byId.get(id)?.openAlarms ?? 0); };
+  const rank = (id: string) => { const w = workOf.get(id); return (w ? w.overdue * 10 + w.openAlarms.critical * 8 + w.openAlarms.major * 4 + w.severeFindings * 3 + (w.withoutAccess ?? 0) * 3 + w.dueSoon : 0) + (byId.get(id)?.openAlarms ?? 0); };
   return [...new Set([...byId.keys(), ...workOf.keys()])].filter((id) => !ids || ids.has(id)).flatMap((id): Row[] => {
     const s = byId.get(id), w = workOf.get(id), attention = attentionOf(s, w);
     // The link goes to where the first reason can be dealt with.
-    return attention ? [{ id, name: s?.name ?? w!.siteName, owner: s?.portfolio ?? w!.organisation, attention, tab: w?.overdue || w?.severeFindings || w?.dueSoon || s?.openAlarms ? 'maintenance' : 'performance' }] : [];
+    return attention ? [{ id, name: s?.name ?? w!.siteName, owner: s?.portfolio ?? w!.organisation, attention, tab: w?.overdue || w?.severeFindings || w?.dueSoon || w?.withoutAccess || s?.openAlarms ? 'maintenance' : 'performance' }] : [];
   }).sort((a, b) => Number(b.attention.level === 'investigate') - Number(a.attention.level === 'investigate') || rank(b.id) - rank(a.id) || a.name.localeCompare(b.name));
 }
