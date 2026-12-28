@@ -190,6 +190,20 @@ describe('what is true but lost or not counted is said before the import', () =>
       expect(r.json).toMatchObject({ written: 0, validationToken: null, report: { errorCount: 1 } });
     }
   });
+  it('an empty cell that would remove a reading of an earlier file is said before the import (C.11H)', async () => {
+    const id = 'esite_harbour_cold', file = (a: string, b: string) => `timestamp,generation_kwh,consumption_kwh\n2025-03-04 10:00,4,2\n2025-03-04 10:15,${a},${b}\n`;
+    const check = async (csv: string) => { const r = await post(U.energyMgr, id, csv, '?dryRun=1'); expect(r.status).toBe(200); return r.json.report.warnings.find((w: any) => w.code === 'empties_readings')?.message; };
+    const kept = async () => (await (h.deps.db as any).sys((q: any) => q.query(`SELECT generation_kwh g, consumption_kwh c FROM energy_intervals WHERE energy_site_id=$1 AND interval_start='2025-03-04T14:15:00Z'`, [id]) as any)).rows.map((r: any) => [r.g, r.c].map((x) => (x == null ? null : Number(x))))[0];
+    expect((await post(U.energyMgr, id, file('5', '3'))).json.written).toBe(2);
+    expect(await check(file('6', '3'))).toBeUndefined(); // a correction with a value
+    expect(await check('timestamp,generation_kwh\n2025-03-04 10:15,7\n')).toBeUndefined(); // a file without the other column
+    // A row without any value takes nothing away: it says that nothing was read, not that the earlier reading was wrong.
+    expect(await check(file('', ''))).toBeUndefined(); await post(U.energyMgr, id, file('', '')); expect(await kept()).toEqual([5, 3]);
+    // A blank beside a value does. The warning says so first, and tells the truth.
+    expect(await check(file('5', ''))).toMatch(/^One reading that Tropos holds would be removed/);
+    await post(U.energyMgr, id, file('5', '')); expect(await kept()).toEqual([5, null]);
+    expect(await check(file('5', ''))).toBeUndefined(); // nothing left to remove
+  });
   it('a gap between register readings: how much is known, when is not', () => {
     const r = parseEnergyCsv('timestamp,generation\n2026-11-01 08:00,1000\n2026-11-01 08:15,1002\n2026-11-01 10:00,1030\n2026-11-01 10:15,1033\n', { zone: Z, intervalMinutes: 15, mode: 'cumulative' });
     expect(r.intervals.map((x) => x.values.generation)).toEqual([2, 3]); expect(r.report.warnings).toEqual([{ code: 'register_gaps', message: 'One gap between register readings: 28 kWh were generated in it, but not known when. These intervals stay missing and no day total contains them.' }]);

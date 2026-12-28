@@ -21,7 +21,7 @@
 //     reporting uses the site's time zone. Data-quality checks reject negative/implausible energy.
 //   • Nothing here can write to equipment: the client exposes no command method.
 
-import { storedShare } from './allocation';
+import { KWH_SCALE, storedShare } from './allocation';
 
 export const HUAWEI_SPEC_PROFILE = {
   version: 'northbound-v6-unconfirmed',
@@ -169,7 +169,7 @@ export function normaliseHourly(payload: unknown, capacityKwp: number | null): {
     const kwh = raw == null || raw === '' ? null : Number(raw);
     const q = qualityCheckHourly(kwh, capacityKwp);
     const hourStart = Math.floor(t / 3_600_000) * 3_600_000;
-    for (let i = 0; i < 4; i++) out.push({ intervalStart: new Date(hourStart + i * 900_000).toISOString(), generationKwh: q === 'good' ? storedShare(kwh as number, 10_000, 4, i) : null, quality: q, derivation: 'hourly_split' });
+    for (let i = 0; i < 4; i++) out.push({ intervalStart: new Date(hourStart + i * 900_000).toISOString(), generationKwh: q === 'good' ? storedShare(kwh as number, KWH_SCALE, 4, i) : null, quality: q, derivation: 'hourly_split' });
   }
   return out.sort((a, b) => a.intervalStart.localeCompare(b.intervalStart));
 }

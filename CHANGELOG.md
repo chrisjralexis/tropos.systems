@@ -11,10 +11,16 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
-- **Fixed (Energy CSV)** Hourly allocation preserves the rounded source total in CSV imports and both Huawei normalisers. Changing the file or settings is disabled during validation and import. Existing records are unchanged until reimport.
-- **Changed (API)** Import previews and writes reject header-only files and register files without an adjacent pair with HTTP 422. Interval files can return the new warning code `interval_gaps`. Clients with exhaustive warning lists should handle this code.
-
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
+
+### Independent handoff of 28 December 2026 (C.11H)
+
+- **Fixed (Energy):** an hour divided into quarters keeps its total, in file imports and in both Huawei paths; the intervals of a register add up to its last reading minus its first. Stored readings are unchanged until a file is imported again.
+- **Fixed (Energy):** quarters from Huawei's hourly values are stored as calculated. The connector dropped that mark and they were stored as reported (synthetic use only: the connector cannot be enabled).
+- **Fixed (Energy):** in the formats of the manufacturers a blank value is missing, not zero; power read once in a quarter is not counted as a whole one; a register read after a gap no longer puts the energy of the gap into one interval.
+- **Added (Energy):** the check of a file says which timestamps are absent, when it holds no value at all, and which earlier readings it would remove.
+- **Changed (API):** a file without rows, or register readings without a consecutive pair, is answered with 422. New warning codes: `interval_gaps`, `no_values`, `empties_readings`.
+- **Fixed (Energy app):** file and settings cannot be changed while a file is checked or imported; the card starts afresh for another facility.
 
 ### Energy and mobility intelligence: the website for customers, partners and investors (C.11G)
 

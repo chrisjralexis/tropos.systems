@@ -144,7 +144,7 @@ Folder: `services/core-api/src/integrations`
 | [`charging/simulator.ts`](../../../services/core-api/src/integrations/charging/simulator.ts) | Deterministic OCPP-1.6-like simulator. SIMULATION ONLY — never connects to hardware. |
 | [`charging/types.ts`](../../../services/core-api/src/integrations/charging/types.ts) | Charging adapter contract. A real integration (CitrineOS / managed CPMS / own OCPP gateway) implements the same interface; its inbound events are pushed through ChargingService.applyEvent just like simulator events. |
 | [`disabled.ts`](../../../services/core-api/src/integrations/disabled.ts) | Adapters for subsystems that are switched off in this deployment. |
-| [`energy/allocation.ts`](../../../services/core-api/src/integrations/energy/allocation.ts) | Round the source total once at database precision. |
+| [`energy/allocation.ts`](../../../services/core-api/src/integrations/energy/allocation.ts) | Energy at the precision of the database (NUMERIC(12,4) kWh, NUMERIC(8,5) kWh/m²): the one place where a source value is rounded before it is divided or differenced. |
 | [`energy/connectors.ts`](../../../services/core-api/src/integrations/energy/connectors.ts) | Read-only vendor connectors (live data paths). Each connector only READS: there is no write or command method in this interface by design. |
 | [`energy/huawei.ts`](../../../services/core-api/src/integrations/energy/huawei.ts) | Huawei FusionSolar (SmartPVMS) — READ-ONLY northbound integration architecture. |
 | [`energy/synthetic.ts`](../../../services/core-api/src/integrations/energy/synthetic.ts) | Synthetic renewable-energy telemetry — deterministic, physically plausible 15-minute intervals for the fixture installations. |

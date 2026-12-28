@@ -8,10 +8,11 @@
 //
 // Normalised output: 15-minute UTC buckets with kWh (Tropos data standard).
 
-import { storedShare } from './allocation';
+import { KWH_SCALE, reading, registerIntervals, storedShare } from './allocation';
 
 export interface TruthPoint { t: number; /** epoch ms, UTC, start of 15-min interval */ genKwh: number | null }
-export interface NormalisedInterval { intervalStart: string; generationKwh: number | null; quality: 'good' | 'missing' | 'suspect' }
+export interface NormalisedInterval { intervalStart: string; generationKwh: number | null; quality: 'good' | 'missing' | 'suspect';
+  /** Set when the manufacturer gave an hour and Tropos divided it: calculated, not reported. */ derivation?: 'hourly_split' }
 export interface VendorAdapter {
   key: string;
   vendor: string;
@@ -29,15 +30,17 @@ const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 const bucket = (ms: number) => Math.floor(ms / Q) * Q;
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Sum energy samples into 15-min buckets; buckets with any null sample are 'missing'. */
-function toBuckets(samples: { t: number; kwh: number | null }[]): NormalisedInterval[] {
-  const m = new Map<number, { kwh: number; missing: boolean }>();
+/** Sum energy samples into 15-min buckets. A bucket with a null sample is 'missing', and so is one with fewer samples than `expected`: power read once in a
+ *  quarter instead of three times would count a third of the energy. */
+function toBuckets(samples: { t: number; kwh: number | null }[], expected = 1): NormalisedInterval[] {
+  const m = new Map<number, { kwh: number; missing: boolean; n: number }>();
   for (const s of samples) {
     const b = bucket(s.t);
-    const cur = m.get(b) ?? { kwh: 0, missing: false };
+    const cur = m.get(b) ?? { kwh: 0, missing: false, n: 0 }; cur.n++;
     if (s.kwh == null || !Number.isFinite(s.kwh)) cur.missing = true; else cur.kwh += s.kwh;
     m.set(b, cur);
   }
+  for (const v of m.values()) if (v.n < expected) v.missing = true;
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ intervalStart: iso(t), generationKwh: v.missing ? null : r4(v.kwh), quality: v.missing ? 'missing' : 'good' }));
 }
 function assertObj(x: unknown, what: string): asserts x is Record<string, any> {
@@ -60,7 +63,8 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'Huawei');
       if (payload.success !== true) throw new Error(`Huawei failCode ${payload.failCode}`);
       // Hourly energy is split evenly into four 15-min buckets (calculated; resolution limit noted in UI).
-      return toBuckets((payload.data as any[]).flatMap((r) => [0, 1, 2, 3].map((i) => ({ t: Number(r.collectTime) + i * Q, kwh: r.dataItemMap?.inverter_power == null ? null : storedShare(Number(r.dataItemMap.inverter_power), 10_000, 4, i) }))));
+      return toBuckets((payload.data as any[]).flatMap((r) => { const kwh = reading(r.dataItemMap?.inverter_power); return [0, 1, 2, 3].map((i) => ({ t: Number(r.collectTime) + i * Q, kwh: kwh == null ? null : storedShare(kwh, KWH_SCALE, 4, i) })); }))
+        .map((x) => ({ ...x, derivation: 'hourly_split' as const }));
     },
   },
   {
@@ -81,7 +85,7 @@ export const ADAPTERS: VendorAdapter[] = [
       for (const dev of Object.values(payload.Body.Data) as any[]) {
         const ch = dev.Data.EnergyReal_WAC_Sum_Produced;
         const f = ch.Unit === 'Wh' ? 1 / 1000 : ch.Unit === 'kWh' ? 1 : NaN;
-        for (const [off, v] of Object.entries(ch.Values)) out.push({ t: start + Number(off) * 1000, kwh: v == null ? null : Number(v) * f });
+        for (const [off, v] of Object.entries(ch.Values)) { const x = reading(v); out.push({ t: start + Number(off) * 1000, kwh: x == null ? null : x * f }); }
       }
       return toBuckets(out);
     },
@@ -96,7 +100,7 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'SMA');
       const ch = (payload.set as any[]).find((x) => x.channelId === 'Measurement.Metering.TotWhOut.Pv');
       if (!ch) throw new Error('SMA PV energy channel missing');
-      return toBuckets(ch.values.map((v: any) => ({ t: Date.parse(v.time), kwh: v.value == null ? null : v.value / 1000 })));
+      return toBuckets(ch.values.map((v: any) => { const x = reading(v.value); return { t: Date.parse(v.time), kwh: x == null ? null : x / 1000 }; }));
     },
   },
   {
@@ -111,7 +115,7 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'Solis');
       if (payload.code !== '0') throw new Error(`Solis code ${payload.code}`);
       // Power (W) × 5 min → Wh. Calculated from power; less exact than meter energy.
-      return toBuckets((payload.data as any[]).map((r) => ({ t: Number(r.dataTimestamp), kwh: r.pac == null ? null : (Number(r.pac) * (r.pacStr === 'kW' ? 1000 : 1) * (5 / 60)) / 1000 })));
+      return toBuckets((payload.data as any[]).map((r) => { const pac = reading(r.pac); return { t: Number(r.dataTimestamp), kwh: pac == null ? null : (pac * (r.pacStr === 'kW' ? 1000 : 1) * (5 / 60)) / 1000 }; }), 3);
     },
   },
   {
@@ -126,7 +130,7 @@ export const ADAPTERS: VendorAdapter[] = [
       return toBuckets((payload.result_data.p83022 as any[]).map((r) => {
         const s = String(r.time_stamp);
         const t = fromLocal(+s.slice(0, 4), +s.slice(4, 6), +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14), ctx.tzOffsetH);
-        return { t, kwh: r.value === '--' || r.value == null ? null : Number(r.value) / 1000 };
+        const x = reading(r.value); return { t, kwh: x == null ? null : x / 1000 }; // '--' is no value
       }));
     },
   },
@@ -139,7 +143,7 @@ export const ADAPTERS: VendorAdapter[] = [
     normalise(payload) {
       assertObj(payload, 'Enphase');
       // end_at marks the END of the interval; devices_reporting 0 means no data, not zero production.
-      return toBuckets((payload.intervals as any[]).map((r) => ({ t: Number(r.end_at) * 1000 - Q, kwh: Number(r.devices_reporting) === 0 ? null : Number(r.wh_del) / 1000 })));
+      return toBuckets((payload.intervals as any[]).map((r) => { const x = reading(r.wh_del); return { t: Number(r.end_at) * 1000 - Q, kwh: x == null || !reading(r.devices_reporting) ? null : x / 1000 }; }));
     },
   },
   {
@@ -153,7 +157,7 @@ export const ADAPTERS: VendorAdapter[] = [
       const e = payload.energy;
       if (e.timeUnit !== 'QUARTER_OF_AN_HOUR') throw new Error('SolarEdge: expected 15-min resolution');
       const f = e.unit === 'Wh' ? 1 / 1000 : 1;
-      return toBuckets((e.values as any[]).map((v) => { const [d, t] = String(v.date).split(' '); const [y, mo, dd] = d!.split('-').map(Number); const [h, mi, s] = t!.split(':').map(Number); return { t: fromLocal(y!, mo!, dd!, h!, mi!, s!, ctx.tzOffsetH), kwh: v.value == null ? null : v.value * f }; }));
+      return toBuckets((e.values as any[]).map((v) => { const [d, t] = String(v.date).split(' '); const [y, mo, dd] = d!.split('-').map(Number); const [h, mi, s] = t!.split(':').map(Number); return { t: fromLocal(y!, mo!, dd!, h!, mi!, s!, ctx.tzOffsetH), kwh: reading(v.value) == null ? null : reading(v.value)! * f }; }));
     },
   },
   {
@@ -169,7 +173,7 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'GoodWe');
       if (payload.hasError) throw new Error('GoodWe error');
       const [y, mo, d] = String(payload.data.date).split('-').map(Number);
-      return toBuckets((payload.data.pv as any[]).map((r) => { const [h, mi] = String(r.x).split(':').map(Number); return { t: fromLocal(y!, mo!, d!, h!, mi!, 0, ctx.tzOffsetH), kwh: r.y == null ? null : (r.y * 5) / 60 }; }));
+      return toBuckets((payload.data.pv as any[]).map((r) => { const [h, mi] = String(r.x).split(':').map(Number); return { t: fromLocal(y!, mo!, d!, h!, mi!, 0, ctx.tzOffsetH), kwh: reading(r.y) == null ? null : (reading(r.y)! * 5) / 60 }; }), 3);
     },
   },
   {
@@ -182,19 +186,8 @@ export const ADAPTERS: VendorAdapter[] = [
     },
     normalise(payload) {
       assertObj(payload, 'Deye');
-      const rows = (payload.dataList as any[]).map((r) => ({ t: Number(r.time) * 1000, v: r.itemList.find((i: any) => i.key === 'TotalSolarProduction')?.value })).sort((a, b) => a.t - b.t);
-      const out: { t: number; kwh: number | null }[] = [];
-      let last: number | null = null;
-      for (let i = 1; i < rows.length; i++) {
-        const v = rows[i]!.v == null ? null : Number(rows[i]!.v);
-        const prevT = rows[i - 1]!.t;
-        if (v == null) { out.push({ t: prevT, kwh: null }); continue; }
-        const base = last ?? (rows[i - 1]!.v == null ? null : Number(rows[i - 1]!.v));
-        // A decreasing counter means a meter reset: treat the interval as suspect/missing, never negative.
-        out.push({ t: prevT, kwh: base == null || v < base ? null : v - base });
-        last = v;
-      }
-      return toBuckets(out);
+      const rows = (payload.dataList as any[]).map((r) => ({ t: Number(r.time) * 1000, kwh: reading(r.itemList.find((i: any) => i.key === 'TotalSolarProduction')?.value) })).sort((a, b) => a.t - b.t);
+      return toBuckets(registerIntervals(rows));
     },
   },
   {
@@ -206,14 +199,14 @@ export const ADAPTERS: VendorAdapter[] = [
     normalise(payload) {
       assertObj(payload, 'Victron');
       if (!payload.success) throw new Error('VRM error');
-      return toBuckets((payload.records.solar_yield as [number, number | null][]).map(([t, v]) => ({ t, kwh: v })));
+      return toBuckets((payload.records.solar_yield as [number, number | null][]).map(([t, v]) => ({ t, kwh: reading(v) })));
     },
   },
   {
     key: 'sigenergy.mysigen', vendor: 'Sigenergy', status: 'simulated',
     path: 'HYPOTHETICAL shape — public API not confirmed; replace when access is granted',
     simulate(points) { return { points: points.map((p) => ({ ts: iso(p.t), pvEnergyWh: p.genKwh == null ? null : Math.round(p.genKwh * 1000) })) }; },
-    normalise(payload) { assertObj(payload, 'Sigenergy'); return toBuckets((payload.points as any[]).map((p) => ({ t: Date.parse(p.ts), kwh: p.pvEnergyWh == null ? null : p.pvEnergyWh / 1000 }))); },
+    normalise(payload) { assertObj(payload, 'Sigenergy'); return toBuckets((payload.points as any[]).map((p) => { const x = reading(p.pvEnergyWh); return { t: Date.parse(p.ts), kwh: x == null ? null : x / 1000 }; })); },
   },
   {
     key: 'modbus.sunspec', vendor: 'SunSpec Modbus (edge gateway)', status: 'simulated',
@@ -226,15 +219,8 @@ export const ADAPTERS: VendorAdapter[] = [
     normalise(payload) {
       assertObj(payload, 'SunSpec');
       if (payload.model !== 103) throw new Error('expected SunSpec model 103');
-      const s = (payload.samples as any[]).map((x) => ({ t: Date.parse(x.ts), wh: x.WH == null ? null : Number(x.WH) * 10 ** Number(x.WH_SF ?? 0) }));
-      const out: { t: number; kwh: number | null }[] = [];
-      let last: number | null = s[0]?.wh ?? null;
-      for (let i = 1; i < s.length; i++) {
-        const cur = s[i]!.wh;
-        out.push({ t: s[i - 1]!.t, kwh: cur == null || last == null || cur < last ? null : (cur - last) / 1000 });
-        if (cur != null) last = cur;
-      }
-      return toBuckets(out);
+      const s = (payload.samples as any[]).map((x) => { const wh = reading(x.WH); return { t: Date.parse(x.ts), kwh: wh == null ? null : (wh * 10 ** Number(x.WH_SF ?? 0)) / 1000 }; });
+      return toBuckets(registerIntervals(s));
     },
   },
 ];
