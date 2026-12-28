@@ -51,14 +51,25 @@ export function sumIntervals(rows: EnergyInterval[]): EnergyTotals {
 
 const ratio = (n: number, d: number) => (d > 0 ? n / d : null);
 
+/**
+ * What is left of `whole` after `part` was taken away, as a share. Two meters never agree exactly, so up to 2 % too much reads as none left. More than
+ * that is no share at all: a battery that was charged from the grid, or a meter that is wrong or connected the other way round. Then it is not known
+ * (null); before C.11H the page and the report said "-25 %".
+ */
+const METERS_DIFFER = 0.02;
+export function shareLeft(whole: number, part: number): number | null {
+  const r = ratio(whole - part, whole);
+  return r == null || r < -METERS_DIFFER ? null : Math.max(0, r);
+}
+
 /** Share of PV generation consumed on site (directly or via battery): (gen − export) / gen. */
-export function selfConsumption(t: EnergyTotals): number | null {
-  return ratio(t.generationKwh - t.gridExportKwh, t.generationKwh);
+export function selfConsumption(t: Pick<EnergyTotals, 'generationKwh' | 'gridExportKwh'>): number | null {
+  return shareLeft(t.generationKwh, t.gridExportKwh);
 }
 
 /** Share of consumption met without the grid: (consumption − import) / consumption. */
 export function selfSufficiency(t: EnergyTotals): number | null {
-  return ratio(t.consumptionKwh - t.gridImportKwh, t.consumptionKwh);
+  return shareLeft(t.consumptionKwh, t.gridImportKwh);
 }
 
 /** Specific yield, kWh per kWp over the period. */
@@ -106,8 +117,9 @@ export function underperformance(actualKwh: number, expectedKwh: number, pr: num
   return { ratio: r, severity: r >= 0.9 ? 'none' : r >= 0.8 ? 'watch' : 'investigate', basis: 'expected-yield' };
 }
 
-/** Estimated bill savings: self-consumed kWh × import tariff + export kWh × export credit. */
-export function estimatedSavingsMinor(t: EnergyTotals, importMinorPerKwh: number, exportMinorPerKwh: number): number {
+/** Estimated bill savings: self-consumed kWh × import tariff + export kWh × export credit. Null when the self-consumed part cannot be known (shareLeft). */
+export function estimatedSavingsMinor(t: Pick<EnergyTotals, 'generationKwh' | 'gridExportKwh'>, importMinorPerKwh: number, exportMinorPerKwh: number): number | null {
+  if (t.gridExportKwh > t.generationKwh * (1 + METERS_DIFFER)) return null;
   const selfUsed = Math.max(0, t.generationKwh - t.gridExportKwh);
   return Math.round(selfUsed * importMinorPerKwh + t.gridExportKwh * exportMinorPerKwh);
 }
