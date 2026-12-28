@@ -14,6 +14,7 @@
 // • C.10.8, before the first pilot: what cannot be true is refused with the line and the reason, never repaired by a guess: a comma as
 //   decimal sign ("1,5" used to be stored as 15), a day or an hour that does not exist, a time in the future, a value that the panels
 //   cannot produce (Wh written as kWh). What is true but does not count, or is lost, is said as a warning before anything is written.
+import { storedShare } from '../integrations/energy/allocation';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
@@ -33,7 +34,7 @@ export interface ParsedInterval { start: number; values: Partial<Record<Metric, 
   /** Where a channel came from, when that is not `source`: a row of an export of Tropos, or a register beside one. */ sources?: Partial<Record<Channel, ParsedInterval['source']>> }
 export interface ImportReport { rows: number; intervals: number; firstInterval: string | null; lastInterval: string | null; errors: { line: number; message: string }[]; resets: number; missingCells: number; hourly: boolean;
   /** All problems found; `errors` lists the first 200. */ errorCount: number;
-  /** Nothing is wrong with the file, but a person should know this before importing it. */ warnings: { code: 'short_rows' | 'register_gaps' | 'before_service' | 'not_in_service'; message: string }[];
+  /** Nothing is wrong with the file, but a person should know this before importing it. */ warnings: { code: 'short_rows' | 'interval_gaps' | 'register_gaps' | 'before_service' | 'not_in_service'; message: string }[];
   /** Local days with at least one interval, and those with all expected intervals. */ days: { covered: number; complete: number }; /** First and last interval on the facility's own clock. */ firstLocal: string | null; lastLocal: string | null; timezone: string;
   /** Energy channels found in the header (only these are written). */ columns: string[]; /** Header columns that were not recognised and are ignored. */ ignoredColumns: string[] }
 
@@ -119,6 +120,7 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
   const otherUnit = titles.filter((h) => METRICS.some((m) => h.trim().toLowerCase().replace(/\s+/g, '_').startsWith(m)) && /[_\s([](wh|mwh|gwh|w|kw|mw)[)\]]?$/i.test(h.trim()));
   if (!cols.length && tsCol >= 0) err(headerLine, `no energy columns; expected any of ${METRICS.join(', ')} (kWh)${otherUnit.length ? `. "${otherUnit[0]!.trim()}" is not in kWh: convert the values first` : ''}`);
   if (report.errors.length) return { intervals: [], report };
+  if (!rows.length) { err(headerLine, 'no data rows after the header'); return { intervals: [], report }; }
   if (rows.length > MAX_IMPORT_ROWS) { err(headerLine, `more than ${MAX_IMPORT_ROWS} rows; split the file`); return { intervals: [], report }; }
   const step = opts.intervalMinutes * 60_000;
   const parsed: { line: number; t: number; vals: Partial<Record<Metric, number | null>>; poa: number | null; source: ParsedInterval['source']; sources?: ParsedInterval['sources'] }[] = [];
@@ -185,6 +187,10 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
       series.push({ line: b.line, t: a.t, vals, poa: a.poa, source: a.source === b.source ? a.source : 'calculated', ...(b.sources ? { sources: Object.fromEntries(Object.entries(b.sources).map(([k, v]) => [k, a.sources?.[k as Channel] === v ? v : 'calculated'])) as ParsedInterval['sources'] } : {}) });
     }
     if (report.errors.length) return { intervals: [], report };
+    if (!series.length) {
+      err(headerLine, `no intervals to import. Supply at least two consecutive register readings ${opts.intervalMinutes} minutes apart`);
+      return { intervals: [], report };
+    }
     const known = gaps.filter((g) => g.kwh != null).reduce((x, g) => x + g.kwh!, 0);
     if (gaps.length) report.warnings.push({ code: 'register_gaps', message: `${gaps.length === 1 ? 'One gap' : `${gaps.length} gaps`} between register readings${known > 0 ? `: ${Math.round(known * 10) / 10} kWh were generated in ${gaps.length === 1 ? 'it' : 'them'}, but not known when` : ''}. These intervals stay missing and no day total contains them.` });
   }
@@ -194,8 +200,8 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
     const split = opts.intervalMinutes === 60 ? 4 : 1, divided = (x: ParsedInterval['source']) => (split > 1 && x === 'reported' ? 'calculated' as const : x);
     for (let k = 0; k < split; k++) {
       const values: Partial<Record<Metric, number | null>> = {};
-      for (const [m] of cols) values[m] = s.vals[m] == null ? null : Math.round((s.vals[m]! / split) * 10_000) / 10_000;
-      const poa = s.poa == null ? null : Math.round((s.poa / split) * 100_000) / 100_000;
+      for (const [m] of cols) values[m] = s.vals[m] == null ? null : storedShare(s.vals[m]!, 10_000, split, k);
+      const poa = s.poa == null ? null : storedShare(s.poa, 100_000, split, k);
       // NUMERIC(12,4) and NUMERIC(8,5), respectively (migration 0004).
       const excessive = cols.find(([m]) => values[m] != null && (!Number.isFinite(values[m]) || Math.abs(values[m]!) >= 100_000_000));
       if (excessive || (poa != null && (!Number.isFinite(poa) || poa >= 1000))) {
@@ -218,6 +224,15 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
   }).length };
   if (opts.inServiceOn === null && intervals.length) report.warnings.push({ code: 'not_in_service', message: 'This facility has no date of service, so it counts as planned. The readings are kept, but no figure and no report contains them until the date is recorded (Setup & commissioning).' });
   else if (opts.inServiceOn) { const early = [...perDay.keys()].filter((d) => d < opts.inServiceOn!).length; if (early) report.warnings.push({ code: 'before_service', message: `${early === 1 ? 'One day is' : `${early} days are`} before the date of service (${opts.inServiceOn}). ${early === 1 ? 'Its' : 'Their'} readings are kept, but no figure contains them. Is the date right?` }); }
+  // Compare elapsed instants, not wall-clock labels. Only the interior of this
+  // file is known, and other imports may already cover the absent timestamps.
+  if (opts.mode === 'interval') {
+    const missing = (parsed.at(-1)!.t - parsed[0]!.t) / step + 1 - parsed.length;
+    if (missing > 0) report.warnings.push({
+      code: 'interval_gaps',
+      message: `This file has ${missing} missing ${opts.intervalMinutes}-minute interval${missing === 1 ? '' : 's'} between its first and last readings. Check the export period and any overnight gaps. No values will be inserted for those times.`,
+    });
+  }
   return { intervals, report };
 }
 

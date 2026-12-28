@@ -44,3 +44,12 @@ describe('vendor adapters: simulate → normalise round trip', () => {
     expect(rows[0]).toEqual({ intervalStart: '2026-11-18T14:00:00.000Z', generationKwh: 0.5, quality: 'good' });
   });
 });
+
+it('keeps hourly totals in both Huawei paths at storage precision', async () => {
+  const { normaliseHourly } = await import('../src/integrations/energy/huawei');
+  const payload = { success: true, data: [{ collectTime: DAY, dataItemMap: { inverter_power: '1.001' } }] };
+  const adapter = ADAPTERS.find(a => a.key === 'huawei.fusionsolar')!;
+  const totals = [normaliseHourly(payload, 10), adapter.normalise(payload, { tzOffsetH: -4 })].map(rows =>
+    rows.reduce((sum, r) => sum + Math.round(r.generationKwh! * 10000), 0));
+  expect(totals).toEqual([10010, 10010]);
+});

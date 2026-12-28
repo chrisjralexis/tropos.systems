@@ -8,6 +8,8 @@
 //
 // Normalised output: 15-minute UTC buckets with kWh (Tropos data standard).
 
+import { storedShare } from './allocation';
+
 export interface TruthPoint { t: number; /** epoch ms, UTC, start of 15-min interval */ genKwh: number | null }
 export interface NormalisedInterval { intervalStart: string; generationKwh: number | null; quality: 'good' | 'missing' | 'suspect' }
 export interface VendorAdapter {
@@ -58,7 +60,7 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'Huawei');
       if (payload.success !== true) throw new Error(`Huawei failCode ${payload.failCode}`);
       // Hourly energy is split evenly into four 15-min buckets (calculated; resolution limit noted in UI).
-      return toBuckets((payload.data as any[]).flatMap((r) => [0, 1, 2, 3].map((i) => ({ t: Number(r.collectTime) + i * Q, kwh: r.dataItemMap?.inverter_power == null ? null : Number(r.dataItemMap.inverter_power) / 4 }))));
+      return toBuckets((payload.data as any[]).flatMap((r) => [0, 1, 2, 3].map((i) => ({ t: Number(r.collectTime) + i * Q, kwh: r.dataItemMap?.inverter_power == null ? null : storedShare(Number(r.dataItemMap.inverter_power), 10_000, 4, i) }))));
     },
   },
   {

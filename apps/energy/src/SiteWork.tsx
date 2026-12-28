@@ -7,7 +7,7 @@ const small = { margin: '3px 0 0', font: '400 12px/1.5 var(--tp-font-sans)', col
 const list = { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 0 } as const;
 const item = { display: 'flex', gap: '6px 12px', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 0' } as const;
 /** A line between two rows, and none under the heading. */
-const row = (i: number) => (i ? { ...item, borderTop: '1px solid var(--tp-color-line)' } : { ...item, paddingTop: 0 });
+const row = (i: number) => (i ? { ...item, borderTop: '1px solid var(--tp-color-line)' } : { ...item, padding: '0 0 10px' });
 const wide = { flex: '1 1 260px', minWidth: 0 } as const;
 const actions = { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } as const;
 

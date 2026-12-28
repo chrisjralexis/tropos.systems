@@ -70,8 +70,11 @@ A unit in brackets is understood (`Generation (kWh)`). Another unit is never con
 
 The report lists the first 200 problems and counts all (`errorCount`).
 
+A header without data or a register file without any consecutive pair at the selected cadence fails validation (422). Hourly energy and irradiation are rounded once to storage precision (four and five decimal places respectively). Calculated quarters share that total, differing by at most one storage unit. This applies to new imports. Existing rows are not backfilled. Review differences before re-importing historical files.
+
 **Said before the import, not refused (`warnings`):**
 - `short_rows`: rows that end before a column of energy.
+- `interval_gaps` counts absent timestamps between the first and last rows of an interval file at its selected cadence, including overnight omissions. Empty cells are counted separately. No records are inserted for absent timestamps. Existing database readings may already cover those times.
 - `register_gaps`: a gap between register readings. How much was generated in it is known, when is not, so no day contains it.
 - `before_service`: days before the facility's date of service. They are kept; no figure contains them.
 - `not_in_service`: the facility has no date of service and counts as planned. The readings are kept; no figure and no report contains them.
@@ -87,7 +90,7 @@ The report also gives the first and the last interval on the facility's own cloc
 | Rows | Stored as | Provider |
 |---|---|---|
 | 15-minute rows | `reported` | `csv_import` |
-| Hourly rows | Four `calculated` quarters, each a quarter of the hourly value | `csv_import` |
+| Hourly rows | Four `calculated` quarters, summing to the hourly value at storage precision | `csv_import` |
 | A row of an export of Tropos | `estimated` or `calculated` when one of its values was; otherwise `reported` | `csv_import` |
 
 The response holds the validation report, plus the counts `written`, `corrected`, `unchanged` and `keptMeasured`. An interval that is already there exactly so is left alone: the same file twice, or months that overlap, change nothing.

@@ -295,10 +295,10 @@ export function EnergyDataCard({ siteId, siteName, timeZone, canWrite, fetcher, 
       <p style={{ ...meta, margin: '0 0 10px' }}>Bring in data from any manufacturer's portal export. Empty cells stay missing, never zero. Readings from a live connector or a manufacturer's platform are never overwritten by an import.</p>
       {canWrite ? (
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={lbl}>CSV file (up to 8 MB)<input type="file" accept=".csv,text/csv" onClick={(e) => { chooseAgain.onClick(e); setFile(null); }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label style={lbl}>CSV file (up to 8 MB)<input disabled={!!busy} type="file" accept=".csv,text/csv" onClick={(e) => { chooseAgain.onClick(e); setFile(null); }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: '8px' }}>
-            <label style={lbl}>Interval<select value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
-            <label style={lbl}>Values are<select value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
+            <label style={lbl}>Interval<select disabled={!!busy} value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
+            <label style={lbl}>Values are<select disabled={!!busy} value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button onClick={() => void send(true)} disabled={!file || !!busy} style={btn}>{busy === 'check' ? 'Checking…' : 'Check file'}</button>

@@ -11,6 +11,9 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+- **Fixed (Energy CSV)** Hourly allocation preserves the rounded source total in CSV imports and both Huawei normalisers. Changing the file or settings is disabled during validation and import. Existing records are unchanged until reimport.
+- **Changed (API)** Import previews and writes reject header-only files and register files without an adjacent pair with HTTP 422. Interval files can return the new warning code `interval_gaps`. Clients with exhaustive warning lists should handle this code.
+
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
 ### Energy and mobility intelligence: the website for customers, partners and investors (C.11G)
