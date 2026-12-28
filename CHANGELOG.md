@@ -15,6 +15,7 @@ never moved to another commit (a correction is a new version).
 
 ### Independent handoff of 28 December 2026 (C.11H)
 
+- **Fixed (Driver, web):** icons are hidden from screen readers in a browser as they are on a phone.
 - **Fixed (Energy):** an hour divided into quarters keeps its total, in file imports and in both Huawei paths; the intervals of a register add up to its last reading minus its first. Stored readings are unchanged until a file is imported again.
 - **Fixed (Energy):** quarters from Huawei's hourly values are stored as calculated. The connector dropped that mark and they were stored as reported (synthetic use only: the connector cannot be enabled).
 - **Fixed (Energy):** in the formats of the manufacturers a blank value is missing, not zero; power read once in a quarter is not counted as a whole one; a register read after a gap no longer puts the energy of the gap into one interval.
