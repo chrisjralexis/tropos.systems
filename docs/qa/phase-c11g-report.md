@@ -123,7 +123,7 @@ The applications keep the state they had.
 - **Technical and security:** as before this phase: no staging, no real equipment, no independent assessment ([status](../00-current-status.md)).
 - **Maintenance:** styles and page sections of the website stand in two long files with long lines, and the Experience Centre has its own copy of header and footer. To be divided when somebody next works on it, not together with a change of content.
 - **HorizonX** could not be opened. Nothing was copied from anywhere.
-- **In the public repository, for the owner to judge:** illustrative prices and scenarios in [88](../88-commercial-guide-and-cost-model.md) and `docs/pilot/`, names of real organisations in the old design files under `design/project/`, details of a facility in [56](../56-huawei-pilot-plan.md). Nothing was removed; removing does not clear the history.
+- **In the public repository, for the owner to judge:** illustrative prices and scenarios in [88](../88-commercial-guide-and-cost-model.md) (**removed on 28 December 2026** on the owner's decision; the file in `docs/pilot/` never held a price), names of real organisations in the old design files under `design/project/`, details of a facility in [56](../56-huawei-pilot-plan.md). The rest was not touched. Removing does not clear the history.
 
 ## 12. For the owner
 
@@ -135,6 +135,6 @@ The applications keep the state they had.
 | 4 | Counsel: the notice on the page for partners, whether REAP seeks investment and may say so (IR-3) | Before the first investor conversation |
 | 5 | Who owns the software, the name and the domain (IR-4) | The same |
 | 6 | Which Microsoft 365 plan, and who administers it ([118 §6](../118-partner-information-room.md#6--before-it-is-opened)) | The room |
-| 7 | Prices and scenarios out of the repository (IR-5) | The same |
+| 7 | ~~Prices and scenarios out of the repository (IR-5)~~ Done on 28 December 2026 | The same |
 
 **Next phase recommended:** C.12, private staging with a developer. Beside it, without waiting: one owner of a solar site who exports a file, and one engineer who checks the calculations. Both would do more for this website than another revision.
