@@ -85,7 +85,7 @@ export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: '
         <label style={lbl}>Longitude<input required type="number" min="-61.85" max="-61.3" step="any" inputMode="decimal" value={f.lng ?? ''} onChange={set('lng')} style={input} /></label>
         <label style={lbl}>Target commissioning date (plan only)<input type="date" value={f.targetCommissioningOn ?? ''} onChange={set('targetCommissioningOn')} style={input} /></label>
       </>) : null}
-      {mode === 'edit' ? <label style={lbl}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
+      {mode === 'edit' ? <label style={{ ...lbl, gridColumn: '1 / -1' }}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
       <label style={lbl}>DC capacity (kWp)<input required type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.dcKwp ?? ''} onChange={set('dcKwp')} style={input} /></label>
       <label style={lbl}>AC capacity (kW)<input type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.acKw ?? ''} onChange={set('acKw')} style={input} /></label>
       <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" placeholder={mode === 'edit' ? 'Unchanged' : undefined} value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>

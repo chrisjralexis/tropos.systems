@@ -425,7 +425,7 @@ export function Template({ v }: { v: V }) {
                   {v.canWriteEnergy && !v.isPlanned && v.simulatedData ? (
                     <div style={{ ...card, display: v.show.ingestion ? 'block' : 'none' }}>
                       <h2 style={h2}>Data ingestion</h2>
-                      <p style={note}>Simulates a vendor platform payload for this site. It is stored raw (SHA-256, duplicates ignored), then normalised to 15-minute intervals marked REPORTED. No real vendor account is connected.</p>
+                      <p style={note}>Simulates a vendor platform payload for this site. It is stored raw (SHA-256, duplicates ignored), then normalised to 15-minute intervals: reported, or calculated where the vendor gives whole hours. No real vendor account is connected.</p>
                       <form onSubmit={(e) => { e.preventDefault(); v.simulate(); }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,150px),1fr))', gap: '8px', alignItems: 'end' }}>
                         <label style={lbl}>Vendor adapter<select value={v.draft.ingestAdapter ?? v.ingestAdapters[0]?.key ?? ''} onChange={v.set('ingestAdapter')} style={input}>{v.ingestAdapters.map((a: any) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
                         <label style={lbl}>Day<input type="date" value={v.ingestDate} onChange={v.set('ingestDate')} style={input} /></label>

@@ -456,11 +456,11 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
         [s.tenant_id, a.key, sourceRef, s.id, rows[0]?.intervalStart ?? null, rows.at(-1)?.intervalStart ?? null, raw, sha, rows.length, error, deps.now().toISOString()])).rows[0]!;
       for (const r of rows) {
         // Vendor-reported generation fills/overrides the interval; other channels are kept.
-        await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,$4,'reported',$5,$6,$7)
-          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source='reported', provider=EXCLUDED.provider, received_at=EXCLUDED.received_at, channel_provenance=energy_intervals.channel_provenance - 'generation',
+        await q.query(`INSERT INTO energy_intervals (tenant_id,energy_site_id,interval_start,generation_kwh,source,quality,provider,received_at) VALUES ($1,$2,$3,$4,$8,$5,$6,$7)
+          ON CONFLICT (energy_site_id, interval_start) DO UPDATE SET generation_kwh=EXCLUDED.generation_kwh, source=EXCLUDED.source, provider=EXCLUDED.provider, received_at=EXCLUDED.received_at, channel_provenance=energy_intervals.channel_provenance - 'generation',
           quality=CASE WHEN EXCLUDED.quality='missing' THEN 'missing' ELSE 'simulated' END
           WHERE tropos_interval_rank(energy_intervals.source, energy_intervals.quality, energy_intervals.provider) = 0 -- simulated data never displaces real data`,
-          [s.tenant_id, s.id, r.intervalStart, r.generationKwh, r.quality === 'missing' ? 'missing' : 'simulated', `sim.${a.key}`, deps.now().toISOString()]);
+          [s.tenant_id, s.id, r.intervalStart, r.generationKwh, r.quality === 'missing' ? 'missing' : 'simulated', `sim.${a.key}`, deps.now().toISOString(), r.derivation === 'hourly_split' ? 'calculated' : 'reported']); // C.11H: as the live path stores it
       }
       await audit(q, c, { tenantId: s.tenant_id as string, action: error ? 'telemetry.ingest.rejected' : 'telemetry.ingest', category: 'energy', targetType: 'energy_site', targetId: s.id as string, detail: { adapter: a.key, rows: rows.length, rawId: num(ins.id) } });
       return { rawId: num(ins.id), duplicate: false, normalisedRows: rows.length, missing: rows.filter((r) => r.quality === 'missing').length, error };

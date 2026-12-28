@@ -52,3 +52,10 @@ describe('equipment that is taken out', () => {
     const [id] = await inverters(); expect((await edit(`/v1/energy/devices/${id}/update`, { adapter: 'nonsense' })).status).toBe(400);
   });
 });
+
+it('a simulated payload in whole hours is stored as calculated, like a live one; one in quarters as reported', async () => {
+  for (const [adapter, source, date] of [['huawei.fusionsolar', 'calculated', '2026-11-02'], ['sma.ennexos', 'reported', '2026-11-03']] as const) {
+    const r = await edit(`/v1/integrations/${adapter}/simulate`, { energySiteId: SITE, date }); expect(r.status).toBe(201);
+    expect(await sql(`SELECT DISTINCT source, quality FROM energy_intervals WHERE energy_site_id=$1 AND provider=$2 AND generation_kwh IS NOT NULL AND interval_start >= $3::date + interval '4 hours' AND interval_start < $3::date + interval '28 hours'`, [SITE, `sim.${adapter}`, date])).toEqual([{ source, quality: 'simulated' }]);
+  }
+});

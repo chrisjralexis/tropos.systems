@@ -80,7 +80,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
     const assigneeIds = [...new Set(data.wos.map((w) => w.assignee_user_id).filter(Boolean))] as string[];
     const names = assigneeIds.length ? new Map((await deps.db.sys((db) => db.query<Row>('SELECT id, display_name FROM users WHERE id = ANY($1)', [assigneeIds]))).rows.map((u) => [u.id as string, u.display_name as string])) : new Map<string, string>();
     // C.11H: a person can lose access while work is still in their name. Nobody else sees it as theirs to do, so it is said, and it counts as unassigned.
-    const access = assigneeIds.length ? (await deps.db.sys((db) => db.query<Row>(`SELECT m.user_id, m.tenant_id, m.role, m.site_ids FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.user_id = ANY($1) AND u.disabled_at IS NULL`, [assigneeIds]))).rows
+    const access = assigneeIds.length ? (await deps.db.sys((db) => db.query<Row>(`SELECT m.user_id, m.tenant_id, m.role, m.site_ids FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.user_id = ANY($1) AND m.tenant_id = ANY($2) AND u.disabled_at IS NULL`, [assigneeIds, [...new Set(sites.map((s) => s.tenant_id))]]))).rows
       .filter((m) => (permissionsFor([m.role as Role]) as Set<string>).has('workorders.write')) : [];
     const canWork = (w: Row) => access.some((m) => m.user_id === w.assignee_user_id && m.tenant_id === w.tenant_id && (m.site_ids == null || (m.site_ids as string[]).includes(w.energy_site_id as string)));
     const findingByWo = new Map<string, Row>();
