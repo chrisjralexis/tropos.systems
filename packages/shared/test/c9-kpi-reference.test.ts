@@ -9,6 +9,7 @@
 //   savings 24 kWh × 100 + 24 kWh × 50 = 3,600 minor units.
 import { describe, expect, it } from 'vitest';
 import { computePerformance, type PerformanceInput } from '../src/domain/kpis';
+import { estimatedSavingsMinor, selfSufficiency } from '../src/domain/energy';
 
 const START = Date.UTC(2026, 5, 1, 4, 0); // 2026-06-01 00:00 in Grenada
 type Iv = PerformanceInput['intervals'][number];
@@ -87,5 +88,22 @@ describe('C.9.0 edge cases', () => {
     // availability (generation in local daylight hours) drops to 32 of 48 daylight intervals.
     const k = kpis(day((x, i) => { const utcDay = i >= 8 && i < 56; return { ...x, gen: utcDay ? 1 : 0, poa: utcDay ? 0.15 : 0 }; }));
     expect(k.plant_availability!.value).toBe(66.67);
+  });
+});
+
+// C.11H: shares that are none. Worked by hand on the same day: generation 48 kWh, consumption 48 kWh.
+describe('more export than generation, more import than consumption', () => {
+  const at = (exp: number) => kpis(day((x) => ({ ...x, exp: x.gen ? exp : 0 })));
+  it('a battery charged from the grid, or a meter that is wrong: not known, instead of -25 % and savings on energy that the panels did not give', () => {
+    const k = at(1.25); // 60 kWh exported
+    expect([k.self_consumption!.value, k.self_consumption!.provenance, k.estimated_savings!.value]).toEqual([null, 'unavailable', null]);
+    expect(k.self_consumption!.note).toMatch(/more was exported than generated/); expect(k.estimated_savings!.note).toMatch(/more was exported than generated/);
+    expect(k.grid_export!.value).toBe(60); // what was read stays visible
+  });
+  it('two meters that differ by a little: nothing was used on site', () => { const k = at(1.01); expect(k.self_consumption!.value).toBe(0); expect(k.estimated_savings!.value).toBe(Math.round(48.48 * 50)); });
+  it('the summary of a facility follows the same rule', () => {
+    const t = { consumptionKwh: 48, gridImportKwh: 60 } as Parameters<typeof selfSufficiency>[0];
+    expect(selfSufficiency(t)).toBeNull(); expect(selfSufficiency({ ...t, gridImportKwh: 48.5 })).toBe(0); expect(selfSufficiency({ ...t, gridImportKwh: 12 })).toBeCloseTo(0.75, 9);
+    expect(estimatedSavingsMinor({ generationKwh: 0, gridExportKwh: 5 }, 100, 50)).toBeNull(); expect(estimatedSavingsMinor({ generationKwh: 0, gridExportKwh: 0 }, 100, 50)).toBe(0);
   });
 });

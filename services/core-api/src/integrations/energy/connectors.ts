@@ -84,7 +84,7 @@ export const huaweiFusionSolar: ReadOnlyConnector = {
     } finally { await client.logout(); }
   },
   normalise(payload, _tz, ctx) {
-    try { return normaliseHourly(payload, ctx?.capacityKwp ?? null).map(({ intervalStart, generationKwh, quality }) => ({ intervalStart, generationKwh, quality })); }
+    try { return normaliseHourly(payload, ctx?.capacityKwp ?? null); } // with its derivation: an hour divided by Tropos is stored as calculated, never as reported
     catch (e) { throw new ConnectorError('bad_payload', (e as Error).message); }
   },
 };

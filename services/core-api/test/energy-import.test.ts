@@ -182,6 +182,28 @@ describe('time zones whose clocks change', () => {
 });
 
 describe('what is true but lost or not counted is said before the import', () => {
+  it('returns no confirmation token or writes for a file without usable intervals', async () => {
+    for (const query of ['?dryRun=1', '?mode=cumulative']) {
+      const csv = 'timestamp,generation\n' + (query.includes('cumulative') ? '2026-11-03 12:00,5\n' : '');
+      const r = await post(U.energyMgr, 'esite_harbour_cold', csv, query);
+      expect(r.status).toBe(422);
+      expect(r.json).toMatchObject({ written: 0, validationToken: null, report: { errorCount: 1 } });
+    }
+  });
+  it('an empty cell that would remove a reading of an earlier file is said before the import (C.11H)', async () => {
+    const id = 'esite_harbour_cold', file = (a: string, b: string) => `timestamp,generation_kwh,consumption_kwh\n2025-03-04 10:00,4,2\n2025-03-04 10:15,${a},${b}\n`;
+    const check = async (csv: string) => { const r = await post(U.energyMgr, id, csv, '?dryRun=1'); expect(r.status).toBe(200); return r.json.report.warnings.find((w: any) => w.code === 'empties_readings')?.message; };
+    const kept = async () => (await (h.deps.db as any).sys((q: any) => q.query(`SELECT generation_kwh g, consumption_kwh c FROM energy_intervals WHERE energy_site_id=$1 AND interval_start='2025-03-04T14:15:00Z'`, [id]) as any)).rows.map((r: any) => [r.g, r.c].map((x) => (x == null ? null : Number(x))))[0];
+    expect((await post(U.energyMgr, id, file('5', '3'))).json.written).toBe(2);
+    expect(await check(file('6', '3'))).toBeUndefined(); // a correction with a value
+    expect(await check('timestamp,generation_kwh\n2025-03-04 10:15,7\n')).toBeUndefined(); // a file without the other column
+    // A row without any value takes nothing away: it says that nothing was read, not that the earlier reading was wrong.
+    expect(await check(file('', ''))).toBeUndefined(); await post(U.energyMgr, id, file('', '')); expect(await kept()).toEqual([5, 3]);
+    // A blank beside a value does. The warning says so first, and tells the truth.
+    expect(await check(file('5', ''))).toMatch(/^One reading that Tropos holds would be removed/);
+    await post(U.energyMgr, id, file('5', '')); expect(await kept()).toEqual([5, null]);
+    expect(await check(file('5', ''))).toBeUndefined(); // nothing left to remove
+  });
   it('a gap between register readings: how much is known, when is not', () => {
     const r = parseEnergyCsv('timestamp,generation\n2026-11-01 08:00,1000\n2026-11-01 08:15,1002\n2026-11-01 10:00,1030\n2026-11-01 10:15,1033\n', { zone: Z, intervalMinutes: 15, mode: 'cumulative' });
     expect(r.intervals.map((x) => x.values.generation)).toEqual([2, 3]); expect(r.report.warnings).toEqual([{ code: 'register_gaps', message: 'One gap between register readings: 28 kWh were generated in it, but not known when. These intervals stay missing and no day total contains them.' }]);
@@ -195,7 +217,7 @@ describe('what is true but lost or not counted is said before the import', () =>
     const id = 'esite_harbour_early', list = async (from: string, to: string) => (await h.req('GET', `/v1/energy/sites?from=${from}&to=${to}`, { as: U.energyMgr })).json, of = (l: any) => l.data.find((s: any) => s.id === id);
     expect((await h.req('POST', '/v1/energy/sites', { as: U.energyMgr, body: { tenantId: 'ten_harbour', portfolio: 'Harbour Foods', id, name: 'SYNTHETIC roof before its service', segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 50 } })).status).toBe(201);
     const before = await list('2026-11-01', '2026-11-20'), csv = 'timestamp,generation_kwh\n2026-11-04 12:00,7\n2026-11-10 12:00,9\n', dry = await post(U.energyMgr, id, csv, '?dryRun=1');
-    expect(dry.json.report.warnings.map((w: any) => w.code)).toEqual(['not_in_service']); expect((await post(U.energyMgr, id, csv)).json.written).toBe(2);
+    expect(dry.json.report.warnings.map((w: any) => w.code)).toEqual(['not_in_service', 'interval_gaps']); expect((await post(U.energyMgr, id, csv)).json.written).toBe(2);
     const planned = await list('2026-11-01', '2026-11-20'); expect(of(planned)).toMatchObject({ lifecycle: 'planned', generationKwh: null, avoidedKgCo2: null, specificYield: null, provenance: { generation: 'unavailable' } });
     expect(planned.portfolio).toMatchObject({ generationKwh: before.portfolio.generationKwh, avoidedKgCo2: before.portfolio.avoidedKgCo2, generationSitesReporting: before.portfolio.generationSitesReporting });
     expect((await h.req('GET', `/v1/energy/sites/${id}`, { as: U.energyMgr })).json.generationKwh).toBeNull();

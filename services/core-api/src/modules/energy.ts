@@ -124,6 +124,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     const hasGen = a?.gen != null;
     const pr = hasGen ? performanceRatio(t.generationKwh, kwp, t.poaIrradiationKwhM2) : null;
     const prov = { generation: (a?.src_gen ?? 'unavailable') as Provenance, consumption: (a?.src_cons ?? 'unavailable') as Provenance, gridImport: (a?.src_imp ?? 'unavailable') as Provenance, gridExport: (a?.src_exp ?? 'unavailable') as Provenance };
+    const savings = pairedGE ? estimatedSavingsMinor(pairedGE, num(s.import_tariff_minor_per_kwh), num(s.export_credit_minor_per_kwh)) : null;
     return {
       id: s.id as string, tenantId: s.tenant_id as string, name: s.name as string, portfolio: s.portfolio as string, segment: s.segment as string, dcKwp: kwp, parish: s.parish as string,
       commissionedOn: dayOf(s.commissioned_on), closedOn: dayOf(s.closed_on), lifecycle: lifecycleAt(s, to, now),
@@ -136,7 +137,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       selfConsumption: pairedGE ? selfConsumption(pairedGE) : null, selfSufficiency: pairedCI ? selfSufficiency(pairedCI) : null, specificYield: hasGen ? specificYield(t.generationKwh, kwp) : null, performanceRatio: pr,
       expectedKwh: expected, underperformance: hasGen ? underperformance(t.generationKwh, expected, pr) : null,
       avoidedKgCo2: hasGen && factor ? avoidedSolarKg(t.generationKwh, factor) : null, emissionFactorId: factor?.id ?? null,
-      estimatedSavings: currency && pairedGE ? money(estimatedSavingsMinor(pairedGE, num(s.import_tariff_minor_per_kwh), num(s.export_credit_minor_per_kwh)), currency) : null,
+      estimatedSavings: currency && savings != null ? money(savings, currency) : null,
       tariffsConfirmed: !!s.tariffs_confirmed,
       dataCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service) / expectedIntervals) : null,
       daylightCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service_day) / Math.max(1, Math.round(service[at]!.days * DAYLIGHT_INTERVALS))) : null, // C.10.9

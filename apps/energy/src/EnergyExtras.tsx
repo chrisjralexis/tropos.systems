@@ -295,10 +295,10 @@ export function EnergyDataCard({ siteId, siteName, timeZone, canWrite, fetcher, 
       <p style={{ ...meta, margin: '0 0 10px' }}>Bring in data from any manufacturer's portal export. Empty cells stay missing, never zero. Readings from a live connector or a manufacturer's platform are never overwritten by an import.</p>
       {canWrite ? (
         <div style={{ display: 'grid', gap: '8px' }}>
-          <label style={lbl}>CSV file (up to 8 MB)<input type="file" accept=".csv,text/csv" onClick={(e) => { chooseAgain.onClick(e); setFile(null); }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label style={lbl}>CSV file (up to 8 MB)<input disabled={!!busy} type="file" accept=".csv,text/csv" onClick={(e) => { chooseAgain.onClick(e); setFile(null); }} onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,210px),1fr))', gap: '8px' }}>
-            <label style={lbl}>Interval<select value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
-            <label style={lbl}>Values are<select value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
+            <label style={lbl}>Interval<select disabled={!!busy} value={interval} onChange={(e) => setInterval(e.target.value as '15')} style={input}><option value="15">15 minutes</option><option value="60">Hourly (stored as calculated quarters)</option></select></label>
+            <label style={lbl}>Values are<select disabled={!!busy} value={mode} onChange={(e) => setMode(e.target.value as 'interval')} style={input}><option value="interval">Energy per interval</option><option value="cumulative">Meter register readings</option></select></label>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button onClick={() => void send(true)} disabled={!file || !!busy} style={btn}>{busy === 'check' ? 'Checking…' : 'Check file'}</button>
@@ -315,10 +315,10 @@ export function EnergyDataCard({ siteId, siteName, timeZone, canWrite, fetcher, 
                   <div><b>Ready to import into {siteName}.</b> {plural(rep.rows, 'row')} → {plural(rep.intervals, 'interval')}{rep.firstLocal ? `, ${rep.firstLocal} to ${rep.lastLocal} on the facility's clock (${rep.timezone})` : ''}{rep.days?.covered ? `. ${rep.days.complete} of ${plural(rep.days.covered, 'day')} complete` : ''}.</div>
                   {(rep.warnings ?? []).map((w) => <div key={w.code} style={{ margin: '6px 0', padding: '6px 10px', borderRadius: '8px', background: '#FFF6E5', color: '#7A4B00' }}><b>Before you import:</b> {w.message}</div>)}
                   <div>Channels: {(rep.columns ?? []).join(', ') || '—'}{rep.ignoredColumns?.length ? `. Ignored columns: ${rep.ignoredColumns.join(', ')}` : ''}.</div>
-                  <div>{rep.missingCells ? `${plural(rep.missingCells, 'empty cell')} kept as missing. ` : ''}{rep.resets ? `${plural(rep.resets, 'meter reset')} recorded as missing. ` : ''}{rep.hourly ? 'Hourly values will be stored as calculated quarter-hours, not measured 15-minute data. ' : ''}Existing intervals from a connector or manufacturer platform will be kept.</div>
+                  <div>{rep.missingCells ? `${plural(rep.missingCells, 'empty cell')} kept as missing. ` : ''}{rep.resets ? `${plural(rep.resets, 'meter reset')} recorded as missing. ` : ''}{rep.hourly ? 'Hourly values will be stored as calculated quarter-hours, not measured 15-minute data. ' : ''}Better readings that Tropos already holds, for example from a connector, are kept.</div>
                   <button onClick={() => void send(false)} disabled={!checked || !!busy} style={{ ...dark, marginTop: '8px' }}>{busy === 'import' ? 'Importing…' : `Import ${plural(rep.intervals, 'interval')}`}</button>
                 </>
-              : <>Imported {plural(out!.written ?? 0, 'new interval')}{out!.corrected ? `, ${out!.corrected.toLocaleString('en-GB')} corrected` : ''}{out!.unchanged ? `, ${out!.unchanged.toLocaleString('en-GB')} already there and unchanged` : ''}{out!.keptMeasured ? `, ${out!.keptMeasured} kept from a connector or manufacturer platform` : ''}.</>}
+              : <>Imported {plural(out!.written ?? 0, 'new interval')}{out!.corrected ? `, ${out!.corrected.toLocaleString('en-GB')} corrected` : ''}{out!.unchanged ? `, ${out!.unchanged.toLocaleString('en-GB')} already there and unchanged` : ''}{out!.keptMeasured ? `, ${out!.keptMeasured.toLocaleString('en-GB')} kept, because Tropos already holds a better reading` : ''}.</>}
         </div>
       ) : null}
       {err ? <p role="alert" style={{ ...meta, color: '#8E2B20' }}>{err}</p> : null}

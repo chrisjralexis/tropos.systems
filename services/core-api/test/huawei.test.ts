@@ -102,7 +102,7 @@ describe('Huawei FusionSolar northbound client (synthetic server, unconfirmed sp
 });
 
 describe('Huawei connector in Tropos (live use blocked until the specification is confirmed)', () => {
-  it('refuses to enable by default; with testing override it polls a synthetic plant into reported intervals', async () => {
+  it('refuses to enable by default; with testing override it polls a synthetic plant into calculated intervals', async () => {
     const h = await harness({ ENERGY_CONNECTORS: 'on', HUAWEI_BASE_URL: base });
     try {
       const r = await h.req('POST', '/v1/energy/connections', { as: U.energyMgr, body: { energySiteId: 'esite_harbour_cold', adapter: 'huawei.fusionsolar', sourceRef: PLANT, secretRef: 'env://HUAWEI_NB_HARBOUR' } });
@@ -119,6 +119,9 @@ describe('Huawei connector in Tropos (live use blocked until the specification i
       // The impossible hour is stored as suspect (no value); the hour without data never overwrites held values.
       expect(q.find((x: any) => x.quality === 'suspect').n).toBe(4);
       expect(q.find((x: any) => x.quality === 'missing')).toBeUndefined();
+      // C.11H: Tropos divided the hours, so the quarters are calculated. They were stored as reported: the connector dropped the mark on the way.
+      const origin = (await h.deps.db.sys((qq) => qq.query<any>(`SELECT DISTINCT source FROM energy_intervals WHERE provider='huawei.fusionsolar' AND quality='good'`))).rows;
+      expect(origin).toEqual([{ source: 'calculated' }]);
     } finally { await h.close(); }
   });
 });

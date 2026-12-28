@@ -70,8 +70,13 @@ A unit in brackets is understood (`Generation (kWh)`). Another unit is never con
 
 The report lists the first 200 problems and counts all (`errorCount`).
 
+A header without data, and a register file without two consecutive readings, hold nothing to import and are refused too (422).
+
 **Said before the import, not refused (`warnings`):**
 - `short_rows`: rows that end before a column of energy.
+- `no_values`: no cell of the file is filled. It would record only that readings are missing.
+- `interval_gaps` (interval files): how many timestamps are absent between the first and the last row, whole days among them, and the longest gap. Gaps that are all overnight are described as such. Nothing is inserted, and an absent timestamp is neither zero nor a failure of the facility. Tropos may already hold readings for those times. What is missing before the first or after the last row cannot be known from the file.
+- `empties_readings` (check only): readings of an earlier file that this one would remove, because their cell is empty while the rest of the row is filled. A row without any value removes nothing.
 - `register_gaps`: a gap between register readings. How much was generated in it is known, when is not, so no day contains it.
 - `before_service`: days before the facility's date of service. They are kept; no figure contains them.
 - `not_in_service`: the facility has no date of service and counts as planned. The readings are kept; no figure and no report contains them.
@@ -80,6 +85,8 @@ The report also gives the first and the last interval on the facility's own cloc
 
 **A source without readings at night.** Many portals write no rows after sunset. Data completeness is then about 50 %, which is true: energy used and bought at night is not in the figures. Generation is not affected. The page and the report say "none at night" instead of leaving a figure that looks like a fault. If consumption matters, export the whole day.
 
+**Hours and quarters.** The hourly value is rounded once, to the precision of the database (four decimals of a kWh, five of a kWh/m²), and then divided. The four quarters add up to it and differ by at most one unit. Register readings are rounded before they are subtracted, so the intervals of a period add up to its last reading minus its first. Before C.11H each quarter was rounded on its own, and an hour could change by up to 0.0002 kWh. Stored readings were not rewritten: importing such a file again corrects them, and counts them as corrected.
+
 **Cumulative registers.** A register that decreases is treated as a reset or a meter replacement. That interval is stored as missing, and `report.resets` counts it.
 
 **Provenance on write:**
@@ -87,7 +94,7 @@ The report also gives the first and the last interval on the facility's own cloc
 | Rows | Stored as | Provider |
 |---|---|---|
 | 15-minute rows | `reported` | `csv_import` |
-| Hourly rows | Four `calculated` quarters, each a quarter of the hourly value | `csv_import` |
+| Hourly rows | Four `calculated` quarters that add up to the hourly value | `csv_import` |
 | A row of an export of Tropos | `estimated` or `calculated` when one of its values was; otherwise `reported` | `csv_import` |
 
 The response holds the validation report, plus the counts `written`, `corrected`, `unchanged` and `keptMeasured`. An interval that is already there exactly so is left alone: the same file twice, or months that overlap, change nothing.

@@ -8,6 +8,7 @@
 // 'simulated' (DATA-01, Phase C.2.2C): produced by a simulator or demo seed. Weaker than every real class, so any
 // indicator that depends on a simulated input is labelled simulated, never measured.
 export type Provenance = 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' | 'unavailable';
+import { estimatedSavingsMinor, selfConsumption } from './energy';
 import { localHour } from './periods';
 
 export interface KpiMethod { id: string; name: string; unit: string; formula: string; period: string; provenance: Exclude<Provenance, 'unavailable'>; requires: string; standard?: string }
@@ -143,8 +144,10 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const GE = both('gen', 'exp');
   const pairedOk = G.length > 0 && GE.length / G.length >= MIN_COVERAGE;
   const genP = val(GE, 'gen'), expP = val(GE, 'exp');
-  add('self_consumption', pairedOk && genP > 0 ? pct((genP - expP) / genP) : null, weakest(GE, ['gen', 'exp'], 'calculated'),
-    pairedOk ? undefined : G.length ? 'needs grid export for the same intervals as generation' : undefined);
+  const paired = { generationKwh: genP, gridExportKwh: expP }, share = selfConsumption(paired);
+  const tooMuch = pairedOk && expP > 0 && share == null ? 'more was exported than generated: a battery charged from the grid, or a meter to check' : undefined;
+  add('self_consumption', pairedOk && share != null ? pct(share) : null, weakest(GE, ['gen', 'exp'], 'calculated'),
+    tooMuch ?? (pairedOk ? undefined : G.length ? 'needs grid export for the same intervals as generation' : undefined));
   const peak = C.length ? Math.max(...C.map((x) => (x.cons as number) * 4)) : null;
   const hourlyCons = C.some((x) => (x.sources?.cons ?? x.source) === 'calculated');
   add('peak_demand', peak == null ? null : r1(peak), weakest(C, ['cons'], 'calculated'), !C.length ? 'no consumption data' : hourlyCons ? 'includes hourly data: the true 15-minute peak may be higher' : coverNote(C));
@@ -152,9 +155,8 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const bch = val(B, 'bch'), bdis = val(B, 'bdis');
   add('battery_round_trip', B.length && bch > 0 && i.days >= 7 ? pct(bdis / bch) : null, weakest(B, ['bch', 'bdis'], 'calculated'), !BC.length && !BD.length ? 'no battery data' : !B.length ? 'needs both charge and discharge data' : i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : undefined);
   add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, ['bdis'], 'calculated'), coverNote(BD));
-  const selfKwh = Math.max(0, genP - expP);
-  const savings = pairedOk && i.tariffs.importMinorPerKwh != null && i.tariffs.exportMinorPerKwh != null ? Math.round(selfKwh * i.tariffs.importMinorPerKwh + expP * i.tariffs.exportMinorPerKwh) : null;
-  add('estimated_savings', savings, weakest(GE, ['gen', 'exp'], 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
+  const savings = pairedOk && i.tariffs.importMinorPerKwh != null && i.tariffs.exportMinorPerKwh != null ? estimatedSavingsMinor(paired, i.tariffs.importMinorPerKwh, i.tariffs.exportMinorPerKwh) : null;
+  add('estimated_savings', savings, weakest(GE, ['gen', 'exp'], 'estimated'), !pairedOk ? 'needs generation and grid export for the same intervals' : tooMuch ? tooMuch : i.tariffs.confirmed ? 'minor currency units' : 'minor currency units; site tariffs are placeholders until confirmed');
   add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'));
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
   const byDay = inService(inDaylight(anyData)).length / daylightExpected;

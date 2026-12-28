@@ -586,3 +586,29 @@ test('C.5.1 A11Y-768-01/02: day targets stay 24 px with one Tab stop and arrow k
   const r = await new AxeBuilder({ page }).withRules(['scrollable-region-focusable']).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
+
+test('CSV preview prevents edits during validation and distinguishes omitted rows from empty cells', async ({ page }) => {
+  await signIn(page, 'REAP asset manager');
+  await page.getByRole('table', { name: /^Energy sites/ }).getByRole('link', { name: /Harbour Foods/ }).click();
+  await tab(page, 'Data & integrations');
+  const file = page.getByLabel(/^CSV file/);
+  const check = page.getByRole('button', { name: 'Check file' });
+  const choose = (text: string) => file.setInputFiles({ name: 'sample.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const header = 'timestamp,generation_kwh\n';
+  await choose(header + '2026-10-03 08:00,0\n2026-10-03 08:30,1\n');
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/import?**', async route => { await hold; await route.continue(); }, { times: 1 });
+  try {
+    await check.click();
+    await expect(file).toBeDisabled();
+    await expect(page.getByRole('combobox', { name: 'Interval', exact: true })).toBeDisabled();
+    await expect(page.getByRole('combobox', { name: 'Values are' })).toBeDisabled();
+  } finally { release(); }
+  await expect(page.getByText(/1 missing 15-minute interval/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import 2 intervals' })).toBeEnabled();
+  await choose(header);
+  await check.click();
+  await expect(page.getByText(/no data rows after the header/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Import \d/ })).toHaveCount(0);
+});
