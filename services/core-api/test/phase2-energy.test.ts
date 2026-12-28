@@ -82,7 +82,7 @@ describe('multi-brand ingestion pipeline', () => {
     const raw = await h.req('GET', '/v1/integrations/raw?energySiteId=esite_harbour_cold', { as: U.energyMgr });
     expect(raw.json.data[0]).toEqual(expect.objectContaining({ adapter: 'huawei.fusionsolar', normalisedRows: 96, error: null }));
     const row = (await h.deps.db.sys((q) => q.query<{ source: string; provider: string }>(`SELECT source, provider FROM energy_intervals WHERE energy_site_id='esite_harbour_cold' AND interval_start='2026-11-19T16:00:00Z'`))).rows[0]!;
-    expect(row).toEqual({ source: 'reported', provider: 'sim.huawei.fusionsolar' });
+    expect(row).toEqual({ source: 'calculated', provider: 'sim.huawei.fusionsolar' }); // a quarter of an hour that Huawei gave whole (C.11H, H-01); before: 'reported'
     const adapters = await h.req('GET', '/v1/integrations/adapters');
     expect(adapters.json.data.length).toBeGreaterThanOrEqual(12);
     expect(adapters.json.data.every((a: any) => a.status === 'simulated')).toBe(true);

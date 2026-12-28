@@ -35,11 +35,11 @@ describe('preventive maintenance', () => {
     expect((await plan('SYNTHETIC of another organisation', {}, U.greenOp)).status).toBe(404);
   });
   it('one plan that fails stops no other, and is tried again', async () => {
-    const bad = (await plan('SYNTHETIC that fails')).json.id, good = (await plan('SYNTHETIC beside it')).json.id;
-    await sql(`UPDATE maintenance_plans SET id='mpl_000_fails' WHERE id=$1`, [bad]); // the first in the order of the run
-    await sql(`ALTER TABLE work_orders ADD CONSTRAINT c11h_fails CHECK (plan_id IS DISTINCT FROM 'mpl_000_fails') NOT VALID`);
+    const bad = (await plan('SYNTHETIC that fails')).json.id; await plan('SYNTHETIC beside it');
+    // A kind of work that a work order does not take: a plan accepts any text, the job refuses it. First in the order of the run.
+    await sql(`UPDATE maintenance_plans SET id='mpl_000_fails', kind='unknown' WHERE id=$1`, [bad]);
     await generateMaintenance(h.deps); expect(await work('SYNTHETIC that fails')).toEqual([]); expect(await work('SYNTHETIC beside it')).toHaveLength(1);
-    await sql('ALTER TABLE work_orders DROP CONSTRAINT c11h_fails'); await generateMaintenance(h.deps); expect(await work('SYNTHETIC that fails')).toHaveLength(1); expect(good).toBeTruthy();
+    await sql(`UPDATE maintenance_plans SET kind='preventive' WHERE id='mpl_000_fails'`); await generateMaintenance(h.deps); expect(await work('SYNTHETIC that fails')).toHaveLength(1);
   });
 });
 
