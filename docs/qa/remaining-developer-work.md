@@ -359,6 +359,11 @@ first Energy pilot about 15–30 after Gates C and P.
 | **B65** | Privacy notice in Energy and Field | **The page, versions and acknowledgement are built;** the text is a draft and is marked as one. A draft cannot be acknowledged in production. **Open:** the approved text, and whether it has to be read first (D7, OA-15) | 0.5 after the text |
 | B70 | A file that somebody uploads in Tropos Energy, or that another program sends, keeps the place in a photograph | Tropos Field removes it on the telephone ([19 §3d](../19-privacy.md)). For the others counsel says first whether it has to go: an inspection may need it | 0.5–1 |
 | B71 | Readings that rc.4 may have relabelled | Named by the check before an update, not corrected ([114 §3](../114-upgrade-from-rc4.md#3--readings-whose-origin-cannot-be-proved)). rc.4 has never had real files | — |
+| B72 | Capacity, reference yield and tariffs of a facility have one value for all time | A change applies to past periods too. Issued reports keep their figures, the audit log keeps both values and the form says so (C.11H). A history with dates is needed before a facility in the pilot is extended | 3–5 |
+| B73 | A visit that has been started cannot change hands | It is cancelled and made again; what was recorded stays. Decide after the first field trial | 1–2 |
+| B74 | Files with power (kW) every five minutes | Refused, with the reason. Build it when a real, permitted file shows the format ([report](phase-c11h-report.md#7-before-a-pilot-with-two-facilities)) | 1–2 |
+| B75 | Work on chargers whose technician lost access | Energy names it (C.11H); the list of Operations does not. **A good first task** | 0.5 |
+| B76 | A gateway's assignment stays with equipment that was exchanged | Until a person moves it, readings of the new device at the same address are recorded for the old one. Read in the code on 28 December 2026, not tried. **Before the first real gateway.** To decide: end the assignment with the exchange, or ask the person who records it | 1 |
 | — | Hours | **234–454, with a reserve 293–590** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). Removing an organisation (24–40) stands beside it | — |
 
 ## D · Technical debt (known)

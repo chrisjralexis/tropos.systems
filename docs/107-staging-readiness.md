@@ -133,6 +133,8 @@ Rehearsed on one machine from a fresh copy of the repository, commit `a8c227c`, 
 
 Evidence: accepted means the record that `staging-acceptance.mjs --class hosted` writes, with the digest of the image, and for S2, S5, S8, S9, S15, S16 and S18 the entry of the person who looked. **Then the owner signs (OA-37).**
 
+**Repeated on 28 December 2026 (C.11H),** image of `09e7e34`: the same 15 passed, recovery after 11.4 s, 12 of 12 failures as expected, 1,313 requests during an update and none failed.
+
 The four that the command does not do by itself were done by the other commands of the rehearsal the same day: 
 
 - **S8, S9:** copy while the system runs (2.4 s), a new database server and an empty bucket, restored and compared: 150 tables with 505 rows, rights and policies, 3 files. Usable again after 15.6 s. With invented small amounts: the duration says nothing about real ones.
