@@ -448,7 +448,7 @@ export const PAGES = [
         'Owners, engineers, utilities and ministries work close to one another, so a pilot can be followed at first hand and corrected quickly. Each territory has its own tariffs, taxes and rules, and Tropos treats them as separate from the start.',
       ] },
       { type: 'sequence', h: 'A service first, on a platform that can grow', p: 'The products will be offered in turn. Each step depends on what the previous one has shown.', items: [
-        { h: 'Solar performance and field service', p: 'REAP engineers use Tropos Energy and Tropos Field to assess and follow up commercial solar sites in Grenada.', products: ['energy', 'field'], stage: 'pilot' },
+        { h: 'Solar performance and field service', p: 'In the proposed Grenada pilot, REAP engineers would use Tropos Energy to review generation and Tropos Field to document site visits.', products: ['energy', 'field'], stage: 'pilot' },
         { h: 'Data direct from the site', p: 'Tropos Edge moves from the simulator to selected meters and inverters, and Tropos Intelligence explains the results.', products: ['edge', 'intelligence'], stage: 'lab' },
         { h: 'Charging and fleets', p: 'Operators, hosts and motorists, once physical chargers and a payment provider have been connected and tested.', products: ['operations', 'driver'], stage: 'dev' },
         { h: 'Institutional reporting', p: 'National indicators with an institution that has reviewed the methods and signed an agreement.', products: ['transition'], stage: 'dev' },
@@ -463,8 +463,8 @@ export const PAGES = [
       ] },
       { type: 'relation', h: 'The role of REAP', items: [
         { h: 'Engineering direction', sub: 'Methods and responsibility', p: 'REAP directs the development. Its engineers will review the calculation methods before the first report is issued to a customer.' },
-        { h: 'First service provider', sub: 'Tropos in daily use', p: 'REAP will be the first to work with the platform. Customers remain free to authorise another service company for their installations.' },
-        { h: 'Operator of the platform', sub: 'Separate from customers’ data', p: 'REAP’s staff see a customer’s records only where the customer has granted a role or approved support for a limited period. Every such access is recorded.' },
+        { h: 'First service provider', sub: 'Planned first use', p: 'REAP will be the first to work with the platform. Customers remain free to authorise another service company for their installations.' },
+        { h: 'Operator of the platform', sub: 'Separate from customers’ data', p: 'Before a pilot starts, REAP and the customer would agree who can see site records, for how long and how to review that access.' },
       ] },
       { type: 'columns', h: 'Where development stands', p: 'Tropos has been tested by its developers with sample data. No customer has used it and no independent company has examined it.', items: [
         { h: 'Built and tested', list: ['Seven products on one shared platform, tested with sample data and simulated equipment', 'Performance calculations compared with cases worked by hand', 'Reports and national releases approved by different people', 'A public demonstration, open to anyone'] },
@@ -511,7 +511,7 @@ export const PAGES = [
     lede: 'How personal information is handled on this website, in the public demonstration and when you write to us.',
     sections: [
       { type: 'text', h: 'This website', p: [
-        'This website uses no cookies, scripts, forms or visitor statistics, and loads nothing from other websites while you read it.',
+        'The pages REAP publishes include no cookies, scripts, forms or visitor statistics. Our hosting provider may add a toolbar script. The site’s security policy is designed to block it.',
         'It is hosted for REAP by Netlify, a company in the United States. Like any web host, Netlify receives the internet address (IP address) of the device requesting a page and the time of the request, and keeps them in its logs for a limited period. Netlify’s own privacy statement describes this. REAP does not use these logs to identify visitors.',
       ] },
       { type: 'text', h: 'The public demonstration', p: [
