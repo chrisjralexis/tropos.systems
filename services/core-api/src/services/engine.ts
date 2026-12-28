@@ -8,6 +8,7 @@ import { processOutbox } from './payments';
 import { simulatorHeartbeat } from '../modules/sites';
 import type { JobHandler } from './jobs';
 
+const RECONCILE_LOOK_BACK_DAYS = 7;
 export function startEngine(deps: Deps, svc: ChargingService, opts: { sessionMs?: number; outboxMs?: number; heartbeatMs?: number; jobsMs?: number; handlers?: Record<string, JobHandler> } = {}) {
   const running = new Set<string>();
   const guard = (name: string, fn: () => Promise<unknown>) => async () => {
@@ -16,6 +17,8 @@ export function startEngine(deps: Deps, svc: ChargingService, opts: { sessionMs?
     try { await fn(); deps.heartbeat.engineAt = deps.now(); } catch (e) { deps.errors.capture(e, { component: `engine.${name}` }); } finally { running.delete(name); }
   };
   const handlers = opts.handlers ?? {};
+  // C.11H: every day is reconciled, also those on which no worker ran. Looked at once after a start; the key of a day keeps it from running twice.
+  let lookBack = RECONCILE_LOOK_BACK_DAYS;
   const schedule = async () => {
     const t = deps.now();
     const minute = t.toISOString().slice(0, 16);
@@ -29,7 +32,11 @@ export function startEngine(deps: Deps, svc: ChargingService, opts: { sessionMs?
     if (handlers['audit.seal']) await deps.jobs.enqueue('audit.seal', {}, { dedupeKey: `audit-seal:${t.toISOString().slice(0, 13)}` });
     if (handlers['commands.timeout'] && deps.cfg.CAPS.charging !== 'off') await deps.jobs.enqueue('commands.timeout', {}, { dedupeKey: `cmd-timeout:${minute}`, maxAttempts: 1 });
     if (handlers['csms.stale'] && deps.cfg.CAPS.charging !== 'off') await deps.jobs.enqueue('csms.stale', {}, { dedupeKey: `csms-stale:${t.toISOString().slice(0, 13)}` });
-    if (handlers['payments.reconcile'] && deps.cfg.CAPS.payments !== 'off') await deps.jobs.enqueue('payments.reconcile', {}, { dedupeKey: `reconcile:${day}` });
+    if (handlers['payments.reconcile'] && deps.cfg.CAPS.payments !== 'off') {
+      const on = (back: number) => new Date(t.getTime() - back * 86_400_000).toISOString().slice(0, 10);
+      for (; lookBack > 0; lookBack--) await deps.jobs.enqueue('payments.reconcile', { date: on(lookBack + 1) }, { dedupeKey: `reconcile:${on(lookBack)}` });
+      await deps.jobs.enqueue('payments.reconcile', { date: on(1) }, { dedupeKey: `reconcile:${day}` });
+    }
     if (handlers['ai.sweep'] && deps.cfg.AI_PROVIDER !== 'off') await deps.jobs.enqueue('ai.sweep', {}, { dedupeKey: `ai-sweep:${t.toISOString().slice(0, 15)}`, maxAttempts: 1 });
     if (handlers['saas.usage'] && deps.cfg.CAPS.subscriptions !== 'off') await deps.jobs.enqueue('saas.usage', {}, { dedupeKey: `saas-usage:${day}` });
     if (handlers['reports.scheduled'] && deps.cfg.CAPS.reporting !== 'off') await deps.jobs.enqueue('reports.scheduled', {}, { dedupeKey: `reports:${day}` });
