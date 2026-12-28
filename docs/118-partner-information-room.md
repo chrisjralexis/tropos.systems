@@ -98,7 +98,7 @@ Microsoft's public prices for the United States, for each internal user and mont
 | IR-2 | Who approves a reader | Two named people |
 | IR-3 | Is REAP looking for investment, and may that be said? Until then the website says that it is not announcing a fundraising | Ask counsel first |
 | IR-4 | Who owns the software and the name ([117 §5](117-intellectual-property-inventory.md#5--what-reap-should-settle-first)) | Before any restricted document is shown |
-| IR-5 | Prices and scenarios in the public [88](88-commercial-guide-and-cost-model.md) and `docs/pilot/unit-economics-assumptions.csv`: marked as assumptions, but an investor may read them as a plan | Move them out of the repository. The history keeps them |
+| IR-5 | Prices and scenarios in the public [88](88-commercial-guide-and-cost-model.md) and `docs/pilot/unit-economics-assumptions.csv`: marked as assumptions, but an investor may read them as a plan | **Done on 28 December 2026:** removed from 88 on the owner's decision. The CSV holds no value, its cells for prices are empty. The history of the repository still keeps the old text |
 
 ## 8 · Knowing whether the website works, without watching people
 

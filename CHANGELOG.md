@@ -11,6 +11,8 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+- **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
+
 ### Energy and mobility intelligence: the website for customers, partners and investors (C.11G)
 
 - **Changed (Website):** the home page speaks for the whole platform: the brand line, what has to be managed after installation, three situations across the products, then the products and the first service. The example in six stages moved to the Energy page.

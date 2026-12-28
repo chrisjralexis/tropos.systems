@@ -3,6 +3,7 @@
 **Everything here is an assumption for planning.** Nothing is a validated result, a price list or an offer.
 
 - No price is hard-coded in the software.
+- **REAP's prices, margin targets and revenue scenarios are not kept here** (removed on 28 December 2026 on the owner's decision; this repository is public). The owner holds them.
 - Automatic subscription billing is not active (entitlements run in `report` mode outside production).
 - Exchange-rate assumption: 1 USD = 2.70 XCD (the Eastern Caribbean dollar's fixed peg).
 
@@ -11,20 +12,15 @@
 | ID | Assumption | Status | How it gets validated |
 |---|---|---|---|
 | A1 | Energy monitoring is sold per site per month | Assumption | Pilot client interviews; willingness to pay |
-| A2 | Illustrative list price: USD 40 per site per month (XCD 108), small commercial | Assumption | Pilot pricing test |
-| A3 | Larger sites (> 100 kWp): USD 100 per site per month (XCD 270) | Assumption | Same |
+| A2 | Price for a small commercial site | *owner input, kept privately* | Pilot pricing test |
+| A3 | Price for a larger site | *owner input, kept privately* | Same |
 | A4 | Operations (fleet and charging) per vehicle or charger per month | Assumption | After payments and CSMS are verified |
 | A5 | Transition: institutional licence by agreement | Assumption | Procurement rules of each institution |
-| A6 | Gross margin target > 70 % after hosting and support | Assumption | Measured cost per site |
+| A6 | Margin target after hosting and support | *owner input, kept privately* | Measured cost per site |
 
-## 2. Revenue scenarios (illustrative, Energy only, monthly)
+## 2. Revenue scenarios
 
-| Scenario | Sites | Mix (small / large) | USD per month | XCD per month | USD per year |
-|---|---|---|---|---|---|
-| Pilot | 3 | 3 / 0 | 0 (free pilot) | 0 | 0 |
-| Early | 15 | 12 / 3 | 780 | 2,106 | 9,360 |
-| Growth | 60 | 45 / 15 | 3,300 | 8,910 | 39,600 |
-| Regional | 200 | 150 / 50 | 11,000 | 29,700 | 132,000 |
+Not kept in this repository. The structure for the owner's private workbook is §6: number of sites × price, for each revenue category, with the basis of every figure.
 
 ## 3. Cost model (monthly, illustrative)
 
@@ -65,7 +61,7 @@ So the illustrative pilot allowance of **USD 25–50 per month** covers several 
 ## 6. Scenario framework (C.9.0.16)
 
 This section gives a **structure** for each scenario the owner asked to model. It names the revenue streams and the costs that apply, so that REAP can enter its own figures.
-- **No prices are proposed here** beyond the illustrative Energy assumptions A2 and A3 above.
+- **No prices are proposed here.**
 - Cells marked *owner input* stay empty until REAP decides.
 - REAP's confidential business case and real cost data stay **outside** this public repository (OA-30).
 
@@ -108,8 +104,8 @@ Hosting ranges come from §3 and [80 §9](80-dokploy-staging-package.md#9-cost-e
 
 | Scenario | Size | Revenue streams that apply | Revenue (USD/month) | Platform costs that apply | Indicative platform cost (USD/month) | Main unknowns |
 |---|---|---|---|---|---|---|
-| S1 Energy, 5 sites | 5 sites, 1 tenant or a few | R1, R2 | 5 × A2 = 200 (assumption A2) | C1–C6; C7 if approved | 45–180 (one environment) | Willingness to pay; vendor API fees (C9) |
-| S2 Energy, 25 sites | 25 sites | R1, R2, R7 | e.g. 20 × A2 + 5 × A3 = 1,300 (assumptions) | C1–C7, C9, C10 | 150–430 (staging + production) | Support time per site (C10) |
+| S1 Energy, 5 sites | 5 sites, 1 tenant or a few | R1, R2 | *owner input* (5 × A2) | C1–C6; C7 if approved | 45–180 (one environment) | Willingness to pay; vendor API fees (C9) |
+| S2 Energy, 25 sites | 25 sites | R1, R2, R7 | *owner input* (e.g. 20 × A2 + 5 × A3) | C1–C7, C9, C10 | 150–430 (staging + production) | Support time per site (C10) |
 | S3 Energy, 100 sites | 100 sites | R1, R2, R7 | *owner input* (volume pricing undecided) | C1–C7, C9–C11 | 300–800 | Database size step; on-call cover |
 | S4 Small charging network | e.g. 10 chargers at 4 sites | R3, R7 (R4 belongs to the operator) | *owner input* × chargers | C1–C6, C8, C10 | 150–430 | Payment provider fees (C8); CSMS hosting; hardware-in-the-loop verification |
 | S5 Commercial fleet | e.g. 40 vehicles, 1 depot | R5, R7 | *owner input* × vehicles | C1–C6, C9 (telematics), C10 | 150–430 | Telematics provider and its per-vehicle fee (C9) |
