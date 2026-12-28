@@ -57,6 +57,13 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     return c.json({ id: req.id }, 201);
   });
 
+  /** What an edit really changed, with the value before and after: capacity and tariffs decide every figure of a facility, so a later reader has to
+   *  find out from the record what they were (C.11H; before, only the names of the fields were kept). */
+  const changesOf = (before: Row, req: Record<string, unknown>, columns: Record<string, string>) => Object.fromEntries(Object.entries(columns).flatMap(([field, column]) => {
+    if (req[field] === undefined) return [];
+    const to = req[field], old = before[column] ?? null, from = typeof to === 'number' && old != null ? num(old) : old;
+    return from === to ? [] : [[field, { from, to }]];
+  }));
   const SitePatch = z.object({ name: z.string().trim().min(3).max(120).optional(), dcKwp: z.number().positive().max(100_000).optional(), refYieldPerDay: z.number().min(2).max(7).optional(),
     acKw: z.number().positive().max(100_000).optional(), lat: z.number().min(11.9).max(12.6).optional(), lng: z.number().min(-61.85).max(-61.3).optional(), commissionedOn: NO_DIRECT_COMMISSIONING, targetCommissioningOn: z.iso.date().optional(),
     importTariffMinorPerKwh: z.number().int().min(0).max(1000).optional(), exportCreditMinorPerKwh: z.number().int().min(0).max(1000).optional() });
@@ -65,6 +72,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const req = await body(c, SitePatch);
     const s = await writable(p, c.req.param('id'));
     await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
+      const before = (await q.query<Row>('SELECT *, target_commissioning_on::text AS target_commissioning_on FROM energy_sites WHERE id=$1 FOR UPDATE', [s.id])).rows[0]!;
       await q.query(`UPDATE energy_sites SET name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
         import_tariff_minor_per_kwh=coalesce($5,import_tariff_minor_per_kwh), export_credit_minor_per_kwh=coalesce($6,export_credit_minor_per_kwh),
         ac_kw=coalesce($7,ac_kw), target_commissioning_on=coalesce($10::date,target_commissioning_on),
@@ -72,7 +80,9 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
         lat=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $8 ELSE lat END, lng=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $9 ELSE lng END,
         location_precision=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN 'surveyed' ELSE location_precision END WHERE id=$1`,
         [s.id, req.name ?? null, req.dcKwp ?? null, req.refYieldPerDay ?? null, req.importTariffMinorPerKwh ?? null, req.exportCreditMinorPerKwh ?? null, req.acKw ?? null, req.lat ?? null, req.lng ?? null, req.targetCommissioningOn ?? null]);
-      await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.site.updated', category: 'energy', targetType: 'energy_site', targetId: s.id as string, detail: Object.keys(req) as unknown as Record<string, unknown> });
+      const changes = changesOf(before, req, { name: 'name', dcKwp: 'dc_kwp', refYieldPerDay: 'ref_yield_kwh_per_kwp_day', acKw: 'ac_kw', lat: 'lat', lng: 'lng', targetCommissioningOn: 'target_commissioning_on',
+        importTariffMinorPerKwh: 'import_tariff_minor_per_kwh', exportCreditMinorPerKwh: 'export_credit_minor_per_kwh' });
+      await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.site.updated', category: 'energy', targetType: 'energy_site', targetId: s.id as string, detail: { changes } });
     });
     return c.json({ id: s.id, updated: Object.keys(req) });
   });
@@ -105,11 +115,20 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const req = await body(c, DevicePatch); plausibleYear(req.warrantyUntil, 'the end of the warranty');
     const d = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM energy_devices WHERE id=$1', [c.req.param('id')]))).rows[0];
     if (!d) throw notFound('device');
-    await writable(p, d.energy_site_id as string);
+    const at = await writable(p, d.energy_site_id as string);
+    if (req.adapter && req.adapter !== 'none' && !VENDORS.some((v) => v.key === req.adapter)) throw new ApiError('bad_request', 'unknown adapter key (see /v1/integrations/vendors)');
     await deps.db.tx({ tenantIds: [d.tenant_id as string], userId: p.userId }, async (q) => {
+      const before = (await q.query<Row>('SELECT *, warranty_until::text AS warranty_until FROM energy_devices WHERE id=$1 FOR UPDATE', [d.id])).rows[0]!;
+      // C.11H: equipment that is taken out has a last day, or the indicators go on counting it. Bringing it back is an addition like any other: it is
+      // counted against the plan, and what was exchanged stays out, because its place is taken.
+      const out = before.status === 'decommissioned', leaves = req.status === 'decommissioned' && !out, returns = !!req.status && req.status !== 'decommissioned' && out;
+      if (returns && before.replaced_by) throw new ApiError('conflict', 'this equipment was exchanged and its place is taken. Register it as a new device if it is used again');
+      if (returns) await assertWithinLimit(deps, q, d.tenant_id as string, 'asset', { features: ['energy.monitoring'] });
+      if (leaves || returns) await q.query('UPDATE energy_devices SET decommissioned_on=$2::date WHERE id=$1', [d.id, leaves ? localDate(deps.now(), String(at.timezone ?? DEFAULT_TIMEZONE)) : null]);
       await q.query(`UPDATE energy_devices SET status=coalesce($2,status), warranty_until=CASE WHEN $3::boolean THEN $4::date ELSE warranty_until END, model=coalesce($5,model), adapter=coalesce($6,adapter) WHERE id=$1`,
         [d.id, req.status ?? null, req.warrantyUntil !== undefined, req.warrantyUntil ?? null, req.model ?? null, req.adapter ?? null]);
-      await audit(q, c, { tenantId: d.tenant_id as string, action: 'energy.device.updated', category: 'energy', targetType: 'device', targetId: d.id as string, detail: { fields: Object.keys(req) } });
+      await audit(q, c, { tenantId: d.tenant_id as string, action: 'energy.device.updated', category: 'energy', targetType: 'device', targetId: d.id as string,
+        detail: { changes: changesOf(before, req, { status: 'status', warrantyUntil: 'warranty_until', model: 'model', adapter: 'adapter' }) } });
     });
     return c.json({ id: d.id, updated: Object.keys(req) });
   });
