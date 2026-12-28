@@ -15,6 +15,7 @@ never moved to another commit (a correction is a new version).
 
 ### Independent handoff of 28 December 2026 (C.11H)
 
+- **Security (build tools):** `node-forge` 1.5.0, after seven advisories. Only Expo's build tool uses it.
 - **Fixed (Driver, web):** icons are hidden from screen readers in a browser as they are on a phone.
 - **Fixed (Energy):** an hour divided into quarters keeps its total, in file imports and in both Huawei paths; the intervals of a register add up to its last reading minus its first. Stored readings are unchanged until a file is imported again.
 - **Fixed (Energy):** quarters from Huawei's hourly values are stored as calculated. The connector dropped that mark and they were stored as reported (synthetic use only: the connector cannot be enabled).
