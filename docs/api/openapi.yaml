@@ -1432,7 +1432,7 @@ components:
           description: facilities with a reason to look, the most urgent first
           items:
             type: object
-            required: [siteId, siteName, organisation, portfolio, planned, synthetic, overdue, dueSoon, active, openAlarms, openFindings, severeFindings, reasons, score]
+            required: [siteId, siteName, organisation, portfolio, planned, synthetic, overdue, dueSoon, active, openAlarms, openFindings, severeFindings, withoutAccess, reasons, score]
             properties:
               siteId: { type: string }
               siteName: { type: string }
@@ -1446,6 +1446,7 @@ components:
               openAlarms: { type: object, required: [critical, major, minor], properties: { critical: { type: integer }, major: { type: integer }, minor: { type: integer } } }
               openFindings: { type: integer }
               severeFindings: { type: integer }
+              withoutAccess: { type: integer, description: 'open work of people who can no longer work on this facility' }
               reasons: { type: array, items: { type: string } }
               score: { type: integer, description: only for the order }
         recurring:
@@ -1497,7 +1498,7 @@ components:
               findingId: { type: [string, 'null'] }
               severity: { type: [string, 'null'], description: 'of the alarm or finding behind the work; null: a work order has no priority of its own' }
               severitySource: { type: [string, 'null'], description: 'alarm, or inspection finding' }
-              assignee: { type: [object, 'null'], required: [id, name], properties: { id: { type: string }, name: { type: [string, 'null'] } } }
+              assignee: { type: [object, 'null'], required: [id, name, hasAccess], properties: { id: { type: string }, name: { type: [string, 'null'] }, hasAccess: { type: boolean, description: 'false: the person can no longer work on this facility; the work counts as unassigned' } } }
               dueOn: { type: [string, 'null'], format: date }
               createdOn: { type: string, format: date }
               completedOn: { type: [string, 'null'], format: date }

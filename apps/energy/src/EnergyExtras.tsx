@@ -57,12 +57,22 @@ export function PeriodChips({ value, onPick }: { value: string; onPick: (b: stri
   );
 }
 
-export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: 'create' | 'edit'; initial?: Record<string, string>; tenants?: { id: string; name: string }[]; onSave: (f: Record<string, string>) => void; onCancel: () => void }) {
+/** Only what the person changed, compared with what the form showed when it was opened. A form that sent every field put back what a colleague had
+ *  corrected meanwhile (C.11H). */
+export function siteChanges(shown: Record<string, string>, f: Record<string, string>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  if (f.name?.trim() && f.name.trim() !== shown.name) out.name = f.name.trim();
+  for (const k of ['dcKwp', 'acKw', 'refYieldPerDay']) if (f[k]?.trim() && Number(f[k]) !== Number(shown[k]?.trim() || NaN)) out[k] = Number(f[k]);
+  return out;
+}
+
+export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: 'create' | 'edit'; initial?: Record<string, string>; tenants?: { id: string; name: string }[]; onSave: (f: Record<string, string>, shown: Record<string, string>) => void; onCancel: () => void }) {
+  const [shown] = useState(initial ?? {});
   const [f, setF] = useState<Record<string, string>>(initial ?? { segment: 'commercial', parish: 'St. George', refYieldPerDay: '4.4', tenantId: tenants?.[0]?.id ?? '' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const parishes = ['St. George', 'St. David', 'St. Andrew', 'St. Patrick', 'St. Mark', 'St. John', 'Carriacou', 'Petite Martinique'];
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave({ ...f, id: f.id ?? codeFrom('esite_', f.name ?? '') }); }} style={{ ...card, marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: '10px', alignItems: 'end' }}>
+    <form onSubmit={(e) => { e.preventDefault(); onSave({ ...f, id: f.id ?? codeFrom('esite_', f.name ?? '') }, shown); }} style={{ ...card, marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: '10px', alignItems: 'end' }}>
       <h2 style={{ ...h2, gridColumn: '1 / -1' }}>{mode === 'create' ? 'Register a client site' : 'Edit site'}</h2>
       {mode === 'create' ? (<>
         <label style={lbl}>Client organisation<select value={f.tenantId} onChange={set('tenantId')} style={input}>{(tenants ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -75,10 +85,11 @@ export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: '
         <label style={lbl}>Longitude<input required type="number" min="-61.85" max="-61.3" step="any" inputMode="decimal" value={f.lng ?? ''} onChange={set('lng')} style={input} /></label>
         <label style={lbl}>Target commissioning date (plan only)<input type="date" value={f.targetCommissioningOn ?? ''} onChange={set('targetCommissioningOn')} style={input} /></label>
       </>) : null}
-      {mode === 'edit' ? <label style={lbl}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
+      {mode === 'edit' ? <label style={{ ...lbl, gridColumn: '1 / -1' }}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
       <label style={lbl}>DC capacity (kWp)<input required type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.dcKwp ?? ''} onChange={set('dcKwp')} style={input} /></label>
       <label style={lbl}>AC capacity (kW)<input type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.acKw ?? ''} onChange={set('acKw')} style={input} /></label>
-      <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
+      <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" placeholder={mode === 'edit' ? 'Unchanged' : undefined} value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
+      {mode === 'edit' ? <p style={{ ...note, gridColumn: '1 / -1', margin: 0 }}>Capacity and reference yield apply to every period. If you change them, the yield, performance and expected output of past periods are calculated again with the new values. Reports already issued keep their figures.</p> : null}
       <span style={{ display: 'flex', gap: '8px' }}><button type="submit" style={dark}>Save</button><button type="button" onClick={onCancel} style={btn}>Cancel</button></span>
     </form>
   );

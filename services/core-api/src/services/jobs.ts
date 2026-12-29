@@ -9,6 +9,7 @@ import type { Db } from '../db/db';
 export type JobHandler = (payload: Record<string, unknown>) => Promise<void>;
 export interface JobRunResult { ran: number; failed: number; dead: number }
 
+const LEASE_MS = 5 * 60_000;
 export function createJobQueue(db: Db, now: () => Date, onDead?: (job: { id: number; kind: string; error: string }) => void) {
   return {
     async enqueue(kind: string, payload: Record<string, unknown> = {}, o: { dedupeKey?: string; runAt?: Date; maxAttempts?: number } = {}): Promise<number | null> {
@@ -26,10 +27,14 @@ export function createJobQueue(db: Db, now: () => Date, onDead?: (job: { id: num
       const claimed = await db.sys((q) => q.query<{ id: number; kind: string; payload: unknown; attempts: number; max_attempts: number }>(
         `UPDATE jobs SET state='running', attempts=attempts+1, locked_until=$2, updated_at=$1
          WHERE id IN (SELECT id FROM jobs WHERE state='queued' AND run_at <= $1 ORDER BY run_at, id LIMIT $3 FOR UPDATE SKIP LOCKED)
-         RETURNING id, kind, payload, attempts, max_attempts`, [t.toISOString(), new Date(t.getTime() + 5 * 60_000).toISOString(), limit]));
+         RETURNING id, kind, payload, attempts, max_attempts`, [t.toISOString(), new Date(t.getTime() + LEASE_MS).toISOString(), limit]));
       const out: JobRunResult = { ran: 0, failed: 0, dead: 0 };
       for (const j of claimed.rows) {
         const h = handlers[j.kind];
+        // C.11H: jobs are claimed twenty at a time and run one after the other. When the ones before took longer than the lease, this one may already belong
+        // to another worker: then it is not started a second time. Otherwise its five minutes begin now, and not when the batch was claimed.
+        const mine = await db.sys((q) => q.query(`UPDATE jobs SET locked_until=$2 WHERE id=$1 AND state='running' AND attempts=$3 RETURNING id`, [j.id, new Date(now().getTime() + LEASE_MS).toISOString(), j.attempts]));
+        if (!mine.rows.length) continue;
         try {
           if (!h) throw new Error(`no handler for job kind ${j.kind}`);
           await h((typeof j.payload === 'string' ? JSON.parse(j.payload) : j.payload) as Record<string, unknown>);

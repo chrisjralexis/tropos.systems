@@ -66,6 +66,7 @@ Never hand-edit a production schema or an applied migration.
 
 | Advisory | Package path | Reachable? | Decision |
 |---|---|---|---|
+| Seven advisories of December 2026 for `node-forge` up to 1.4.6 (high since 28 December 2026), among them GHSA-4f24-j528-49r3 | `expo@57` → `@expo/cli` → `node-forge` | Build-time only: Expo's own signing of development code. Not in any server image, not in the applications | **Corrected:** 1.5.0 in the lock file (28 December 2026). The release was one day old, so it was compared with 1.4.4 first: same publisher, no dependencies, no install scripts, no new access to network, files or processes |
 | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 (moderate, minimatch < 11.0.8) | `expo@57` → `@expo/fingerprint@0.20.17` → `minimatch@10.2.6` | Build-time only: fingerprinting the project's own files with the project's own glob patterns. Never runs in the API or web servers or in the app at run time | **Accepted, monitored.** npm's suggested fix downgrades Expo 57 to 52 (a breaking major change). A forced override to minimatch 11 would violate `@expo/fingerprint`'s declared `^10.2.6`. Revisit with the next Expo 57 patch release |
 
 CI fails on any high or critical advisory (`npm audit --omit=dev --audit-level=high`). That gate is unchanged.

@@ -34,6 +34,8 @@ test('tabs have recognisable names and announce the current screen', async ({ pa
   await page.getByRole('button', { name: 'Map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Map, current screen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Charge: scan a charger' })).toBeVisible();
+  // C.11H: the drawing beside the word is not read out. On the web the native property for this was an unknown attribute.
+  await expect(page.getByRole('button', { name: 'Home', exact: true }).locator('svg')).toHaveAttribute('aria-hidden', 'true');
 });
 
 test('Back returns to where the driver came from', async ({ page }) => {

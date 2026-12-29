@@ -118,8 +118,8 @@
       "pattern": "Phase C.8.7 platform AI controls: platform administrators only (requirePlatform). Budget upsert and removal, versioned price insert, the emergency switch and resolution of unknown usage, each audited."
     },
     "src/modules/maintenance.ts": {
-      "count": 18,
-      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues); C.9.6.3 schedules: site lookup then reportAuthority() before create/list/resume; job pauses a schedule whose preparer lost authority"
+      "count": 19,
+      "pattern": "eligible assignees and plan/WO/alarm lookups → siteAllowed() before use; scheduled jobs (system actor); C.9.6.2 scheduled reports: schedule creator still active, existing report for the period, draft creation and skip audit (system actor; never issues); C.9.6.3 schedules: site lookup then reportAuthority() before create/list/resume; job pauses a schedule whose preparer lost authority. C.11H: each due plan is a transaction of its own, scoped by the tenant on the plan row."
     },
     "src/modules/network.ts": {
       "count": 5,
@@ -142,8 +142,8 @@
       "pattern": "platform metadata (counts/states) and approvals/grants/incidents/security tables (revoked from app role); requirePlatform() or org-admin of the tenant C.7.3: transactional message list (recipients redacted; no bodies, links or secrets returned) and cancel (queued only; erases the secret), platform administrators only. C.9.1: user re-activation (platform administrators; reason required; row locked; audited; security event)."
     },
     "src/modules/portfolio-maintenance.ts": {
-      "count": 1,
-      "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed()"
+      "count": 2,
+      "pattern": "C.9.6.3 B34: display names of assignees on work orders already returned under the viewer's own RLS context (workorders.read) and siteAllowed(). C.11H: memberships of the assignees of work the viewer may already see, in those organisations only; the answer is one yes or no."
     },
     "src/modules/privacy.ts": {
       "count": 15,
@@ -226,8 +226,8 @@
       "pattern": "Phase C.8.6 Tropos Intelligence gateway (0052; no app-role grant). ask() reserves the worst-case cost in one transaction with the budget rows locked FOR UPDATE (platform → product → organisation), settles, releases or marks unknown afterwards with an audit record (metadata only), overview() reads budgets, prices, usage metadata and alerts for the platform console; admit() checks the emergency switch and entitlements before any answer, cached or not (C.9.0); sweepAbandoned() marks unsettled reservations unknown. C.9.1: a read-only preflight (emergency switch, entitlement, price) runs before ANY provider call, replacing the cache-path check; tripBreaker() sets the emergency switch and writes an audit record when a paid request overruns its reservation. Never stores prompts or answers. C.9.2 (AI-C92-03): a read-only admit() re-check after the provider call (emergency switch, entitlement; no lock, no write). If access was withdrawn in flight the answer is withheld and not cached; cost is still settled by the existing settle() call."
     },
     "src/services/jobs.ts": {
-      "count": 7,
-      "pattern": "job queue (revoked from app role)"
+      "count": 8,
+      "pattern": "job queue (revoked from app role). C.11H: renews the lease of a claimed job; no customer data."
     },
     "src/services/messages.ts": {
       "count": 3,

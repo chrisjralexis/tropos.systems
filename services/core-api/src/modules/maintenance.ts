@@ -27,27 +27,56 @@ export async function eligibleAssignees(deps: Deps, tenantId: string, siteId: st
     .map((r) => ({ userId: r.id as string, name: r.display_name as string, role: r.role as string }));
 }
 
-/** Create work orders for plans due within the look-ahead window and advance each plan. Idempotent per plan+due date. */
+/**
+ * Create work orders for plans due within the look-ahead window and advance each plan. Idempotent per plan and due date.
+ * C.11H: a plan outlives the people and the equipment it was made for. Work is not given to somebody who may no longer do it (it is then open, for a
+ * supervisor to assign); a plan for exchanged equipment goes on with the new one; a plan for equipment that was taken out ends. Each plan is a
+ * transaction of its own, so that one that fails does not stop the plans of every other customer.
+ */
 export async function generateMaintenance(deps: Deps): Promise<number> {
-  const today = deps.now();
+  const today = deps.now(), actor = systemActor(`maintenance-${today.toISOString().slice(0, 10)}`);
   const horizon = new Date(today.getTime() + GENERATE_AHEAD_DAYS * 86_400_000).toISOString().slice(0, 10);
   let created = 0;
-  await deps.db.sys(async (q) => {
-    const due = (await q.query<Row>(`SELECT * FROM maintenance_plans WHERE active AND next_due_on <= $1 FOR UPDATE`, [horizon])).rows;
-    for (const p of due) {
-      const dueOn = day(p.next_due_on as string)!;
-      const exists = (await q.query<Row>(`SELECT 1 FROM work_orders WHERE plan_id=$1 AND due_on=$2`, [p.id, dueOn])).rows[0];
-      if (!exists) {
-        const id = newId('wo');
-        await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,device_id,kind,title,due_on,plan_id,assignee_user_id,created_by,state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,$11)`,
-          [id, p.tenant_id, p.energy_site_id ?? null, p.site_id ?? null, p.device_id ?? null, p.kind, p.title, dueOn, p.id, p.assignee_user_id ?? null, p.assignee_user_id ? 'scheduled' : 'open']);
-        await audit(q, systemActor(`maintenance-${today.toISOString().slice(0, 10)}`), { tenantId: p.tenant_id as string, action: 'workorder.generated', category: 'energy', targetType: 'work_order', targetId: id, detail: { planId: p.id } });
-        created++;
-      }
-      const next = new Date(new Date(dueOn + 'T00:00:00Z').getTime() + num(p.every_days) * 86_400_000).toISOString().slice(0, 10);
-      await q.query(`UPDATE maintenance_plans SET next_due_on=$2 WHERE id=$1`, [p.id, next]);
+  const due = (await deps.db.sys((q) => q.query<Row>(`SELECT id, tenant_id, energy_site_id, site_id, assignee_user_id FROM maintenance_plans WHERE active AND next_due_on <= $1 ORDER BY id`, [horizon]))).rows;
+  for (const { id: planId, ...found } of due) {
+    try {
+      const wanted = (found.assignee_user_id as string | null) ?? null;
+      const mayWork = wanted ? (await eligibleAssignees(deps, found.tenant_id as string, (found.energy_site_id ?? found.site_id) as string)).some((a) => a.userId === wanted) : false;
+      await deps.db.sys(async (q) => {
+        const p = (await q.query<Row>('SELECT * FROM maintenance_plans WHERE id=$1 AND active AND next_due_on <= $2 FOR UPDATE', [planId, horizon])).rows[0];
+        if (!p) return; // done meanwhile by another worker, or stopped by a person
+        let device = (p.device_id as string | null) ?? null;
+        if (device) {
+          // Along the exchanges to the equipment that stands there now (UNION: an exchange recorded in a circle ends too).
+          const now = (await q.query<Row>(`WITH RECURSIVE line AS (SELECT id, status, replaced_by FROM energy_devices WHERE id=$1 UNION SELECT d.id, d.status, d.replaced_by FROM energy_devices d JOIN line ON d.id=line.replaced_by)
+            SELECT id FROM line WHERE status <> 'decommissioned' LIMIT 1`, [device])).rows[0]?.id as string | undefined;
+          if (!now) {
+            await q.query('UPDATE maintenance_plans SET active=false WHERE id=$1', [p.id]);
+            await audit(q, actor, { tenantId: p.tenant_id as string, action: 'maintenance.plan.deactivated', category: 'energy', targetType: 'maintenance_plan', targetId: p.id as string, detail: { reason: 'equipment_taken_out', deviceId: device } });
+            return;
+          }
+          if (now !== device) {
+            await q.query('UPDATE maintenance_plans SET device_id=$2 WHERE id=$1', [p.id, now]);
+            await audit(q, actor, { tenantId: p.tenant_id as string, action: 'maintenance.plan.moved', category: 'energy', targetType: 'maintenance_plan', targetId: p.id as string, detail: { from: device, to: now } });
+            device = now;
+          }
+        }
+        const dueOn = day(p.next_due_on as string)!, assignee = mayWork && p.assignee_user_id === wanted ? wanted : null;
+        if (!(await q.query<Row>(`SELECT 1 FROM work_orders WHERE plan_id=$1 AND due_on=$2`, [p.id, dueOn])).rows[0]) {
+          const id = newId('wo');
+          await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,device_id,kind,title,due_on,plan_id,assignee_user_id,created_by,state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,$11)`,
+            [id, p.tenant_id, p.energy_site_id ?? null, p.site_id ?? null, device, p.kind, p.title, dueOn, p.id, assignee, assignee ? 'scheduled' : 'open']);
+          await audit(q, actor, { tenantId: p.tenant_id as string, action: 'workorder.generated', category: 'energy', targetType: 'work_order', targetId: id, detail: { planId: p.id, ...(wanted && !assignee ? { notAssigned: wanted } : {}) } });
+          created++;
+        }
+        const next = new Date(new Date(dueOn + 'T00:00:00Z').getTime() + num(p.every_days) * 86_400_000).toISOString().slice(0, 10);
+        await q.query(`UPDATE maintenance_plans SET next_due_on=$2 WHERE id=$1`, [p.id, next]);
+      });
+    } catch (e) {
+      deps.log.error('maintenance plan failed', { plan: planId as string, err: e instanceof Error ? e.message : String(e) });
+      deps.alerts.alert(`maintenance.plan_failed.${planId}`, `Maintenance plan ${planId} made no work order; it is tried again with the next run`, { plan: planId as string });
     }
-  });
+  }
   return created;
 }
 
@@ -57,56 +86,65 @@ export async function generateMaintenance(deps: Deps): Promise<number> {
  * job re-checks that person's CURRENT authority (active account, membership, role, site scope, organisation status)
  * before every run. If it no longer holds, the schedule is paused with a reason and an alert, never re-assigned to
  * someone else. C963-10: periods are whole LOCAL months of the site, [first day, first day of the next period).
+ * C.11H: the period follows from the day the run was due, not from the day it happens. After a longer interruption, or a pause, every month that was
+ * missed gets its draft; before, only the last one did, and nobody was told.
  */
 export async function runScheduledReports(deps: Deps): Promise<number> {
   const due = (await deps.db.sys((q) => q.query<Row>(`SELECT r.*, e.timezone, e.tenant_id AS site_tenant FROM report_schedules r JOIN energy_sites e ON e.id = r.energy_site_id
     WHERE r.active AND r.paused_at IS NULL ORDER BY r.id`))).rows;
   let made = 0;
   for (const r of due) {
-    const tz = String(r.timezone ?? REPORT_ZONE);
-    const today = localDate(deps.now(), tz);
-    if (day(r.next_run_on as string)! > today) continue;
-    const months = r.cadence === 'annual' ? 12 : r.cadence === 'quarterly' ? 3 : 1;
-    const to = `${today.slice(0, 7)}-01`;
-    const shift = (ymd: string, m: number) => { const d = new Date(`${ymd}T12:00:00Z`); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + m, 1)).toISOString().slice(0, 10); };
-    const from = shift(to, -months);
-    const next = shift(to, months);
-    const kind = (r.report_kind as ReportKind) ?? 'performance';
-    const actor = systemActor(`reports-${today}`);
-    const pause = async (reason: string) => {
-      await deps.db.sys(async (q) => {
-        await q.query(`UPDATE report_schedules SET paused_at=$2, paused_reason=$3 WHERE id=$1 AND paused_at IS NULL`, [r.id, deps.now().toISOString(), reason]);
-        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.paused', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { reason } });
-      });
-      deps.alerts.alert(`energy.report_schedule_paused.${r.id}`, `Report schedule ${r.id} paused: ${reason}`, { schedule: r.id as string, site: r.energy_site_id as string });
-    };
-    const preparer = (r.created_by as string | null) ?? null;
-    const p = preparer ? await principalForUser(deps, preparer) : null;
-    if (!p) { await pause('The person who set up this schedule no longer has an active account.'); continue; }
-    if (!reportAuthority(p, { id: r.energy_site_id, tenant_id: r.site_tenant }).prepare) { await pause('The person who set up this schedule no longer holds report preparation authority for this facility.'); continue; }
-    const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND period_from=$3 AND period_to=$4`, [r.energy_site_id, kind, from, to]))).rows[0];
-    if (existing) {
-      // A manual report for the same period already exists (or a concurrent run made it): link it, never duplicate.
-      await deps.db.sys(async (q) => {
-        await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, existing.id]);
-        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.skipped', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { kind, reason: 'report_exists', reportId: existing.id } });
-      });
-      continue;
-    }
-    let snapshot;
-    try { snapshot = await periodSnapshot(deps, r.energy_site_id as string, kind, from, to); } catch { continue; }
-    try {
-      await deps.db.sys(async (q) => {
-        const rep = await createReportDraft(deps, q, { tenantId: r.tenant_id as string, siteId: r.energy_site_id as string, kind, from, to, userId: preparer!, snapshot });
-        await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, rep.id]);
-        await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.draft_created', category: 'energy', targetType: 'energy_report', targetId: rep.id, detail: { kind, cadence: r.cadence, reference: rep.reference, delivery: 'none' } });
-      });
-      made++;
-    } catch (e) {
-      if ((e as { code?: string }).code !== '23505') throw e; // a concurrent run or manual draft won the race: nothing to do
+    const today = localDate(deps.now(), String(r.timezone ?? REPORT_ZONE));
+    // One period after the other until the schedule is up to date; it ends, because each step is at least a month long.
+    for (let runOn: string | null = day(r.next_run_on as string)!; runOn && runOn <= today;) {
+      try { const step = await prepareScheduled(deps, r, runOn, today); if (step.made) made++; runOn = step.next; } catch (e) {
+        // The period stays due and is tried again. It is not left out in silence, and the other schedules go on.
+        deps.log.error('scheduled report failed', { schedule: r.id as string, due: runOn, err: e instanceof Error ? e.message : String(e) });
+        deps.alerts.alert(`energy.report_schedule_failed.${r.id}`, `Report schedule ${r.id} could not prepare the report due on ${runOn}; it is tried again with the next run`, { schedule: r.id as string, site: r.energy_site_id as string });
+        runOn = null;
+      }
     }
   }
   return made;
+}
+
+const monthsOn = (ymd: string, m: number) => new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1 + m, 1)).toISOString().slice(0, 10);
+/** One period of one schedule. `next`: when the following one is due, or null when the schedule was paused. */
+async function prepareScheduled(deps: Deps, r: Row, runOn: string, today: string): Promise<{ made: boolean; next: string | null }> {
+  const months = r.cadence === 'annual' ? 12 : r.cadence === 'quarterly' ? 3 : 1, to = monthsOn(runOn, 0), from = monthsOn(runOn, -months), next = monthsOn(runOn, months);
+  const kind = (r.report_kind as ReportKind) ?? 'performance', actor = systemActor(`reports-${today}`);
+  const pause = async (reason: string) => {
+    await deps.db.sys(async (q) => {
+      await q.query(`UPDATE report_schedules SET paused_at=$2, paused_reason=$3 WHERE id=$1 AND paused_at IS NULL`, [r.id, deps.now().toISOString(), reason]);
+      await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.paused', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { reason } });
+    });
+    deps.alerts.alert(`energy.report_schedule_paused.${r.id}`, `Report schedule ${r.id} paused: ${reason}`, { schedule: r.id as string, site: r.energy_site_id as string });
+    return { made: false, next: null };
+  };
+  const preparer = (r.created_by as string | null) ?? null, p = preparer ? await principalForUser(deps, preparer) : null;
+  if (!p) return pause('The person who set up this schedule no longer has an active account.');
+  if (!reportAuthority(p, { id: r.energy_site_id, tenant_id: r.site_tenant }).prepare) return pause('The person who set up this schedule no longer holds report preparation authority for this facility.');
+  const existing = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM energy_reports WHERE energy_site_id=$1 AND kind=$2 AND period_from=$3 AND period_to=$4`, [r.energy_site_id, kind, from, to]))).rows[0];
+  if (existing) {
+    // A manual report for the same period already exists (or a concurrent run made it): link it, never duplicate.
+    await deps.db.sys(async (q) => {
+      await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, existing.id]);
+      await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.skipped', category: 'energy', targetType: 'report_schedule', targetId: r.id as string, detail: { kind, reason: 'report_exists', reportId: existing.id } });
+    });
+    return { made: false, next };
+  }
+  const snapshot = await periodSnapshot(deps, r.energy_site_id as string, kind, from, to);
+  try {
+    await deps.db.sys(async (q) => {
+      const rep = await createReportDraft(deps, q, { tenantId: r.tenant_id as string, siteId: r.energy_site_id as string, kind, from, to, userId: preparer!, snapshot });
+      await q.query(`UPDATE report_schedules SET next_run_on=$2, last_report_id=$3 WHERE id=$1`, [r.id, next, rep.id]);
+      await audit(q, actor, { tenantId: r.tenant_id as string, action: 'report.scheduled.draft_created', category: 'energy', targetType: 'energy_report', targetId: rep.id, detail: { kind, cadence: r.cadence, reference: rep.reference, delivery: 'none' } });
+    });
+    return { made: true, next };
+  } catch (e) {
+    if ((e as { code?: string }).code !== '23505') throw e;
+    return { made: false, next }; // a concurrent run or manual draft won the race: nothing to do
+  }
 }
 
 export function registerMaintenance(app: Hono<Env>, deps: Deps) {
@@ -128,7 +166,11 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     const req = await body(c, PlanIn);
     plausibleYear(req.firstDueOn, 'the first date');
     const s = await energySiteFor(p, req.energySiteId, 'workorders.write');
-    if (req.deviceId && !(await deps.db.sys((q) => q.query<Row>('SELECT 1 FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, s.id]))).rows[0]) throw notFound('device');
+    if (req.deviceId) {
+      const d = (await deps.db.sys((q) => q.query<Row>('SELECT status FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, s.id]))).rows[0];
+      if (!d) throw notFound('device');
+      if (d.status === 'decommissioned') throw new ApiError('conflict', 'this equipment is no longer in service. Choose the equipment that stands there now');
+    }
     await assigneeOk(s.tenantId, s.id, req.assigneeUserId);
     const id = newId('mpl');
     await deps.db.tx({ tenantIds: [s.tenantId], userId: p.userId }, async (q) => {

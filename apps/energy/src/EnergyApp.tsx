@@ -15,7 +15,7 @@ import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
 import { SiteVisits } from './FieldDispatch';
 import { EdgeWorkspace } from './EdgeConnectivity';
-import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, Stack } from './EnergyExtras';
+import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, siteChanges, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { deviceState, outsideNote, readingsFrom, SiteStatus, workToDo } from './SiteStatus';
@@ -542,7 +542,7 @@ export function EnergyApp() {
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
         ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
-            onSave={(f) => void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, { name: f.name, dcKwp: Number(f.dcKwp), ...(f.acKw ? { acKw: Number(f.acKw) } : {}), ...(f.refYieldPerDay ? { refYieldPerDay: Number(f.refYieldPerDay) } : {}) }), 'Site updated.')} />
+            onSave={(f, shown) => { const send = siteChanges(shown, f); if (Object.keys(send).length) void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, send), 'Site updated.'); else setUi((u) => ({ ...u, form: null })); }} />
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
       {tab === 'commissioning' ? <MainAndSide main={<CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { setSetup((x) => x + 1); site.reload(); portfolio.reload(); }} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} />}
         side={<><LifecycleCards key={`life-${setup}`} siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { site.reload(); portfolio.reload(); }} />

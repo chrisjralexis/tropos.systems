@@ -13,7 +13,7 @@ import { attentionList, type SiteWork } from './attention';
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 type Due = 'overdue' | 'due_soon' | 'on_track' | 'no_due_date' | 'completed_on_time' | 'completed_late' | 'completed_no_due_date' | 'completed_date_unknown' | 'cancelled';
 type WO = { id: string; organisation: string; siteId: string; siteName: string; synthetic: boolean; kind: string; title: string; state: string; device: string | null;
-  alarm: { severity: string; message: string } | null; findingId: string | null; severity: string | null; severitySource: string | null; assignee: { id: string; name: string | null } | null;
+  alarm: { severity: string; message: string } | null; findingId: string | null; severity: string | null; severitySource: string | null; assignee: { id: string; name: string | null; hasAccess: boolean } | null;
   dueOn: string | null; createdOn: string; completedOn: string | null; dueStatus: Due; daysOverdue: number | null; daysOutstanding: number | null; daysToResolve: number | null; customerAck: string | null };
 type Data = { label: string; basis: string;
   summary: { open: number; scheduled: number; inProgress: number; overdue: number; dueSoon: number; noDueDate: number; corrective: number; preventive: number; completed: number;
@@ -108,7 +108,7 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
               { id: 'site', header: 'Facility', cell: (w) => <>{w.siteName}<div style={{ fontSize: 12 }}>{w.organisation}</div></> },
               { id: 'state', header: 'Status', cell: (w) => STATE[w.state] ?? w.state },
               { id: 'sev', header: 'Severity', cell: (w) => (w.severity ? <><Badge tone={SEV_TONE[w.severity] ?? 'neutral'}>{w.severity}</Badge><div style={{ fontSize: 11 }}>from {w.severitySource}</div></> : <span title="Work orders carry no priority; severity is shown only when a linked alarm or inspection finding records one">—</span>) },
-              { id: 'who', header: 'Assigned', cell: (w) => w.assignee?.name ?? (w.assignee ? w.assignee.id : <Badge tone="warn">Unassigned</Badge>) },
+              { id: 'who', header: 'Assigned', cell: (w) => (w.assignee ? <>{w.assignee.name ?? w.assignee.id}{w.assignee.hasAccess || ['done', 'cancelled'].includes(w.state) ? null : <> <Badge tone="warn">No longer has access</Badge></>}</> : <Badge tone="warn">Unassigned</Badge>) },
               { id: 'age', header: 'Days open', cell: (w) => (w.daysOutstanding ?? (w.daysToResolve != null ? `${w.daysToResolve} to resolve` : '—')), numeric: true },
             ]} />
         ) : <EmptyState title="No work matches">Change the filters to see more.</EmptyState>}
