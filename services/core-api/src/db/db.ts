@@ -5,6 +5,7 @@
 // non-owner role `tropos_app` and sets the tenant/user GUCs that row-level
 // security policies read (database/migrations/0005_rls.sql).
 
+import type { PoolConfig } from 'pg';
 import type { Config } from '../config';
 import { PartAway } from '../http/errors';
 
@@ -51,15 +52,29 @@ async function applyContext(q: Queryable, ctx: DbContext) {
     [tenants, ctx.userId ?? '', (ctx.delegatedSites ?? []).join(',')]);
 }
 
+/**
+ * A calendar day and a wall time without a zone are read the same on every computer (C.11I). Both drivers made a Date of them in the time zone
+ * of the process: on a computer in Grenada the hour 00:00 of a chart became 04:00 and a trial of 30 days had 31, and east of Greenwich a day
+ * became the one before. The tests ran in UTC, where nothing of this shows. They are read as if in UTC, which the rest of Tropos expects
+ * (`toISOString().slice(0, 10)`). An instant (timestamptz) names its zone and is not affected.
+ */
+const DATE = 1082, TIMESTAMP = 1114;
+export const readDay = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`) : v);
+export const readWallTime = (v: string) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(v) ? new Date(`${v.replace(' ', 'T')}Z`) : v);
+
 export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & Partial<Pick<Config, 'DB_POOL_MAX' | 'DB_STATEMENT_TIMEOUT_MS'>>): Promise<Db> {
   if (cfg.DATABASE_URL) {
     const pg = await import('pg');
+    pg.default.defaults.parseInputDatesAsUTC = true; // the same on the way in: a day that was read and is written again stays that day
     // Bounded pool; a statement timeout stops one runaway query from holding a connection indefinitely.
     // The server enforces that timeout only while it answers. When the network is gone the client has to stop waiting itself, a little
     // later; before C.10.8 it waited for as long as the operating system did, and ten such requests used up the pool.
     const statementMs = cfg.DB_STATEMENT_TIMEOUT_MS ?? 30_000;
     const pool = new pg.default.Pool({ connectionString: cfg.DATABASE_URL, max: cfg.DB_POOL_MAX ?? 10, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000,
-      statement_timeout: statementMs, query_timeout: statementMs + 5_000, keepAlive: true, keepAliveInitialDelayMillis: 30_000, application_name: 'tropos-core' });
+      statement_timeout: statementMs, query_timeout: statementMs + 5_000, keepAlive: true, keepAliveInitialDelayMillis: 30_000, application_name: 'tropos-core',
+      types: { getTypeParser: ((oid: number, format?: 'text' | 'binary') => (oid === DATE ? readDay : oid === TIMESTAMP ? readWallTime : pg.default.types.getTypeParser(oid, format))) as never },
+      // SQL that turns an instant into a day, or a day into an instant, without naming a zone means UTC, whatever the server is set to.
+      onConnect: async (client: { query(sql: string): Promise<unknown> }) => { await client.query(`SET TIME ZONE 'UTC'`); } } as PoolConfig);
     const connect = () => pool.connect().catch((e) => { throw said(e); });
     pool.on('error', (e) => console.error(JSON.stringify({ level: 'error', msg: 'idle database connection error', error: e.message })));
     const run = async <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>, begin = 'BEGIN') => {
@@ -98,8 +113,9 @@ export async function openDb(cfg: Pick<Config, 'DATABASE_URL' | 'PGLITE_DIR'> & 
     };
   }
   const { PGlite } = await import('@electric-sql/pglite');
-  const lite = cfg.PGLITE_DIR ? new PGlite(cfg.PGLITE_DIR) : new PGlite();
+  const lite = new PGlite({ ...(cfg.PGLITE_DIR ? { dataDir: cfg.PGLITE_DIR } : {}), parsers: { [DATE]: readDay, [TIMESTAMP]: readWallTime } });
   await lite.waitReady;
+  await lite.query(`SET TIME ZONE 'UTC'`);
   const run = <T>(ctx: DbContext | null, fn: (q: Queryable) => Promise<T>, mode?: string) =>
     lite.transaction(async (t) => {
       if (mode) await t.query(`SET TRANSACTION ${mode}`);

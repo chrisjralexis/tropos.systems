@@ -18,6 +18,9 @@ never moved to another commit (a correction is a new version).
 - **Fixed (Energy):** what a file says about its readings is kept. Readings marked simulated, forecast or planned are refused; estimated and calculated ones stay so in every figure; doubtful values are not taken over. Outside an export of Tropos these columns were ignored, and simulated readings were stored as reported.
 - **Fixed (Energy):** several alarms for one stop of an inverter count once. Two alarms for the same two hours gave 66.67 % instead of 83.33 %, six gave 0 %.
 - **Fixed (Energy):** inverter availability and the number of faults are "—" where nothing reports faults to Tropos, which is every facility outside the demonstration. They were 100 % and 0. Report renderer 2.9: a report approved with the earlier figures and not yet issued goes back for review; issued reports do not change.
+- **Fixed (Core):** days and hours no longer depend on the time zone of the computer or of the database server. On a computer in Grenada the charts of a facility began at 04:00 instead of 00:00 and a trial of 30 days showed 31. Totals were right, and a server in UTC was not affected.
+- **Fixed (Operations):** the cards of a depot fit a screen of 320 pixels.
+- **Changed (CI):** the API suite runs as on a computer in Grenada; dates also as in Tokyo.
 - **Changed (API):** new warning code `marked_readings`; an unknown word in a column for quality is answered with 422.
 
 ### Independent handoff of 28 December 2026 (C.11H)

@@ -70,7 +70,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0 (Node 24)
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # C.11I: this suite runs as on a computer in Grenada. In UTC, where every job ran before, a chart that began four hours late looked right.
       - run: npm test -w @tropos/core-api
+        env: { TZ: America/Grenada }
 
   api-postgres:
     name: API tests on PostgreSQL 16 (RLS as non-superuser)
@@ -96,9 +98,18 @@ jobs:
         run: |
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE USER tropos_owner PASSWORD 'devpass' CREATEROLE;"
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE tropos_test OWNER tropos_owner;"
+          # C.11I: the server is set to another zone than the application; nothing may depend on it.
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "ALTER DATABASE tropos_test SET timezone TO 'America/Grenada';"
       - run: npm test -w @tropos/core-api
         env:
           TEST_DATABASE_URL: postgres://tropos_owner:devpass@localhost:5432/tropos_test
+      - name: Days and hours with the application west and east of Greenwich (C.11I)
+        env:
+          TEST_DATABASE_URL: postgres://tropos_owner:devpass@localhost:5432/tropos_test
+        run: |
+          for zone in America/Grenada Asia/Tokyo; do
+            echo "::group::$zone"; TZ=$zone npx -w @tropos/core-api vitest run c11i-time-zones local-periods timezones saas c109-answers c11h-equipment c107-days c94-fiscal-years energy-lifecycle; echo "::endgroup::"
+          done
       - name: Managed database set-up as an administrator who is no superuser (C.11A)
         run: scripts/managed-db-check.sh postgres:16
       - name: Backup → restore → verify (scripts/db-*.sh)

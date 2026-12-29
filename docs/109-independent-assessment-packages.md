@@ -91,7 +91,7 @@ Trying it with employees is another step. It needs an information sheet and a de
 | | |
 |---|---|
 | **Question** | Are the figures, their names and the sentences in reports right for REAP's customers? |
-| **Scope** | (a) the [hand cases](qa/c9-calculation-verification.md) of every indicator; (b) one monthly report of the [synthetic pilot](qa/c10.8-synthetic-pilot.md) recalculated from the CSV; (c) the reference yield and the emission factor; (d) the [sentences of the assistant](qa/c10-engineering-review-worksheet.md); (e) the checklists of commissioning and of replaced equipment |
+| **Scope** | (a) the [hand cases](qa/c9-calculation-verification.md) of every indicator; (b) one monthly report of the [synthetic pilot](qa/c10.8-synthetic-pilot.md) recalculated from the CSV; (c) the reference yield and the emission factor; (c2) what counts as an outage of an inverter: major and critical alarms, 06:00 to 18:00, overlapping ones once, nothing without a source of alarms ([53 §4a](53-energy-data.md)); (d) the [sentences of the assistant](qa/c10-engineering-review-worksheet.md); (e) the checklists of commissioning and of replaced equipment |
 | **Before** | Nothing. No account is needed: a calculation sheet is enough |
 | **Who** | An electrical or energy engineer with experience of PV yields, who did not write the software |
 | **Environment** | Spreadsheet; the demonstration for the screens |
