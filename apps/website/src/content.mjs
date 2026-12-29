@@ -448,7 +448,7 @@ export const PAGES = [
         'Owners, engineers, utilities and ministries work close to one another, so a pilot can be followed at first hand and corrected quickly. Each territory has its own tariffs, taxes and rules, and Tropos treats them as separate from the start.',
       ] },
       { type: 'sequence', h: 'A service first, on a platform that can grow', p: 'The products will be offered in turn. Each step depends on what the previous one has shown.', items: [
-        { h: 'Solar performance and field service', p: 'REAP engineers use Tropos Energy and Tropos Field to assess and follow up commercial solar sites in Grenada.', products: ['energy', 'field'], stage: 'pilot' },
+        { h: 'Solar performance and field service', p: 'Proposed for the first pilots in Grenada: REAP engineers assess commercial solar sites with Tropos Energy and document their visits in Tropos Field.', products: ['energy', 'field'], stage: 'pilot' },
         { h: 'Data direct from the site', p: 'Tropos Edge moves from the simulator to selected meters and inverters, and Tropos Intelligence explains the results.', products: ['edge', 'intelligence'], stage: 'lab' },
         { h: 'Charging and fleets', p: 'Operators, hosts and motorists, once physical chargers and a payment provider have been connected and tested.', products: ['operations', 'driver'], stage: 'dev' },
         { h: 'Institutional reporting', p: 'National indicators with an institution that has reviewed the methods and signed an agreement.', products: ['transition'], stage: 'dev' },
@@ -463,8 +463,8 @@ export const PAGES = [
       ] },
       { type: 'relation', h: 'The role of REAP', items: [
         { h: 'Engineering direction', sub: 'Methods and responsibility', p: 'REAP directs the development. Its engineers will review the calculation methods before the first report is issued to a customer.' },
-        { h: 'First service provider', sub: 'Tropos in daily use', p: 'REAP will be the first to work with the platform. Customers remain free to authorise another service company for their installations.' },
-        { h: 'Operator of the platform', sub: 'Separate from customers’ data', p: 'REAP’s staff see a customer’s records only where the customer has granted a role or approved support for a limited period. Every such access is recorded.' },
+        { h: 'First service provider', sub: 'Planned first use', p: 'REAP will be the first to work with the platform. Customers remain free to authorise another service company for their installations.' },
+        { h: 'Operator of the platform', sub: 'Separate from customers’ data', p: 'The software opens a customer’s records to REAP’s staff only through a role the customer has granted or support approved for a limited period. Who sees what is agreed before a pilot starts.' },
       ] },
       { type: 'columns', h: 'Where development stands', p: 'Tropos has been tested by its developers with sample data. No customer has used it and no independent company has examined it.', items: [
         { h: 'Built and tested', list: ['Seven products on one shared platform, tested with sample data and simulated equipment', 'Performance calculations compared with cases worked by hand', 'Reports and national releases approved by different people', 'A public demonstration, open to anyone'] },
@@ -507,11 +507,11 @@ export const PAGES = [
     // Linked from the footer. Accurate for this static site, the public demonstration and voluntary email only; the products have their own drafts
     // (packages/shared/src/privacy-notice.ts). The owner decided on 24 December 2026 to publish without a review by counsel (OA-15); the page says
     // so. When the host changes, this page changes first.
-    slug: 'privacy', nav: 'Privacy', footer: true, seo: 'Privacy: this website, the demonstration and email', summary: 'How this website, the Tropos demonstration and email correspondence with REAP handle personal information. No cookies, scripts, forms or tracking.', title: 'Privacy',
+    slug: 'privacy', nav: 'Privacy', footer: true, seo: 'Privacy: this website, the demonstration and email', summary: 'How this website, the Tropos demonstration and email correspondence with REAP handle personal information. No cookies, forms or tracking.', title: 'Privacy',
     lede: 'How personal information is handled on this website, in the public demonstration and when you write to us.',
     sections: [
       { type: 'text', h: 'This website', p: [
-        'This website uses no cookies, scripts, forms or visitor statistics, and loads nothing from other websites while you read it.',
+        'The pages REAP publishes contain no cookies, scripts, forms or visitor statistics, and load nothing from other websites. Our hosting provider, Netlify, adds a small script for a badge of its own to the pages it delivers. The security policy of this website instructs your browser not to run it.',
         'It is hosted for REAP by Netlify, a company in the United States. Like any web host, Netlify receives the internet address (IP address) of the device requesting a page and the time of the request, and keeps them in its logs for a limited period. Netlify’s own privacy statement describes this. REAP does not use these logs to identify visitors.',
       ] },
       { type: 'text', h: 'The public demonstration', p: [
@@ -524,7 +524,7 @@ export const PAGES = [
       ] },
       { type: 'text', h: 'The Tropos applications', p: [
         'The Tropos applications are separate from this website and are not yet in service with customers. When they are, they will process personal information such as names, work records and charging sessions, under privacy notices of their own. Those notices are being prepared and will require legal review.',
-        'This statement was last revised by REAP on 27 December 2026. It has not been reviewed by a lawyer.',
+        'This statement was last revised by REAP on 28 December 2026. It has not been reviewed by a lawyer.',
       ] },
     ],
   },
