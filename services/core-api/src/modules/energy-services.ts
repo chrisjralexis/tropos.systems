@@ -79,21 +79,24 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const dayBefore = (d: string) => new Date(Date.parse(d) - 86_400_000).toISOString().slice(0, 10);
   const equipment = data.devices.map((d) => {
     const w = serviceWindow(service.from, service.to, zone, (d.replaced_on as string | null) ?? null, d.last_day ? dayBefore(d.last_day as string) : null);
-    return { id: d.id as string, kind: d.kind as string, capacityKwh: num(d.capacity_kwh), until: w.to.getTime(), share: days ? w.days / days : 0 };
+    return { id: d.id as string, kind: d.kind as string, capacityKwh: num(d.capacity_kwh), since: w.from.getTime(), until: w.to.getTime(), share: days ? w.days / days : 0 };
   }).filter((d) => d.share > 0);
   const inverters = equipment.filter((d) => d.kind === 'inverter'), inverterOf = new Map(inverters.map((d) => [d.id, d]));
   const battery = equipment.filter((d) => d.kind === 'battery').reduce((a, d) => a + d.capacityKwh * d.share, 0);
   const lifecycle = lifecycleAt(s, to, now), planned = lifecycle === 'planned';
   const factor = (() => { try { return emissionFactor((s.emission_factor_id as string) ?? undefined); } catch { return null; } })();
   const n = (v: unknown) => (v == null ? null : Number(v));
+  // C.11I: only the demonstration has alarms of its equipment. No connector, gateway or file brings them yet (docs/53 §4a), so for every other
+  // facility "no alarm" means that nobody looked. A connector that reads alarms has to say here from when to when it did.
+  const faultsWatched = s.record_kind === 'synthetic';
   const kpis = planned ? [] : computePerformance({
     dcKwp: num(s.dc_kwp), days, service: { from: service.from.getTime(), to: service.to.getTime() }, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), timeZone: zone,
     intervals: data.iv.map((r) => performanceInterval(r)),
     inverterCount: inverters.reduce((a, d) => a + d.share, 0), batteryUsableKwh: battery || null,
-    // A fault of a device that was taken out ends with its service, also when nobody cleared the alarm.
+    // A fault of a device counts in the days of its service: from its first day, and to its last also when nobody cleared the alarm.
     inverterFaults: data.alarms.filter((a) => inverterOf.has(a.device_id as string) && (a.severity === 'major' || a.severity === 'critical'))
-      .map((a) => ({ raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: Math.min(a.cleared_at ? new Date(a.cleared_at as string).getTime() : Infinity, inverterOf.get(a.device_id as string)!.until) })),
-    alarmSource: s.record_kind === 'synthetic' ? 'simulated' : 'measured',
+      .map((a) => ({ inverter: a.device_id as string, raisedAt: Math.max(new Date(a.raised_at as string).getTime(), inverterOf.get(a.device_id as string)!.since), clearedAt: Math.min(a.cleared_at ? new Date(a.cleared_at as string).getTime() : Infinity, inverterOf.get(a.device_id as string)!.until) })),
+    faultsWatched, alarmSource: s.record_kind === 'synthetic' ? 'simulated' : 'measured',
     alarms: data.alarms.map((a) => ({ severity: a.severity as string, raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: a.cleared_at ? new Date(a.cleared_at as string).getTime() : null })),
     tariffs: { importMinorPerKwh: n(s.import_tariff_minor_per_kwh), exportMinorPerKwh: n(s.export_credit_minor_per_kwh), confirmed: !!s.tariffs_confirmed },
     emissionFactorKgPerKwh: factor?.gridKgCo2PerKwh ?? null, periodEnd: to.getTime(),
@@ -103,7 +106,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
     : data.iv.some((r) => !performanceInterval(r).missing && intervalProvenance(r) !== 'measured') ? 'reported' : 'measured'; // C.10.9: a file is not a measurement of Tropos
   // Start of the newest interval that holds a usable reading: how current the figures are. Null when there is none.
   const newest = data.iv.reduce((t, r) => (performanceInterval(r).missing ? t : Math.max(t, new Date(r.interval_start as string).getTime())), 0);
-  return { days, since: service.from, until: planned ? service.from : service.to, lifecycle, planned, factor, kpis, dataBasis, latestReading: newest ? new Date(newest).toISOString() : null };
+  return { days, since: service.from, until: planned ? service.from : service.to, lifecycle, planned, factor, kpis, dataBasis, faultsWatched, latestReading: newest ? new Date(newest).toISOString() : null };
 }
 
 /** The same fact for a reader of an AI answer: the facility was in service on only some of the days asked about. */

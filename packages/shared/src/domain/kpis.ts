@@ -21,7 +21,7 @@ export const KPI_METHODS: readonly KpiMethod[] = [
   { id: 'performance_deviation', name: 'Performance deviation', unit: '%', formula: '(generation − expected) ÷ expected', period: 'reporting period', provenance: 'estimated', requires: 'expected generation' },
   { id: 'generation_losses', name: 'Estimated generation losses', unit: 'kWh', formula: 'max(0, expected − generation)', period: 'reporting period', provenance: 'estimated', requires: 'expected generation' },
   { id: 'plant_availability', name: 'Plant availability (data-based)', unit: '%', formula: 'daylight intervals with generation > 0 ÷ daylight intervals with data (06:00–18:00 local)', period: 'reporting period', provenance: 'calculated', requires: 'interval generation; irradiance-based availability needs a sensor', standard: 'simplified; IEC 61724-1 uses an irradiance threshold' },
-  { id: 'inverter_availability', name: 'Inverter availability', unit: '%', formula: '1 − (Σ inverter fault hours in daylight ÷ (inverters × daylight hours))', period: 'reporting period', provenance: 'calculated', requires: 'inverter alarms with raise and clear times' },
+  { id: 'inverter_availability', name: 'Inverter availability', unit: '%', formula: '1 − (Σ inverter fault hours in daylight ÷ (inverters × daylight hours)); alarms of one inverter that overlap count once', period: 'reporting period', provenance: 'calculated', requires: 'a source that reports inverter alarms, with raise and clear times' },
   { id: 'grid_import', name: 'Grid import', unit: 'kWh', formula: 'Σ import', period: 'reporting period', provenance: 'measured', requires: 'utility-side meter' },
   { id: 'grid_export', name: 'Grid export', unit: 'kWh', formula: 'Σ export', period: 'reporting period', provenance: 'measured', requires: 'utility-side meter' },
   { id: 'self_consumption', name: 'Self-consumption', unit: '%', formula: '(generation − export) ÷ generation', period: 'reporting period', provenance: 'calculated', requires: 'generation, export' },
@@ -31,7 +31,7 @@ export const KPI_METHODS: readonly KpiMethod[] = [
   { id: 'estimated_savings', name: 'Estimated energy savings', unit: 'currency', formula: 'self-consumed kWh × import tariff + export kWh × export credit', period: 'reporting period', provenance: 'estimated', requires: 'site tariffs (configured per site; placeholders until confirmed)' },
   { id: 'avoided_emissions', name: 'Avoided emissions', unit: 'kg CO₂', formula: 'generation × grid emission factor (versioned)', period: 'reporting period', provenance: 'estimated', requires: 'territory emission factor' },
   { id: 'data_completeness', name: 'Data completeness', unit: '%', formula: 'complete intervals ÷ expected intervals (96 per day)', period: 'reporting period', provenance: 'calculated', requires: '—' },
-  { id: 'fault_history', name: 'Faults', unit: 'count', formula: 'alarms raised in period by severity; mean time to clear', period: 'reporting period', provenance: 'measured', requires: 'alarms' },
+  { id: 'fault_history', name: 'Faults', unit: 'count', formula: 'alarms raised in period by severity; mean time to clear', period: 'reporting period', provenance: 'measured', requires: 'a source that reports alarms; otherwise only what somebody recorded' },
 ];
 
 export interface KpiValue { id: string; value: number | null; unit: string; provenance: Provenance; note?: string }
@@ -50,8 +50,12 @@ export interface PerformanceInput {
     /** Where one channel came from, when that is not `source` (C.11A): generation is not "calculated" because consumption beside it was. */ sources?: Partial<Record<'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa', 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated'>> }[];
   /** Inverters in service, weighted by time: one that was replaced half-way and its successor count as one. */
   inverterCount: number; batteryUsableKwh: number | null;
-  inverterFaults: { raisedAt: number; clearedAt: number | null }[];
+  /** Major and critical alarms of inverters. `inverter` tells two alarms for one stop from two inverters that stopped (C.11I). */
+  inverterFaults: { inverter: string; raisedAt: number; clearedAt: number | null }[];
   alarms: { severity: string; raisedAt: number; clearedAt: number | null }[];
+  /** Something reports the faults of the equipment to Tropos for this facility. Without it, no alarm means that nobody looked:
+   *  availability is not known, and the absence of alarms is no count of zero (C.11I). */
+  faultsWatched: boolean;
   /** Where the alarms came from. 'simulated' for a synthetic demo site (DATA-01): fault counts and availability
    *  derived from simulated alarms are labelled simulated, not measured. Default 'measured'. */
   alarmSource?: 'measured' | 'simulated';
@@ -83,6 +87,27 @@ function weakest(rows: Iv[], channels: Ch[], floor: Exclude<Provenance, 'unavail
   for (const r of rows) for (const c of channels) if (r[c] != null) w = Math.max(w, ORDER.indexOf(r.sources?.[c] ?? r.source ?? 'measured'));
   return ORDER[w]!;
 }
+
+/** Fault hours in daylight, for each inverter: several alarms for one stop are one stop. A communication alarm, an insulation alarm and a grid
+ *  alarm of the same two hours used to take six hours from the availability (C.11I). */
+function faultHours(i: PerformanceInput, start: number, end: number): number {
+  const spans = new Map<string, [number, number][]>(); let hours = 0;
+  for (const f of i.inverterFaults) {
+    const a = Math.max(f.raisedAt, start), b = Math.min(f.clearedAt ?? end, end);
+    if (a < b) spans.set(f.inverter, [...(spans.get(f.inverter) ?? []), [a, b]]);
+  }
+  for (const list of spans.values()) {
+    let until = start;
+    for (const [from, b] of list.sort((x, y) => x[0] - y[0])) {
+      const a = Math.max(from, until);
+      for (let t = Math.floor(a / 3_600_000) * 3_600_000; t < b; t += 3_600_000) { const h = localHour(t, i.timeZone); if (h >= DAYLIGHT_HOURS.from && h < DAYLIGHT_HOURS.to) hours += Math.max(0, Math.min(b, t + 3_600_000) - Math.max(a, t)) / 3_600_000; }
+      until = Math.max(until, b);
+    }
+  }
+  return hours;
+}
+/** Why there is no availability, and no "0 faults", where nothing would have told Tropos of a fault. */
+export const FAULTS_NOT_WATCHED = 'nothing reports the faults of the equipment to Tropos for this facility';
 
 /** All indicators for one site and period. */
 export function computePerformance(i: PerformanceInput): KpiValue[] {
@@ -128,13 +153,10 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   add('plant_availability', daylightCovered ? pct(dayData.filter((x) => (x.gen ?? 0) > 0).length / dayData.length) : null, weakest(dayData, ['gen'], 'calculated'), daylightCovered ? undefined : daylightNote);
   const periodEnd = i.service?.to ?? i.periodEnd, periodStart = i.service?.from ?? i.periodEnd - i.days * 86_400_000;
   const daylightHours = i.days * 12;
-  if (i.inverterCount > 0 && !daylightCovered) add('inverter_availability', null, 'calculated', dayData.length ? daylightNote : 'no telemetry: fault alarms alone cannot show availability');
+  const faultH = faultHours(i, periodStart, periodEnd);
+  if (i.inverterCount > 0 && !i.faultsWatched) add('inverter_availability', null, 'calculated', `${FAULTS_NOT_WATCHED}${faultH > 0 ? `; the faults that somebody recorded took ${r1(faultH)} h of daylight` : ''}`);
+  else if (i.inverterCount > 0 && !daylightCovered) add('inverter_availability', null, 'calculated', dayData.length ? daylightNote : 'no telemetry: fault alarms alone cannot show availability');
   else if (i.inverterCount > 0) {
-    let faultH = 0;
-    for (const f of i.inverterFaults) {
-      const a = Math.max(f.raisedAt, periodStart), b = Math.min(f.clearedAt ?? periodEnd, periodEnd);
-      for (let t = Math.floor(a / 3_600_000) * 3_600_000; t < b; t += 3_600_000) { const h = localHour(t, i.timeZone); if (h >= 6 && h < 18) faultH += (Math.min(b, t + 3_600_000) - Math.max(a, t)) / 3_600_000; }
-    }
     add('inverter_availability', pct(Math.max(0, 1 - faultH / (i.inverterCount * daylightHours))), i.alarmSource === 'simulated' ? 'simulated' : weakest(dayData, ['gen'], 'calculated'));
   } else add('inverter_availability', null, 'calculated', 'no inverters registered');
   // Import and export are independent channels: one being metered says nothing about the other.
@@ -161,11 +183,12 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
   const byDay = inService(inDaylight(anyData)).length / daylightExpected;
   add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated', i.days > 0 && onlyNightsMissing(cover(anyData), byDay) ? NIGHTS_MISSING : undefined);
-  add('fault_history', i.alarms.length, i.alarmSource === 'simulated' ? 'simulated' : 'measured', (() => {
+  if (!i.faultsWatched && !i.alarms.length) add('fault_history', null, 'measured', `${FAULTS_NOT_WATCHED}: that none was recorded does not mean that there was none`);
+  else add('fault_history', i.alarms.length, i.alarmSource === 'simulated' ? 'simulated' : i.faultsWatched ? 'measured' : 'reported', (() => {
     const cleared = i.alarms.filter((a) => a.clearedAt != null);
     const mttc = cleared.length ? cleared.reduce((s, a) => s + (a.clearedAt! - a.raisedAt), 0) / cleared.length / 3_600_000 : null;
     const by = ['critical', 'major', 'minor', 'info'].map((s) => `${s} ${i.alarms.filter((a) => a.severity === s).length}`).join(', ');
-    return `${by}${mttc == null ? '' : `; mean time to clear ${Math.round(mttc * 10) / 10} h`}`;
+    return `${by}${mttc == null ? '' : `; mean time to clear ${Math.round(mttc * 10) / 10} h`}${i.faultsWatched ? '' : '; only those that somebody recorded'}`;
   })());
   return out;
 }

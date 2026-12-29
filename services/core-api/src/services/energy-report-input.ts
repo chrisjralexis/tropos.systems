@@ -43,7 +43,7 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
   const life = serviceWindow(new Date(0), new Date(8.64e14), out.tz, day(out.s.commissioned_on), day(out.s.closed_on));
   const expectedIn = (m: string) => expectedIntervals(m, 'month', out.tz, life);
   const input: ReportInput = {
-    kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis,
+    kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis, faultsWatched: out.perf.faultsWatched,
     site: { ...out.summary, commissionedOn: day(out.s.commissioned_on) },
     kpis: out.perf.kpis,
     daily: out.daily.map((d) => ({ day: day(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(day(d.d)!, 'day', out.tz) })),

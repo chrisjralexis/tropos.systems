@@ -13,6 +13,13 @@ never moved to another commit (a correction is a new version).
 
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### Independent audit of 28 December 2026 (C.11I)
+
+- **Fixed (Energy):** what a file says about its readings is kept. Readings marked simulated, forecast or planned are refused; estimated and calculated ones stay so in every figure; doubtful values are not taken over. Outside an export of Tropos these columns were ignored, and simulated readings were stored as reported.
+- **Fixed (Energy):** several alarms for one stop of an inverter count once. Two alarms for the same two hours gave 66.67 % instead of 83.33 %, six gave 0 %.
+- **Fixed (Energy):** inverter availability and the number of faults are "—" where nothing reports faults to Tropos, which is every facility outside the demonstration. They were 100 % and 0. Report renderer 2.9: a report approved with the earlier figures and not yet issued goes back for review; issued reports do not change.
+- **Changed (API):** new warning code `marked_readings`; an unknown word in a column for quality is answered with 422.
+
 ### Independent handoff of 28 December 2026 (C.11H)
 
 - **Changed (Website):** the first service is called proposed; what the software does with a customer's records is said exactly; the privacy page distinguishes REAP's pages from the script that the host adds, which the policy of the site keeps from running.

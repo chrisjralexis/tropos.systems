@@ -48,7 +48,7 @@ describe('C.2.2C DATA-01: synthetic inputs are never labelled measured', () => {
     const t0 = Date.parse('2099-01-01T12:00:00Z');
     const iv = (i: number, source: 'measured' | 'estimated' | 'simulated', gen: number | null = 1) =>
       ({ t: t0 + i * 900_000, gen, cons: null, imp: null, exp: null, bch: null, bdis: null, poa: null, missing: gen === null, source });
-    const base = { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'UTC', inverterCount: 0, batteryUsableKwh: null, inverterFaults: [], alarms: [], tariffs: { importMinorPerKwh: null, exportMinorPerKwh: null, confirmed: false }, emissionFactorKgPerKwh: null, periodEnd: t0 + 86_400_000 };
+    const base = { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'UTC', inverterCount: 0, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [], tariffs: { importMinorPerKwh: null, exportMinorPerKwh: null, confirmed: false }, emissionFactorKgPerKwh: null, periodEnd: t0 + 86_400_000 };
     const gen = (rows: ReturnType<typeof iv>[]) => computePerformance({ ...base, intervals: rows }).find((k) => k.id === 'generation')!;
     expect(gen([iv(0, 'measured'), iv(1, 'measured')]).provenance).toBe('measured');
     expect(gen([iv(0, 'measured'), iv(1, 'estimated')]).provenance).toBe('estimated');

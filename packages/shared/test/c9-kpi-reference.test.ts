@@ -18,7 +18,7 @@ function day(mut: (iv: Iv, i: number) => Iv = (x) => x, source: Iv['source'] = '
     const daylight = i >= 24 && i < 72; // local 06:00–18:00
     return mut({ t: START + i * 900_000, gen: daylight ? 1 : 0, cons: 0.5, imp: daylight ? 0 : 0.5, exp: daylight ? 0.5 : 0, bch: null, bdis: null, poa: daylight ? 0.15 : 0, missing: false, source }, i);
   });
-  return { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'America/Grenada', intervals, inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], alarms: [],
+  return { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'America/Grenada', intervals, inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [],
     tariffs: { importMinorPerKwh: 100, exportMinorPerKwh: 50, confirmed: true }, emissionFactorKgPerKwh: 0.8, periodEnd: START + 86_400_000 };
 }
 const kpis = (i: PerformanceInput) => Object.fromEntries(computePerformance(i).map((k) => [k.id, k]));
