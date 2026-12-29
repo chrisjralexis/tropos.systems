@@ -4,7 +4,7 @@ import { computePerformance, intervalRank, localHour, zoneOffsetHours, type Perf
 import { harness, U, confirmLegacyForTest } from './helpers';
 
 const T = Date.parse('2026-11-10T10:00:00Z'); // 06:00 in Grenada
-const base: Omit<PerformanceInput, 'intervals'> = { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'America/Grenada', inverterCount: 0, batteryUsableKwh: null, inverterFaults: [], alarms: [],
+const base: Omit<PerformanceInput, 'intervals'> = { dcKwp: 10, days: 1, refYieldPerDay: 4, timeZone: 'America/Grenada', inverterCount: 0, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [],
   tariffs: { importMinorPerKwh: 80, exportMinorPerKwh: 40, confirmed: true }, emissionFactorKgPerKwh: 0.7, periodEnd: T + 86_400_000 };
 const iv = (k: number, o: Partial<PerformanceInput['intervals'][number]>) => ({ t: T + k * 900_000, gen: null, cons: null, imp: null, exp: null, bch: null, bdis: null, poa: null, missing: false, ...o });
 const kpi = (i: PerformanceInput, id: string) => computePerformance(i).find((k) => k.id === id)!;

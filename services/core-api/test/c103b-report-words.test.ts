@@ -7,7 +7,7 @@ import { alarmTimes, dateBasis, day, integration, methodText, month, stamp, word
 
 const TZ = 'America/Grenada';
 const kpisOf = (over: Partial<Parameters<typeof computePerformance>[0]> = {}) => computePerformance({
-  dcKwp: 100, days: 1, refYieldPerDay: 4.5, timeZone: TZ, intervals: [], inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], alarmSource: 'measured', alarms: [],
+  dcKwp: 100, days: 1, refYieldPerDay: 4.5, timeZone: TZ, intervals: [], inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarmSource: 'measured', alarms: [],
   tariffs: { importMinorPerKwh: 100, exportMinorPerKwh: 50, confirmed: false }, emissionFactorKgPerKwh: 0.6, periodEnd: Date.parse('2026-11-02T04:00:00Z'), ...over });
 const interval = (i: number, over = {}) => ({ t: Date.parse('2026-11-01T04:00:00Z') + i * 900_000, gen: 1, cons: 1, imp: 0.2, exp: 0.1, bch: null, bdis: null, poa: null, source: 'measured' as const, missing: false, ...over });
 const report = (over: Partial<ReportInput> = {}): ReportInput => ({
@@ -88,5 +88,5 @@ describe('a whole report', () => {
     const csv = reportCsv(r);
     expect(csv).toContain('2026-11-01,96.000,96.000,yes'); expect(csv).toContain('minor currency units; site tariffs are placeholders until confirmed'); expect(csv).toContain('period_first_day,2026-11-01');
   });
-  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.8'));
+  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.9'));
 });

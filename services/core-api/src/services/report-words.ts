@@ -56,6 +56,7 @@ const METHOD: Record<string, string> = {
   battery_cycles: 'Energy discharged divided by usable capacity.',
   estimated_savings: 'Solar energy used on site × import tariff, plus exported energy × export credit.',
   avoided_emissions: 'Generation × grid emission factor (versioned).',
+  fault_history: 'Alarms raised in the period.',
   data_completeness: 'Complete 15-minute readings, as a share of those expected (96 a day).',
 };
 export const NO_IRRADIANCE = 'Not shown: needs measured plane-of-array irradiance for the whole period.';
@@ -76,8 +77,8 @@ type Kpi = { id: string; value: number | null; note?: string };
 export function methodText(k: Kpi, all: Kpi[]): string {
   if (k.id === 'performance_ratio' && k.value == null) return NO_IRRADIANCE;
   if (k.id === 'fault_history') {
-    const m = /^critical (\d+), major (\d+), minor (\d+), info (\d+)(?:; mean time to clear ([\d.]+) h)?$/.exec(k.note ?? '');
-    if (m) return `Alarms raised: ${m[1]} critical, ${m[2]} major, ${m[3]} minor, ${m[4]} information.${m[5] ? ` Average time to clear: ${m[5]} hour${m[5] === '1' ? '' : 's'}.` : ''}`;
+    const m = /^critical (\d+), major (\d+), minor (\d+), info (\d+)(?:; mean time to clear ([\d.]+) h)?(; only those that somebody recorded)?$/.exec(k.note ?? '');
+    if (m) return `Alarms raised: ${m[1]} critical, ${m[2]} major, ${m[3]} minor, ${m[4]} information.${m[5] ? ` Average time to clear: ${m[5]} hour${m[5] === '1' ? '' : 's'}.` : ''}${m[6] ? ' Only those that somebody recorded: nothing reports faults to Tropos here.' : ''}`;
   }
   if (k.value == null && /^battery_/.test(k.id)) {
     const battery = all.find((x) => x.id === 'battery_round_trip')?.note;

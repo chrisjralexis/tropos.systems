@@ -7,7 +7,7 @@ import { computePerformance, type PerformanceInput } from '../src/index';
 const start = Date.parse('2026-12-01T04:00:00Z'); // Midnight in Grenada.
 const input: PerformanceInput = {
   dcKwp: 223.2, days: 1, refYieldPerDay: 4.4, timeZone: 'America/Grenada',
-  inverterCount: 4, batteryUsableKwh: null, inverterFaults: [], alarms: [],
+  inverterCount: 4, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [],
   tariffs: { importMinorPerKwh: 80, exportMinorPerKwh: 20, confirmed: true },
   emissionFactorKgPerKwh: null, periodEnd: start + 86_400_000,
   intervals: Array.from({ length: 96 }, (_, k) => {

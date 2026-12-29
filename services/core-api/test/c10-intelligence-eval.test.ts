@@ -31,7 +31,7 @@ describe('from a hand-calculated day to the words a user reads', () => {
   // savings 24 × EC$ 1.00 + 24 × EC$ 0.50 = EC$ 36.00.
   const start = Date.UTC(2026, 5, 1, 4, 0);
   const day: PerformanceInput = {
-    dcKwp: 10, days: 1, refYieldPerDay: 6, timeZone: 'America/Grenada', inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], alarms: [],
+    dcKwp: 10, days: 1, refYieldPerDay: 6, timeZone: 'America/Grenada', inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [],
     tariffs: { importMinorPerKwh: 100, exportMinorPerKwh: 50, confirmed: true }, emissionFactorKgPerKwh: 0.8, periodEnd: start + 86_400_000,
     intervals: Array.from({ length: 96 }, (_, i) => { const d = i >= 24 && i < 72; return { t: start + i * 900_000, gen: d ? 1 : 0, cons: 0.5, imp: d ? 0 : 0.5, exp: d ? 0.5 : 0, bch: null, bdis: null, poa: d ? 0.15 : 0, missing: false, source: 'measured' as const }; }),
   };

@@ -66,7 +66,8 @@ A unit in brackets is understood (`Generation (kWh)`). Another unit is never con
 | A time with a fraction of a second, or an offset that no clock has (`-04:60`, `+15:00`) | The interval would move without a word |
 | A local time in the hour that comes twice, without its offset | Two instants, one hour apart |
 | A value that the database cannot hold | The unit is wrong |
-| A simulated reading from an export of Tropos, or a quality or source that Tropos does not know | It would come back as a real one |
+| A reading that its file calls simulated, synthetic, a test, a forecast or planned, in any file and in any column | It would come back as a real one |
+| A word for the quality of a reading that Tropos does not know (`Quality: B7`) | It may mean that the reading is doubtful. The message says what to write instead |
 
 The report lists the first 200 problems and counts all (`errorCount`).
 
@@ -74,6 +75,7 @@ A header without data, and a register file without two consecutive readings, hol
 
 **Said before the import, not refused (`warnings`):**
 - `short_rows`: rows that end before a column of energy.
+- `marked_readings` (C.11I): how many rows the file itself marks as estimated, calculated or doubtful. The first two keep that mark in every figure and in the report; the value of a doubtful one is not taken over. Tropos reads this from a column such as *Quality*, *Source* or *Estimated: yes*, or from such a word in another column. A source that only names a place (`portal A`) is an ignored column.
 - `no_values`: no cell of the file is filled. It would record only that readings are missing.
 - `interval_gaps` (interval files): how many timestamps are absent between the first and the last row, whole days among them, and the longest gap. Gaps that are all overnight are described as such. Nothing is inserted, and an absent timestamp is neither zero nor a failure of the facility. Tropos may already hold readings for those times. What is missing before the first or after the last row cannot be known from the file.
 - `empties_readings` (check only): readings of an earlier file that this one would remove, because their cell is empty while the rest of the row is filled. A row without any value removes nothing.
@@ -95,7 +97,7 @@ The report also gives the first and the last interval on the facility's own cloc
 |---|---|---|
 | 15-minute rows | `reported` | `csv_import` |
 | Hourly rows | Four `calculated` quarters that add up to the hourly value | `csv_import` |
-| A row of an export of Tropos | `estimated` or `calculated` when one of its values was; otherwise `reported` | `csv_import` |
+| A row that its file marks, or of an export of Tropos | `estimated` or `calculated` when one of its values was; otherwise `reported` | `csv_import` |
 
 The response holds the validation report, plus the counts `written`, `corrected`, `unchanged` and `keptMeasured`. An interval that is already there exactly so is left alone: the same file twice, or months that overlap, change nothing.
 
@@ -117,6 +119,14 @@ Client reports (`/v1/energy/sites/{id}/report`):
 
 A customer acknowledges or disputes a report against that digest (docs/49 and §5). If the data
 changes after review, the acknowledgement is refused.
+
+## 4a · Availability of inverters, and faults (C.11I)
+
+Tropos works out the availability of inverters from their major and critical alarms between 06:00 and 18:00. Alarms of one inverter that overlap are one stop and count once; two inverters that stop together are two.
+
+**Today no connector, gateway or file brings alarms of the equipment into Tropos.** Only the demonstration has them. For every other facility the availability of inverters is therefore not known and stands as "—", however the readings arrive. The number of faults is that of the faults somebody recorded, marked as reported; without any it is "—" too, because nobody looked. The availability of the plant comes from the readings and is not affected. A connector that reads alarms must also record from when to when it did; until then this rule stays (`sitePerformance`, `faultsWatched`).
+
+What counts as an outage, and whether 06:00 to 18:00 is the right measure, is for a qualified engineer to confirm ([109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports)).
 
 ## 5 · Maintenance workflow (alarm → work order → customer acknowledgement)
 

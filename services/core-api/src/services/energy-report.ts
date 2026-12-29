@@ -21,7 +21,9 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-/** 2.8 (C.11A): doubtful readings are in no day and no month, as in no total; a day of 23 or 25 hours can be complete; each indicator names the
+/** 2.9 (C.11I): where nothing reports faults to Tropos, inverter availability and the number of faults are not known (100 % and 0 before);
+ *  alarms of one inverter that overlap count once.
+ *  2.8 (C.11A): doubtful readings are in no day and no month, as in no total; a day of 23 or 25 hours can be complete; each indicator names the
  *  origin of its own channel; a month without data is "not known" and not 0.
  *  2.7 (C.10.9): readings from a file or a portal are called that, no longer "received telemetry".
  *  2.6 (C.10.9): a source without readings at night is named.
@@ -31,7 +33,7 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/2.8';
+export const RENDERER_VERSION = 'tropos.energy.report/2.9';
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -55,6 +57,8 @@ export interface ReportInput {
   daily: { day: string; generationKwh: number | null; consumptionKwh: number | null; complete: boolean }[];
   monthly?: { month: string; generationKwh: number | null; completeness: number }[];
   alarms: { severity: string; message: string; raisedAt: string; clearedAt: string | null }[];
+  /** C.11I: false when nothing reports faults to Tropos for this facility. Absent in reports from before. */
+  faultsWatched?: boolean;
   workOrders: { kind: string; title: string; state: string; dueOn: string | null; findings: string | null }[];
   inspections?: ReportInspection[];
   warranty?: { deviceId: string; status: string; manufacturerRef: string | null; faultDescription: string }[];
@@ -274,7 +278,7 @@ export function reportHtml(r: ReportInput): string {
   // telemetry may have faults nobody detected.
   const noFaultsText = isPlanned ? 'Not monitored — the facility is planned and not in service, so no fault monitoring applies.'
     : basis === 'none' ? 'No alarms were received, but no telemetry arrived in this period either: faults may not have been detected.'
-    : basis === 'reported' ? 'No alarms or maintenance recorded in this period. A file or a portal brings no faults of the equipment into Tropos: only those that somebody recorded are known.'
+    : basis === 'reported' || r.faultsWatched === false ? 'No alarms or maintenance recorded in this period. ' + (basis === 'reported' ? 'A file or a portal brings no faults of the equipment into Tropos' : 'Nothing reports the faults of the equipment to Tropos') + ': only those that somebody recorded are known.'
     : 'No alarms or maintenance recorded in this period.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(TITLES[kind])} — ${esc(s.name)}</title>
 <style>
@@ -288,7 +292,7 @@ Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
 <div class="tile"><span>Data completeness</span><b>${isPlanned ? '—' : pct(s.dataCompleteness)}</b></div>
-<div class="tile"><span>Alarms in period</span><b>${isPlanned || (basis === 'none' && !r.alarms.length) ? '—' : r.alarms.length}</b></div>
+<div class="tile"><span>Alarms in period</span><b>${isPlanned || ((basis === 'none' || r.faultsWatched === false) && !r.alarms.length) ? '—' : r.alarms.length}</b></div>
 <div class="tile"><span>Avoided CO₂ (est.)</span><b>${isPlanned || avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t`}</b></div>
 </div>
 ${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : serviceNote(s, tz)}

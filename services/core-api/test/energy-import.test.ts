@@ -301,8 +301,9 @@ describe('C.10.8A: what the integration of the independent findings adds', () =>
     expect(back('2026-11-01T12:00:00Z,2,9,calculated,good,csv_import,consumption=estimated/good/manual\n')).toEqual([{ g: 2, c: 9, source: 'estimated' }]);
     expect(back('2026-11-01T12:00:00Z,2,,measured,good,edge,\n')).toEqual([{ g: 2, c: null, source: 'reported' }]); // a file is never a measurement of Tropos
     expect(back('2026-11-01T12:00:00Z,2,,invented,good,edge,\n')).toMatch(/unknown source "invented"/);
-    // The words mean this only in an export of Tropos. In another file "source" is a column like any other.
-    expect(parseEnergyCsv('timestamp,generation,source,quality\n2026-11-01 08:00,2,portal A,B+\n', opts).report).toMatchObject({ errorCount: 0, ignoredColumns: ['source', 'quality'] });
+    // C.11I: the words mean this in every file. This test used to say that they mean nothing outside an export of Tropos, and a file marked "simulated" came in as reported.
+    expect(parseEnergyCsv('timestamp,generation,source,quality\n2026-11-01 08:00,2,portal A,good\n', opts).report).toMatchObject({ errorCount: 0, ignoredColumns: ['source'] });
+    expect(parseEnergyCsv('timestamp,generation,source,quality\n2026-11-01 08:00,2,portal A,B+\n', opts).report.errors[0]!.message).toMatch(/"quality" says "B\+", which Tropos does not know/);
   });
   it('an hour in four quarters, exported and imported again, changes nothing: not a value and not its label', async () => {
     const hour = await post(U.energyMgr, 'esite_harbour_csv', 'timestamp,generation\n2026-10-05 08:00,8\n', '?interval=60'); expect(hour.json).toMatchObject({ written: 4 });
