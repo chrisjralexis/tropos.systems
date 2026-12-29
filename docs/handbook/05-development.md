@@ -127,6 +127,8 @@ Few operations in the API document say what they answer ([11](11-technical-debt.
 - run what an operator runs with the rights an operator has, not as a superuser;
 - break the code once on purpose and see the test fail. A test that has never failed has shown nothing.
 
+**What C.11I added.** Everything had been tested in UTC, and on a computer in Grenada the charts began at four in the morning. Before you push something about dates: `TZ=America/Grenada npx vitest run <file>` and the same with `TZ=Asia/Tokyo`, in `services/core-api`. A `DATE` or a `timestamp` from the database arrives as a Date at midnight UTC (`readDay`, `readWallTime` in `db/db.ts`), so take its day with `toISOString().slice(0, 10)` and never with `getDate()`.
+
 **What C.11H added.** Six rounds had tested what people do, and not what happens when nobody does anything:
 - *Time.* Whatever repeats by itself (plans, schedules, jobs) is tested with a person who has left, equipment that was exchanged, a day or a month on which nothing ran, and one entry that fails among others that do not. Examples: `c11h-plans-and-schedules.test.ts`, `c11h-jobs.test.ts`.
 - *Development builds.* React's warnings appear only there; the browser tests open production builds of every application but Energy. After a change to shared components, use the application once in development (`npm run dev:energy` and its like) with the console open.

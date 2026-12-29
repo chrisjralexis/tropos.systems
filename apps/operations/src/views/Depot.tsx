@@ -17,7 +17,7 @@ export function Depot({ v }: { v: V }) {
           {v.depotChoices?.length ? <div role="group" aria-label="Depot" style={{ "display": "flex", "flexWrap": "wrap", "gap": "7px", "marginTop": "10px" }}>
             {v.depotChoices.map((x: { id: string; name: string; on: boolean; pick: () => void }) => <button key={x.id} onClick={x.pick} aria-pressed={x.on} style={{ "minHeight": "32px", "padding": "0 12px", "borderRadius": "8px", "border": `1px solid ${x.on ? '#101116' : '#D8D5CF'}`, "background": x.on ? '#101116' : '#fff', "color": x.on ? '#fff' : '#54576A', "font": "600 12.5px Archivo,sans-serif", "cursor": "pointer" }}>{x.name}</button>)}
           </div> : null}
-          <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(3,1fr)", "gap": "9px" }}>
+          <div style={{ "marginTop": "14px", "display": "grid", "gridTemplateColumns": "repeat(auto-fill,minmax(max(92px,calc((100% - 18px) / 3)),1fr))" /* three in a row, two where three are too narrow for a plate (C.11I) */, "gap": "9px" }}>
             {(v.bays ?? []).map((b: any, b$i: number) => (
               <Fragment key={b$i}>
                 <div style={{ "border": `1px solid ${b.border}`, "background": `${b.bg}`, "borderRadius": "10px", "padding": "13px", "minHeight": "104px", "display": "flex", "flexDirection": "column" }}>
