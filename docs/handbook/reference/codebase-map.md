@@ -31,6 +31,7 @@ Folder: `services/core-api/src/modules`
 | [`energy-services.ts`](../../../services/core-api/src/modules/energy-services.ts) | Tropos Energy — performance analytics and REAP technical services. | `/v1/energy` (3), `/v1/inspections` (6), `/v1/findings` (3), `/v1/warranty-claims` (3) |
 | [`energy-waiting.ts`](../../../services/core-api/src/modules/energy-waiting.ts) | GET /v1/energy/waiting: what waits for an answer of the person who asks (C.11B). | `/v1/energy` |
 | [`energy.ts`](../../../services/core-api/src/modules/energy.ts) | Tropos Energy API: solar/storage site summaries, performance, recommendations, EV balance and work orders. | `/v1/energy` (5), `/v1/work-orders` (2) |
+| [`evidence.ts`](../../../services/core-api/src/modules/evidence.ts) | The doors of the evidence boundary (ADR-0013, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to whom. | `/v1/intelligence`, `/v1/energy` (3), `/v1/field` (2) |
 | [`field-diagnostics.ts`](../../../services/core-api/src/modules/field-diagnostics.ts) | Edge diagnostic sessions inside Field visits (migration 0081; ADR-0010 §1; docs/98 §7 step 3). | `/v1/field` (5) |
 | [`field-edge.ts`](../../../services/core-api/src/modules/field-edge.ts) | What Field and Edge share: permission for a service partner, labels of equipment, and which source of a value wins (ADR-0009, ADR-0010; docs/98 §2; migration 0069). | `/v1/service-delegations` (4), `/v1/assets`, `/v1/energy` (3) |
 | [`field.ts`](../../../services/core-api/src/modules/field.ts) | Work on site: visits, forms, measurements, instruments, working time, offline sync and review (Tropos Field C.9F.1; ADR-0009; docs/98 §3 and §5; migration 0071). | `/v1/field` (17) |
@@ -84,6 +85,9 @@ Folder: `services/core-api/src/services`
 | [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |
 | [`engine.ts`](../../../services/core-api/src/services/engine.ts) | Background engine: advances simulated sessions, drains the payment outbox, emits simulator heartbeats and runs durable jobs (monitoring, retention, notifications, scheduled reports, maintenance plans, webhook processing). |
 | [`equipment.ts`](../../../services/core-api/src/services/equipment.ts) | The equipment that a facility had in a period, not the one it has today (C.10.7). |
+| [`evidence-sources.ts`](../../../services/core-api/src/services/evidence-sources.ts) | The sources of evidence that exist, by product (ADR-0013). |
+| [`evidence.ts`](../../../services/core-api/src/services/evidence.ts) | The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md). |
+| [`field-access.ts`](../../../services/core-api/src/services/field-access.ts) | Who may do what with a visit (Tropos Field; the rules are described in modules/field.ts). |
 | [`fiscal-years.ts`](../../../services/core-api/src/services/fiscal-years.ts) | Methodology-neutral fiscal-year views for Tropos Transition. |
 | [`handlers.ts`](../../../services/core-api/src/services/handlers.ts) | Job handlers run by the engine. |
 | [`html.ts`](../../../services/core-api/src/services/html.ts) | The one HTML escaper of Tropos Core (reports, receipts, e-mail). C.10.4: it existed five times; a correction to one copy would have left the others open. |
@@ -93,6 +97,8 @@ Folder: `services/core-api/src/services`
 | [`messages.ts`](../../../services/core-api/src/services/messages.ts) | Provider-independent transactional messages (docs/77-transactional-communications.md). |
 | [`monitor.ts`](../../../services/core-api/src/services/monitor.ts) | Health checks used by /v1/system/health (platform admin) and the engine's monitor job. |
 | [`organisation-export.ts`](../../../services/core-api/src/services/organisation-export.ts) | The complete copy of an organisation's Energy and Field records (C.11B, B61): what is in it, what is not and why, and how it is written. |
+| [`output-check.ts`](../../../services/core-api/src/services/output-check.ts) | Was the output of a facility low, and has it recovered? |
+| [`output-evidence.ts`](../../../services/core-api/src/services/output-evidence.ts) | Tropos Energy as a source of evidence (services/evidence.ts): the output of the last days, and the finding that a job was ordered for. |
 | [`own-export.ts`](../../../services/core-api/src/services/own-export.ts) | The copy of one's own data (POST /v1/me/export): what is in it, in which order, and how a large one is given in parts (C.11A). |
 | [`payments.ts`](../../../services/core-api/src/services/payments.ts) | Payment integrity: receipt numbering and refunds via an outbox. |
 | [`public-data-ocm.ts`](../../../services/core-api/src/services/public-data-ocm.ts) | Open Charge Map snapshot ingestion (Phase 6.7.3). Read-only public charging listings into public_charging_sites (migration 0041), never into Tropos-managed infrastructure. |
@@ -103,6 +109,7 @@ Folder: `services/core-api/src/services`
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
 | [`solar-use-sql.ts`](../../../services/core-api/src/services/solar-use-sql.ts) | The sums behind solar use and savings, added up by the database for the site page and the portfolio (packages/shared/src/domain/solar-use.ts has the rules, and the same sums for the indicators; test/s1-solar-parity.test.ts … |
 | [`transition-data.ts`](../../../services/core-api/src/services/transition-data.ts) | Tropos Transition data access shared by the API and the seed (Phase 6.2): observations, period inputs (no double counting between granularities), and release manifests with database-verified hashes. |
+| [`visit-evidence.ts`](../../../services/core-api/src/services/visit-evidence.ts) | Tropos Field as a source of evidence (services/evidence.ts): what the record of a visit shows, for those who may read it. |
 | [`watch.ts`](../../../services/core-api/src/services/watch.ts) | Who tells somebody when the worker has stopped? |
 | [`zip.ts`](../../../services/core-api/src/services/zip.ts) | A ZIP file written while it is read: nothing of it is held in memory but the present piece (C.11B). |
 
@@ -174,6 +181,7 @@ Folder: `packages/shared/src`
 | [`domain/data-precedence.ts`](../../../packages/shared/src/domain/data-precedence.ts) | Data-source precedence for energy intervals (docs/53 §1). |
 | [`domain/emissions.ts`](../../../packages/shared/src/domain/emissions.ts) | Versioned emission factors. Every avoided-emissions figure must cite the factor version it used. |
 | [`domain/energy.ts`](../../../packages/shared/src/domain/energy.ts) | Renewable energy performance metrics — methodology tropos.energy.v2. |
+| [`domain/evidence.ts`](../../../packages/shared/src/domain/evidence.ts) | What Tropos Intelligence shows, whichever product it comes from (ADR-0013, docs/119-shared-intelligence.md). |
 | [`domain/kpis.ts`](../../../packages/shared/src/domain/kpis.ts) | Energy performance indicators: methodology registry + pure calculations. |
 | [`domain/lists.ts`](../../../packages/shared/src/domain/lists.ts) | What to say below a list that Core cut at its limit (C.10.7). |
 | [`domain/money-visibility.ts`](../../../packages/shared/src/domain/money-visibility.ts) | What a person without financial visibility is given instead of money. |
@@ -214,6 +222,7 @@ Folder: `packages/ui-web/src`
 
 | File | What it is for |
 |---|---|
+| [`explanation.tsx`](../../../packages/ui-web/src/explanation.tsx) | How Tropos shows what it can say about evidence (ADR-0013), the same in every product: what was found, what could explain it, what a person could check, where it comes from, and what nobody knows. |
 | [`index.tsx`](../../../packages/ui-web/src/index.tsx) | Tropos Design System 2.0 — shared web components for Operations, Energy and Transition (Phase C.9.5). |
 | [`privacy.tsx`](../../../packages/ui-web/src/privacy.tsx) | The page "Privacy and your data" of Tropos Energy and Tropos Field (C.11B, B65). |
 | [`screen.ts`](../../../packages/ui-web/src/screen.ts) | Moving between the screens of a web application (C.10.6). |
@@ -266,6 +275,7 @@ Folder: `apps/energy/src`
 | [`Maintenance.tsx`](../../../apps/energy/src/Maintenance.tsx) | Portfolio maintenance and due-date management. |
 | [`Onboarding.tsx`](../../../apps/energy/src/Onboarding.tsx) | The owner's onboarding checklist for a site. |
 | [`OrganisationCopy.tsx`](../../../apps/energy/src/OrganisationCopy.tsx) | The copy of an organisation's Energy and Field records, for the person who may have it (C.11B, B61; docs/112). |
+| [`OutputCheck.tsx`](../../../apps/energy/src/OutputCheck.tsx) | Tropos Energy — was the output of the last seven days low, who looks at it, and has it recovered? |
 | [`PortfolioWorkspace.tsx`](../../../apps/energy/src/PortfolioWorkspace.tsx) | C.9.6 §8.1: the Energy portfolio as an engineering workspace, on Design System 2.0 components. |
 | [`Reporting.tsx`](../../../apps/energy/src/Reporting.tsx) | Reporting consent for Tropos Energy customers (no Tropos Operations access needed). |
 | [`Reports.tsx`](../../../apps/energy/src/Reports.tsx) | The controlled engineering report workspace for a facility. |
@@ -387,6 +397,7 @@ Folder: `apps/field/src`
 | File | What it is for |
 |---|---|
 | [`FieldApp.tsx`](../../../apps/field/src/FieldApp.tsx) | Tropos Field Mobile (ADR-0009 §5): an installable web application for the person doing the work. |
+| [`VisitBrief.tsx`](../../../apps/field/src/VisitBrief.tsx) | Why this visit was ordered, and what to look at (ADR-0013). |
 | [`idb.ts`](../../../apps/field/src/idb.ts) | IndexedDB implementation of the offline key-value store (one object store, structured-clone values, Blobs included). |
 | [`main.tsx`](../../../apps/field/src/main.tsx) | Where the application starts. |
 | [`number.ts`](../../../apps/field/src/number.ts) | Reading a number a person typed on a phone. |

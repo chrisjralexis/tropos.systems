@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 150. **Migrations:** 82.
+**Tables:** 151. **Migrations:** 83.
 
 ## Contents
 
@@ -20,7 +20,7 @@
 - **Tropos Intelligence:** [`ai_budget_alerts`](#ai_budget_alerts), [`ai_budgets`](#ai_budgets), [`ai_controls`](#ai_controls), [`ai_prices`](#ai_prices), [`ai_usage`](#ai_usage)
 - **Public data and cross-product reporting:** [`ecosystem_consents`](#ecosystem_consents), [`ecosystem_contribution_events`](#ecosystem_contribution_events), [`ecosystem_contributions`](#ecosystem_contributions), [`ecosystem_release_ledger`](#ecosystem_release_ledger), [`public_charging_site_confirmations`](#public_charging_site_confirmations), [`public_charging_sites`](#public_charging_sites), [`public_data_sources`](#public_data_sources), [`public_indicators`](#public_indicators), [`public_ingestion_runs`](#public_ingestion_runs), [`public_observation_confirmations`](#public_observation_confirmations), [`public_observations`](#public_observations)
 - **Identity, organisations and access:** [`approval_requests`](#approval_requests), [`auth_refresh_history`](#auth_refresh_history), [`auth_sessions`](#auth_sessions), [`data_requests`](#data_requests), [`departments`](#departments), [`invitations`](#invitations), [`memberships`](#memberships), [`privacy_preferences`](#privacy_preferences), [`retention_policies`](#retention_policies), [`support_access_grants`](#support_access_grants), [`tenants`](#tenants), [`users`](#users)
-- **Platform, audit and operations:** [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`privacy_notice_acknowledgements`](#privacy_notice_acknowledgements), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions)
+- **Platform, audit and operations:** [`audit_events`](#audit_events), [`audit_seals`](#audit_seals), [`case_events`](#case_events), [`evidence_disposal_authorisations`](#evidence_disposal_authorisations), [`evidence_disposals`](#evidence_disposals), [`idempotency_keys`](#idempotency_keys), [`incident_events`](#incident_events), [`incidents`](#incidents), [`jobs`](#jobs), [`notifications`](#notifications), [`outbound_messages`](#outbound_messages), [`privacy_notice_acknowledgements`](#privacy_notice_acknowledgements), [`push_tokens`](#push_tokens), [`rate_limit_buckets`](#rate_limit_buckets), [`schema_compat`](#schema_compat), [`schema_migrations`](#schema_migrations), [`security_events`](#security_events), [`storage_orphan_review_items`](#storage_orphan_review_items), [`storage_orphan_reviews`](#storage_orphan_reviews), [`storage_upload_intents`](#storage_upload_intents), [`support_cases`](#support_cases), [`territories`](#territories), [`territory_versions`](#territory_versions), [`work_order_evidence`](#work_order_evidence)
 
 ## Tropos Transition
 
@@ -2564,7 +2564,7 @@ Created in `0052_ai_gateway` · RLS: off
 
 **Keys:** FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (updated_by) REFERENCES users(id); PK PRIMARY KEY (id); unique index ai_budgets_scope
 
-**Checks:** ((((scope = 'platform'::text) AND (product IS NULL) AND (tenant_id IS NULL)) OR ((scope = 'product'::text) AND (product IS NOT NULL) AND (tenant_id IS NULL)) OR ((scope = 'tenant'::text) AND (product IS NOT NULL) AND (tenant_id IS NOT NULL)))); (((max_output_tokens >= 1) AND (max_output_tokens <= 32000))); ((monthly_limit_micros >= 0)); ((product = ANY (ARRAY['energy'::text, 'operations'::text, 'driver'::text, 'transition'::text, 'platform'::text]))); ((scope = ANY (ARRAY['platform'::text, 'product'::text, 'tenant'::text])))
+**Checks:** ((((scope = 'platform'::text) AND (product IS NULL) AND (tenant_id IS NULL)) OR ((scope = 'product'::text) AND (product IS NOT NULL) AND (tenant_id IS NULL)) OR ((scope = 'tenant'::text) AND (product IS NOT NULL) AND (tenant_id IS NOT NULL)))); (((max_output_tokens >= 1) AND (max_output_tokens <= 32000))); ((monthly_limit_micros >= 0)); ((product = ANY (ARRAY['energy'::text, 'operations'::text, 'driver'::text, 'transition'::text, 'field'::text, 'platform'::text]))); ((scope = ANY (ARRAY['platform'::text, 'product'::text, 'tenant'::text])))
 
 ### ai_controls
 
@@ -3706,3 +3706,32 @@ Created in `0011_energy_services` · RLS: off · Triggers: territory_versions_im
 | `changed_at` | timestamp with time zone |  |  |  |
 
 **Keys:** FK FOREIGN KEY (code) REFERENCES territories(code); PK PRIMARY KEY (code, version)
+
+### work_order_evidence
+
+What the readings showed when a work order was made because of them: calculated by Tropos Core at that moment, without money or names, never rewritten.
+
+Created in `0098_work_order_evidence` · RLS: system_access (ALL), work_order_evidence_access (ALL) · Triggers: work_order_evidence_guard → work_order_evidence_guard()
+
+| Column | Type | Null | Default | Description |
+|---|---|:-:|---|---|
+| `id` | text |  |  |  |
+| `tenant_id` | text |  |  |  |
+| `energy_site_id` | text |  |  |  |
+| `work_order_id` | text |  |  |  |
+| `kind` | text |  |  |  |
+| `period_from` | timestamp with time zone |  |  |  |
+| `period_to` | timestamp with time zone |  |  |  |
+| `timezone` | text |  |  |  |
+| `finding` | jsonb |  |  |  |
+| `methodology` | text |  |  |  |
+| `shared_with_tenant_id` | text | yes |  | The one service company that the customer allowed to read the finding, while it has a visit for the job and its access lasts. NULL: none. Can be taken back. |
+| `shared_decided_by` | text | yes |  |  |
+| `shared_decided_at` | timestamp with time zone | yes |  |  |
+| `first_read_at` | timestamp with time zone | yes |  | When somebody of that company first opened it. Written by Tropos Core together with a data_access entry in the audit log of the customer. |
+| `created_by` | text | yes |  |  |
+| `created_at` | timestamp with time zone |  |  |  |
+
+**Keys:** FK FOREIGN KEY (created_by) REFERENCES users(id); FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id); FK FOREIGN KEY (shared_decided_by) REFERENCES users(id); FK FOREIGN KEY (shared_with_tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); FK FOREIGN KEY (work_order_id) REFERENCES work_orders(id); PK PRIMARY KEY (id); unique UNIQUE (work_order_id); unique index work_order_evidence_work_order_id_key
+
+**Checks:** ((period_to > period_from)); ((shared_with_tenant_id IS DISTINCT FROM tenant_id)); (((first_read_at IS NULL) OR (shared_with_tenant_id IS NOT NULL))); ((kind = 'output_below_expected'::text))

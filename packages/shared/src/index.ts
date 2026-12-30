@@ -13,6 +13,7 @@ export * from './domain/coverage';
 export * from './domain/solar-use';
 export * from './domain/kpis';
 export * from './domain/money-visibility';
+export * from './domain/evidence';
 export * from './domain/data-precedence';
 export * from './integrations/vendors';
 export * from './capabilities';

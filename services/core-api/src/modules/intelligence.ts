@@ -14,7 +14,7 @@ function requirePlatform(c: Context<Env>) {
   if (!p.memberships.some((m) => m.role === 'platform_admin')) throw new ApiError('forbidden', 'platform administrators only');
   return p;
 }
-const PRODUCTS = ['energy', 'operations', 'driver', 'transition', 'platform'] as const;
+const PRODUCTS = ['energy', 'operations', 'driver', 'transition', 'field', 'platform'] as const;
 const BudgetIn = z.object({
   scope: z.enum(['platform', 'product', 'tenant']),
   product: z.enum(PRODUCTS).optional(),

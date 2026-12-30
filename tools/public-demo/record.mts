@@ -12,7 +12,7 @@ import { createChargingService } from '../../services/core-api/src/services/char
 import { buildDeps } from '../../services/core-api/src/server';
 import { migrate } from '../../services/core-api/src/db/migrate';
 import { generateIntervals } from '../../services/core-api/src/integrations/energy/synthetic';
-import { COPILOT_QUESTIONS } from '@tropos/shared';
+import { COPILOT_QUESTIONS, OUTPUT_QUESTIONS } from '@tropos/shared';
 import { narrowWork } from '../../apps/energy/demo/answers';
 import { DAYS, EVENTS, NOW, SITES, TARIFFS, TENANT } from './portfolio';
 
@@ -135,6 +135,11 @@ for (const s of SITES) {
   for (const u of ['/recommendations', '/onboarding', '/commissioning', '/lifecycle', '/reports', '/report?format=html', '/report?format=csv', '/report?kind=maintenance', '/report?kind=performance']) await get(`${p}${u}`);
   for (const u of [`/v1/energy/devices?energySiteId=${s.id}`, `/v1/documents?ownerType=energy_site&ownerId=${s.id}`, `/v1/inspections?energySiteId=${s.id}`, `/v1/warranty-claims?energySiteId=${s.id}`, `/v1/maintenance/plans?energySiteId=${s.id}`, `/v1/field/visits?scope=team&energySiteId=${s.id}`]) await get(u);
   if (s.lifecycle !== 'planned') for (const question of COPILOT_QUESTIONS) await keep(`POST ${p}/copilot ${JSON.stringify({ question })}`, await call('owner', 'POST', `${p}/copilot`, { question }));
+  // The output check (docs/119), and the questions that its card offers: two about a low output, one about each job that was ordered for it.
+  if (s.lifecycle !== 'planned') {
+    const check = JSON.parse(await get(`${p}/output-check`)) as { status: string; jobs: { findingId: string }[] };
+    for (const body of [...(check.status === 'normal' ? [] : OUTPUT_QUESTIONS.slice(1, 3).map((question) => ({ question }))), ...check.jobs.map((x) => ({ question: OUTPUT_QUESTIONS[3], findingId: x.findingId }))]) await keep(`POST ${p}/output-check/ask ${JSON.stringify(body)}`, await call('owner', 'POST', `${p}/output-check/ask`, body));
+  }
   for (const d of s.devices) await get(`/v1/energy/devices/${d.id}/history`);
 }
 await get(`/v1/energy/reports/${JSON.parse(bodies[answers['GET /v1/energy/sites/esite_old_mill/reports']![2]]!).data[0].id}`);

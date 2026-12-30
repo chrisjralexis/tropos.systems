@@ -31,6 +31,7 @@ The states and who may move between them are in `VISIT_ACTIONS` (`packages/share
 | `apps/field/src/FieldApp.tsx` | Screens: sign-in, visits, one visit, unsent work |
 | `apps/field/src/offline.ts` | The offline store: queue of operations, drafts, work packages. Pure logic, tested without a browser. **Read its header first** |
 | `apps/field/src/idb.ts` | The store in IndexedDB |
+| `apps/field/src/VisitBrief.tsx` | Why a visit was ordered and what to look at, also from the copy on the device ([docs/119](../../119-shared-intelligence.md)) |
 | `apps/field/src/photo-position.ts` | Takes the position out of a photograph before it is kept |
 | `apps/field/src/transport.ts`, `submit.ts` | Sending the queue, uploading evidence, submitting |
 | `apps/field/public/sw.js` | Service worker: keeps the app's own files, never data |

@@ -3,6 +3,8 @@
 **Status, 22 December 2026.** Everything here ran on synthetic data, without a network and without any AI service. External
 AI is off. **No real AI model has been evaluated**, so nothing on this page says how good a model's choices would be.
 
+The evaluation of the finding that Energy and Field share (Stage 2) is in [119 §8](119-shared-intelligence.md#8--evaluation). This page is about the Energy Copilot and the gateway.
+
 ## 1. Three levels of evidence
 
 | Level | Question | How | Status |

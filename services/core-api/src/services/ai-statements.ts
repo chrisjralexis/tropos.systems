@@ -13,9 +13,9 @@ import { z } from 'zod';
 import { MONEY_KPIS, NIGHTS_MISSING } from '@tropos/shared';
 import type { Evidence } from './intelligence';
 
-export type StatementKind = 'observation' | 'hypothesis' | 'check';
+export type StatementKind = 'observation' | 'hypothesis' | 'check' | 'unknown';
 export interface Statement { id: string; kind: StatementKind; text: string; evidence: string[] }
-export interface CopilotAnswer { summary: string; findings: { statement: string; kind: StatementKind; evidence: string[] }[]; limitations: string[] }
+export interface CopilotAnswer { summary: string; findings: { id?: string; statement: string; kind: StatementKind; evidence: string[] }[]; limitations: string[] }
 
 /** What a model may return: ids from the list, and whether they answer the question. Any other field is refused. */
 export const CopilotChoice = z.strictObject({ answered: z.boolean(), statements: z.array(z.string().max(120)).max(8) });
@@ -60,7 +60,7 @@ function situation(e: Evidence): Situation | null {
   return null;
 }
 const WHAT: Partial<Record<Situation, string>> = { lower_output: 'the lower output', higher_output: 'the higher output', lost_availability: 'the lost availability', missing_readings: 'the missing readings' };
-const CAUSES: Partial<Record<Situation, Record<string, string>>> = {
+export const CAUSES: Partial<Record<Situation, Record<string, string>>> = {
   lower_output: {
     weather: 'less sunshine than the reference yield assumes', soiling: 'dirt or dust on the modules', shading: 'shading of the modules',
     out_of_service: 'equipment that was out of service for part of the period', output_limited: 'output limited by a setting or by the grid', reference: 'a reference yield that does not suit this site',
@@ -69,7 +69,7 @@ const CAUSES: Partial<Record<Situation, Record<string, string>>> = {
   lost_availability: { out_of_service: 'equipment that was out of service', grid: 'an interruption of the grid supply', readings: 'a fault in the readings rather than in the equipment' },
   missing_readings: { communication: 'an interrupted connection between the site and Tropos', meter: 'a meter or sensor that did not report' },
 };
-const CHECKS: Record<Situation, Record<string, string>> = {
+export const CHECKS: Record<Situation, Record<string, string>> = {
   lower_output: { modules: 'look at the modules for dirt, shading or damage', irradiance: 'compare the output with irradiance measured on site', meter: 'compare the generation reading with the meter on site', reference: 'ask an engineer whether the reference yield suits this site' },
   higher_output: { irradiance: 'compare the output with irradiance measured on site', reference: 'ask an engineer whether the reference yield suits this site' },
   lost_availability: { log: 'read the equipment\'s own event log for the period', alarms: 'compare the times of lost availability with the alarm history' },
@@ -116,4 +116,18 @@ export function answerFrom(choice: z.infer<typeof CopilotChoice>, statements: St
     findings: [...chosen.values()].map((s) => ({ statement: s.text, kind: s.kind, evidence: s.evidence })),
     limitations: ['The AI model chose which statements to show. Tropos wrote and calculated every one of them.'],
   } };
+}
+
+/** The same for statements that a product wrote for one request (ADR-0013). The ids belong to that request: one of an earlier answer, of another
+ *  facility or of the model's own making is not in the list, and refuses the whole choice. `required` is shown whatever the model chose, first: what a
+ *  reader must know before anything else. The model cannot leave it out. */
+export function chosenOf(choice: z.infer<typeof CopilotChoice>, offered: Statement[], required: string[]): { answer: CopilotAnswer } | { refused: string } {
+  const byId = new Map(offered.map((s) => [s.id, s]));
+  if (choice.statements.some((id) => !byId.has(id))) return { refused: 'the answer chose a statement it was not offered' };
+  if (choice.answered && !choice.statements.length) return { refused: 'the answer chose no statement' };
+  const chosen = choice.answered ? choice.statements : [];
+  // A choice of nothing but what is shown anyway answers no question.
+  return { answer: { summary: chosen.some((id) => !required.includes(id)) ? 'chosen' : 'none',
+    findings: [...new Set([...required, ...chosen])].map((id) => byId.get(id)!).map((s) => ({ id: s.id, statement: s.text, kind: s.kind, evidence: s.evidence })),
+    limitations: ['The AI model chose which statements to show. Tropos wrote and calculated every one of them.'] } };
 }

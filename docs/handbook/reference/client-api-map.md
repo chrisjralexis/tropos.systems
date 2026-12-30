@@ -45,6 +45,7 @@
 | [`Maintenance.tsx`](../../../apps/energy/src/Maintenance.tsx) | `/v1/energy/maintenance/portfolio` |
 | [`Onboarding.tsx`](../../../apps/energy/src/Onboarding.tsx) | `/v1/energy/sites/{…}/onboarding` |
 | [`OrganisationCopy.tsx`](../../../apps/energy/src/OrganisationCopy.tsx) | `/v1/organisation/export` |
+| [`OutputCheck.tsx`](../../../apps/energy/src/OutputCheck.tsx) | `/v1/energy/findings/{…}/access`<br>`/v1/energy/sites/{…}/output-check`<br>`/v1/energy/sites/{…}/output-check/ask`<br>`/v1/work-orders` |
 | [`Reporting.tsx`](../../../apps/energy/src/Reporting.tsx) | `/v1/ecosystem/consents`<br>`/v1/ecosystem/consents/revoke`<br>`/v1/ecosystem/own-preview` |
 | [`Reports.tsx`](../../../apps/energy/src/Reports.tsx) | `/v1/energy/report-revisions/{…}`<br>`/v1/energy/report-revisions/{…}/acknowledgements`<br>`/v1/energy/report-revisions/{…}/document`<br>`/v1/energy/reports/{…}`<br>`/v1/energy/reports/{…}/revisions`<br>`/v1/energy/sites/{…}/commissioning`<br>`/v1/energy/sites/{…}/reports`<br>`/v1/field/visits` |
 | [`SetupSummary.tsx`](../../../apps/energy/src/SetupSummary.tsx) | `/v1/energy/sites/{…}/commissioning`<br>`/v1/energy/sites/{…}/onboarding` |
@@ -68,6 +69,7 @@
 | File | API paths |
 |---|---|
 | [`FieldApp.tsx`](../../../apps/field/src/FieldApp.tsx) | `/v1/assets/resolve`<br>`/v1/field/time-entries`<br>`/v1/field/visits`<br>`/v1/field/visits/{…}`<br>`/v1/field/visits/{…}/diagnostic-gateways`<br>`/v1/field/visits/{…}/diagnostic-sessions`<br>`/v1/field/visits/{…}/diagnostics`<br>`/v1/field/visits/{…}/transition`<br>`/v1/field/work-packages/{…}`<br>`/v1/me (via client.me)` |
+| [`VisitBrief.tsx`](../../../apps/field/src/VisitBrief.tsx) | `/v1/field/visits/{…}/brief`<br>`/v1/field/visits/{…}/brief/ask` |
 
 ## Tropos Edge agent
 

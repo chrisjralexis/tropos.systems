@@ -50,6 +50,8 @@ No real customer, institutional or vehicle data is sent to external AI providers
 
 External AI remains **off by default**, and no paid AI service is connected.
 
+**Evidence of another product** is read only through the boundary of [119](119-shared-intelligence.md): the right is worked out at every request and again after a model, and the evidence has no field for money, names or typed text.
+
 ## 4. Lifecycle of an AI feature
 
 1. Proposal: purpose, users, evidence, output schema, prohibited-use check.

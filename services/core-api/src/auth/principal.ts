@@ -70,13 +70,13 @@ export function createAuthProvider(cfg: Config): AuthProvider {
   };
 }
 
-export async function loadPrincipal(db: Db, sub: string, kind: 'dev' | 'oidc' | 'session', epoch?: number, now: Date = new Date()): Promise<Principal | null> {
+export async function loadPrincipal(db: Db, sub: string, kind: 'dev' | 'oidc' | 'session', epoch?: number | 'any', now: Date = new Date()): Promise<Principal | null> {
   return db.sys(async (q) => {
     const u = (await q.query<{ id: string; email: string; display_name: string; disabled_at: string | null; session_epoch: number }>(
       kind === 'oidc' ? 'SELECT id,email,display_name,disabled_at,session_epoch FROM users WHERE auth_subject=$1' : 'SELECT id,email,display_name,disabled_at,session_epoch FROM users WHERE id=$1', [sub])).rows[0];
     if (!u || u.disabled_at) return null;
     // Dev tokens issued before "sign out everywhere"/deactivation are rejected.
-    if (kind !== 'oidc' && (epoch ?? 0) !== Number(u.session_epoch)) return null;
+    if (kind !== 'oidc' && epoch !== 'any' && (epoch ?? 0) !== Number(u.session_epoch)) return null;
     const ms = (await q.query<{ tenant_id: string; name: string; role: Role; site_ids: string[] | null; timezone: string | null }>(
       "SELECT m.tenant_id, t.name, m.role, m.site_ids, t.timezone FROM memberships m JOIN tenants t ON t.id=m.tenant_id WHERE m.user_id=$1 AND t.status='active' ORDER BY m.tenant_id, m.role", [u.id])).rows;
     const memberships = ms.map((m) => ({ tenantId: m.tenant_id, tenantName: m.name, role: m.role, siteIds: m.site_ids, timezone: m.timezone ?? DEFAULT_TIMEZONE }));
@@ -87,6 +87,15 @@ export async function loadPrincipal(db: Db, sub: string, kind: 'dev' | 'oidc' | 
       : [];
     return { userId: u.id, email: u.email, displayName: u.display_name, memberships, permissions: permissionsFor(memberships.map((m) => m.role)), grants };
   });
+}
+
+/** The same person with the rights they hold at this moment, for a decision after something slow such as the answer of a model. Never more than the
+ *  request began with: an organisation that it did not cover is left out. */
+export async function principalNow(db: Db, p: Principal, now: Date): Promise<Principal | null> {
+  const fresh = await loadPrincipal(db, p.userId, 'session', 'any', now);
+  if (!fresh) return null;
+  const memberships = fresh.memberships.filter((m) => p.memberships.some((x) => x.tenantId === m.tenantId && x.role === m.role)), grants = (fresh.grants ?? []).filter((g) => (p.grants ?? []).some((x) => x.id === g.id));
+  return { ...fresh, memberships, grants, permissions: permissionsFor(memberships.map((m) => m.role)) };
 }
 
 const isPlatformAdmin = (p: Principal) => p.memberships.some((m) => m.role === 'platform_admin');

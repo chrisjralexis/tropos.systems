@@ -17,6 +17,7 @@ answer (free text, an extra field, an unknown id) refuses the whole answer. Sequ
 | Who | Does | Where |
 |---|---|---|
 | Energy manager, owner | Asks about a site; sees the figures used, cautions and an answer. With AI off: figures and cautions, no answer | Energy → site → Performance |
+| Whoever orders or carries out a job for low output | Sees one finding in Energy and in Field, each with their own rights, and asks questions of a list. With AI off: all statements | Energy → site → Performance; Field → visit ([docs/119](../../119-shared-intelligence.md)) |
 | Platform administrator | Sets budgets and prices, sees use, stops all AI at once, settles unclear costs | Operations → System health → Tropos Intelligence |
 
 ## Entry points and modules
@@ -27,6 +28,7 @@ answer (free text, an extra field, an unknown id) refuses the whole answer. Sequ
 | `services/ai-statements.ts` | Writes the statements that evidence supports |
 | `services/ai-claims.ts` | Second check: each figure must equal its evidence |
 | `services/copilot-evidence.ts` | Collects a site's figures with source, coverage and estimates |
+| `services/evidence.ts`, `evidence-sources.ts` | The one door to evidence of several products: rights, statements with ids, a second look after the model ([ADR-0013](../../adr/0013-one-evidence-boundary.md)) |
 | `services/ai-anthropic.ts` | Adapter for an external provider. **Off**; tested against a mock server only |
 | `modules/intelligence.ts` | Routes: the Copilot, and administration under `/v1/platform/ai` |
 | `apps/energy/src/Copilot.tsx`, `apps/operations/src/AiControls.tsx` | Screens |

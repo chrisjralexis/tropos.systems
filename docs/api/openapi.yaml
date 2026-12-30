@@ -510,9 +510,103 @@ components:
         calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' }
     FieldInstrumentList: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/FieldInstrument' } } } }
     FieldInstrumentCreated: { type: object, required: [id, calibrationState], properties: { id: { type: string }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } }
+    EvidenceRef:
+      type: object
+      description: One piece of evidence, as this reader may see it (ADR-0013)
+      required: [ref, product, kind, entity, period, source, freshness, validity, coverage, methodology, limitations, link]
+      properties:
+        ref: { type: string, description: 'opened again by GET /v1/intelligence/evidence/{ref}' }
+        product: { type: string, enum: [energy, field] }
+        kind: { type: string }
+        entity: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [energy_site, service_visit] }, id: { type: string } } }
+        period: { type: [object, 'null'], description: first and last day on the clock of the facility, required: [from, to, timeZone], properties: { from: { type: string }, to: { type: string }, timeZone: { type: string } } }
+        source: { type: string }
+        freshness: { type: object, required: [state, asOf, text], properties: { state: { type: string, enum: [current, behind, changed] }, asOf: { type: string, format: date-time }, text: { type: string } } }
+        validity: { type: string, enum: [valid, not_proven, superseded] }
+        coverage: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        methodology: { type: [string, 'null'] }
+        limitations: { type: array, items: { type: string } }
+        link: { type: [string, 'null'] }
+    EvidenceStatement:
+      type: object
+      required: [id, kind, text, evidence, source, uncertainty]
+      properties:
+        id: { type: string, description: belongs to this evidence as it is now; it changes when what the evidence says changes }
+        kind: { type: string, enum: [observation, hypothesis, check, unknown], description: 'unknown: what the evidence cannot tell' }
+        text: { type: string, description: the claim and its qualification in one text }
+        evidence: { type: array, items: { type: string } }
+        source: { type: string }
+        uncertainty: { type: string }
+    Explained:
+      type: object
+      required: [evidence, statements, unknown, notice]
+      properties:
+        evidence: { type: array, items: { $ref: '#/components/schemas/EvidenceRef' } }
+        statements: { type: array, items: { $ref: '#/components/schemas/EvidenceStatement' } }
+        unknown: { type: array, items: { type: string }, description: what nobody can say from this evidence }
+        notice: { type: string }
+    EvidenceAnswer:
+      type: object
+      required: [question, by, statements, unknown, notice, ai]
+      properties:
+        question: { type: string }
+        by: { type: string, enum: [model, tropos], description: 'model: the assistant chose among the statements; tropos: all that Tropos offers for the question' }
+        statements: { type: array, items: { $ref: '#/components/schemas/EvidenceStatement' } }
+        unknown: { type: array, items: { type: string } }
+        notice: { type: string }
+        ai: { type: object, required: [status], properties: { status: { type: string, enum: [ok, unavailable, failed, not_asked] }, reason: { type: string }, provider: { type: string }, model: { type: string }, cached: { type: boolean } } }
+    OutputCheck:
+      type: object
+      required: [energySiteId, timezone, days, status, lastDay, canOrder, wait, companies, current, jobs, olderJobs, questions]
+      properties:
+        energySiteId: { type: string }
+        timezone: { type: string }
+        days: { type: integer }
+        status: { type: string, enum: [below, normal, unknown] }
+        lastDay: { type: [string, 'null'], description: the last whole day that was read }
+        canOrder: { type: boolean }
+        wait: { type: [string, 'null'], enum: [closed, job_open, after_work, null], description: 'why no job can be ordered although the output is low; after_work: some of the days are from before the last job was completed' }
+        companies: { type: array, description: 'service companies with access in force to this facility; empty without the right to share a finding', items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } } }
+        current: { oneOf: [{ $ref: '#/components/schemas/Explained' }, { type: 'null' }] }
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [findingId, workOrderId, title, orderedAt, sharedWith, canShare, work, recovery, evidence, statements, unknown, notice]
+            properties:
+              findingId: { type: string }
+              workOrderId: { type: string }
+              title: { type: string }
+              orderedAt: { type: string, format: date-time }
+              sharedWith: { type: [object, 'null'], description: 'the one service company that may see the finding, and when somebody there first opened it; null when nobody there can open it, also because the work order is closed or its access has ended', required: [id, name, firstReadAt], properties: { id: { type: string }, name: { type: string }, firstReadAt: { type: [string, 'null'], format: date-time } } }
+              canShare: { type: boolean }
+              work: { type: object, required: [state, completedAt], properties: { state: { type: string, enum: [none, ordered, on_site, recorded, completed, cancelled] }, completedAt: { type: [string, 'null'] } } }
+              recovery: { type: object, required: [state, reason, daysSince, daysNeeded], properties: { state: { type: string, enum: [unknown, restored, not_restored, changed], description: 'restored and not_restored speak of the days after the work; changed: the last days that were read say something else' }, reason: { type: [string, 'null'], enum: [work_open, days_missing, not_proven, other_basis, finding_superseded, null] }, daysSince: { type: integer }, daysNeeded: { type: integer } } }
+              evidence: { type: array, items: { $ref: '#/components/schemas/EvidenceRef' } }
+              statements: { type: array, items: { $ref: '#/components/schemas/EvidenceStatement' } }
+              unknown: { type: array, items: { type: string } }
+              notice: { type: string }
+        olderJobs: { type: integer, description: jobs that are not in the list }
+        questions: { type: array, items: { type: string } }
+    VisitBrief:
+      type: object
+      required: [visitId, brief, questions]
+      properties:
+        visitId: { type: string }
+        brief: { oneOf: [{ $ref: '#/components/schemas/Brief' }, { type: 'null' }] }
+        questions: { type: array, items: { type: string } }
+    Brief:
+      type: object
+      required: [evidence, statements, unknown, notice, asOf]
+      properties:
+        evidence: { type: array, items: { $ref: '#/components/schemas/EvidenceRef' } }
+        statements: { type: array, items: { $ref: '#/components/schemas/EvidenceStatement' } }
+        unknown: { type: array, items: { type: string } }
+        notice: { type: string }
+        asOf: { type: string, format: date-time }
     FieldWorkPackage:
       type: object
-      required: [protocol, generatedAt, expiresAt, visit, installation, equipment, form, formResponse, instruments, notIncluded]
+      required: [protocol, generatedAt, expiresAt, visit, installation, equipment, brief, form, formResponse, instruments, notIncluded]
       properties:
         protocol: { type: integer, enum: [1] }
         generatedAt: { $ref: '#/components/schemas/FieldTime' }
@@ -522,6 +616,7 @@ components:
         equipment:
           type: array
           items: { type: object, required: [id, assetRef, kind, manufacturer, model, serial, status], properties: { id: { type: string }, assetRef: { type: string, description: the label on the equipment }, kind: { type: string }, manufacturer: { type: [string, 'null'] }, model: { type: [string, 'null'] }, serial: { type: [string, 'null'] }, status: { type: [string, 'null'] } } }
+        brief: { oneOf: [{ $ref: '#/components/schemas/Brief' }, { type: 'null' }], description: 'why the job was ordered and what to look at, as it was when the copy was made (ADR-0013)' }
         form: { oneOf: [{ $ref: '#/components/schemas/FieldForm' }, { type: 'null' }] }
         formResponse: { type: [object, 'null'], required: [answers, version], properties: { answers: { $ref: '#/components/schemas/FieldAnswers' }, version: { type: integer } } }
         instruments: { type: array, items: { type: object, required: [id, name, serial, calibrationDueOn, calibrationState], properties: { id: { type: string }, name: { type: string }, serial: { type: [string, 'null'] }, calibrationDueOn: { type: [string, 'null'], format: date }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } } }
@@ -1027,7 +1122,7 @@ components:
       properties:
         truncated: { type: boolean, description: 'true: there are more than 200; those that are open come first, then the newest' }
         data: { type: array, items: { $ref: '#/components/schemas/WorkOrder' } }
-    WorkOrderCreated: { type: object, required: [id, state, tenantId], properties: { id: { type: string }, state: { type: string, enum: [open] }, tenantId: { type: string } } }
+    WorkOrderCreated: { type: object, required: [id, state, tenantId], properties: { id: { type: string }, state: { type: string, enum: [open] }, tenantId: { type: string }, findingId: { type: string, description: 'the finding about the output that was kept with the order (ADR-0013)' } } }
     WorkOrderChanged:
       type: object
       required: [id, state, changed]
@@ -2799,7 +2894,20 @@ paths:
     post: { summary: 'Always 403 — equipment control is disabled platform-wide', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '403': { description: disabled } } }
   /v1/work-orders:
     get: { summary: 'Work orders (workorders.read; site grants honoured). Filters: energySiteId, chargerId, assignedTo=me', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderList' } } } }, '403': { description: 'workorders.read required' } } }
-    post: { summary: 'Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404) that has no open work order', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { energySiteId: { type: string, pattern: '^esite_[a-z0-9_]+$' }, chargerId: { type: string, maxLength: 64 }, deviceId: { type: string, maxLength: 64 }, kind: { type: string, enum: [corrective, preventive, inspection, thermal_drone, power_quality, commissioning] }, title: { type: string, minLength: 3, maxLength: 200 }, dueOn: { type: string, format: date }, alarmId: { type: string, maxLength: 64 } }, required: [kind, title] } } } }, responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderCreated' } } } }, '404': { description: asset or alarm not found }, '409': { description: 'the alarm has an open work order already (details.reason alarm_has_work_order, with its id), or the facility is closed' }, '400': { description: 'invalid, a due date with a year nobody can have meant, or neither energySiteId nor chargerId' } } }
+    post: { summary: 'Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404) that has no open work order. outputFinding: the job is ordered because of the output check; Tropos Core calculates the finding again and keeps it with the order (409 when newer readings have arrived, when the output is not low, when such a job is open, or when some of the days are from before the last one was completed). It needs energy.read as well; naming a service company in shareWith needs delegations.approve, and the company access in force (else 422)', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { energySiteId: { type: string, pattern: '^esite_[a-z0-9_]+$' }, chargerId: { type: string, maxLength: 64 }, deviceId: { type: string, maxLength: 64 }, kind: { type: string, enum: [corrective, preventive, inspection, thermal_drone, power_quality, commissioning] }, title: { type: string, minLength: 3, maxLength: 200 }, dueOn: { type: string, format: date }, outputFinding: { type: object, properties: { lastDay: { type: string, format: date }, shareWith: { anyOf: [{ type: string, pattern: '^ten_[a-z0-9_]{1,60}$' }, { type: 'null' }] } }, required: [lastDay, shareWith] }, alarmId: { type: string, maxLength: 64 } }, required: [kind, title] } } } }, responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderCreated' } } } }, '404': { description: asset or alarm not found }, '409': { description: 'the alarm has an open work order already (details.reason alarm_has_work_order, with its id), or the facility is closed' }, '400': { description: 'invalid, a due date with a year nobody can have meant, or neither energySiteId nor chargerId' } } }
+  # ── Shared intelligence (ADR-0013, docs/119-shared-intelligence.md) ─────────
+  /v1/intelligence/evidence/{ref}:
+    get: { summary: 'Opens one piece of evidence by its reference, with a new decision about the right to it. 404 alike for no right and for no such evidence', parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Explained' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/energy/sites/{id}/output-check:
+    get: { summary: 'Was the output of the last 7 whole days low (energy.read)? What was found, possible explanations, what could be checked, what is not known; and the jobs that were ordered for such a finding (workorders.read) with the state of the work and, apart from it, whether the output has recovered', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OutputCheck' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/energy/sites/{id}/output-check/ask:
+    post: { summary: 'One question of the list. The assistant may choose among the statements that Tropos offers for it; without the assistant all of them are returned (by: tropos). Never writes a word or a figure', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { question: { type: string, enum: ['What was found, and how sure is it?', 'What could explain it?', 'What should somebody check on site?', 'Has the output recovered since the work?'] }, findingId: { type: string, pattern: '^wev_[A-Za-z0-9]+$' }, idempotencyKey: { type: string, minLength: 8, maxLength: 100 } }, required: [question] } } } }, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EvidenceAnswer' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } } }
+  /v1/energy/findings/{id}/access:
+    post: { summary: 'Names the one service company that may see the finding while it has an open visit for the job and its access lasts, or nobody (energy.read and delegations.approve). Refused from the next request on. The decision and the first time that somebody there opens it are in the audit log. 422 for an organisation without access in force, 409 when the work order is closed', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { shareWith: { anyOf: [{ type: string, pattern: '^ten_[a-z0-9_]{1,60}$' }, { type: 'null' }] } }, required: [shareWith] } } } }, responses: { '200': { description: ok, content: { application/json: { schema: { type: object, required: [findingId, sharedWith], properties: { findingId: { type: string }, sharedWith: { type: [string, 'null'] } } } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } } }
+  /v1/field/visits/{id}/brief:
+    get: { summary: 'Why a visit was ordered and what to look at, for those who carry it out. brief is null when there is nothing that this person may see. Never an amount of money, a name or a text that somebody typed', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/VisitBrief' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/field/visits/{id}/brief/ask:
+    post: { summary: 'One question of the list about the brief, as for the output check', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { question: { type: string, enum: ['Why was this visit ordered?', 'What should I check, and why?', 'What is not known?'] }, idempotencyKey: { type: string, minLength: 8, maxLength: 100 } }, required: [question] } } } }, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EvidenceAnswer' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } } }
   /v1/reports/national:
     get: { summary: 'Cross-tenant AGGREGATES only (reports.aggregate); small-cell suppression; no personal identifiers', responses: { '200': { description: ok } } }
   /v1/reports/operator:
@@ -3552,7 +3660,7 @@ paths:
   /v1/platform/ai:
     get: { summary: 'C.8.7 Tropos Intelligence (platform admin): provider, emergency switch, budgets with month-to-date use, versioned prices, latest 50 usage records (metadata only, never prompts or answers) and this month''s 50/80/100 % alerts', responses: { '200': { description: ok }, '401': { description: not signed in }, '403': { description: platform administrators only } } }
   /v1/platform/ai/budgets:
-    post: { summary: 'C.8.7: set (create or replace) a monthly AI budget (hard limit, USD) at platform, product or organisation scope, with an output-token cap. An organisation without a budget for a product is not entitled. Audited', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, monthlyLimitUsd], properties: { scope: { type: string, enum: [platform, product, tenant] }, product: { type: string, enum: [energy, operations, driver, transition, platform] }, tenantId: { type: string }, monthlyLimitUsd: { type: number, minimum: 0 }, maxOutputTokens: { type: integer } } } } } }, responses: { '200': { description: saved }, '400': { description: invalid scope combination }, '403': { description: platform administrators only }, '404': { description: organisation not found } } }
+    post: { summary: 'C.8.7: set (create or replace) a monthly AI budget (hard limit, USD) at platform, product or organisation scope, with an output-token cap. An organisation without a budget for a product is not entitled. Audited', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, monthlyLimitUsd], properties: { scope: { type: string, enum: [platform, product, tenant] }, product: { type: string, enum: [energy, operations, driver, transition, field, platform] }, tenantId: { type: string }, monthlyLimitUsd: { type: number, minimum: 0 }, maxOutputTokens: { type: integer } } } } } }, responses: { '200': { description: saved }, '400': { description: invalid scope combination }, '403': { description: platform administrators only }, '404': { description: organisation not found } } }
   /v1/platform/ai/budgets/{id}/remove:
     post: { summary: 'C.9.0: remove an AI budget; the entitlement is revoked at once (cached answers are refused too). Audited', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: removed }, '403': { description: platform administrators only }, '404': { description: not found } } }
   /v1/platform/ai/usage/{id}/resolve:

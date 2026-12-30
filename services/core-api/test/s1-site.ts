@@ -20,13 +20,13 @@ export async function bench(env: Record<string, string> = {}) {
   const sys = async (sql: string, p: unknown[] = []) => (await h.deps.db.sys((q) => q.query<any>(sql, p))).rows;
   const raw = async (method: string, path: string, as: string, body?: string) => { const r = await app.request(path, { method, headers: { authorization: `Bearer ${await h.token(as)}`, ...(body == null ? {} : { 'content-type': 'text/csv' }) }, body }); return { status: r.status, text: await r.text(), headers: r.headers }; };
   /** A new facility in service since January, with tariffs of EC$ 1.00 and 0.40. */
-  const site = async (o: { battery?: boolean; kwp?: number; confirmed?: boolean } = {}) => {
+  const site = async (o: { battery?: boolean; kwp?: number; confirmed?: boolean; since?: string } = {}) => {
     const id = `esite_s1_${++n}`;
     ok(await h.req('POST', '/v1/energy/sites', { as: U.energyMgr, body: { tenantId: 'ten_harbour', portfolio: 'Stage 1', id, name: `SYNTHETIC stage 1 roof ${n}`, segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: o.kwp ?? 50, refYieldPerDay: 4.4 } }));
     ok(await h.req('POST', `/v1/energy/sites/${id}/update`, { as: U.energyMgr, body: { importTariffMinorPerKwh: 100, exportCreditMinorPerKwh: 40 } }));
     if (o.confirmed) await sys('UPDATE energy_sites SET tariffs_confirmed=true WHERE id=$1', [id]);
     if (o.battery) await sys(`INSERT INTO energy_devices (id, tenant_id, energy_site_id, kind, manufacturer, model, serial, adapter, status, capacity_kwh) VALUES ($1,'ten_harbour',$2,'battery','SYNTHETIC','B-40',$1,'none','in_service',40)`, [`edev_${id}`, id]);
-    const l = ok(await h.req('POST', `/v1/energy/sites/${id}/legacy-commissioning`, { as: U.energyMgr, body: { inServiceOn: '2026-01-01', statement: 'SYNTHETIC: in operation before Tropos, shown by the connection letter.' } }));
+    const l = ok(await h.req('POST', `/v1/energy/sites/${id}/legacy-commissioning`, { as: U.energyMgr, body: { inServiceOn: o.since ?? '2026-01-01', statement: 'SYNTHETIC: in operation before Tropos, shown by the connection letter.' } }));
     ok(await h.req('POST', `/v1/energy/legacy-commissioning/${l.id}/decision`, { as: U.reviewer, body: { decision: 'confirmed' } })); return id;
   };
   const send = async (id: string, csv: string, q = '', as: string = U.energyMgr) => { const r = await raw('POST', `/v1/energy/sites/${id}/import${q}`, as, csv); return { status: r.status, json: JSON.parse(r.text) }; };

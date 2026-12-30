@@ -15,7 +15,9 @@ and controlled client reports. It is also the office side of [Field](field.md) a
 3. **See what needs attention:** the portfolio and Maintenance use one list (`src/attention.ts`). "No action needed" appears only when nothing waits for the reader.
 4. **Maintain:** alarm → work order → assign → do → customer accepts or disputes.
 5. **Report:** prepare → submit → approve (another person) → issue → the customer accepts or disputes that exact document. A correction is a new revision; an issued document never changes.
-6. **Ask:** the Copilot explains a site's figures ([Intelligence](intelligence.md); off outside the demo).
+6. **Follow a low output:** the output check on *Performance* → a work order with the finding → the visit in Tropos Field → seven days later, what the
+   readings show ([docs/119](../../119-shared-intelligence.md)). Completed is not recovered.
+7. **Ask:** the Copilot explains a site's figures ([Intelligence](intelligence.md); off outside the demo).
 
 ## Entry points and modules
 
@@ -30,6 +32,7 @@ and controlled client reports. It is also the office side of [Field](field.md) a
 | `src/Maintenance.tsx`, `EnergyExtras.tsx`, `Inspections.tsx` | Maintenance; data import, documents, alarms, schedules; inspections and warranty |
 | `src/Reports.tsx` | Controlled reports |
 | `src/FieldWork.tsx`, `FieldDispatch.tsx`, `FieldReview.tsx`, `EdgeConnectivity.tsx` | Field work and Edge |
+| `src/OutputCheck.tsx` | The output check, its jobs, and which service company may see a finding |
 | `src/Copilot.tsx`, `SolarResource.tsx`, `Reporting.tsx` | Copilot, solar resource, consent for cross-product reporting |
 | `src/load.ts`, `dates.ts` | Loading states; dates at the facility |
 | `server.mjs` | Production server (CSP, `/bff`, `/api` proxy) |
@@ -44,7 +47,7 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 | Portfolio | `PortfolioWorkspace.tsx`, `AttentionCard.tsx` | `/v1/energy/sites`, `/v1/energy/maintenance/portfolio` |
 | Maintenance | `Maintenance.tsx` | `/v1/energy/maintenance/portfolio` |
 | Site · `overview` | `SiteStatus.tsx`, `SetupSummary.tsx` | `/v1/energy/sites/{id}` |
-| Site · `performance` | `EnergyApp.tsx`, `Copilot.tsx` | `/v1/energy/sites/{id}?bucket&from&to` (site time zone; gaps stay gaps), `/recommendations`, `/copilot` |
+| Site · `performance` | `EnergyApp.tsx`, `Copilot.tsx`, `OutputCheck.tsx` | `/v1/energy/sites/{id}?bucket&from&to` (site time zone; gaps stay gaps), `/recommendations`, `/copilot`, `/output-check` |
 | Site · `resource` | `SolarResource.tsx` | `/v1/public-data/solar-resource` |
 | Site · `equipment` | `EnergyApp.tsx`; `HistoryCard` | `/v1/energy/sites/{id}/devices`, `/v1/energy/devices/{id}/history` |
 | Site · `commissioning` | `Commissioning.tsx`, `Onboarding.tsx` | `/v1/energy/sites/{id}/commissioning`, `/v1/energy/commissioning/{id}/submit`, `/decision`; `/onboarding` |

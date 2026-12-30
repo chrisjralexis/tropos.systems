@@ -145,3 +145,19 @@ although Tropos Field says that it does not follow where people are.
 
 **What this does not do:** it changes no photograph that was stored before; it does not look into a PDF; it does not apply to a file that somebody uploads in Tropos Energy, or that another program sends to the API. And it does not blur a face: a photograph can show people, and the draft notice says so.
 **For REAP and counsel:** whether the time and the device may stay, and whether photographs that exist when real use begins have to be checked. Today only invented ones exist.
+
+## 3e · What a service company is shown of a customer's readings (Stage 2)
+
+When a customer orders a job because of low output, it can name **one** service company that may see the finding: what was generated and expected in seven
+days, possible explanations, what to look at. No amounts, no names, no readings. This is a disclosure to another organisation, decided by the
+customer, job by job.
+
+| | |
+|---|---|
+| Who decides | whoever may approve the access of service companies (`delegations.approve`) and read the output |
+| Who sees it | people of that company with an open visit for that job, while the access lasts |
+| What is recorded | the decision, its withdrawal and the first opening, in the customer's audit log |
+| When it ends | with the consent, the access, the assignment, the visit or the order; at the next request |
+| What cannot be taken back | a copy on a telephone until it is next online with that visit: 72 hours at most, and never beyond the access. The page says so before the decision |
+
+Counsel has to say whether the agreement with a service company must mention it ([OA-S2-02](qa/owner-action-register.md)).

@@ -8,7 +8,7 @@ type AiBudget = { id: string; scope: string; product: string | null; tenantName:
 type AiUsage = { id: string; product: string; feature: string; model: string; state: string; costUsd: number | null; reservedUsd: number; outcome: string | null; createdAt: string };
 type AiOverview = { provider: string; model: string | null; period: string; emergencyOff: boolean; emergencyReason: string | null; budgets: AiBudget[]; usage: AiUsage[] };
 const usd = (v: number | null) => (v == null ? '—' : `$${v.toFixed(v < 1 ? 4 : 2)}`);
-const PRODUCTS = ['energy', 'operations', 'driver', 'transition', 'platform'];
+const PRODUCTS = ['energy', 'operations', 'driver', 'transition', 'field', 'platform'];
 
 export function AiControls({ client, toast }: ConsoleProps) {
   const [ai, reload, err] = useLoad<AiOverview>(client, '/v1/platform/ai');

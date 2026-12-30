@@ -194,8 +194,8 @@ export async function seed(db: Db, opts: SeedOptions = {}) {
   });
   if (opts.demoAiBudgets) await db.sys(async (q) => {
     const t = now.toISOString();
-    const rows: [string, string, string | null, string | null, number][] = [['aib_demo_platform', 'platform', null, null, 50], ['aib_demo_energy', 'product', 'energy', null, 25],
-      ...TENANTS.filter((x) => x.products.includes('energy')).map((x) => [`aib_demo_${x.id}`, 'tenant', 'energy', x.id, 5] as [string, string, string | null, string | null, number])];
+    const rows: [string, string, string | null, string | null, number][] = [['aib_demo_platform', 'platform', null, null, 50], ['aib_demo_energy', 'product', 'energy', null, 25], ['aib_demo_field', 'product', 'field', null, 25],
+      ...TENANTS.filter((x) => x.products.includes('energy')).flatMap((x) => [[`aib_demo_${x.id}`, 'tenant', 'energy', x.id, 5], [`aib_demo_field_${x.id}`, 'tenant', 'field', x.id, 5]] as [string, string, string | null, string | null, number][])];
     for (const [id, scope, product, tenant, usd] of rows)
       await q.query(`INSERT INTO ai_budgets (id, scope, product, tenant_id, monthly_limit_micros, updated_at) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [id, scope, product, tenant, usd * 1_000_000, t]);
   });

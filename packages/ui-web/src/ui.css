@@ -256,3 +256,14 @@ a.tp-chip { text-decoration: none; }
 .tp-prose h3 { margin: var(--tp-space-4, 16px) 0 4px; font-size: 15px; }
 .tp-prose p, .tp-prose ul { margin: 0 0 6px; }
 .tp-open { padding-left: 10px; border-left: 3px solid #C9A227; }
+
+/* What Tropos can say about evidence (ADR-0013): the claim in full, and under it, apart from it, its source and its uncertainty. */
+.tp-explain { display: grid; gap: var(--tp-space-4); min-width: 0; overflow-wrap: anywhere; }
+.tp-explain__group { min-width: 0; }
+.tp-explain h3, .tp-explain h4 { margin: 0 0 2px; font: 600 14px/1.4 var(--tp-font-sans); }
+.tp-explain p { margin: 0; }
+.tp-explain ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.tp-explain .tp-explain__small, .tp-explain__foot { font: 400 12.5px/1.55 var(--tp-font-sans); color: var(--tp-color-text-muted); }
+.tp-explain__foot { margin: 8px 0 0; padding-left: 10px; border-left: 3px solid var(--tp-color-line-strong); display: grid; gap: 2px; }
+.tp-explain__foot dt { display: inline; font-weight: 600; } .tp-explain__foot dt::after { content: ': '; }
+.tp-explain__foot dd { display: inline; margin: 0; }

@@ -24,6 +24,7 @@ import type { Queryable } from '../db/db';
 import { territoryFactor } from '../services/aggregate';
 import { batteryDays } from '../services/equipment';
 import { solarDaysOf } from '../services/solar-use-sql';
+import { keepFinding, mayOrderFor, oneAtATime, OutputFindingIn } from './evidence';
 import { channelsOf, countable, inService, originOf, qualityOf, RECEIVED, silentMeter, usable, WHOLE } from '../services/energy-basis';
 
 type Row = Record<string, unknown>;
@@ -382,11 +383,13 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       customerAck: w.customer_ack_status ? { status: w.customer_ack_status, at: iso(w.customer_ack_at), note: w.customer_ack_note ?? null } : null })) });
   });
 
-  const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().trim().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional() });
+  const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().trim().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional(),
+    /** The job is ordered because of the output check (ADR-0013): Tropos calculates the finding again and keeps it with the order. */ outputFinding: OutputFindingIn.optional() });
   app.post('/v1/work-orders', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, WorkOrder);
     if (!req.energySiteId && !req.chargerId) throw new ApiError('bad_request', 'energySiteId or chargerId required');
+    if (req.outputFinding && (!req.energySiteId || req.chargerId)) throw new ApiError('bad_request', 'a finding about the output belongs to an energy site');
     plausibleYear(req.dueOn, 'the due date');
     // Resolve the owning tenant and site from the asset — never trust a client-supplied tenant.
     let tenantId: string, energySiteId: string | null = null, siteId: string | null = null;
@@ -410,7 +413,8 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       const sameAsset = a && a.tenant_id === tenantId && (energySiteId ? a.energy_site_id === energySiteId : a.charger_id === req.chargerId);
       if (!sameAsset) throw notFound('alarm');
     }
-    const id = newId('wo');
+    if (req.outputFinding) await mayOrderFor(deps, p, { siteId: energySiteId!, tenantId, shareWith: req.outputFinding.shareWith });
+    const id = newId('wo'); let finding: string | null = null;
     await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, async (q) => {
       // One open job for an alarm (C.10.7): two people who answer the same alarm do not send two technicians. Locked, so that both cannot be first.
       if (req.alarmId) {
@@ -418,11 +422,14 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         const open = (await q.query<Row>(`SELECT id, title FROM work_orders WHERE alarm_id=$1 AND state NOT IN ('done','cancelled') LIMIT 1`, [req.alarmId])).rows[0];
         if (open) throw new ApiError('conflict', `this alarm already has an open work order: ${open.title as string}`, { reason: 'alarm_has_work_order', workOrderId: open.id });
       }
+      if (req.outputFinding) await oneAtATime(q, energySiteId!);
       await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,charger_id,device_id,alarm_id,kind,title,due_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [id, tenantId, energySiteId, siteId, req.chargerId ?? null, req.deviceId ?? null, req.alarmId ?? null, req.kind, req.title, req.dueOn ?? null, p.userId]);
-      await audit(q, c, { tenantId, action: 'workorder.created', category: req.chargerId ? 'charger' : 'energy', targetType: 'work_order', targetId: id, detail: { chargerId: req.chargerId ?? null, deviceId: req.deviceId ?? null } });
+      if (req.outputFinding) finding = await keepFinding(deps, q, p, { siteId: energySiteId!, tenantId, workOrderId: id, asked: req.outputFinding });
+      await audit(q, c, { tenantId, action: 'workorder.created', category: req.chargerId ? 'charger' : 'energy', targetType: 'work_order', targetId: id, detail: { chargerId: req.chargerId ?? null, deviceId: req.deviceId ?? null, ...(finding ? { finding } : {}) } });
+      if (finding && req.outputFinding?.shareWith) await audit(q, c, { tenantId, action: 'energy.finding.shared', category: 'energy', targetType: 'work_order_evidence', targetId: finding, detail: { providerTenantId: req.outputFinding.shareWith } });
     });
-    return c.json({ id, state: 'open', tenantId }, 201);
+    return c.json({ id, state: 'open', tenantId, ...(finding ? { findingId: finding } : {}) }, 201);
   });
 
   // Explicit refusal so clients can't assume control exists.
