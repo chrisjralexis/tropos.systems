@@ -1,9 +1,10 @@
 // The receipt of one charging session.
 import React from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radii } from '../theme';
 import { useApp } from '../state/AppState';
 import { currencyLabel as curLabel, paymentWord, receiptAvailable } from '../state/chargingFlow';
+import SessionQuestions from './SessionQuestions';
 
 export default function ReceiptSheet() {
   const { receipt, closeReceipt, goIssue, priceKwh, currencyLabel, formatMoney, live, liveDriver } = useApp();
@@ -17,6 +18,7 @@ export default function ReceiptSheet() {
           <View style={styles.grabber} />
           {receipt && (
             <>
+              <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               {live ? <Text style={[styles.meta, { marginBottom: 12 }]}>Sandbox receipt: chargers and payments are simulated. Not a tax invoice.</Text> : null}
               <View style={styles.header}>
                 <View style={styles.markChip}>
@@ -59,6 +61,8 @@ export default function ReceiptSheet() {
                   <Text style={styles.secondaryBtnText}>Report issue</Text>
                 </Pressable>
               </View>
+              {live && sessionId ? <SessionQuestions key={sessionId} ask={(q) => liveDriver.askAboutSession(sessionId, q)} failed={liveDriver.failureWords} /> : null}
+              </ScrollView>
 
               <Pressable accessibilityRole="button" style={styles.closeBtn} onPress={closeReceipt}>
                 <Text style={styles.closeBtnText}>Close</Text>
@@ -86,7 +90,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10,37,39,0.55)',
     justifyContent: 'flex-end',
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   sheet: {
+    maxHeight: '92%',
     backgroundColor: colors.screenBg,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

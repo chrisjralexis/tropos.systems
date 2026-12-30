@@ -3,8 +3,8 @@
 // screens present the rules and the outcomes. A 409 means someone else changed the record: the screen reloads and
 // says so instead of overwriting.
 import { useState, type ReactNode } from 'react';
-import { useAsk } from '@tropos/ui-web';
-import { endOfList, todayHere } from '@tropos/shared';
+import { AskEvidence, useAsk, type EvidenceAnswer } from '@tropos/ui-web';
+import { CHARGER_QUESTIONS, endOfList, todayHere, WORK_QUESTIONS } from '@tropos/shared';
 import { btn, card, dark, errText, h, input, lbl, Loading, mono, Pill, sub, t16, Table, useLoad, type ConsoleProps } from './PlatformConsole';
 
 const isConflict = (e: unknown) => (e as any)?.status === 409 || (e as any)?.body?.error?.code === 'conflict';
@@ -93,6 +93,12 @@ export function SupportCasePanel({ client, toast, caseId, caseRef, state, assign
     </section>
   );
 }
+
+// ── Questions that Tropos answers from what it already knows (docs/120). They read, and change nothing. ──────────────
+export const ChargerQuestions = ({ client, tenantId }: ConsoleProps) => (tenantId ? <AskEvidence key={tenantId} level={2} title="Which chargers need a look?" intro="An outage that a charger reports, and data that is only missing, are kept apart. Nothing is sent to a charger." questions={CHARGER_QUESTIONS} failed={errText}
+  ask={(question) => client.request<EvidenceAnswer>('POST', `/v1/intelligence/evidence/operations.chargers:${tenantId}/ask`, { question })} /> : null);
+export const WorkQuestions = ({ client }: ConsoleProps) => <AskEvidence level={2} title="Is everything running?" intro="Background work and connections: what needs attention, and when each last succeeded. No organisation is named, and nothing is restarted." questions={WORK_QUESTIONS} failed={errText}
+  ask={(question) => client.request<EvidenceAnswer>('POST', '/v1/intelligence/evidence/core.work:platform/ask', { question })} />;
 
 // ── Failed background jobs (platform administrators) ───────────────────────────────────────────────────────────────
 export function JobFailures({ client, toast }: ConsoleProps) {

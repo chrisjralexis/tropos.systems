@@ -11,6 +11,9 @@ export function span(ms: number): string {
   const min = Math.floor(ms / 60_000), d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
   return d ? `${many(d, 'day')}${h ? ` ${h} h` : ''}` : h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
 }
+/** Between two moments that are shown to the minute: the same sum that a reader makes from the two. */
+export const between = (from: number, to: number): string => span((Math.floor(to / 60_000) - Math.floor(from / 60_000)) * 60_000);
+export const ago = (ms: number): string => (ms < 60_000 ? 'less than a minute ago' : `${span(ms)} ago`);
 /** The first few by name and the number of the others, so that a short list is never taken for the whole one. */
 export function named(xs: string[], most: number): string {
   const shown = xs.slice(0, most), rest = xs.length - shown.length;

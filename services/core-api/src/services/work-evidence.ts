@@ -10,7 +10,7 @@ import { connector } from '../integrations/energy/connectors';
 import type { Deps } from '../modules/common';
 import { RECURRING } from './engine';
 import { only, type Draft, type Item, type Source } from './evidence';
-import { many, moment, named, span } from './evidence-words';
+import { ago, many, moment, named } from './evidence-words';
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => v as string, ms = (t: unknown) => (t == null ? null : new Date(t as string).getTime()), MIN = 60_000;
@@ -43,7 +43,7 @@ export function workSource(deps: Deps): Source<true> {
       let trouble = 0, fine = 0, behind = false;
       for (const k of kinds) {
         const j = byKind.get(k), done = ms(j?.done), died = ms(j?.died), dead = Number(j?.dead ?? 0), again = Number(j?.again ?? 0), every = recurring.includes(k) ? RECURRING[k]!.every : null, name = WORK[k] ?? 'Other work', late = every != null && (done == null || t - done > lateAfter(every));
-        const last = done == null ? `${name}: no success is recorded.` : `${name} last succeeded on ${on(done)}, ${span(Math.max(0, t - done))} ago.`;
+        const last = done == null ? `${name}: no success is recorded.` : `${name} last succeeded on ${on(done)}, ${ago(Math.max(0, t - done))}.`;
         if (!late && !dead && !again) { fine++; say(`fine:${k}`, 'observation', last, JOBS, DID); continue; }
         trouble++; behind ||= late;
         say(`work:${k}`, 'observation', `${last}${every == null ? '' : late ? ` It should run ${often(every)}${done == null ? '.' : ', so at least one run is missing.'}` : ` It runs ${often(every)}.`}${dead ? ` ${many(dead, 'job')} of this kind ${dead === 1 ? 'was' : 'were'} given up after the last attempt, ${dead === 1 ? '' : 'the latest '}on ${on(died)}${done != null && died != null && done > died ? '; others have succeeded since' : ''}.` : ''}${again ? ` ${many(again, 'job')} failed and ${again === 1 ? 'is' : 'are'} waiting for another attempt.` : ''}${k === 'monitor.check' && late ? ' This check runs in the background worker, so everything that the worker does may be standing still.' : ''}`, JOBS, DID);

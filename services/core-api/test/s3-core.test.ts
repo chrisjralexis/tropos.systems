@@ -17,6 +17,7 @@ describe('which work needs attention, and when it last succeeded', () => {
     const e = await b.said(REF, U.admin), kinds = Object.keys(RECURRING).filter((k) => RECURRING[k]!.on(b.h.deps.cfg)); expect(e.text('value:summary')).toBe(`Of ${kinds.length} kinds of background work and connections, 0 need attention and ${kinds.length} do not.`);
     expect(e.text('fine:audit.seal')).toBe('Sealing the audit log last succeeded on 20 Nov 2026 at 14:59 UTC, 1 min ago.'); expect(e.slugs.filter((x) => /^(work|check):/.test(x))).toEqual([]);
   });
+  it('a success of this very minute', async () => { await b.sys(`UPDATE jobs SET updated_at=$1 WHERE kind='audit.seal'`, [b.at(0)]); expect((await b.said(REF, U.admin)).text('fine:audit.seal')).toBe('Sealing the audit log last succeeded on 20 Nov 2026 at 15:00 UTC, less than a minute ago.'); });
   it('late means that at least one run is missing: after two intervals, and not a minute before', async () => {
     const set = (min: number) => b.sys(`UPDATE jobs SET updated_at=$1 WHERE kind='audit.seal'`, [b.at(-min)]); await set(120); expect((await b.said(REF, U.admin)).slugs).toContain('fine:audit.seal');
     await set(121); const e = await b.said(REF, U.admin); expect(e.text('work:audit.seal')).toBe('Sealing the audit log last succeeded on 20 Nov 2026 at 12:59 UTC, 2 h 1 min ago. It should run every hour, so at least one run is missing.'); expect(e.slugs).toContain('check:worker'); await set(1);

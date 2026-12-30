@@ -28,7 +28,7 @@ import { Readiness } from './views/Readiness';
 import { FleetAccess } from './views/FleetAccess';
 import { Notice } from './views/Notice';
 import { Audit } from './views/Audit';
-import { ChargerMaintenance, GettingStarted, JobFailures, MessageDelivery, ReportingConsent, SupportCasePanel } from './Workflows';
+import { ChargerMaintenance, ChargerQuestions, GettingStarted, JobFailures, MessageDelivery, ReportingConsent, SupportCasePanel, WorkQuestions } from './Workflows';
 import { AiControls } from './AiControls';
 import { PrivacyRequests } from './views/PrivacyRequests';
 import { StorageReconciliation } from './StorageReconciliation';
@@ -243,6 +243,7 @@ export function Template({ v }: { v: V }) {
             {v.vDepot ? <Depot v={v} /> : null}
             {v.vCosts ? <Costs v={v} /> : null}
             {v.vOpOverview ? <OpOverview v={v} /> : null}
+            {v.vChargers && v.console ? <div style={{ marginBottom: '14px' }}><ChargerQuestions {...v.console} /></div> : null}
             {v.vChargers ? <Chargers v={v} /> : null}
             {v.vChargers && v.console && v.canWriteWorkOrders ? <div style={{ marginTop: '14px' }}><ChargerMaintenance {...v.console} /></div> : null}
             {v.vSessions ? <Sessions v={v} /> : null}
@@ -250,6 +251,7 @@ export function Template({ v }: { v: V }) {
             {v.vRevenue ? <Revenue v={v} /> : null}
             {v.vHostSite ? <HostSite v={v} /> : null}
             {v.vHealth ? <Health v={v} /> : null}
+            {v.vHealth && v.console && v.isPlatformAdmin ? <div style={{ marginTop: '14px' }}><WorkQuestions {...v.console} /></div> : null}
             {v.vHealth && v.console && v.isPlatformAdmin ? <div style={{ marginTop: '14px' }}><JobFailures {...v.console} /></div> : null}
             {v.vHealth && v.console && v.isPlatformAdmin ? <div style={{ marginTop: '14px' }}><MessageDelivery {...v.console} /></div> : null}
             {v.vHealth && v.console && v.isPlatformAdmin ? <div style={{ marginTop: '14px' }}><AiControls {...v.console} /></div> : null}

@@ -6,7 +6,7 @@
 import { SESSION_QUESTIONS, type EvidenceRef } from '@tropos/shared';
 import type { Deps } from '../modules/common';
 import { only, type Draft, type Item, type Source } from './evidence';
-import { many, moment, span } from './evidence-words';
+import { between, many, moment } from './evidence-words';
 import { effectivePaymentStatusSql } from './payments';
 
 type Row = Record<string, unknown>;
@@ -26,7 +26,7 @@ function payment(status: string | null, method: string): { text: string; open: s
 /** What happened, from the recorded state. The reason that a charger gave is not repeated: it is text of somebody else. */
 function course(v: Row, on: (t: unknown) => string, now: number): { text: string; ended: string | null; open: string | null } {
   const state = s(v.state), from = ms(v.started_at), to = ms(v.ended_at), asked = v.stop_requested_at != null, live = freshMs(v, now);
-  if (state === 'completed') return { text: from != null && to != null ? `You charged from ${on(from)} to ${on(to)}, ${span(to - from)}.` : 'The session was completed.', open: null,
+  if (state === 'completed') return { text: from != null && to != null ? `You charged from ${on(from)} to ${on(to)}, ${between(from, to)}.` : 'The session was completed.', open: null,
     ended: asked ? `A stop was requested in Tropos on ${on(v.stop_requested_at)}, and the charger ended the session.` : 'Tropos was not asked to stop it. It ended at the charger, for example because the car was full or the cable was pulled out; which of these is not recorded.' };
   if (state === 'failed') return v.failure_reason === 'cancelled by driver' ? { text: `The session was cancelled${to != null ? ` on ${on(to)}` : ''} before charging began.`, ended: null, open: null }
     : s(v.failure_reason)?.startsWith('start not confirmed') ? { text: `The charger did not confirm the start that was requested on ${on(v.requested_at)}, so Tropos gave the session up. It did not send the request a second time.`, ended: null, open: 'The start: whether the charger began to charge without confirming it is not known. If it did, the operator settles it from the records of the charger.' }

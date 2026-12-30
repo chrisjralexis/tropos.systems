@@ -30,10 +30,11 @@ afterAll(async () => { await b.h.close(); });
 describe('what needs investigation', () => {
   it('counts every charger in operation once, and none that is planned or retired', async () => {
     const e = await b.said(REF, op);
-    expect(e.text('value:summary')).toBe('8 chargers of this network are in operation: 1 is in contact and reports a fault, 3 have been silent for more than 15 min, 1 has never been in contact, 1 is in contact with an alarm still open, 1 is in contact and reports a connector out of service, and 1 is in contact without any of that.');
+    expect(e.text('value:summary')).toBe('8 chargers of this network are in operation: 1 is in contact and reports a fault, 3 have been silent for more than 15 min, 1 has never been in contact, 1 is in contact with an alarm still open, 1 is in contact and reports a connector out of service and 1 is in contact without anything to investigate.');
     expect(e.slugs.filter((x) => /^(fault|silent|never|alarm|closed):/.test(x)).sort()).toEqual(['alarm:chg_s3_still', 'closed:chg_s3_shut', 'fault:chg_s3_fault', 'never:chg_s3_new', 'silent:chg_s3_q1', 'silent:chg_s3_q2', 'silent:chg_s3_quiet']);
     expect(JSON.stringify(e)).not.toMatch(/chg_s3_plan|chg_s3_gone/); expect(e.evidence[0].coverage).toBe(0.5);
   });
+  it('groups without a charger are left out, but never that there is no fault or no silence', async () => { expect((await b.said('operations.chargers:ten_reap', U.operator)).text('value:summary')).toBe('8 chargers of this network are in operation: 1 is in contact and reports a fault, none has been silent for more than 15 min and 7 are in contact without anything to investigate.'); });
   it('a fault that the charger reports is evidence of an outage; silence never is, whatever was said before it', async () => {
     const e = await b.said(REF, op); expect(e.text('fault:chg_s3_fault')).toMatch(/in contact and reports a fault on connector 2\. That is evidence of an outage: the charger says so itself\. At least one other connector does not report a fault\./);
     expect(e.text('silent:chg_s3_quiet')).toBe('This charger has not been in contact for 1 h 35 min. That is missing data and not evidence of an outage: whether it charges is not known.');
@@ -57,7 +58,7 @@ describe('who may see it', () => {
     expect((await b.open(REF)).status).toBe(401); expect((await b.open('operations.chargers:ten_nobody', op)).status).toBe(404);
   });
   it('somebody who has one site sees its chargers, is told that these are not all, and learns nothing of the others', async () => {
-    const e = await b.said(REF, partOp); expect(e.text('value:summary')).toMatch(/^4 chargers at the sites you can see are in operation: 0 are in contact and report a fault, 2 have been silent/);
+    const e = await b.said(REF, partOp); expect(e.text('value:summary')).toMatch(/^4 chargers at the sites you can see are in operation: none is in contact and reports a fault, 2 have been silent/);
     expect(JSON.stringify(e)).not.toMatch(/s3-mall|Cost U Less|chg_s3_(fault|quiet|fine|still)/); expect(e.evidence[0].limitations.join(' ')).toMatch(/Only the sites that you can see are counted/);
   });
 });

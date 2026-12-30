@@ -12,7 +12,7 @@ import type { DbContext, Queryable } from '../db/db';
 import type { Deps } from '../modules/common';
 import { contactLimitMs } from './edge-monitor';
 import { only, type Draft, type Item, type Source } from './evidence';
-import { many, moment, named, span } from './evidence-words';
+import { ago, many, moment, named, span } from './evidence-words';
 import { GATEWAY_QUESTIONS } from '@tropos/shared';
 
 type Row = Record<string, unknown>;
@@ -90,7 +90,7 @@ export function gatewaySource(deps: Deps): Source<DbContext> {
 
       say('value:contact', 'observation', ended ? `This gateway was taken out of use on ${on(g.revoked_at)}, and nothing is expected from it any more. ${seen == null ? 'It was never in contact.' : `It was last in contact on ${on(seen)}.`}`
         : seen == null ? `This gateway has never been in contact.${active ? '' : ' It has not been approved yet, so it cannot deliver anything.'}`
-        : late ? `This gateway was last in contact on ${on(seen)}, ${span(t - seen)} ago. After ${span(limit)} without contact Tropos treats a gateway as out of contact.${active ? '' : ' Its key waits for approval, and until then it cannot deliver anything.'}`
+        : late ? `This gateway was last in contact on ${on(seen)}, ${ago(t - seen)}. After ${span(limit)} without contact Tropos treats a gateway as out of contact.${active ? '' : ' Its key waits for approval, and until then it cannot deliver anything.'}`
         : `This gateway was in contact within the last ${span(limit)}, as it should be.${active ? '' : ' Its key waits for approval, and until then it cannot deliver anything.'}`, LOG, OWN);
       say('value:delivery', 'observation', r.accepted == null ? `Tropos has never accepted a reading from it.${equipment.length ? '' : ' No equipment is connected to it in Tropos, so none is expected.'}`
         : `Tropos last accepted readings from it on ${on(r.accepted)}.${r.newest == null ? '' : ` The newest reading of the equipment that is connected now was measured on ${on(r.newest)}.`}${equipment.length ? '' : ' No equipment is connected to it at present, so no further reading is expected.'}`, LOG, 'By the clock of Tropos Core for the delivery, and by the clock of the gateway for the measurement.');
@@ -99,7 +99,7 @@ export function gatewaySource(deps: Deps): Source<DbContext> {
       const stretch = (x: Stretch) => (x.open ? `from ${on(x.from)} until now` : `from ${on(x.from)} to ${on(x.to)}`), latest = (xs: Stretch[]) => named([...xs].reverse().map(stretch), NAMED);
       const READ = `The readings that arrived, by the moment of measuring. A gap is a stretch of more than ${span(limit)} without a usable reading.`;
       if (gaps && !ended) {
-        const total = gaps.silent.reduce((a, x) => a + x.to - x.from, 0);
+        const minute = (x: number) => Math.floor(x / 60_000) * 60_000, total = gaps.silent.reduce((a, x) => a + minute(x.to) - minute(x.from), 0); // as a reader adds up the times that are shown
         say('value:gaps', 'observation', gaps.silent.length ? `Since ${on(from)} there ${gaps.silent.length === 1 ? 'is one gap' : `are ${gaps.silent.length} gaps`} in which no reading of any equipment exists, ${span(total)}${gaps.silent.length === 1 ? '' : ' together'}: ${latest(gaps.silent)}. That the readings are missing does not say that nothing was generated.`
           : `Since ${on(from)} there is no gap of more than ${span(limit)} in the readings as a whole.`, READ, OWN);
         for (const e of equipment.filter((x) => gaps.unread.has(x.deviceId))) {
