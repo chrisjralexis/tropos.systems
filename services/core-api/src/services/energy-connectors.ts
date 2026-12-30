@@ -114,7 +114,7 @@ async function pollOne(deps: Deps, c: Row, env: NodeJS.ProcessEnv, fetchImpl: ty
   let rows: ReturnType<typeof conn.normalise> = [];
   let normaliseError: string | null = null;
   const capacityKwp = Number(siteRow?.dc_kwp ?? NaN);
-  try { rows = conn.normalise(payload, TZ, { capacityKwp: Number.isFinite(capacityKwp) ? capacityKwp : null }); } catch (e) { normaliseError = (e as Error).message; }
+  try { rows = conn.normalise(payload, TZ, { capacityKwp: Number.isFinite(capacityKwp) ? capacityKwp : null, timeZone: String(siteRow?.timezone ?? 'UTC') }); } catch (e) { normaliseError = (e as Error).message; }
   const raw = JSON.stringify(payload);
   const sha = createHash('sha256').update(raw).digest('hex');
   const res = await deps.db.sys(async (q) => {

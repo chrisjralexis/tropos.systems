@@ -31,6 +31,21 @@ never moved to another commit (a correction is a new version).
 - **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
 - **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
 
+### Figures of Energy, checked again from outside (Stage 5)
+
+- **Fixed (Energy):** a facility in a territory without an emission factor had avoided emissions with the factor of Grenada, in the indicators, for the assistant and in the report. Now "—" with the reason. The Driver app does the same for a charging session.
+- **Fixed (Energy, connectors; off by default):** a manufacturer's portal was believed whatever it sent. A negative value, or one above twice what the array can give in a quarter hour, is kept as doubtful without a number; another unit than Wh or kWh is an error. A window over a change of the clocks is stored at the right hours.
+- **Fixed (Energy):** no channel can be negative, from any door. One report had 46 and 47 kWh for the same days.
+- **Fixed (Energy):** generation in a file that says kWh/m² is refused.
+- **Fixed (Energy):** of a day of which only the night was read, yield and avoided emissions are not known; they were 0.
+- **Fixed (Energy):** readings of the last hour of a running day no longer produce "the other meters show more, of which the generation was not read".
+- **Fixed (Energy):** losses, deviation, yield and the sums of the grid say when they cover a part of the period only.
+- **Added (Energy):** the two tariffs can be entered and confirmed on the page of a facility. Until then every amount says that they are placeholders, also after a change. No screen and no address of the API could do that.
+- **Changed (Energy):** report renderer 3.1: the emission factor with its value, method, source and years. Reports that were approved and not yet issued go back for review; issued ones stay as they are.
+- **Changed (API):** `figureNotes` has `generation`, `gridImport` and `gridExport`; a facility has `tariffs` for those who may see money; `tariffsConfirmed` can be sent with an update of the facility.
+- **Migrations:** `0099_energy_not_negative.sql` (additive; rows that are there already are not looked at: its head has the question to ask before).
+- **Operational validation required:** an engineer reads the definitions in [53 §4b](docs/53-energy-data.md).
+
 ### One finding from Energy to the site and back (Stage 2)
 
 - **Added (Energy):** the output check on the page of a facility: was the output of the last seven whole days low, what does that rest on, what could explain it, what is not known. A check on site can be ordered from it; the work and the output since then are two different lines.

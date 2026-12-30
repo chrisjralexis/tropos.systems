@@ -103,10 +103,12 @@ export interface EnergySiteSummaryDto {
   /** Savings from the solar energy alone. null when the readings cannot prove them (figureNotes says why), when no tariff is recorded, and when the
    *  caller's role may not see financial figures (e.g. O&M technician). */
   estimatedSavings: Money | null;
+  /** false: nobody has compared the rates with a bill, and every amount made with them is said to rest on placeholders. */
+  tariffsConfirmed: boolean;
   /** What the bill of the whole installation changed by, solar and battery together; negative when it went up. Only for a facility with a battery. */
   systemSavings: Money | null;
   /** For a person: why a figure is null, or what part of the energy it rests on. null: nothing to say. (Stage 1, domain/solar-use.ts.) */
-  figureNotes: { selfConsumption: string | null; selfSufficiency: string | null; estimatedSavings: string | null; systemSavings: string | null };
+  figureNotes: { generation: string | null; gridImport: string | null; gridExport: string | null; selfConsumption: string | null; selfSufficiency: string | null; estimatedSavings: string | null; systemSavings: string | null };
   /** Figures above that cover a part of the period only. They are not a figure of the whole period and are in no sum. */
   partialFigures: ('selfConsumption' | 'selfSufficiency' | 'estimatedSavings' | 'systemSavings')[];
   /** Which readings the figures of solar use rest on, each with its denominator. null for a facility that was not in service. */

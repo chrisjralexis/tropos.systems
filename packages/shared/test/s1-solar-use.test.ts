@@ -174,7 +174,7 @@ describe('the indicators', () => {
   it('without a tariff there is no amount and that is the reason', () => expect(kpis(find('F04-02'), { tariffs: { importMinorPerKwh: null, exportMinorPerKwh: null, confirmed: false } }).estimated_savings).toMatchObject({ value: null, note: 'no tariff is recorded for this facility' }));
   it('hide every amount, and what is said about it, from a role that may not see money', () => {
     for (const k of computePerformance(input(find('F03-01'))).map(withoutMoney)) if (MONEY_KPIS.has(k.id)) expect(k).toEqual({ id: k.id, value: null, unit: 'currency', provenance: 'unavailable' }); else expect(k.id).not.toMatch(/saving/);
-    const s = hideMoney({ estimatedSavings: { amountMinor: 1, currency: 'XCD' }, systemSavings: { amountMinor: 2, currency: 'XCD' }, figureNotes: { selfConsumption: 'a', selfSufficiency: 'b', estimatedSavings: 'c', systemSavings: 'd' } });
-    expect(s).toEqual({ estimatedSavings: null, systemSavings: null, figureNotes: { selfConsumption: 'a', selfSufficiency: 'b', estimatedSavings: null, systemSavings: null } });
+    const s = hideMoney({ estimatedSavings: { amountMinor: 1, currency: 'XCD' }, systemSavings: { amountMinor: 2, currency: 'XCD' }, figureNotes: { generation: 'g', gridImport: null, gridExport: null, selfConsumption: 'a', selfSufficiency: 'b', estimatedSavings: 'c', systemSavings: 'd' } });
+    expect(s).toEqual({ estimatedSavings: null, systemSavings: null, figureNotes: { generation: 'g', gridImport: null, gridExport: null, selfConsumption: 'a', selfSufficiency: 'b', estimatedSavings: null, systemSavings: null } });
   });
 });

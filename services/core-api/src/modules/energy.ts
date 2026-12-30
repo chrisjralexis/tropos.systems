@@ -15,7 +15,7 @@ import {
   isCurrency,
   avoidedSolarKg, energyValueMinor, expectedBy, expectedGenerationKwh, hideMoney, money, performanceRatio, solarUse, withheld, type Figure,
   DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
-  MIN_COVERAGE, DEFAULT_TIMEZONE, expectedIntervals, localDate, serviceWindow } from '@tropos/shared';
+  MIN_COVERAGE, DEFAULT_TIMEZONE, expectedIntervals, localDate, serviceWindow, daylightWasRead, ONLY_NIGHT, totalNotes } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth, plausibleYear } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
@@ -121,11 +121,12 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
     // masquerade as underperformance: not intervals that were imported empty either, and not the nights that a portal leaves out (C.10.8A).
     const coveredDays = num(a?.n_day) / DAYLIGHT_INTERVALS;
     const expected = expectedGenerationKwh(kwp, num(s.ref_yield_kwh_per_kwp_day) * coveredDays);
-    // No generation data → no yield, PR, underperformance or avoided emissions: missing is never zero (Phase 6 WS3).
-    const hasGen = a?.gen != null;
+    const use = planned ? null : solarUse(solar.get(s.id as string) ?? [], { battery: battery[at]!, kwp, first: localDate(service[at]!.from, zoneOf(s)), expected: expectedBy(service[at]!, now, zoneOf(s)) });
+    // No generation data → no yield, PR, underperformance or avoided emissions: missing is never zero (Phase 6 WS3). Of a day of which only the night
+    // was read nothing is known either (stage 5).
+    const onlyNight = a?.gen != null && !!use && !daylightWasRead(use.evidence, t.generationKwh), hasGen = a?.gen != null && !onlyNight, parts = use ? totalNotes(use.evidence) : null;
     const pr = hasGen ? performanceRatio(t.generationKwh, kwp, t.poaIrradiationKwhM2) : null;
     const prov = { generation: (a?.src_gen ?? 'unavailable') as Provenance, consumption: (a?.src_cons ?? 'unavailable') as Provenance, gridImport: (a?.src_imp ?? 'unavailable') as Provenance, gridExport: (a?.src_exp ?? 'unavailable') as Provenance };
-    const use = planned ? null : solarUse(solar.get(s.id as string) ?? [], { battery: battery[at]!, kwp, first: localDate(service[at]!.from, zoneOf(s)), expected: expectedBy(service[at]!, now, zoneOf(s)) });
     const [tariff, credit] = [s.import_tariff_minor_per_kwh, s.export_credit_minor_per_kwh], priced = currency && tariff != null && credit != null ? currency : null;
     const worth = (kwh: { usedKwh: number; exportedKwh: number } | null) => (priced && kwh ? money(energyValueMinor(kwh.usedKwh, kwh.exportedKwh, num(tariff), num(credit)), priced) : null);
     const shown = <T,>(f: Figure<T> | undefined): T | null => (f && !withheld(f) ? f.value : null), part = <T,>(f: Figure<T> | undefined): boolean => !!f && !withheld(f) && !!f.partial, said = <T,>(f: Figure<T> | undefined): string | null => (!f ? null : withheld(f) ? f.text : f.note ?? null);
@@ -136,14 +137,15 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
       chargingSiteId: (s.charging_site_id as string) ?? null,
       recordKind: (s.record_kind as 'client' | 'project' | 'synthetic') ?? 'client', acKw: s.ac_kw == null ? null : num(s.ac_kw), locationPrecision: (s.location_precision as 'surveyed' | 'approximate') ?? 'surveyed',
       period: { from: from.toISOString(), to: to.toISOString() },
-      generationKwh: orNull(a?.gen), consumptionKwh: orNull(a?.cons), gridImportKwh: orNull(a?.imp), gridExportKwh: orNull(a?.exp),
+      generationKwh: hasGen ? orNull(a?.gen) : null, consumptionKwh: orNull(a?.cons), gridImportKwh: orNull(a?.imp), gridExportKwh: orNull(a?.exp),
       provenance: prov as Record<keyof typeof prov, 'measured'>,
       timezone: String(s.timezone ?? 'UTC'),
       selfConsumption: shown(use?.selfConsumption), selfSufficiency: shown(use?.solarShare), specificYield: hasGen ? specificYield(t.generationKwh, kwp) : null, performanceRatio: pr,
       expectedKwh: expected, underperformance: hasGen ? underperformance(t.generationKwh, expected, pr) : null,
       avoidedKgCo2: hasGen && factor ? avoidedSolarKg(t.generationKwh, factor) : null, emissionFactorId: factor?.id ?? null,
       estimatedSavings: worth(shown(use?.solarEnergy)), systemSavings: worth(whole && { usedKwh: whole.avoidedImportKwh, exportedKwh: whole.exportedKwh }),
-      figureNotes: { selfConsumption: said(use?.selfConsumption), selfSufficiency: said(use?.solarShare), estimatedSavings: said(use?.solarEnergy) ?? noTariff, systemSavings: use?.battery ? said(use.wholeSystem) ?? noTariff : null },
+      figureNotes: { generation: onlyNight ? ONLY_NIGHT : hasGen ? parts?.generation ?? null : null, gridImport: a?.imp != null ? parts?.gridImport ?? null : null, gridExport: a?.exp != null ? parts?.gridExport ?? null : null,
+        selfConsumption: said(use?.selfConsumption), selfSufficiency: said(use?.solarShare), estimatedSavings: said(use?.solarEnergy) ?? noTariff, systemSavings: use?.battery ? said(use.wholeSystem) ?? noTariff : null },
       partialFigures: [...(part(use?.selfConsumption) ? ['selfConsumption' as const] : []), ...(part(use?.solarShare) ? ['selfSufficiency' as const] : []), ...(part(use?.solarEnergy) ? ['estimatedSavings' as const] : []), ...(use?.battery && part(use.wholeSystem) ? ['systemSavings' as const] : [])],
       solarEvidence: use && solar.has(s.id as string) ? { battery: use.battery, ...use.evidence } : null,
       tariffsConfirmed: !!s.tariffs_confirmed,
@@ -258,13 +260,14 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         LEFT JOIN LATERAL (SELECT id, title FROM work_orders WHERE alarm_id=a.id AND state NOT IN ('done','cancelled') ORDER BY created_at LIMIT 1) w ON true
         WHERE a.energy_site_id=$1 ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`, [s.id])).rows;
       const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
-      return { summary, series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
+      const tariffs = { importMinorPerKwh: num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null };
+      return { summary, tariffs, series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
     if (!canSeeMoney(p)) out.summary = hideMoney(out.summary!);
     const assigns = siteAllowed(p, 'workorders.write', out.summary!.tenantId, out.summary!.id); // who does the job is said to those who may assign it
     return c.json({
-      ...out.summary,
+      ...out.summary, tariffs: canSeeMoney(p) ? out.tariffs : null, // whoever confirms a rate has to see it (stage 5)
       bucket: ((b) => (b === 'hour' || b === 'month' || b === 'year' ? b : 'day'))(c.req.query('bucket')),
       reportPeriod: { from: per.fromDate, to: per.toDate, timeZone: per.timeZone, basis: 'Local calendar days in the site time zone; "to" is exclusive. Series buckets start at local midnight.' },
       series: out.series.map((r) => ({ t: String(r.t instanceof Date ? r.t.toISOString().slice(0, 19) : r.t), generationKwh: r.gen == null ? null : num(r.gen), consumptionKwh: r.cons == null ? null : num(r.cons), gridImportKwh: r.imp == null ? null : num(r.imp), gridExportKwh: r.exp == null ? null : num(r.exp),

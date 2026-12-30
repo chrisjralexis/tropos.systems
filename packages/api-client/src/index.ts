@@ -103,6 +103,8 @@ export type Spending = {
 export type ResolvedCharger = { siteId: string; siteName: string; chargerId: string; ocppId: string; connectorNo: number; standard: string; powerKw: number | null;
   status: string; statusObservedAt?: string | null; access: 'public' | 'restricted'; startable: boolean; tariff: TariffSummary | null };
 export interface EnergySiteDetail extends EnergySiteSummaryDto {
+  /** What a kWh from the grid costs and one delivered to it is worth, in minor units. null for a role that may not see money. */
+  tariffs: { importMinorPerKwh: number; exportCreditMinorPerKwh: number; currency: string | null } | null;
   bucket: 'day' | 'hour'; timezone: string;
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */
   series: { t: string; generationKwh: number | null; consumptionKwh: number | null; gridImportKwh: number | null; gridExportKwh: number | null; batterySocPct: number | null; complete: boolean }[];
