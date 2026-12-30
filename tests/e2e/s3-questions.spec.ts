@@ -48,6 +48,8 @@ test('Transition: which years can be compared, and what a viewer is not told', a
 test('Driver: what explains an own session, on a telephone; nobody else may ask', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto(DRIVER); await page.getByText('Sign in', { exact: true }).click(); await page.getByText(/^Continue/).click(); await expect(page.getByText('SANDBOX', { exact: true })).toBeVisible();
   await page.getByText('History', { exact: true }).last().click(); await page.getByRole('button', { name: /kWh/ }).first().click();
+  // Until its fade of 0.3 s is over, the sheet has aria-modal and no role yet (react-native-web, Modal); what counts is the sheet that is open.
+  await expect(page.getByRole('dialog')).toBeVisible();
   const q = page.getByRole('button', { name: 'What explains this session?' }); await q.scrollIntoViewIfNeeded(); await q.click(); const answer = page.getByText(/^You charged from |^The session /).first(); await expect(answer).toBeVisible();
   await expect(page.getByText(/The meter of the charger counted [\d.]+ kWh|How much energy went into the car is not known/)).toBeVisible(); await expect(page.getByText(/^Not known: /)).toBeVisible(); await page.screenshot({ path: path.join(SHOTS, 'driver-390.png') }); await clean(page, 'Driver');
   await page.getByRole('button', { name: 'What is still open?' }).click(); await expect(page.getByText(/^Nothing is open|^Still open/).first()).toBeVisible();
