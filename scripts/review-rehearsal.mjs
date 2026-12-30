@@ -308,12 +308,14 @@ async function rehearse(args) {
   const MGR = 's4.manager',
     REV = 's4.reviewer',
     OWN = 's4.owner',
+    LEAVER = 's4.leaver', // somebody who leaves the customer between the backup and the loss
     SVC = 'service.manager',
     TECH = 'field.technician',
     SUP = 'field.supervisor',
     ADMIN = 'admin',
     T = 'ten_s4_customer';
 
+  let leaver = '';
   try {
     begin('A system of its own: schema, a login without special rights, an API and a worker');
     cli(first, 'migrate');
@@ -354,11 +356,13 @@ async function rehearse(args) {
       [MGR, 'energy_manager'],
       [REV, 'energy_manager'],
       [OWN, 'energy_owner'],
+      [LEAVER, 'energy_manager'],
     ]) {
       const i = await post('s4.admin', '/v1/invitations', { tenantId: T, email: mail(who), role });
-      await must(null, 'POST', '/v1/invitations/accept', { token: i.token, displayName: `SYNTHETIC ${role}` });
+      const accepted = await must(null, 'POST', '/v1/invitations/accept', { token: i.token, displayName: `SYNTHETIC ${role}` });
+      if (who === LEAVER) leaver = accepted.userId;
       does('customer administrator', 'enter', `an invitation (${role})`);
-      does({ [MGR]: 'energy manager', [REV]: 'second reviewer', [OWN]: 'owner' }[who], 'enter', 'the account, from the invitation');
+      does({ [MGR]: 'energy manager', [REV]: 'second reviewer', [OWN]: 'owner', [LEAVER]: 'second reviewer' }[who], 'enter', 'the account, from the invitation');
     }
     await post(MGR, '/v1/energy/sites', {
       tenantId: T,
@@ -662,6 +666,12 @@ async function rehearse(args) {
     does('technician', 'enter', 'a second defect, without a connection');
     await until(async () => (await letters(first))[0] === 'sent 1');
     check('meanwhile the invitation is sent', ['sent 1'], await letters(first));
+    const facilities = async (who) => ((await call(who, 'GET', '/v1/energy/sites')).json?.data ?? []).filter((x) => x.id === S).length,
+      goes = () => post('s4.admin', '/v1/memberships/revoke', { userId: leaver, tenantId: T, role: 'energy_manager' });
+    const could = await facilities(LEAVER);
+    await goes();
+    does('customer administrator', 'decide', 'somebody leaves: their access ends', NOWHERE);
+    check('somebody whose access has ended sees the facility no more', [1, 0], [could, await facilities(LEAVER)]);
     end();
 
     begin('The system is lost, and brought back from the backup into another database');
@@ -727,9 +737,15 @@ async function rehearse(args) {
     );
     check(
       'the tool of the runbook lists everything that was recorded after the backup, by action and without content',
-      [[], true, true, false],
-      [missed, /field\.visit\.start/.test(since), /field_observations +0 rows then, 1 now/.test(since), /thick dust/.test(since)],
+      [[], [true, true], true, false],
+      [missed, [begins, dust].map((x) => since.includes(x.opId)), /field_observations +0 rows then, 1 now/.test(since), /thick dust/.test(since)],
     );
+    // What was taken back after the backup is in force again. The runbook puts it first, before anybody can sign in and before the worker starts.
+    check('it puts first what was taken back meanwhile', true, new RegExp(`FIRST[^]*membership\\.revoked +user +${leaver}[^]*Recorded since then`).test(since));
+    check('the person who had left is let in again by the copy', 1, await facilities(LEAVER));
+    await goes();
+    does('customer administrator', 'decide', 'the access of that person ends once more', [['membership.revoked', 's4.admin']]);
+    check('until their access is ended once more', 0, await facilities(LEAVER));
     check('exactly the two records from after the backup are lost', ['visit.transition', 'observation.create'], step.lost);
     times.workLost = lostAt - taken;
     const back = (await get(MGR, `/v1/energy/sites/${S}/reports`)).data;
@@ -749,6 +765,8 @@ async function rehearse(args) {
     check('the history of the equipment is the same', exchanged, await equipment());
     const own = cli(second, 'verify', { DATABASE_URL: url, OBJECT_STORAGE: 'local', OBJECT_STORAGE_DIR: restored, DEV_AUTH_SECRET: secret });
     check("the product's own check of the restored system passes", true, /all required checks passed/.test(own));
+    const read = cli(second, 'documents-verify', { DATABASE_URL: url, OBJECT_STORAGE: 'local', OBJECT_STORAGE_DIR: restored, DEV_AUTH_SECRET: secret });
+    check('and it reads every stored file and finds it as it was uploaded', true, /documents-verify: 1 files read .*, 0 missing, 0 changed, 0 not readable/.test(read));
     const v0 = (await get(TECH, `/v1/field/visits/${visit}`)).visit;
     check('the visit is where the backup left it: accepted, not begun', 'accepted', v0.state);
     const verify = async () => {
@@ -1094,8 +1112,8 @@ async function rehearse(args) {
     const inLog = effort.filter((e) => Array.isArray(e.proof)).length;
     check(`${inLog} decisions stand in the audit log, each with the person who took it`, sorted(wanted), sorted(found));
     check(
-      'the others: two stand in the record of the comparison, and one nowhere, the opening of the restored system',
-      [2, ['the system is opened again']],
+      'the others: two stand in the record of the comparison, and two nowhere: an access that ended just before the loss, and the opening of the restored system',
+      [2, ['somebody leaves: their access ends', 'the system is opened again']],
       [
         effort.filter((e) => e.kind === 'decide' && e.proof === COMPARISON).length,
         effort.filter((e) => e.kind === 'decide' && !Array.isArray(e.proof) && e.proof !== COMPARISON).map((e) => e.what),

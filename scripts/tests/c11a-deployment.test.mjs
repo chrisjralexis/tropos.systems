@@ -64,6 +64,11 @@ test('a stored file that is gone: what is there reaches the other provider, and 
   const r = night((_w, sh) => sh('scripts/objects-backup.sh', 'for x in tar.gz tar.gz.sha256 manifest; do echo "files $x" > "$1/tropos-objects-20260101T000000Z.$x"; done; exit 3'), 'KEEP_LOCAL_DAYS="0"\n');
   assert.equal(r.status, 3); assert.equal(r.remote.length, 7); assert.equal(r.told.match(/alert/g)?.length, 1); assert.doesNotMatch(r.told, /ping/); assert.equal(r.old, true, 'an older copy may be the only one that has the file');
 });
+test('the storage of the files is away: the copy of the database reaches the other provider all the same, and the night has failed (Stage 5)', linux, () => {
+  const r = night((_w, sh) => sh('scripts/objects-backup.sh', 'exit 1'), 'KEEP_LOCAL_DAYS="0"\n');
+  assert.equal(r.status, 1); assert.deepEqual(r.remote.map((f) => f.replace(/^.*Z\./, '')).sort(), ['dump', 'dump.files', 'dump.manifest', 'dump.sha256']);
+  assert.equal(r.told.match(/alert/g)?.length, 1); assert.doesNotMatch(r.told, /ping/); assert.equal(r.old, true);
+});
 test('settings that others can read are refused before anything is done', linux, () => {
   const r = night((w) => chmodSync(path.join(w, 'env'), 0o644)); assert.equal(r.status, 2); assert.equal(r.remote.length, 0); assert.match(r.stderr, /chmod 600/);
 });

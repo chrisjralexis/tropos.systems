@@ -17,7 +17,7 @@ export async function inspectRuntimeIdentity(db: Db): Promise<RuntimeIdentity | 
   if (db.kind !== 'pg') return null;
   const r = (await db.query<{
     login: string; rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean; owned: number; owns_schema: boolean; owns_db: boolean;
-    can_create: boolean; custodian: boolean; system: boolean; app: boolean;
+    can_create: boolean; custodian: boolean; system: boolean; app: boolean; passing: string | null;
   }>(`SELECT current_user AS login, r.rolsuper, r.rolbypassrls, r.rolcreaterole,
        (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relowner = r.oid)::int AS owned,
@@ -29,7 +29,8 @@ export async function inspectRuntimeIdentity(db: Db): Promise<RuntimeIdentity | 
        CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tropos_system')
             THEN pg_has_role(current_user, 'tropos_system', 'USAGE') ELSE false END AS system,
        CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tropos_app')
-            THEN pg_has_role(current_user, 'tropos_app', 'SET') ELSE false END AS app
+            THEN pg_has_role(current_user, 'tropos_app', 'SET') ELSE false END AS app,
+       (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('tropos_app', 'tropos_system') AND (rolsuper OR rolbypassrls)) AS passing
      FROM pg_roles r WHERE r.rolname = current_user`)).rows[0]!;
   const p: string[] = [];
   if (r.rolsuper) p.push('is a superuser');
@@ -42,6 +43,8 @@ export async function inspectRuntimeIdentity(db: Db): Promise<RuntimeIdentity | 
   if (r.custodian) p.push('holds tropos_evidence_custodian');
   if (!r.system) p.push('is not a member of tropos_system (system paths would be denied)');
   if (!r.app) p.push('cannot SET ROLE tropos_app (request transactions would be denied)');
+  // A request works as tropos_app, not as the login. Roles are in no backup and are made by hand on a new server, so theirs is asked as well (Stage 5).
+  if (r.passing) p.push(`works as ${r.passing}, which may pass row-level security (superuser or BYPASSRLS)`);
   return { login: r.login, problems: p };
 }
 

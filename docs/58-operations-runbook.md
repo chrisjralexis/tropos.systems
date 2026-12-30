@@ -33,6 +33,7 @@ Rehearsed in CI on a new server (`scripts/staging-rehearsal.mjs recover`).
 
 Never restore over the live database. The live one stays as it is until the copy is verified: it is evidence, and what is missing in the copy can be read from it.
 
+0. **Stop what is left of the old system,** its worker first. A worker that goes on in the lost system does the same work as the one of the copy: it sends the same messages, and what it writes is lost.
 1. **New places:** an empty database (on a new server: `deploy/managed-db-setup.sql` first) and an empty bucket.
 2. **Database:** `TARGET_DATABASE_URL=<schema owner> TROPOS_IMAGE=<the release, by digest> scripts/db-restore.sh <file>.dump`.
    Bring the `.sha256` and the `.manifest` with the `.dump`: without them it refuses before it writes anything, because nobody could say whether the copy is the original (`TROPOS_OLD_BACKUP=yes` restores without them, and says what was
@@ -40,13 +41,15 @@ Never restore over the live database. The live one stays as it is until the copy
    migrations. "The manifest is not complete" means that the manifest was cut off or changed: take the one of the other copy.
 3. **On a new server** the rights of the running login come from step 1; nothing is granted afterwards (C.11A).
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
-5. **Look at what starts by itself.** Step 2 ends with the work that waits in the copy. It begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss waits in the copy
-   and is sent a second time; the link of an invitation works once all the same. Where that is not wanted, start the API without the worker and cancel the message (Operations → *Platform console* → *Messages*). The other jobs
-   are made to be run twice. A job that was under way when the system was lost is taken up after five minutes.
-   **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
-   `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
-6. **What is missing:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. The incident owner decides who enters it again.
-   Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
+5. **Start the API of the same release, without the worker and without public hosts,** with the new `DATABASE_URL` and `S3_BUCKET`. Then in its container: `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored
+   file and compares it with the hash recorded at its upload.
+6. **What is missing, and what came back:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id.
+   **First what was taken back.** Access, consent, a role or an invitation that somebody ended after the backup is in force again in the copy. The list begins with it. End each of them once more before anybody can sign in.
+   When the old database cannot be read, ask every customer whether they ended anybody's access since the time of the backup.
+   **Then the work that starts by itself.** Step 2 ended with what waits in the copy; it begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss is sent a second time;
+   the link of an invitation works once all the same. Cancel what is not wanted (Operations → *Platform console* → *Messages*). The other jobs are made to be run twice, and a job that was under way when the system was lost is
+   taken up after five minutes. **Now start the worker.**
+   **Then what was lost.** The incident owner decides who enters it again. Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
    **Phones, technicians on site first:** a phone does not send again what the lost server had confirmed. What it still holds it sends by itself when it is opened, and Core refuses it while the start of its visit is lost.
    Have the lost records entered again, the start first. Then look at what waits for a decision (Energy → *Field work* → *Work not saved*), and have each refused record entered again before it is closed there.
    When the old database cannot be read, ask everybody who recorded something since the time of the backup ([121 §2](121-pilot-review-rehearsal.md#2--loss-and-recovery)).
