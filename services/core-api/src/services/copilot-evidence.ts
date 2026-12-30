@@ -39,8 +39,12 @@ export function copilotCautions(evidence: Evidence[], basis: DataBasis, service:
   if (service) out.push({ kind: 'partial', text: service, evidence: [] });
   const empty = items.filter((e) => e.value === null);
   if (empty.length) out.push({ kind: 'no_data', text: `These have no value, so nothing can be concluded about them. ${list(empty)}.`, evidence: empty.map((e) => e.ref) });
-  const partial = items.filter((e) => e.value !== null && /^(?:covers|includes hourly)/.test(e.note ?? ''));
+  // Also what stands in the middle of a note: a day that was left out, or an export that was silent for hours (stage 1).
+  const partial = items.filter((e) => e.value !== null && /^(?:covers|includes hourly)|\bcovers\b|left out|what is missing is not|not in this figure/i.test(e.note ?? ''));
   if (partial.length) out.push({ kind: 'partial', text: `These do not cover the whole period. ${list(partial)}.`, evidence: partial.map((e) => e.ref) });
+  // What the meters could not prove against each other stays beside the figure here as well (domain/solar-use.ts).
+  const unsure = items.filter((e) => e.value !== null && /\bnot checked: |could not be compared|only roughly|\baccount for\b/.test(e.note ?? ''));
+  if (unsure.length) out.push({ kind: 'assumption', text: `The other meters do not confirm these, or only in part. ${list(unsure)}.`, evidence: unsure.map((e) => e.ref) });
   const assumed = items.filter((e) => e.value !== null && /placeholders/.test(e.note ?? ''));
   if (assumed.length) out.push({ kind: 'assumption', text: `These rest on values that nobody has confirmed. ${list(assumed)}.`, evidence: assumed.map((e) => e.ref) });
   // Alarms recorded as critical or major are the plant's own severity, not a judgement made here.

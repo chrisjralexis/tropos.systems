@@ -19,7 +19,7 @@ import type { Queryable } from '../db/db';
 import { deriveRecommendations, type DataBasis } from '../services/energy-report';
 import { copilotCautions, copilotEvidence } from '../services/copilot-evidence';
 import { CHANNELS, markOf } from '../services/energy-basis';
-import { EQUIPMENT_SQL, equipmentIn } from '../services/equipment';
+import { batteryDays, EQUIPMENT_SQL, equipmentIn } from '../services/equipment';
 import { ApiError, notFound } from '../http/errors';
 import { lifecycleAt, serviceOf } from './energy';
 
@@ -84,7 +84,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const kpis = planned ? [] : computePerformance({
     dcKwp: num(s.dc_kwp), days, service: { from: service.from.getTime(), to: service.to.getTime() }, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), timeZone: zone,
     intervals: data.iv.map((r) => performanceInterval(r)),
-    inverterCount: inverters.reduce((a, d) => a + d.share, 0), batteryUsableKwh: battery || null, batteryRecorded: equipment.some((d) => d.kind === 'battery'),
+    inverterCount: inverters.reduce((a, d) => a + d.share, 0), batteryUsableKwh: battery || null, batteryRecorded: batteryDays(data.devices),
     // A fault of a device counts in the days of its service: from its first day, and to its last also when nobody cleared the alarm.
     inverterFaults: data.alarms.filter((a) => inverterOf.has(a.device_id as string) && (a.severity === 'major' || a.severity === 'critical'))
       .map((a) => ({ inverter: a.device_id as string, raisedAt: Math.max(new Date(a.raised_at as string).getTime(), inverterOf.get(a.device_id as string)!.since), clearedAt: Math.min(a.cleared_at ? new Date(a.cleared_at as string).getTime() : Infinity, inverterOf.get(a.device_id as string)!.until) })),

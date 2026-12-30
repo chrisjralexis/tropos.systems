@@ -83,9 +83,11 @@ Folder: `services/core-api/src/services`
 | [`energy-report-input.ts`](../../../services/core-api/src/services/energy-report-input.ts) | What a client report of one facility and period says, gathered from the database: the same input for a preview (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. |
 | [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |
 | [`engine.ts`](../../../services/core-api/src/services/engine.ts) | Background engine: advances simulated sessions, drains the payment outbox, emits simulator heartbeats and runs durable jobs (monitoring, retention, notifications, scheduled reports, maintenance plans, webhook processing). |
+| [`equipment.ts`](../../../services/core-api/src/services/equipment.ts) | The equipment that a facility had in a period, not the one it has today (C.10.7). |
 | [`fiscal-years.ts`](../../../services/core-api/src/services/fiscal-years.ts) | Methodology-neutral fiscal-year views for Tropos Transition. |
 | [`handlers.ts`](../../../services/core-api/src/services/handlers.ts) | Job handlers run by the engine. |
 | [`html.ts`](../../../services/core-api/src/services/html.ts) | The one HTML escaper of Tropos Core (reports, receipts, e-mail). C.10.4: it existed five times; a correction to one copy would have left the others open. |
+| [`import-columns.ts`](../../../services/core-api/src/services/import-columns.ts) | What the columns of an energy file say about its readings, before a single one is stored: in which unit they are, and whether they are readings at all (stage 1, F01 and F02 of the audit of C.11I). modules/energy-import.ts reads … |
 | [`intelligence.ts`](../../../services/core-api/src/services/intelligence.ts) | Phase C.8.6–C.8.7: Tropos Intelligence gateway (docs/83-tropos-intelligence.md, governance docs/84). |
 | [`jobs.ts`](../../../services/core-api/src/services/jobs.ts) | Durable background jobs (Postgres table `jobs`): enqueue with optional de-duplication key, exponential backoff on failure, dead-lettering after max attempts (alerted), and recovery of jobs whose worker died (lock expiry). |
 | [`messages.ts`](../../../services/core-api/src/services/messages.ts) | Provider-independent transactional messages (docs/77-transactional-communications.md). |
@@ -99,6 +101,7 @@ Folder: `services/core-api/src/services`
 | [`public-records.ts`](../../../services/core-api/src/services/public-records.ts) | Storage of one parsed public-data record, shared by every source adapter (Phase 6.7.3). |
 | [`report-words.ts`](../../../services/core-api/src/services/report-words.ts) | The words of customer reports (B55; wording approved by REAP's owner on 22 December 2026, docs/qa/phase-c10.3b-report.md). |
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
+| [`solar-use-sql.ts`](../../../services/core-api/src/services/solar-use-sql.ts) | The sums behind solar use and savings, added up by the database for the site page and the portfolio (packages/shared/src/domain/solar-use.ts has the rules, and the same sums for the indicators; test/s1-solar-parity.test.ts … |
 | [`transition-data.ts`](../../../services/core-api/src/services/transition-data.ts) | Tropos Transition data access shared by the API and the seed (Phase 6.2): observations, period inputs (no double counting between granularities), and release manifests with database-verified hashes. |
 | [`watch.ts`](../../../services/core-api/src/services/watch.ts) | Who tells somebody when the worker has stopped? |
 | [`zip.ts`](../../../services/core-api/src/services/zip.ts) | A ZIP file written while it is read: nothing of it is held in memory but the present piece (C.11B). |
@@ -167,12 +170,15 @@ Folder: `packages/shared/src`
 | [`design-tokens.ts`](../../../packages/shared/src/design-tokens.ts) | Tropos design language (Phase 6.6; Design System 2.0 in C.9.5 moved the values to @tropos/design-tokens): the palette the four applications already use, given semantic names. |
 | [`domain/charging.ts`](../../../packages/shared/src/domain/charging.ts) | Charging session + charger command lifecycles and tariff pricing. |
 | [`domain/contributions.ts`](../../../packages/shared/src/domain/contributions.ts) | Cross-product reporting (Phase C.5.5): commercial Tropos data (Operations, Energy) offered to a jurisdiction's institutions as AGGREGATE contributions. |
+| [`domain/coverage.ts`](../../../packages/shared/src/domain/coverage.ts) | How much of a period must have been read before a figure is shown without a warning, and what counts as daylight. |
 | [`domain/data-precedence.ts`](../../../packages/shared/src/domain/data-precedence.ts) | Data-source precedence for energy intervals (docs/53 §1). |
 | [`domain/emissions.ts`](../../../packages/shared/src/domain/emissions.ts) | Versioned emission factors. Every avoided-emissions figure must cite the factor version it used. |
 | [`domain/energy.ts`](../../../packages/shared/src/domain/energy.ts) | Renewable energy performance metrics — methodology tropos.energy.v2. |
 | [`domain/kpis.ts`](../../../packages/shared/src/domain/kpis.ts) | Energy performance indicators: methodology registry + pure calculations. |
 | [`domain/lists.ts`](../../../packages/shared/src/domain/lists.ts) | What to say below a list that Core cut at its limit (C.10.7). |
+| [`domain/money-visibility.ts`](../../../packages/shared/src/domain/money-visibility.ts) | What a person without financial visibility is given instead of money. |
 | [`domain/periods.ts`](../../../packages/shared/src/domain/periods.ts) | Local reporting periods. Timestamps are stored in UTC; a "day", "month" or "year" in a report is the calendar period in the site's (or territory's) IANA time zone. |
+| [`domain/solar-use.ts`](../../../packages/shared/src/domain/solar-use.ts) | Where the solar energy of a facility went, and what the meters can prove about it (docs/53 §2a). |
 | [`domain/transition-comparison.ts`](../../../packages/shared/src/domain/transition-comparison.ts) | What the regional comparison may put side by side. |
 | [`domain/transition.ts`](../../../packages/shared/src/domain/transition.ts) | Tropos Transition — energy-transition indicators, methodology register and submission validation (Phase 6 WS8). |
 | [`entitlements.ts`](../../../packages/shared/src/entitlements.ts) | Product entitlements — which Tropos products/features a tenant's plan unlocks. |
@@ -276,6 +282,7 @@ Folder: `apps/energy/src`
 | [`load.ts`](../../../apps/energy/src/load.ts) | Data loading that cannot show one site's or one account's data under another. |
 | [`main.tsx`](../../../apps/energy/src/main.tsx) | Where the application starts. |
 | [`report-decision.ts`](../../../apps/energy/src/report-decision.ts) | What the customer can still decide about a report (C.11E). |
+| [`savings.ts`](../../../apps/energy/src/savings.ts) | What the screens say about solar use and money (stage 1). |
 | [`series.ts`](../../../apps/energy/src/series.ts) | Every hour, day, month or year of the period has its place in the chart. |
 | [`unanswered.ts`](../../../apps/energy/src/unanswered.ts) | What a person reads when Tropos Core gave no answer (C.10.7). |
 

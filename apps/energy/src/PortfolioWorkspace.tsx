@@ -12,7 +12,7 @@ import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, nightsOnly, type SiteWork } from './attention';
 import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
-type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; billChange?: Amount | null; billChangeSites?: number | null; billChangeSitesReporting?: number | null };
+type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; billChange?: Amount | null; billChangeSites?: number | null; billChangeSitesReporting?: number | null; billChangeSitesUnconfirmed?: number | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
  *  sensor, so the same heading meant two different things (C.10.1). null = nothing to compare. */
 export function vsExpected(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'generationKwh' | 'expectedKwh'>): number | null {

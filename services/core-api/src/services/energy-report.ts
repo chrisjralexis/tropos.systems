@@ -45,6 +45,8 @@ export function periodDays(period: { from: string; to: string }, timeZone: strin
 }
 
 export interface ReportInput {
+  /** Of a period that was not over: the end of its last whole day, and a mark for each figure up to it (modules/energy-reports.ts). Never printed. */
+  settled?: { until: string; marks: Record<string, string> };
   kind?: ReportKind;
   /** C.9.6.2: present for a controlled report revision; absent for an ad-hoc preview. */
   control?: ReportControl;
@@ -82,6 +84,8 @@ const PROV: Record<string, string> = { measured: 'Measured', simulated: 'Simulat
 const f3 = (v: number | null) => (v == null ? '' : v.toFixed(3));
 /** Whole kWh, except below 10: 0.24 kWh is not 0 kWh. */
 const kwh = (v: number | null) => (v == null ? '—' : v >= 10_000 ? `${(v / 1000).toFixed(1)} MWh` : `${(v > 0 && v < 10 ? Number(v.toFixed(2)) : Math.round(v)).toLocaleString('en-GB')} kWh`);
+/** The share of the readings as the table of indicators has it: rounded twice, 96.146 % stood as 96.1 % in the box and 96.2 % in the table. */
+const received = (r: Pick<ReportInput, 'kpis' | 'site'>) => { const k = r.kpis?.find((x) => x.id === 'data_completeness')?.value; return k != null ? `${k.toFixed(1)}%` : pct(r.site.dataCompleteness); };
 const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
 
 function chart(daily: { label: string; a: number | null; b: number | null; complete: boolean }[], aria: string): string {
@@ -167,7 +171,8 @@ export function evidenceRows(r: ReportInput): { id: string; label: string; have:
     ...channel('generation', 'Generation', e.readings.generation), { id: 'generation_daylight', label: 'Generation, 06:00 to 18:00', have: e.daylightGeneration, of: e.expectedDaylight, unit: 'quarter hours' },
     ...channel('consumption', 'Consumption', e.readings.consumption), ...channel('grid_import', 'Grid import', e.readings.gridImport), ...channel('grid_export', 'Grid export', e.readings.gridExport),
     ...channel('battery_charge', 'Battery charge', e.readings.batteryCharge), ...channel('battery_discharge', 'Battery discharge', e.readings.batteryDischarge),
-    ...(e.generationKwh > 0 ? [{ id: 'supported_solar_energy', label: `Solar energy with a reading of ${e.battery ? 'the export and the battery' : 'the export'} beside it`, have: e.supportedKwh, of: e.generationKwh, unit: 'kWh' }] : []),
+    ...(e.generationKwh > 0 ? [{ id: 'supported_solar_energy', label: `Solar energy with a reading of ${e.battery ? 'the export and the battery' : 'the export'} beside it`, have: e.supportedKwh, of: e.generationKwh, unit: 'kWh' },
+      ...(e.supportedKwh > 0 ? [{ id: 'compared_solar_energy', label: 'Of it, compared with consumption and grid import', have: Math.min(e.comparison.comparedKwh, e.supportedKwh), of: e.supportedKwh, unit: 'kWh' }] : [])] : []),
   ];
 }
 const daysWithData = (r: ReportInput) => r.daily.filter((d) => d.generationKwh != null).length;
@@ -276,6 +281,8 @@ function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt'>): string {
   return `<table><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${k === 'Status' && !c ? v : esc(v)}</td></tr>`).join('')}</tbody></table>`;
 }
 
+/** A report of a month that is not over: its figures end on the day it was prepared, whatever the title of the period says (stage 1). */
+const runningNote = (r: ReportInput) => (new Date(r.generatedAt) < new Date(r.site.period.to) ? `<div class="note"><strong>This period is not over.</strong> Every figure of this report ends on ${esc(sayDay(localDate(new Date(r.generatedAt), r.timezone ?? DEFAULT_TIMEZONE)))}, the day it was prepared, and none of them is a figure of the whole period.</div>` : '');
 export function reportHtml(r: ReportInput): string {
   const kind = r.kind ?? 'performance';
   const basis = r.dataBasis ?? 'synthetic';
@@ -311,11 +318,11 @@ ${REPORT_CSS}</style></head><body>
 Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(periodDays(s.period, tz).last))} inclusive (${esc(tz)}) · generated ${esc(stamp(r.generatedAt))}</p>
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
-<div class="tile"><span>Readings received</span><b>${isPlanned ? '—' : pct(s.dataCompleteness)}</b></div>
+<div class="tile"><span>Readings received</span><b>${isPlanned ? '—' : received(r)}</b></div>
 <div class="tile"><span>Alarms in period</span><b>${isPlanned || ((basis === 'none' || r.faultsWatched === false) && !r.alarms.length) ? '—' : r.alarms.length}</b></div>
 <div class="tile"><span>Avoided CO₂ (est.)</span><b>${isPlanned || avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t`}</b></div>
 </div>
-${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : serviceNote(s, tz)}
+${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : `${runningNote(r)}${serviceNote(s, tz)}`}
 ${showPerf ? section('Performance indicators', `<table><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
 ${kpiRows(r).map(([a, b, c, d]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('')}
 </tbody></table>`) : ''}
@@ -368,7 +375,7 @@ export function reportCsv(r: ReportInput): string {
   const lines: unknown[][] = [
     [`# Tropos Energy ${TITLES[r.kind ?? 'performance'].toLowerCase()} (data basis: ${r.dataBasis ?? 'synthetic'})`],
     ...(r.control ? [['reference', r.control.reference], ['revision', r.control.revision], ['status', r.control.state], ['content_sha256', r.control.contentSha256]] : [['status', 'preview (not a controlled report)']]),
-    ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
+    ...(s.lifecycle !== 'planned' && new Date(r.generatedAt) < new Date(s.period.to) ? [['period_not_over_figures_end_on', localDate(new Date(r.generatedAt), r.timezone ?? DEFAULT_TIMEZONE)]] : []), ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],
     ...(s.closedOn && s.closedOn <= periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last ? [['closed_after', s.closedOn]] : []), ['data_completeness', s.lifecycle === 'planned' || s.dataCompleteness == null ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ['methodology', r.methodology ?? ENERGY_METHODOLOGY],

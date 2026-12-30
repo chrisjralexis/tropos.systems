@@ -107,6 +107,8 @@ export interface EnergySiteSummaryDto {
   systemSavings: Money | null;
   /** For a person: why a figure is null, or what part of the energy it rests on. null: nothing to say. (Stage 1, domain/solar-use.ts.) */
   figureNotes: { selfConsumption: string | null; selfSufficiency: string | null; estimatedSavings: string | null; systemSavings: string | null };
+  /** Figures above that cover a part of the period only. They are not a figure of the whole period and are in no sum. */
+  partialFigures: ('selfConsumption' | 'selfSufficiency' | 'estimatedSavings' | 'systemSavings')[];
   /** Which readings the figures of solar use rest on, each with its denominator. null for a facility that was not in service. */
   solarEvidence: (SolarEvidence & { battery: boolean }) | null;
   /** Share of the readings expected while the facility was in service; null when it was not in service in the period. */

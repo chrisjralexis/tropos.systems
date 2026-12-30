@@ -9,7 +9,7 @@
 // indicator that depends on a simulated input is labelled simulated, never measured.
 export type Provenance = 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' | 'unavailable';
 import { DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, daylightQuarters, expectedBy, MIN_COVERAGE } from './coverage';
-import { energyValueMinor, shareText, solarSums, solarUse, withheld, type Quarter, type SolarReason, type SolarUse } from './solar-use';
+import { energyValueMinor, shareText, solarDays, solarUse, withheld, type BatteryDays, type Quarter, type SolarReason, type SolarUse } from './solar-use';
 import { localDate, localHour } from './periods';
 
 export interface KpiMethod { id: string; name: string; unit: string; formula: string; period: string; provenance: Exclude<Provenance, 'unavailable'>; requires: string; standard?: string }
@@ -27,10 +27,10 @@ export const KPI_METHODS: readonly KpiMethod[] = [
   { id: 'grid_export', name: 'Grid export', unit: 'kWh', formula: 'Σ export', period: 'reporting period', provenance: 'measured', requires: 'utility-side meter' },
   { id: 'self_consumption', name: 'Self-consumption', unit: '%', formula: '(generation − solar export) ÷ generation; not shown when solar energy also went through a battery', period: 'reporting period', provenance: 'calculated', requires: 'generation and export for at least 95 % of the solar energy; with a battery, its charge and discharge' },
   { id: 'peak_demand', name: 'Peak demand (15-min average)', unit: 'kW', formula: 'max over intervals of consumption kWh × 4', period: 'reporting period', provenance: 'calculated', requires: 'interval consumption' },
-  { id: 'battery_round_trip', name: 'Battery round-trip efficiency', unit: '%', formula: 'discharge ÷ charge (period long enough that SoC change is negligible)', period: 'reporting period', provenance: 'calculated', requires: 'battery charge and discharge energy' },
+  { id: 'battery_round_trip', name: 'Battery round-trip efficiency', unit: '%', formula: 'discharge ÷ charge (period long enough that SoC change is negligible)', period: 'reporting period', provenance: 'calculated', requires: 'at least 95 % of the energy into the battery and out of it; at least 7 days' },
   { id: 'battery_cycles', name: 'Battery equivalent full cycles', unit: 'cycles', formula: 'discharge ÷ usable capacity', period: 'reporting period', provenance: 'calculated', requires: 'discharge energy, battery capacity' },
   { id: 'estimated_savings', name: 'Estimated savings from solar energy', unit: 'currency', formula: 'solar energy used on site × import tariff + solar energy exported × export credit', period: 'reporting period', provenance: 'estimated', requires: 'as self-consumption; site tariffs (configured per site; placeholders until confirmed)' },
-  { id: 'system_savings', name: 'Estimated change of the bill, solar and battery', unit: 'currency', formula: '(consumption − grid import) × import tariff + grid export × export credit; negative when the bill went up', period: 'reporting period', provenance: 'estimated', requires: 'a facility with a battery; consumption, grid import and export; site tariffs' },
+  { id: 'system_savings', name: 'Estimated change of the bill, solar and battery', unit: 'currency', formula: '(generation + battery discharge − battery charge − grid export) × import tariff + grid export × export credit; consumption − grid import where one of the first four was not read; negative when the bill went up', period: 'reporting period', provenance: 'estimated', requires: 'a facility with a battery; generation, battery and grid export, or consumption, grid import and export; site tariffs' },
   { id: 'avoided_emissions', name: 'Avoided emissions', unit: 'kg CO₂', formula: 'generation × grid emission factor (versioned)', period: 'reporting period', provenance: 'estimated', requires: 'territory emission factor' },
   { id: 'data_completeness', name: 'Readings received', unit: '%', formula: 'intervals received ÷ expected intervals (96 per day); an interval can lack a channel', period: 'reporting period', provenance: 'calculated', requires: '—' },
   { id: 'fault_history', name: 'Faults', unit: 'count', formula: 'alarms raised in period by severity; mean time to clear', period: 'reporting period', provenance: 'measured', requires: 'a source that reports alarms; otherwise only what somebody recorded' },
@@ -55,8 +55,8 @@ export interface PerformanceInput {
     /** Where one channel came from, when that is not `source` (C.11A): generation is not "calculated" because consumption beside it was. */ sources?: Partial<Record<'gen' | 'cons' | 'imp' | 'exp' | 'bch' | 'bdis' | 'poa', 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated'>> }[];
   /** Inverters in service, weighted by time: one that was replaced half-way and its successor count as one. */
   inverterCount: number; batteryUsableKwh: number | null;
-  /** The equipment register has a battery that was in service in the period. Its own readings count as well: a battery that charges is there. */
-  batteryRecorded?: boolean;
+  /** The local days on which the equipment register has a battery. Its own readings count as well: a battery that charges is there. */
+  batteryRecorded?: BatteryDays;
   /** Major and critical alarms of inverters. `inverter` tells two alarms for one stop from two inverters that stopped (C.11I). */
   inverterFaults: { inverter: string; raisedAt: number; clearedAt: number | null }[];
   alarms: { severity: string; raisedAt: number; clearedAt: number | null }[];
@@ -114,18 +114,19 @@ function faultHours(i: PerformanceInput, start: number, end: number): number {
 export const FAULTS_NOT_WATCHED = 'nothing reports the faults of the equipment to Tropos for this facility';
 
 /** What the readings of a period can prove about the solar energy and the bill, with what each figure rests on. */
-export function solarUseOf(i: Pick<PerformanceInput, 'intervals' | 'days' | 'timeZone' | 'batteryRecorded' | 'service' | 'periodEnd' | 'now'>): SolarUse {
+export function solarUseOf(i: Pick<PerformanceInput, 'intervals' | 'days' | 'timeZone' | 'batteryRecorded' | 'service' | 'periodEnd' | 'now' | 'dcKwp'>): SolarUse {
   const rows = i.service ? i.intervals.filter((x) => x.t >= i.service!.from && x.t < i.service!.to) : i.intervals;
-  const battery = !!i.batteryRecorded || rows.some((x) => !x.missing && ((x.bch ?? 0) > 0 || (x.bdis ?? 0) > 0));
+  const battery = i.batteryRecorded ?? false;
   const of = (x: Iv, c: Ch) => (x.missing ? null : x[c]);
   const quarters: Quarter[] = [...rows].sort((a, b) => a.t - b.t).map((x) => { const h = localHour(x.t, i.timeZone); return { day: localDate(new Date(x.t), i.timeZone), night: h < DAYLIGHT_HOURS.from || h >= DAYLIGHT_HOURS.to, gen: of(x, 'gen'), cons: of(x, 'cons'), imp: of(x, 'imp'), exp: of(x, 'exp'), bch: of(x, 'bch'), bdis: of(x, 'bdis') }; });
   const from = i.service?.from ?? i.periodEnd - i.days * 86_400_000, to = i.service?.to ?? i.periodEnd;
-  return solarUse(solarSums(quarters, battery), { battery, expected: expectedBy({ from: new Date(from), to: new Date(to), days: i.days }, new Date(i.now ?? to + 86_400_000), i.timeZone) });
+  return solarUse(solarDays(quarters, battery), { battery, kwp: i.dcKwp, first: localDate(new Date(from), i.timeZone), expected: expectedBy({ from: new Date(from), to: new Date(to), days: i.days }, new Date(i.now ?? to + 86_400_000), i.timeZone) });
 }
 
 /** All indicators for one site and period. */
 export function computePerformance(i: PerformanceInput): KpiValue[] {
-  const ok = i.intervals.filter((x) => !x.missing);
+  // In the order of time: a database returns the same rows in another order after a correction, and adding them up differently changes the last digit.
+  const ok = i.intervals.filter((x) => !x.missing).sort((a, b) => a.t - b.t);
   const expectedIntervals = Math.max(1, Math.round(i.days * 96));
   // C.9.0 (KPI-02): a negative energy value is a data fault (ingestion rejects them; this is defence in depth for any other
   // path): it is excluded like a missing value, never subtracted from a total.
@@ -137,7 +138,7 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const coverNote = (rows: Iv[]) => (rows.length && cover(rows) < MIN_COVERAGE ? `covers ${Math.round(cover(rows) * 100)} % of the period; missing intervals are not counted as zero` : undefined);
   const both = (a: Ch, b: Ch) => ok.filter((x) => valid(x, a) && valid(x, b));
 
-  const G = ch('gen'), C = ch('cons'), I = ch('imp'), E = ch('exp'), BC = ch('bch'), BD = ch('bdis');
+  const G = ch('gen'), C = ch('cons'), I = ch('imp'), E = ch('exp'), BD = ch('bdis');
   const gen = val(G, 'gen');
   const poaComplete = G.length > 0 && G.every((x) => x.poa != null);
   // C.10.8A: "days with data" is counted in daylight (06:00–18:00 local, as for availability), 48 intervals a day. Counted over 24 hours, a file without
@@ -188,10 +189,9 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const peak = C.length ? Math.max(...C.map((x) => (x.cons as number) * 4)) : null;
   const hourlyCons = C.some((x) => (x.sources?.cons ?? x.source) === 'calculated');
   add('peak_demand', peak == null ? null : r1(peak), weakest(C, ['cons'], 'calculated'), !C.length ? 'no consumption data' : hourlyCons ? 'includes hourly data: the true 15-minute peak may be higher' : coverNote(C));
-  const B = both('bch', 'bdis');
-  const bch = val(B, 'bch'), bdis = val(B, 'bdis');
-  const backMore = bdis > bch, batteryGaps = B.length < ok.length ? `covers ${shareText(B.length, ok.length)} of the readings that were received; a missing one is not counted as zero` : undefined;
-  add('battery_round_trip', B.length && bch > 0 && i.days >= 7 && !backMore ? pct(bdis / bch) : null, weakest(B, ['bch', 'bdis'], 'calculated'), !BC.length && !BD.length ? 'no battery data' : !B.length ? 'needs both charge and discharge data' : i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : backMore ? 'more came out of the battery than went into it: a reading of the charge is missing, or the energy was stored before the period' : batteryGaps);
+  const trip = use.roundTrip, B = both('bch', 'bdis'), backMore = !withheld(trip) && trip.value > 1;
+  if (withheld(trip)) add('battery_round_trip', null, 'calculated', trip.text, trip.reason);
+  else add('battery_round_trip', i.days >= 7 && !backMore ? pct(trip.value) : null, weakest(B, ['bch', 'bdis'], 'calculated'), i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : backMore ? 'more came out of the battery than went into it: a reading of the charge is missing, or the energy was stored before the period' : trip.note);
   add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, ['bdis'], 'calculated'), coverNote(BD));
   const { importMinorPerKwh: tariff, exportMinorPerKwh: credit, confirmed } = i.tariffs, money = tariff != null && credit != null;
   const moneyNote = (note?: string) => ['minor currency units', note, confirmed ? '' : 'site tariffs are placeholders until confirmed'].filter(Boolean).join('; ');

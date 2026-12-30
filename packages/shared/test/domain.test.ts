@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   can, canTransition, convertForDisplay, formatMoney, freshness, isCompatible, money, performanceRatio, priceSession, PERMISSIONS, ROLES, ROLE_PERMISSIONS,
-  solarSums, solarUse, splitInclusiveTax, sumIntervals, tariffFromDecimal, toMinor, underperformance, VENDORS, avoidedTransportKg, emissionFactor, haversineKm,
+  solarDays, solarUse, splitInclusiveTax, sumIntervals, tariffFromDecimal, toMinor, underperformance, VENDORS, avoidedTransportKg, emissionFactor, haversineKm,
 } from '../src';
 import { CHARGING_SITES, TENANTS, USERS, VEHICLES, ENERGY_SITES } from '../src/fixtures';
 import { GRENADA_PARISHES } from '../src/geo';
@@ -79,7 +79,7 @@ describe('energy metrics', () => {
     { start: 'b', generationKwh: 0, consumptionKwh: 4, gridImportKwh: 4, gridExportKwh: 0, batteryChargeKwh: 0, batteryDischargeKwh: 0, poaIrradiationKwhM2: 0 },
   ]);
   /** Quarter hours of [generation, consumption, import, export], all of them that are expected. */
-  const use = (q: [number, number, number, number][]) => solarUse(solarSums(q.map(([gen, cons, imp, exp]) => ({ day: 'd', night: false, gen, cons, imp, exp, bch: null, bdis: null })), false), { battery: false, expected: { quarters: q.length, daylight: q.length } });
+  const use = (q: [number, number, number, number][]) => solarUse(solarDays(q.map(([gen, cons, imp, exp]) => ({ day: 'd', night: false, gen, cons, imp, exp, bch: null, bdis: null })), false), { battery: false, expected: { quarters: q.length, daylight: q.length } });
   it('self-consumption and the solar share of the consumption', () => {
     expect([t.generationKwh, t.consumptionKwh, t.gridImportKwh, t.gridExportKwh]).toEqual([10, 12, 5, 3]);
     const u = use([[10, 8, 1, 3], [0, 4, 4, 0]]); // the two intervals above

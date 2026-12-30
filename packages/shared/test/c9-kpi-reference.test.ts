@@ -9,7 +9,7 @@
 //   savings 24 kWh × 100 + 24 kWh × 50 = 3,600 minor units.
 import { describe, expect, it } from 'vitest';
 import { computePerformance, type PerformanceInput } from '../src/domain/kpis';
-import { solarSums, solarUse, type Quarter } from '../src/domain/solar-use';
+import { solarDays, solarUse, type Quarter } from '../src/domain/solar-use';
 
 const START = Date.UTC(2026, 5, 1, 4, 0); // 2026-06-01 00:00 in Grenada
 type Iv = PerformanceInput['intervals'][number];
@@ -107,7 +107,7 @@ describe('more export than generation, more import than consumption', () => {
   });
   it('two meters that differ by a little: nothing was used on site', () => { const k = at(1.01); expect(k.self_consumption!.value).toBe(0); expect(k.estimated_savings!.value).toBe(Math.round(48.48 * 50)); });
   it('the share of the consumption follows the same rule', () => {
-    const share = (imp: number) => { const q: Quarter[] = Array.from({ length: 96 }, (_, i) => ({ day: 'd', night: i < 24 || i >= 72, gen: 0.5 * (1 - imp), cons: 0.5, imp: 0.5 * imp, exp: 0, bch: null, bdis: null })); return solarUse(solarSums(q, false), { battery: false, expected: { quarters: 96, daylight: 48 } }).solarShare; };
+    const share = (imp: number) => { const q: Quarter[] = Array.from({ length: 96 }, (_, i) => ({ day: 'd', night: i < 24 || i >= 72, gen: 0.5 * (1 - imp), cons: 0.5, imp: 0.5 * imp, exp: 0, bch: null, bdis: null })); return solarUse(solarDays(q, false), { battery: false, expected: { quarters: 96, daylight: 48 } }).solarShare; };
     expect(share(0.25)).toMatchObject({ value: 0.75 }); expect(share(1)).toMatchObject({ value: 0 });
     const over = kpis(day((x) => ({ ...x, gen: 0, exp: 0, imp: 0.625 }))); expect(over.estimated_savings).toMatchObject({ value: null, reason: 'readings_contradict' }); // 60 kWh taken from the grid for 48 used
   });

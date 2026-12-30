@@ -25,6 +25,7 @@ import { buildReportInput } from '../services/energy-report-input';
 import { ENERGY_METHODOLOGY, KPI_METHODS, localDate } from '@tropos/shared';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
 import { reportCsv, reportHtml, restricted, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
+import { day } from '../services/report-words';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';
 import { diagnosticReportCsv, diagnosticReportHtml, type DiagnosticReportInput } from '../services/diagnostic-report';
 import { visitDiagnostics } from './field-diagnostics';
@@ -46,20 +47,23 @@ export const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').dige
 /** The variant a viewer without financial visibility receives: savings, tariffs and money KPIs removed. */
 export function restrictSnapshot(s: Snapshot): Snapshot {
   if (s.kind === 'commissioning' || s.kind === 'diagnostic') return s; // neither holds financial figures
-  return { ...s, ...restricted(s) };
+  const { settled: _marks, ...rest } = s; // marks of amounts are not for somebody who may not see the amounts
+  return { ...rest, ...restricted(s) };
 }
 const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && s.kind !== 'diagnostic' && (s.site.estimatedSavings != null || s.site.systemSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
 
 /** Material snapshot of a non-commissioning report, built from current data with full financial visibility.
  *  C.9.6.3: `from`/`to` are LOCAL calendar dates of the site, [from, to) (C963-10); every input, including the tariffs
  *  behind the savings, is read from one consistent database snapshot (C963-06). */
-export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: string, to: string): Promise<Snapshot> {
+export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: string, to: string, settle = true): Promise<Snapshot> {
   const tz = String((await deps.db.sys((q) => q.query<Row>('SELECT timezone FROM energy_sites WHERE id=$1', [siteId]))).rows[0]?.timezone ?? REPORT_ZONE);
   const built = await buildReportInput(deps, null, siteId, localStart(from, tz), localStart(to, tz), true, kind, true);
   if (!built) throw notFound('energy site');
   const t = built.s;
   const num = (x: unknown) => (x == null ? null : Number(x));
-  return { ...built.input, kind, methodology: ENERGY_METHODOLOGY,
+  // A month that is not over goes on changing; what was over is kept by marks, so that a correction of it can be told from tomorrow's readings.
+  const over = settle ? daysOver(from, to, tz, deps.now()) : null, settled = over ? { until: localStart(over, tz).toISOString(), marks: marksOf(await periodSnapshot(deps, siteId, kind, from, over, false) as Period) } : undefined;
+  return { ...built.input, kind, methodology: ENERGY_METHODOLOGY, ...(settled ? { settled } : {}),
     financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: (t.territory_currency as string | null) ?? null } };
 }
 
@@ -138,14 +142,22 @@ const ofPeriod = (s: Snapshot): s is Period => s.kind !== 'commissioning' && s.k
  *  a database adds the same numbers up in another order from one day to the next. */
 const FIGURES = ['dcKwp', 'commissionedOn', 'closedOn', 'recordKind', 'generationKwh', 'consumptionKwh', 'gridImportKwh', 'gridExportKwh', 'selfConsumption', 'selfSufficiency', 'performanceRatio', 'avoidedKgCo2', 'emissionFactorId', 'estimatedSavings', 'systemSavings', 'tariffsConfirmed', 'dataCompleteness'] as const;
 const FIGURE_NAMES: Partial<Record<(typeof FIGURES)[number], string>> = { dcKwp: 'Capacity', commissionedOn: 'In service since', closedOn: 'Closed after', consumptionKwh: 'Consumption', gridImportKwh: 'Grid import', gridExportKwh: 'Grid export', emissionFactorId: 'Emission factor', tariffsConfirmed: 'Tariffs' };
-const same = (a: unknown, b: unknown) => { const plain = (v: unknown) => canonical(JSON.parse(JSON.stringify(v ?? null, (_k, x) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x)))); return plain(a) === plain(b); };
-/** The names of the figures that are no longer those of the snapshot. */
-export function changedFigures(then: Period, now: Period): string[] {
-  const out = new Set<string>(), kpi = (s: Period) => new Map((s.kpis ?? []).map((k) => [k.id, [k.value, k.provenance]]));
-  const a = kpi(then), b = kpi(now); for (const id of new Set([...a.keys(), ...b.keys()])) if (!same(a.get(id), b.get(id))) out.add(KPI_METHODS.find((m) => m.id === id)?.name ?? id);
-  for (const k of FIGURES) if (!same((then.site as unknown as Row)[k], (now.site as unknown as Row)[k]) && (FIGURE_NAMES[k] || !out.size)) out.add(FIGURE_NAMES[k] ?? 'Figures of the facility');
-  if (!same(then.financial, now.financial)) out.add('Tariffs'); if (!same(then.daily, now.daily)) out.add('Daily figures'); if (!same(then.monthly, now.monthly)) out.add('Monthly figures');
-  return [...out];
+/** One mark for each figure, by the name that a person knows it under. Marks and not values: they are kept beside the figures of a month that is not
+ *  over, and no amount should stand there a second time. A name that begins with "~" is said only when no other figure changed. */
+export function marksOf(s: Period): Record<string, string> {
+  const out: Record<string, string> = {}, put = (name: string, v: unknown) => { out[name] = sha256(`${out[name] ?? ''}${canonical(JSON.parse(JSON.stringify(v ?? null, (_k, x) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x))))}`).slice(0, 20); };
+  for (const m of KPI_METHODS) { const k = s.kpis?.find((x) => x.id === m.id); if (k) put(m.name, [k.value, k.provenance]); }
+  for (const k of FIGURES) put(FIGURE_NAMES[k] ?? `~${k}`, (s.site as unknown as Row)[k]);
+  put('Tariffs', s.financial); put('Daily figures', s.daily); put('Monthly figures', s.monthly);
+  // What these reports are about. In the others, work that goes on after the period is not their subject.
+  if (s.kind === 'maintenance') { put('Work orders', s.workOrders); put('Alarms', s.alarms); }
+  if (s.kind === 'maintenance' || s.kind === 'inspection') put('Inspections and findings', s.inspections);
+  return out;
+}
+/** The names of the figures that are not the same any more. */
+export function changedFigures(then: Record<string, string>, now: Record<string, string>): string[] {
+  const names = [...new Set([...Object.keys(then), ...Object.keys(now)])].filter((k) => then[k] !== now[k]), said = names.filter((k) => !k.startsWith('~'));
+  return said.length ? said : names.length ? ['Figures of the facility'] : [];
 }
 /** Readings that contradict each other are not a gap in a figure but a question about the meters: somebody has to look before the report is approved. */
 export const openQuestions = (s: Snapshot): string[] => (!ofPeriod(s) ? [] : [...new Set((s.kpis ?? []).filter((k) => k.reason === 'readings_contradict' || k.reason === 'export_above_sources' || /left out because the readings contradict/.test(k.note ?? '')).map((k) => (k.note ?? '').replace(/^minor currency units; /, '').replace(/; site tariffs are.*$/, '')))]);
@@ -153,26 +165,31 @@ export const openQuestions = (s: Snapshot): string[] => (!ofPeriod(s) ? [] : [..
  * Stage 1: whether a revision still says what its evidence supports. Called before it is submitted, approved and issued, for drafts that a schedule
  * made as for any other. An issued document is never looked at again: it stays what was issued (C.9.6.2).
  */
-async function outOfDate(deps: Deps, r: Row): Promise<{ why: string | null; mark: string | null }> {
-  const s = r.snapshot as Snapshot; if (!ofPeriod(s)) return { why: null, mark: null };
-  const zone = s.timezone ?? REPORT_ZONE, made = new Date(s.generatedAt), held = await deps.db.sys((q) => holdings(q, r, zone, localStart(localDate(made, zone), zone)));
-  return { mark: held.mark, why: await reasonOf(deps, r, s, made, held.late) };
+async function outOfDate(deps: Deps, r: Row): Promise<{ why: string | null; mark: string | null; until: Date | null }> {
+  const s = r.snapshot as Snapshot; if (!ofPeriod(s)) return { why: null, mark: null, until: null };
+  const zone = s.timezone ?? REPORT_ZONE, until = s.settled ? new Date(s.settled.until) : null, mark = await deps.db.sys((q) => holdings(q, r, zone, until));
+  return { mark, until, why: await reasonOf(deps, r, s) };
 }
-/** What Tropos holds for the period: a mark that is another one as soon as a reading arrives or changes, and how many of the days before `today` did
- *  after the revision was prepared. The clock of the database is compared with itself only. */
-async function holdings(q: Queryable, r: Row, zone: string, today?: Date): Promise<{ mark: string; late: number }> {
-  const x = (await q.query<Row>(`SELECT count(*) || ' ' || coalesce(max(received_at)::text, '') AS mark, count(*) FILTER (WHERE interval_start < $4 AND received_at > $5)::int AS late FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`,
-    [r.energy_site_id, localStart(d10(r.period_from)!, zone).toISOString(), localStart(d10(r.period_to)!, zone).toISOString(), (today ?? new Date(0)).toISOString(), iso(r.prepared_at)])).rows[0]!;
-  return { mark: String(x.mark), late: Number(x.late) };
+/** What Tropos holds for the period, or for the days of it that were over (`until`): a mark that is another one as soon as a reading arrives or changes. */
+async function holdings(q: Queryable, r: Row, zone: string, until: Date | null): Promise<string> {
+  const end = until ?? localStart(d10(r.period_to)!, zone);
+  return String((await q.query<Row>(`SELECT count(*) || ' ' || coalesce(max(received_at)::text, '') AS mark FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`,
+    [r.energy_site_id, localStart(d10(r.period_from)!, zone).toISOString(), end.toISOString()])).rows[0]!.mark);
 }
-async function reasonOf(deps: Deps, r: Row, s: Period, made: Date, late: number): Promise<string | null> {
+/** The days of a period that were over when it was looked at, and one hour for their last readings to arrive. null: the period itself is over, or none is. */
+const daysOver = (from: string, to: string, zone: string, now: Date): string | null => { const today = localDate(new Date(now.getTime() - 3_600_000), zone); return today >= to || today <= from ? null : today; };
+/**
+ * Why a revision may not go on. Its figures are calculated again and compared, not the times at which readings arrived: a connection that delivers the
+ * same values twice changes nothing, and an import that began earlier and wrote later does. In a month that is not over, new readings are expected; what
+ * is compared is the part of it that was over when the revision was prepared.
+ */
+async function reasonOf(deps: Deps, r: Row, s: Period): Promise<string | null> {
   if (s.methodology !== ENERGY_METHODOLOGY) return `it was prepared with an earlier method of calculation (${s.methodology ?? 'unknown'}; now ${ENERGY_METHODOLOGY}), which could take energy from the grid for solar energy and call unknown savings zero`;
-  if (made >= new Date(s.site.period.to)) {
-    const changed = changedFigures(s, await periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, d10(r.period_from)!, d10(r.period_to)!) as Period);
-    return changed.length ? `the readings or the settings behind it have changed since. Different now: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? ` and ${changed.length - 6} more` : ''}` : null;
-  }
-  // The period was still running: new readings are expected, and only the days that were already over can have been corrected.
-  return late ? `readings of days that were over when it was prepared have arrived or changed since (${late})` : null;
+  const zone = s.timezone ?? REPORT_ZONE, end = new Date(s.site.period.to), running = new Date(s.generatedAt) < end, kind = r.kind as ReportKind, from = d10(r.period_from)!, to = d10(r.period_to)!;
+  if (running && deps.now() >= end) return `it was prepared on ${day(localDate(new Date(s.generatedAt), zone))}, before its period was over. The period is over now, and the rest of it is not in the report`;
+  if (running && !s.settled) return null; // prepared on the first day of its period: no day of it was over
+  const now = await periodSnapshot(deps, r.energy_site_id as string, kind, from, running ? localDate(new Date(s.settled!.until), zone) : to, false) as Period, changed = changedFigures(running ? s.settled!.marks : marksOf(s), marksOf(now));
+  return changed.length ? `the readings or the settings behind it have changed since. Different now: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? ` and ${changed.length - 6} more` : ''}${changed.includes('Tariffs') ? '. A tariff has no date in Tropos: a corrected report uses the tariff of today for the whole period, so enter the one that applied before you prepare it' : ''}` : null;
 }
 const NEXT_STEP: Record<string, string> = { draft: 'Regenerate the draft', changes_requested: 'Regenerate the draft', in_review: 'Return it to the preparer, who regenerates it', approved: 'Withdraw this revision and start a corrected one' };
 
@@ -442,7 +459,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       const a = await fn(q, r, p, s, who);
       // After the step's own refusals ("only a draft is submitted"), and before anything is kept: an error takes the whole step back.
       if (now?.why) stop(now.why, r.state);
-      if (now?.mark && (await holdings(q, r, String(s.timezone ?? REPORT_ZONE))).mark !== now.mark) throw new ApiError('conflict', 'readings of this period arrived at this very moment; try again');
+      if (now?.mark && await holdings(q, r, String(s.timezone ?? REPORT_ZONE), now.until) !== now.mark) throw new ApiError('conflict', 'readings of this period arrived at this very moment; try again');
       await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${a}`, category: 'energy', targetType: 'energy_report_revision', targetId: vid, detail: { reference: r.reference, revision: r.revision } });
       return a;
     }));

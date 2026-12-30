@@ -24,7 +24,9 @@ describe('units', () => {
   });
   it('a heading with another unit is refused for every channel, also beside a valid one', () => {
     for (const h of ['generation_mwh', 'Generation (Wh)', 'GENERATION [MWh]', 'Generation (kW)', 'generation_kw', 'Generation (MJ)', 'Generation (kWh/15min)']) refused(`timestamp,${h}`, `${T},5`);
-    for (const h of ['Grid export (MWh)', 'consumption_wh', 'Battery charge (Wh)', 'POA (W/m2)', 'poa_irradiation (MJ/m2)', 'poa_irradiation_wh_m2']) refused(`timestamp,generation_kwh,${h}`, `${T},5,1`);
+    for (const h of ['Grid export (MWh)', 'consumption_wh', 'Battery charge (Wh)', 'poa_irradiation (MJ/m2)', 'poa_irradiation_wh_m2']) refused(`timestamp,generation_kwh,${h}`, `${T},5,1`);
+    // Power is another quantity: beside a channel in kWh it is listed as ignored, like the irradiance of every weather station (second challenge, finding 9).
+    for (const h of ['POA (W/m2)', 'Consumption (kW)', 'poa_w_m2']) { const r = taken(`timestamp,generation_kwh,${h}`, `${T},5,520`); expect(r.report.ignoredColumns, h).toEqual([h]); expect(r.intervals[0]!.values.generation).toBe(5); expect(r.intervals[0]!.values.consumption ?? null).toBeNull(); }
     refused('timestamp,generation_kwh,unit', `${T},0.005,MWh`); refused('timestamp,generation,generation_mwh', `${T},5,0.005`);
     expect(refused('timestamp,generation,grid_export', ',kWh,kWh', `${T},5,1`)).toMatch(/this line holds units/);
   });
@@ -51,7 +53,7 @@ describe('forecasts, plans and other marks', () => {
     refused('interval_start_utc,generation_kwh,source,quality,forecast', '2026-10-31T16:00:00Z,2,reported,good,yes'); refused('timestamp,generation,quality,forecast', `${T},2,good,yes`);
   });
   it('what can mean either is asked about', () => {
-    for (const [head, word] of [['forecast', 'maybe'], ['forecast', 'F'], ['Data type', 'F'], ['Reading type', 'E'], ['quality', 'B7'], ['Remarks', 'planned'], ['Status', 'not estimated']]) expect(refused(`timestamp,generation,${head}`, `${T},2,${word}`), word).toMatch(/does not know/);
+    for (const [head, word] of [['forecast', 'maybe'], ['forecast', 'F'], ['Data type', 'F'], ['Reading type', 'E'], ['quality', 'B7'], ['Remarks', 'planned'], ['Status', 'not estimated']]) expect(refused(`timestamp,generation,${head}`, `${T},2,${word}`), word).toMatch(/does not know|If it means that these readings are planned/);
     refused('timestamp,generation,Actual/Forecast', `${T},2,A`, `${T2},2,F`);
   });
   it('no, blank, a second series of numbers and other remarks change nothing', () => {

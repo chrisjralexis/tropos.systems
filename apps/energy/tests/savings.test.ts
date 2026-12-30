@@ -6,7 +6,8 @@ const xcd = (amountMinor: number) => ({ amountMinor, currency: 'XCD' as const })
 const notes = { selfConsumption: null, selfSufficiency: null, estimatedSavings: null, systemSavings: null };
 test('the sum of some facilities is not called the sum of all', () => {
   assert.match(billNote({ billChange: xcd(100), billChangeSites: 4, billChangeSitesReporting: 3 })!, /Only 3 of 4 facilities/);
-  assert.doesNotMatch(billNote({ billChange: xcd(100), billChangeSites: 4, billChangeSitesReporting: 4 })!, /Only/);
+  assert.doesNotMatch(billNote({ billChange: xcd(100), billChangeSites: 4, billChangeSitesReporting: 4 })!, /Only|confirms/);
+  assert.match(billNote({ billChange: xcd(100), billChangeSites: 4, billChangeSitesReporting: 4, billChangeSitesUnconfirmed: 2 })!, /For 2 of them no other meter confirms the solar energy/);
 });
 test('no amount: the role, the readings and the currencies are three different reasons', () => {
   assert.equal(billNote({ billChange: null, billChangeSites: null, billChangeSitesReporting: null }), 'Not shared with your role');
