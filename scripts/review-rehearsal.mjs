@@ -747,8 +747,10 @@ async function rehearse(args) {
 
     begin('Work of the background: what waited, what failed on purpose, and what was cut off');
     trouble = JOB;
+    // Tropos looks at the gateways once in five minutes. The copy may hold that of these five minutes already, so one is asked for here.
+    const failing = (await sql(second, `INSERT INTO jobs (kind, dedupe_key, max_attempts) VALUES ('edge.monitor', 'rehearsal-fails', 1) RETURNING id::int AS id`))[0].id;
     worker = await start('worker', url, restored, true);
-    const dead = async () => (await get(ADMIN, '/v1/system/jobs?state=dead')).data.filter((j) => j.kind === 'edge.monitor');
+    const dead = async () => (await get(ADMIN, '/v1/system/jobs?state=dead')).data.filter((j) => Number(j.id) === failing);
     let bad = [];
     for (let i = 0; i < 80 && !bad.length; i++) {
       bad = await dead();

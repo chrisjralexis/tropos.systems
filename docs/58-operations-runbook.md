@@ -39,8 +39,8 @@ Never restore over the live database. The live one stays as it is until the copy
 3. **On a new server** the rights of the running login come from step 1; nothing is granted afterwards (C.11A).
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
 5. **Look at what starts by itself.** Step 2 ends with the work that waits in the copy. It begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss waits in the copy
-   and is sent a second time; the link of an invitation works once all the same. Where that is not wanted, start the API without the worker and cancel the message (Operations → *Platform console* → *Messages*). Imports, reports and the other jobs can
-   run again without harm. A job that was under way when the system was lost is taken up after five minutes.
+   and is sent a second time; the link of an invitation works once all the same. Where that is not wanted, start the API without the worker and cancel the message (Operations → *Platform console* → *Messages*). The other jobs
+   are made to be run twice. A job that was under way when the system was lost is taken up after five minutes.
    **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
    `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
 6. **What is missing:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. The incident owner decides who enters it again.
