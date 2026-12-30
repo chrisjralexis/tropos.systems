@@ -10,7 +10,8 @@
 // • 15-minute rows are stored as "reported" (customer/portal export). Hourly rows are split into four quarters
 //   and stored as "calculated" — never presented as measured 15-minute data.
 // • C.11I: what a file says about its own readings is kept, in any file and not only in an export of Tropos. Simulated is refused, estimated and
-//   calculated keep that mark, doubtful counts as missing, and a mark that Tropos does not know is asked about (labelsOf).
+//   calculated keep that mark, doubtful counts as missing, and a mark that Tropos does not know is asked about. Units are kWh or refused
+//   (services/import-columns.ts).
 // • A stronger value, for example of a live connection, is never overwritten; earlier imports may be corrected (counted and audited).
 //   This is decided for each channel, and no import changes the origin of a channel that it does not contain (energy-basis.ts, C.11A). A dry run returns the validation report without writing.
 // • C.10.8, before the first pilot: what cannot be true is refused with the line and the reason, never repaired by a guess: a comma as
@@ -25,6 +26,7 @@ import { audit, iso, num, queryParams, requireAuth, localStart } from './common'
 import { hasPerm, siteAllowed, ctxFor } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { CHANNELS, entries, held, inService, mergeInterval, type Channel, type Incoming, type Merged } from '../services/energy-basis';
+import { readColumns, readHeading, type Label } from '../services/import-columns';
 import { CsvParseError, readCsvTable, zoneOffsetMinutes, DEFAULT_TIMEZONE, localPeriod } from '@tropos/shared';
 
 type Row = Record<string, unknown>;
@@ -39,25 +41,6 @@ export interface ImportReport { rows: number; intervals: number; firstInterval: 
   /** Nothing is wrong with the file, but a person should know this before importing it. */ warnings: { code: 'short_rows' | 'marked_readings' | 'no_values' | 'empties_readings' | 'interval_gaps' | 'register_gaps' | 'before_service' | 'not_in_service'; message: string }[];
   /** Local days with at least one interval, and those with all expected intervals. */ days: { covered: number; complete: number }; /** First and last interval on the facility's own clock. */ firstLocal: string | null; lastLocal: string | null; timezone: string;
   /** Energy channels found in the header (only these are written). */ columns: string[]; /** Header columns that were not recognised and are ignored. */ ignoredColumns: string[] }
-
-/** What the words of a portal say about a reading. A word that is not here is not guessed at. */
-const LABEL_WORDS: Record<'simulated' | 'suspect' | 'missing' | 'estimated' | 'calculated' | 'good', string[]> = {
-  simulated: ['simulated', 'simulation', 'synthetic', 'demo', 'test', 'dummy', 'fictional', 'forecast', 'forecasted', 'predicted', 'budget', 'budgeted', 'planned', 'expected', 'target'],
-  suspect: ['suspect', 'suspicious', 'doubtful', 'questionable', 'bad', 'invalid', 'error', 'erroneous', 'faulty', 'uncertain', 'unreliable', 'rejected', 'not good', 'not valid', 'out of range'],
-  missing: ['missing', 'no data', 'nodata', 'not available', 'gap', 'offline', 'no communication'],
-  estimated: ['estimated', 'estimate', 'est', 'interpolated', 'interpolation', 'extrapolated', 'modelled', 'modeled', 'substituted', 'substitute', 'filled', 'gap filled', 'imputed', 'assumed', 'approximate', 'approximated'],
-  calculated: ['calculated', 'computed', 'derived', 'aggregated'],
-  good: ['good', 'ok', 'valid', 'validated', 'verified', 'normal', 'measured', 'measurement', 'metered', 'meter', 'actual', 'real', 'reported', 'raw', 'reading'],
-};
-type Label = keyof typeof LABEL_WORDS;
-const LABELS = new Map<string, Label>(Object.entries(LABEL_WORDS).flatMap(([label, words]) => words.map((w) => [w, label as Label])));
-const labelOf = (cell: string): Label | null => LABELS.get(cell.trim().toLowerCase().replace(/[_\s-]+/g, ' ')) ?? null;
-/** Words that also describe equipment or a plan ("status: error"): they count only in a column that is about the reading. */
-const ELSEWHERE = new Set(['bad', 'error', 'erroneous', 'faulty', 'out of range', 'uncertain', 'test', 'planned', 'expected', 'target', 'budget', 'budgeted', 'filled', 'est']);
-/** A column of yes and no: "Estimated: yes". */
-const FLAG_HEADINGS = /^(is_)?(simulated|synthetic|estimated|interpolated|calculated|suspect|invalid)$/, YES = /^(yes|y|true|1|x)$/i, YES_OR_NO = /^(yes|y|true|1|x|no|n|false|0|-)?$/i;
-/** Headings of a column that says what its readings are. In another column only a word that lowers a reading counts (a remark "simulated"). */
-const LABEL_HEADINGS = /^(data_?|reading_?|value_?)?(quality|source|origin|provenance|validity)(_?(flag|code|status))?$/;
 
 /** "measured" in an export was measured by somebody; what a file brings is at best reported. */
 const asImported = (x: string): ParsedInterval['source'] => (x === 'calculated' || x === 'estimated' ? x : 'reported');
@@ -121,11 +104,11 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
   const { header: titles, headerLine, rows } = table;
   report.rows = rows.length;
   if (!titles.length) { err(1, 'empty file'); return { intervals: [], report }; }
-  const header = titles.map((h) => h.trim().toLowerCase().replace(/\s+/g, '_').replace(/_?[([]?kwh(\/m2|_m2)?[)\]]?$/, ''));
+  const headings = titles.map(readHeading), header = headings.map((h) => h.channel ?? (h.wrong ? '' : h.name));
   const timestamps = header.map((h, i) => ['timestamp', 'interval_start', 'interval_start_utc', 'time', 'datetime'].includes(h) ? i : -1).filter((i) => i >= 0);
   const tsCol = timestamps[0] ?? -1;
   if (timestamps.length > 1) err(headerLine, 'two timestamp columns; keep one');
-  if (header.filter((h) => h === 'poa' || h === 'poa_irradiation').length > 1) err(headerLine, 'two irradiation columns; keep one');
+  if (header.filter((h) => h === 'poa_irradiation').length > 1) err(headerLine, 'two irradiation columns; keep one');
   // Tropos's own export (GET …/intervals.csv). What it calls simulated, doubtful, estimated or calculated must not come back as a reading of a portal.
   const own = header[tsCol] === 'interval_start_utc', zone = own ? 'UTC' : opts.zone;
   const [qualityCol, sourceCol, channelsCol] = ['quality', 'source', 'channel_provenance'].map((k) => {
@@ -134,24 +117,18 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
   }) as [number, number, number];
   if (tsCol < 0) err(headerLine, titles.length === 1 && titles[0]!.includes(';') ? 'the columns are separated by semicolons; save the file with commas' : 'missing timestamp column (timestamp | interval_start)');
   const cols = METRICS.map((m) => [m, header.indexOf(m)] as const).filter(([, i]) => i >= 0);
-  const poaCol = header.findIndex((h) => h === 'poa_irradiation' || h === 'poa');
+  const poaCol = header.indexOf('poa_irradiation');
   report.columns = [...cols.map(([m]) => m as string), ...(poaCol >= 0 ? ['poa_irradiation'] : [])];
   report.ignoredColumns = titles.filter((_, i) => i !== tsCol && i !== poaCol && !cols.some(([, c]) => c === i)).map((h) => h.trim()).filter(Boolean).slice(0, 20);
   for (const [m, i] of cols) if (header.indexOf(m, i + 1) >= 0) err(headerLine, `two columns for ${m}: "${titles[i]!.trim()}" and "${titles[header.indexOf(m, i + 1)]!.trim()}"; keep one`);
-  const otherUnit = titles.filter((h) => METRICS.some((m) => h.trim().toLowerCase().replace(/\s+/g, '_').startsWith(m)) && /[_\s([](wh|mwh|gwh|w|kw|mw)[)\]]?$/i.test(h.trim()));
-  if (!cols.length && tsCol >= 0) err(headerLine, `no energy columns; expected any of ${METRICS.join(', ')} (kWh)${otherUnit.length ? `. "${otherUnit[0]!.trim()}" is not in kWh: convert the values first` : ''}`);
+  const others = header.map((_, i) => i).filter((i) => i !== tsCol && i !== poaCol && i !== channelsCol && !cols.some(([, c]) => c === i) && !(own && ['quality', 'source', 'provider', 'in_service'].includes(header[i]!)));
+  const rules = readColumns(titles, headings, headerLine, rows, others); for (const x of rules.problems) err(x.line, x.message);
+  if (!cols.length && tsCol >= 0 && !rules.problems.length) err(headerLine, `no energy columns; expected any of ${METRICS.join(', ')} (kWh)`);
   if (report.errors.length) return { intervals: [], report };
   if (!rows.length) { err(headerLine, 'no data rows after the header'); return { intervals: [], report }; }
   if (rows.length > MAX_IMPORT_ROWS) { err(headerLine, `more than ${MAX_IMPORT_ROWS} rows; split the file`); return { intervals: [], report }; }
   const step = opts.intervalMinutes * 60_000;
-  // The columns that say what a reading is, by their heading, or by a word in them that only means that.
-  const others = own ? [] : header.map((h, i) => i).filter((i) => i !== tsCol && i !== poaCol && i !== channelsCol && !cols.some(([, c]) => c === i));
-  const named = others.filter((i) => LABEL_HEADINGS.test(header[i]!)), flags = others.filter((i) => FLAG_HEADINGS.test(header[i]!) && rows.every(({ cells }) => YES_OR_NO.test((cells[i] ?? '').trim())));
-  /** "Source: portal A" says where a reading is from, not how good it is: it stays an ignored column. An unknown quality is asked about. */
-  const aboutQuality = (i: number) => /quality|validity/.test(header[i]!);
-  const elsewhere = (cell: string | undefined): Label | null => { const l = labelOf(cell ?? ''); return l === 'good' || l === 'missing' || ELSEWHERE.has((cell ?? '').trim().toLowerCase().replace(/[_\s-]+/g, ' ')) ? null : l; };
-  const telling = others.filter((i) => !named.includes(i) && !flags.includes(i) && rows.some(({ cells }) => elsewhere(cells[i]) != null));
-  report.ignoredColumns = report.ignoredColumns.filter((t) => ![...named.filter((i) => aboutQuality(i) || rows.some(({ cells }) => labelOf(cells[i] ?? ''))), ...flags, ...telling].some((i) => titles[i]!.trim() === t));
+  report.ignoredColumns = titles.filter((_, i) => i !== tsCol && i !== poaCol && !cols.some(([, c]) => c === i) && !rules.understood.has(i)).map((h) => h.trim()).filter(Boolean).slice(0, 20);
   const unknown = new Set<string>(), marked = { estimated: 0, calculated: 0, suspect: 0 };
   const parsed: { line: number; t: number; vals: Partial<Record<Metric, number | null>>; poa: number | null; source: ParsedInterval['source']; sources?: ParsedInterval['sources'] }[] = [];
   const seen = new Map<number, number>();
@@ -162,21 +139,18 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
     if (problem) return err(line, problem);
     if (r.length <= lastUsed) short++;
     // The row's own provenance, and that of a channel which came from somewhere else (migration 0024): consumption=measured/good/csv_import.
-    const labels = [...named.map((i) => ({ i, label: labelOf(r[i] ?? '') })), ...telling.map((i) => ({ i, label: elsewhere(r[i]) })),
-      ...flags.map((i) => ({ i, label: YES.test((r[i] ?? '').trim()) ? labelOf(header[i]!.replace(/^is_/, '')) : null }))].map((x) => ({ ...x, cell: (r[x.i] ?? '').trim() })), says = (l: Label) => labels.find((x) => x.label === l);
-    const invented = says('simulated'); if (invented) return err(line, `"${titles[invented.i]!.trim()}" says "${invented.cell.slice(0, 30)}": this reading is simulated or planned; it cannot be imported as a real one`);
-    const strangeWord = labels.find((x) => named.includes(x.i) && aboutQuality(x.i) && x.cell !== '' && x.label == null);
-    if (strangeWord) { // once for each word: a file repeats it in every row
-      const key = `${strangeWord.i} ${strangeWord.cell}`; if (unknown.has(key)) return;
-      unknown.add(key); return err(line, `"${titles[strangeWord.i]!.trim()}" says "${strangeWord.cell.slice(0, 30)}", which Tropos does not know. If it means that the readings are estimated or doubtful, write "estimated" or "suspect" instead. If it says nothing about how good they are, take the column out`);
-    }
-    const quality = qualityCol >= 0 ? (r[qualityCol] ?? '').trim() : says('suspect') ? 'suspect' : says('missing') ? 'missing' : 'good';
-    const source = sourceCol >= 0 ? (r[sourceCol] ?? '').trim() : says('estimated') ? 'estimated' : says('calculated') ? 'calculated' : 'reported', channels = new Map<string, [string, string]>();
+    const said = rules.read(r);
+    if ('problem' in said) { if (said.once && unknown.has(said.once)) return; unknown.add(said.once); return err(line, said.problem); } // an unknown word once: a file repeats it in every row
+    // An export of Tropos has its own words for the row; what another column of the same file says can only make a reading weaker.
+    const weaker = (labels: Set<Label>, [source, quality]: [string, string]): [string, string] => [labels.has('estimated') ? 'estimated' : labels.has('calculated') && source !== 'estimated' ? 'calculated' : source,
+      labels.has('suspect') && quality !== 'missing' ? 'suspect' : labels.has('missing') ? 'missing' : quality];
+    const [source, quality] = weaker(said.row, [sourceCol >= 0 ? (r[sourceCol] ?? '').trim() : 'reported', qualityCol >= 0 ? (r[qualityCol] ?? '').trim() : 'good']), channels = new Map<string, [string, string]>();
     for (const entry of channelsCol >= 0 ? (r[channelsCol] ?? '').trim().split(/\s+/).filter(Boolean) : []) {
       const c = entry.match(/^([a-z_]+)=([a-z]+)\/([a-z]+)\/[A-Za-z0-9._-]*$/);
       if (!c) return err(line, `unknown channel_provenance "${entry.slice(0, 40)}" in an export of Tropos`);
-      channels.set(c[1]!, [c[2]!, c[3]!]);
+      channels.set(c[1]!, weaker(said.row, [c[2]!, c[3]!]));
     }
+    for (const [k, labels] of said.channels) channels.set(k, weaker(labels, channels.get(k) ?? [source, quality]));
     const all = [[source, quality] as const, ...channels.values()];
     if (all.some(([, x]) => x === 'simulated')) return err(line, 'this reading is simulated; it cannot be imported as a real one');
     const strange = all.find(([, x]) => !['good', 'missing', 'suspect'].includes(x)); if (strange) return err(line, `unknown quality "${strange[1].slice(0, 20)}" in an export of Tropos`);
@@ -203,8 +177,8 @@ export function parseEnergyCsv(text: string, opts: ImportOptions): { intervals: 
     const poa = pc === '' ? null : parseNumber(pc);
     if (poa === 'comma' || (pc !== '' && (poa == null || !Number.isFinite(poa) || poa < 0))) return err(line, `poa_irradiation: invalid "${pc.slice(0, 30)}"`);
     if (poa != null) from.poa_irradiation = asImported(channels.get('poa_irradiation')?.[0] ?? source);
-    if (quality !== 'good' && [...cols.map(([, i]) => i), poaCol].some((i) => i >= 0 && (r[i] ?? '').trim() !== '')) marked.suspect++; else if (used.has('estimated')) marked.estimated++; else if (used.has('calculated')) marked.calculated++;
-    parsed.push({ line, t, vals, poa, ...(own || channelsCol >= 0 ? { sources: from } : {}), source: used.has('estimated') ? 'estimated' : used.has('calculated') ? 'calculated' : 'reported' }); // the weakest of what the row holds
+    if ([...cols, ['poa_irradiation', poaCol] as const].some(([m, i]) => i >= 0 && doubtful(m) && (r[i] ?? '').trim() !== '')) marked.suspect++; else if (used.has('estimated')) marked.estimated++; else if (used.has('calculated')) marked.calculated++;
+    parsed.push({ line, t, vals, poa, ...(own || channelsCol >= 0 || said.channels.size ? { sources: from } : {}), source: used.has('estimated') ? 'estimated' : used.has('calculated') ? 'calculated' : 'reported' }); // the weakest of what the row holds
   });
   if (report.errors.length) return { intervals: [], report };
   parsed.sort((a, b) => a.t - b.t);
@@ -363,7 +337,7 @@ export function registerEnergyImport(app: Hono<Env>, deps: Deps) {
           FROM ${from(3)} WHERE e.energy_site_id=$1 AND e.interval_start=u.t`, [s.id, now, ...arrays(write, write.map((x) => x.t))]);
       }
       await audit(qq, c, { tenantId: s.tenant_id as string, action: 'energy.import.csv', category: 'energy', targetType: 'energy_site', targetId: s.id as string,
-        detail: { sha256: sha, intervals: report.intervals, written, corrected, unchanged, keptMeasured, merged, resets: report.resets, hourly: report.hourly, first: report.firstInterval, last: report.lastInterval } });
+        detail: { sha256: sha, columns: report.columns, ignoredColumns: report.ignoredColumns, intervals: report.intervals, written, corrected, unchanged, keptMeasured, merged, resets: report.resets, hourly: report.hourly, first: report.firstInterval, last: report.lastInterval } });
     });
     return c.json({ dryRun: false, written, corrected, unchanged, keptMeasured, mergedChannels: merged, report, settings: { interval: Number(q.interval), mode: q.mode } });
   });
