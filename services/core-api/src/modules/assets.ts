@@ -74,9 +74,8 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const s = await writable(p, c.req.param('id'));
     await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const before = (await q.query<Row>('SELECT *, target_commissioning_on::text AS target_commissioning_on FROM energy_sites WHERE id=$1 FOR UPDATE', [s.id])).rows[0]!;
-      const rate = (given: number | undefined, column: string) => given !== undefined && (before[column] == null || num(before[column]) !== given);
+      const rate = (given: number | undefined, column: string) => given !== undefined && num(before[column]) !== given;
       const otherRate = rate(req.importTariffMinorPerKwh, 'import_tariff_minor_per_kwh') || rate(req.exportCreditMinorPerKwh, 'export_credit_minor_per_kwh');
-      if (req.tariffsConfirmed && ((req.importTariffMinorPerKwh ?? before.import_tariff_minor_per_kwh) == null || (req.exportCreditMinorPerKwh ?? before.export_credit_minor_per_kwh) == null)) throw new ApiError('unprocessable', 'there is no rate to confirm: enter the price of a kWh from the grid and the credit for one delivered to it');
       const confirmed = req.tariffsConfirmed ?? (otherRate ? false : !!before.tariffs_confirmed);
       await q.query(`UPDATE energy_sites SET tariffs_confirmed=$11, name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
         import_tariff_minor_per_kwh=coalesce($5,import_tariff_minor_per_kwh), export_credit_minor_per_kwh=coalesce($6,export_credit_minor_per_kwh),

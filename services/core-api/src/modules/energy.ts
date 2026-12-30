@@ -260,7 +260,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         LEFT JOIN LATERAL (SELECT id, title FROM work_orders WHERE alarm_id=a.id AND state NOT IN ('done','cancelled') ORDER BY created_at LIMIT 1) w ON true
         WHERE a.energy_site_id=$1 ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`, [s.id])).rows;
       const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
-      const tariffs = { importMinorPerKwh: s.import_tariff_minor_per_kwh == null ? null : num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: s.export_credit_minor_per_kwh == null ? null : num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null };
+      const tariffs = { importMinorPerKwh: num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null };
       return { summary, tariffs, series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
