@@ -80,5 +80,6 @@ describe('emissions', () => {
     const p = await b.page(id, D, E), { j, k } = await b.perf(id, D, E), co = await b.copilot(id), i = await b.issue(id, D, E), t = text(i.html); expect(p.avoidedKgCo2).toBeNull(); expect({ factor: j.emissionFactor, indicator: k.avoided_emissions.value, assistant: co.evidence.find((x: Any) => x.ref === 'kpi:avoided_emissions')?.value ?? null, csv: ofCsv(i.csv).co2, tile: /Avoided CO₂ \(est\.\) —/.test(t), line: /Avoided emissions —/.test(t) }).toEqual({ factor: null, indicator: null, assistant: null, csv: null, tile: true, line: true });
   });
   it('an issued report gives the factor that it used, with its source and year (docs/53 §6)', async () => { const id = await b.site(); await b.bring(id, file([D])); const t = text((await b.issue(id, D, E)).html); expect(t).toMatch(/0\.634/); expect(t).toMatch(/PSB0023|UNFCCC|2010/); });
+  it('its words are those of a person: a number of faults without the word "count", and the unit of each line', async () => { const id = await b.site(); await b.bring(id, file([D])); const t = text((await b.issue(id, D, E)).html); expect(t).not.toMatch(/\d count\b/); expect(t).not.toMatch(/except the last line/); expect(t).toMatch(/In quarter hours, where no other unit stands/); });
 });
 export type { Any }; void HEADS;

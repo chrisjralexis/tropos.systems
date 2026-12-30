@@ -126,7 +126,7 @@ function kpiValue(k: KpiValue, r: ReportInput): string {
   if (k.unit === 'kWh') return kwh(k.value);
   if (k.unit === 'kg CO₂') return `${(k.value / 1000).toFixed(2)} t CO₂`;
   if (k.unit === '%') return `${k.value.toFixed(1)}%`;
-  return `${k.value.toLocaleString('en-GB')} ${k.unit}`;
+  return `${k.value.toLocaleString('en-GB')}${k.unit === 'count' ? '' : ` ${k.unit}`}`;
 }
 
 // C.9.6.1 (C961-10): zero, not assessed and not applicable are different statements. A planned facility has no
@@ -366,7 +366,7 @@ Figures marked <strong>measured</strong> were read from a meter or device; <stro
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
 ${!isPlanned && evidence.length ? `<h3>What the figures rest on</h3><table><thead><tr><th>Usable readings</th><th style="text-align:right">Received</th><th style="text-align:right">Expected</th><th style="text-align:right">Share</th></tr></thead><tbody>
 ${evidence.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${x.unit === 'kWh' ? kwh(x.have) : x.have.toLocaleString('en-GB')}</td><td class="n">${x.unit === 'kWh' ? kwh(x.of) : x.of.toLocaleString('en-GB')}</td><td class="n">${shareText(x.have, x.of).replace(' %', '%')}</td></tr>`).join('')}</tbody></table>
-<p class="sub">In quarter hours, except the last line. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>` : ''}
+<p class="sub">In quarter hours, where no other unit stands. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>` : ''}
 ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>'
   : basis === 'reported' ? '<p class="sub">The readings, or a part of them, were supplied by a file or by a manufacturer\'s portal. Tropos did not read them from the meter itself. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
 </main>
