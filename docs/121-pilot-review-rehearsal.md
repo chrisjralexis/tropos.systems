@@ -1,6 +1,6 @@
 # 121 · Fourteen days of a solar review, rehearsed
 
-**30 December 2026 (Stage 4). Everything is invented: customer, people, facility, weather, meter and faults. This accepts nothing, and it is not a pilot.**
+**30 December 2026 (Stage 4; examined again and extended in Stage 5). Everything is invented: customer, people, facility, weather, meter and faults. This accepts nothing, and it is not a pilot.**
 
 The review that REAP would sell was walked through on a running system, from the first file to the corrected report and the closed order. In the middle the system was lost and brought
 back from its backup. `scripts/review-rehearsal.mjs` does it on real PostgreSQL, with the API and the worker as separate programs and a login without special rights. It writes a record, and counts what
@@ -20,27 +20,30 @@ It leaves both databases and the folder. Nothing runs it by itself: what follows
 | Step | What had to be true | Result |
 |---|---|---|
 | Intake | The date of service stands on the letter of the connection; nobody confirms their own statement | as expected |
-| Readings | A forecast is refused; a day that is in two files counts once; two missing hours stay missing | 2,413.0 kWh, as worked out beforehand |
+| Readings | A forecast is refused; an import whose program is killed leaves nothing behind; a day that is in two files counts once; two missing hours stay missing | 2,413.0 kWh, as worked out beforehand |
 | Comparison with a meter | 12 of 14 days within 2 %; the other two need the explanation of a person, whose name stands in the record | met only with both explanations |
 | Finding | "62 % of the 1,540 kWh expected", with what is not known | shown; the technician reads it without any amount |
 | First report | Prepared by one person, approved by another; says that it knows 99.4 % of the quarter hours, and that day five is not whole | as expected; disputed by the customer |
-| **Loss** | Every row of the backup is there again, with the rules between tables, the functions and the rights; the issued report is the same to the last character, as a page and as a table | as expected; two records from after the backup were lost |
+| Equipment | An inverter is exchanged under warranty; the facility remembers which one replaced which, also after the recovery | as expected |
+| **Loss** | Nothing of the old system runs any more. Every row of the backup is there again, with the triggers, rules, columns, indexes, functions and rights; the issued report is the same to the last character, in every edition | as expected; two records from after the backup were lost, and both are on the list of what is missing |
+| **What came back** | Somebody whose access ended between the backup and the loss is let in again by the copy. The list names it first, and the access is ended once more | as expected |
+| Waiting work | An invitation that waited at the backup is sent once by the copy; what was finished is not done again; a worker that is killed in the middle of a job is followed by another one when its time is over | as expected; the invitation had been sent before the loss as well, so it went out twice |
 | Failed job | Broken on purpose. Listed, named without the text of the error, run again after the cause was removed | as expected |
-| On site | Sent twice, stored once; what the phone still held is refused until the visit has begun again; a record from after the end of the access is stored nowhere; a new access does not revive the old visit | as expected |
-| Correction | The two hours arrive; a second revision says 2,448.6 kWh; the first one still says 2,413.0; the customer reads why | as expected |
+| On site | Sent twice, stored once; what the phone still held is refused until the visit has begun again; a record, a measurement and a step of the visit from after the end of the access change nothing; a new access does not revive the old visit | as expected |
+| Correction | The two hours arrive; a second revision says 2,448.6 kWh; the first one still says 2,413.0; the customer reads why. Then twelve older days in one file, and two values that a later file corrects: neither report changes | as expected |
 | Follow-up | What was found on both visits is read before the order is closed. The work is "completed", the recovery "not known" | as expected |
 | Strangers | 84 requests of six people of other organisations and of a platform administrator, for 12 addresses that the energy manager can open | 84 refused |
 | Trail | Report, access and finding step by step in the audit log, across the loss; its seals hold, and an altered entry breaks them | as expected |
 
-69 checks as expected, 0 not. The expected values were worked out in the script from the invented weather, not read from Tropos. What is stored, and who decided, is read in the database and not from the answer of the product.
+94 checks as expected, 0 not. The expected values were worked out in the script from the invented weather, not read from Tropos. What is stored, and who decided, is read in the database and not from the answer of the product.
 
 ## 2 · Loss and recovery
 
 | | Measured | What it does not say |
 |---|---|---|
-| Backup of database and files | 0.5 s | Nothing about real amounts of data |
-| From the loss to the first answer | 3.0 s: database 2.1 s, files 0.1 s, start 0.8 s | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
-| A job that had failed | done 4.9 s after it was started again | |
+| Backup of database and files | 0.6 s | Nothing about real amounts of data |
+| From the loss to the first answer | 3.8 s: database 2.7 s, files 0.1 s, start 1.1 s | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
+| A job that had failed | done 5.0 s after it was started again | |
 | Lost | 2 records of a technician | In operation: all since the last backup. **How often one is made is the decision D10** ([108](108-first-pilot-review-package.md)) |
 
 One machine. The targets of [58 §2](58-operations-runbook.md) are still proposals; the drill on staging measures them.
@@ -54,20 +57,20 @@ Counted once for one facility and one review with every trouble above. A program
 
 | Role | Enters | Files | Reads | Decides |
 |---|---|---|---|---|
-| Energy manager at REAP | 7 | 6 | 6 | 5 |
+| Energy manager at REAP | 12 | 9 | 9 | 5 |
 | Owner at the customer | 1 | 1 | 2 | 6 |
 | Technician | 11 | – | – | 2 |
-| Service manager, field supervisor | 4 | – | 3 | 3 |
-| Second reviewer | 1 | – | 2 | 2 |
+| Service manager, field supervisor | 4 | – | 3 | 5 |
+| Second reviewer | 2 | – | 2 | 2 |
 | Engineer | 1 | – | – | 2 |
-| Setting up: REAP and customer administrators | 6 | – | – | – |
+| REAP and customer administrators | 8 | – | – | 2 |
 | Operator, platform administrator | 3 | – | 3 | 2 |
-| **All** | **34** | **7** | **16** | **22** |
+| **All** | **42** | **10** | **19** | **26** |
 
 **Minutes are not known.** They are the basis of a price, and only real people can show them; the pilot asks for them ([108 §12](108-first-pilot-review-package.md#12--feedback-and-evaluation)).
 
-- **35 of the 79 would not be there without the troubles:** 11 from the access that ended by mistake, 10 from the two missing hours, 10 from the loss, 2 from the failed job, 1 each from the forecast file and the day without a value of the meter.
-- **Of the 22 decisions, 19 stand in the audit log and 2 in the record of the comparison, each with a name.** One stands nowhere: that the restored system was opened again. Step 7 of the [procedure](58-operations-runbook.md#3--restore-procedure) has it written down by hand.
+- **48 of the 97 would not be there without the troubles:** 13 from the access that ended by mistake, 11 from the loss, 10 from the two missing hours, 4 each from the exchanged inverter and from older and corrected readings, 2 each from the failed job and the program that was killed, 1 each from the forecast file and the day without a value of the meter.
+- **Of the 26 decisions, 22 stand in the audit log and 2 in the record of the comparison, each with a name.** Two stand nowhere: an access that was ended just before the loss, and that the restored system was opened again. Step 7 of the [procedure](58-operations-runbook.md#3--restore-procedure) has it written down by hand.
 - Four people are the least, by reading and not by trying: who prepares, who approves, who goes to the site, and who decides at the customer. REAP needs the first three. The rehearsal used more.
 - An access that ended is not revived. A new one needs a new visit, and the old one has to be called off by a person. That is intended, and it surprises.
 
@@ -85,7 +88,7 @@ The rehearsal shows that the procedure holds. It does not show that a result is 
 
 ## 5 · What stays open, and separate
 
-**No time passed.** The fourteen days are past days, read in within half a minute. What depends on days was not rehearsed: daily and hourly jobs, readings that arrive late, the 72 hours of a work package, an access that runs
+**No time passed.** The fourteen days are past days, read in within half a minute. What depends on days was not rehearsed: daily and hourly jobs, the 72 hours of a work package, an access that runs
 out by its date, and the seven days after the work that a recovery needs. The judgement of a recovery is tested with a moved clock (`services/core-api/test/s2-journey.test.ts`). The seals of the audit log were made with a shorter wait
 than in operation.
 
@@ -96,7 +99,7 @@ These are not engineering, and nothing above answers them:
 - **Independent decisions** of an engineer, a security tester and counsel: none has been made.
 - **Real pilot or public deployment:** not authorised.
 
-Also not rehearsed: real sign-in (the development sign-in was used, and no e-mail was sent), storage in S3, a new server, a real portal and its files, a real phone, a loss during a payment or a charging session, two losses in a row.
+Also not rehearsed: real sign-in (the development sign-in was used, and no e-mail was sent), storage in S3, a new server, a real portal and its files, a real phone, a loss during a payment or a charging session, two losses in a row. 80 of the 151 tables were empty in the backup.
 Accessibility is tested in the browser suite. **No outside developer has yet tried to take Tropos over**; in [C.11E](qa/phase-c11e-report.md) only the way from a fresh copy was walked.
 
 ## 6 · What the rehearsal found
@@ -106,15 +109,43 @@ Accessibility is tested in the browser suite. **No outside developer has yet tri
 | The restore procedure did not say what happens to work that phones had already sent, or still hold | corrected ([58 §3](58-operations-runbook.md#3--restore-procedure)) |
 | A restored copy without its foreign keys, or without the right to call a function, passed as `VERIFIED` | corrected: `scripts/db-manifest.sql` names the rules between tables, indexes, functions and all rights. An older backup does not, and the check says so |
 | No test noticed when a supervisor could verify their own visit. The rule itself was in force | a test was added (`services/core-api/test/c9f1-field-visits.test.ts`) |
-| The backup of files stops with an error on an installation where no file was ever stored | Unchanged: it is loud |
+| **An issued report whose document was lost was written anew when somebody opened it**, with today's status, and nobody was told | corrected: an error for the reader, an alert, and the check of the system fails. The database issues no report without its documents, so one that is not there was lost |
+| **`cli verify` passed although the role with which a request works could pass row-level security.** It asked for the login only | corrected: staging and production refuse to start, and `db-verify.sh` asks as well |
+| The comparison of a copy said `VERIFIED` although triggers were switched off, a rule or an index of the same name protected nothing, a column had lost NOT NULL or its default, or everybody had a right | corrected; the backup drill makes one difference of each kind in every CI run, 14 in all. The version before let 9 of them through |
+| A backup without its manifest was restored with a remark, and a manifest that was cut off passed for an older one | corrected: refused, unless somebody says that the backup is an old one |
+| The list of what is missing left out what technicians had recorded, and nothing said that a withdrawn access is in force again in the copy | corrected: the list begins with what was taken back, and [58 §3](58-operations-runbook.md#3--restore-procedure) has the order: old worker off, API alone, take back once more, then the new worker |
+| A file that was gone already on the day of the backup was noticed only at the restore | corrected: the copy is compared with the files that the database knows, and somebody is told the same night |
+| An installation where no file was ever stored could be backed up only with an error, and an empty copy could not be restored | corrected: both work, and it is said that there was nothing |
+| When the storage of the files was away at night, the copy of the database did not reach the other provider either | corrected; the night still counts as failed |
 | A question about background work answers with an error when one of its tables cannot be read | Unchanged: an honest error is better than half a list |
 
 ## 7 · How far the rehearsal can be believed
 
-A second AI role, which did not write it, put 33 defects into the product and its tools, one at a time, and ran the rehearsal against each. **The first version noticed 19.** Fourteen passed unseen, among them a restore that lost all 424 foreign
-keys, a record stored twice, a page of an issued report that changed, and seals that were never made: too many checks believed what the product said about itself. They now read the database. **The present version notices 32 of the same 33**; the last one, a supervisor who verifies their own visit,
-is found by a test of the product.
+A second AI role, which did not write it, put defects into the product and its tools, one at a time, and ran the rehearsal against each.
 
-The corrections were made with these 33 in sight, so eight new defects were tried, chosen by the author. Seven were noticed at once. The eighth, a repeated job that only claimed to have run, was not, and is now. There will be others.
+| Round | Defects | Noticed by the version of then | By the present one |
+|---|---|---|---|
+| Stage 4 | 33 | 19 | 32; the last is found by a test of the product |
+| Stage 5: another role, which wrote its scenarios down before it read the rehearsal | 53; one had no effect, because other barriers refuse what it allowed | 24 by a check, 7 because something stopped, **21 not at all** | 50 of 52 |
+
+What the first Stage 5 version did not notice was mostly of one kind: the copy held every row, but not everything that keeps the rows right. Rights for everybody, a policy that lets all through, a constraint, index or default that was
+gone or weaker, triggers that were switched off, counters that start at 1 again. Also a backup whose manifest or checksum was missing, readings that arrive late and are not written, and a report that is written anew.
+
+**Two are still not noticed by the rehearsal:**
+
+- *A job is worked on twice by its handler.* The rehearsal looks at what comes out, and the outbox lets one message through. A test of the product finds it (`services/core-api/test/c11h-jobs.test.ts`).
+- *A policy is opened after the comparison was made.* Nothing compares a second time by itself. `scripts/db-verify.sh` can be run again whenever there is a doubt; `cli verify` asks only whether row-level security is on and has a policy, not what the policy says.
+
+**Not verified by either role:** a new server, storage in S3, an older backup in a newer version, amounts of data as in operation, a loss during a payment or a charging session. 80 of the 151 tables were empty, so for them only their structure was compared.
+
+The corrections were made with these defects in sight, so the numbers of the present version say less than those of the first. There will be others.
 
 This is no approval by a person, and the way was built by the author of the product.
+
+## 8 · What is complete, and what is not
+
+| | State |
+|---|---|
+| **The rehearsal of the software (Stage 4)** | Complete for the synthetic way described here: it succeeds, the recovery was exercised on real PostgreSQL and examined by a role that did not build it, the defects of §6 are corrected and tested |
+| **Acceptance of private staging** | Not begun. There is no server ([107](107-staging-provisioning-checklist.md)). The recovery has to be done there once more by a person |
+| **A pilot with a customer** | Not approved. It needs the agreements, the engineer and the people of §4 and §5 |

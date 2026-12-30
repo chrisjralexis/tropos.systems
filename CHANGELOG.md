@@ -14,6 +14,22 @@ never moved to another commit (a correction is a new version).
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### Backup and recovery that notice more (Stages 4 and 5)
+
+- **Added (tools):** `scripts/review-rehearsal.mjs` walks a synthetic solar review of fourteen days through a running system, with a loss and a recovery in the middle ([121](docs/121-pilot-review-rehearsal.md)).
+- **Fixed (Core):** the document of an issued report that is lost or altered in the storage is an error with an alert. It was written anew without a word when somebody opened it.
+- **Fixed (Core):** staging and production do not start, and `cli verify` fails, when the roles with which requests or background work run may pass row-level security. Only the login was asked.
+- **Fixed (tools):** a restored copy is compared by content: row-level security and its policies, triggers and whether they are on, constraints, columns, defaults, indexes, views, functions, the rights of every role and of everybody, counters. A backup without its checksum or manifest, or with a manifest that was cut off, is refused; for one made before, say so with `TROPOS_OLD_BACKUP=yes`.
+- **Fixed (tools):** the backup of the files is compared with the files that the database knows, on the same night; an installation without any file can be backed up and restored; the copy of the database goes to the other provider also on a night when the storage of the files is away.
+- **Changed (tools):** `scripts/db-since.sh` begins with what was taken back since the backup, has the records of technicians, and says when its list is cut.
+- **Changed (runbook):** the [restore procedure](docs/58-operations-runbook.md#3--restore-procedure) has another order: old worker off, API alone, take back once more what had been withdrawn, then the new worker.
+- **Operational validation required:** the recovery on a new server, by a person, with the storage of the provider.
+
+### One read-only question for each other product (Stage 3)
+
+- **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). Off by default, no outside model.
+- **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
+
 ### One finding from Energy to the site and back (Stage 2)
 
 - **Added (Energy):** the output check on the page of a facility: was the output of the last seven whole days low, what does that rest on, what could explain it, what is not known. A check on site can be ordered from it; the work and the output since then are two different lines.
