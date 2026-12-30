@@ -9,7 +9,7 @@ import { U } from './helpers';
 let s: Stage; const kase = book('brief'), prompts: { id: string; prompt: string }[] = [];
 beforeAll(async () => { s = await stage(AI); await s.budgets(['ten_harbour', 'ten_reap', 'ten_green']); s.use(createMockProvider()); }, 60_000);
 beforeEach(() => { s.home(); s.use(createMockProvider()); });
-afterAll(async () => { writeFileSync(`${OUT}/prompts.json`, JSON.stringify(prompts, null, 1)); await s.shut(); });
+afterAll(async () => { if (OUT) writeFileSync(`${OUT}/prompts.json`, JSON.stringify(prompts, null, 1)); await s.shut(); });
 const obs = (x: any) => join((x?.statements ?? []).filter((y: any) => y.kind === 'observation'));
 const sent = async (site: string, lastDay = '2026-12-29') => { await s.allow('ten_reap', [site]); const w = await s.ordered(site, 'ten_reap', lastDay), v = await s.go(w.id); return { site, w, v }; };
 const brief = async (k: K, v: string, as: string = P.tech) => { const r = await s.brief(v, as); k.eq('robust', 'GET brief', r.status, 200); if (r.json.brief) { auditExplained(k, 'brief', r.json.brief); auditMoney(k, 'brief', r.json); } return r.json.brief; };
