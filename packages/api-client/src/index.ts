@@ -206,7 +206,7 @@ export function createTroposClient(opts: ClientOptions) {
     spending: (q: { period?: string; timeZone?: string } = {}) => call<Spending>('GET', `/v1/me/spending${qs(q)}`),
     chargingSummary: (q: { months?: number; timeZone?: string } = {}) => call<ChargingSummary>('GET', `/v1/me/charging/summary${qs({ months: q.months?.toString(), timeZone: q.timeZone })}`),
     homeCharging: (q: HomeChargingQuery = {}) => {
-      const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
+      const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]): [string, string] => [k, String(v)]));
       const qs = p.toString(); // not URLSearchParams.size: older Hermes builds lack it
       return call<HomeChargingLog>('GET', `/v1/me/home-charging${qs ? `?${qs}` : ''}`);
     },
