@@ -13,10 +13,11 @@ if [ -n "${1:-}" ]; then grep -v '^#taken' "$1" > "$work/source"; else manifest 
 export DATABASE_URL="$TARGET_DATABASE_URL"; manifest "$TARGET_DATABASE_URL" > "$work/target"
 [ -s "$work/source" ] && [ "$(grep -vc '^#' "$work/source")" -gt 10 ] || { echo "MISMATCH: nothing to compare with"; exit 1; }
 # A backup from before a kind of protection was written into the manifest says nothing about it. That is told, and it is no difference.
+compared="triggers, rules between tables, indexes, functions and rights"
 unsaid=$(comm -13 <(cut -f1 "$work/source" | grep '^#' | sort) <(cut -f1 "$work/target" | grep '^#' | sort))
-if [ -n "$unsaid" ]; then grep -vFf <(sed 's/$/\t/' <<<"$unsaid") "$work/target" > "$work/known"; mv "$work/known" "$work/target"; echo "not compared, because this backup is older and does not say it: $(tr '\n' ' ' <<<"$unsaid")"; fi
+if [ -n "$unsaid" ]; then compared="triggers and rights to tables"; grep -vFf <(sed 's/$/\t/' <<<"$unsaid") "$work/target" > "$work/known"; mv "$work/known" "$work/target"; echo "not compared, because this backup is older and does not say it: $(tr '\n' ' ' <<<"$unsaid")"; fi
 if diff -U0 "$work/source" "$work/target" > "$work/diff"; then
-  echo "VERIFIED: restored copy matches: $(grep -vc '^#' "$work/target") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$work/target") rows, content, row-level security, policies, triggers, rules between tables, indexes, functions and rights"
+  echo "VERIFIED: restored copy matches: $(grep -vc '^#' "$work/target") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$work/target") rows, content, row-level security, policies, $compared"
 else
   echo "MISMATCH (- expected, + found; name, rows, hash of the content):"; grep -E '^[-+][^-+]' "$work/diff" | head -40; exit 1
 fi

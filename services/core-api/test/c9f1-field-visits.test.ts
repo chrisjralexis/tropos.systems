@@ -251,6 +251,20 @@ describe('lifecycle, work package and sync', () => {
     expect((await act(V, SUP, 'close')).json.state).toBe('closed');
     expect((await sys(`SELECT state FROM work_orders WHERE id='wo_c9f1_c'`))[0].state).toBe('open'); // the work order is not closed by the visit
   });
+
+  // Stage 4: this rule had no test. A technician is refused by the role alone, so removing the rule for one's own visit went unnoticed.
+  it('a supervisor who made the visit does not verify it; another supervisor does', async () => {
+    await newWorkOrder('wo_c9f1_own_sup');
+    await sys(`INSERT INTO users (id,email,display_name,mfa_enrolled) VALUES ('usr_c9f1_sup2','c9f1.supervisor2@example.invalid','SYNTHETIC C.9F.1 user',false)`);
+    await sys(`INSERT INTO memberships (user_id,tenant_id,role) VALUES ('usr_c9f1_sup2','ten_reap','field_supervisor')`);
+    const id = await providerVisit('wo_c9f1_own_sup', { assigneeUserId: 'usr_c9f1_sup' });
+    for (const a of ['accept', 'start', 'submit']) expect((await act(id, SUP, a)).status, a).toBe(200);
+    expect((await visit(id, SUP)).json.visit.can.review).toBe(false);
+    const own = await act(id, SUP, 'verify', { note: 'SYNTHETIC my own work' });
+    expect(own.status).toBe(403); expect(JSON.stringify(own.json)).toContain('a person cannot verify their own visit');
+    expect((await sys('SELECT state FROM service_visits WHERE id=$1', [id]))[0].state).toBe('submitted');
+    expect((await act(id, 'c9f1.supervisor2@example.invalid', 'verify', { note: 'SYNTHETIC checked' })).json.state).toBe('verified');
+  });
 });
 
 describe('evidence through the existing upload pipeline', () => {
