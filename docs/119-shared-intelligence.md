@@ -145,7 +145,7 @@ approved *and had begun* when it was given; and the company could read that the 
 
 ## 8 · Evaluation
 
-157 cases by an evaluator who wrote the expectations before reading the code (`services/core-api/test/s2-heldout-*.test.ts`). Counted are single checks, and how many of them missed:
+157 cases by an evaluator (`services/core-api/test/s2-heldout-*.test.ts`): 128 with expectations written before reading the code, 29 attacks chosen after reading it. Counted are single checks, and how many of them missed:
 
 | | Energy, first run | Energy, now | Field, first run | Field, now |
 |---|---|---|---|---|
@@ -163,8 +163,8 @@ about unknown ones. (a) These ten were one expectation that was changed, not the
 
 **A second set of 95 cases** was written by the same evaluator against the corrected version: 75 before anything was run (they had read the first version
 of the services, not the corrections), 20 after reading the code. 64 of the 75 can be answered; with the calculation forced to "not known" 63 of these
-fail, so a system that always abstains does not pass. The figures worked out by hand and the dates were right in all of them, no case was left
-unanswered that has an answer, and the counts were the same in memory and on PostgreSQL. 20 cases had a miss:
+fail, so a system that always abstains does not pass. In the first 75 every figure worked out by hand and every date was right, and the program never said
+"not known" of something that was known. The counts were the same in memory and on PostgreSQL. 20 cases had a miss:
 
 | | Energy, as found | Energy, now | Field, as found | Field, now |
 |---|---|---|---|---|
@@ -189,7 +189,7 @@ unanswered that has an answer, and the counts were the same in memory and on Pos
 | Nothing said of ten days without readings when two newer days existed; a good week before the work not mentioned when the week after it was low; the company still named after the order was closed | Corrected |
 
 **A third, small set of 33 cases** about exactly these corrected statements, 29 of them written before the change was opened: no disclosure and no command in
-3,500 checks, and again **one invented fact**: a corrected date of service was called "readings were added or corrected". Besides: "5 more whole days were read" when it
+3,500 checks, and again **one invented fact**: a corrected date of service was called "readings were added or corrected". Besides: "5 more whole days were read" when there
 were four; a sensor that reads zero called "measured in a part of the days"; a second measure not named; an alarm not named where nothing was ever read. All
 are corrected, and the 33 cases pass without a change of an expectation. **Nobody but their author has judged the program after that last correction.**
 
@@ -204,7 +204,8 @@ expectation of the second set that was changed. None of these cases is held back
 - two cases ordered as a technician *with* sharing, which is refused since the security review. In one of them that hid what it was made for, the missing
   right to read; the evaluator found it, and it orders without sharing now;
 - a technician of a service company is told that the days after the finding are not shown, not whether readings arrived for them: that is output of the
-  facility, which the second security review closed (§7).
+  facility, which the second security review closed (§7);
+- four matchers no longer look into the random part of a reference: a "555" in one of them was taken for a telephone number about once in ten runs.
 
 **What this does not show:** whether a real model chooses well, whether people understand the sentences, and whether they are right as engineering.
 
