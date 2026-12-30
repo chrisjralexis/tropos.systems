@@ -98,12 +98,13 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     return e;
   }
   /** The jobs that were ordered for a finding of this facility, for whoever may read its work orders. */
-  type Job = FindingRow & { title: string; visits: string[]; shared_name: string | null; total: number };
+  type Job = FindingRow & { title: string; visits: string[]; shared_name: string | null; may_see: boolean; total: number };
   async function jobs(p: Principal, e: Row): Promise<Job[]> {
     if (!siteAllowed(p, 'workorders.read', s(e.tenant_id), s(e.id))) return [];
     return deps.db.tx(ctxFor(p, 'workorders.read'), async (q) => (await q.query<Job>(`SELECT f.*, w.title, (count(*) OVER ())::int AS total, (SELECT t.name FROM tenants t WHERE t.id=f.shared_with_tenant_id) AS shared_name,
+        w.state NOT IN ('done','cancelled') AND EXISTS (SELECT 1 FROM service_delegations d WHERE d.status='active' AND d.provider_tenant_id=f.shared_with_tenant_id AND d.customer_tenant_id=f.tenant_id AND f.energy_site_id = ANY(d.energy_site_ids) AND d.effective_from <= $2 AND d.expires_at > $2) AS may_see,
         coalesce((SELECT array_agg(x.id ORDER BY x.created_at) FROM (SELECT v.id, v.created_at FROM service_visits v WHERE v.work_order_id=w.id AND v.state <> 'cancelled' ORDER BY v.created_at DESC LIMIT ${VISITS}) x), '{}') AS visits
-      FROM work_order_evidence f JOIN work_orders w ON w.id=f.work_order_id WHERE f.energy_site_id=$1 ORDER BY f.created_at DESC, f.id LIMIT ${JOBS}`, [e.id])).rows);
+      FROM work_order_evidence f JOIN work_orders w ON w.id=f.work_order_id WHERE f.energy_site_id=$1 ORDER BY f.created_at DESC, f.id LIMIT ${JOBS}`, [e.id, deps.now().toISOString()])).rows);
   }
   const refsOf = (j: { id: string; visits: string[] }) => [`energy.finding:${j.id}`, ...j.visits.map((v) => `field.visit:${v}`)];
 
@@ -113,7 +114,7 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     const shown = await Promise.all(list.map(async (j) => {
       const { items: parts, ...finding } = await evidence.explain(p, refsOf(j)), extra = parts[0]?.extra as { work: { state: string; completedAt: string | null }; recovery: { state: string; reason: string | null; daysSince: number; daysNeeded: number } } | undefined;
       const open = extra != null && !['completed', 'cancelled'].includes(extra.work.state);
-      return { findingId: j.id, workOrderId: j.work_order_id, title: j.title, orderedAt: iso(j.created_at), sharedWith: j.shared_with_tenant_id ? { id: j.shared_with_tenant_id, name: j.shared_name ?? j.shared_with_tenant_id, firstReadAt: j.first_read_at ? iso(j.first_read_at) : null } : null, canShare: gives && (open || j.shared_with_tenant_id != null), ...extra!, ...finding };
+      return { findingId: j.id, workOrderId: j.work_order_id, title: j.title, orderedAt: iso(j.created_at), sharedWith: j.shared_with_tenant_id && j.may_see ? { id: j.shared_with_tenant_id, name: j.shared_name ?? j.shared_with_tenant_id, firstReadAt: j.first_read_at ? iso(j.first_read_at) : null } : null, canShare: gives && open, ...extra!, ...finding };
     }));
     const status = about?.validity !== 'valid' ? 'unknown' : items[0]!.statements.some((x) => x.slug.startsWith('cause:')) ? 'below' : 'normal', orders = siteAllowed(p, 'workorders.write', tenant, id) && status === 'below';
     // Not while a job is open, and not for days from before the last one was completed: said, so that nobody looks for the button.
@@ -127,6 +128,8 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c), e = await site(p, c.req.param('id')), req = await body(c, AskOutput);
     const list = req.findingId || req.question === OUTPUT_QUESTIONS[3] ? await jobs(p, e) : [], j = req.findingId ? list.find((x) => x.id === req.findingId) : null;
     if (req.findingId && !j) throw notFound('finding');
+    // Not "there is no job": this person may not know.
+    if (!j && req.question === OUTPUT_QUESTIONS[3] && !siteAllowed(p, 'workorders.read', s(e.tenant_id), s(e.id))) throw new ApiError('forbidden', 'this question is about the work, and work orders are not part of your access');
     if (!j && req.question === OUTPUT_QUESTIONS[3]) throw new ApiError('unprocessable', list.length ? 'this question is about a job that was ordered for a finding: say which (findingId)' : 'no job was ordered for the output of this facility, so there is nothing to compare');
     return c.json(await evidence.ask(p, { refs: j ? refsOf(j) : [`energy.current:${s(e.id)}`], question: req.question, feature: 'energy.output', tenantId: s(e.tenant_id), ...ANSWERS[req.question]!, idempotencyKey: req.idempotencyKey }));
   });
@@ -139,6 +142,7 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     if (!f || !mayShare(p, s(f.tenant_id), s(f.energy_site_id))) throw notFound('finding');
     if (req.shareWith) await knownCompany(deps, s(f.tenant_id), s(f.energy_site_id), req.shareWith);
     await deps.db.tx(ctx, async (q) => {
+      if (req.shareWith && (await q.query(`SELECT 1 FROM work_orders w JOIN work_order_evidence x ON x.work_order_id=w.id WHERE x.id=$1 AND w.state IN ('done','cancelled')`, [id])).rows.length) throw new ApiError('conflict', 'the work order is closed, so nobody in a service company has anything left to do with this finding', { reason: 'work_order_closed' });
       const was = (await q.query<{ was: string | null }>('SELECT shared_with_tenant_id AS was FROM work_order_evidence WHERE id=$1 FOR UPDATE', [id])).rows[0]!.was;
       if (was === req.shareWith) return;
       await q.query('UPDATE work_order_evidence SET shared_with_tenant_id=$2, shared_decided_by=$3, shared_decided_at=$4, first_read_at=NULL WHERE id=$1', [id, req.shareWith, p.userId, deps.now().toISOString()]);

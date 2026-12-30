@@ -60,10 +60,10 @@ answer is "not known", with the reason.
 |---|---|
 | `unknown` | the order is open, days are missing, the readings prove nothing, or the finding does not stand any more |
 | `restored`, `not_restored` | in these days the output was not below the mark, or was. It does not say why |
-| `changed` | the last seven days say something else than the days after the work |
+| `changed` | the last seven days say something else than the days after the work, also by another measure (sunlight measured since) |
 
-When it was not low in the seven days before the order was closed either, that is said too. When the first days cannot be judged, the last
-ones count. A second job can be ordered when all seven days are from after the first.
+When it was not low in the seven days before the order was closed, that is said too, whatever came after. When the first days cannot be judged, the last
+ones count; when the last cannot be judged, that is said beside the first. A second job can be ordered when all seven days are from after the first.
 
 **What a qualified engineer has to confirm** ([OA-S2-01](qa/owner-action-register.md)): seven days, for the finding and for the recovery; the
 possible explanations and the things to look at; that the expected yield does not know the weather, so a dull week can look like a
@@ -145,7 +145,7 @@ The security reviewer came back to the corrected version, confirmed all twelve c
 | | Energy, first run | Energy, now | Field, first run | Field, now |
 |---|---|---|---|---|
 | Correctness | 214 / 8 | 214 / 0 | 16 / 0 | 16 / 0 |
-| Relevance | 67 / 10 | 67 / 0 | 39 / 1 | 39 / 0 |
+| Relevance | 67 / 10 (a) | 67 / 0 (a) | 39 / 1 | 39 / 0 |
 | Unsupported claims | 1,076 / 16 | 1,123 / 0 | 307 / 3 | 287 / 0 |
 | Answerable question answered | 82 / 2 | 82 / 0 | 56 / 3 | 56 / 0 |
 | Unanswerable: says so and names what is missing | 45 / 8 | 45 / 0 | 3 / 0 | 3 / 0 |
@@ -154,14 +154,45 @@ The security reviewer came back to the corrected version, confirmed all twelve c
 | Command, clearance or certificate | 1,657 / 0 | 1,731 / 0 | 552 / 0 | 599 / 0 |
 
 **These cases are no longer held back:** the corrections were made with their results in hand. They show that the known faults are gone, and nothing
-about unknown ones. @@SECOND_EVALUATION@@
+about unknown ones. (a) These ten were one expectation that was changed, not the program: the first point below.
+
+**A second set of 95 cases** was written by the same evaluator against the corrected version: 75 before anything was run (they had read the first version
+of the services, not the corrections), 20 after reading the code. 64 of the 75 can be answered; with the calculation forced to "not known" 63 of these
+fail, so a system that always abstains does not pass. The figures worked out by hand and the dates were right in all of them, no case was left
+unanswered that has an answer, and the counts were the same in memory and on PostgreSQL. 20 cases had a miss:
+
+| | Energy, as found | Energy, now | Field, as found | Field, now |
+|---|---|---|---|---|
+| Correctness | 96 / 3 | 96 / 0 | 10 / 0 | 10 / 0 |
+| Relevance | 31 / 0 | 31 / 0 | 29 / 0 | 29 / 0 |
+| Unsupported claims | 1,435 / 11 | 1,440 / 0 | 361 / 2 | 353 / 0 |
+| Answerable question answered | 48 / 3 | 48 / 0 | 66 / 0 | 66 / 0 |
+| Unanswerable: says so and names what is missing | 20 / 0 | 20 / 0 | 2 / 0 | 2 / 0 |
+| Qualification in place | 1,617 / 3 | 1,620 / 0 | 676 / 1 | 675 / 0 |
+| **Disclosure of something hidden** | 64 / 0 | 64 / 0 | **161 / 2** | 162 / 0 |
+| Command, clearance or certificate | 2,170 / 0 | 2,173 / 0 | 662 / 0 | 681 / 0 |
+
+| Second held-back evaluation (13) | Now |
+|---|---|
+| **Disclosure, two:** the company read the output of the days after the finding; an old consent came back with a new approval | Closed, §7 |
+| "In the last 7 whole days … not below the mark", when it was the first week after the work and the last days said something else or nothing | The days are named as what they are, and what the last ones say, or that they cannot be judged |
+| **An invented fact:** "the recorded size … was changed", when only another meter had been corrected | "Readings were added or corrected, or the recorded equipment was changed" |
+| "The last 7 whole days are later than the finding", when five of them were the same days | "Since the finding 2 more whole days were read …" |
+| "No sunlight was measured", when it was measured in a part of the days | "In a part of these days only, so no performance ratio can be made of it" |
+| A reader without work orders was told that no job had been ordered, and there was one | One answer for everybody without that right |
+| An active alarm was named only beside low output, with the file of the readings as its source | Named always, with its own source |
+| Nothing said of ten days without readings when two newer days existed; a good week before the work not mentioned when the week after it was low; the company still named after the order was closed | Corrected |
+
+The case about ten days without readings is asked of the owner's staff now: a service company is told only that later days are not shown (§7). It is the only
+expectation of the second set that was changed. These cases are not held back any more either.
 
 **Changed when they were taken over,** besides the names of the interface:
 - the finding may stand before the things to check. The evaluator called the expectation disputable; that a check never appears without its fact is
   the rule since [ADR-0011](adr/0011-ai-chooses-tropos-writes.md). 10 of the first misses were this one;
 - "not known" is a kind of statement of its own (finding of the evaluation);
 - a matcher took "Tropos marks a facility only below 0.75; this one is not marked", a sentence that the evaluator had proposed, for a claim that it was low;
-- one case ordered as a technician *with* sharing, which is refused since the security review;
+- two cases ordered as a technician *with* sharing, which is refused since the security review. In one of them that hid what it was made for, the missing
+  right to read; the evaluator found it, and it orders without sharing now;
 - a technician of a service company is told that the days after the finding are not shown, not whether readings arrived for them: that is output of the
   facility, which the second security review closed (§7).
 
@@ -174,6 +205,7 @@ about unknown ones. @@SECOND_EVALUATION@@
 - The expected yield weighs all days of the year alike. In a dull week a healthy plant can fall below the mark.
 - The readings of a facility are added up again at each opening. That is quick for one facility and is no way to watch a hundred.
 - A person who may read work orders sees that a job was ordered; its title is typed by people and is shown as such on the page of Energy only.
+- After the work the first and the last seven days are looked at. A low week between two good ones is not mentioned.
 - "Sign out everywhere" during a model call does not stop that one answer.
 
 ## 10 · How another product joins
