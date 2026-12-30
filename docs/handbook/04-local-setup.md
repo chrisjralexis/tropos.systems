@@ -108,7 +108,7 @@ Open http://localhost:3000/start.html. Stop with Ctrl+C.
 | `Missing script: "dev:energy"` (or another one) | The command was started inside `apps/` or `services/` | Start it in the root |
 | "Node.js … is too old" | Some packages need 22.13 or later | `nvm install 22`, a new terminal, `npm ci` once more |
 | `database does not answer: ECONNREFUSED` | `DATABASE_URL` is set in the terminal and leads nowhere | `unset DATABASE_URL` (PowerShell: `Remove-Item Env:DATABASE_URL`) for the built-in database, or start PostgreSQL ([§4.7](#47--postgresql-locally-as-ci-runs-it)) |
-| `npm ci` speaks of moderate advisories and of `npm audit fix` | They are known and assessed ([exceptions](../security/vulnerability-exceptions.json)) | Nothing. `audit fix` changes the lockfile that everything was tested with |
+| `npm ci` speaks of moderate advisories and of `npm audit fix` | Tools that build the Driver; none of them is in the image of the server. CI refuses high and critical ones | Nothing. `audit fix` changes the lockfile that everything was tested with |
 | "ALERT payments.reconcile … unbalanced" in a new demo | One of the invented payments is wrong on purpose, so that there is something to find | Nothing |
 
 **Update an old copy** (your own changes are kept; Git refuses if they are in the way):
@@ -331,7 +331,7 @@ This is for REAP staff who want to look at every product and try the journeys th
 3. Open http://localhost:3000/start.html. Choose a product; it opens signed in as a synthetic account (in the Driver: **Sign in**, then **Continue**). The page also shows whether each product answers, its version and the source revision.
 4. Stop with Ctrl+C.
 
-The addresses work **only on the computer running the demo**: since Stage 5 it listens on that computer alone, because whoever reaches it can sign in as anybody without a password. For a phone or a second computer in a network that you trust: `HOST=0.0.0.0 npm run demo` (PowerShell: `$env:HOST='0.0.0.0'; npm run demo`), then the address of your computer instead of `localhost`. The same `HOST` works for `npm run dev` and `npm run dev:*`.
+The addresses work **only on the computer running the demo**: since Stage 5 it listens on that computer alone, because whoever reaches it can sign in as anybody without a password. For a phone or a second computer in a network that you trust: `HOST=0.0.0.0 npm run demo` (PowerShell: `$env:HOST='0.0.0.0'; npm run demo`), then the address of your computer instead of `localhost`. The same `HOST` works for `npm run dev`, `npm run dev:api` and the other single starts.
 
 **On Replit (a private preview):** import the repository into a **private** Repl and press Run. `.replit` runs the same `npm run demo`. Open the webview, then `/start.html`. The preview address belongs to that Repl. Keep the Repl private: the data is synthetic, but the sandbox has development sign-in, which lets anyone with the address act as any demonstration account.
 
