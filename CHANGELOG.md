@@ -14,6 +14,16 @@ never moved to another commit (a correction is a new version).
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### The first day of a developer, and the settings of staging (Stage 5)
+
+- **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.
+- **Fixed (staging):** the documented check of the settings refused a correctly filled-in template because of `ENGINE`. A test now fills in the template and passes it through both checks, the second one with Docker Compose.
+- **Added (staging):** the check names lines that nothing reads, a certificate that cannot be read or has ended, switched-off HSTS and an open `CORS_ORIGINS`; with `--backup <file>` also the settings of the nightly backup, for which there is a template (`deploy/backup.env.example`).
+- **Added (documents):** [the decisions that only the owner can make](docs/122-owner-decisions.md), with a recommendation, a cheaper way and what waiting costs.
+- **Changed (tools):** Node.js 22.13 or later (the packages ask for it; 22.0 was called good). A port that is taken is an error with the name of the application; before, the next one was used, which belonged to another application.
+- **Changed (Core):** `db:migrate` and `db:seed` say when they run in memory and keep nothing. A list in a log says how much of it was cut.
+- **Changed (documents):** one table for "it does not start", first tasks that need no special computer, and one leading page for staging ([110](docs/110-private-staging-one-page.md)).
+
 ### One finding from Energy to the site and back (Stage 2)
 
 - **Added (Energy):** the output check on the page of a facility: was the output of the last seven whole days low, what does that rest on, what could explain it, what is not known. A check on site can be ordered from it; the work and the output since then are two different lines.

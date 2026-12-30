@@ -80,7 +80,7 @@ From the configuration schema (`services/core-api/src/config.ts`). Production re
 | --- | --- |
 | `TROPOS_ENV` | `z.enum(['development', 'test', 'staging', 'production']).default('development')` |
 | `PORT` | `z.coerce.number().int().default(4000)` |
-| `HOST` | `z.string().default('0.0.0.0')` |
+| `HOST` | `z.string().optional()` |
 | `DATABASE_URL` | `z.string().optional()` |
 | `PGLITE_DIR` | `z.string().optional()` |
 | `AUTH_MODE` | `z.enum(['dev', 'oidc']).default('dev')` |
