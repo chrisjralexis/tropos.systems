@@ -1,12 +1,13 @@
 // The doors of the evidence boundary (ADR-0013, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to
-// whom. Who may read what is decided in the sources (services/output-evidence.ts, services/visit-evidence.ts), at every request.
+// whom; and one door for the evidence of the other products (docs/120), which each answers a few questions of its own. Who may read what is decided in
+// the sources (services/*-evidence.ts), at every request.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { localDate, OUTPUT_DAYS, OUTPUT_QUESTIONS, VISIT_QUESTIONS } from '@tropos/shared';
+import { localDate, OUTPUT_DAYS, OUTPUT_QUESTIONS, PRODUCT_QUESTIONS, VISIT_QUESTIONS } from '@tropos/shared';
 import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
 import { ApiError, notFound } from '../http/errors';
-import type { Answers, Offer } from '../services/evidence';
+import { only, type Answers } from '../services/evidence';
 import { evidenceOf } from '../services/evidence-sources';
 import { fieldAccess } from '../services/field-access';
 import { currentOutput, OUTPUT_METHOD, type OutputFinding } from '../services/output-check';
@@ -17,8 +18,6 @@ import { audit, body, iso, newId, requireAuth } from './common';
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => v as string;
-/** Which statements answer a question of the list. The rest is not offered to a model. */
-const only = (required: string[], offered: RegExp): Offer => (slug) => (required.includes(slug) ? 'required' : offered.test(slug) ? 'offered' : null);
 const FOUND = ['value:output', 'value:alarms'];
 const ANSWERS: Record<string, Answers> = {
   [OUTPUT_QUESTIONS[0]]: { offer: only(['value:output'], /^value:/) }, [OUTPUT_QUESTIONS[1]]: { offer: only(FOUND, /^cause:/), needs: 'hypothesis' }, [OUTPUT_QUESTIONS[2]]: { offer: only(FOUND, /^check:/), needs: 'check' },
@@ -88,7 +87,14 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c), r = await evidence.explain(p, [c.req.param('ref')]);
     if (!r.evidence.length) throw notFound('evidence');
     const { items: _items, ...view } = r;
-    return c.json(view);
+    return c.json({ ...view, questions: evidence.questionsOf(c.req.param('ref')) });
+  });
+  /** One of the questions of the list that this evidence answers. It reads and explains; it changes nothing. */
+  const AskProduct = z.object({ question: z.enum(PRODUCT_QUESTIONS), idempotencyKey: z.string().min(8).max(100).optional() });
+  app.post('/v1/intelligence/evidence/:ref/ask', async (c) => {
+    const p = requireAuth(c), req = await body(c, AskProduct), a = await evidence.askOf(p, c.req.param('ref'), req.question, req.idempotencyKey);
+    if (!a) throw notFound('evidence');
+    return c.json(a);
   });
 
   // ── Tropos Energy ──

@@ -99,6 +99,12 @@ export const FEATURES = {
   // ADR-0013: the product writes the statements of one request, and the question comes from a list.
   'energy.output': { product: 'energy' as AiProduct, schema: CopilotChoice, system: `You help a person understand a finding about the output of a solar PV site. ${CHOOSE}` },
   'field.visit': { product: 'field' as AiProduct, schema: CopilotChoice, system: `You help a technician prepare a visit to a solar PV site. ${CHOOSE}` },
+  // docs/120: one bounded use for each of the other products. A gateway belongs to a facility, so it uses the budget of Energy.
+  'edge.gateway': { product: 'energy' as AiProduct, schema: CopilotChoice, system: `You help a person see when a gateway at a solar PV site last delivered readings, and where readings are missing. ${CHOOSE}` },
+  'operations.chargers': { product: 'operations' as AiProduct, schema: CopilotChoice, system: `You help the operator of a charging network decide which chargers to look at first. ${CHOOSE}` },
+  'driver.session': { product: 'driver' as AiProduct, schema: CopilotChoice, system: `You help a driver understand one charging session of their own. ${CHOOSE}` },
+  'transition.periods': { product: 'transition' as AiProduct, schema: CopilotChoice, system: `You help an institution see which reporting periods are incomplete and which years can be compared. ${CHOOSE}` },
+  'core.work': { product: 'platform' as AiProduct, schema: CopilotChoice, system: `You help a platform administrator see which background work needs attention. ${CHOOSE}` },
   'platform.selftest': { product: 'platform' as AiProduct, schema: CopilotChoice, system: `Self-test of the Tropos Intelligence gateway with synthetic evidence. ${CHOOSE}` },
 } as const;
 export type Feature = keyof typeof FEATURES;

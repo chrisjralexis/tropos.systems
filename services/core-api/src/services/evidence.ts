@@ -1,4 +1,4 @@
-// The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md).
+// The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md, docs/120-intelligence-of-every-product.md).
 //
 // A product registers a SOURCE: who may read a piece of evidence, and what Tropos says about it. Every other product, every screen and every model
 // gets it through here and nowhere else. That gives one place where the following is true:
@@ -20,7 +20,7 @@ import { ApiError } from '../http/errors';
 import type { DataClass, Feature } from './intelligence';
 
 export type Draft = Omit<EvidenceStatement, 'id'> & { slug: string };
-export interface Item { about: EvidenceRef; statements: Draft[]; unknown: string[]; dataClass: Extract<DataClass, 'synthetic' | 'customer'>;
+export interface Item { about: EvidenceRef; statements: Draft[]; unknown: string[]; dataClass: Extract<DataClass, 'synthetic' | 'customer' | 'institutional'>;
   /** For the page of the product itself; never part of an explanation. */ extra?: Record<string, unknown> }
 /** Where it is read: at a desk, or by somebody who is on site or on the way there. The second sees nothing that is decided at a desk. */
 export type Place = 'desk' | 'site';
@@ -31,7 +31,12 @@ export interface Source<G = unknown> {
   /** What this person may do with this evidence now; null when nothing, or when there is no such evidence. */
   authorise(p: Principal, id: string): Promise<G | null>;
   read(p: Principal, id: string, grant: G, place: Place): Promise<Item | null>;
+  /** The questions that this evidence answers by itself (docs/120). A product with a page of its own for asking leaves it out. `budget`: the
+   *  organisation whose budget a model would use; null where there is none, and then only the budget of the product counts. */
+  asks?: { feature: Feature; budget(p: Principal, id: string, grant: G): string | null; questions: Record<string, Answers> };
 }
+/** Which statements answer a question of the list. The rest is not offered to a model. */
+export const only = (required: string[] | RegExp, offered: RegExp): Offer => (slug) => ((required instanceof RegExp ? required.test(slug) : required.includes(slug)) ? 'required' : offered.test(slug) ? 'offered' : null);
 export const NOTICE = 'Tropos calculated and wrote every statement from the readings and records named here. It is no engineering assessment, and nothing was ordered, changed or switched by it.';
 const REF = /^([a-z]+\.[a-z]+):([A-Za-z0-9_-]{1,64})$/;
 /** What the evidence says now. An id carries it, so that also a possible cause belongs to the finding it was offered for, and not to one of last week. */
@@ -44,7 +49,7 @@ const MONEY = /\b(?:XCD|USD|EUR|GBP|EC\$|US\$)|[$€£]|\b(?:tariff|savings?|pri
 export type Offer = (slug: string) => 'required' | 'offered' | null;
 /** `needs`: an answer without a statement of this kind does not answer the question. */
 export interface Answers { offer: Offer; needs?: EvidenceStatement['kind'] }
-export interface AskEvidence extends Answers { refs: string[]; place?: Place; question: string; feature: Feature; tenantId: string; idempotencyKey?: string }
+export interface AskEvidence extends Answers { refs: string[]; place?: Place; question: string; feature: Feature; tenantId: string | null; idempotencyKey?: string }
 export interface EvidenceAnswer { question: string; by: 'model' | 'tropos'; statements: EvidenceStatement[]; unknown: string[]; notice: string;
   ai: { status: 'ok'; provider: string; model: string; cached: boolean } | { status: 'unavailable' | 'failed' | 'not_asked'; reason: string } }
 
@@ -81,7 +86,7 @@ export function createEvidence(deps: Deps, sources: Source[]) {
     if (!offered.length) return own({ status: 'not_asked', reason: 'no_evidence' });
     // Nothing to choose between: a model would add a cost and no choice.
     if (offered.length === required.length) return own({ status: 'not_asked', reason: 'one_answer' });
-    const r = await deps.ai.ask({ feature: a.feature, tenantId: a.tenantId, userId: p.userId, dataClass: items.every((i) => i.dataClass === 'synthetic') ? 'synthetic' : 'customer', question: a.question, freeText: false, evidence: [],
+    const r = await deps.ai.ask({ feature: a.feature, tenantId: a.tenantId, userId: p.userId, dataClass: items.find((i) => i.dataClass !== 'synthetic')?.dataClass ?? 'synthetic', question: a.question, freeText: false, evidence: [],
       statements: offered.map(({ id, kind, text, evidence }) => ({ id, kind, text, evidence })), required: required.map((s) => s.id), idempotencyKey: a.idempotencyKey ? `${a.feature}:${p.userId}:${a.idempotencyKey}` : undefined,
       stillAuthorised: async () => { const now = await principalNow(deps.db, p, deps.now()); return !!now && (await Promise.all(items.map((i) => { const at = parse(i.about.ref)!; return at.source.authorise(now, at.id); }))).every((g) => g != null); } });
     // The model took its time, also when it failed. Whoever lost the right meanwhile gets nothing, not the same statements by another way; and what is
@@ -95,6 +100,14 @@ export function createEvidence(deps: Deps, sources: Source[]) {
     if (r.output.summary === 'none' || (a.needs && !chosen.some((s) => s!.kind === a.needs))) return fresh.own({ status: 'failed', reason: 'no_choice' });
     return { question: a.question, by: 'model', statements: chosen.map((s) => s!), unknown: fresh.unknown, notice: fresh.notice, ai: { status: 'ok', provider: r.usage.provider, model: r.usage.model, cached: r.cached } };
   }
-  return { open, explain, ask };
+  /** One of the questions that a piece of evidence answers by itself; null: no right to it, or no such evidence. */
+  async function askOf(p: Principal, ref: string, question: string, idempotencyKey?: string): Promise<EvidenceAnswer | null> {
+    const at = parse(ref), asks = at?.source.asks; if (!at || !asks || deps.cfg.CAPS[at.source.capability] === 'off') return null;
+    const grant = await at.source.authorise(p, at.id); if (!grant) return null;
+    const answers = asks.questions[question]; if (!answers) throw new ApiError('unprocessable', 'this evidence does not answer that question; choose one of its own', { questions: Object.keys(asks.questions) });
+    return ask(p, { refs: [ref], question, feature: asks.feature, tenantId: asks.budget(p, at.id, grant), ...answers, idempotencyKey });
+  }
+  const questionsOf = (ref: string): string[] => Object.keys(parse(ref)?.source.asks?.questions ?? {});
+  return { open, explain, ask, askOf, questionsOf };
 }
 export type Evidences = ReturnType<typeof createEvidence>;

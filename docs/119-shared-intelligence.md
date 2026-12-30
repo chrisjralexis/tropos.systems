@@ -3,7 +3,7 @@
 **30 December 2026 (Stage 2). Synthetic data only. No external AI is active, and no real model has been evaluated.**
 
 Decision: [ADR-0013](adr/0013-one-evidence-boundary.md). The gateway with its budgets and its emergency stop: [83](83-tropos-intelligence.md).
-How answers are evaluated: [105](105-intelligence-evaluation.md). Code: `services/core-api/src/services/evidence.ts` and the sources beside it.
+How answers are evaluated: [105](105-intelligence-evaluation.md). The other five products: [120](120-intelligence-of-every-product.md). Code: `services/core-api/src/services/evidence.ts` and the sources beside it.
 
 ## 1 · What existed, and what is new
 

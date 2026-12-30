@@ -516,9 +516,9 @@ components:
       required: [ref, product, kind, entity, period, source, freshness, validity, coverage, methodology, limitations, link]
       properties:
         ref: { type: string, description: 'opened again by GET /v1/intelligence/evidence/{ref}' }
-        product: { type: string, enum: [energy, field] }
+        product: { type: string, enum: [energy, field, edge, operations, driver, transition, core] }
         kind: { type: string }
-        entity: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [energy_site, service_visit] }, id: { type: string } } }
+        entity: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [energy_site, service_visit, edge_gateway, charging_network, charging_session, jurisdiction, platform] }, id: { type: string } } }
         period: { type: [object, 'null'], description: first and last day on the clock of the facility, required: [from, to, timeZone], properties: { from: { type: string }, to: { type: string }, timeZone: { type: string } } }
         source: { type: string }
         freshness: { type: object, required: [state, asOf, text], properties: { state: { type: string, enum: [current, behind, changed] }, asOf: { type: string, format: date-time }, text: { type: string } } }
@@ -537,6 +537,7 @@ components:
         evidence: { type: array, items: { type: string } }
         source: { type: string }
         uncertainty: { type: string }
+        subject: { type: object, description: 'the one thing of several that the statement speaks of, by the name that people gave it. For the page only: the assistant never receives it', required: [id, label], properties: { id: { type: string }, label: { type: string } } }
     Explained:
       type: object
       required: [evidence, statements, unknown, notice]
@@ -545,6 +546,7 @@ components:
         statements: { type: array, items: { $ref: '#/components/schemas/EvidenceStatement' } }
         unknown: { type: array, items: { type: string }, description: what nobody can say from this evidence }
         notice: { type: string }
+        questions: { type: array, items: { type: string }, description: 'the questions that this evidence answers at POST /v1/intelligence/evidence/{ref}/ask; empty where the product has a page of its own for asking. Only with GET /v1/intelligence/evidence/{ref}' }
     EvidenceAnswer:
       type: object
       required: [question, by, statements, unknown, notice, ai]
@@ -2898,6 +2900,8 @@ paths:
   # ── Shared intelligence (ADR-0013, docs/119-shared-intelligence.md) ─────────
   /v1/intelligence/evidence/{ref}:
     get: { summary: 'Opens one piece of evidence by its reference, with a new decision about the right to it. 404 alike for no right and for no such evidence', parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Explained' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
+  /v1/intelligence/evidence/{ref}/ask:
+    post: { summary: 'One of the questions that this evidence answers by itself (docs/120). The assistant may choose among the statements that Tropos offers for it; without the assistant all of them are returned (by: tropos). Reads and explains only: nothing is changed, ordered or sent', parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { question: { type: string, enum: ['When did this gateway last deliver data?', 'Where are the gaps in its readings?', 'What could explain a gap, and what can somebody check?', 'Which chargers need investigation?', 'Is it an outage, or is only the data missing?', 'What can somebody check?', 'What explains this session?', 'What is still open?', 'Which periods or submissions are incomplete?', 'Which years can be compared?', 'Which background work or connections need attention?', 'When did each of them last succeed?'] }, idempotencyKey: { type: string, minLength: 8, maxLength: 100 } }, required: [question] } } } }, responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EvidenceAnswer' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } } }
   /v1/energy/sites/{id}/output-check:
     get: { summary: 'Was the output of the last 7 whole days low (energy.read)? What was found, possible explanations, what could be checked, what is not known; and the jobs that were ordered for such a finding (workorders.read) with the state of the work and, apart from it, whether the output has recovered', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OutputCheck' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
   /v1/energy/sites/{id}/output-check/ask:
