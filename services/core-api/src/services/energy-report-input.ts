@@ -3,7 +3,7 @@
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
 import { DEFAULT_TIMEZONE, expectedIntervals, hideMoney, serviceWindow, withoutMoney } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
-import { iso, num, type Deps } from '../modules/common';
+import { dateOnly, iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
 import { PERF_SITE_SQL, sitePerformance } from '../modules/energy-services';
 import { channelsOf, RECEIVED, silentMeter, usable, WHOLE } from './energy-basis';
@@ -38,19 +38,18 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
   });
   if (!out) return null;
   if (!showMoney) { out.summary = hideMoney(out.summary); out.perf.kpis = out.perf.kpis.map(withoutMoney); }
-  const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? null : String(v).slice(0, 10));
   /** Readings expected in a month: while the facility was in service, by its own clock. */
-  const life = serviceWindow(new Date(0), new Date(8.64e14), out.tz, day(out.s.commissioned_on), day(out.s.closed_on));
+  const life = serviceWindow(new Date(0), new Date(8.64e14), out.tz, dateOnly(out.s.commissioned_on), dateOnly(out.s.closed_on));
   const expectedIn = (m: string) => expectedIntervals(m, 'month', out.tz, life);
   const input: ReportInput = {
     kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis, faultsWatched: out.perf.faultsWatched,
-    site: { ...out.summary, commissionedOn: day(out.s.commissioned_on) },
+    site: { ...out.summary, commissionedOn: dateOnly(out.s.commissioned_on) },
     kpis: out.perf.kpis,
-    daily: out.daily.map((d) => ({ day: day(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(day(d.d)!, 'day', out.tz) })),
+    daily: out.daily.map((d) => ({ day: dateOnly(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(dateOnly(d.d)!, 'day', out.tz) })),
     monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: m.g == null ? null : num(m.g), completeness: expectedIn(String(m.m)) ? Math.min(1, num(m.ok) / expectedIn(String(m.m))) : 0 })),
     alarms: out.alarms.map((a) => ({ severity: a.severity as string, message: a.message as string, raisedAt: iso(a.raised_at)!, clearedAt: iso(a.cleared_at) })),
-    workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: day(w.due_on), findings: (w.findings as string) ?? null })),
-    inspections: out.insp.map((i) => ({ id: i.id as string, kind: i.kind as string, title: i.title as string, performedOn: day(i.performed_on)!, standard: (i.standard as string) ?? null, status: i.status as string,
+    workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: dateOnly(w.due_on), findings: (w.findings as string) ?? null })),
+    inspections: out.insp.map((i) => ({ id: i.id as string, kind: i.kind as string, title: i.title as string, performedOn: dateOnly(i.performed_on)!, standard: (i.standard as string) ?? null, status: i.status as string,
       validityNote: (i.validity_note as string) ?? null, irradianceWm2: i.irradiance_wm2 == null ? null : num(i.irradiance_wm2),
       findings: out.findings.filter((f) => f.inspection_id === i.id).map((f) => ({ defectClass: f.defect_class as string, severity: f.severity as string, equipmentRef: (f.equipment_ref as string) ?? null, location: (f.location as string) ?? null,
         observation: f.observation as string, deltaTC: f.delta_t_c == null ? null : num(f.delta_t_c), recommendation: (f.recommendation as string) ?? null, status: f.status as string, workOrderId: (f.work_order_id as string) ?? null, evidence: !!f.evidence_document_id })) })),

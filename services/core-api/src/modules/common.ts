@@ -208,6 +208,8 @@ export const lockVehicle = (q: Queryable, vehicleId: string) => q.query('SELECT 
 
 export const num = (v: unknown): number => (v == null ? 0 : Number(v));
 export const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
+/** A date without a time, as the database holds it: 2026-12-30. Not for an instant: the day of an instant depends on a place (`localDate`). */
+export const dateOnly = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
 /**
  * A report range in LOCAL calendar days: `from` and `to` (YYYY-MM-DD; `to` exclusive, as before) are local
