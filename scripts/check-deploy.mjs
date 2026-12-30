@@ -17,6 +17,7 @@
 //     no host mounts or host namespaces; scanning, S3 storage, enforced entitlements and the profile pinned.
 // Env-file rules (managed PostgreSQL and secrets): DATABASE_URL uses verify-full TLS, a non-superuser role and a non-local host;
 // SESSION_SECRET and PAYMENT_WEBHOOK_SECRET are long enough; nothing development-only is set.
+import { X509Certificate } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -192,7 +193,7 @@ export function checkEnv(env) {
     try { u = new URL(db); } catch { out.push('DATABASE_URL: not a valid URL'); }
     if (u) {
       if (!/^postgres(ql)?:$/.test(u.protocol)) out.push('DATABASE_URL: must be a postgres:// URL');
-      if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(u.username))) out.push('DATABASE_URL: connects as an administrator role; use the non-superuser owner (deploy/managed-db-setup.sql)');
+      if (['postgres', 'root', 'admin', 'rdsadmin', 'doadmin', 'azure_superuser'].includes(decodeURIComponent(u.username))) out.push('DATABASE_URL: connects as an administrator role; use the runtime login (tropos_runtime in deploy/managed-db-setup.sql)');
       if (['localhost', '127.0.0.1', '::1', 'db'].includes(u.hostname)) out.push('DATABASE_URL: points at a local database; staging uses managed PostgreSQL');
       if (u.searchParams.get('sslmode') !== 'verify-full') out.push('DATABASE_URL: must set sslmode=verify-full (and sslrootcert= for the provider\'s CA)');
       if ((u.searchParams.get('uselibpqcompat') ?? '').toLowerCase() === 'true') out.push('DATABASE_URL: must not set uselibpqcompat=true');
@@ -214,7 +215,13 @@ export function checkEnv(env) {
     }
   }
   const pem = env.PG_CA_CERT ?? '';
-  if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(pem.replace(/\\n/g, '\n'))) out.push('PG_CA_CERT: must contain the managed database provider\'s CA certificate (PEM)');
+  const cert = pem.replace(/\\n/g, '\n');
+  if (!/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(cert)) out.push('PG_CA_CERT: must contain the managed database provider\'s CA certificate (PEM)');
+  else {
+    // Stage 5: read, not only looked at. One that lost its line breaks passed here and ended the first connection.
+    try { const x = new X509Certificate(cert); if (new Date(x.validTo) < new Date()) out.push(`PG_CA_CERT: the certificate ended on ${x.validTo}`); }
+    catch { out.push('PG_CA_CERT: cannot be read as a certificate; put the line breaks in as \\n, on one line in double quotes (docs/110 §3)'); }
+  }
   for (const k of ['SESSION_SECRET', 'PAYMENT_WEBHOOK_SECRET']) if (!env[k] || isPlaceholder(env[k]) || env[k].length < 32) out.push(`${k}: missing or shorter than 32 characters`);
   if ((env.AUTH_MODE ?? 'oidc') !== 'oidc') out.push('AUTH_MODE: must be oidc');
   for (const k of ['OIDC_ISSUER', 'OIDC_JWKS_URL']) if (env[k] && !isPlaceholder(env[k]) && !env[k].startsWith('https://')) out.push(`${k}: must be https`);
@@ -297,10 +304,10 @@ export function checkEnvReached(env, cfg) {
     if (!TROPOS.includes(name)) continue;
     for (const [k, v] of Object.entries(env)) {
       const got = from[k] ? from[k](s, name) : s.environment?.[k];
-      if (got !== undefined && got !== null && plain(got) !== plain(v)) out.add(k);
+      if (k !== 'ENGINE' && got !== undefined && got !== null && plain(got) !== plain(v)) out.add(k); // ENGINE: on in the worker and off in the API, by the compose file
     }
   }
-  return [...out].sort().map((k) => `${k}: the resolved configuration does not have the value of the env file; a variable of the same name in the shell wins over the file (unset it)`);
+  return [...out].sort().map((k) => `${k}: the resolved configuration does not have the value of the env file. Either a variable of the same name in your shell wins over the file (unset it), or the compose file fixes the value on purpose, or the value holds a $ that Compose replaces (write $$)`);
 }
 
 if (startedDirectly(import.meta.url)) {

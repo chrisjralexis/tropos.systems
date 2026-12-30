@@ -82,7 +82,7 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 
 | Safeguard | Where |
 |---|---|
-| Synthetic fixtures are seeded only with `AUTO_SEED=on`, which production refuses | `config.ts`, `src/db/seed.ts` |
+| Synthetic fixtures are seeded only with `AUTO_SEED=on`, which staging and production refuse | `config.ts`, `src/db/seed.ts` |
 | Outside the demo profile, every synthetic fixture account is locked at start-up | `server.ts` `lockSyntheticAccounts` |
 | Synthetic Energy facilities are excluded from real portfolios outside demo | `report-integrity.test.ts` |
 | Synthetic Transition data is allowed only in demonstration jurisdictions (database trigger); synthetic and real datasets never mix in one jurisdiction | migration 0028 |

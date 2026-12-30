@@ -43,10 +43,12 @@ Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards 
 ## Quick start
 
 ```sh
-nvm use 22            # Node 22+
+git clone https://github.com/chrisjralexis/tropos.systems.git && cd tropos.systems
+nvm use               # Node 22.13 or later
 npm ci
 npm run demo          # everything incl. Field Mobile and the Edge laboratory; open http://localhost:3000/start.html; Ctrl+C stops it
 npm run demo:edge -- offline|online   # rehearse an Edge connectivity outage while the demo runs
+npm run preview:public-demo           # the static demonstration of demo.tropos.systems, built here
 npm run dev           # Core API :4000 · Energy :5174 · Transition :5176 · Operations :3000 (no Driver, Field or Edge)
 ```
 

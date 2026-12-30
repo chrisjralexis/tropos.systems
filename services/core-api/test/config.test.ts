@@ -114,3 +114,9 @@ describe('a setting without a value counts as not set (C.10.4)', () => {
     expect(() => loadConfig({ TROPOS_ENV: '' } as never)).toThrow();
   });
 });
+
+describe('Stage 5: where the API listens when nobody says so', () => {
+  it('on a developer\'s computer for this computer only, because anybody is let in there; for a private preview and with HOST as asked', () => {
+    expect(loadConfig({ TROPOS_ENV: 'development' }).HOST).toBe('127.0.0.1'); expect(loadConfig({ TROPOS_ENV: 'development', HOST: '0.0.0.0' }).HOST).toBe('0.0.0.0'); expect(loadConfig({ TROPOS_ENV: 'development', REPL_ID: 'x' }).HOST).toBe('0.0.0.0');
+  });
+});

@@ -8,6 +8,7 @@ modules = ["nodejs-22"]
 TROPOS_ENV = "development"
 AUTH_MODE = "dev"
 SIMULATION = "on"
+HOST = "0.0.0.0"
 
 [[ports]]
 localPort = 3000

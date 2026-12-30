@@ -2,11 +2,15 @@
 // variables, unpinned integrations, spoofable proxy hops) and an unsafe managed-database URL. Placeholder values only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { parse } from 'yaml';
 import { checkBackup, checkCompose, checkEnv, checkEnvReached, checkEnvRead, parseEnv } from '../check-deploy.mjs';
 
-const PEM = '-----BEGIN CERTIFICATE-----\\nMIIBplaceholder\\n-----END CERTIFICATE-----';
+/** A certificate made for these tests, of an authority that does not exist; its key was thrown away. */
+const PEM = '-----BEGIN CERTIFICATE-----\\nMIIBvTCCAWOgAwIBAgIUBLIyIP5XbvZVifZqCwPgAqbU91UwCgYIKoZIzj0EAwIw\\nMzExMC8GA1UEAwwoU1lOVEhFVElDIHRlc3QgYXV0aG9yaXR5IGV4YW1wbGUuaW52\\nYWxpZDAgFw0yNjEyMzAyMjM2MzFaGA8yMTI2MTIwNjIyMzYzMVowMzExMC8GA1UE\\nAwwoU1lOVEhFVElDIHRlc3QgYXV0aG9yaXR5IGV4YW1wbGUuaW52YWxpZDBZMBMG\\nByqGSM49AgEGCCqGSM49AwEHA0IABPK09/5cnJGxbnD0pCPO4MtdQHiVUSZwDygX\\nHj182M8axveCDtPzrJMg9ivfMNumo8wPTkGdLf9yr/iNBZhNXkSjUzBRMB0GA1Ud\\nDgQWBBQOHmU6mnjFUvM6/52BmQt3gZC9ojAfBgNVHSMEGDAWgBQOHmU6mnjFUvM6\\n/52BmQt3gZC9ojAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIAsj\\nb8yPS10jVEbbohFmjxwDRw8bcDOeVRM5RDHV8UjZAiEA90DAEnTKPqY87t1SmB4U\\no5L7bIdKHEwXB5vKBHOVlUA=\\n-----END CERTIFICATE-----\\n';
 /** The rest of a complete env file (C.10.8: an incomplete one is refused). Each secret is its own; a test looks for all of them in the messages. */
 const REST = { TROPOS_IMAGE: `ghcr.io/example/tropos@sha256:${'a'.repeat(64)}`, PAYMENT_WEBHOOK_SECRET: 'w'.repeat(40), OIDC_ISSUER: 'https://idp.example.invalid/', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos', OIDC_CLIENT_ID: 'tropos-web',
   S3_ENDPOINT: 'https://objects.example.invalid', S3_BUCKET: 'staging', AWS_ACCESS_KEY_ID: 'k'.repeat(20), AWS_SECRET_ACCESS_KEY: 'z'.repeat(40), ALERT_WEBHOOK_URL: `https://alerts.example.invalid/${'h'.repeat(20)}`, HOST_OPERATIONS: 'operations.staging.example.invalid', HOST_ENERGY: 'energy.staging.example.invalid' };
@@ -102,6 +106,10 @@ test('Stage 5: the settings of the nightly backup are looked at before the first
     [{ BACKUP_PING_URL: 'http://ping.example.invalid' }, /must be https/], [{ KEEP_LOCAL_DAYS: '0' }, /KEEP_LOCAL_DAYS/],
   ]) { const p = told(change); assert.match(p, says); assert.equal(p.split('\n').length, 1, p); assert.ok(!p.includes(secret)); }
   assert.match(told({}, 0o644), /chmod 600/);
+  // The template asks for the same, and passes for nothing as it is.
+  const template = readFileSync('deploy/backup.env.example', 'utf8'), asked = checkBackup(template, {}, 0o600).map((x) => x.split(':')[0]);
+  for (const k of ['DATABASE_URL', 'S3_BUCKET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'OFFSITE_S3_BUCKET', 'OFFSITE_AWS_ACCESS_KEY_ID', 'OFFSITE_AWS_SECRET_ACCESS_KEY', 'ALERT_WEBHOOK_URL', 'BACKUP_PING_URL']) assert.ok(asked.includes(k), k);
+  assert.deepEqual(checkBackup(template.replace(/^([A-Z0-9_]+)=".*"/gm, (_l, k) => `${k}="${good[k] ?? 'eu'}"`), staging, 0o600), []);
   assert.match(checkBackup(file().replace(/^DATABASE_URL="(.*)"$/m, 'DATABASE_URL=$1'), staging, 0o600).join(), /DATABASE_URL: put the value in quotes/); // the shell would end it at the &
 });
 
@@ -299,5 +307,26 @@ test('env file and resolved configuration (C.10.8): a variable left in the shell
   assert.deepEqual(checkEnvReached(env, cfg), []);
   set({ AWS_ACCESS_KEY_ID: 'left-over-of-another-project' }); cfg.services.worker.image = 'ghcr.io/example/tropos@sha256:' + 'b'.repeat(64); cfg.services.migrate.environment.DATABASE_URL = 'postgres://somewhere-else';
   const p = checkEnvReached(env, cfg); assert.deepEqual(p.map((x) => x.split(':')[0]), ['AWS_ACCESS_KEY_ID', 'MIGRATION_DATABASE_URL', 'TROPOS_IMAGE']);
-  assert.ok(!/left-over|somewhere-else|bbbb/.test(p.join())); assert.match(p[0], /in the shell wins over the file/);
+  assert.ok(!/left-over|somewhere-else|bbbb/.test(p.join())); assert.match(p[0], /in your shell wins over the file/);
+  cfg.services.worker.environment.ENGINE = 'on'; assert.ok(!checkEnvReached({ ...env, ENGINE: 'off' }, cfg).join().includes('ENGINE'), 'the compose file sets it for each service (stage 5)');
+});
+
+test('Stage 5: a certificate that lost its line breaks, or that has ended, is noticed before the start', () => {
+  assert.deepEqual(checkEnv({ ...complete(), PG_CA_CERT: PEM.replaceAll('\\n', '\n') }), []); // as compose reads it from the shell
+  for (const broken of [PEM.replaceAll('\\n', ' '), PEM.replaceAll('\\n', ''), PEM.replace(/MII\w{40}/, 'MII')]) assert.match(checkEnv({ ...complete(), PG_CA_CERT: broken }).join(), /^PG_CA_CERT: cannot be read as a certificate/);
+});
+
+/** The template as a person fills it in: every placeholder gets a value of its kind, and nothing else is touched. */
+const filledIn = () => { const all = { ...complete(), PG_CA_CERT: `"${PEM}"`, HOST_TRANSITION: 'transition.staging.example.invalid', HOST_FIELD: 'field.staging.example.invalid', HOST_EDGE: 'edge.staging.example.invalid' };
+  return readFileSync('deploy/staging.env.example', 'utf8').split('\n').flatMap((l) => { const m = /^([A-Z0-9_]+)=(.*)$/.exec(l); if (!m || !/<[^\n]*>|REPLACE_WITH/.test(m[2])) return [l]; if (all[m[1]]) return [`${m[1]}=${all[m[1]]}`]; return m[1].startsWith('WEB_URL_') ? [`${m[1]}=https://${all[`HOST_${m[1].slice(8)}`]}`] : []; }).join('\n'); };
+const compose = spawnSync('docker', ['compose', 'version'], { encoding: 'utf8' }).status === 0;
+test('Stage 5: the template, filled in, passes both documented checks: alone, and as Docker Compose would run it', { skip: compose ? false : 'needs docker compose (without a running Docker); CI has it' }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tropos-env-')), file = path.join(dir, 'staging.env');
+  try {
+    writeFileSync(file, filledIn()); const node = (args, input) => spawnSync(process.execPath, ['scripts/check-deploy.mjs', ...args], { encoding: 'utf8', input });
+    const alone = node(['--env', file]); assert.equal(alone.status, 0, alone.stderr);
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(PATH|HOME|DOCKER_)/.test(k)));
+    const cfg = spawnSync('docker', ['compose', '-p', 'tropos-check', '--env-file', file, '-f', 'deploy/compose.staging.yml', '-f', 'deploy/compose.dokploy.yml', 'config', '--format', 'json'], { encoding: 'utf8', env });
+    assert.equal(cfg.status, 0, cfg.stderr); const both = node(['--env', file, '--resolved', '-'], cfg.stdout); assert.equal(both.status, 0, both.stderr);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

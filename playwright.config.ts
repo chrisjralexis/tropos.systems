@@ -21,7 +21,8 @@ export default defineConfig({
   // suite asks for no movement, as a person can. c106-navigation.spec.ts runs with movement, and tests that it can be switched off.
   use: { trace: 'off', screenshot: 'only-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // PLAYWRIGHT_EXECUTABLE_PATH: a browser that is there already (docs/handbook/10-troubleshooting.md). CI uses the one that belongs to this Playwright.
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } } : {}) } },
     // Phase 6.6 cross-browser smoke (CI job "cross-browser", PW_CROSS_BROWSER=1): the every-screen sweep on the other
     // engines and with mobile emulation. Emulation is not a real iPhone, Safari or Android device. C.10.6: also moving between
     // screens (Back, focus, scrolling), where the engines differ most.

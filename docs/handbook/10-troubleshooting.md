@@ -1,5 +1,7 @@
 # 10 · Troubleshooting
 
+**Tropos does not start on your computer?** The table for that is in [Setup §4.2](04-local-setup.md#if-tropos-does-not-start). This one begins where it runs.
+
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `npm run demo` says ports are in use | Another process, or an earlier demo, holds 3000, 4000, 5174, 5176, 5177, 8081, or a port of the Edge laboratory (4010, 4011, 15020) | The demo prints the command that names the program: `lsof -i :<port>` on macOS and Linux, `Get-NetTCPConnection -LocalPort <port>` in PowerShell. Stop it yourself; the demo never stops a program it did not start |
@@ -18,7 +20,7 @@
 | `privileged-paths` test fails | A new `db.sys(` call is not in the inventory | Prefer `db.tx(ctx)`. If the bypass is necessary, add the file, count and justification to `docs/security/privileged-paths.json` |
 | A Transition indicator is "unavailable" | A system or technology is missing or undeclared, or a month is missing | This is intended. The reason is shown; check the submission's coverage declarations ([docs/71](../71-transition-submission-workshop.md)) |
 | Energy KPI shows "—" or "incomplete" | Intervals are missing or below the coverage threshold | Intended: gaps are never filled. Import the missing data, or check the connector's freshness |
-| Playwright cannot find the browser | The browser for this Playwright version is not installed, for example after an update of `@playwright/test` | `npx playwright install chromium` (add `firefox webkit` for the cross-browser project). In a managed cloud environment with a pre-installed browser, use that one |
+| Playwright cannot find the browser | The browser for this Playwright version is not installed, for example after an update of `@playwright/test` | `npx playwright install chromium` (add `firefox webkit` for the cross-browser project). Where a browser is there already and none may be loaded: `PLAYWRIGHT_EXECUTABLE_PATH=<its path> npx playwright test …`. Say so in the result: it is not the version that CI uses |
 | CI: "Package server, not a test" | Both mirrors of Ubuntu's packages were too slow or away. No test has run | Repeat only this job. With "Going on with the next mirror" alone, nothing is to be done |
 | A browser test shows the previous version of a screen | The tests run the built applications | `npm run build -w <workspace>`, or `npm run e2e:prepare`. The Operations workspace is `tropos-operations`, the Driver `tropos-driver`; the others are `@tropos/…` |
 | `check:versions` fails after a change to the API document | The hash in the compatibility manifest is older | Put the SHA-256 of `docs/api/openapi.yaml` in `release/compatibility.json` (`openapiSha256`) |

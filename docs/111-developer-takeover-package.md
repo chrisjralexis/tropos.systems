@@ -32,7 +32,7 @@
 | What each source file is for, with the routes of each module | [Codebase map](handbook/reference/codebase-map.md), generated and checked |
 | Which screen calls which path | [Client → API map](handbook/reference/client-api-map.md) |
 | Every table and column; every setting, role and capability | [Data dictionary](handbook/reference/schema.md), [reference](57-reference.md) |
-| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 223 of 374 operations altogether |
+| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 230 of 381 operations altogether |
 | **Only the first offering: what belongs to it, where the rules are, which test protects what** | [Part 2a](#2a-the-first-offering-from-the-inside) |
 | One guide for each product | [Handbook, products](handbook/README.md#products) |
 
@@ -115,7 +115,7 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npx playwright test --trace off` · [workflow](handbook/05-development.md) |
 | Change the database | A new file in `database/migrations`, never an applied one · [§7.6](handbook/07-database.md#76--migrations) |
 | Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
-| See a whole staging on one computer | `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `faults`, `down` |
+| See a whole staging on one computer | [110 §0](110-private-staging-one-page.md): build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
 | Deploy the first time, update, go back | [110](110-private-staging-one-page.md); from rc.4, and when not to go back: [114](114-upgrade-from-rc4.md); older versions: [42](42-deployment.md) |
 | Back up and restore | `scripts/backup-nightly.sh` (both, to a second provider, read back), `scripts/restore-check.sh`; single parts: `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
 | Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |

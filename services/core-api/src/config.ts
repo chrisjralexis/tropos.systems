@@ -11,7 +11,8 @@ import { CAPABILITIES, DEPLOYMENT_PROFILES, PROFILE_DEFAULTS, type Capability, t
 const Env = z.object({
   TROPOS_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
-  HOST: z.string().default('0.0.0.0'),
+  /** Where the API listens. Not set: this computer only on a developer's machine, where anybody is let in without a password; everywhere in staging and production (containers). */
+  HOST: z.string().optional(),
   /** Postgres URL. When absent the API runs on embedded PGlite (demo only). */
   DATABASE_URL: z.string().optional(),
   /** PGlite data directory; omit for in-memory. */
@@ -160,7 +161,8 @@ const Env = z.object({
 });
 
 type RawConfig = z.infer<typeof Env>;
-export type Config = Omit<RawConfig, 'SIMULATION' | 'DEPLOYMENT_PROFILE' | 'ENTITLEMENT_MODE' | 'REPORTS_INCLUDE_SYNTHETIC'> & {
+export type Config = Omit<RawConfig, 'HOST' | 'SIMULATION' | 'DEPLOYMENT_PROFILE' | 'ENTITLEMENT_MODE' | 'REPORTS_INCLUDE_SYNTHETIC'> & {
+  HOST: string;
   ENTITLEMENT_MODE: 'enforce' | 'report';
   REPORTS_INCLUDE_SYNTHETIC: 'on' | 'off';
   SIMULATION: 'on' | 'off';
@@ -215,7 +217,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   const env = Object.fromEntries(Object.entries(source).filter(([k, v]) => v !== '' || k === 'TROPOS_ENV')) as NodeJS.ProcessEnv;
   const raw = Env.parse(env);
   const r = resolveCapabilities(env, raw);
-  const c: Config = { ...raw, SIMULATION: r.simulation, DEPLOYMENT_PROFILE: r.profile, CAPS: r.caps, ENTITLEMENT_MODE: raw.ENTITLEMENT_MODE ?? (profileOf(raw) === 'demo' ? 'report' : 'enforce'), // C.9.1: staging enforces too
+  const c: Config = { ...raw, HOST: raw.HOST ?? (profileOf(raw) === 'demo' && !env.REPL_ID ? '127.0.0.1' : '0.0.0.0'), SIMULATION: r.simulation, DEPLOYMENT_PROFILE: r.profile, CAPS: r.caps, ENTITLEMENT_MODE: raw.ENTITLEMENT_MODE ?? (profileOf(raw) === 'demo' ? 'report' : 'enforce'), // C.9.1: staging enforces too
     REPORTS_INCLUDE_SYNTHETIC: raw.REPORTS_INCLUDE_SYNTHETIC ?? (profileOf(raw) === 'demo' ? 'on' : 'off'),
     MAIL_PROVIDER: raw.MAIL_PROVIDER ?? (profileOf(raw) === 'demo' ? 'log' : 'off') };
   const profile = profileOf(c);

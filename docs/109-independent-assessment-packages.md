@@ -24,7 +24,7 @@ Three can start without staging: 1, 3 and 5.
 | **Scope** | The [first day](handbook/12-onboarding.md), one small change with a test up to an approved pull request, one rehearsal of the staging stack, one restore |
 | **Before** | Read access to the repository. Nothing by word of mouth |
 | **Who** | TypeScript and SQL for three years or more, Docker; no part in Tropos so far |
-| **Environment** | The person's own computer (Windows, macOS or Linux), Node 22, Docker. No secret is needed |
+| **Environment** | The person's own computer (Windows, macOS or Linux), Node 22.13 or later, Docker. No secret is needed |
 | **Hand over** | The link to the repository and this page, nothing else |
 | **Record** | Start and end of every step; every question that the documents did not answer; every command that failed |
 | **Passed** | Demonstration runs in under two hours; the small change passes `npm run check` on the first day; the rehearsal ends `VERIFIED`; at most three questions needed a person |
@@ -47,7 +47,7 @@ node scripts/staging-rehearsal.mjs up --image <a locally built image> && node sc
 | **Before** | Staging accepted; a written permission of REAP and of the host; synthetic data only; a backup taken; one contact who answers |
 | **Who** | A company or person with evidence of web and API tests (for example OSCP, CREST or comparable), independent of the developers. A pure scan is not enough |
 | **Environment** | Staging. Two organisations, one account per role in each. The address of the tester is let through the access control |
-| **Hand over** | [Architecture](02-architecture.md), [API](api/openapi.yaml), [roles](05-security-privacy.md), the accounts by a safe way. The source is public |
+| **Hand over** | [Architecture](handbook/02-architecture.md), [API](api/openapi.yaml), [security and roles](handbook/06-security.md), the accounts by a safe way. The source is public |
 | **Record** | Report with severity (CVSS 3.1 or 4.0), steps to repeat, requests and answers. Sent encrypted, **not** as a GitHub issue |
 | **Passed** | No critical or high finding open; each medium one has a date or a written decision of the owner; second test done |
 | **Stop** | Real data appears; another system is reached; staging stops answering. Tell the contact at once |

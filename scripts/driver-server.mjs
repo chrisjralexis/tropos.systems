@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { guarded, proxyApi, securityHeaders } from '../tools/bff.mjs';
+import { guarded, listenHost, proxyApi, securityHeaders } from '../tools/bff.mjs';
 import { startedDirectly } from './platform.mjs';
 
 const dir = path.resolve(process.argv[2] ?? 'apps/driver/dist-demo-live');
@@ -40,5 +40,5 @@ export function createDriverServer(root = dir) {
 }
 
 if (startedDirectly(import.meta.url)) {
-  createDriverServer().listen(port, '0.0.0.0', () => console.log(`Tropos Driver (web) on port ${port}, API proxy /api`));
+  createDriverServer().listen(port, listenHost('0.0.0.0'), () => console.log(`Tropos Driver (web) on port ${port}, API proxy /api`));
 }

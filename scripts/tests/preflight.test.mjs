@@ -11,7 +11,8 @@ test('Node 22 is the baseline: older is refused, newer warns', () => {
   assert.deepEqual(parseVersion('v22.11.3'), [22, 11, 3]);
   assert.equal(checkNode('v20.18.0').level, 'fail');
   assert.match(checkNode('v18.0.0').fix, /Node\.js 22/);
-  assert.equal(checkNode('v22.0.0').level, 'ok');
+  assert.equal(checkNode('v22.13.0').level, 'ok');
+  assert.equal(checkNode('v22.12.0').level, 'fail'); // stage 5: packages of the lockfile ask for 22.13; an older one was called good and failed in the installation or later
   assert.equal(checkNode('v24.1.0').level, 'warn');
 });
 

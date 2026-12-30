@@ -6,9 +6,9 @@
   "description": "Tropos Energy \u2014 renewable asset monitoring and management (web), from the Tropos Energy design.",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 5174",
+    "dev": "vite --port 5174",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 5174",
+    "preview": "vite preview --port 5174",
     "typecheck": "tsc --noEmit -p .",
     "start": "node server.mjs",
     "test": "node --test tests/*.test.mjs && tsx --test tests/*.test.ts"
