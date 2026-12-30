@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { checkCompose, checkEnv, checkEnvReached, parseEnv } from '../check-deploy.mjs';
+import { checkBackup, checkCompose, checkEnv, checkEnvReached, checkEnvRead, parseEnv } from '../check-deploy.mjs';
 
 const PEM = '-----BEGIN CERTIFICATE-----\\nMIIBplaceholder\\n-----END CERTIFICATE-----';
 /** The rest of a complete env file (C.10.8: an incomplete one is refused). Each secret is its own; a test looks for all of them in the messages. */
@@ -78,6 +78,31 @@ test('the env template parses and only its placeholders are reported', () => {
   assert.match(p, /DATABASE_URL: missing/); // a placeholder, not a value
   assert.match(p, /MIGRATION_DATABASE_URL: missing/);
   assert.doesNotMatch(p, /MAIL_PROVIDER|CROSS_PRODUCT/);
+});
+
+test('Stage 5: a line that nothing reads is told, whether it is a typing error or a setting that the compose files fix', () => {
+  assert.deepEqual(checkEnvRead(parseEnv(readFileSync('deploy/staging.env.example', 'utf8'))), [], 'every line of the template does something, or says what is fixed');
+  for (const [k, v] of Object.entries({ TROPOS_ENV: 'demo', DEPLOYMENT_PROFILE: 'demo', REPORTS_INCLUDE_SYNTHETIC: 'on', ENERGY_CONNECTORS: 'live', TRUSTED_PROXY_HOPS: '0', AUTH_MODE: 'dev' })) assert.match(checkEnvRead({ [k]: v }).join(), new RegExp(`^${k}: has no effect`), k);
+  for (const k of ['S3_BUKET', 'TROPOS_REHEARSAL', 'DEV_AUTH_SECRET', 'NODE_TLS_REJECT_UNAUTHORIZED']) assert.match(checkEnvRead({ [k]: 'some-secret-value' }).join(), new RegExp(`^${k}: nothing reads it`), k);
+  assert.ok(!checkEnvRead({ S3_BUKET: 'some-secret-value' }).join().includes('some-secret-value'));
+  assert.match(checkEnv({ HSTS: 'off' }).join(), /HSTS: must stay on/); assert.match(checkEnv({ CORS_ORIGINS: 'https://a.example.invalid, *' }).join(), /CORS_ORIGINS: must not allow every address/);
+});
+
+test('Stage 5: the settings of the nightly backup are looked at before the first night', () => {
+  const secret = 'q'.repeat(40), q = 'sslmode=verify-full&sslrootcert=/etc/tropos/pg-ca.crt';
+  const staging = { DATABASE_URL: `postgres://tropos_runtime:${secret}@pg.provider.example.invalid:5432/tropos`, MIGRATION_DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos`, S3_BUCKET: 'staging' };
+  const good = { DATABASE_URL: `postgres://tropos_owner:${secret}@pg.provider.example.invalid:5432/tropos?${q}`, S3_ENDPOINT: 'https://objects.first.example', S3_BUCKET: 'staging', S3_REGION: 'x', AWS_ACCESS_KEY_ID: 'first', AWS_SECRET_ACCESS_KEY: secret,
+    OFFSITE_S3_ENDPOINT: 'https://objects.second.example', OFFSITE_S3_BUCKET: 'copies', OFFSITE_AWS_ACCESS_KEY_ID: 'second', OFFSITE_AWS_SECRET_ACCESS_KEY: secret, ALERT_WEBHOOK_URL: 'https://alerts.example.invalid/x', BACKUP_PING_URL: 'https://ping.example.invalid/x' };
+  const file = (change = {}) => Object.entries({ ...good, ...change }).filter(([, v]) => v !== null).map(([k, v]) => `${k}="${v}"`).join('\n'), told = (change, mode = 0o600) => checkBackup(file(change), staging, mode).join('\n');
+  assert.deepEqual(checkBackup(file(), staging, 0o600), []); assert.deepEqual(checkBackup(file(), {}, null), [], 'also without the settings of the system');
+  for (const [change, says] of [
+    [{ OFFSITE_S3_BUCKET: null }, /OFFSITE_S3_BUCKET: missing/], [{ ALERT_WEBHOOK_URL: null }, /told to nobody/], [{ BACKUP_PING_URL: null }, /noticed by nobody/],
+    [{ DATABASE_URL: staging.DATABASE_URL + '?' + q }, /login of the application/], [{ DATABASE_URL: good.DATABASE_URL.replace('/etc/tropos/', '/run/secrets/') }, /inside the containers/], [{ DATABASE_URL: good.DATABASE_URL.replace('verify-full', 'require') }, /verify-full/], [{ DATABASE_URL: good.DATABASE_URL.replace('/tropos?', '/other?') }, /not the database/],
+    [{ S3_BUCKET: 'other' }, /not the bucket/], [{ OFFSITE_S3_ENDPOINT: good.S3_ENDPOINT }, /storage of the system itself/], [{ OFFSITE_S3_ENDPOINT: 'https://other-region.first.example' }, /same provider/], [{ OFFSITE_AWS_ACCESS_KEY_ID: 'first' }, /key of its own/],
+    [{ BACKUP_PING_URL: 'http://ping.example.invalid' }, /must be https/], [{ KEEP_LOCAL_DAYS: '0' }, /KEEP_LOCAL_DAYS/],
+  ]) { const p = told(change); assert.match(p, says); assert.equal(p.split('\n').length, 1, p); assert.ok(!p.includes(secret)); }
+  assert.match(told({}, 0o644), /chmod 600/);
+  assert.match(checkBackup(file().replace(/^DATABASE_URL="(.*)"$/m, 'DATABASE_URL=$1'), staging, 0o600).join(), /DATABASE_URL: put the value in quotes/); // the shell would end it at the &
 });
 
 // C.9.0.9B: the resolved configuration (all files merged) is what is actually deployed.

@@ -5,6 +5,7 @@
 //   node scripts/check-deploy.mjs --env staging.env     # also an operator's env file (values are never printed)
 //   docker compose --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml config --format json | node scripts/check-deploy.mjs --env staging.env --resolved -
 //   … --resolved <file | -> [--rehearsal]   # what Docker would actually run (C.9.0.9B)
+//   node scripts/check-deploy.mjs --env staging.env --backup backup.env   # also the settings of scripts/backup-nightly.sh (Stage 5)
 //
 // Topology rules (deploy/compose.staging.yml + compose.dokploy.yml):
 //   • no service in the base staging file publishes a host port; no database container in it;
@@ -16,7 +17,7 @@
 //     no host mounts or host namespaces; scanning, S3 storage, enforced entitlements and the profile pinned.
 // Env-file rules (managed PostgreSQL and secrets): DATABASE_URL uses verify-full TLS, a non-superuser role and a non-local host;
 // SESSION_SECRET and PAYMENT_WEBHOOK_SECRET are long enough; nothing development-only is set.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startedDirectly } from './platform.mjs';
@@ -222,7 +223,44 @@ export function checkEnv(env) {
   if (env.TROPOS_IMAGE && !isPlaceholder(env.TROPOS_IMAGE) && !DIGEST.test(env.TROPOS_IMAGE)) out.push('TROPOS_IMAGE: must reference the approved image by digest (…@sha256:<64 hex>), never a mutable tag');
   for (const [k, v] of Object.entries({ UPLOAD_SCANNER: 'none', OBJECT_STORAGE: 'local', ENTITLEMENT_MODE: 'report' })) if (env[k] === v) out.push(`${k}: ${v} is refused in staging`);
   if (env.AI_PROVIDER && env.AI_PROVIDER !== 'off' && env.AI_PROVIDER !== 'mock') out.push('AI_PROVIDER: external AI providers need REAP approval (docs/83); use off or mock');
+  if (/^(off|false|0|no)$/i.test(env.HSTS ?? '')) out.push('HSTS: must stay on; without it a browser may be led back to an unencrypted address');
+  if ((env.CORS_ORIGINS ?? '').split(',').some((o) => o.includes('*'))) out.push('CORS_ORIGINS: must not allow every address; leave it empty, because browsers reach the API through the web servers');
   out.push(...checkEnvComplete(env));
+  return out;
+}
+
+/** Stage 5: a line of the env file that nothing reads was accepted without a word: a name with a typing error, or a setting that the compose files fix, such as
+ *  TROPOS_ENV or SIMULATION. Whoever wrote it believes that it works. The template may name a fixed value when it is the same. */
+export function checkEnvRead(env, texts = ['deploy/compose.staging.yml', 'deploy/compose.dokploy.yml', 'deploy/compose.edge-cloudflare.yml'].map((f) => readFileSync(path.join(ROOT, f), 'utf8'))) {
+  const all = texts.join('\n'), read = new Set([...all.matchAll(/\$\{([A-Z][A-Z0-9_]*)|\benvironment:[ \t]*"?([A-Z][A-Z0-9_]*)"?[ \t]*(?:#.*)?$/gm)].map((m) => m[1] ?? m[2])); // the second: the certificate, a secret from a variable
+  const fixed = {}; for (const m of all.matchAll(/(?:^\s+|[{,]\s*)([A-Z][A-Z0-9_]+):\s+"?([^"\s#$,}]+)"?/gm)) (fixed[m[1]] ??= new Set()).add(m[2]);
+  return Object.entries(env).filter(([k, v]) => !read.has(k) && !fixed[k]?.has(v))
+    .map(([k]) => (k in fixed ? `${k}: has no effect; the compose files fix it, on purpose` : `${k}: nothing reads it; a typing error in the name, or a setting that does not exist here`));
+}
+
+/** Stage 5: the settings of the nightly backup (docs/110 §6). They were tried for the first time by the first night. `staging` is the env file of the system. */
+export function checkBackup(text, staging = {}, mode = null) {
+  const out = [], env = parseEnv(text), url = (v) => { try { return new URL(v); } catch { return null; } };
+  if (mode !== null && (mode & 0o077) !== 0) out.push('the file holds passwords and can be read by others: chmod 600');
+  // The script reads it as a program of the shell: an address with & in it, without quotes, ends in the middle.
+  for (const l of text.split(/\r?\n/)) { const m = /^\s*([A-Z][A-Z0-9_]*)=(.*)$/.exec(l); if (m && /[&;|<>()\s$`]/.test(m[2].trim()) && !/^(".*"|'.*')$/.test(m[2].trim())) out.push(`${m[1]}: put the value in quotes`); }
+  for (const [k, why] of Object.entries({ DATABASE_URL: 'the login of the schema owner', S3_BUCKET: '', AWS_ACCESS_KEY_ID: '', AWS_SECRET_ACCESS_KEY: '', OFFSITE_S3_BUCKET: 'a copy at another provider is part of the backup', OFFSITE_AWS_ACCESS_KEY_ID: '', OFFSITE_AWS_SECRET_ACCESS_KEY: '',
+    ALERT_WEBHOOK_URL: 'a night that failed is told to nobody', BACKUP_PING_URL: 'a backup that never ran is noticed by nobody' })) if (!env[k] || /^<.*>$|REPLACE_WITH/.test(env[k])) out.push(`${k}: missing${why ? ` (${why})` : ''}`);
+  const db = url(env.DATABASE_URL), owner = url(staging.MIGRATION_DATABASE_URL), app = url(staging.DATABASE_URL);
+  if (env.DATABASE_URL && !db) out.push('DATABASE_URL: not a valid URL');
+  if (db) {
+    if (db.searchParams.get('sslmode') !== 'verify-full') out.push('DATABASE_URL: must set sslmode=verify-full');
+    if (db.searchParams.get('sslrootcert') === CA_PATH) out.push('DATABASE_URL: sslrootcert names the place inside the containers; the backup runs on the server and needs the place of the certificate there');
+    if (app && db.username === app.username) out.push('DATABASE_URL: uses the login of the application, which may not read everything; the backup needs the schema owner');
+    if (owner && (db.hostname !== owner.hostname || db.pathname !== owner.pathname)) out.push('DATABASE_URL: is not the database of the staging settings');
+  }
+  if (env.S3_BUCKET && staging.S3_BUCKET && env.S3_BUCKET !== staging.S3_BUCKET) out.push('S3_BUCKET: is not the bucket of the staging settings');
+  const there = (v) => url(v)?.hostname.split('.').slice(-2).join('.');
+  if (env.OFFSITE_S3_BUCKET && (env.OFFSITE_S3_ENDPOINT ?? '') === (env.S3_ENDPOINT ?? '')) out.push('OFFSITE_S3_ENDPOINT: is the storage of the system itself; when that provider or account is lost, both copies are');
+  else if (there(env.OFFSITE_S3_ENDPOINT) && there(env.OFFSITE_S3_ENDPOINT) === there(env.S3_ENDPOINT)) out.push('OFFSITE_S3_ENDPOINT: looks like the same provider as S3_ENDPOINT; the second copy belongs to another one');
+  if (env.OFFSITE_AWS_ACCESS_KEY_ID && env.OFFSITE_AWS_ACCESS_KEY_ID === env.AWS_ACCESS_KEY_ID) out.push('OFFSITE_AWS_ACCESS_KEY_ID: the key of the system; the second copy needs a key of its own that cannot delete');
+  for (const k of ['S3_ENDPOINT', 'OFFSITE_S3_ENDPOINT', 'ALERT_WEBHOOK_URL', 'BACKUP_PING_URL']) if (env[k] && !env[k].startsWith('https://')) out.push(`${k}: must be https`);
+  if (env.KEEP_LOCAL_DAYS !== undefined && !/^[1-9]\d*$/.test(env.KEEP_LOCAL_DAYS)) out.push('KEEP_LOCAL_DAYS: a number of days, 1 or more; without the line nothing is removed');
   return out;
 }
 
@@ -276,12 +314,15 @@ if (startedDirectly(import.meta.url)) {
   const problems = r > 0
     ? checkResolved(resolved, process.argv.includes('--rehearsal') ? 'rehearsal' : 'staging')
     : checkCompose(read('deploy/compose.staging.yml'), read('deploy/compose.dokploy.yml'));
-  const i = process.argv.indexOf('--env');
+  const i = process.argv.indexOf('--env'), b = process.argv.indexOf('--backup');
+  let env = {};
   if (i > 0) {
-    const env = parseEnv(readFileSync(process.argv[i + 1], 'utf8'));
-    problems.push(...checkEnv(env).map((p) => `env: ${p}`));
+    env = parseEnv(readFileSync(process.argv[i + 1], 'utf8'));
+    problems.push(...checkEnv(env).map((p) => `env: ${p}`), ...checkEnvRead(env).map((p) => `env: ${p}`));
     if (r > 0) problems.push(...checkEnvReached(env, resolved).map((p) => `env: ${p}`));
   }
+  if (b > 0) { const f = process.argv[b + 1]; problems.push(...checkBackup(readFileSync(f, 'utf8'), env, process.platform === 'win32' ? null : statSync(f).mode).map((p) => `backup: ${p}`)); }
+  else if (i > 0) console.log('the settings of the nightly backup were not looked at: --backup <file> (docs/110 §6)');
   if (problems.length) { console.error(`deployment configuration: ${problems.length} problem(s)\n  - ${problems.join('\n  - ')}`); process.exit(1); }
   console.log('deployment configuration: ok');
 }
