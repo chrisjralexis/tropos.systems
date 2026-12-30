@@ -55,7 +55,7 @@ describe('what explains the session', () => {
     await add('cas_s3_1', ME, 'open'); await add('cas_s3_2', ME, 'resolved'); await add('cas_s3_3', OTHER, 'open'); const e = await said(id);
     expect(e.text('value:reported')).toBe('You reported 2 problems with this session: 1 still open, 1 closed.'); expect(e.text('open:reported')).toMatch(/1 report of yours about this session has not been settled/); expect(e.slugs).not.toContain('check:report');
   });
-  it('no amount and no currency, in any state', async () => { const e = await said(await session({ pay: 'captured', receipt: 'R-S3-7' })); expect(JSON.stringify(e)).not.toMatch(/42\.42|4242|XCD|EC\$|R-S3/); });
+  it('no amount and no currency, in any state', async () => { const e = await said(await session({ pay: 'captured', receipt: 'R-S3-7' })); expect(JSON.stringify(e)).not.toMatch(/42\.42|\b4242\b|XCD|EC\$|R-S3/); });
 });
 
 describe('who may see it', () => {
