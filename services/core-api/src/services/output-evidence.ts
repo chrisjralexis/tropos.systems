@@ -5,7 +5,8 @@
 //   field   whoever carries out or supervises an open visit for that job: the person it is assigned to, and the dispatcher and the supervisor of the
 //           organisation that performs it. When the visit or the order is closed there is nothing left to do with it, and it is closed too. For a
 //           service company the delegation has to be in force, and the customer must have named THIS company. The database asks for the same
-//           (migration 0098). The first time that somebody of the company opens it, the customer's audit log says so.
+//           (migration 0098). The first time that somebody of the company opens it, the customer's audit log says so. A company sees the days of the
+//           finding and no others, not what was changed at a desk, and nothing once its supervisor has checked the record of the visit.
 import { localDate, type EvidenceRef, type WorkState } from '@tropos/shared';
 import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
@@ -70,9 +71,9 @@ export async function workOf(q: Queryable, workOrderId: string, zone: string): P
 }
 
 /** The finding as the readings show it now, and whether that is what was found when the job was ordered. */
-export async function findingNow(q: Queryable, site: Row, row: FindingRow, now: Date): Promise<{ present: OutputFinding; changed: string | null; holds: boolean }> {
+export async function findingNow(q: Queryable, site: Row, row: FindingRow, now: Date, forCompany = false): Promise<{ present: OutputFinding; changed: string | null; holds: boolean }> {
   const present = await outputOf(q, site, new Date(row.period_from as string), new Date(row.period_to as string), now);
-  return { present, changed: changeOf(row.finding, present), holds: present.status === 'below' };
+  return { present, changed: changeOf(row.finding, present, forCompany), holds: present.status === 'below' };
 }
 export function findingSource(deps: Deps): Source<FindingGrant> {
   const field = fieldAccess(deps);
@@ -83,7 +84,7 @@ export function findingSource(deps: Deps): Source<FindingGrant> {
       const row = (await deps.db.tx(all, (q) => q.query<FindingRow>('SELECT * FROM work_order_evidence WHERE id=$1', [id]))).rows[0];
       if (!row) return null;
       if (siteAllowed(p, 'energy.read', row.tenant_id, row.energy_site_id) && siteAllowed(p, 'workorders.read', row.tenant_id, row.energy_site_id)) return { as: 'energy', provider: null, row };
-      const visits = (await deps.db.tx(all, (q) => q.query<{ id: string }>("SELECT id FROM service_visits WHERE work_order_id=$1 AND state NOT IN ('closed','cancelled')", [row.work_order_id]))).rows;
+      const visits = (await deps.db.tx(all, (q) => q.query<{ id: string }>("SELECT id FROM service_visits WHERE work_order_id=$1 AND state NOT IN ('closed','cancelled') AND (provider_tenant_id IS NULL OR state <> 'verified')", [row.work_order_id]))).rows;
       for (const { id: visit } of visits) {
         const v = await field.loadVisit(visit), company = (v?.provider_tenant_id as string | null) ?? null;
         if (!v || ['done', 'cancelled'].includes(s(v.wo_state)) || (company != null && company !== row.shared_with_tenant_id) || !field.live(v)) continue;
@@ -94,15 +95,19 @@ export function findingSource(deps: Deps): Source<FindingGrant> {
     async read(_p, id, { as, provider, row }, place) {
       const ref = `energy.finding:${id}`, ordered = row.finding, on = day(localDate(new Date(row.created_at as string), ordered.timeZone)), onSite = as === 'field' || place === 'site';
       // Readings of the customer, read for a person who may see this finding only: bounded to this facility and these days, and none of them leaves here.
-      const { site, now, job, after, since } = await deps.db.sys(async (q) => {
+      const read = await deps.db.sys(async (q) => {
         // Once for each time that it is shared: who opened it is the customer's to know.
-        if (provider && row.first_read_at == null && (await q.query('UPDATE work_order_evidence SET first_read_at=$2 WHERE id=$1 AND first_read_at IS NULL AND shared_with_tenant_id=$3 RETURNING id', [id, deps.now().toISOString(), provider.tenantId])).rows.length)
+        if (provider && (await q.query('UPDATE work_order_evidence SET first_read_at=$2 WHERE id=$1 AND first_read_at IS NULL AND shared_with_tenant_id=$3 RETURNING id', [id, deps.now().toISOString(), provider.tenantId])).rows.length)
           await audit(q, { ...systemActor(), userId: provider.userId, role: 'service_company' }, { tenantId: row.tenant_id, action: 'energy.finding.read', category: 'data_access', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: provider.tenantId, visitId: provider.visitId } });
-        const site = (await siteRow(q, row.energy_site_id))!, now = await findingNow(q, site, row, deps.now()), job = await workOf(q, row.work_order_id, ordered.timeZone);
-        const since = job.state === 'completed' ? null : sinceStatement(now.present, await currentOutput(q, site, deps.now()), ref);
+        // The consent as it is now, and it stays so until this is read: between the decision above and this moment it may have gone to another company.
+        if (provider && !(await q.query('SELECT 1 FROM work_order_evidence WHERE id=$1 AND shared_with_tenant_id=$2 AND first_read_at IS NOT NULL FOR SHARE', [id, provider.tenantId])).rows.length) return null;
+        const site = (await siteRow(q, row.energy_site_id))!, now = await findingNow(q, site, row, deps.now(), provider != null), job = await workOf(q, row.work_order_id, ordered.timeZone);
+        // The output of today was not shared with the finding.
+        const since = provider || job.state === 'completed' ? null : sinceStatement(now.present, await currentOutput(q, site, deps.now()), ref);
         return onSite ? { site, now, job: null, after: null, since } : { site, now, job, since, after: await recoveryOf(q, site, now.present, job.state === 'completed' ? job.completedAt : null, deps.now(), now.holds) };
       });
-      const f = now.present, statements = outputStatements(f, ref, onSite ? 'site' : 'desk'), first = statements[0]!;
+      if (!read) return null;
+      const { site, now, job, after, since } = read, f = now.present, statements = outputStatements(f, ref, onSite ? 'site' : 'desk'), first = statements[0]!;
       const history = !now.changed ? `The job was ordered on ${on} because of this.`
         : now.holds ? `When the job was ordered on ${on} it was ${ordered.basis === 'irradiance-adjusted' ? `a ratio of ${ordered.ratio!.toFixed(2)}` : `${share(ordered.ratio!, 0.9)}`}; since then ${now.changed}, and this is what follows from it now.`
         : `The job was ordered on ${on} because the output seemed to be low. Since then ${now.changed}, and that is not shown any more.`;
@@ -112,6 +117,6 @@ export function findingSource(deps: Deps): Source<FindingGrant> {
       if (job && after) statements.push({ slug: 'recovery:output', kind: 'observation', text: job.state === 'cancelled' ? 'It is not known whether the output has recovered: the work order was cancelled.' : recoveryText(after, f), evidence: [ref], source: after.finding ? sourceText(after.finding) : 'The readings since the work, and the state of the work order.', uncertainty: 'What changed besides the work, the weather among it, is not known.' });
       return { extra: job && after ? { work: { state: job.state, completedAt: job.completedAt?.toISOString() ?? null }, recovery: { state: after.state, reason: after.reason, daysSince: after.daysSince, daysNeeded: f.days } } : undefined, about: about({ ref, kind: 'finding', site, f, validity: now.holds ? 'valid' : f.status === 'unknown' ? 'not_proven' : 'superseded', link: as === 'energy' ? `#/site/${s(site.id)}/performance` : null,
         freshness: { state: now.changed ? 'changed' : 'current', asOf: deps.now().toISOString(), text: now.changed ? `After the job was ordered, ${now.changed}.` : `The same as when the job was ordered on ${on}.` } }),
-        statements, unknown: outputUnknowns(f), dataClass: classOf(site) };
+        statements, unknown: [...outputUnknowns(f), ...(provider ? [`How much the facility generated after ${day(f.lastDay)}: only the finding is shown to a service company.`] : [])], dataClass: classOf(site) };
     } };
 }

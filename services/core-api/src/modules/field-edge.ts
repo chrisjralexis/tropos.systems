@@ -17,10 +17,12 @@ import {
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
+import { endConsent } from './evidence';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
 
 type Row = Record<string, unknown>;
+const consentOf = (d: Row) => ({ id: d.id as string, provider: d.provider_tenant_id as string, customer: d.customer_tenant_id as string, sites: d.energy_site_ids as string[] });
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
 const FIELD_PERMS: readonly Permission[] = ['field.work', 'field.dispatch', 'field.review'];
 
@@ -136,6 +138,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
       const u = await q.query(`UPDATE service_delegations SET status=$2, decided_by=$3, decided_at=$4, decision_note=$5 WHERE id=$1 AND status='proposed' RETURNING id`,
         [d.id, status, p.userId, now, req.note ?? null]);
       if (!u.rows.length) throw new ApiError('conflict', 'the delegation was decided concurrently');
+      if (status === 'active') await endConsent(q, c, consentOf(d), now);
       for (const t of [d.customer_tenant_id as string, d.provider_tenant_id as string]) {
         await audit(q, c, { tenantId: t, action: `field.delegation.${req.decision === 'approve' ? 'approved' : 'declined'}`, category: 'config', targetType: 'service_delegation', targetId: d.id as string });
       }
@@ -156,6 +159,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
       const u = await q.query(`UPDATE service_delegations SET status='revoked', revoked_by=$2, revoked_at=$3, revoke_reason=$4 WHERE id=$1 AND status IN ('proposed','active') RETURNING id`,
         [d.id, p.userId, now, req.reason]);
       if (!u.rows.length) throw new ApiError('conflict', 'the delegation changed concurrently');
+      await endConsent(q, c, consentOf(d), now);
       for (const t of [d.customer_tenant_id as string, d.provider_tenant_id as string]) {
         await audit(q, c, { tenantId: t, action: 'field.delegation.revoked', category: 'config', targetType: 'service_delegation', targetId: d.id as string, detail: { by: side } });
       }

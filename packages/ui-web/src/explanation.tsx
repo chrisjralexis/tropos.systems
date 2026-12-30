@@ -10,6 +10,8 @@ const GROUPS = [
   { kind: 'unknown', title: 'What is not known', means: 'Said so that nobody takes it for known.' },
 ] as const;
 const unique = (xs: string[]) => [...new Set(xs.filter(Boolean))];
+/** A number and its unit stay on one line. */
+const joined = (t: string) => t.replace(/(\d) (?=%|kWh\b)/g, '$1\u00a0');
 
 /** `level`: of its headings, one below the heading that it stands under. `lead`: the first observations are shown without a heading of their own. */
 export function Explanation({ statements, unknown = [], notice, level = 3, lead = false }: { statements: ExplainedStatement[]; unknown?: string[]; notice?: string; level?: 3 | 4; lead?: boolean }) {
@@ -20,7 +22,7 @@ export function Explanation({ statements, unknown = [], notice, level = 3, lead 
       {GROUPS.map((g) => {
         const own = statements.filter((s) => s.kind === g.kind); if (!own.length) return null;
         const sources = unique(own.map((s) => s.source)), doubts = unique(own.map((s) => s.uncertainty)), plain = lead && g.kind === 'observation';
-        return block(plain ? null : g.title, plain ? null : g.means, own.length === 1 ? <p>{own[0]!.text}</p> : <ul>{own.map((s) => <li key={s.id}>{s.text}</li>)}</ul>,
+        return block(plain ? null : g.title, plain ? null : g.means, own.length === 1 ? <p>{joined(own[0]!.text)}</p> : <ul>{own.map((s) => <li key={s.id}>{joined(s.text)}</li>)}</ul>,
           <dl className="tp-explain__foot">{sources.length ? <div><dt>Source</dt><dd>{sources.join(' ')}</dd></div> : null}{doubts.length ? <div><dt>Uncertainty</dt><dd>{doubts.join(' ')}</dd></div> : null}</dl>, g.kind);
       })}
       {unknown.length ? block('What is not known', null, <ul>{unknown.map((u) => <li key={u}>{u}</li>)}</ul>, undefined, 'unknown') : null}

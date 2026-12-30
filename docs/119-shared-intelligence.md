@@ -2,7 +2,7 @@
 
 **30 December 2026 (Stage 2). Synthetic data only. No external AI is active, and no real model has been evaluated.**
 
-Decision: [ADR-0013](adr/0013-one-evidence-boundary.md). The gateway with its budgets and its emergency stop: [83](83-ai-gateway-and-budgets.md).
+Decision: [ADR-0013](adr/0013-one-evidence-boundary.md). The gateway with its budgets and its emergency stop: [83](83-tropos-intelligence.md).
 How answers are evaluated: [105](105-intelligence-evaluation.md). Code: `services/core-api/src/services/evidence.ts` and the sources beside it.
 
 ## 1 · What existed, and what is new
@@ -15,7 +15,7 @@ How answers are evaluated: [105](105-intelligence-evaluation.md). Code: `service
 | **`field.visit`** (Stage 2) | Field | three questions before a visit | the boundary | §8 |
 
 Budgets, reservations, emergency stop, metering without content, strict schemas and the test model in the program are those of
-[83](83-ai-gateway-and-budgets.md), unchanged. Field has a budget of its own (`ai_budgets`, product `field`).
+[83](83-tropos-intelligence.md), unchanged. Field has a budget of its own (`ai_budgets`, product `field`).
 
 ## 2 · The boundary
 
@@ -87,21 +87,24 @@ fault, and is said to.
 | Manager (`energy_manager`) | yes, and orders the job | yes; decides as well | yes | on its own pages |
 | Own technician or engineer with `workorders.write` | yes, and orders | yes | yes | no |
 | Reader without work orders (`site_owner`) | yes | no | no | on its own pages |
-| Technician, dispatcher and supervisor of **the company that was named**, with an open visit for this job and access in force | no | yes, without what is decided at a desk | no | no |
+| Technician, dispatcher and supervisor of **the company that was named**, with an open visit for this job and access in force | no | yes: the days of the finding, without what is decided at a desk | no | no |
 | The same company without a visit; another company, also with a visit | no | no | no | no |
 | Another organisation, a driver, nobody | no | no | no | no |
 
 - **Showing it to a company** needs `delegations.approve` and `energy.read`. The company has to have access in force. The decision, its
   withdrawal and the first time that somebody there opens it are in the customer's audit log; the page shows the last.
-- **It ends** with the visit, the order, the access, the assignment or the consent, at the next request.
+- **It ends** with the visit (once its supervisor has checked the record), the order, the access, the assignment or the consent, at the next
+  request. A consent that ended with the access does not come back with a new approval; somebody has to give it again.
+- **When something is corrected**, the company sees the finding as it follows now. That readings were corrected is said; what was changed at a
+  desk is not named, although the expected output shows that something was.
 - **The copy on a telephone** stays until it is next online with that visit, 72 hours at most and never beyond the access. The page says so
   before anybody shares.
-- A question is paid by the organisation through which the person reads.
+- A question is paid by the organisation through which the person reads. The customer never pays for one of the company.
 - The database asks for the same (migration `0098`): the row is open to the customer and to the one company.
 
-## 7 · What two reviews found
+## 7 · What the reviews found
 
-Both by AI in a separate role, on the first version. Every finding was reproduced.
+All by AI in a separate role. Every finding was reproduced. The first two looked at the first version:
 
 | Security and privacy review (12) | Now |
 |---|---|
@@ -123,6 +126,17 @@ Both by AI in a separate role, on the first version. Every finding was reproduce
 | A critical safety observation was "1 other observation" | Named, with its severity |
 | Exactly 90 % was called low; days missing after the work gave no answer for ever; a second job was offered too early; an active alarm was not in the answer about the cause; the test model answered "what to check" with explanations | Corrected |
 | Twelve sentences that can be read wrongly, among them "somebody finished the work" and one that sounded like a clearance | Reworded |
+
+The security reviewer came back to the corrected version, confirmed all twelve corrections on PostgreSQL with the restricted login, and found six more:
+
+| Second security review (6) | Now |
+|---|---|
+| **Medium.** The company also saw the output of the last seven days, for as long as it left its visit open | Only the days of the finding, and it is told so. Closed once its supervisor has checked the record |
+| An order for a finding and a warranty claim for the same equipment could stop each other in PostgreSQL | A weaker lock that does the same |
+| Consent that moved to another company in the milliseconds between the decision and the reading: shown once more, and not recorded | Looked at again in the transaction that reads |
+| The customer could pay for a question of the company at a visit whose access had ended | The company pays |
+| An old consent came back with a new approval | It ends with the access, and that is in the audit log |
+| The company read that the size or the reference yield had been corrected | "Something that Tropos holds about the facility was changed" |
 
 ## 8 · Evaluation
 
@@ -147,7 +161,9 @@ about unknown ones. @@SECOND_EVALUATION@@
   the rule since [ADR-0011](adr/0011-ai-chooses-tropos-writes.md). 10 of the first misses were this one;
 - "not known" is a kind of statement of its own (finding of the evaluation);
 - a matcher took "Tropos marks a facility only below 0.75; this one is not marked", a sentence that the evaluator had proposed, for a claim that it was low;
-- one case ordered as a technician *with* sharing, which is refused since the security review.
+- one case ordered as a technician *with* sharing, which is refused since the security review;
+- a technician of a service company is told that the days after the finding are not shown, not whether readings arrived for them: that is output of the
+  facility, which the second security review closed (§7).
 
 **What this does not show:** whether a real model chooses well, whether people understand the sentences, and whether they are right as engineering.
 

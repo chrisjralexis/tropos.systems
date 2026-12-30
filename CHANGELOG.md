@@ -13,6 +13,17 @@ never moved to another commit (a correction is a new version).
 
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### One finding from Energy to the site and back (Stage 2)
+
+- **Added (Energy):** the output check on the page of a facility: was the output of the last seven whole days low, what does that rest on, what could explain it, what is not known. A check on site can be ordered from it; the work and the output since then are two different lines.
+- **Added (Field):** why a visit was ordered and what to look at, for the person who goes there, also in the copy for a place without a connection. No amounts and no names.
+- **Added (Core):** one evidence boundary for Tropos Intelligence ([ADR-0013](docs/adr/0013-one-evidence-boundary.md), [119](docs/119-shared-intelligence.md)). Rights and evidence are looked at again at every request and after every answer of a model. Without a model Tropos answers itself.
+- **Added (Core):** a customer can show such a finding to one named service company, and take it back; the decision and the first opening are in its audit log. The finding is part of the organisation's copy of its records.
+- **Fixed (Core):** exactly 90 % of the expected output, and a performance ratio of exactly 0.75, are no longer called low because of the last digit.
+- **Security:** new permission rule for ordering with a finding (`workorders.write` and `energy.read`) and for sharing it (`delegations.approve` and `energy.read`).
+- **Migrations:** `0098_work_order_evidence.sql` (additive; an earlier build runs on it).
+- **Operational validation required:** a qualified engineer confirms the seven days and the sentences; the owner and counsel decide about showing findings to service companies ([register](docs/qa/owner-action-register.md), OA-S2-01 and OA-S2-02). External AI stays off, and no real model has been evaluated.
+
 ### Figures that can be defended (Stage 1, findings F01 to F04)
 
 - **Fixed (Energy):** the unit that a file names is read everywhere: in the heading, in a column, in a line below the headings, as a multiplier. Anything but kWh is refused; nothing is converted or concluded from the size of a value. A file with a column *unit: MWh* was imported as kWh, and an approved report said 0 kWh instead of 240.

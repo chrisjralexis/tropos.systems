@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUTPUT_QUESTIONS, VISIT_QUESTIONS } from '@tropos/shared';
 import { AiProviderError, type AiProvider } from '../src/services/intelligence';
+import { findingSource } from '../src/services/output-evidence';
+import { loadPrincipal } from '../src/auth/principal';
 import { U } from './helpers';
 import { DAY_MS, journey, P } from './s2-site';
 
@@ -67,9 +69,10 @@ describe('while a model works, also when it fails', () => {
   it.each([['answers', answers], ['refuses', fails], ['breaks off', breaks]] as const)('consent taken back while the model %s: nothing is shown', async (_n, then) => {
     const x = await shared(), r = await during(x, () => share(x.finding, U.energyMgr, null), then); expect([403, 404]).toContain(r.status); expect(JSON.stringify(r.json)).not.toMatch(/kWh/);
   });
-  it('the emergency switch at that moment: Tropos answers itself, but not to somebody whose right ended', async () => {
-    const off = () => j.sys('UPDATE ai_controls SET enabled=false').catch(() => j.sys(`UPDATE ai_controls SET ai_enabled=false`)), x = await shared();
-    expect((await during(x, async () => { await share(x.finding, U.energyMgr, null); }, fails)).status).toBe(403); void off;
+  it('the emergency switch at that moment: nothing is shown to somebody whose right ended, and Tropos answers itself where it did not', async () => {
+    const x = await shared(), off = (v: boolean) => j.sys('UPDATE ai_controls SET emergency_off=$1', [v]);
+    try { expect((await during(x, async () => { await share(x.finding, U.energyMgr, null); await off(true); }, answers)).status).toBe(403); } finally { await off(false); }
+    const y = await shared(); try { expect(j.ok(await during(y, () => off(true), fails))).toMatchObject({ by: 'tropos' }); } finally { await off(false); }
   });
   it('readings corrected at that moment: the answer has the figures of now', async () => {
     const x = await shared(), r = await during(x, () => j.readings(x.site, '2026-11-19', 1, 0.9), answers); j.ok(r);
@@ -96,5 +99,52 @@ describe('the switch of the product', () => {
   it('evidence of Tropos Energy is not there where Energy is switched off, by none of the doors', async () => {
     const x = await shared(), was = j.h.deps.cfg.CAPS.energy_monitoring; j.h.deps.cfg.CAPS.energy_monitoring = 'off';
     try { expect((await j.check(x.site)).status).toBe(503); expect((await open(`energy.finding:${x.finding}`, U.harbour)).status).toBe(404); expect(j.ok(await j.brief(x.visit, P.tech)).brief).toBeNull(); } finally { j.h.deps.cfg.CAPS.energy_monitoring = was; }
+  });
+});
+
+describe('the second review: a service company sees the finding, and nothing besides', () => {
+  const since = /after the finding|later than the finding|days since/;
+  it('not the output of the days after it, and it is told that they are not shown', async () => {
+    const x = await shared(); j.h.advance(2 * DAY_MS); await j.readings(x.site, '2026-11-20', 2, 0.5);
+    const own = await j.visit(x.wo, { own: true, assignee: 'usr_s2_own' }), slugs = (r: any) => r.statements.map((s: any) => s.id.split('~')[0].split('#').at(-1));
+    const brief = j.ok(await j.brief(x.visit, P.tech)).brief, asked = j.ok(await j.h.req('POST', `/v1/field/visits/${x.visit}/brief/ask`, { as: P.tech, body: { question: VISIT_QUESTIONS[0] } }));
+    for (const r of [brief, asked, j.ok(await open(`energy.finding:${x.finding}`, P.supervisor))]) { expect(JSON.stringify(slugs(r))).not.toMatch(/latest/); expect(JSON.stringify(r)).not.toMatch(since); expect(JSON.stringify(r)).toMatch(/19 Nov 2026: only the finding is shown to a service company/); }
+    expect(JSON.stringify(slugs(j.ok(await j.brief(own, P.own)).brief))).toMatch(/latest/); // the customer's own technician
+  });
+  it('nothing once its supervisor has checked the record, also while the order is open', async () => {
+    const x = await shared(); for (const a of ['accept', 'start', 'submit']) await j.act(x.visit, P.tech, a); expect((await open(`energy.finding:${x.finding}`, P.supervisor)).status).toBe(200);
+    await j.act(x.visit, P.supervisor, 'verify', { note: 'SYNTHETIC: complete' }); for (const as of [P.tech, P.supervisor]) { expect((await open(`energy.finding:${x.finding}`, as)).status).toBe(404); expect(j.ok(await j.brief(x.visit, as)).brief).toBeNull(); }
+  });
+  it('not what the customer changed at a desk; the customer is told what it was', async () => {
+    const x = await shared(); await j.sys('UPDATE energy_sites SET dc_kwp=45 WHERE id=$1', [x.site]);
+    expect(JSON.stringify(j.ok(await j.brief(x.visit, P.tech)))).toMatch(/something that Tropos holds about the facility was changed/); expect(JSON.stringify(j.ok(await j.brief(x.visit, P.tech)))).not.toMatch(/recorded size|time of service/);
+    expect(JSON.stringify(j.ok(await open(`energy.finding:${x.finding}`, U.energyMgr)))).toMatch(/the recorded size, reference yield or time of service/);
+  });
+  it('nothing when the consent has gone to another company between the decision and the reading, or has been given anew', async () => {
+    const x = await shared(), source = findingSource(j.h.deps), p = (await loadPrincipal(j.h.deps.db, 'usr_s2_tech', 'session', 'any', j.h.deps.now()))!, grant = (await source.authorise(p, x.finding))!;
+    j.ok(await share(x.finding, U.energyMgr, null)); expect(await source.read(p, x.finding, grant, 'site')).toBeNull();
+    j.ok(await share(x.finding, U.energyMgr, 'ten_reap')); expect(await source.read(p, x.finding, grant, 'site')).not.toBeNull(); // read, and written down
+    expect((await j.sys(`SELECT 1 FROM audit_events WHERE target_id=$1 AND action='energy.finding.read'`, [x.finding])).length).toBe(1);
+  });
+  it('an old consent does not come back with a new approval; another access in force keeps it', async () => {
+    const x = await shared(), see = async () => (await open(`energy.finding:${x.finding}`, P.supervisor)).status, revoke = async (id: string, as: string) => j.ok(await j.h.req('POST', `/v1/service-delegations/${id}/revoke`, { as, body: { reason: 'SYNTHETIC: contract ended' } }));
+    const second = await j.delegate(x.site); await revoke(second, U.harbour); expect(await see()).toBe(200);
+    await revoke(x.delegation, P.service); expect(await see()).toBe(404); expect(j.ok(await j.check(x.site)).jobs[0].sharedWith).toBeNull();
+    expect((await j.sys(`SELECT detail FROM audit_events WHERE target_id=$1 AND action='energy.finding.unshared'`, [x.finding])).map((r) => r.detail)).toEqual([{ providerTenantId: 'ten_reap', because: 'access_ended' }]);
+    await j.delegate(x.site); await j.visit(x.wo); expect(await see()).toBe(404); j.ok(await share(x.finding, U.energyMgr, 'ten_reap')); expect(await see()).toBe(200);
+    // The access ends by its date, nobody revokes it: the next approval is a new one as well.
+    j.h.advance(61 * DAY_MS); expect(await see()).toBe(404); await j.delegate(x.site); await j.visit(x.wo); expect(await see()).toBe(404);
+  });
+  it('the customer does not pay for a question of the company, also when it is asked at a visit whose access has ended', async () => {
+    const x = await shared(); await j.delegate(x.site); j.ok(await j.h.req('POST', `/v1/service-delegations/${x.delegation}/revoke`, { as: U.harbour, body: { reason: 'SYNTHETIC: replaced' } })); await j.visit(x.wo); j.h.advance(1000);
+    const before = (await j.sys('SELECT id FROM ai_usage')).length; j.ok(await j.h.req('POST', `/v1/field/visits/${x.visit}/brief/ask`, { as: P.supervisor, body: { question: VISIT_QUESTIONS[1] } }));
+    const used = await j.sys('SELECT tenant_id FROM ai_usage ORDER BY created_at DESC, id DESC'); expect(used.length).toBe(before + 1); expect(used[0].tenant_id).toBe('ten_reap');
+  });
+  it.skipIf(!process.env.TEST_DATABASE_URL)('an order for a finding and a warranty claim for the same equipment do not wait for each other', async () => {
+    const site = await j.site(), device = `edev_s2_${site}`; await j.readings(site, '2026-11-13', 7, 0.6); const rows: number[] = [];
+    await j.sys(`INSERT INTO energy_devices (id, tenant_id, energy_site_id, kind, manufacturer, model, serial, adapter, status) VALUES ($1,'ten_harbour',$2,'inverter','SYNTHETIC','X',$1,'none','in_service')`, [device, site]);
+    const last = (j.ok(await j.check(site)) as { lastDay: string }).lastDay, order = () => j.h.req('POST', '/v1/work-orders', { as: U.energyMgr, body: { energySiteId: site, deviceId: device, kind: 'corrective', title: 'SYNTHETIC: look at the array', outputFinding: { lastDay: last, shareWith: null } } });
+    for (let i = 0; i < 12; i++) rows.push(...(await Promise.all([j.h.req('POST', '/v1/warranty-claims', { as: U.energyMgr, body: { deviceId: device, faultDescription: `SYNTHETIC fault number ${i}` } }), order(), order()])).map((r) => r.status));
+    expect(rows.filter((x) => x >= 500)).toEqual([]);
   });
 });

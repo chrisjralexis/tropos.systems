@@ -51,8 +51,16 @@ export async function mayOrderFor(deps: Deps, p: Principal, o: { siteId: string;
   if (o.shareWith) await knownCompany(deps, o.tenantId, o.siteId, o.shareWith);
 }
 /** One order at a time for a facility, so that two people who see the same page do not send two technicians. Before the order is written: afterwards two
- *  of them would wait for each other. */
-export const oneAtATime = (q: Queryable, siteId: string) => q.query('SELECT 1 FROM energy_sites WHERE id=$1 FOR UPDATE', [siteId]);
+ *  of them would wait for each other. NO KEY: whatever only refers to the facility, a warranty claim for example, does not wait for it. */
+export const oneAtATime = (q: Queryable, siteId: string) => q.query('SELECT 1 FROM energy_sites WHERE id=$1 FOR NO KEY UPDATE', [siteId]);
+/** Consent was given for the access that the company had then. It ends with that access, and a later approval does not bring it back. Called in the
+ *  transaction that ends an access or begins one. */
+export async function endConsent(q: Queryable, by: Parameters<typeof audit>[1], d: { id: string; provider: string; customer: string; sites: string[] }, now: Date) {
+  const ended = (await q.query<{ id: string }>(`UPDATE work_order_evidence f SET shared_with_tenant_id=NULL, shared_decided_by=NULL, shared_decided_at=NULL, first_read_at=NULL
+    WHERE f.tenant_id=$1 AND f.shared_with_tenant_id=$2 AND f.energy_site_id = ANY($3::text[]) AND NOT EXISTS (SELECT 1 FROM service_delegations x WHERE x.id <> $4 AND x.status='active' AND x.provider_tenant_id=$2
+      AND x.customer_tenant_id=$1 AND f.energy_site_id = ANY(x.energy_site_ids) AND x.effective_from <= $5 AND x.expires_at > $5) RETURNING f.id`, [d.customer, d.provider, d.sites, d.id, now.toISOString()])).rows;
+  for (const f of ended) await audit(q, by, { tenantId: d.customer, action: 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: f.id, detail: { providerTenantId: d.provider, because: 'access_ended' } });
+}
 async function knownCompany(deps: Deps, tenantId: string, siteId: string, company: string) {
   if (!(await deps.db.sys((q) => companies(q, tenantId, siteId, deps.now()))).some((x) => x.id === company)) throw new ApiError('unprocessable', 'that organisation has no access in force to this facility');
 }

@@ -55,7 +55,7 @@ export function OutputCheckCard({ client, siteId, toast, onOrdered }: { client: 
                     {recovery ? <Ask client={client} siteId={siteId} findingId={j.findingId} questions={[recovery]} above={[]} label={`Ask about "${j.title}"`} /> : null}
                     {j.sharedWith ? <p style={small}>{j.sharedWith.name} may see this finding while it has an open visit for the job and its access lasts. It sees no amounts of money. {j.sharedWith.firstReadAt ? `First opened there on ${fmtDate(j.sharedWith.firstReadAt, { time: true, timeZone: c.timezone })}.` : 'Nobody there has opened it yet.'}</p>
                       : j.canShare ? <p style={small}>No service company sees this finding.{c.companies.length ? '' : ' None has access to this facility.'}</p> : null}
-                    {j.canShare && j.sharedWith ? <div><Button size="sm" loading={busy === j.findingId} onClick={() => void share(j, null)}>Hide it from {j.sharedWith.name}</Button></div> : null}
+                    {j.canShare && j.sharedWith ? <div><Button size="sm" style={wraps} loading={busy === j.findingId} onClick={() => void share(j, null)}>Hide it from {j.sharedWith.name}</Button></div> : null}
                     {j.canShare && !j.sharedWith && c.companies.length ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{c.companies.map((x) => <Button key={x.id} size="sm" style={wraps} loading={busy === j.findingId} onClick={() => void share(j, x)}>Show it to {x.name}</Button>)}</div> : null}
                   </li>);
               })}</ul>{c.olderJobs ? <p style={small}>{c.olderJobs === 1 ? 'One older job is' : `${c.olderJobs} older jobs are`} among the work orders.</p> : null}</div> : null}

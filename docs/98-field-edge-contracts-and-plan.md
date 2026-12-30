@@ -17,7 +17,7 @@ This register prevents duplicate numbers on parallel branches. A branch claims a
 | 0069–0070 | feature/field-edge-shared | Shared foundations: `service_delegations`, equipment identity (QR reference, asset passport view), source precedence | 0069 used (`0069_field_edge_shared.sql`); 0070 still reserved |
 | 0071–0079 | feature/field-foundation | Visits, visit events, observations, measurements, instruments, time, materials, client operations | 0071 used (`0071_field_visits.sql`); 0072–0079 still reserved |
 | 0080–0089 | feature/edge-agent, feature/edge-gateway-management | Gateways, enrolments, keys, mappings, batches, profiles, data loss, diagnostic sessions | 0080 used (`0080_edge_gateways.sql`); 0081 used (`0081_edge_diagnostic_sessions.sql`, C.9EF); 0082 used (`0082_edge_delivery_integrity.sql`, C.9I); 0083 used (`0083_edge_gateway_signals.sql`, ST-05); 0084–0089 still reserved |
-| 0090–0099 | shared maintenance (any branch; claim the number here first) | Indexes, comments, small shared corrections | 0090 used (`0090_session_order_and_table_comments.sql`, C.10.4); 0091 used (`0091_edge_health_refusals.sql`, C.10.5); 0092 used (`0092_edge_health_signals.sql`, C.10.6); 0093 used (`0093_energy_site_closing_and_recommissioning.sql`, C.10.6); 0094 used (`0094_closed_facility_history.sql`, C.10.7); 0095 used (`0095_field_instrument_certificates.sql`, C.10.7); 0096 used (`0096_closed_facility_rollback_guard.sql`, C.10.8); 0097 used (`0097_privacy_notice_acknowledgements.sql`, C.11B) |
+| 0090–0099 | shared maintenance (any branch; claim the number here first) | Indexes, comments, small shared corrections | 0090 used (`0090_session_order_and_table_comments.sql`, C.10.4); 0091 used (`0091_edge_health_refusals.sql`, C.10.5); 0092 used (`0092_edge_health_signals.sql`, C.10.6); 0093 used (`0093_energy_site_closing_and_recommissioning.sql`, C.10.6); 0094 used (`0094_closed_facility_history.sql`, C.10.7); 0095 used (`0095_field_instrument_certificates.sql`, C.10.7); 0096 used (`0096_closed_facility_rollback_guard.sql`, C.10.8); 0097 used (`0097_privacy_notice_acknowledgements.sql`, C.11B); 0098 used (`0098_work_order_evidence.sql`, Stage 2) |
 | 0100– | unallocated | — | — |
 
 The shared block merges first, so Field and Edge both build on one equipment identity and one delegation model.
@@ -73,7 +73,8 @@ installations covered by an active delegation · **—** never.
 
 **What a provider's dispatcher sees of a customer (C.10.1).** Open work orders at installations covered by a delegation
 in force, if one of its activities suits the kind of work: title, kind, due date, installation. Not findings, costs, other
-jobs or the customer's people. In the other direction the customer sees the provider organisation, not the employee's name.
+jobs or the customer's people. **One exception since Stage 2:** what the readings showed when a job was ordered for low output, when the customer has
+named this company, for its people with an open visit for that job ([119 §6](119-shared-intelligence.md#6--who-sees-what)). In the other direction the customer sees the provider organisation, not the employee's name.
 
 **Implementation.** New roles in `packages/shared/src/rbac.ts`: `field_technician`, `field_engineer`,
 `field_supervisor`, `dispatcher`, `service_manager`. The existing `om_technician` maps to `field_technician`, with

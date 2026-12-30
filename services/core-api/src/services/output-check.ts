@@ -111,11 +111,11 @@ export async function recoveryOf(q: Queryable, s: Row, before: OutputFinding, co
   return { state: latest && latest.status !== finding.status ? 'changed' : finding.status === 'normal' ? 'restored' : 'not_restored', reason: null, daysSince: read, finding, latest, already: prior && says(prior) && prior.status === 'normal' ? prior : null };
 }
 /** What was changed since a finding was kept, in words; null when it is the same. A corrected yield is not a corrected reading. */
-export function changeOf(was: OutputFinding, is: OutputFinding): string | null {
+export function changeOf(was: OutputFinding, is: OutputFinding, forCompany = false): string | null {
   const differ = (a: number | null, b: number | null) => (a == null || b == null ? a !== b : Math.abs(a - b) > 1e-3 * Math.max(1, Math.abs(a))), full = (f: OutputFinding) => (f.expectedKwh != null && f.coverage ? f.expectedKwh / f.coverage : null);
   const readings = differ(was.generationKwh, is.generationKwh) || differ(was.coverage, is.coverage) || was.source !== is.source || (was.basis !== is.basis && is.basis != null) || (was.basis === 'irradiance-adjusted' && differ(was.ratio, is.ratio) && !differ(full(was), full(is)));
   const expected = is.status !== 'unknown' && differ(full(was), full(is)), other = !readings && !expected && was.status !== is.status;
-  const what = [readings && 'readings were added or corrected', (expected || other) && 'the recorded size, reference yield or time of service of the facility was changed'].filter(Boolean);
+  const what = [readings && 'readings were added or corrected', (expected || other) && (forCompany ? 'something that Tropos holds about the facility was changed' : 'the recorded size, reference yield or time of service of the facility was changed')].filter(Boolean);
   return what.length ? what.join(', and ') : null;
 }
 

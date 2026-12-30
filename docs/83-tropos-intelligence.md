@@ -2,6 +2,8 @@
 
 Tropos Intelligence is a shared capability inside Core. It explains results that Tropos has **already calculated deterministically**. It never computes authoritative figures and never acts. External AI is **off**: `AI_PROVIDER` is `off` by default and production refuses `mock`. One adapter for an external provider exists (§4). It is off and has been tested against a mock server only. For developers: [product guide](handbook/products/intelligence.md).
 
+**Since Stage 2** (30 December 2026) products read each other's findings through one evidence boundary, with two consumers, Energy and Field: [119](119-shared-intelligence.md). Everything below stays as it is.
+
 ## 1. Review of existing deterministic analytics
 
 | Area | Functions (`packages/shared/src/domain`, `services/core-api`) | Role for AI |

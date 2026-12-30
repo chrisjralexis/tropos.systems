@@ -443,6 +443,9 @@ describe('database guards', () => {
     expect(mine.data.length).toBeGreaterThan(0);
     expect(mine.data.every((v: { assigneeUserId: string }) => v.assigneeUserId === 'usr_c9f1_t1')).toBe(true);
     expect(team.data.length).toBeGreaterThanOrEqual(mine.data.length);
+    // Stage 2: why the visit was ordered. Nothing was found for these; with a finding: s2-journey and s2-access.
+    const brief = await req('GET', `/v1/field/visits/${mine.data[0].id}/brief`, T1); expect(brief.status).toBe(200); expect(brief.json.brief).toBeNull();
+    expect((await req('POST', `/v1/field/visits/${mine.data[0].id}/brief/ask`, T1, { question: brief.json.questions[0] })).status).toBe(200);
     expect(operationsOf('/v1/field').filter((o) => !/diagnostic|dispatch/.test(o) && !seen.has(o))).toEqual([]);
   });
 });

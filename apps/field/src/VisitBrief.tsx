@@ -21,6 +21,8 @@ export function VisitBrief({ id, client, online, copy, tick, onGone }: { id: str
   const shown = now === undefined ? copy : now, old = now === undefined && !!copy;
   if (!shown) return null;
   const ask1 = questions[1]; // the other two stand on this card already: why it was ordered, and what is not known
+  // What stands above is not said twice. A choice of the assistant is shown as it chose, but for the finding.
+  const above = (s: ExplainedStatement, by: Answer['by']) => shown.statements.some((x) => x.id === s.id) && (s.kind === 'observation' || (by === 'tropos' && s.kind !== 'hypothesis')), added = (a: Answer) => a.statements.filter((s) => !above(s, a.by));
   const ask = async (question: string) => {
     setAnswer({ asked: question, busy: true, a: null, error: '' });
     try { const a = await client.request<Answer>('POST', `/v1/field/visits/${id}/brief/ask`, { question }); setAnswer({ asked: question, busy: false, a, error: '' }); }
@@ -38,7 +40,8 @@ export function VisitBrief({ id, client, online, copy, tick, onGone }: { id: str
             <div aria-live="polite">
               {answer.busy ? <p className="fd-muted">Looking for the answer…</p> : null}
               {answer.error ? <Notice tone="warn">{answer.error}</Notice> : null}
-              {answer.a ? <div className="fd-answer"><p><strong>{answer.a.question}</strong></p><Explanation level={4} lead statements={answer.a.statements.filter((s) => s.kind !== 'observation' || !shown.statements.some((x) => x.id === s.id))} />
+              {answer.a ? <div className="fd-answer"><p><strong>{answer.a.question}</strong></p><Explanation level={4} lead statements={added(answer.a)} />
+                {answer.a.by === 'tropos' ? <p>What to look at stands above.</p> : null}
                 <p className="fd-muted">{answer.a.by === 'model' ? 'An assistant chose which of Tropos’s statements answer this. It cannot write any of its own.' : 'All that Tropos can say about this. No assistant was involved.'}</p></div> : null}
             </div>
           </div>) : null}
