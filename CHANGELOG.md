@@ -14,6 +14,11 @@ never moved to another commit (a correction is a new version).
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### Two facilities, and the demonstration of a repair (Stage 5)
+
+- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
+- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
+
 ### One finding from Energy to the site and back (Stage 2)
 
 - **Added (Energy):** the output check on the page of a facility: was the output of the last seven whole days low, what does that rest on, what could explain it, what is not known. A check on site can be ordered from it; the work and the output since then are two different lines.

@@ -21,11 +21,19 @@ npm run preview:public-demo      # builds it (about half a minute), then http://
 ## 2 · How the Energy demonstration works
 
 1. `tools/public-demo/record.mts` starts the real Tropos Core in memory, without a network, and gives it the invented portfolio of `portfolio.ts`: five facilities, readings of 400 days from a simulator, one repaired fault, one open fault and two days without readings.
-2. It then uses Tropos as people do: a job from an alarm, a visit by a technician, the check by a supervisor, a report by one person and its approval by another, the confirmation by the customer. No figure is written by hand; Tropos calculates each one.
+2. It then uses Tropos as people do: a job from an alarm or from the check of the output, a visit by a technician, the check by a supervisor, a report by one person and its approval by another, the confirmation by the customer. No figure is written by hand; Tropos calculates each one. **If the readings no longer tell the story of a journey** (low output, a finding with its limits, a visit that was reviewed, output that recovered), there is no build.
 3. It asks what the application asks for a facility owner, and saves the answers in one file (0.5 MB, 80 kB compressed).
 4. `apps/energy/demo/` is the real application of `apps/energy/src` with that file in place of a server. A question is answered from the file. **A change is refused with "Not available in this demonstration. Nothing was changed."** The clock stands at 16 December 2026, so that figures, dates and reports belong together.
 
 The difference from the real application is one constant, `PUBLIC_DEMO` in `EnergyApp.tsx`: without it, nothing changes. With it there are no synthetic accounts, no "Sign out" and "Download my data" (there is no account), and no Edge page (no gateway is recorded; the preview shows one).
+
+The three journeys (words: `apps/energy/demo/journeys.ts`):
+
+| Journey | What a visitor follows |
+|---|---|
+| **My facilities at a glance** | The portfolio → one facility and where its figures come from → generation over time → a facility below expectation → missing data, which is not low output → a facility that is only planned |
+| **From low output to recovery** | Output falls → what the readings show and what they do not → a visit is requested → the record of the technician, checked by a second person → completed is not yet recovered → the loss and the repair in the report |
+| **The monthly report** | Prepared by one person, approved by another, accepted by the customer → what it says of its own limits → the readings as a file |
 
 The list of work can be filtered in more ways than can be recorded. The browser narrows the recorded list, and the recorder compares this with Tropos Core for every single filter and for combinations. If they differ, there is no build.
 
