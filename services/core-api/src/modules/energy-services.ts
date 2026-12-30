@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { computePerformance, emissionFactor, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
-import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
+import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import { deriveRecommendations, type DataBasis } from '../services/energy-report';
