@@ -16,7 +16,7 @@ export function tenantsWithAny(p: Principal, perms: readonly Permission[]): stri
   return [...out];
 }
 
-export const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
+export const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, d.decided_at AS del_decided, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
     e.name AS site_name, e.timezone AS site_timezone, ot.name AS owner_name, pt.name AS provider_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
     JOIN tenants ot ON ot.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
     LEFT JOIN service_delegations d ON d.id=v.delegation_id`;

@@ -135,6 +135,20 @@ describe('the second review: a service company sees the finding, and nothing bes
     // The access ends by its date, nobody revokes it: the next approval is a new one as well.
     j.h.advance(61 * DAY_MS); expect(await see()).toBe(404); await j.delegate(x.site); await j.visit(x.wo); expect(await see()).toBe(404);
   });
+  it('a consent does not pass to an access that begins later: approved early, with a gap or without', async () => {
+    const x = await shared(), at = (d: number) => new Date(j.h.deps.now().getTime() + d * DAY_MS).toISOString(), see = async () => (await open(`energy.finding:${x.finding}`, P.supervisor)).status;
+    const later = j.ok(await j.h.req('POST', '/v1/service-delegations', { as: P.service, body: { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: [x.site], activities: ['corrective_maintenance'], effectiveFrom: at(90), expiresAt: at(120) } }));
+    j.ok(await j.h.req('POST', `/v1/service-delegations/${later.id}/decision`, { as: U.harbour, body: { decision: 'approve' } })); expect(await see()).toBe(200);
+    j.h.advance(95 * DAY_MS); await j.visit(x.wo); expect(await see()).toBe(404); expect(j.ok(await j.check(x.site)).jobs[0].sharedWith).toBeNull();
+    j.ok(await share(x.finding, U.energyMgr, 'ten_reap')); expect(await see()).toBe(200); expect(j.ok(await j.check(x.site)).jobs[0].sharedWith).toMatchObject({ id: 'ten_reap' });
+    expect((await j.sys(`SELECT action FROM audit_events WHERE target_id=$1 AND action='energy.finding.shared'`, [x.finding])).length).toBe(2);
+  });
+  it('no date of service any more: the customer reads what was changed, the company only that something was; nobody reads that readings were', async () => {
+    const x = await shared(); await j.sys('UPDATE energy_sites SET commissioned_on=NULL WHERE id=$1', [x.site]).catch(() => j.sys(`UPDATE energy_sites SET ref_yield_kwh_per_kwp_day=0 WHERE id=$1`, [x.site]));
+    const own = JSON.stringify(j.ok(await open(`energy.finding:${x.finding}`, U.energyMgr))), theirs = JSON.stringify(j.ok(await j.brief(x.visit, P.tech)));
+    expect(own).toMatch(/recorded size, reference yield or time of service of the facility was changed/); expect(theirs).toMatch(/something that is recorded about the facility has to be looked at first/); expect(theirs).toMatch(/something that Tropos holds about the facility was changed/);
+    for (const t of [own, theirs]) expect(t).not.toMatch(/readings were added or corrected/); expect(theirs).not.toMatch(/date of service|time of service|reference yield of the facility is not|equipment was changed/);
+  });
   it('the customer does not pay for a question of the company, also when it is asked at a visit whose access has ended', async () => {
     const x = await shared(); await j.delegate(x.site); j.ok(await j.h.req('POST', `/v1/service-delegations/${x.delegation}/revoke`, { as: U.harbour, body: { reason: 'SYNTHETIC: replaced' } })); await j.visit(x.wo); j.h.advance(1000);
     const before = (await j.sys('SELECT id FROM ai_usage')).length; j.ok(await j.h.req('POST', `/v1/field/visits/${x.visit}/brief/ask`, { as: P.supervisor, body: { question: VISIT_QUESTIONS[1] } }));

@@ -53,12 +53,12 @@ export async function mayOrderFor(deps: Deps, p: Principal, o: { siteId: string;
 /** One order at a time for a facility, so that two people who see the same page do not send two technicians. Before the order is written: afterwards two
  *  of them would wait for each other. NO KEY: whatever only refers to the facility, a warranty claim for example, does not wait for it. */
 export const oneAtATime = (q: Queryable, siteId: string) => q.query('SELECT 1 FROM energy_sites WHERE id=$1 FOR NO KEY UPDATE', [siteId]);
-/** Consent was given for the access that the company had then. It ends with that access, and a later approval does not bring it back. Called in the
- *  transaction that ends an access or begins one. */
+/** Consent was given for the access that the company had then: approved, and begun. It ends with that access, and a later one does not bring it back, also
+ *  when the first one runs out by its date (services/output-evidence.ts asks the same). Called in the transaction that ends an access or begins one. */
 export async function endConsent(q: Queryable, by: Parameters<typeof audit>[1], d: { id: string; provider: string; customer: string; sites: string[] }, now: Date) {
   const ended = (await q.query<{ id: string }>(`UPDATE work_order_evidence f SET shared_with_tenant_id=NULL, shared_decided_by=NULL, shared_decided_at=NULL, first_read_at=NULL
     WHERE f.tenant_id=$1 AND f.shared_with_tenant_id=$2 AND f.energy_site_id = ANY($3::text[]) AND NOT EXISTS (SELECT 1 FROM service_delegations x WHERE x.id <> $4 AND x.status='active' AND x.provider_tenant_id=$2
-      AND x.customer_tenant_id=$1 AND f.energy_site_id = ANY(x.energy_site_ids) AND x.effective_from <= $5 AND x.expires_at > $5) RETURNING f.id`, [d.customer, d.provider, d.sites, d.id, now.toISOString()])).rows;
+      AND x.customer_tenant_id=$1 AND f.energy_site_id = ANY(x.energy_site_ids) AND x.effective_from <= $5 AND x.expires_at > $5 AND x.effective_from <= f.shared_decided_at AND x.decided_at <= f.shared_decided_at) RETURNING f.id`, [d.customer, d.provider, d.sites, d.id, now.toISOString()])).rows;
   for (const f of ended) await audit(q, by, { tenantId: d.customer, action: 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: f.id, detail: { providerTenantId: d.provider, because: 'access_ended' } });
 }
 async function knownCompany(deps: Deps, tenantId: string, siteId: string, company: string) {
@@ -102,7 +102,7 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
   async function jobs(p: Principal, e: Row): Promise<Job[]> {
     if (!siteAllowed(p, 'workorders.read', s(e.tenant_id), s(e.id))) return [];
     return deps.db.tx(ctxFor(p, 'workorders.read'), async (q) => (await q.query<Job>(`SELECT f.*, w.title, (count(*) OVER ())::int AS total, (SELECT t.name FROM tenants t WHERE t.id=f.shared_with_tenant_id) AS shared_name,
-        w.state NOT IN ('done','cancelled') AND EXISTS (SELECT 1 FROM service_delegations d WHERE d.status='active' AND d.provider_tenant_id=f.shared_with_tenant_id AND d.customer_tenant_id=f.tenant_id AND f.energy_site_id = ANY(d.energy_site_ids) AND d.effective_from <= $2 AND d.expires_at > $2) AS may_see,
+        w.state NOT IN ('done','cancelled') AND EXISTS (SELECT 1 FROM service_delegations d WHERE d.status='active' AND d.provider_tenant_id=f.shared_with_tenant_id AND d.customer_tenant_id=f.tenant_id AND f.energy_site_id = ANY(d.energy_site_ids) AND d.effective_from <= $2 AND d.expires_at > $2 AND d.effective_from <= f.shared_decided_at AND d.decided_at <= f.shared_decided_at) AS may_see,
         coalesce((SELECT array_agg(x.id ORDER BY x.created_at) FROM (SELECT v.id, v.created_at FROM service_visits v WHERE v.work_order_id=w.id AND v.state <> 'cancelled' ORDER BY v.created_at DESC LIMIT ${VISITS}) x), '{}') AS visits
       FROM work_order_evidence f JOIN work_orders w ON w.id=f.work_order_id WHERE f.energy_site_id=$1 ORDER BY f.created_at DESC, f.id LIMIT ${JOBS}`, [e.id, deps.now().toISOString()])).rows);
   }
@@ -143,10 +143,12 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     if (req.shareWith) await knownCompany(deps, s(f.tenant_id), s(f.energy_site_id), req.shareWith);
     await deps.db.tx(ctx, async (q) => {
       if (req.shareWith && (await q.query(`SELECT 1 FROM work_orders w JOIN work_order_evidence x ON x.work_order_id=w.id WHERE x.id=$1 AND w.state IN ('done','cancelled')`, [id])).rows.length) throw new ApiError('conflict', 'the work order is closed, so nobody in a service company has anything left to do with this finding', { reason: 'work_order_closed' });
-      const was = (await q.query<{ was: string | null }>('SELECT shared_with_tenant_id AS was FROM work_order_evidence WHERE id=$1 FOR UPDATE', [id])).rows[0]!.was;
-      if (was === req.shareWith) return;
+      // `holds`: it counts for an access in force. Otherwise naming the same company again is a new decision.
+      const { was, holds } = (await q.query<{ was: string | null; holds: boolean }>(`SELECT f.shared_with_tenant_id AS was, EXISTS (SELECT 1 FROM service_delegations d WHERE d.status='active' AND d.provider_tenant_id=f.shared_with_tenant_id AND d.customer_tenant_id=f.tenant_id
+        AND f.energy_site_id = ANY(d.energy_site_ids) AND d.effective_from <= $2 AND d.expires_at > $2 AND d.effective_from <= f.shared_decided_at AND d.decided_at <= f.shared_decided_at) AS holds FROM work_order_evidence f WHERE f.id=$1 FOR UPDATE OF f`, [id, deps.now().toISOString()])).rows[0]!;
+      if (was === req.shareWith && (was == null || holds)) return;
       await q.query('UPDATE work_order_evidence SET shared_with_tenant_id=$2, shared_decided_by=$3, shared_decided_at=$4, first_read_at=NULL WHERE id=$1', [id, req.shareWith, p.userId, deps.now().toISOString()]);
-      if (was) await audit(q, c, { tenantId: s(f.tenant_id), action: 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: was } });
+      if (was && was !== req.shareWith) await audit(q, c, { tenantId: s(f.tenant_id), action: 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: was } });
       if (req.shareWith) await audit(q, c, { tenantId: s(f.tenant_id), action: 'energy.finding.shared', category: 'energy', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: req.shareWith } });
     });
     return c.json({ findingId: id, sharedWith: req.shareWith });

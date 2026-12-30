@@ -94,7 +94,8 @@ fault, and is said to.
 - **Showing it to a company** needs `delegations.approve` and `energy.read`. The company has to have access in force. The decision, its
   withdrawal and the first time that somebody there opens it are in the customer's audit log; the page shows the last.
 - **It ends** with the visit (once its supervisor has checked the record), the order, the access, the assignment or the consent, at the next
-  request. A consent that ended with the access does not come back with a new approval; somebody has to give it again.
+  request. A consent counts for an access that was approved and had begun when it was given. It does not pass to a later one; somebody has
+  to give it again.
 - **When something is corrected**, the company sees the finding as it follows now. That readings were corrected is said; what was changed at a
   desk is not named, although the expected output shows that something was.
 - **The copy on a telephone** stays until it is next online with that visit, 72 hours at most and never beyond the access. The page says so
@@ -138,6 +139,10 @@ The security reviewer came back to the corrected version, confirmed all twelve c
 | An old consent came back with a new approval | It ends with the access, and that is in the audit log |
 | The company read that the size or the reference yield had been corrected | "Something that Tropos holds about the facility was changed" |
 
+They looked at these corrections once more: four were closed, two had a remainder of low severity, and nothing of medium severity or above was open. The
+remainders are corrected since: a consent also came back when an access that was approved early began after a gap, so it now counts only for an access that was
+approved *and had begun* when it was given; and the company could read that the date of service had been removed.
+
 ## 8 · Evaluation
 
 157 cases by an evaluator who wrote the expectations before reading the code (`services/core-api/test/s2-heldout-*.test.ts`). Counted are single checks, and how many of them missed:
@@ -177,14 +182,19 @@ unanswered that has an answer, and the counts were the same in memory and on Pos
 | **Disclosure, two:** the company read the output of the days after the finding; an old consent came back with a new approval | Closed, §7 |
 | "In the last 7 whole days … not below the mark", when it was the first week after the work and the last days said something else or nothing | The days are named as what they are, and what the last ones say, or that they cannot be judged |
 | **An invented fact:** "the recorded size … was changed", when only another meter had been corrected | "Readings were added or corrected, or the recorded equipment was changed" |
-| "The last 7 whole days are later than the finding", when five of them were the same days | "Since the finding 2 more whole days were read …" |
+| "The last 7 whole days are later than the finding", when five of them were the same days | "The last whole day that was read is …, 2 days after the finding" |
 | "No sunlight was measured", when it was measured in a part of the days | "In a part of these days only, so no performance ratio can be made of it" |
 | A reader without work orders was told that no job had been ordered, and there was one | One answer for everybody without that right |
 | An active alarm was named only beside low output, with the file of the readings as its source | Named always, with its own source |
 | Nothing said of ten days without readings when two newer days existed; a good week before the work not mentioned when the week after it was low; the company still named after the order was closed | Corrected |
 
+**A third, small set of 33 cases** about exactly these corrected statements, 29 of them written before the change was opened: no disclosure and no command in
+3,500 checks, and again **one invented fact**: a corrected date of service was called "readings were added or corrected". Besides: "5 more whole days were read" when it
+were four; a sensor that reads zero called "measured in a part of the days"; a second measure not named; an alarm not named where nothing was ever read. All
+are corrected, and the 33 cases pass without a change of an expectation. **Nobody but their author has judged the program after that last correction.**
+
 The case about ten days without readings is asked of the owner's staff now: a service company is told only that later days are not shown (§7). It is the only
-expectation of the second set that was changed. These cases are not held back any more either.
+expectation of the second set that was changed. None of these cases is held back any more.
 
 **Changed when they were taken over,** besides the names of the interface:
 - the finding may stand before the things to check. The evaluator called the expectation disputable; that a check never appears without its fact is

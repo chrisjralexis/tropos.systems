@@ -15,7 +15,7 @@ import { audit, systemActor } from '../modules/common';
 import { SITE_SQL } from '../modules/energy';
 import type { Item, Place, Source } from './evidence';
 import { fieldAccess, tenantsWithAny } from './field-access';
-import { changeOf, currentOutput, limitationsOf, OUTPUT_METHOD, outputOf, outputStatements, outputUnknowns, recoveryOf, recoveryText, share, sinceStatement, sourceText, type CurrentOutput, type OutputFinding } from './output-check';
+import { alarmStatement, changeOf, currentOutput, forCompany, limitationsOf, OUTPUT_METHOD, outputOf, outputStatements, outputUnknowns, recoveryOf, recoveryText, share, sinceStatement, sourceText, type CurrentOutput, type OutputFinding } from './output-check';
 import { day } from './report-words';
 
 type Row = Record<string, unknown>;
@@ -39,10 +39,10 @@ export function currentItem(site: Row, c: CurrentOutput, now: Date, place: Place
     statements, unknown: [...outputUnknowns(f), ...(late ? [`What happened after ${day(f.lastDay)}: no readings have arrived for it.`] : [])], dataClass: classOf(site) };
 }
 /** Nothing was ever read. That is an answer as well, and not the answer "zero". */
-function nothingRead(site: Row, now: Date): Item {
+function nothingRead(site: Row, now: Date, alarms: number): Item {
   const ref = `energy.current:${s(site.id)}`, source = 'The readings that have arrived: none.', limitations = ['Without readings nothing can be said about the output'];
   return { about: { ref, product: 'energy', kind: 'current', entity: { kind: 'energy_site', id: s(site.id) }, period: null, source, freshness: { state: 'behind', asOf: now.toISOString(), text: 'No whole day of generation has been read yet.' }, validity: 'not_proven', coverage: null, methodology: OUTPUT_METHOD, limitations, link: `#/site/${s(site.id)}/performance` },
-    statements: [{ slug: 'value:output', kind: 'observation', text: 'No whole day of generation has been read yet, so nothing can be said about the output. That is not zero output.', evidence: [ref], source, uncertainty: 'Not enough is known for a finding.' }], unknown: ['How much was generated.'], dataClass: classOf(site) };
+    statements: [{ slug: 'value:output', kind: 'observation', text: 'No whole day of generation has been read yet, so nothing can be said about the output. That is not zero output.', evidence: [ref], source, uncertainty: 'Not enough is known for a finding.' }, ...(alarms ? [alarmStatement(ref, `${alarms} major or critical alarm${alarms === 1 ? ' is' : 's are'} active (as the equipment reported).`)] : [])], unknown: ['How much was generated.'], dataClass: classOf(site) };
 }
 /** The output of the last whole days, for somebody who may read the facility. */
 export function currentSource(deps: Deps): Source<DbContext> {
@@ -52,7 +52,9 @@ export function currentSource(deps: Deps): Source<DbContext> {
       return e && siteAllowed(p, 'energy.read', s(e.tenant_id), id) ? ctx : null;
     },
     async read(_p, id, ctx, place) {
-      return deps.db.tx(ctx, async (q) => { const site = await siteRow(q, id); if (!site) return null; const c = await currentOutput(q, site, deps.now()); return c.finding ? currentItem(site, c, deps.now(), place) : nothingRead(site, deps.now()); });
+      return deps.db.tx(ctx, async (q) => { const site = await siteRow(q, id); if (!site) return null; const c = await currentOutput(q, site, deps.now()); if (c.finding) return currentItem(site, c, deps.now(), place);
+        const alarms = site.record_kind !== 'synthetic' ? 0 : (await q.query<{ n: number }>(`SELECT count(*)::int n FROM alarms WHERE energy_site_id=$1 AND severity IN ('major','critical') AND device_id IS NOT NULL AND cleared_at IS NULL`, [id])).rows[0]!.n;
+        return nothingRead(site, deps.now(), alarms); });
     } };
 }
 
@@ -71,10 +73,12 @@ export async function workOf(q: Queryable, workOrderId: string, zone: string): P
 }
 
 /** The finding as the readings show it now, and whether that is what was found when the job was ordered. */
-export async function findingNow(q: Queryable, site: Row, row: FindingRow, now: Date, forCompany = false): Promise<{ present: OutputFinding; changed: string | null; holds: boolean }> {
+export async function findingNow(q: Queryable, site: Row, row: FindingRow, now: Date, company = false): Promise<{ present: OutputFinding; changed: string | null; holds: boolean }> {
   const present = await outputOf(q, site, new Date(row.period_from as string), new Date(row.period_to as string), now);
-  return { present, changed: changeOf(row.finding, present, forCompany), holds: present.status === 'below' };
+  return { present: company ? forCompany(present) : present, changed: changeOf(row.finding, present, company), holds: present.status === 'below' };
 }
+/** Consent was given for an access that the company had then, approved and begun. It does not pass to one that came later (modules/evidence.ts). */
+const hadBegun = (v: Row, row: FindingRow) => { const given = new Date(row.shared_decided_at as string).getTime(); return [v.del_from, v.del_decided].every((t) => t != null && new Date(t as string).getTime() <= given); };
 export function findingSource(deps: Deps): Source<FindingGrant> {
   const field = fieldAccess(deps);
   return { product: 'energy', kind: 'finding', capability: 'energy_monitoring',
@@ -87,7 +91,7 @@ export function findingSource(deps: Deps): Source<FindingGrant> {
       const visits = (await deps.db.tx(all, (q) => q.query<{ id: string }>("SELECT id FROM service_visits WHERE work_order_id=$1 AND state NOT IN ('closed','cancelled') AND (provider_tenant_id IS NULL OR state <> 'verified')", [row.work_order_id]))).rows;
       for (const { id: visit } of visits) {
         const v = await field.loadVisit(visit), company = (v?.provider_tenant_id as string | null) ?? null;
-        if (!v || ['done', 'cancelled'].includes(s(v.wo_state)) || (company != null && company !== row.shared_with_tenant_id) || !field.live(v)) continue;
+        if (!v || ['done', 'cancelled'].includes(s(v.wo_state)) || (company != null && (company !== row.shared_with_tenant_id || !hadBegun(v, row))) || !field.live(v)) continue;
         if (field.isWorker(p, v) || field.actsWith(p, v, 'field.review') || field.actsWith(p, v, 'field.dispatch')) return { as: 'field', provider: company == null ? null : { tenantId: company, visitId: visit, userId: p.userId }, row };
       }
       return null;
