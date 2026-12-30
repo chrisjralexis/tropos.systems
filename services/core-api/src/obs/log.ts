@@ -35,7 +35,7 @@ export function redact(v: unknown, depth = 0): unknown {
   if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
   if (typeof v === 'string') return redactString(v);
   if (depth > 5) return '[depth]';
-  if (Array.isArray(v)) return v.slice(0, 50).map((x) => redact(x, depth + 1));
+  if (Array.isArray(v)) return [...v.slice(0, 50).map((x) => redact(x, depth + 1)), ...(v.length > 50 ? [`… and ${v.length - 50} more`] : [])];
   if (v instanceof Error) return { name: v.name, message: redactString(v.message) };
   if (typeof v === 'object') {
     const o: Record<string, unknown> = {};

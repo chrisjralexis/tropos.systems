@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { avoidedTransportKg, CURRENCY_MINOR_DIGITS, fromMinor, lastLocalDays, MIN_AGGREGATE_GROUP, money, type CurrencyCode, type Money, csvCell } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, num, queryParams, requireAuth, localEndOfToday, localStart, localMonthStart, REPORT_ZONE } from './common';
-import { ctxFor, hasPerm } from '../auth/principal';
+import { ctxFor, hasPerm, siteCondition } from '../auth/principal';
 import { ApiError } from '../http/errors';
 import { ACTIVE_STATES } from '../services/charging';
 import { inService, usable } from '../services/energy-basis';
@@ -111,21 +111,24 @@ export function registerReports(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     if (!hasPerm(p, 'reports.tenant')) throw new ApiError('forbidden', 'reports.tenant required');
     const { from, to } = period(queryParams(c, Q));
+    // Whoever is limited to some sites gets a report about these sites only.
+    const at = [from.toISOString(), to.toISOString()], a1: unknown[] = [...at], a2: unknown[] = [...at], a3: unknown[] = [...at];
+    const ofSites = siteCondition(p, 'reports.tenant', a1, 'cs.site_id', 'cs.tenant_id', 's.host_tenant_id'), ofRefunds = siteCondition(p, 'payments.refund', a2, 'cs.site_id', 'r.tenant_id'), ofFailed = siteCondition(p, 'reports.tenant', a3, 'cs.site_id', 'y.tenant_id');
     const { rows, refunds, failed } = await deps.db.tx(ctxFor(p, 'reports.tenant'), async (q) => ({ rows: (await q.query<Row>(`SELECT cs.site_id, s.name, count(*) n, sum(cs.meter_stop_wh - cs.meter_start_wh)/1000.0 kwh,
         sum(cs.gross_minor) gross, sum(cs.net_minor) net, sum(cs.tax_minor) tax,
         min(cs.currency) cur, count(DISTINCT cs.currency) ncur, (SELECT t.currency FROM territories t WHERE t.code=s.territory) tcur,
         sum(extract(epoch FROM cs.ended_at - cs.started_at))/3600.0 hours,
         (SELECT count(*) FROM chargers c JOIN connectors k ON k.charger_id=c.id WHERE c.site_id=cs.site_id) connectors
       FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id
-      WHERE cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND (tropos_visible(cs.tenant_id) OR tropos_visible(s.host_tenant_id))
-      GROUP BY 1,2,s.territory ORDER BY 1`, [from.toISOString(), to.toISOString()])).rows,
+      WHERE cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND (tropos_visible(cs.tenant_id) OR tropos_visible(s.host_tenant_id)) AND ${ofSites}
+      GROUP BY 1,2,s.territory ORDER BY 1`, a1)).rows,
       // C.10.1: refunds DECIDED in the period and processed, per currency (VAT-inclusive). The console used to add up the
       // refunds of the latest 200 payments, of any month, and subtract them from this month's revenue. A refund may
       // concern a session of an earlier period. Only for those who decide refunds; otherwise null, never an empty list that would read as "none".
       refunds: !hasPerm(p, 'payments.refund') ? null : (await q.query<Row>(`SELECT p.currency cur, count(*) n, sum(r.amount_minor) minor
         FROM refunds r JOIN payments p ON p.id=r.payment_id JOIN charging_sessions cs ON cs.id=p.session_id
-        WHERE r.state='processed' AND r.created_at >= $1 AND r.created_at < $2 AND tropos_visible(r.tenant_id) GROUP BY 1 ORDER BY 1`, [from.toISOString(), to.toISOString()])).rows,
-      failed: num((await q.query<Row>(`SELECT count(*) n FROM payments WHERE status IN ('failed','declined') AND created_at >= $1 AND created_at < $2 AND tropos_visible(tenant_id)`, [from.toISOString(), to.toISOString()])).rows[0]!.n) }));
+        WHERE r.state='processed' AND r.created_at >= $1 AND r.created_at < $2 AND tropos_visible(r.tenant_id) AND ${ofRefunds} GROUP BY 1 ORDER BY 1`, a2)).rows,
+      failed: num((await q.query<Row>(`SELECT count(*) n FROM payments y LEFT JOIN charging_sessions cs ON cs.id=y.session_id WHERE y.status IN ('failed','declined') AND y.created_at >= $1 AND y.created_at < $2 AND tropos_visible(y.tenant_id) AND ${ofFailed}`, a3)).rows[0]!.n) }));
     const hours = (to.getTime() - from.getTime()) / 3_600_000;
     return c.json({
       period: { from: from.toISOString(), to: to.toISOString() },
@@ -157,13 +160,14 @@ export function registerDailySessions(app: Hono<Env>, deps: Deps) {
     const timeZone = zones.length === 1 ? zones[0]! : REPORT_ZONE; // several organisations at once: the reporting zone
     const keys = lastLocalDays(days, deps.now(), timeZone);
     const from = localStart(keys[0]!, timeZone).toISOString(), to = localEndOfToday(deps.now(), timeZone).toISOString();
-    const own = side === 'payer' ? 'tropos_visible(cs.driver_tenant_id)' : '(tropos_visible(cs.tenant_id) OR tropos_visible(s.host_tenant_id))';
+    const a1: unknown[] = [from, to, timeZone], a2: unknown[] = [ACTIVE_STATES], orgs = side === 'payer' ? ['cs.driver_tenant_id'] : ['cs.tenant_id', 's.host_tenant_id'];
+    const own = `(${orgs.map((o) => `tropos_visible(${o})`).join(' OR ')})`, ofDays = siteCondition(p, 'sessions.read', a1, 'cs.site_id', ...orgs), ofNow = siteCondition(p, 'sessions.read', a2, 'cs.site_id', ...orgs);
     const r = await deps.db.tx(ctxFor(p, 'sessions.read'), async (q) => ({
       rows: (await q.query<Row>(`SELECT to_char(cs.ended_at AT TIME ZONE $3, 'YYYY-MM-DD') AS day, CASE WHEN cs.gross_minor IS NULL THEN NULL ELSE cs.currency END AS cur, count(*) n,
           sum(cs.meter_stop_wh - cs.meter_start_wh) wh, sum(cs.gross_minor) gross
-        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND ${own} GROUP BY 1,2 ORDER BY 1,2`, [from, to, timeZone])).rows,
+        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND ${own} AND ${ofDays} GROUP BY 1,2 ORDER BY 1,2`, a1)).rows,
       now: (await q.query<Row>(`SELECT count(*) FILTER (WHERE cs.state = ANY($1)) active, count(DISTINCT cs.site_id) FILTER (WHERE cs.state = ANY($1)) sites, count(*) FILTER (WHERE cs.state='interrupted') interrupted
-        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE (cs.state = ANY($1) OR cs.state='interrupted') AND ${own}`, [ACTIVE_STATES])).rows[0]!,
+        FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE (cs.state = ANY($1) OR cs.state='interrupted') AND ${own} AND ${ofNow}`, a2)).rows[0]!,
     }));
     return c.json({
       period: { from: keys[0]!, to: keys.at(-1)!, timeZone }, side,
@@ -188,6 +192,7 @@ export function registerHostReports(app: Hono<Env>, deps: Deps) {
     // Site owners see their own hosted sites; platform staff only with an approved support grant (reports.tenant).
     const hostTenants = [...new Set([...p.memberships.filter((m) => m.role === 'site_owner').map((m) => m.tenantId), ...(p.grants ?? []).filter((g) => g.permissions.includes('reports.tenant')).map((g) => g.tenantId)])];
     if (!hostTenants.length) throw new ApiError('forbidden', 'site owners only');
+    const args: unknown[] = [from.toISOString(), to.toISOString(), hostTenants], ofSites = siteCondition(p, 'reports.tenant', args, 's.id', 'a.host_tenant_id');
     const rows = (await deps.db.sys((q) => q.query<Row>(
       `SELECT s.id, s.name, a.host_share_bps, a.agreement_ref, count(cs.id) n, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0) wh,
          coalesce(sum(cs.gross_minor),0) gross, coalesce(sum(cs.net_minor),0) net, coalesce(sum(cs.tax_minor),0) tax,
@@ -196,8 +201,7 @@ export function registerHostReports(app: Hono<Env>, deps: Deps) {
          (SELECT count(*) FROM chargers c JOIN connectors k ON k.charger_id=c.id WHERE c.site_id=s.id) conns
        FROM sites s JOIN site_agreements a ON a.site_id=s.id
        LEFT JOIN charging_sessions cs ON cs.site_id=s.id AND cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2
-       WHERE a.host_tenant_id = ANY($3) AND $4 GROUP BY s.id, s.name, s.territory, a.host_share_bps, a.agreement_ref ORDER BY s.id`,
-      [from.toISOString(), to.toISOString(), hostTenants, true]))).rows;
+       WHERE a.host_tenant_id = ANY($3) AND ${ofSites} GROUP BY s.id, s.name, s.territory, a.host_share_bps, a.agreement_ref ORDER BY s.id`, args))).rows;
     const hours = (to.getTime() - from.getTime()) / 3_600_000;
     const sites = rows.map((r) => {
       const net = num(r.net);

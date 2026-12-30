@@ -103,6 +103,7 @@ export function registerVehicles(app: Hono<Env>, deps: Deps) {
     if (req.provider !== 'sim.oem' && deps.cfg.SIMULATION === 'on') throw new ApiError('unprocessable', 'only the simulated OEM provider is available in this sandbox');
     const id = newId('cns');
     await deps.db.tx({ tenantIds: [], userId: p.userId }, async (q) => {
+      await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`consent:${req.vehicleId}`]); // two at once left two in force
       await q.query(`UPDATE consents SET revoked_at=now() WHERE vehicle_id=$1 AND subject_user_id=$2 AND revoked_at IS NULL`, [req.vehicleId, p.userId]);
       await q.query(`INSERT INTO consents (id,tenant_id,subject_user_id,vehicle_id,purpose,provider,scopes,notice_version) VALUES ($1,$2,$3,$4,'vehicle_telemetry',$5,$6,$7)`,
         [id, v.tenant_id, p.userId, req.vehicleId, req.provider, req.scopes, NOTICE_VERSION]);
@@ -118,8 +119,9 @@ export function registerVehicles(app: Hono<Env>, deps: Deps) {
     if (k.revoked_at) return c.json({ id: k.id, revokedAt: iso(k.revoked_at) });
     const deleted = await deps.db.sys(async (q) => {
       await q.query('UPDATE consents SET revoked_at=now() WHERE id=$1', [k.id]);
-      // Data minimisation: telemetry collected under this consent is erased on revocation.
-      const r = await q.query<Row>('DELETE FROM vehicle_telemetry WHERE consent_id=$1 RETURNING 1', [k.id]);
+      // Data minimisation: whoever takes the consent back gets rid of what was collected of this vehicle under it and under each earlier consent of
+      // the same person. (A renewed consent ends the one before; its readings used to stay behind, and the answer said that there were none.)
+      const r = await q.query<Row>('DELETE FROM vehicle_telemetry t USING consents x WHERE x.id=t.consent_id AND x.vehicle_id=$1 AND x.subject_user_id=$2 RETURNING 1', [k.vehicle_id, p.userId]);
       await audit(q, c, { tenantId: k.tenant_id as string, action: 'consent.revoked', category: 'consent', targetType: 'vehicle', targetId: k.vehicle_id as string, detail: { consentId: k.id, telemetryRowsErased: r.rows.length } });
       return r.rows.length;
     });

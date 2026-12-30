@@ -5,10 +5,11 @@
 // with comments), issued (artifacts stored once with SHA-256) and, when corrected, superseded by a later revision.
 // The database (migration 0064) enforces the states, the two-person rule, immutability and one-issued-at-a-time; this
 // module adds the permission checks, which are server-side only:
-//   view report list / issued documents   energy.read on the site
-//   see drafts, prepare, submit, comment   energy.write on the site (preparers and reviewers)
-//   approve / return                        energy.write on the site AND not the preparer of the snapshot
-//   issue / withdraw / start a revision     energy.write on the site
+//   view report list / issued documents     energy.read on the site
+//   see drafts, prepare, submit, comment    reports.prepare on the site; whoever may approve or issue sees them as well
+//   approve / return                        reports.approve on the site AND not the preparer of the snapshot
+//   issue / withdraw                        reports.issue on the site
+//   each of these three also needs reports.tenant, because a snapshot holds amounts (reportAuthority, below)
 //   acknowledge or dispute                  the organisation's customer roles (energy_owner, site_owner)
 //   financial figures                       reports.tenant in the report's organisation; everyone else receives the
 //                                           restricted variant and the restricted digest (never a digest of figures
@@ -18,7 +19,7 @@ import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, queryParams, requireAuth, localStart, REPORT_ZONE } from './common';
+import { dateOnly, audit, body, iso, newId, queryParams, requireAuth, localStart, REPORT_ZONE } from './common';
 import { ApiError, notFound } from '../http/errors';
 import { hasPerm, loadPrincipal, siteAllowed, type Principal } from '../auth/principal';
 import { buildReportInput } from '../services/energy-report-input';
@@ -73,7 +74,6 @@ const names = async (q: Queryable, ids: (string | null | undefined)[]) => {
   const rows = (await q.query<Row>('SELECT id, display_name FROM users WHERE id = ANY($1)', [list])).rows;
   return new Map(rows.map((r) => [r.id as string, (r.display_name as string) || (r.id as string)]));
 };
-const d10 = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
 /** Material snapshot of a commissioning summary (record or attestation), with names resolved at capture. */
 async function commissioningSnapshot(deps: Deps, siteId: string, ref: { recordId?: string; attestationId?: string }): Promise<Snapshot> {
@@ -101,14 +101,14 @@ async function commissioningSnapshot(deps: Deps, siteId: string, ref: { recordId
     const snap: CommissioningReportInput = {
       kind: 'commissioning', clientName: (s.tenant_name as string) ?? null, generatedAt: deps.now().toISOString(), basis,
       site: { id: s.id as string, name: s.name as string, portfolio: s.portfolio_name as string, parish: s.parish as string, dcKwp: Number(s.dc_kwp), acKw: s.ac_kw == null ? null : Number(s.ac_kw),
-        recordKind: s.record_kind as string, lifecycle: s.closed_on ? 'closed' : s.commissioned_on ? 'operating' : 'planned', commissionedOn: d10(s.commissioned_on), commissioningBasis: (s.commissioning_basis as string) ?? null,
-        targetCommissioningOn: d10(s.target_commissioning_on), devices: devices.map((d) => ({ kind: d.kind as string, manufacturer: d.manufacturer as string, model: d.model as string, serial: (d.serial as string) ?? null })) },
+        recordKind: s.record_kind as string, lifecycle: s.closed_on ? 'closed' : s.commissioned_on ? 'operating' : 'planned', commissionedOn: dateOnly(s.commissioned_on), commissioningBasis: (s.commissioning_basis as string) ?? null,
+        targetCommissioningOn: dateOnly(s.target_commissioning_on), devices: devices.map((d) => ({ kind: d.kind as string, manufacturer: d.manufacturer as string, model: d.model as string, serial: (d.serial as string) ?? null })) },
       record: rec ? { id: rec.id as string, status: rec.status as string, standardReference: (rec.standard_reference as string) ?? STANDARD_REFERENCE, preparedBy: n(rec.prepared_by)!, preparedAt: iso(rec.prepared_at)!,
-        submittedAt: iso(rec.submitted_at), decidedBy: n(rec.decided_by), decidedAt: iso(rec.decided_at), decisionNote: (rec.decision_note as string) ?? null, operationalAcceptanceDate: d10(rec.operational_acceptance_date),
+        submittedAt: iso(rec.submitted_at), decidedBy: n(rec.decided_by), decidedAt: iso(rec.decided_at), decisionNote: (rec.decision_note as string) ?? null, operationalAcceptanceDate: dateOnly(rec.operational_acceptance_date),
         items: items.map((i) => ({ key: i.key, label: i.label, result: i.result, note: i.note, evidence: ev(i.evidenceId) })) } : null,
-      legacy: leg ? { id: leg.id as string, status: leg.status as string, inServiceOn: d10(leg.in_service_on)!, statement: leg.statement as string, attestedBy: n(leg.attested_by)!, attestedAt: iso(leg.attested_at)!,
+      legacy: leg ? { id: leg.id as string, status: leg.status as string, inServiceOn: dateOnly(leg.in_service_on)!, statement: leg.statement as string, attestedBy: n(leg.attested_by)!, attestedAt: iso(leg.attested_at)!,
         confirmedBy: n(leg.confirmed_by), confirmedAt: iso(leg.confirmed_at), singlePersonPre0060: !!leg.single_person_pre_0060, evidenceLevel: leg.evidence_level as string, evidence: ev(leg.evidence_document_id as string) } : null,
-      corrections: corr.map((c) => ({ id: c.id as string, status: c.status as string, reason: c.reason as string, requestedBy: n(c.requested_by)!, requestedAt: iso(c.requested_at)!, decidedBy: n(c.decided_by), decidedAt: iso(c.decided_at), previousDate: d10(c.from_commissioned_on) })),
+      corrections: corr.map((c) => ({ id: c.id as string, status: c.status as string, reason: c.reason as string, requestedBy: n(c.requested_by)!, requestedAt: iso(c.requested_at)!, decidedBy: n(c.decided_by), decidedAt: iso(c.decided_at), previousDate: dateOnly(c.from_commissioned_on) })),
       history,
     };
     return snap;
@@ -172,9 +172,9 @@ async function outOfDate(deps: Deps, r: Row): Promise<{ why: string | null; mark
 }
 /** What Tropos holds for the period, or for the days of it that were over (`until`): a mark that is another one as soon as a reading arrives or changes. */
 async function holdings(q: Queryable, r: Row, zone: string, until: Date | null): Promise<string> {
-  const end = until ?? localStart(d10(r.period_to)!, zone);
+  const end = until ?? localStart(dateOnly(r.period_to)!, zone);
   return String((await q.query<Row>(`SELECT count(*) || ' ' || coalesce(max(received_at)::text, '') AS mark FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`,
-    [r.energy_site_id, localStart(d10(r.period_from)!, zone).toISOString(), end.toISOString()])).rows[0]!.mark);
+    [r.energy_site_id, localStart(dateOnly(r.period_from)!, zone).toISOString(), end.toISOString()])).rows[0]!.mark);
 }
 /** The days of a period that were over when it was looked at, and one hour for their last readings to arrive. null: the period itself is over, or none is. */
 const daysOver = (from: string, to: string, zone: string, now: Date): string | null => { const today = localDate(new Date(now.getTime() - 3_600_000), zone); return today >= to || today <= from ? null : today; };
@@ -185,7 +185,7 @@ const daysOver = (from: string, to: string, zone: string, now: Date): string | n
  */
 async function reasonOf(deps: Deps, r: Row, s: Period): Promise<string | null> {
   if (s.methodology !== ENERGY_METHODOLOGY) return `it was prepared with an earlier method of calculation (${s.methodology ?? 'unknown'}; now ${ENERGY_METHODOLOGY}), which could take energy from the grid for solar energy and call unknown savings zero`;
-  const zone = s.timezone ?? REPORT_ZONE, end = new Date(s.site.period.to), running = new Date(s.generatedAt) < end, kind = r.kind as ReportKind, from = d10(r.period_from)!, to = d10(r.period_to)!;
+  const zone = s.timezone ?? REPORT_ZONE, end = new Date(s.site.period.to), running = new Date(s.generatedAt) < end, kind = r.kind as ReportKind, from = dateOnly(r.period_from)!, to = dateOnly(r.period_to)!;
   if (running && deps.now() >= end) return `it was prepared on ${day(localDate(new Date(s.generatedAt), zone))}, before its period was over. The period is over now, and the rest of it is not in the report`;
   if (running && !s.settled) return null; // prepared on the first day of its period: no day of it was over
   const now = await periodSnapshot(deps, r.energy_site_id as string, kind, from, running ? localDate(new Date(s.settled!.until), zone) : to, false) as Period, changed = changedFigures(running ? s.settled!.marks : marksOf(s), marksOf(now));
@@ -196,7 +196,7 @@ const NEXT_STEP: Record<string, string> = { draft: 'Regenerate the draft', chang
 async function snapshotFor(deps: Deps, r: Row): Promise<Snapshot> {
   if (r.kind === 'diagnostic') return diagnosticSnapshot(deps, r.energy_site_id as string, r.service_visit_id as string);
   if (r.kind === 'commissioning') return commissioningSnapshot(deps, r.energy_site_id as string, { recordId: (r.commissioning_record_id as string) ?? undefined, attestationId: (r.legacy_attestation_id as string) ?? undefined });
-  return periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, d10(r.period_from)!, d10(r.period_to)!);
+  return periodSnapshot(deps, r.energy_site_id as string, r.kind as ReportKind, dateOnly(r.period_from)!, dateOnly(r.period_to)!);
 }
 const digests = (snap: Snapshot) => ({ full: sha256(canonical(snap)), restricted: sha256(canonical(restrictSnapshot(snap))) });
 
@@ -246,7 +246,7 @@ export function reportAuthority(p: Principal, s: Record<string, unknown>) {
   const t = s.tenant_id as string, id = s.id as string;
   const on = (perm: Parameters<typeof hasPerm>[1]) => hasPerm(p, perm, t) && siteAllowed(p, perm, t, id);
   const view = on('energy.read');
-  const money = hasPerm(p, 'reports.tenant', t);
+  const money = siteAllowed(p, 'reports.tenant', t, id);
   const prepare = view && money && on('reports.prepare');
   const approve = view && money && on('reports.approve');
   const issue = view && money && on('reports.issue');
@@ -308,8 +308,8 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   const statusNotice = (v: Row, all: Row[]) => {
     const rep = all.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null && x.report_id === v.report_id);
     const keep = 'This is the original issued document, kept unchanged as a record; do not rely on it.';
-    if (v.state === 'superseded') return `Superseded${v.superseded_at ? ` on ${d10(v.superseded_at)}` : ''}${rep ? ` by revision ${rep.revision}` : ''}. ${keep}${rep ? ` Use revision ${rep.revision}.` : ''}`;
-    if (v.state === 'withdrawn' && v.issued_at != null) return `Withdrawn on ${d10(v.withdrawn_at)}. ${keep}${rep ? ` Revision ${rep.revision} has since been issued.` : ''}`;
+    if (v.state === 'superseded') return `Superseded${v.superseded_at ? ` on ${dateOnly(v.superseded_at)}` : ''}${rep ? ` by revision ${rep.revision}` : ''}. ${keep}${rep ? ` Use revision ${rep.revision}.` : ''}`;
+    if (v.state === 'withdrawn' && v.issued_at != null) return `Withdrawn on ${dateOnly(v.withdrawn_at)}. ${keep}${rep ? ` Revision ${rep.revision} has since been issued.` : ''}`;
     return null;
   };
   // C963-03: a viewer without financial visibility sees only restricted digests; full-variant metadata is never sent.
@@ -338,13 +338,13 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
       contentSha256: own ? (a.report_sha256 as string) : null, artifactSha256: own ? ((a.artifact_sha256 as string | null) ?? null) : null };
   };
   const reportDto = (e: Row) => ({ id: e.id as string, reference: e.reference as string, kind: e.kind as string, siteId: e.energy_site_id as string,
-    from: d10(e.period_from), to: d10(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, serviceVisitId: (e.service_visit_id as string | null) ?? null, createdAt: iso(e.created_at) });
+    from: dateOnly(e.period_from), to: dateOnly(e.period_to), commissioningRecordId: (e.commissioning_record_id as string | null) ?? null, legacyAttestationId: (e.legacy_attestation_id as string | null) ?? null, serviceVisitId: (e.service_visit_id as string | null) ?? null, createdAt: iso(e.created_at) });
   /** C.10.8: readings of its period that arrived or were corrected after the newest revision was prepared (a late file, a gateway that was offline). An
    *  issued report stays what was issued; the people who prepare reports have to know that it no longer says what Tropos holds. */
   const changedAfter = async (q: Queryable, s: Row, reports: Row[], revs: Row[]) => {
     const zone = String(s.timezone ?? REPORT_ZONE), of = reports.filter((e) => e.period_from && e.period_to), out = new Map<string, string>(); if (!of.length) return out;
     const rows = (await q.query<Row>(`SELECT p.id, max(i.received_at) AS at FROM unnest($2::text[],$3::timestamptz[],$4::timestamptz[]) AS p(id, a, b) JOIN energy_intervals i ON i.energy_site_id=$1 AND i.interval_start >= p.a AND i.interval_start < p.b GROUP BY p.id`,
-      [s.id, of.map((e) => e.id), of.map((e) => localStart(d10(e.period_from)!, zone).toISOString()), of.map((e) => localStart(d10(e.period_to)!, zone).toISOString())])).rows;
+      [s.id, of.map((e) => e.id), of.map((e) => localStart(dateOnly(e.period_from)!, zone).toISOString()), of.map((e) => localStart(dateOnly(e.period_to)!, zone).toISOString())])).rows;
     for (const r of rows) {
       const live = revs.filter((v) => v.report_id === r.id && v.state !== 'withdrawn'), prepared = Math.max(0, ...live.map((v) => new Date(v.prepared_at as string).getTime()));
       if (prepared && r.at && new Date(r.at as string).getTime() > prepared) out.set(r.id as string, iso(r.at)!);
@@ -654,7 +654,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       await q.query(`INSERT INTO report_acknowledgements (id, tenant_id, energy_site_id, kind, period_from, period_to, status, note, report_sha256, acknowledged_by, acknowledged_at, revision_id, variant, artifact_format, artifact_sha256)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [id, s.tenant_id, s.id, r.kind, d10(r.period_from), d10(r.period_to), req.status, req.note ?? null, au.money ? r.content_sha256 : r.content_sha256_restricted, p.userId, deps.now().toISOString(), r.id, variant, req.format, req.artifactSha256]);
+        [id, s.tenant_id, s.id, r.kind, dateOnly(r.period_from), dateOnly(r.period_to), req.status, req.note ?? null, au.money ? r.content_sha256 : r.content_sha256_restricted, p.userId, deps.now().toISOString(), r.id, variant, req.format, req.artifactSha256]);
       await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${req.status}`, category: 'energy', targetType: 'energy_report_revision', targetId: r.id as string, detail: { reference: r.reference, revision: r.revision, variant, format: req.format } });
     }), 'you have already recorded a decision on this revision');
     if (req.status === 'disputed') deps.alerts.alert(`energy.report_disputed.${id}`, `Customer disputed report ${r.reference} revision ${r.revision}`, { site: s.id as string, ack: id });

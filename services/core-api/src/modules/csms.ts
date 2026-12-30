@@ -9,8 +9,8 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { timingSafeEqual } from 'node:crypto';
 import type { Deps, Env } from './common';
-import { audit, body, iso, num, queryParams, requireAuth } from './common';
-import { ctxFor, hasPerm } from '../auth/principal';
+import { audit, body, cut, iso, num, queryParams, requireAuth } from './common';
+import { ctxFor, hasPerm, siteAllowed, siteCondition } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { recordSecurityEvent } from '../services/security';
 import { clientIp } from '../http/client-ip';
@@ -70,9 +70,12 @@ export function registerCsms(app: Hono<Env>, deps: Deps, ingest: CsmsIngest) {
     const p = requireAuth(c);
     if (!hasPerm(p, 'sessions.read')) throw new ApiError('forbidden', 'sessions.read required');
     const q0 = queryParams(c, Review);
-    const rows = (await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>(`SELECT * FROM csms_transactions WHERE ($1 = 'all' OR reconciliation IN ('unmatched','energy_mismatch','stale'))
-      AND ($2::text IS NULL OR charger_id=$2) ORDER BY coalesce(last_event_at, created_at) DESC LIMIT 200`, [q0.status, q0.chargerId ?? null]))).rows;
-    return c.json({ data: rows.map((t) => ({ id: t.id, source: t.source, stationId: t.station_id, chargerId: t.charger_id, csmsTxId: t.csms_tx_id ?? null, connectorNo: t.connector_no ?? null,
+    const args: unknown[] = [q0.status, q0.chargerId ?? null];
+    // What waits for a person first.
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>(`SELECT x.* FROM csms_transactions x JOIN chargers ch ON ch.id=x.charger_id
+      WHERE ($1 = 'all' OR x.reconciliation IN ('unmatched','energy_mismatch','stale')) AND ($2::text IS NULL OR x.charger_id=$2) AND ${siteCondition(p, 'sessions.read', args, 'ch.site_id', 'x.tenant_id')}
+      ORDER BY (x.reconciliation NOT IN ('unmatched','energy_mismatch','stale')), coalesce(x.last_event_at, x.created_at) DESC, x.id LIMIT 201`, args))).rows);
+    return c.json({ truncated, data: rows.map((t) => ({ id: t.id, source: t.source, stationId: t.station_id, chargerId: t.charger_id, csmsTxId: t.csms_tx_id ?? null, connectorNo: t.connector_no ?? null,
       sessionId: t.session_id ?? null, state: t.state, reconciliation: t.reconciliation, note: t.reconciliation_note ?? null,
       energyWh: t.meter_start_wh != null && (t.meter_stop_wh ?? t.meter_last_wh) != null ? num(t.meter_stop_wh ?? t.meter_last_wh) - num(t.meter_start_wh) : null,
       startedAt: iso(t.started_at), endedAt: iso(t.ended_at), lastEventAt: iso(t.last_event_at), offlineEvents: num(t.offline_events), stopReason: t.stop_reason ?? null })) });
@@ -82,9 +85,9 @@ export function registerCsms(app: Hono<Env>, deps: Deps, ingest: CsmsIngest) {
   app.post('/v1/csms/transactions/:id/resolve', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Resolve);
-    const t = (await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>('SELECT id, tenant_id, reconciliation FROM csms_transactions WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!t || !hasPerm(p, 'sessions.read', t.tenant_id as string)) throw notFound('CSMS transaction');
-    if (!hasPerm(p, 'payments.refund', t.tenant_id as string)) throw new ApiError('forbidden', 'payments.refund required to resolve billing discrepancies');
+    const t = (await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>('SELECT x.id, x.tenant_id, x.reconciliation, ch.site_id FROM csms_transactions x JOIN chargers ch ON ch.id=x.charger_id WHERE x.id=$1', [c.req.param('id')]))).rows[0];
+    if (!t || !siteAllowed(p, 'sessions.read', t.tenant_id as string, t.site_id as string)) throw notFound('CSMS transaction');
+    if (!siteAllowed(p, 'payments.refund', t.tenant_id as string, t.site_id as string)) throw new ApiError('forbidden', 'payments.refund required to resolve billing discrepancies');
     if (!['unmatched', 'energy_mismatch', 'stale'].includes(t.reconciliation as string)) throw new ApiError('conflict', `nothing to resolve (${t.reconciliation})`);
     await deps.db.sys(async (q) => {
       await q.query(`UPDATE csms_transactions SET reconciliation='resolved', reconciliation_note=$2, resolved_by=$3, resolved_at=$4 WHERE id=$1`, [t.id, `${t.reconciliation}: ${req.note}`, p.userId, deps.now().toISOString()]);
@@ -95,8 +98,8 @@ export function registerCsms(app: Hono<Env>, deps: Deps, ingest: CsmsIngest) {
 
   app.get('/v1/chargers/:id/messages', async (c) => {
     const p = requireAuth(c);
-    const ch = (await deps.db.tx(ctxFor(p, 'chargers.read'), (q) => q.query<Row>('SELECT id, tenant_id FROM chargers WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!ch || !hasPerm(p, 'chargers.read', ch.tenant_id as string)) throw notFound('charger');
+    const ch = (await deps.db.tx(ctxFor(p, 'chargers.read'), (q) => q.query<Row>('SELECT id, tenant_id, site_id FROM chargers WHERE id=$1', [c.req.param('id')]))).rows[0];
+    if (!ch || !siteAllowed(p, 'chargers.read', ch.tenant_id as string, ch.site_id as string)) throw notFound('charger');
     const rows = (await deps.db.tx(ctxFor(p, 'chargers.read'), (q) => q.query<Row>('SELECT id, event, origin, frame_kind, msg_id, action, outcome, detail, received_at, normalised FROM csms_messages WHERE charger_id=$1 ORDER BY id DESC LIMIT 200', [ch.id]))).rows;
     return c.json({ data: rows.map((m) => ({ id: num(m.id), event: m.event, origin: m.origin ?? null, kind: m.frame_kind ?? null, msgId: m.msg_id ?? null, action: m.action ?? null, outcome: m.outcome, detail: m.detail ?? null, receivedAt: iso(m.received_at), normalised: m.normalised })) });
   });

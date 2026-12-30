@@ -16,10 +16,10 @@ import {
   delegationState, type DelegationStatus, type Permission, type PrecedenceParameter,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, requireAuth } from './common';
+import { audit, body, cut, iso, newId, requireAuth } from './common';
 import { endConsent } from './evidence';
 import { ApiError } from '../http/errors';
-import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
+import { hasPerm, siteAllowed, siteScope, tenantsWith, type Principal } from '../auth/principal';
 
 type Row = Record<string, unknown>;
 const consentOf = (d: Row) => ({ id: d.id as string, provider: d.provider_tenant_id as string, customer: d.customer_tenant_id as string, sites: d.energy_site_ids as string[] });
@@ -46,6 +46,12 @@ function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
   const out = new Set<string>();
   for (const perm of perms) { const t = tenantsWith(p, perm); if (t !== '*') for (const x of t) out.add(x); }
   return [...out];
+}
+
+/** Whose delegations the caller sees: of whole organisations, and those that name one of the caller's own facilities (a role limited to some sites). */
+function delegationScope(p: Principal): { whole: string[]; sites: string[] } {
+  const s = (['delegations.manage', 'delegations.approve'] as const).map((perm) => siteScope(p, perm));
+  return { whole: [...new Set(s.flatMap((x) => x.tenants))], sites: [...new Set(s.flatMap((x) => x.sites))] };
 }
 
 /**
@@ -103,13 +109,15 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const tenants = tenantsWithAny(p, ['delegations.manage', 'delegations.approve']);
     if (!tenants.length) throw new ApiError('forbidden', 'delegations.manage or delegations.approve required');
-    const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM service_delegations
-      WHERE provider_tenant_id = ANY($1::text[]) OR customer_tenant_id = ANY($1::text[]) ORDER BY requested_at DESC, id LIMIT 500`, [tenants]))).rows;
+    const { whole, sites } = delegationScope(p);
     const now = deps.now();
+    const { rows, truncated } = cut((await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM service_delegations
+      WHERE provider_tenant_id = ANY($1::text[]) OR customer_tenant_id = ANY($1::text[]) OR (customer_tenant_id = ANY($2::text[]) AND energy_site_ids && $3::text[])
+      ORDER BY (status NOT IN ('proposed','active') OR expires_at <= $4), requested_at DESC, id LIMIT 501`, [whole, tenants, sites, now]))).rows, 500); // what is proposed or in force first
     const named = async (sql: string, ids: string[]) => new Map((await deps.db.sys((q) => q.query<{ id: string; name: string }>(sql, [[...new Set(ids)]]))).rows.map((x) => [x.id, x.name]));
     const known = { mine: tenants, orgs: await named('SELECT id, name FROM tenants WHERE id = ANY($1::text[])', rows.flatMap((r) => [r.provider_tenant_id as string, r.customer_tenant_id as string])),
       sites: await named('SELECT id, name FROM energy_sites WHERE id = ANY($1::text[])', rows.flatMap((r) => r.energy_site_ids as string[])) };
-    return c.json({ data: rows.map((r) => delegationDto(r, now, known)) });
+    return c.json({ truncated, data: rows.map((r) => delegationDto(r, now, known)) });
   });
 
   /** Load a delegation the caller may act on (as provider or customer); 404 otherwise. */
@@ -117,9 +125,12 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const tenants = tenantsWithAny(p, ['delegations.manage', 'delegations.approve']);
     if (!tenants.length) throw notFound('service delegation');
     const r = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>('SELECT * FROM service_delegations WHERE id=$1', [id]))).rows[0];
-    if (!r) throw notFound('service delegation');
+    const { whole, sites } = delegationScope(p);
+    if (!r || !(whole.includes(r.provider_tenant_id as string) || whole.includes(r.customer_tenant_id as string) || (r.energy_site_ids as string[]).some((x) => sites.includes(x)))) throw notFound('service delegation');
     return r;
   }
+  /** The customer's side: the person answers for every facility that the delegation names. */
+  const answersFor = (p: Principal, d: Row) => (d.energy_site_ids as string[]).every((x) => siteAllowed(p, 'delegations.approve', d.customer_tenant_id as string, x));
 
   const Decision = z.object({ decision: z.enum(['approve', 'decline']), note: z.string().trim().max(1000).optional() });
   app.post('/v1/service-delegations/:id/decision', async (c) => {
@@ -127,6 +138,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const req = await body(c, Decision);
     const d = await loadVisible(p, c.req.param('id'));
     if (!hasPerm(p, 'delegations.approve', d.customer_tenant_id as string)) throw new ApiError('forbidden', 'only the customer organisation decides on a delegation');
+    if (!answersFor(p, d)) throw new ApiError('forbidden', 'the delegation covers a facility that you do not answer for');
     // Independence: a person who also belongs to the provider organisation (e.g. provider staff holding a role in the
     // customer's organisation to manage its assets) cannot grant the provider access on the customer's behalf.
     if (p.memberships.some((m) => m.tenantId === d.provider_tenant_id)) throw new ApiError('forbidden', 'a member of the provider organisation cannot decide on its delegation');
@@ -151,7 +163,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, Revoke);
     const d = await loadVisible(p, c.req.param('id'));
-    const side = hasPerm(p, 'delegations.approve', d.customer_tenant_id as string) ? 'customer' : hasPerm(p, 'delegations.manage', d.provider_tenant_id as string) ? 'provider' : null;
+    const side = answersFor(p, d) ? 'customer' : hasPerm(p, 'delegations.manage', d.provider_tenant_id as string) ? 'provider' : null;
     if (!side) throw new ApiError('forbidden', 'delegations.approve (customer) or delegations.manage (provider) required');
     if (d.status !== 'proposed' && d.status !== 'active') throw new ApiError('conflict', `the delegation is already ${d.status}`);
     const now = deps.now();

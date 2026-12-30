@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 /** [program, arguments] that run npm. The arguments are fixed words from our scripts, never something typed in. */
@@ -30,4 +31,14 @@ export const whoHoldsPort = (port, platform = process.platform) =>
  *  check that then does nothing reports success (B51). */
 export const startedDirectly = (url) => {
   try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; }
+};
+
+/** Stage 5: which computers may open what a developer starts. In the demonstration anybody who reaches it is an administrator without a password, so only
+ *  this computer, unless somebody says otherwise: `HOST=0.0.0.0 npm run demo` for a phone in a network that is trusted. Replit reaches it from outside. */
+export const listenHost = (env = process.env) => (net.isIP(env.HOST ?? '') ? env.HOST : env.REPL_ID ? '0.0.0.0' : '127.0.0.1');
+
+/** Is a port free? Asked for both kinds of listener: on macOS one for every address and one for this computer only can exist side by side. */
+export const portFree = async (port) => {
+  for (const host of ['0.0.0.0', '127.0.0.1']) if (!(await new Promise((resolve) => { const s = net.createServer().once('error', () => resolve(false)).once('listening', () => s.close(() => resolve(true))); s.listen(port, host); }))) return false;
+  return true;
 };

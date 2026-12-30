@@ -1,6 +1,6 @@
 // C.10.3C: the figures a regional comparison may put side by side, their differences and the synthetic countries.
 import { describe, expect, it } from 'vitest';
-import { COMPARISON_MEASURES, comparisonMeasure, comparisonValues, defaultComparisonPeriod, measureDifference, measureText } from '../src/domain/transition-comparison';
+import { COMPARISON_MEASURES, comparisonMeasure, comparisonValues, defaultComparisonPeriod, measureDifference, measureText, periodEnded } from '../src/domain/transition-comparison';
 import { computeIndicators, generationMix, validateSubmission, type Observation } from '../src/domain/transition';
 import { TRANSITION_DATASETS, TRANSITION_GUEST, TRANSITION_JURISDICTIONS, TRANSITION_SYSTEMS, TRANSITION_USERS } from '../src/fixtures/transition';
 
@@ -77,11 +77,18 @@ describe('differences', () => {
 
 describe('opening period', () => {
   it('is the latest year that at least two countries published generation for', () => {
-    const d = (jurisdiction: string, period: string, kind = 'generation') => ({ jurisdiction, period, kind });
-    expect(defaultComparisonPeriod([d('GD', '2025'), d('BB', '2025'), d('BB', '2026'), d('GD', '2026', 'ev'), d('GD', '2027-01'), d('BB', '2027-01')])).toBe('2025');
-    expect(defaultComparisonPeriod([d('GD', '2024'), d('GD', '2023')])).toBe('2024');
-    expect(defaultComparisonPeriod([d('GD', '2025-03', 'ev')])).toBe('2025-03');
-    expect(defaultComparisonPeriod([])).toBeNull();
+    const d = (jurisdiction: string, period: string, kind = 'generation') => ({ jurisdiction, period, kind }), day = '2028-01-15';
+    expect(defaultComparisonPeriod([d('GD', '2025'), d('BB', '2025'), d('BB', '2026'), d('GD', '2026', 'ev'), d('GD', '2027-01'), d('BB', '2027-01')], day)).toBe('2025');
+    expect(defaultComparisonPeriod([d('GD', '2024'), d('GD', '2023')], day)).toBe('2024');
+    expect(defaultComparisonPeriod([d('GD', '2025-03', 'ev')], day)).toBe('2025-03');
+    expect(defaultComparisonPeriod([], day)).toBeNull();
+  });
+  it('is never a year that has not ended while another one has', () => {
+    const both = ['2025', '2026', '2031'].flatMap((period) => ['GD', 'BB'].map((jurisdiction) => ({ jurisdiction, period, kind: 'generation' })));
+    expect(defaultComparisonPeriod(both, '2026-12-31')).toBe('2025');
+    expect(defaultComparisonPeriod(both, '2027-01-01')).toBe('2026');
+    expect(defaultComparisonPeriod(both.filter((x) => x.period === '2031'), '2026-12-31')).toBe('2031'); // nothing else: shown, and not compared
+    expect([periodEnded('2026', '2026-12-31'), periodEnded('2026-11', '2026-12-31'), periodEnded('2026-12', '2026-12-31')]).toEqual([false, true, false]);
   });
 });
 

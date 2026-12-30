@@ -30,6 +30,13 @@ export function localMidnightUtc(year: number, month: number, day: number, timeZ
   return new Date(t);
 }
 
+/** The instants at which the clocks of a zone show a time (`wall`: that time, written as if it were UTC): one; two in the hour that is repeated when they are
+ *  set back; none in the hour that is left out when they are set forward. */
+export function instantsOfWallTime(wall: number, timeZone: string): number[] {
+  const offsets = new Set([-86_400_000, 86_400_000].map((d) => zoneOffsetMinutes(timeZone, new Date(wall + d))));
+  return [...offsets].map((o) => wall - o * 60_000).filter((t) => t + zoneOffsetMinutes(timeZone, new Date(t)) * 60_000 === wall).sort((a, b) => a - b);
+}
+
 /** Today where Tropos works, for defaults and limits of a form: between 20:00 and midnight in Grenada it is already tomorrow in UTC. */
 export const todayHere = (now = new Date()): string => localDate(now, DEFAULT_TIMEZONE);
 

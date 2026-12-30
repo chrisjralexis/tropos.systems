@@ -253,16 +253,22 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     if (!Number.isFinite(Date.parse(from)) || !Number.isFinite(Date.parse(to))) throw new ApiError('bad_request', 'from and to must be timestamps');
     const tenant = (await deps.db.sys((q) => q.query<{ tenant_id: string }>('SELECT tenant_id FROM energy_sites WHERE id=$1', [site]))).rows[0]?.tenant_id;
     if (!tenant || !siteAllowed(p, 'energy.read', tenant, site)) throw notFound('installation');
-    const rows = (await deps.db.tx({ tenantIds: [tenant], userId: p.userId }, (q) => q.query<Row>(`SELECT device_id, parameter, value, unit, quality, observed_at, received_at, stale, gateway_id
+    const LISTED = 20_000, COUNTED = 200_000;
+    const found = (await deps.db.tx({ tenantIds: [tenant], userId: p.userId }, (q) => q.query<Row>(`SELECT device_id, parameter, value, unit, quality, observed_at, received_at, stale, gateway_id
       FROM edge_observations WHERE energy_site_id=$1 AND ($2::text IS NULL OR device_id=$2) AND ($3::text IS NULL OR parameter=$3) AND observed_at >= $4 AND observed_at <= $5
-      ORDER BY observed_at LIMIT 20000`, [site, device, parameter, from, to]))).rows;
+      ORDER BY observed_at DESC LIMIT ${LISTED + 1}`, [site, device, parameter, from, to]))).rows;
+    // The latest readings when there are more than a list can hold; the energy below is made of every reading of the counter, listed or not.
+    const truncated = found.length > LISTED, rows = found.slice(0, LISTED).reverse();
     const data = rows.map((r) => ({ deviceId: r.device_id, parameter: r.parameter, value: r.value == null ? null : Number(r.value), unit: r.unit, quality: r.quality, observedAt: iso(r.observed_at), receivedAt: iso(r.received_at), stale: r.stale, gatewayId: r.gateway_id, source: 'edge' }));
     // Energy only between real counter readings; resets and gaps are reported, never counted or filled.
-    const counters = [...new Set(data.filter((d) => d.parameter === 'ac_energy_total_kwh').map((d) => d.deviceId as string))].map((dev) => {
-      const intervals = counterIntervals(data.filter((d) => d.deviceId === dev && d.parameter === 'ac_energy_total_kwh').map((d) => ({ observedAt: d.observedAt!, value: d.value, quality: d.quality as string })));
-      return { deviceId: dev, intervals, observedKwh: Math.round(intervals.reduce((a, i) => a + (i.kwh ?? 0), 0) * 1e4) / 1e4, resets: intervals.filter((i) => i.flag === 'reset').length, gaps: intervals.filter((i) => i.flag === 'gap').length };
+    const readings = parameter && parameter !== 'ac_energy_total_kwh' ? [] : (await deps.db.tx({ tenantIds: [tenant], userId: p.userId }, (q) => q.query<Row>(`SELECT device_id, value, quality, observed_at FROM edge_observations
+      WHERE energy_site_id=$1 AND ($2::text IS NULL OR device_id=$2) AND parameter='ac_energy_total_kwh' AND observed_at >= $3 AND observed_at <= $4 ORDER BY observed_at LIMIT ${COUNTED + 1}`, [site, device, from, to]))).rows;
+    if (readings.length > COUNTED) throw new ApiError('unprocessable', 'the period holds too many readings to add up at once; ask for a shorter one');
+    const counters = [...new Set(readings.map((d) => d.device_id as string))].map((dev) => {
+      const intervals = counterIntervals(readings.filter((d) => d.device_id === dev).map((d) => ({ observedAt: iso(d.observed_at)!, value: d.value == null ? null : Number(d.value), quality: d.quality as string })));
+      return { deviceId: dev, intervals: intervals.slice(-LISTED), observedKwh: Math.round(intervals.reduce((a, i) => a + (i.kwh ?? 0), 0) * 1e4) / 1e4, resets: intervals.filter((i) => i.flag === 'reset').length, gaps: intervals.filter((i) => i.flag === 'gap').length };
     });
-    return c.json({ energySiteId: site, from, to, data, counters, basis: 'Edge observations as received. Energy is the difference between consecutive cumulative counter readings; a counter decrease (reset) and gaps are shown, not counted or filled. Not yet merged into installation energy intervals.' });
+    return c.json({ energySiteId: site, from, to, truncated, data, counters, basis: 'Edge observations as received. Energy is the difference between consecutive cumulative counter readings; a counter decrease (reset) and gaps are shown, not counted or filled. Not yet merged into installation energy intervals.' });
   });
 
   // ── Gateways (machines) ──

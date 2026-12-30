@@ -64,6 +64,7 @@ if (cmd === 'public-data-ingest') {
 if (cmd === 'reset') {
   await db.exec('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 }
+if (!cfg.DATABASE_URL && !cfg.PGLITE_DIR && ['migrate', 'seed', 'reset'].includes(cmd ?? 'migrate')) console.log('NOTE: neither DATABASE_URL nor PGLITE_DIR is set. This runs in a database in memory, and nothing of it is kept.');
 const applied = await migrate(db);
 console.log(applied.length ? `applied: ${applied.join(', ')}` : 'schema up to date');
 if (cmd === 'seed' || cmd === 'reset') {

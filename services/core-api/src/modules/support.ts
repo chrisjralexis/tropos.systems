@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { SupportCaseRequest, formatMoney, money, permissionsFor, type CurrencyCode, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { cut, actorOf, audit, body, iso, newId, num, requireAuth } from './common';
-import { ctxFor, hasPerm } from '../auth/principal';
+import { ctxFor, hasPerm, siteAllowed, siteCondition, wholeOrg, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { decideRefund, processOutbox } from '../services/payments';
 
@@ -16,10 +16,20 @@ type Row = Record<string, unknown>;
 /** The payment a case is about: the one it names, otherwise the latest one of its session. */
 const CASE_PAYMENT_CURRENCY = `(SELECT p.currency FROM payments p WHERE p.id = sc.payment_id OR (sc.payment_id IS NULL AND p.session_id = sc.session_id) ORDER BY p.created_at DESC LIMIT 1)`;
 
+/** A case about a site is for whoever may act on that site; one that names no site is for the whole organisation. */
+const mayHandle = (p: Principal, sc: Row, perm: 'support.manage' | 'payments.refund' = 'support.manage') =>
+  (sc.site_id ? siteAllowed(p, perm, sc.tenant_id as string, sc.site_id as string) : wholeOrg(p, perm, sc.tenant_id as string));
+
 export function registerSupport(app: Hono<Env>, deps: Deps) {
-  async function createCase(c: Context<Env, any>, fields: { tenantId: string; reporter: string; category: string; siteId?: string | null; sessionId?: string | null; paymentId?: string | null; description: string; requestedAmountMinor?: number | null; channel?: string }) {
+  /** `onlyOpen`: the case is the only open one of its session. Two requests at the same moment both saw none and both made one; the lock lets the second one look again. */
+  async function createCase(c: Context<Env, any>, fields: { onlyOpen?: boolean; tenantId: string; reporter: string; category: string; siteId?: string | null; sessionId?: string | null; paymentId?: string | null; description: string; requestedAmountMinor?: number | null; channel?: string }) {
     const id = newId('sup');
     await deps.db.sys(async (q) => {
+      if (fields.onlyOpen) {
+        await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`refund-request:${fields.sessionId}`]);
+        const open = (await q.query<Row>(`SELECT id FROM support_cases WHERE session_id=$1 AND state NOT IN ('resolved','closed')`, [fields.sessionId])).rows[0];
+        if (open) throw new ApiError('conflict', 'a request for this session is already open', { caseId: open.id });
+      }
       await q.query(`INSERT INTO support_cases (id,tenant_id,reporter_user_id,category,site_id,session_id,payment_id,description,requested_amount_minor,channel) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [id, fields.tenantId, fields.reporter, fields.category, fields.siteId ?? null, fields.sessionId ?? null, fields.paymentId ?? null, fields.description, fields.requestedAmountMinor ?? null, fields.channel ?? 'in_app']);
       await q.query(`INSERT INTO case_events (case_id,tenant_id,actor_user_id,kind,body) VALUES ($1,$2,$3,'created',$4)`, [id, fields.tenantId, fields.reporter, fields.description]);
@@ -59,16 +69,14 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     if (!s || s.user_id !== p.userId) throw notFound('session');
     if (s.state !== 'completed' || !s.payment_id) throw new ApiError('conflict', 'only completed, paid sessions can be disputed');
     if (req.amountMinor > num(s.paid)) throw new ApiError('unprocessable', 'requested amount exceeds what was paid', { paidMinor: num(s.paid) });
-    const open = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM support_cases WHERE session_id=$1 AND state NOT IN ('resolved','closed')`, [s.id]))).rows[0];
-    if (open) throw new ApiError('conflict', 'a request for this session is already open', { caseId: open.id });
-    const id = await createCase(c, { tenantId: s.tenant_id as string, reporter: p.userId, category: 'billing', siteId: s.site_id as string, sessionId: s.id as string, paymentId: s.payment_id as string, description: req.reason, requestedAmountMinor: req.amountMinor });
+    const id = await createCase(c, { onlyOpen: true, tenantId: s.tenant_id as string, reporter: p.userId, category: 'billing', siteId: s.site_id as string, sessionId: s.id as string, paymentId: s.payment_id as string, description: req.reason, requestedAmountMinor: req.amountMinor });
     return c.json({ id, state: 'open', routedTo: s.tenant_id }, 201);
   });
 
   app.get('/v1/support/cases/mine', async (c) => {
     const p = requireAuth(c);
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT sc.id, sc.category, sc.session_id, sc.state, sc.decision, sc.decision_reason, sc.requested_amount_minor, sc.created_at, sc.updated_at, ${CASE_PAYMENT_CURRENCY} AS currency FROM support_cases sc WHERE sc.reporter_user_id=$1 ORDER BY sc.created_at DESC LIMIT 50`, [p.userId]))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, category: r.category, sessionId: r.session_id, state: r.state, decision: r.decision, decisionReason: r.decision_reason,
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT sc.id, sc.category, sc.session_id, sc.state, sc.decision, sc.decision_reason, sc.requested_amount_minor, sc.created_at, sc.updated_at, ${CASE_PAYMENT_CURRENCY} AS currency FROM support_cases sc WHERE sc.reporter_user_id=$1 ORDER BY (sc.state IN ('resolved','closed')), sc.created_at DESC, sc.id LIMIT 201`, [p.userId]))).rows);
+    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, category: r.category, sessionId: r.session_id, state: r.state, decision: r.decision, decisionReason: r.decision_reason,
       requestedAmountMinor: r.requested_amount_minor == null ? null : num(r.requested_amount_minor), currency: (r.currency as string) ?? null, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) })) });
   });
 
@@ -77,13 +85,14 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     if (!hasPerm(p, 'support.manage')) throw new ApiError('forbidden', 'support.manage required');
     const kind = c.req.query('kind'); // 'disputes' → billing cases with money attached
+    const args: unknown[] = [kind === 'disputes' ? 'x' : null];
     const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'support.manage'), (q) => q.query<Row>(
       `SELECT sc.*, st.name AS site_name, cs.meter_start_wh, cs.meter_stop_wh, cs.gross_minor, cs.state AS session_state, cs.failure_reason,
          pay.amount_minor AS paid_minor, pay.currency AS currency, ${effectivePaymentStatusSql('pay')} AS payment_status, pay.receipt_number,
          (SELECT coalesce(sum(amount_minor),0) FROM refunds r WHERE r.payment_id=pay.id AND r.state IN ('approved','processed')) AS refunded_minor
        FROM support_cases sc LEFT JOIN sites st ON st.id=sc.site_id LEFT JOIN charging_sessions cs ON cs.id=sc.session_id
        LEFT JOIN payments pay ON pay.id = coalesce(sc.payment_id, (SELECT id FROM payments WHERE session_id=sc.session_id ORDER BY created_at DESC LIMIT 1))
-       WHERE ($1::text IS NULL OR (sc.category='billing' AND pay.id IS NOT NULL)) ORDER BY (sc.state IN ('resolved','closed')), sc.created_at DESC, sc.id LIMIT 201`, [kind === 'disputes' ? 'x' : null]))).rows);
+       WHERE ($1::text IS NULL OR (sc.category='billing' AND pay.id IS NOT NULL)) AND ${siteCondition(p, 'support.manage', args, 'sc.site_id', 'sc.tenant_id')} ORDER BY (sc.state IN ('resolved','closed')), sc.created_at DESC, sc.id LIMIT 201`, args))).rows);
     const reporters = await deps.db.sys((q) => q.query<Row>('SELECT id, display_name FROM users WHERE id = ANY($1)', [[...new Set(rows.flatMap((r) => [r.reporter_user_id, r.assignee_user_id]).filter(Boolean))]]));
     const name = new Map(reporters.rows.map((u) => [u.id, u.display_name]));
     const now = deps.now().getTime();
@@ -101,10 +110,10 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/support/cases/:id/events', async (c) => {
     const p = requireAuth(c);
-    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT tenant_id, reporter_user_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!sc || !(sc.reporter_user_id === p.userId || hasPerm(p, 'support.manage', sc.tenant_id as string))) throw notFound('case');
+    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT tenant_id, site_id, reporter_user_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
+    if (!sc || !(sc.reporter_user_id === p.userId || mayHandle(p, sc))) throw notFound('case');
     // Assignment events name internal staff accounts: shown to the organisation's support staff, not to the reporter.
-    const staff = hasPerm(p, 'support.manage', sc.tenant_id as string);
+    const staff = mayHandle(p, sc);
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT kind, body, actor_user_id, created_at FROM case_events WHERE case_id=$1 AND ($2 OR kind <> 'assigned') ORDER BY id`, [c.req.param('id'), staff]))).rows;
     return c.json({ data: rows.map((r) => ({ kind: r.kind, body: r.body, byOperator: r.actor_user_id !== sc.reporter_user_id, createdAt: iso(r.created_at) })) });
   });
@@ -115,7 +124,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, Reply);
     const sc = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!sc || !hasPerm(p, 'support.manage', sc.tenant_id as string)) throw notFound('case');
+    if (!sc || !mayHandle(p, sc)) throw notFound('case');
     if (req.expectedState && req.expectedState !== sc.state) throw new ApiError('conflict', `the case is now ${sc.state}; reload it`);
     if (sc.state === 'resolved' && req.state !== 'open') throw new ApiError('conflict', 'the case is resolved; reopen it to reply');
     const next = req.state ?? (sc.state === 'open' ? 'waiting' : sc.state);
@@ -145,15 +154,15 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
   }
   app.get('/v1/support/cases/:id/assignees', async (c) => {
     const p = requireAuth(c);
-    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT tenant_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!sc || !hasPerm(p, 'support.manage', sc.tenant_id as string)) throw notFound('case');
+    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT tenant_id, site_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
+    if (!sc || !mayHandle(p, sc)) throw notFound('case');
     return c.json({ data: await supportStaff(sc.tenant_id as string) });
   });
   app.post('/v1/support/cases/:id/assign', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, Assign);
-    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, state, assignee_user_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!sc || !hasPerm(p, 'support.manage', sc.tenant_id as string)) throw notFound('case');
+    const sc = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, site_id, state, assignee_user_id FROM support_cases WHERE id=$1', [c.req.param('id')]))).rows[0];
+    if (!sc || !mayHandle(p, sc)) throw notFound('case');
     if (sc.state === 'resolved') throw new ApiError('conflict', 'a resolved case is not reassigned');
     if (req.expectedAssigneeUserId !== undefined && (sc.assignee_user_id ?? null) !== req.expectedAssigneeUserId) throw new ApiError('conflict', 'the case was assigned by someone else meanwhile; reload it');
     if (req.userId && !(await supportStaff(sc.tenant_id as string)).some((x) => x.userId === req.userId)) throw new ApiError('unprocessable', 'the assignee must handle support in this organisation');
@@ -175,7 +184,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, Decision);
     const sc = (await deps.db.sys((q) => q.query<Row>(`SELECT sc.*, coalesce(sc.payment_id, (SELECT id FROM payments WHERE session_id=sc.session_id ORDER BY created_at DESC LIMIT 1)) AS pay_id FROM support_cases sc WHERE sc.id=$1`, [c.req.param('id')]))).rows[0];
-    if (!sc || !hasPerm(p, 'payments.refund', sc.tenant_id as string)) throw notFound('case');
+    if (!sc || !mayHandle(p, sc, 'payments.refund')) throw notFound('case');
     if (sc.decision) throw new ApiError('conflict', `already decided: ${sc.decision}`);
     if (req.decision === 'refund' && !sc.pay_id) throw new ApiError('unprocessable', 'case has no payment to refund');
     if (req.decision === 'refund' && !req.amountMinor && !sc.requested_amount_minor) throw new ApiError('bad_request', 'amountMinor required');

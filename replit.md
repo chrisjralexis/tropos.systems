@@ -5,8 +5,7 @@
 Tropos Systems is the intended corporate identity for REAP's existing Operations,
 Energy, Driver, Transition and Core ecosystem. Preserve product names, established
 visuals, architecture and stack; do not recreate the apps or perform a rebrand.
-Work incrementally, making Phase A/B validation and safe ecosystem access the
-prerequisite for broader QA and commercial improvements.
+What is done and what is open: `docs/00-current-status.md`.
 
 Use a separate feature branch from the approved development baseline. Do not
 merge, force-push, change main or overwrite concurrent Claude Code work. Do not
@@ -16,7 +15,7 @@ data or equipment. Never weaken security or fabricate successful responses.
 
 ## Setup and startup
 
-- Node 22+, npm workspaces; install from the existing lockfile with `npm ci`.
+- Node 22.13 or later, npm workspaces; install from the existing lockfile with `npm ci`.
 - Read `AGENTS.md` before editing, including its versioned Expo guidance.
 - **Before running on Replit, confirm Tools & files → Networking → Private
   preview is enabled.** Do not run or share development personas through an
@@ -35,8 +34,9 @@ data or equipment. Never weaken security or fabricate successful responses.
   Stopping/restarting this demo discards its in-memory changes.
 - Use the Run button to start that workflow; the existing
   Experience Centre is `/start.html` on Operations (internal port 3000).
-- Internal ports: Operations 3000, Energy 5174, Transition 5176, Driver web
-  8081, Core API 4000. Do not assume external-port URLs work without browser tests.
+- Internal ports: Operations 3000, Energy 5174, Transition 5176, Field 5177,
+  Driver web 8081, Core API 4000. `HOST=0.0.0.0` in `.replit` lets the private
+  preview reach them; on an ordinary computer the demo listens there only. Do not assume external-port URLs work without browser tests.
 - The synthetic Core demo supports embedded PGlite; do not provision or migrate
   an external database merely to run it. Demo startup migrates/seeds its
   isolated database. Check environment configuration before any database action.
@@ -79,5 +79,4 @@ uploaded briefs, databases or raw generated evidence. The retained investigation
 branch contains local-only metadata in its history and must not be pushed.
 Use only the separately sanitised publication ref and exact SHA approved by
 the owner; see `docs/qa/claude-core-remediation-handover.md`. Preserve existing
-Claude Code work and the private workspace settings. Do not begin Phase C.3
-under the consolidation request.
+Claude Code work and the private workspace settings.

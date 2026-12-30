@@ -9,7 +9,7 @@
 // indicator that depends on a simulated input is labelled simulated, never measured.
 export type Provenance = 'measured' | 'reported' | 'calculated' | 'estimated' | 'simulated' | 'unavailable';
 import { DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, daylightQuarters, expectedBy, MIN_COVERAGE } from './coverage';
-import { energyValueMinor, shareText, solarDays, solarUse, withheld, type BatteryDays, type Quarter, type SolarReason, type SolarUse } from './solar-use';
+import { energyValueMinor, shareText, solarDays, solarUse, withheld, type BatteryDays, type Quarter, type SolarEvidence, type SolarReason, type SolarUse } from './solar-use';
 import { localDate, localHour } from './periods';
 
 export interface KpiMethod { id: string; name: string; unit: string; formula: string; period: string; provenance: Exclude<Provenance, 'unavailable'>; requires: string; standard?: string }
@@ -123,6 +123,17 @@ export function solarUseOf(i: Pick<PerformanceInput, 'intervals' | 'days' | 'tim
   return solarUse(solarDays(quarters, battery), { battery, kwp: i.dcKwp, first: localDate(new Date(from), i.timeZone), expected: expectedBy({ from: new Date(from), to: new Date(to), days: i.days }, new Date(i.now ?? to + 86_400_000), i.timeZone) });
 }
 
+/** What a sum of the period does not contain, for the indicators and for the page alike. null: it is the whole. */
+export function totalNotes(e: SolarEvidence): { generation: string | null; gridImport: string | null; gridExport: string | null } {
+  const n = (x: number) => x.toLocaleString('en-GB'), hiding = (w: { all: number; read: number }, what: string) => (w.all > 0 && w.read < w.all - 1e-9 ? `not read in quarter hours with ${shareText(w.all - w.read, w.all)} of the energy that could have been ${what}; what is missing is not counted as zero` : null);
+  return { generation: e.daylightGeneration < e.expectedDaylight ? `covers ${n(e.daylightGeneration)} of the ${n(e.expectedDaylight)} quarter hours between 06:00 and 18:00; what is missing is not in this figure` : null,
+    gridImport: hiding(e.importable, 'imported'), gridExport: hiding(e.exportable, 'exported') };
+}
+/** False when nothing but the night was read and its readings are zero. Before the sun has risen on a day that is still running, zero is right. */
+export const daylightWasRead = (e: Pick<SolarEvidence, 'daylightGeneration' | 'expectedDaylight'>, generationKwh: number): boolean => generationKwh > 0 || e.daylightGeneration > 0 || e.expectedDaylight === 0;
+export const ONLY_NIGHT = 'only the night was read, so it is not known what the sun gave';
+export const NO_FACTOR = 'no emission factor is recorded for the territory of this facility';
+
 /** All indicators for one site and period. */
 export function computePerformance(i: PerformanceInput): KpiValue[] {
   // In the order of time: a database returns the same rows in another order after a correction, and adding them up differently changes the last digit.
@@ -152,16 +163,18 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
     out.push({ id, value, unit: KPI_METHODS.find((m) => m.id === id)!.unit, provenance: value == null ? 'unavailable' : provenance, ...(note ? { note } : {}), ...(reason === 'partial' ? { partial: true as const } : reason ? { reason } : {}) });
 
   // Generation is judged by daylight as well: 4 % of a day is nothing at night and a sixth of the energy at noon.
-  const use = solarUseOf(i), unread = use.evidence.expectedDaylight - use.evidence.daylightGeneration;
-  const dayNote = unread > 0 ? `covers ${use.evidence.daylightGeneration.toLocaleString('en-GB')} of the ${use.evidence.expectedDaylight.toLocaleString('en-GB')} quarter hours between 06:00 and 18:00; what is missing is not in this figure` : undefined;
-  add('generation', G.length ? r1(gen) : null, weakest(G, ['gen']), G.length ? coverNote(G) ?? dayNote : 'no generation data in the period');
-  add('specific_yield', G.length && i.dcKwp > 0 ? Math.round((gen / i.dcKwp) * 100) / 100 : null, weakest(G, ['gen'], 'calculated'), coverNote(G));
+  const use = solarUseOf(i), dayNote = totalNotes(use.evidence).generation ?? undefined;
+  // Stage 5: a zero of the night says nothing about the day. Only that was read: what the sun gave is not known, and neither is what is worked out from it.
+  const seenByDay = daylightWasRead(use.evidence, gen), known = G.length > 0 && seenByDay, unknown = G.length ? ONLY_NIGHT : 'no generation data in the period', part = coverNote(G) ?? dayNote;
+  add('generation', known ? r1(gen) : null, weakest(G, ['gen']), known ? part : unknown);
+  add('specific_yield', known && i.dcKwp > 0 ? Math.round((gen / i.dcKwp) * 100) / 100 : null, weakest(G, ['gen'], 'calculated'), known ? part : unknown);
   const poa = total(G.map((x) => x.poa ?? 0));
   add('performance_ratio', poaComplete && poa > 0 ? pct(gen / i.dcKwp / poa) : null, weakest(G, ['gen', 'poa'], 'calculated'), poaComplete ? undefined : 'needs measured irradiation for every interval — not shown without it');
   add('expected_generation', expected == null ? null : r1(expected), 'estimated', expected == null ? (!G.length ? 'no generation data in the period' : coveredDays > 0 ? 'reference yield not configured' : 'no generation data in daylight hours') : undefined);
   // C.9.0 (KPI-01): a result derived from simulated inputs is simulated, whatever the method (weakest input wins).
-  add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, ['gen'], 'estimated'));
-  add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, ['gen'], 'estimated'));
+  // Both are of the days that were read, and say so: seven days of a month are not the losses of the month (stage 5).
+  add('performance_deviation', expected ? pct((gen - expected) / expected) : null, weakest(G, ['gen'], 'estimated'), part);
+  add('generation_losses', expected == null ? null : r1(Math.max(0, expected - gen)), weakest(G, ['gen'], 'estimated'), part);
   const dayData = inService(daylight);
   // Phase 6.5: availability needs telemetry for (nearly) the whole daylight period. Dividing by REPORTED intervals
   // only made half a day of data look like 100 %; alarms alone (no telemetry) made inverters look 100 % available.
@@ -179,9 +192,9 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   } else add('inverter_availability', null, 'calculated', 'no inverters registered');
   // Import and export are independent channels: one being metered says nothing about the other.
   // A total to which the readings of the busiest hours are missing is not the total: what they could hide is weighed in energy (domain/solar-use.ts).
-  const hiding = (w: { all: number; read: number }, what: string) => (w.all > 0 && w.read < w.all - 1e-9 ? `not read in quarter hours with ${shareText(w.all - w.read, w.all)} of the energy that could have been ${what}; what is missing is not counted as zero` : undefined);
-  add('grid_import', I.length ? r1(val(I, 'imp')) : null, weakest(I, ['imp']), I.length ? coverNote(I) ?? hiding(use.evidence.importable, 'imported') : 'no grid import data');
-  add('grid_export', E.length ? r1(val(E, 'exp')) : null, weakest(E, ['exp']), E.length ? coverNote(E) ?? hiding(use.evidence.exportable, 'exported') : 'no grid export data');
+  const parts = totalNotes(use.evidence);
+  add('grid_import', I.length ? r1(val(I, 'imp')) : null, weakest(I, ['imp']), I.length ? coverNote(I) ?? parts.gridImport ?? undefined : 'no grid import data');
+  add('grid_export', E.length ? r1(val(E, 'exp')) : null, weakest(E, ['exp']), E.length ? coverNote(E) ?? parts.gridExport ?? undefined : 'no grid export data');
   // Solar use and money: what the meters can prove, and otherwise the reason why there is no figure (domain/solar-use.ts).
   const GE = both('gen', 'exp'), self = use.selfConsumption;
   if (withheld(self)) add('self_consumption', null, 'calculated', self.text, self.reason);
@@ -201,7 +214,7 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   // With a battery the bill changes for other reasons than the sun, too. Without one the two would be the same figure twice.
   if (use.battery && withheld(system)) add('system_savings', null, 'estimated', system.text, system.reason);
   else if (use.battery && !withheld(system)) add('system_savings', money ? energyValueMinor(system.value.avoidedImportKwh, system.value.exportedKwh, tariff, credit) : null, weakest(ok, ['cons', 'imp', 'exp'], 'estimated'), money ? moneyNote(system.note) : 'no tariff is recorded for this facility');
-  add('avoided_emissions', i.emissionFactorKgPerKwh != null && G.length ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'), G.length ? dayNote : 'no generation data in the period');
+  add('avoided_emissions', i.emissionFactorKgPerKwh != null && known ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'), !known ? unknown : i.emissionFactorKgPerKwh == null ? NO_FACTOR : part);
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
   const byDay = inService(inDaylight(anyData)).length / daylightExpected;
   add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated', i.days > 0 && onlyNightsMissing(cover(anyData), byDay) ? NIGHTS_MISSING : undefined);

@@ -59,6 +59,8 @@
   and a sparse answer and fails when a sample appears, or when a new value is in neither list.
 - **Amounts** are shown in the currency they were recorded in (`src/model/money.ts`). Nothing is converted.
 - **Lists:** Core orders what is open first and says `truncated` when it left something out; the screen repeats it with `endOfList` (`packages/shared`). A number is never counted from a list that has a limit: ask Core for it.
+- **Sites of a role:** a membership can be limited to some sites. Core applies it to every list, session, payment, refund, price and report, and refuses what is about the whole organisation. No screen sends such a limit yet.
+- **Depots:** the load is that of the vehicles that charge at the depot's recorded site. Without one it is "—", with the reason.
 - **Commands:** the charger dialog offers what it can send (hard reset). An unanswered command is "outcome unknown".
 - **Support:** a reply is written in the case panel. The driver receives it as a notification in Tropos Driver. Tropos sends
   nothing to WhatsApp or by telephone, and the panel says so.

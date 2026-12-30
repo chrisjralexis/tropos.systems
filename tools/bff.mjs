@@ -18,6 +18,7 @@
 //   • /api/* is a same-origin proxy to Core (bearer token from memory); bodies ≤ 64 KB, except the
 //     document upload route (15 MB) and the energy CSV import (8 MB, the Core API's limit).
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -315,6 +316,9 @@ export function keepAlive(server) {
  * its whole grace period and then killed the web server in the middle of its requests. Now: no new connections, the running
  * requests are finished, then the end; at most eight seconds.
  */
+/** Where a web server listens: everywhere, as a container needs it, or on the one address in HOST (the demonstration: this computer only). */
+export const listenHost = (usual = '0.0.0.0', env = process.env) => (isIP(env.HOST ?? '') ? env.HOST : usual);
+
 export function stopOnSignal(server, graceMs = 8_000) {
   for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => {
     server.close(() => process.exit(0));

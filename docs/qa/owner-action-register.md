@@ -6,49 +6,8 @@ The order to take them in is in the [dependency-based roadmap](../89-roadmap-c9-
 
 ## What is still to decide, in order of importance
 
-Brought up to date on 24 December 2026, after the independent audit (C.11A). Every open entry of the table below is named here once. Costs: [93](../93-infrastructure-schedule-and-budget.md). The way to staging in the order of the work, with what each step needs first: [111 §6](../111-developer-takeover-package.md#6-the-way-to-private-staging-in-order). What each step of a staging system needs: [107](../107-staging-readiness.md).
-
-**Now, without cost**
-
-| # | Decision | Why in this place |
-|---:|---|---|
-| 1 | **OA-C9V-02** a second administrator (deferred; please look at it again) | If one account is lost, everything stops |
-| 2 | **OA-03** confirm secret scanning and push protection | The repository is public |
-| 3 | **OA-C107-02** the rule for a rollback with closed facilities | A rule made in an emergency is a bad one |
-| 4 | **OA-38** the owner tries the applications ([guide](c10.6-owner-testing-guide.md)) · **OA-C104-01** a new developer tries the first day | Shows what the developer no longer sees |
-
-**To get a private staging system**
-
-| # | Decision | Why in this place |
-|---:|---|---|
-| 5 | **OA-14** the budget · **OA-C109-01** the professional developer | Nothing can be ordered without the first, and nobody sets it up without the second |
-| 6 | **OA-09** domain and DNS · **OA-10, OA-33** server · **OA-11** PostgreSQL · **OA-12** storage · **OA-13** identity provider | They take the longest |
-| 7 | **OA-C11A-01** a new candidate, `1.0.0-rc.5` · **OA-C105-01** `libc6` ([one page to decide on](../security/c11a-release-security-decision.md)) | rc.4 does not have the corrections of the audit. `libc6` stops the image: decide when the server is ready, after a new scan |
-| 8 | **OA-42, OA-C9R-01** HAProxy, ClamAV, Traefik | The same scan |
-| 9 | **OA-24, OA-40** publish the image, privately · **OA-08** GitHub environments | Needs 7 |
-| 10 | **OA-39** who may reach staging · **OA-27** who answers an incident · **OA-C9V-06** database login · **OA-C961-02** storage check · **OA-C96-02, OA-C106-03** the daily look for forgotten files | While it is set up |
-| 11 | **OA-C9I-03** Field and gateways on staging, or later · **OA-37** acceptance | At the end |
-
-**Before a pilot with a real customer**
-
-| # | Decision |
-|---:|---|
-| 12 | **OA-15** counsel: agreement, privacy, terms · **OA-C11B-01** what a customer receives in the copy of its records · **OA-C963-02** how long evidence is kept · **OA-C108-02** who approves that a person's data is erased. **All of it in one package: [108](../108-first-pilot-review-package.md)** |
-| 13 | **OA-21** independent penetration test |
-| 14 | **OA-C963-01** who may approve which report · **OA-C106-01** closing a facility, replaced equipment, report sentences · **OA-C961-01, OA-C961-03, OA-C96-01** commissioning rules |
-| 15 | **OA-C9R-02** pilot engineer and support · **OA-C9R-03** pilot criteria · **OA-20** pilot customers and Huawei access · **OA-29** other makers |
-| 16 | **OA-C10-01** engineering review of the Copilot's statements · **OA-28** review with a screen reader |
-| 17 | **OA-19, OA-34** e-mail · **OA-35** Driver build accounts · **OA-C101-01, OA-C101-02** notice for fleet drivers, telephone help |
-| 18 | **OA-C106-02** alert limit, **OA-ST-01** how long gateway readings are kept, with the first real gateway |
-
-**Before commercial use, or whenever REAP wants it**
-
-| # | Decision |
-|---:|---|
-| 19 | **OA-04** licence · **OA-05** trade mark · **OA-18, OA-30** prices · **OA-C963-03** promised response times · **OA-36** share of a charger host |
-| 20 | **OA-26**, **OA-C11A-02** the website and the name of the first service: [six answers on one page](../106-website-publication-runbook.md#0--for-the-owner-one-page) |
-| 21 | **OA-C9H-01, 02, 03** employee trial, Edge laboratory, gateways to buy |
-| 22 | **OA-16, OA-17, OA-31** external AI · **OA-22** statistics authority · **OA-23** drones · **OA-C96-03** competitor pages |
+**On one page, in order, with a recommendation, the cheaper way and what waiting costs: [122](../122-owner-decisions.md).** It replaces the list that stood here. The table below is the history: every entry with its number, also the small ones
+that a developer proposes and the owner only confirms.
 
 **Done:** merge to `main`, branch protection with eight checks, the tags of rc.1 to rc.4 (OA-01, 02, 06, 07, 25, 41, OA-C9V-01, 03, 04, 05, OA-C102-01, 02, OA-C105-02, OA-C107-01, OA-C108-01, OA-C108A-02 and the entries marked so below).
 

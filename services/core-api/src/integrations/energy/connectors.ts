@@ -6,7 +6,7 @@
 // API documentation; NOT yet verified against a live account — status stays "awaiting credentials"
 // until REAP confirms the manufacturer and authorises a key (see docs/22-vendor-integrations.md).
 import { adapter, type NormalisedInterval } from './vendors';
-import { createHuaweiClient, HuaweiError, localDayStart, normaliseHourly } from './huawei';
+import { createHuaweiClient, HuaweiError, localDayStart, normaliseHourly, qualityCheckQuarter } from './huawei';
 
 export type ConnectorErrorKind = 'auth' | 'rate_limited' | 'unavailable' | 'bad_payload' | 'not_found';
 export class ConnectorError extends Error {
@@ -23,8 +23,9 @@ export interface ReadOnlyConnector {
   /** pending_official_spec: built to unconfirmed vendor material — cannot be enabled live until confirmed. */
   verification: 'implemented_to_public_docs' | 'pending_official_spec' | 'verified_live';
   fetchWindow(input: { sourceRef: string; from: Date; to: Date; credential: string; tzOffsetH: number; baseUrl: string }, fetchImpl: typeof fetch): Promise<unknown>;
-  /** ctx.capacityKwp (the site's DC capacity) enables plausibility checks where the vendor gives hourly data. */
-  normalise(payload: unknown, tzOffsetH: number, ctx?: { capacityKwp: number | null }): NormalisedInterval[];
+  /** What the vendor says is not believed without a look: a value that is impossible for ctx.capacityKwp (the site's DC capacity) or below zero is `suspect` and
+   *  has no value; the raw answer is kept. ctx.timeZone turns local times into instants, also over a change of the clocks. */
+  normalise(payload: unknown, tzOffsetH: number, ctx?: { capacityKwp: number | null; timeZone?: string }): NormalisedInterval[];
 }
 
 const localDate = (d: Date, tz: number) => new Date(d.getTime() + tz * 3_600_000).toISOString().slice(0, 10);
@@ -56,8 +57,11 @@ export const solarEdge: ReadOnlyConnector = {
     if (!r.ok) throw failure(r.status, 'SolarEdge');
     try { return await r.json(); } catch { throw new ConnectorError('bad_payload', 'SolarEdge: response is not JSON'); }
   },
-  normalise(payload, tzOffsetH) {
-    try { return adapter('solaredge.monitoring')!.normalise(payload, { tzOffsetH }); }
+  normalise(payload, tzOffsetH, ctx) {
+    try {
+      return adapter('solaredge.monitoring')!.normalise(payload, { tzOffsetH, timeZone: ctx?.timeZone })
+        .map((r) => { const quality = qualityCheckQuarter(r.generationKwh, ctx?.capacityKwp ?? null); return { ...r, quality, generationKwh: quality === 'good' ? r.generationKwh : null }; });
+    }
     catch (e) { throw new ConnectorError('bad_payload', (e as Error).message); }
   },
 };

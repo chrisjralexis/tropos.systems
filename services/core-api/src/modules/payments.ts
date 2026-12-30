@@ -10,7 +10,7 @@ import type { Deps, Env } from './common';
 import { idempotencyKey } from '@tropos/shared';
 import { walletCurrency } from './charging';
 import { audit, body, idempotent, newId, num, requireAuth, systemActor } from './common';
-import { hasPerm } from '../auth/principal';
+import { wholeOrg } from '../auth/principal';
 import { ApiError } from '../http/errors';
 import { allocateReceipt } from '../services/payments';
 import { notify } from './driver';
@@ -243,7 +243,7 @@ export function registerPayments(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const q = Recon.safeParse({ date: c.req.query('date'), tenantId: c.req.query('tenantId') });
     if (!q.success) throw new ApiError('bad_request', 'date (YYYY-MM-DD) and tenantId are required');
-    if (!hasPerm(p, 'payments.reconcile', q.data.tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
+    if (!wholeOrg(p, 'payments.reconcile', q.data.tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
     return c.json(await reconcile(deps, q.data.date, q.data.tenantId));
   });
 }

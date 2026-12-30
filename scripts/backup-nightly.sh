@@ -13,6 +13,7 @@
 set -Eeuo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 settings="${1:?settings file}"; dir="${2:?folder}"
+[ -r "$settings" ] || { echo "$settings: not there, or this account may not read it" >&2; exit 2; }
 [ "$(stat -c %a "$settings")" = 600 ] || [ "$(stat -c %a "$settings")" = 400 ] || { echo "$settings holds passwords and can be read by others: chmod 600" >&2; exit 2; }
 set -a; . "$settings"; set +a
 trap 'say_failed "The nightly backup"' ERR

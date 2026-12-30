@@ -13,11 +13,10 @@
 //                       the launcher then offers nothing to install.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statfsSync } from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { npmCommand, startedDirectly, whoHoldsPort } from './platform.mjs';
+import { npmCommand, portFree, startedDirectly, whoHoldsPort } from './platform.mjs';
 
 export const DEMO_PORTS = [
   { port: 3000, name: 'Operations and Experience Centre' }, { port: 4000, name: 'Core API' }, { port: 5174, name: 'Energy' },
@@ -30,10 +29,10 @@ const SENSITIVE = /^(DATABASE_URL|AI_|ANTHROPIC_|OPENAI_|MAIL_|SMTP_|S3_|AWS_|OI
 /** Parse "v22.11.0" → [22, 11, 0]. */
 export const parseVersion = (v) => String(v).replace(/^v/, '').split('.').map((n) => Number.parseInt(n, 10) || 0);
 
-/** Node: 22 is the tested baseline; 23+ usually works but is not what CI tests; under 22 is refused. */
+/** Node: 22.13 is the least that the packages of the lockfile accept (React Native, Metro); 23+ usually works but is not what CI tests. */
 export function checkNode(version = process.version) {
-  const [major] = parseVersion(version);
-  if (major < 22) return { level: 'fail', title: `Node.js ${version} is too old`, fix: 'Install Node.js 22 LTS from https://nodejs.org (or `nvm install 22`), open a new terminal, and run this check again.' };
+  const [major, minor = 0] = parseVersion(version);
+  if (major < 22 || (major === 22 && minor < 13)) return { level: 'fail', title: `Node.js ${version} is too old: Tropos needs 22.13 or later`, fix: 'Install Node.js 22 LTS from https://nodejs.org (or `nvm install 22`), open a new terminal, and run this check again.' };
   if (major > 22) return { level: 'warn', title: `Node.js ${version} (tested baseline is 22)`, fix: 'It will probably work. If anything fails, switch to Node.js 22 LTS (`nvm use 22`).' };
   return { level: 'ok', title: `Node.js ${version}` };
 }
@@ -49,10 +48,7 @@ export function explainGitFailure(stderr = '', platform = process.platform) {
 /** Free disk in bytes for the repository volume (null when the platform does not report it). */
 export function freeBytes(dir) { try { const s = statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; } }
 
-export const portFree = (port) => new Promise((resolve) => {
-  const s = net.createServer().once('error', () => resolve(false)).once('listening', () => s.close(() => resolve(true)));
-  s.listen(port, '0.0.0.0');
-});
+export { portFree };
 
 const sh = (cmd, args, cwd) => {
   try { return { ok: true, out: execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 }).trim() }; }

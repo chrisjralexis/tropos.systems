@@ -12,6 +12,17 @@
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
 | [6. Outside validation](#6-validation-by-others) | 0 | 7 |
 
+**Compared with the repository on 30 December 2026 (Stage 5): the numbers stand.** What each of the 39 open points waits for:
+
+| Waits for | Points | |
+|---|---:|---|
+| Software of Tropos | 0 | What Stage 5 found was corrected: a settings check that refused a correct file, a recovery that believed too much, settings of the backup that nobody looked at |
+| A decision of the owner | 7 | Part 2; with recommendations, the cheaper way and what waiting costs: [122](122-owner-decisions.md) |
+| An account in REAP's name | 6 | Part 3 |
+| A provider: server, database, storage, names | 10 | Part 4. All of it was rehearsed on one machine with stand-ins |
+| The staging system itself | 9 | Part 5. Rehearsed as well, and still open: a rehearsal accepts nothing |
+| People from outside | 7 | Part 6. A walk through the first day by an AI on 30 December ([what it found](handbook/04-local-setup.md#if-tropos-does-not-start) is corrected) takes the place of none of them |
+
 No amount is spent without the owner's approval. The only estimate is in [93](93-infrastructure-schedule-and-budget.md).
 
 ## 1. Software: done
@@ -25,12 +36,12 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 3 | Android and iOS compile, unsigned | Workflow "Native build" |
 | 4 | Start on Windows; developer commands on Windows and macOS | Workflows "Windows start-up", "Developer tasks on Windows and macOS" |
 | 5 | Image: no shell, no package manager, not run as administrator; started with worker, web servers and the way in for gateways | CI, container jobs |
-| 6 | Upgrade from rc.4 with data that rc.4 made; 82 migrations. Earlier: from rc.3 and rc.2 | [114](114-upgrade-from-rc4.md); [Readiness §16](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4), [§15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
+| 6 | Upgrade from rc.4 with data that rc.4 made; 82 migrations then. Earlier: from rc.3 and rc.2 | [114](114-upgrade-from-rc4.md); [Readiness §16](qa/c10.2-release-readiness.md#16-nomination-of-100-rc4), [§15](qa/c10.2-release-readiness.md#15-nomination-of-100-rc3) |
 | 7 | Backup and restore on a **new** server and bucket: every table compared by content, every file by its hash | `scripts/staging-rehearsal.mjs recover`, in CI; [58 §3](58-operations-runbook.md) |
 | 8 | Sign-in through an identity provider (a simulated one), invitations | CI, container and browser jobs |
 | 9 | Uploads stay locked until the scanner answers; the scanner stopped | CI, scanner job |
 | 10 | Separate database roles; encrypted connection to the database is required | CI; `deploy/managed-db-setup.sql` |
-| 11 | A check of the staging settings before the start: missing, contradictory, unsafe, or replaced by a variable of the shell | `scripts/check-deploy.mjs` |
+| 11 | A check of the staging settings before the start: missing, contradictory, unsafe, replaced by a variable of the shell, or read by nothing; and the settings of the nightly backup | `scripts/check-deploy.mjs`, with `--backup`; the filled-in template passes it in CI |
 | 12 | Field and the way in for gateways, off unless chosen | [103](103-field-edge-staging-package.md) |
 | 13 | The way back, with its limits; an image that would show a closed facility as operating is refused by the database | [42](42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision) |
 | 14 | Two API copies, restarted one after the other without a failed request | Repeated with the exact rc.3 on 23 December 2026: 1,314 requests, none failed. Since C.10.8 part of CI |

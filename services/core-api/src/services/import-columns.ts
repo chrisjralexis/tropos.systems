@@ -23,17 +23,20 @@ const isKwhPerM2 = (s: string) => /^(kwh|kilowatthours?)(\/|per)?(m2|sqm|squarem
 const POWER = new Set(['w', 'kw', 'mw', 'gw', 'wp', 'kwp', 'mwp', 'va', 'kva', 'mva', 'var', 'kvar', 'watt', 'watts', 'kilowatt', 'kilowatts', 'megawatt', 'megawatts']);
 const ENERGY = new Set(['wh', 'mwh', 'gwh', 'twh', 'j', 'kj', 'mj', 'gj', 'tj', 'btu', 'mbtu', 'mmbtu', 'therm', 'therms', 'cal', 'kcal', 'vah', 'kvah', 'kvarh', 'watthour', 'watthours', 'megawatthour', 'megawatthours', 'gigawatthour', 'gigawatthours', 'joule', 'joules', 'kilojoules', 'megajoules', 'gigajoules']);
 const OTHER = new Set(['a', 'ka', 'amp', 'amps', 'v', 'kv', 'volt', 'volts', 'hz', '%', 'percent', 'kwh/kwp']);
-type UnitKind = 'kwh' | 'power' | 'energy' | 'other';
+/** `irradiation`: energy on a square metre. It is the unit of poa_irradiation and of no other channel (stage 5: generation in kWh/m² was stored as kWh). */
+type UnitKind = 'kwh' | 'irradiation' | 'power' | 'energy' | 'other';
 /** The unit that a text names, or null when it is no unit. */
 export function unitOf(text: string): UnitKind | null {
   const t = tight(text); if (!t) return null;
-  if (isKwh(text) || isKwhPerM2(text)) return 'kwh';
+  if (isKwh(text)) return 'kwh';
+  if (isKwhPerM2(text)) return 'irradiation';
   if (POWER.has(t) || /^(k|m)?w(\/|per)?m2$/.test(t)) return 'power';
   if (ENERGY.has(t) || /^(wh|mwh|mj|kj|j)(\/|per)?(m2|cm2|sqm)$/.test(t)) return 'energy';
   if (OTHER.has(t)) return 'other';
   return /^[a-z]*wh(\/|per|$)/.test(t) || /^(k|m|g)?(watt|joule)/.test(t) ? 'other' : null; // "kWh/15min": a unit, but not one that Tropos reads
 }
 const instead = (kind: UnitKind, channel: FileChannel | null) => (channel === 'poa_irradiation' ? 'convert the values first (kWh/m² for each interval), or take the column out'
+  : kind === 'irradiation' ? 'this is the energy of the sun on a square metre, not the energy of the facility. Export the energy of each interval in kWh'
   : kind === 'power' ? 'this is power, not energy. Export the energy of each interval in kWh; Tropos does not turn power into energy' : 'convert the values first and write kWh, or export the file in kWh');
 
 export interface Heading { /** The heading without its unit, as it is compared. */ name: string; channel: FileChannel | null; /** kWh is written in it. */ unit: UnitKind | null; /** A channel of Tropos in another unit. */ wrong: UnitKind | null }
@@ -41,7 +44,7 @@ export interface Heading { /** The heading without its unit, as it is compared. 
 export function readHeading(title: string): Heading {
   const h = plain(title), bracket = /^(.*?)_?[([]([^)\]]*)[)\]]$/.exec(h), tail = /^(.*)_([a-z]+(?:[_/](?:m2|m²))?)$/.exec(h);
   for (const [head, unit] of [[h, ''], ...(bracket ? [[bracket[1]!, bracket[2]!]] : []), ...(tail ? [[tail[1]!, tail[2]!]] : []), ...(/^(.+)kwh$/.test(h) ? [[h.slice(0, -3), 'kwh']] : [])] as [string, string][]) {
-    const kind = unit ? unitOf(unit) : null, name = head.replace(/_$/, ''), channel = NAMES.find(([n]) => n === name)?.[1] ?? null;
+    const named = unit ? unitOf(unit) : null, name = head.replace(/_$/, ''), channel = NAMES.find(([n]) => n === name)?.[1] ?? null, kind = named === 'irradiation' && channel === 'poa_irradiation' ? 'kwh' : named;
     if (unit && !kind) continue;
     if (!unit) { if (channel) return { name, channel, unit: null, wrong: null }; continue; }
     // One letter after an underscore can be a phase ("consumption_a"); in brackets it is a unit.
@@ -126,7 +129,7 @@ export function readColumns(titles: string[], headings: Heading[], headerLine: n
   const first = rows[0];
   if (first && first.cells.filter((x) => x.trim()).length > 1 && first.cells.every((x, i) => !x.trim() || unitOf(x) != null || !headings[i]?.channel && !/\d/.test(x)) && headings.some((h, i) => h.channel && unitOf(cell(first, i)) != null)) {
     const at = headings.findIndex((h, i) => h.channel && unitOf(cell(first, i)) != null);
-    problems.push({ line: first.line, message: `this line holds units (${quote(cell(first, at))}), not a reading. Write the unit in the heading, for example "Generation (kWh)", and take this line out${unitOf(cell(first, at)) === 'kwh' ? '' : `; ${instead(unitOf(cell(first, at))!, headings[at]!.channel)}`}` });
+    problems.push({ line: first.line, message: `this line holds units (${quote(cell(first, at))}), not a reading. Write the unit in the heading, for example "Generation (kWh)", and take this line out${unitOf(cell(first, at)) === 'kwh' || headings[at]!.channel === 'poa_irradiation' && unitOf(cell(first, at)) === 'irradiation' ? '' : `; ${instead(unitOf(cell(first, at))!, headings[at]!.channel)}`}` });
     return { problems, understood, read: () => ({ row: new Set(), channels: new Map() }) };
   }
   for (const i of others) {
@@ -142,7 +145,8 @@ export function readColumns(titles: string[], headings: Heading[], headerLine: n
     if (named || units.length) {
       if (named && unit.channel && !headings.some((x) => x.channel === unit.channel)) continue; // about a channel that is not in the file
       for (const x of said) {
-        if (x.kind === 'kwh') continue;
+        const about = unit?.channel ? [unit.channel] : headings.flatMap((h) => h.channel ?? []);
+        if (x.kind === 'kwh' || (x.kind === 'irradiation' && about.length > 0 && about.every((c) => c === 'poa_irradiation'))) continue;
         if (x.kind) problems.push({ line: x.line, message: `${quote(title)} says ${quote(x.text)}, not kWh: ${instead(x.kind, unit?.channel ?? null)}` });
         // "Unit: Chiller 2" beside headings that say kWh is a part of the building. What could be a unit in another spelling is asked about.
         else if (named && !unit.channel && !/w|joule|cal|btu|therm|°|\//i.test(x.text) && headings.every((h) => !h.channel || h.unit === 'kwh')) continue;

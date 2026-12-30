@@ -66,21 +66,25 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   }));
   const SitePatch = z.object({ name: z.string().trim().min(3).max(120).optional(), dcKwp: z.number().positive().max(100_000).optional(), refYieldPerDay: z.number().min(2).max(7).optional(),
     acKw: z.number().positive().max(100_000).optional(), lat: z.number().min(11.9).max(12.6).optional(), lng: z.number().min(-61.85).max(-61.3).optional(), commissionedOn: NO_DIRECT_COMMISSIONING, targetCommissioningOn: z.iso.date().optional(),
-    importTariffMinorPerKwh: z.number().int().min(0).max(1000).optional(), exportCreditMinorPerKwh: z.number().int().min(0).max(1000).optional() });
+    importTariffMinorPerKwh: z.number().int().min(0).max(1000).optional(), exportCreditMinorPerKwh: z.number().int().min(0).max(1000).optional(),
+    /** Somebody has compared both rates with the bill of the utility. A rate that is changed without saying so is a placeholder again (stage 5: no door wrote the mark, and a changed rate kept it). */ tariffsConfirmed: z.boolean().optional() });
   app.post('/v1/energy/sites/:id/update', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, SitePatch);
     const s = await writable(p, c.req.param('id'));
     await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const before = (await q.query<Row>('SELECT *, target_commissioning_on::text AS target_commissioning_on FROM energy_sites WHERE id=$1 FOR UPDATE', [s.id])).rows[0]!;
-      await q.query(`UPDATE energy_sites SET name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
+      const rate = (given: number | undefined, column: string) => given !== undefined && num(before[column]) !== given;
+      const otherRate = rate(req.importTariffMinorPerKwh, 'import_tariff_minor_per_kwh') || rate(req.exportCreditMinorPerKwh, 'export_credit_minor_per_kwh');
+      const confirmed = req.tariffsConfirmed ?? (otherRate ? false : !!before.tariffs_confirmed);
+      await q.query(`UPDATE energy_sites SET tariffs_confirmed=$11, name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
         import_tariff_minor_per_kwh=coalesce($5,import_tariff_minor_per_kwh), export_credit_minor_per_kwh=coalesce($6,export_credit_minor_per_kwh),
         ac_kw=coalesce($7,ac_kw), target_commissioning_on=coalesce($10::date,target_commissioning_on),
         -- Surveyed coordinates replace approximate ones (both must be given).
         lat=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $8 ELSE lat END, lng=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $9 ELSE lng END,
         location_precision=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN 'surveyed' ELSE location_precision END WHERE id=$1`,
-        [s.id, req.name ?? null, req.dcKwp ?? null, req.refYieldPerDay ?? null, req.importTariffMinorPerKwh ?? null, req.exportCreditMinorPerKwh ?? null, req.acKw ?? null, req.lat ?? null, req.lng ?? null, req.targetCommissioningOn ?? null]);
-      const changes = changesOf(before, req, { name: 'name', dcKwp: 'dc_kwp', refYieldPerDay: 'ref_yield_kwh_per_kwp_day', acKw: 'ac_kw', lat: 'lat', lng: 'lng', targetCommissioningOn: 'target_commissioning_on',
+        [s.id, req.name ?? null, req.dcKwp ?? null, req.refYieldPerDay ?? null, req.importTariffMinorPerKwh ?? null, req.exportCreditMinorPerKwh ?? null, req.acKw ?? null, req.lat ?? null, req.lng ?? null, req.targetCommissioningOn ?? null, confirmed]);
+      const changes = changesOf(before, { ...req, tariffsConfirmed: confirmed }, { tariffsConfirmed: 'tariffs_confirmed', name: 'name', dcKwp: 'dc_kwp', refYieldPerDay: 'ref_yield_kwh_per_kwp_day', acKw: 'ac_kw', lat: 'lat', lng: 'lng', targetCommissioningOn: 'target_commissioning_on',
         importTariffMinorPerKwh: 'import_tariff_minor_per_kwh', exportCreditMinorPerKwh: 'export_credit_minor_per_kwh' });
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.site.updated', category: 'energy', targetType: 'energy_site', targetId: s.id as string, detail: { changes } });
     });
@@ -245,7 +249,8 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const q = queryParams(c, UpQ);
     const o = await ownerTenantFor(p, q.ownerType, q.ownerId);
     if (!o || !canWriteOwner(p, o)) throw notFound(q.ownerType);
-    const filename = decodeURIComponent(c.req.header('x-filename') ?? '');
+    let filename: string;
+    try { filename = decodeURIComponent(c.req.header('x-filename') ?? ''); } catch { throw new ApiError('bad_request', 'x-filename must be percent-encoded UTF-8'); }
     const contentType = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const err = validateUpload(filename, contentType, bytes);
@@ -357,7 +362,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const from = rq.from ? localStart(rq.from, zone) : new Date(to.getTime() - (rq.kind === 'annual' ? 365 : 30) * 86_400_000);
     if (!(from < to)) throw new ApiError('bad_request', 'from must be before to');
     if (to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
-    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', site.tenant_id as string, site.id as string);
     const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, money, rq.kind);
     if (!built) throw notFound('energy site');
     const input = money ? built.input : { ...built.input, ...restricted(built.input) };
@@ -386,7 +391,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id FROM energy_sites WHERE id=$1', [c.req.param('id')]))).rows[0];
     if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
-    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', site.tenant_id as string, site.id as string);
     const rows = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT a.* FROM report_acknowledgements a
       WHERE a.energy_site_id=$1 ORDER BY a.acknowledged_at DESC LIMIT 200`, [site.id]))).rows;
     const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);

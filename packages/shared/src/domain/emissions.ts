@@ -29,7 +29,8 @@ export const EMISSION_FACTORS: readonly EmissionFactor[] = [
 /** Tailpipe factor for the ICE vehicle an EV replaces (kg CO2 per litre petrol). IPCC 2006 default ≈ 2.31. */
 export const PETROL_KG_CO2_PER_LITRE = 2.31;
 
-export function emissionFactor(id = 'gd-grid-cm-2014'): EmissionFactor {
+/** By its identifier, always: a default would give the factor of Grenada to a territory that has none (stage 5). */
+export function emissionFactor(id: string): EmissionFactor {
   const f = EMISSION_FACTORS.find((x) => x.id === id);
   if (!f) throw new Error(`unknown emission factor ${id}`);
   return f;

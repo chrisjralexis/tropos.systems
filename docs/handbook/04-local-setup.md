@@ -102,7 +102,14 @@ Open http://localhost:3000/start.html. Stop with Ctrl+C.
 | `npm run demo` stops at "Building Operations… failed" on Windows, with `null null` | A copy from before this was corrected (C.10.2) | Update, as below |
 | Screens or products are missing (Field, Edge) | An old copy, for example the branch `release/1.0` | Update, as below |
 | The Driver page shows an earlier version, or an error that names a file which exists | Expo's cache | `npm run web -w tropos-driver -- --clear`; for the demo `npm run demo -- --rebuild` |
-| A port is in use | Usually an earlier demo | Ctrl+C in its window. The demo prints the command that names the program; it never stops one it did not start |
+| A port is in use, `EADDRINUSE`, "Port 5174 is already in use" | Usually an earlier start that still runs | Ctrl+C in its window. `node scripts/preflight.mjs` names the program; nothing here stops one it did not start |
+| `ENOENT … package.json`, or `npm ci can only install with an existing package-lock.json` | You are in the folder above, or in another one | `cd tropos.systems`: the folder that holds `apps`, `services` and `package.json`. Do not install an older npm, as the message suggests |
+| `tsx: not found`, `vite: not found` | The packages are not installed | `npm ci` in the root of the repository |
+| `Missing script: "dev:energy"` (or another one) | The command was started inside `apps/` or `services/` | Start it in the root |
+| "Node.js … is too old" | Some packages need 22.13 or later | `nvm install 22`, a new terminal, `npm ci` once more |
+| `database does not answer: ECONNREFUSED` | `DATABASE_URL` is set in the terminal and leads nowhere | `unset DATABASE_URL` (PowerShell: `Remove-Item Env:DATABASE_URL`) for the built-in database, or start PostgreSQL ([§4.7](#47--postgresql-locally-as-ci-runs-it)) |
+| `npm ci` speaks of moderate advisories and of `npm audit fix` | Tools that build the Driver; none of them is in the image of the server. CI refuses high and critical ones | Nothing. `audit fix` changes the lockfile that everything was tested with |
+| "ALERT payments.reconcile … unbalanced" in a new demo | One of the invented payments is wrong on purpose, so that there is something to find | Nothing |
 
 **Update an old copy** (your own changes are kept; Git refuses if they are in the way):
 
@@ -134,7 +141,7 @@ Start Core first, then the app you need, in separate terminals.
 - To enrol an Edge gateway by hand, see [the Edge guide](products/edge.md). `npm run demo` does it for you.
 - The Driver uses bundled demo data unless `EXPO_PUBLIC_TROPOS_API_URL` is set: `EXPO_PUBLIC_TROPOS_API_URL=http://localhost:4000 npm run dev:driver` (in PowerShell: `$env:EXPO_PUBLIC_TROPOS_API_URL='http://localhost:4000'; npm run dev:driver`).
 - Expo sends usage statistics to its maker (`cdp.expo.dev`). `EXPO_NO_TELEMETRY=1` switches that off.
-- Driver on a phone or simulator: `npm run start -w tropos-driver`; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
+- Driver on a phone or simulator: `npm run start -w tropos-driver`. For real answers on a phone, Core has to be reachable: `HOST=0.0.0.0 npm run dev:api`, in a network that you trust; see [docs/70](../70-driver-native-testing.md) and the versioned Expo documentation.
 
 ## 4.4 · Synthetic demonstration accounts
 
@@ -190,7 +197,7 @@ in [docs/57 §4](../57-reference.md). A name without a value (`NAME=`) counts as
 | `DATABASE_URL` | empty = PGlite in memory | Set `PGLITE_DIR` to keep the PGlite data between restarts |
 | `AUTH_MODE` | dev | `oidc` with `OIDC_*` outside demo |
 | `DEPLOYMENT_PROFILE`, `CAP_*` | sandbox | Capability matrix in [docs/57 §2](../57-reference.md). `CAP_TRANSITION_MRV=live` turns Transition on outside the demo profiles |
-| `AUTO_SEED` | on | Synthetic seed; refused in production |
+| `AUTO_SEED` | on | Synthetic seed; refused in staging and production |
 | `REPORTS_INCLUDE_SYNTHETIC` | on in demo, off elsewhere | Refused in production |
 | `OBJECT_STORAGE` | local (`.data/objects`) | `s3` for any S3-compatible private bucket |
 | `TROPOS_API_URL` | http://127.0.0.1:4000 | Used by the web servers (`server.mjs`) to reach Core |
@@ -201,7 +208,7 @@ in [docs/57 §4](../57-reference.md). A name without a value (`NAME=`) counts as
 
 | Command | Does |
 |---|---|
-| `npm run db:migrate` | Applies `database/migrations/*.sql` in order. Each is recorded with a checksum, and start-up refuses an edited applied migration |
+| `npm run db:migrate` | Applies `database/migrations/*.sql` in order, in the database of `DATABASE_URL` or `PGLITE_DIR`. **With neither, it runs in memory and keeps nothing**, and says so. Each is recorded with a checksum, and start-up refuses an edited applied migration |
 | `npm run db:seed` | Loads the synthetic fixtures (demo and development only) |
 | `npm run db:preflight -- postgres://…` | Read-only checks before migrating an existing database (exit 1 = stop) |
 
@@ -317,14 +324,14 @@ npm run public-data:ingest -w @tropos/core-api -- "$PWD/data/public-local/worldb
 
 This is for REAP staff who want to look at every product and try the journeys themselves. Everything runs on the real application builds; there is no separate mock application.
 
-**On your own computer** (needs Node 22 and the repository):
+**On your own computer** (needs Node 22.13 or later and the repository):
 
 1. `npm ci` (once, and after an update).
 2. `npm run demo`. Wait until it prints "ready" with the list of addresses.
 3. Open http://localhost:3000/start.html. Choose a product; it opens signed in as a synthetic account (in the Driver: **Sign in**, then **Continue**). The page also shows whether each product answers, its version and the source revision.
 4. Stop with Ctrl+C.
 
-`localhost` addresses work **only on the computer running the demo**. They cannot be opened from another computer or a phone, and they are not on the internet.
+The addresses work **only on the computer running the demo**: since Stage 5 it listens on that computer alone, because whoever reaches it can sign in as anybody without a password. For a phone or a second computer in a network that you trust: `HOST=0.0.0.0 npm run demo` (PowerShell: `$env:HOST='0.0.0.0'; npm run demo`), then the address of your computer instead of `localhost`. The same `HOST` works for `npm run dev`, `npm run dev:api` and the other single starts.
 
 **On Replit (a private preview):** import the repository into a **private** Repl and press Run. `.replit` runs the same `npm run demo`. Open the webview, then `/start.html`. The preview address belongs to that Repl. Keep the Repl private: the data is synthetic, but the sandbox has development sign-in, which lets anyone with the address act as any demonstration account.
 

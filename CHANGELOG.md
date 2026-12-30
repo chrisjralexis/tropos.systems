@@ -13,6 +13,68 @@ never moved to another commit (a correction is a new version).
 
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
+- **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
+
+### Backup and recovery that notice more (Stages 4 and 5)
+
+- **Added (tools):** `scripts/review-rehearsal.mjs` walks a synthetic solar review of fourteen days through a running system, with a loss and a recovery in the middle ([121](docs/121-pilot-review-rehearsal.md)).
+- **Fixed (Core):** the document of an issued report that is lost or altered in the storage is an error with an alert. It was written anew without a word when somebody opened it.
+- **Fixed (Core):** staging and production do not start, and `cli verify` fails, when the roles with which requests or background work run may pass row-level security. Only the login was asked.
+- **Fixed (tools):** a restored copy is compared by content: row-level security and its policies, triggers and whether they are on, constraints, columns, defaults, indexes, views, functions, the rights of every role and of everybody, counters. A backup without its checksum or manifest, or with a manifest that was cut off, is refused; for one made before, say so with `TROPOS_OLD_BACKUP=yes`.
+- **Fixed (tools):** the backup of the files is compared with the files that the database knows, on the same night; an installation without any file can be backed up and restored; the copy of the database goes to the other provider also on a night when the storage of the files is away.
+- **Changed (tools):** `scripts/db-since.sh` begins with what was taken back since the backup, has the records of technicians, and says when its list is cut.
+- **Changed (runbook):** the [restore procedure](docs/58-operations-runbook.md#3--restore-procedure) has another order: old worker off, API alone, take back once more what had been withdrawn, then the new worker.
+- **Operational validation required:** the recovery on a new server, by a person, with the storage of the provider.
+
+### One read-only question for each other product (Stage 3)
+
+- **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
+- **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
+
+### Rights and records, checked again from outside (Stage 5)
+
+[Record](docs/qa/stage5-regression.md) of 21 defects, each with a test that failed before.
+
+- **Security (Core):** nobody becomes platform staff and a member of a customer at once, on any route. A role that is limited to some sites is limited in sessions, payments, refunds, prices, reports, support cases and the approval of service companies. Only Tropos lifts a suspension by Tropos. An invitation ends with its sender's right to invite.
+- **Fixed (Driver):** taking back a consent erases the vehicle's data of every earlier consent too; several refund requests at the same moment open one case; the number of unread messages is that of all.
+- **Fixed (Field):** the work of somebody who lost the role before the telephone had a connection, and the note of a photo that came too late, reach the supervisor. Nobody sends back or closes the own visit.
+- **Fixed (Operations):** the days of the accounting journal are those of the organisation, not of UTC. The load of a depot is what charges there. Long lists show what is open first and say when they are cut.
+- **Fixed (Edge):** the energy of a period is made of every reading, also when there are more than a list can hold.
+- **Fixed (Transition):** a year that has not ended is not compared and does not open the page; each indicator is judged by the files it rests on.
+- **Changed (API):** `truncated` in the lists of field exceptions, service delegations, charger transactions, payments, own support cases, jobs, messages, support access and incidents. A depot has `chargingElsewhere` and `loadNote`; `chargingNow`, `loadKw` and `headroomKw` are null without a recorded site. `/v1/audit-events`, `/v1/departments`, `/v1/billing/statements` and the journal answer 403 to a role that is limited to some sites.
+- **Migrations:** `0100_suspended_by_platform.sql` (additive).
+
+### Figures of Energy, checked again from outside (Stage 5)
+
+- **Fixed (Energy):** a facility in a territory without an emission factor had avoided emissions with the factor of Grenada, in the indicators, for the assistant and in the report. Now "—" with the reason. The Driver app does the same for a charging session.
+- **Fixed (Energy, connectors; off by default):** a manufacturer's portal was believed whatever it sent. A negative value, or one above twice what the array can give in a quarter hour, is kept as doubtful without a number; another unit than Wh or kWh is an error. A window over a change of the clocks is stored at the right hours.
+- **Fixed (Energy):** no channel can be negative, from any door. One report had 46 and 47 kWh for the same days.
+- **Fixed (Energy):** generation in a file that says kWh/m² is refused.
+- **Fixed (Energy):** of a day of which only the night was read, yield and avoided emissions are not known; they were 0.
+- **Fixed (Energy):** readings of the last hour of a running day no longer produce "the other meters show more, of which the generation was not read".
+- **Fixed (Energy):** losses, deviation, yield and the sums of the grid say when they cover a part of the period only.
+- **Added (Energy):** the two tariffs can be entered and confirmed on the page of a facility. Until then every amount says that they are placeholders, also after a change. No screen and no address of the API could do that.
+- **Changed (Energy):** report renderer 3.1: the emission factor with its value, method, source and years. Reports that were approved and not yet issued go back for review; issued ones stay as they are.
+- **Changed (API):** `figureNotes` has `generation`, `gridImport` and `gridExport`; a facility has `tariffs` for those who may see money; `tariffsConfirmed` can be sent with an update of the facility.
+- **Migrations:** `0099_energy_not_negative.sql` (additive; rows that are there already are not looked at: its head has the question to ask before).
+- **Operational validation required:** an engineer reads the definitions in [53 §4b](docs/53-energy-data.md).
+
+### The first day of a developer, and the settings of staging (Stage 5)
+
+- **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.
+- **Fixed (staging):** the documented check of the settings refused a correctly filled-in template because of `ENGINE`. A test now fills in the template and passes it through both checks, the second one with Docker Compose.
+- **Added (staging):** the check names lines that nothing reads, a certificate that cannot be read or has ended, switched-off HSTS and an open `CORS_ORIGINS`; with `--backup <file>` also the settings of the nightly backup, for which there is a template (`deploy/backup.env.example`).
+- **Added (documents):** [the decisions that only the owner can make](docs/122-owner-decisions.md), with a recommendation, a cheaper way and what waiting costs.
+- **Changed (tools):** Node.js 22.13 or later (the packages ask for it; 22.0 was called good). A port that is taken is an error with the name of the application; before, the next one was used, which belonged to another application.
+- **Changed (Core):** `db:migrate` and `db:seed` say when they run in memory and keep nothing. A list in a log says how much of it was cut.
+- **Changed (documents):** one table for "it does not start", first tasks that need no special computer, and one leading page for staging ([110](docs/110-private-staging-one-page.md)).
+
+### Two facilities, and the demonstration of a repair (Stage 5)
+
+- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
+- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
+
+
 
 ### Two facilities, and the demonstration of a repair (Stage 5)
 
