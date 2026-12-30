@@ -4,8 +4,10 @@ The rules every energy reading follows, wherever it comes from (ADR-0008). Code:
 - `services/core-api/src/modules/energy-import.ts`
 - `packages/shared/src/csv.ts` (the reader of every CSV import)
 - `packages/shared/src/provenance.ts`
+- `services/core-api/src/services/import-columns.ts` (units and marks of a file)
+- `packages/shared/src/domain/solar-use.ts` (solar use and savings, §2a)
 
-Tests: `services/core-api/test/energy-import.test.ts`.
+Tests: `services/core-api/test/energy-import.test.ts`, `s1-units-and-forecasts.test.ts`, `s1-solar-parity.test.ts`, `s1-issuance.test.ts`; `packages/shared/test/s1-solar-use.test.ts`.
 
 ## 1 · Principles
 
@@ -41,7 +43,15 @@ Requires `energy.write` on the site. The body is `text/csv`, at most 100 000 row
 - `battery_discharge_kwh`
 - `poa_irradiation_kwh_m2`
 
-A unit in brackets is understood (`Generation (kWh)`). Another unit is never converted, two columns for one channel are refused, and unknown columns are reported. Two columns for the time, the irradiation or, in an export of Tropos, the quality are refused too.
+**Units (stage 1).** A file holds kWh, irradiation in kWh/m². What says otherwise is refused with what to do, and nothing is converted:
+- the heading: `Generation (MWh)`, `generation_wh`. The same channel in another unit beside a heading that says kWh is an extra column and is listed as ignored;
+- a column *Unit*, *Units*, *Unit of measure* or `generation_unit`: every filled cell must say kWh;
+- a line of units under the heading, a *Multiplier* or *Scale* other than 1, a unit such as MWh in any other column;
+- kW is refused as well: it is power, and Tropos does not turn power into energy.
+
+No unit is ever concluded from the size of a value. **What remains:** a file that says nothing about its unit and holds MWh cannot be recognised. The check of the file shows the total before anything is stored: compare it with the portal.
+
+Two columns for one channel are refused, and unknown columns are reported (`ignoredColumns`, also in the audit entry of the import). Two columns for the time, the irradiation or, in an export of Tropos, the quality are refused too.
 
 **Rows and quotes (C.10.8A).** One reader serves this import, the fleet import and the submissions of Transition:
 - A row with more cells than the header is refused, also when the last one is empty: `08:00,1,5,` is a decimal comma as often as a comma too many.
@@ -66,7 +76,7 @@ A unit in brackets is understood (`Generation (kWh)`). Another unit is never con
 | A time with a fraction of a second, or an offset that no clock has (`-04:60`, `+15:00`) | The interval would move without a word |
 | A local time in the hour that comes twice, without its offset | Two instants, one hour apart |
 | A value that the database cannot hold | The unit is wrong |
-| A reading that its file calls simulated, synthetic, a test, a forecast or planned, in any file and in any column | It would come back as a real one |
+| A reading that its file calls simulated, synthetic, a test, a forecast, a budget or planned: as a word in any column, in the heading of the values, or as yes, true, 1 or ✓ in a column such as *Forecast* | It would come back as a real one. Before stage 1 a column *forecast: yes* was only listed as ignored, and 96 kWh of a forecast were reported as generation |
 | A word for the quality of a reading that Tropos does not know (`Quality: B7`) | It may mean that the reading is doubtful. The message says what to write instead |
 
 The report lists the first 200 problems and counts all (`errorCount`).
@@ -103,6 +113,76 @@ The response holds the validation report, plus the counts `written`, `corrected`
 
 **A facility whose latest reading came with a file** (`dataByFile` in the answers of `/v1/energy/sites`) has no connection that could say what happens now. The pages say up to when there are readings and ask for the next file; the days after the last file are not counted as a gap. Overdue work and low output come before that.
 
+**Files that were imported before stage 1.** Until then a column *unit* or *forecast* was listed as ignored and the values were taken as kWh readings. What the file said is not stored, so Tropos cannot tell today which imports were concerned. To find out:
+1. List the imports: every one has an audit entry `energy.import.csv` with its date, the facility, the number of intervals and the SHA-256 of the file (Administration → audit log, or `GET /v1/audit-events`).
+2. Take the original file, compare its SHA-256 with the entry, and check it again with `dryRun=1` or "Check the file". A check writes nothing. If the file is refused for its unit or its forecast, the readings of that import are wrong.
+3. Import a corrected export of the same period. It replaces the earlier values of the same columns and counts them as `corrected`. An empty cell in a filled row removes a value: that is how a forecast is taken out when no reading exists.
+4. Reports of that period that are not issued yet are stopped until they are regenerated (§4). For issued ones, start a corrected revision and say why; the issued document stays as it was.
+
+If the original file no longer exists, compare the totals of the period with the utility's bill or the portal, and say in the correction that the origin of the earlier values could not be shown. Do not write that they were checked.
+
+## 2a · Solar energy used on site, and what it is worth (stage 1, `tropos.energy.v2`)
+
+Until `tropos.energy.v1` the solar energy used on site was generation minus export. With a battery that is wrong: what the grid put into it at night leaves the site in the evening and was counted as solar export. In a day in which every kWh of the sun was used on site, a report said 66.7 %. The same rule, by rows, called savings "EC$ 0.00" when one missing export reading hid the only energy of the day.
+
+The rule is now one function, `solarUse()` in `packages/shared/src/domain/solar-use.ts`. The quarter hours are added up for each day, for the page and the portfolio in the database, for the indicators, the reports and the assistant in the program; a test compares the two over random readings. Everything after that is decided in that one function. **A figure is shown when the meters prove it, otherwise "—" with the reason.**
+
+| Figure | Is | Is not known when |
+|---|---|---|
+| Self-consumption (`self_consumption`) | the share of the generation that the building used directly | solar energy also charged the battery, or was exported in the same quarter hours as the battery (each above 1 % of it); the battery or the export was not read; readings contradict each other; no more was generated than the counting steps of a meter make up |
+| Solar share of the consumption (`selfSufficiency` in the API) | the share of the consumption that the generation of the period supplied. What a battery gave from the grid, or from before the period, is not solar | as above, or consumption or import are missing |
+| Savings from solar energy (`estimated_savings`) | that energy × import tariff + solar energy exported × export credit | as above |
+| Change of the bill, solar and battery (`system_savings`), only with a battery | (generation + discharge − charge − export) × import tariff + export × export credit, and consumption − import where one of the first four was not read. The two are the same energy, but the second is a small difference of two large readings: with meters of class 1 at a large consumer it was off by 16 %, up to 57 %. It needs no answer to the question where the energy in the battery came from, and is negative when the bill went up | more than 5 % of the energy that makes it up could be missing |
+| Efficiency of the battery (`battery_round_trip`) | discharge ÷ charge | more than 5 % of the energy into it, or out of it, could be missing; fewer than 7 days |
+
+The two amounts are different and are never added. In the day above they are EC$ 48.00 and EC$ 34.40.
+
+**Coverage is counted in energy, not in rows.** Four things that used to be one number:
+
+| | Counted | Used |
+|---|---|---|
+| Readings received (`data_completeness`) | rows that arrived ÷ rows expected | shown; says nothing about the meters in them |
+| Usable readings of a channel | readings ÷ quarter hours, for each channel | consumption: 95 % for the share |
+| Quarter hours with every reading that is needed | pairs ÷ quarter hours | shown |
+| Solar energy that has those readings beside it | kWh ÷ kWh | 95 % for self-consumption and savings |
+
+A missing reading counts by the most that it can hide, by the other meters: an export reading missing at night hides nothing, and one charging quarter hour of four hides a quarter of the charge. Generation missing by day: from 95 % a figure stands with a note, the percentage down to 90 % and the money above 50 % as a **partial** figure (`partial`), because money can only be too low, and a percentage can be wrong both ways. A partial figure names what it covers, and is not to be scaled, compared with another period or added to a year without that. Where the other meters show that energy was generated in the gap, by day or by night, that energy counts and not the number of rows. It is never filled in.
+
+**A battery that comes or goes.** Each day follows its own rule, with a battery from the day of its installation in the register to the day before it was taken out, and on every day on which one was read. Where the days with the battery cannot be told, the others stand alone as a partial figure. Without a date a battery counts for the whole period: enter the date.
+
+### Do the meters agree?
+
+There are two routes to the solar energy used on site: generation − export − charge, and consumption − import − discharge. The figure uses the first, and the second checks it, in sunlight and in proportion to the **solar energy**. (Until the second challenge the limit was a share of all energy: at a hotel with a large load a third of the solar energy could disappear without a word.) A consumption meter that shows 1 % too much does so day and night, so the nights are the reference. A battery that nobody recorded takes at night what it gives by day, and has the opposite sign.
+
+| The other meters | Shown |
+|---|---|
+| contradict the figure: on days that hold more than 5 % of the solar energy, over the period, or because energy was exported with neither sun nor battery | "—" and the reason |
+| contradict it on single days | the figure without these days, and how many there are |
+| differ by more than 3 % | the figure, and by how much. Generation that is read before the inverter looks like this |
+| are too coarse for the size of the plant | the figure, and how much could be missing without being noticed |
+| were not read, as in most installations without a consumption meter | the figure, and that nothing confirms it |
+
+These remarks are part of the figure: they stand beside it on the page, in the report and in its CSV, and as numbers in `solarEvidence.comparison`. A sum over facilities says for how many of them nothing confirms the solar energy. Most figures of a hotel or a factory carry one.
+
+| Limit | Why |
+|---|---|
+| 5 % of the solar energy may stay unexplained | at most 5 points in the figure; the same 95 % as elsewhere; above the usual loss of an inverter |
+| 2 % of the energy through the large meters, 3 % without usable nights | two meters of class 1 that are compared; more is allowed at low load |
+| 8 counting steps a day (0.1 or 0.01 kWh) | rounding of three or four meters over the daylight |
+| these three are doubled for a single day, and grow by 1/n for n days | one day proves less than a month |
+| 25 % of the consumption in sunlight, for a night to be a reference | a small night cannot show an error of 2 % |
+| 1 % export with neither sun nor battery | clocks that differ at dusk |
+| 1 kWh or 5 % of a day, 2 % of the period, for export above its sources | as before |
+| 1 kWh for each kWp and day | what a working plant makes on a dull day: decides only whether "nothing was generated" is called confirmed |
+
+**The limits are policy, not a standard**, chosen by reasoning and tried on synthetic sites (`packages/shared/test/fixtures/solar-use-cases*.json`: 113 cases with expected values by a reviewer who did not see the code; 24,000 random figures compared with that reviewer's own program). A qualified engineer has to confirm them before a customer relies on them ([109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports)):
+- the table above, and the 95 %, 90 %, 50 % and 1 %. They fit meters of class 1; the meters and transformers that are used here have to be named;
+- that a meter errs alike by day and by night;
+- that a figure is shown at all where 25 to 40 % of the solar energy could be missing unnoticed, as at hotels. A cap would take it from healthy hotels;
+- that no percentage is shown for the most common battery, charged by the sun and used in the evening. Counting the energy it gives back as solar would assume that nothing from before was in it: in synthetic days that was up to 14.5 points too high.
+
+**What no comparison finds:** consumption that a portal calculates from the other meters (it always agrees: ask for the meter when a source is connected); an export meter that counts too little where consumption is not read; meters that offset import against export within a quarter hour, or whose phases are not added up; a battery that nobody recorded and that charges and sells while the sun shines; faults of up to 5 % of the solar energy.
+
 ## 3 · Export: `GET /v1/energy/sites/{id}/intervals.csv`
 
 Requires `energy.read`. It returns one row per interval, with UTC start, every metric, `source`, `quality`,
@@ -116,6 +196,13 @@ Client reports (`/v1/energy/sites/{id}/report`):
 - state each KPI's provenance and data basis;
 - call the basis (`dataBasis`) `measured` only when a meter or device delivered every reading. Readings of a file or of a manufacturer's portal are `reported`, also when they are only a part (since C.10.9; until then both were called measured);
 - return `x-report-sha256` (the digest of the CSV form).
+
+**Nothing goes to a customer that its evidence no longer supports (stage 1).** Before a controlled report is submitted, approved and issued, Core compares it with what it holds now; drafts of a schedule go the same way. It is refused with 409, and says what is different, when
+- it was prepared with an earlier method of calculation (`methodology`, now `tropos.energy.v2`);
+- a figure, a tariff or a day of its period has changed since. The same file once more, or readings of another period, change nothing and do not stop it;
+- its period was still running when it was prepared, and readings of a day that was already over have changed.
+
+The way on is in the message: regenerate a draft, return a revision that is in review, withdraw an approved one and start a corrected one. If the readings contradict each other (§2a), the approver has to say in a note what was checked. Issued documents are never compared, changed or taken back by this.
 
 A customer acknowledges or disputes a report against that digest (docs/49 and §5). If the data
 changes after review, the acknowledgement is refused.

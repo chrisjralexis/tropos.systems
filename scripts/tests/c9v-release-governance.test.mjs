@@ -40,7 +40,7 @@ test('package, lockfile and manifest versions must agree; every package is liste
 test('changes that need a compatibility review are detected: migrations, API contract, renderer', () => {
   assert.match(with_((i) => { i.migrations.push('0069_future.sql'); }), /database.head .* ≠ newest migration 0069_future.sql/);
   assert.match(with_((i) => { i.openapi += '\n# changed'; }), /openapi.yaml changed .*review backward compatibility/);
-  assert.match(with_((i) => { i.rendererVersion = 'tropos.energy.report/3.0'; }), /reportRenderer/);
+  assert.match(with_((i) => { i.rendererVersion = 'tropos.energy.report/99.0'; }), /reportRenderer/);
   assert.match(with_((i) => { i.manifest.database.minimumCompatibleSchema = '0099_none.sql'; }), /is not a migration/);
 });
 

@@ -9,7 +9,7 @@
 //   savings 24 kWh × 100 + 24 kWh × 50 = 3,600 minor units.
 import { describe, expect, it } from 'vitest';
 import { computePerformance, type PerformanceInput } from '../src/domain/kpis';
-import { estimatedSavingsMinor, selfSufficiency } from '../src/domain/energy';
+import { solarDays, solarUse, type Quarter } from '../src/domain/solar-use';
 
 const START = Date.UTC(2026, 5, 1, 4, 0); // 2026-06-01 00:00 in Grenada
 type Iv = PerformanceInput['intervals'][number];
@@ -59,8 +59,11 @@ describe('C.9.0 edge cases', () => {
   it('PR is withheld unless irradiance was measured for every generation interval (irradiance uncertainty)', () => {
     expect(kpis(day((x, i) => (i === 30 ? { ...x, poa: null } : x))).performance_ratio!.value).toBeNull();
   });
-  it('self-consumption is withheld when export is missing for more than 5 % of generation intervals', () => {
-    expect(kpis(day((x, i) => (i < 10 ? { ...x, exp: null } : x))).self_consumption!.value).toBeNull();
+  it('self-consumption is withheld when export is missing for more than 5 % of the solar energy', () => {
+    expect(kpis(day((x, i) => (i >= 40 && i < 50 ? { ...x, exp: null } : x))).self_consumption!.value).toBeNull();
+    // Stage 1 (F04): until then the rows were counted, and ten export readings missing at night, when there is nothing to export, hid a sound figure;
+    // the metering reviewer's case F04-03 has all 48 of the night missing and the figure stands. The energy counts, 24 of 48 kWh.
+    expect(kpis(day((x, i) => (i < 10 ? { ...x, exp: null } : x))).self_consumption!.value).toBe(50);
   });
   it('a partial period: the expected-yield model covers only reported days, so missing days are not underperformance', () => {
     const half = day((x, i) => (i >= 48 ? { ...x, gen: null, poa: null, exp: null, imp: null, cons: null } : x));
@@ -93,7 +96,9 @@ describe('C.9.0 edge cases', () => {
 
 // C.11H: shares that are none. Worked by hand on the same day: generation 48 kWh, consumption 48 kWh.
 describe('more export than generation, more import than consumption', () => {
-  const at = (exp: number) => kpis(day((x) => ({ ...x, exp: x.gen ? exp : 0 })));
+  // Everything that is generated goes out, so the building takes its 0.5 kWh from the grid. (Until Stage 1 the import of the reference day, 0, was left
+  // as it was: energy into the site 48, out of it 72. Readings that contradict each other like that prove nothing any more.)
+  const at = (exp: number) => kpis(day((x) => ({ ...x, exp: x.gen ? exp : 0, imp: 0.5 })));
   it('a battery charged from the grid, or a meter that is wrong: not known, instead of -25 % and savings on energy that the panels did not give', () => {
     const k = at(1.25); // 60 kWh exported
     expect([k.self_consumption!.value, k.self_consumption!.provenance, k.estimated_savings!.value]).toEqual([null, 'unavailable', null]);
@@ -101,9 +106,9 @@ describe('more export than generation, more import than consumption', () => {
     expect(k.grid_export!.value).toBe(60); // what was read stays visible
   });
   it('two meters that differ by a little: nothing was used on site', () => { const k = at(1.01); expect(k.self_consumption!.value).toBe(0); expect(k.estimated_savings!.value).toBe(Math.round(48.48 * 50)); });
-  it('the summary of a facility follows the same rule', () => {
-    const t = { consumptionKwh: 48, gridImportKwh: 60 } as Parameters<typeof selfSufficiency>[0];
-    expect(selfSufficiency(t)).toBeNull(); expect(selfSufficiency({ ...t, gridImportKwh: 48.5 })).toBe(0); expect(selfSufficiency({ ...t, gridImportKwh: 12 })).toBeCloseTo(0.75, 9);
-    expect(estimatedSavingsMinor({ generationKwh: 0, gridExportKwh: 5 }, 100, 50)).toBeNull(); expect(estimatedSavingsMinor({ generationKwh: 0, gridExportKwh: 0 }, 100, 50)).toBe(0);
+  it('the share of the consumption follows the same rule', () => {
+    const share = (imp: number) => { const q: Quarter[] = Array.from({ length: 96 }, (_, i) => ({ day: 'd', night: i < 24 || i >= 72, gen: 0.5 * (1 - imp), cons: 0.5, imp: 0.5 * imp, exp: 0, bch: null, bdis: null })); return solarUse(solarDays(q, false), { battery: false, expected: { quarters: 96, daylight: 48 } }).solarShare; };
+    expect(share(0.25)).toMatchObject({ value: 0.75 }); expect(share(1)).toMatchObject({ value: 0 });
+    const over = kpis(day((x) => ({ ...x, gen: 0, exp: 0, imp: 0.625 }))); expect(over.estimated_savings).toMatchObject({ value: null, reason: 'readings_contradict' }); // 60 kWh taken from the grid for 48 used
   });
 });

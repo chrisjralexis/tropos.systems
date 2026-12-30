@@ -9,7 +9,8 @@ const TZ = 'America/Grenada';
 const kpisOf = (over: Partial<Parameters<typeof computePerformance>[0]> = {}) => computePerformance({
   dcKwp: 100, days: 1, refYieldPerDay: 4.5, timeZone: TZ, intervals: [], inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarmSource: 'measured', alarms: [],
   tariffs: { importMinorPerKwh: 100, exportMinorPerKwh: 50, confirmed: false }, emissionFactorKgPerKwh: 0.6, periodEnd: Date.parse('2026-11-02T04:00:00Z'), ...over });
-const interval = (i: number, over = {}) => ({ t: Date.parse('2026-11-01T04:00:00Z') + i * 900_000, gen: 1, cons: 1, imp: 0.2, exp: 0.1, bch: null, bdis: null, poa: null, source: 'measured' as const, missing: false, ...over });
+/** 1 generated + 0.2 imported = 1.1 used + 0.1 exported. (It said 1 used; since stage 1 readings that contradict each other give no savings.) */
+const interval = (i: number, over = {}) => ({ t: Date.parse('2026-11-01T04:00:00Z') + i * 900_000, gen: 1, cons: 1.1, imp: 0.2, exp: 0.1, bch: null, bdis: null, poa: null, source: 'measured' as const, missing: false, ...over });
 const report = (over: Partial<ReportInput> = {}): ReportInput => ({
   kind: 'performance', dataBasis: 'measured', timezone: TZ, showMoney: true, daily: [{ day: '2026-11-01', generationKwh: 96, consumptionKwh: 96, complete: true }], alarms: [], workOrders: [], recommendation: null, generatedAt: '2026-12-22T04:36:00.000Z',
   site: { id: 'esite_x', name: 'Site X', portfolio: 'Harbour Foods', segment: 'industrial', parish: 'St. George', dcKwp: 100, lifecycle: 'operating', commissionedOn: '2023-08-02', period: { from: '2026-11-01T04:00:00.000Z', to: '2026-11-02T04:00:00.000Z' },
@@ -51,13 +52,13 @@ describe('how an indicator is explained', () => {
     const t = text(kpisOf({ intervals: Array.from({ length: 45 }, (_, i) => interval(i + 24)), alarms: [{ severity: 'major', raisedAt: 0, clearedAt: 144 * 3_600_000 }] }));
     expect(t.generation).toBe('Sum of the complete 15-minute readings. Based on 47% of the period; missing readings are not counted as zero.');
     expect(t.performance_ratio).toBe('Not shown: needs measured plane-of-array irradiance for the whole period.');
-    expect(t.estimated_savings).toBe('Solar energy used on site × import tariff, plus exported energy × export credit. Site tariffs are placeholders until confirmed.');
+    expect(t.estimated_savings).toBe('Solar energy used on site × import tariff, plus exported energy × export credit. Covers 45 of the 48 quarter hours between 06:00 and 18:00. What is missing is not in this figure. Site tariffs are placeholders until confirmed.');
     expect(t.fault_history).toBe('Alarms raised: 0 critical, 1 major, 0 minor, 0 information. Average time to clear: 144 hours.');
     expect(t.battery_cycles).toBe('Not shown: no battery data was received.');
     expect(t.plant_availability).toMatch(/irradiance threshold\. Needs reporting for at least 95% of daylight intervals \(has 94%\)\.$/);
   });
   it('confirmed tariffs carry no remark, and cents are never mentioned beside an amount in dollars', () => {
-    expect(text(kpisOf({ intervals: [interval(40)], tariffs: { importMinorPerKwh: 1, exportMinorPerKwh: 1, confirmed: true } })).estimated_savings).toBe('Solar energy used on site × import tariff, plus exported energy × export credit.');
+    expect(text(kpisOf({ intervals: Array.from({ length: 48 }, (_, i) => interval(i + 24)), tariffs: { importMinorPerKwh: 1, exportMinorPerKwh: 1, confirmed: true } })).estimated_savings).toBe('Solar energy used on site × import tariff, plus exported energy × export credit.');
   });
   it('says which battery fact is missing, and only when it is known', () => {
     const cycles = (over: object, cap: number | null) => text(kpisOf({ intervals: Array.from({ length: 96 }, (_, i) => interval(i, over)), batteryUsableKwh: cap })).battery_cycles;
@@ -68,14 +69,14 @@ describe('how an indicator is explained', () => {
   it('has a sentence for every indicator and every note: no codes, no lower-case start, no missing full stop', () => {
     const full = (o: object) => Array.from({ length: 96 }, (_, i) => interval(i, o));
     const cases = [kpisOf(), kpisOf({ inverterCount: 0 }), kpisOf({ refYieldPerDay: 0, intervals: full({ exp: null }) }), kpisOf({ intervals: full({ poa: 0.02, bch: 1, bdis: 1 }), batteryUsableKwh: 5 }), kpisOf({ intervals: full({ bdis: 1 }) }), kpisOf({ intervals: [interval(0)] }), kpisOf({ intervals: [interval(50, { gen: null })] })];
-    for (const k of cases) { expect(k.map((x) => x.id)).toEqual(expect.arrayContaining(KPI_METHODS.map((m) => m.id)));
+    for (const k of cases) { expect(k.map((x) => x.id)).toEqual(expect.arrayContaining(KPI_METHODS.map((m) => m.id).filter((id) => id !== 'system_savings' || k.some((x) => x.id === 'battery_round_trip' && x.note !== 'no battery data')))); // the second amount only with a battery
       for (const [id, t] of Object.entries(text(k))) { expect(t, id).toMatch(/^[A-Z(].*\.$/s); expect(t, id).not.toMatch(/[a-z]_[a-z]|minor currency|\d %|Σ|\. [a-z]/); } }
   });
 });
 
 describe('a whole report', () => {
   it('has no stored code, no 2026-11-01 and no equipment id; the CSV keeps all of them', () => {
-    const r = report({ kpis: kpisOf({ intervals: [interval(40)] }), kind: 'annual', monthly: [{ month: '2026-11', generationKwh: 96, completeness: 1 }],
+    const r = report({ kpis: kpisOf({ intervals: Array.from({ length: 96 }, (_, i) => interval(i)) }), kind: 'annual', monthly: [{ month: '2026-11', generationKwh: 96, completeness: 1 }],
       workOrders: [{ kind: 'power_quality', title: 'Check', state: 'in_progress', dueOn: '2026-11-20', findings: null }],
       warranty: [{ deviceId: 'edev_inv', status: 'submitted', manufacturerRef: null, faultDescription: 'Fan noise' }],
       inspections: [{ id: 'i', kind: 'thermal_drone', title: 'Roof survey', performedOn: '2026-11-03', standard: null, status: 'closed', validityNote: null, irradianceWm2: null,
@@ -88,5 +89,5 @@ describe('a whole report', () => {
     const csv = reportCsv(r);
     expect(csv).toContain('2026-11-01,96.000,96.000,yes'); expect(csv).toContain('minor currency units; site tariffs are placeholders until confirmed'); expect(csv).toContain('period_first_day,2026-11-01');
   });
-  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.9'));
+  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/3.0'));
 });

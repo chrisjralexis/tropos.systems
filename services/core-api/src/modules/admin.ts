@@ -17,6 +17,9 @@ type Row = Record<string, unknown>;
 const AuditQuery = z.object({ category: z.enum(['auth', 'money', 'charger', 'data_access', 'config', 'consent', 'energy', 'support']).optional(),
   before: z.string().regex(/^\d{1,18}$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(200) });
 
+const AMOUNT = /tariff|savings|Minor(PerKwh)?$/i;
+/** The same entry without the amounts in it. */
+const withoutAmounts = (v: unknown): unknown => (Array.isArray(v) ? v.map(withoutAmounts) : v && typeof v === 'object' && !(v instanceof Date) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, AMOUNT.test(k) ? 'not shown to your role' : withoutAmounts(x)])) : v);
 export function registerAdmin(app: Hono<Env>, deps: Deps) {
   app.get('/v1/audit-events', async (c) => {
     const p = requireAuth(c);
@@ -30,7 +33,8 @@ export function registerAdmin(app: Hono<Env>, deps: Deps) {
       `SELECT id, tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail, occurred_at FROM audit_events
        WHERE ($1::text IS NULL OR category=$1) AND ($2::bigint IS NULL OR (occurred_at, id) < (SELECT b.occurred_at, b.id FROM audit_events b WHERE b.id=$2::bigint))
        ORDER BY occurred_at DESC, id DESC LIMIT $3`, [category ?? null, before ?? null, limit + 1]))).rows;
-    const data = rows.slice(0, limit).map((r) => ({ ...r, id: num(r.id), occurred_at: iso(r.occurred_at) }));
+    // Who may read the log and not the money of that organisation sees that a tariff was changed, not to what (stage 1, second challenge). The entry itself stays as it is.
+    const data = rows.slice(0, limit).map((r) => ({ ...r, detail: r.tenant_id && !hasPerm(p, 'reports.tenant', r.tenant_id as string) ? withoutAmounts(r.detail) : r.detail, id: num(r.id), occurred_at: iso(r.occurred_at) }));
     return c.json({ data, nextBefore: rows.length > limit ? String(data.at(-1)!.id) : null });
   });
 

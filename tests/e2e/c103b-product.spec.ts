@@ -43,7 +43,7 @@ test('attention: the portfolio and Maintenance name the same facilities, for the
   const portfolio = await rowsOf(page);
   await page.getByRole('navigation', { name: 'Portfolio views' }).getByRole('link', { name: 'Maintenance' }).click();
   await expect(page.getByRole('heading', { name: 'Maintenance', level: 1 })).toBeVisible();
-  await expect(listed(page).filter({ hasText: 'data completeness' }).first()).toBeVisible(); // data gaps were missing here
+  await expect(listed(page).filter({ hasText: 'readings received' }).first()).toBeVisible(); // data gaps were missing here
   expect(await rowsOf(page)).toEqual(portfolio);
 });
 

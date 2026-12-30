@@ -408,10 +408,11 @@ export function useAsk(): [(q: Question) => Promise<string | null>, ReactNode] {
 }
 
 /** Confirmation for destructive or irreversible actions. States the consequence; the confirm label names the action. */
-export function ConfirmDialog({ open, title, consequence, confirmLabel, onConfirm, onCancel, busy, danger = true }: { open: boolean; title: string; consequence: ReactNode; confirmLabel: string; onConfirm: () => void; onCancel: () => void; busy?: boolean; danger?: boolean }) {
+export function ConfirmDialog({ open, title, consequence, confirmLabel, onConfirm, onCancel, busy, danger = true, children }: { /** Something that has to be said with the confirmation, below its consequence. */ children?: ReactNode; open: boolean; title: string; consequence: ReactNode; confirmLabel: string; onConfirm: () => void; onCancel: () => void; busy?: boolean; danger?: boolean }) {
   return (
     <Dialog open={open} onClose={onCancel} title={title} actions={<><Button onClick={onCancel} disabled={busy}>Cancel</Button><Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={busy}>{confirmLabel}</Button></>}>
       <p style={{ margin: 0, color: 'var(--tp-color-text-secondary)' }}>{consequence}</p>
+      {children ? <div style={{ marginTop: 12 }}>{children}</div> : null}
     </Dialog>
   );
 }

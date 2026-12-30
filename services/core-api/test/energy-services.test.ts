@@ -161,7 +161,8 @@ describe('performance indicators with methodology and provenance', () => {
   it('performance ratio is unavailable without complete measured irradiation (never defaulted)', () => {
     const base = { dcKwp: 100, days: 1, refYieldPerDay: 4.5, timeZone: 'America/Grenada', inverterCount: 1, batteryUsableKwh: null, inverterFaults: [], faultsWatched: true, alarms: [],
       tariffs: { importMinorPerKwh: 100, exportMinorPerKwh: 40, confirmed: false }, emissionFactorKgPerKwh: 0.634, periodEnd: Date.UTC(2026, 10, 2) };
-    const iv = Array.from({ length: 96 }, (_, n) => ({ t: Date.UTC(2026, 10, 1) + n * 900_000, gen: 5, cons: 3, imp: 1, exp: 2, bch: null, bdis: null, poa: n % 2 ? 0.1 : null, missing: false }));
+    // 5 generated + 1 imported = 4 used + 2 exported. (Until stage 1 it said 3 used: meters that contradict each other prove no savings.)
+    const iv = Array.from({ length: 96 }, (_, n) => ({ t: Date.UTC(2026, 10, 1) + n * 900_000, gen: 5, cons: 4, imp: 1, exp: 2, bch: null, bdis: null, poa: n % 2 ? 0.1 : null, missing: false }));
     const out = Object.fromEntries(computePerformance({ ...base, intervals: iv }).map((x) => [x.id, x])) as Record<string, ReturnType<typeof computePerformance>[number]>;
     expect(out.performance_ratio!).toMatchObject({ value: null, provenance: 'unavailable' });
     expect(out.battery_round_trip!.provenance).toBe('unavailable');

@@ -1,7 +1,7 @@
 // The words of customer reports (B55; wording approved by REAP's owner on 22 December 2026, docs/qa/phase-c10.3b-report.md).
 // Reports only: the CSV files, the API and the applications keep the codes and notes they have. Nothing here calculates;
 // a code or note without words of its own is still shown, with a capital letter, never dropped.
-import { KPI_METHODS, localDate } from '@tropos/shared';
+import { KPI_METHODS, localDate, NIGHTS_MISSING } from '@tropos/shared';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** 2026-11-01 → 1 Nov 2026. A calendar day as recorded: no time zone is applied. */
@@ -55,12 +55,16 @@ const METHOD: Record<string, string> = {
   battery_round_trip: 'Energy discharged divided by energy charged, over at least 7 days.',
   battery_cycles: 'Energy discharged divided by usable capacity.',
   estimated_savings: 'Solar energy used on site × import tariff, plus exported energy × export credit.',
+  system_savings: '(Consumption − grid import) × import tariff, plus grid export × export credit. Solar and battery together; negative when the bill went up.',
   avoided_emissions: 'Generation × grid emission factor (versioned).',
   fault_history: 'Alarms raised in the period.',
-  data_completeness: 'Complete 15-minute readings, as a share of those expected (96 a day).',
+  data_completeness: 'Share of the expected 15-minute readings (96 a day) that arrived. A meter can be missing in one that arrived.',
 };
 export const NO_IRRADIANCE = 'Not shown: needs measured plane-of-array irradiance for the whole period.';
 const NO_BATTERY = 'Not shown: no battery data was received.';
+const WITH_BATTERY: Record<string, string> = { self_consumption: 'Solar energy that the building used directly ÷ generation.', estimated_savings: 'Solar energy used on site × import tariff, plus solar energy exported × export credit.' };
+/** Indicators that are withheld when the readings do not prove them. What the figure would have been is not explained then, but why there is none. */
+const WITHHELD = new Set(['self_consumption', 'estimated_savings', 'system_savings']);
 const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`;
 
 /** The note of an indicator (packages/shared, computePerformance) as a sentence. '' when it says nothing to a reader. */
@@ -69,7 +73,7 @@ function note(n: string | undefined): string {
   const s = n.replace(/^minor currency units; /, '').replace(/(\d) %/g, '$1%');
   const cover = /^covers (\d+)% of the period; missing intervals are not counted as zero$/.exec(s);
   if (cover) return `Based on ${cover[1]}% of the period; missing readings are not counted as zero.`;
-  return sentence(s);
+  return s === NIGHTS_MISSING ? sentence(s) : s.split('; ').map((x) => sentence(x)).join(' ');
 }
 
 type Kpi = { id: string; value: number | null; note?: string };
@@ -86,5 +90,8 @@ export function methodText(k: Kpi, all: Kpi[]): string {
     // With charge and discharge both received, only the capacity can be missing. With one of them, either can.
     if (k.id === 'battery_cycles') return battery === 'needs both charge and discharge data' ? 'Not shown: no battery discharge data was received, or the battery capacity is not recorded.' : 'Not shown: battery capacity is not recorded.';
   }
-  return [METHOD[k.id] ?? sentence(KPI_METHODS.find((m) => m.id === k.id)?.formula ?? words(k.id)), note(k.note)].filter(Boolean).join(' ');
+  // With a battery not all that is exported is solar energy, and not all that is generated is used at once.
+  const battery = all.some((x) => x.id === 'system_savings'), said = battery ? WITH_BATTERY[k.id] : undefined;
+  if (k.value == null && k.note && WITHHELD.has(k.id)) return `Not shown: ${/^[A-Z][a-z]/.test(note(k.note)) ? note(k.note)[0]!.toLowerCase() + note(k.note).slice(1) : note(k.note)}`;
+  return [said ?? METHOD[k.id] ?? sentence(KPI_METHODS.find((m) => m.id === k.id)?.formula ?? words(k.id)), note(k.note)].filter(Boolean).join(' ');
 }

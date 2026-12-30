@@ -76,9 +76,8 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 - **KPIs** are computed in `packages/shared/src/domain/energy.ts` and `modules/energy.ts`, in the site's time zone:
   - performance ratio;
   - specific yield;
-  - self-consumption and self-sufficiency;
+  - self-consumption, the solar share of the consumption, savings from solar energy and the change of the bill with a battery: one policy, `domain/solar-use.ts` ([53 §2a](../../53-energy-data.md));
   - expected generation;
-  - savings, only with confirmed tariffs;
   - avoided CO₂.
 - **Coverage:** below `MIN_COVERAGE` a value is marked incomplete; gaps are never filled. A source without readings at night is recognised (`onlyNightsMissing`) and named, not corrected.
 - **Which source wins** when several supply the same value: `domain/data-precedence.ts`, settable per site.
@@ -88,6 +87,8 @@ Every file with its endpoints: [client → API map](../reference/client-api-map.
 
 - Missing days are drawn as gaps and named in reports ("no data"), never added as zero.
 - An estimate is called an estimate. Savings need confirmed tariffs.
+- A figure that the readings do not prove is "—" with its reason, on the page, in the report and for the assistant. Never compute it a second time somewhere else.
+- A report is not submitted, approved or issued when its figures or its method have changed since it was prepared.
 - An issued report is never changed. The customer accepts a stored document with its checksum.
 - An issued report states its status today beside the unchanged original.
 - Dates are days at the facility (`onDay`), not of the browser.

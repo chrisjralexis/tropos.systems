@@ -22,8 +22,10 @@ import { audit, body, iso, newId, queryParams, requireAuth, localStart, REPORT_Z
 import { ApiError, notFound } from '../http/errors';
 import { hasPerm, loadPrincipal, siteAllowed, type Principal } from '../auth/principal';
 import { buildReportInput } from '../services/energy-report-input';
+import { ENERGY_METHODOLOGY, KPI_METHODS, localDate } from '@tropos/shared';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
-import { reportCsv, reportHtml, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
+import { reportCsv, reportHtml, restricted, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
+import { day } from '../services/report-words';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';
 import { diagnosticReportCsv, diagnosticReportHtml, type DiagnosticReportInput } from '../services/diagnostic-report';
 import { visitDiagnostics } from './field-diagnostics';
@@ -45,22 +47,24 @@ export const sha256 = (s: string) => createHash('sha256').update(s, 'utf8').dige
 /** The variant a viewer without financial visibility receives: savings, tariffs and money KPIs removed. */
 export function restrictSnapshot(s: Snapshot): Snapshot {
   if (s.kind === 'commissioning' || s.kind === 'diagnostic') return s; // neither holds financial figures
-  return { ...s, showMoney: false, financial: null, site: { ...s.site, estimatedSavings: null },
-    kpis: s.kpis?.map((k) => (k.id === 'estimated_savings' ? { ...k, value: null } : k)) };
+  const { settled: _marks, ...rest } = s; // marks of amounts are not for somebody who may not see the amounts
+  return { ...rest, ...restricted(s) };
 }
-const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && s.kind !== 'diagnostic' && (s.site.estimatedSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
+const containsFinancial = (s: Snapshot) => s.kind !== 'commissioning' && s.kind !== 'diagnostic' && (s.site.estimatedSavings != null || s.site.systemSavings != null || s.financial?.importTariffMinorPerKwh != null || s.financial?.exportCreditMinorPerKwh != null);
 
 /** Material snapshot of a non-commissioning report, built from current data with full financial visibility.
  *  C.9.6.3: `from`/`to` are LOCAL calendar dates of the site, [from, to) (C963-10); every input, including the tariffs
  *  behind the savings, is read from one consistent database snapshot (C963-06). */
-export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: string, to: string): Promise<Snapshot> {
+export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKind, from: string, to: string, settle = true): Promise<Snapshot> {
   const tz = String((await deps.db.sys((q) => q.query<Row>('SELECT timezone FROM energy_sites WHERE id=$1', [siteId]))).rows[0]?.timezone ?? REPORT_ZONE);
   const built = await buildReportInput(deps, null, siteId, localStart(from, tz), localStart(to, tz), true, kind, true);
   if (!built) throw notFound('energy site');
   const t = built.s;
   const num = (x: unknown) => (x == null ? null : Number(x));
-  return { ...built.input, kind, methodology: 'tropos.energy.v1',
-    financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: built.input.site.estimatedSavings?.currency ?? null } };
+  // A month that is not over goes on changing; what was over is kept by marks, so that a correction of it can be told from tomorrow's readings.
+  const over = settle ? daysOver(from, to, tz, deps.now()) : null, settled = over ? { until: localStart(over, tz).toISOString(), marks: marksOf(await periodSnapshot(deps, siteId, kind, from, over, false) as Period) } : undefined;
+  return { ...built.input, kind, methodology: ENERGY_METHODOLOGY, ...(settled ? { settled } : {}),
+    financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: (t.territory_currency as string | null) ?? null } };
 }
 
 const names = async (q: Queryable, ids: (string | null | undefined)[]) => {
@@ -131,6 +135,63 @@ async function diagnosticSnapshot(deps: Deps, siteId: string, visitId: string): 
     sessions: d.sessions.filter((x) => !x.open), basis: d.basis,
   };
 }
+
+type Period = Extract<Snapshot, { kpis?: unknown }>;
+const ofPeriod = (s: Snapshot): s is Period => s.kind !== 'commissioning' && s.kind !== 'diagnostic';
+/** What a reader of a report relies on: its figures and what they were calculated from. Not in it: remarks, the state of today and the time. Rounded, because
+ *  a database adds the same numbers up in another order from one day to the next. */
+const FIGURES = ['dcKwp', 'commissionedOn', 'closedOn', 'recordKind', 'generationKwh', 'consumptionKwh', 'gridImportKwh', 'gridExportKwh', 'selfConsumption', 'selfSufficiency', 'performanceRatio', 'avoidedKgCo2', 'emissionFactorId', 'estimatedSavings', 'systemSavings', 'tariffsConfirmed', 'dataCompleteness'] as const;
+const FIGURE_NAMES: Partial<Record<(typeof FIGURES)[number], string>> = { dcKwp: 'Capacity', commissionedOn: 'In service since', closedOn: 'Closed after', consumptionKwh: 'Consumption', gridImportKwh: 'Grid import', gridExportKwh: 'Grid export', emissionFactorId: 'Emission factor', tariffsConfirmed: 'Tariffs' };
+/** One mark for each figure, by the name that a person knows it under. Marks and not values: they are kept beside the figures of a month that is not
+ *  over, and no amount should stand there a second time. A name that begins with "~" is said only when no other figure changed. */
+export function marksOf(s: Period): Record<string, string> {
+  const out: Record<string, string> = {}, put = (name: string, v: unknown) => { out[name] = sha256(`${out[name] ?? ''}${canonical(JSON.parse(JSON.stringify(v ?? null, (_k, x) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x))))}`).slice(0, 20); };
+  for (const m of KPI_METHODS) { const k = s.kpis?.find((x) => x.id === m.id); if (k) put(m.name, [k.value, k.provenance]); }
+  for (const k of FIGURES) put(FIGURE_NAMES[k] ?? `~${k}`, (s.site as unknown as Row)[k]);
+  put('Tariffs', s.financial); put('Daily figures', s.daily); put('Monthly figures', s.monthly);
+  // What these reports are about. In the others, work that goes on after the period is not their subject.
+  if (s.kind === 'maintenance') { put('Work orders', s.workOrders); put('Alarms', s.alarms); }
+  if (s.kind === 'maintenance' || s.kind === 'inspection') put('Inspections and findings', s.inspections);
+  return out;
+}
+/** The names of the figures that are not the same any more. */
+export function changedFigures(then: Record<string, string>, now: Record<string, string>): string[] {
+  const names = [...new Set([...Object.keys(then), ...Object.keys(now)])].filter((k) => then[k] !== now[k]), said = names.filter((k) => !k.startsWith('~'));
+  return said.length ? said : names.length ? ['Figures of the facility'] : [];
+}
+/** Readings that contradict each other are not a gap in a figure but a question about the meters: somebody has to look before the report is approved. */
+export const openQuestions = (s: Snapshot): string[] => (!ofPeriod(s) ? [] : [...new Set((s.kpis ?? []).filter((k) => k.reason === 'readings_contradict' || k.reason === 'export_above_sources' || /left out because the readings contradict/.test(k.note ?? '')).map((k) => (k.note ?? '').replace(/^minor currency units; /, '').replace(/; site tariffs are.*$/, '')))]);
+/**
+ * Stage 1: whether a revision still says what its evidence supports. Called before it is submitted, approved and issued, for drafts that a schedule
+ * made as for any other. An issued document is never looked at again: it stays what was issued (C.9.6.2).
+ */
+async function outOfDate(deps: Deps, r: Row): Promise<{ why: string | null; mark: string | null; until: Date | null }> {
+  const s = r.snapshot as Snapshot; if (!ofPeriod(s)) return { why: null, mark: null, until: null };
+  const zone = s.timezone ?? REPORT_ZONE, until = s.settled ? new Date(s.settled.until) : null, mark = await deps.db.sys((q) => holdings(q, r, zone, until));
+  return { mark, until, why: await reasonOf(deps, r, s) };
+}
+/** What Tropos holds for the period, or for the days of it that were over (`until`): a mark that is another one as soon as a reading arrives or changes. */
+async function holdings(q: Queryable, r: Row, zone: string, until: Date | null): Promise<string> {
+  const end = until ?? localStart(d10(r.period_to)!, zone);
+  return String((await q.query<Row>(`SELECT count(*) || ' ' || coalesce(max(received_at)::text, '') AS mark FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3`,
+    [r.energy_site_id, localStart(d10(r.period_from)!, zone).toISOString(), end.toISOString()])).rows[0]!.mark);
+}
+/** The days of a period that were over when it was looked at, and one hour for their last readings to arrive. null: the period itself is over, or none is. */
+const daysOver = (from: string, to: string, zone: string, now: Date): string | null => { const today = localDate(new Date(now.getTime() - 3_600_000), zone); return today >= to || today <= from ? null : today; };
+/**
+ * Why a revision may not go on. Its figures are calculated again and compared, not the times at which readings arrived: a connection that delivers the
+ * same values twice changes nothing, and an import that began earlier and wrote later does. In a month that is not over, new readings are expected; what
+ * is compared is the part of it that was over when the revision was prepared.
+ */
+async function reasonOf(deps: Deps, r: Row, s: Period): Promise<string | null> {
+  if (s.methodology !== ENERGY_METHODOLOGY) return `it was prepared with an earlier method of calculation (${s.methodology ?? 'unknown'}; now ${ENERGY_METHODOLOGY}), which could take energy from the grid for solar energy and call unknown savings zero`;
+  const zone = s.timezone ?? REPORT_ZONE, end = new Date(s.site.period.to), running = new Date(s.generatedAt) < end, kind = r.kind as ReportKind, from = d10(r.period_from)!, to = d10(r.period_to)!;
+  if (running && deps.now() >= end) return `it was prepared on ${day(localDate(new Date(s.generatedAt), zone))}, before its period was over. The period is over now, and the rest of it is not in the report`;
+  if (running && !s.settled) return null; // prepared on the first day of its period: no day of it was over
+  const now = await periodSnapshot(deps, r.energy_site_id as string, kind, from, running ? localDate(new Date(s.settled!.until), zone) : to, false) as Period, changed = changedFigures(running ? s.settled!.marks : marksOf(s), marksOf(now));
+  return changed.length ? `the readings or the settings behind it have changed since. Different now: ${changed.slice(0, 6).join(', ')}${changed.length > 6 ? ` and ${changed.length - 6} more` : ''}${changed.includes('Tariffs') ? '. A tariff has no date in Tropos: a corrected report uses the tariff of today for the whole period, so enter the one that applied before you prepare it' : ''}` : null;
+}
+const NEXT_STEP: Record<string, string> = { draft: 'Regenerate the draft', changes_requested: 'Regenerate the draft', in_review: 'Return it to the preparer, who regenerates it', approved: 'Withdraw this revision and start a corrected one' };
 
 async function snapshotFor(deps: Deps, r: Row): Promise<Snapshot> {
   if (r.kind === 'diagnostic') return diagnosticSnapshot(deps, r.energy_site_id as string, r.service_visit_id as string);
@@ -375,7 +436,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const nm = (id: unknown) => (id ? who.get(id as string) ?? (id as string) : null);
     const current = revs.find((v) => v.state === 'issued');
     return c.json({ ...reportDto(e), readingsChangedAt: late, viewerId: p.userId, ...authorityOut(au), currentIssuedRevisionId: (current?.id as string | undefined) ?? null,
-      revisions: revs.map((v) => ({ ...revDto(v, au, notices, revs), preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
+      revisions: revs.map((v) => ({ ...revDto(v, au, notices, revs), openQuestions: au.staff ? openQuestions(v.snapshot as Snapshot) : [], preparedByName: nm(v.prepared_by), approvedByName: nm(v.approved_by), issuedByName: nm(v.issued_by), withdrawnByName: nm(v.withdrawn_by),
         replacedBy: v.state === 'superseded' ? ((revs.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null)?.id as string | undefined) ?? null) : null,
         events: events.filter((x) => x.revision_id === v.id).map((x) => ({ action: x.action, actor: nm(x.actor), note: x.note ?? null, at: iso(x.at) })),
         acknowledgements: acks.filter((a) => a.revision_id === v.id).map((a) => ackDto(a, au, p.userId, nm)) })) });
@@ -384,16 +445,21 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   type Need = 'prepare' | 'approve' | 'issue' | 'staff';
   const NEED_TEXT: Record<Need, string> = { prepare: 'report preparation authority', approve: 'report approval authority', issue: 'report issue authority', staff: 'report preparation or approval authority' };
   // Every state change: serialise on the report, lock the revision, re-check inside the transaction.
-  const change = async (c: Context<Env>, vid: string, needs: Need, fn: (q: Queryable, r: Row, p: Principal, s: Row, who: Map<string, string>) => Promise<string>) => {
+  // `forward`: a step towards the customer. It is refused when the revision no longer says what its evidence supports (outOfDate).
+  const change = async (c: Context<Env>, vid: string, needs: Need, fn: (q: Queryable, r: Row, p: Principal, s: Row, who: Map<string, string>) => Promise<string>, forward = false) => {
     const p = requireAuth(c);
     const { r: before, s, au } = await loadRevision(p, vid);
     if (!au[needs]) throw new ApiError('forbidden', `needs ${NEED_TEXT[needs]} on this facility`);
-    const who = await peopleOf(before, [p.userId]);
+    const who = await peopleOf(before, [p.userId]), now = forward ? await outOfDate(deps, before) : null;
+    const stop = (why: string, state: unknown): never => { throw new ApiError('conflict', `This revision cannot go on: ${why}. ${NEXT_STEP[String(state)] ?? 'Start a corrected revision'}. Documents that were issued before stay unchanged.`); };
     const action = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const rid = (await q.query<Row>('SELECT report_id FROM energy_report_revisions WHERE id=$1', [vid])).rows[0]!.report_id as string;
       await lockReport(q, rid);
-      const r = (await q.query<Row>(`SELECT v.*, e.reference, e.kind, e.energy_site_id FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1 FOR UPDATE OF v`, [vid])).rows[0]!;
+      const r = (await q.query<Row>(`SELECT v.*, e.reference, e.kind, e.energy_site_id, e.period_from, e.period_to FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1 FOR UPDATE OF v`, [vid])).rows[0]!;
       const a = await fn(q, r, p, s, who);
+      // After the step's own refusals ("only a draft is submitted"), and before anything is kept: an error takes the whole step back.
+      if (now?.why) stop(now.why, r.state);
+      if (now?.mark && await holdings(q, r, String(s.timezone ?? REPORT_ZONE), now.until) !== now.mark) throw new ApiError('conflict', 'readings of this period arrived at this very moment; try again');
       await audit(q, c, { tenantId: s.tenant_id as string, action: `energy.report.${a}`, category: 'energy', targetType: 'energy_report_revision', targetId: vid, detail: { reference: r.reference, revision: r.revision } });
       return a;
     }));
@@ -422,7 +488,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     await q.query(`UPDATE energy_report_revisions SET state='in_review', submitted_at=$2 WHERE id=$1`, [r.id, deps.now().toISOString()]);
     await event(q, r.id as string, r.tenant_id as string, 'submitted', p.userId);
     return 'submitted';
-  }));
+  }, true));
   const Note = z.object({ note: z.string().trim().min(3).max(4000) }).strict();
   app.post('/v1/energy/report-revisions/:id/comments', async (c) => { requireAuth(c); const req = await body(c, Note); return change(c, c.req.param('id'), 'staff', async (q, r, p) => {
     need(r, ['draft', 'in_review', 'changes_requested', 'approved'], 'comments are added before issue');
@@ -441,13 +507,15 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const now = deps.now().toISOString();
     if (req.decision === 'approved') {
       if (!req.reviewedSha256) throw new ApiError('unprocessable', 'open the revision before approving it (the approval names the rendering reviewed)');
+      const open = openQuestions(r.snapshot as Snapshot);
+      if (open.length && (req.note ?? '').length < 10) throw new ApiError('unprocessable', `the evidence of this report has an open question: ${open[0]}. Say in a note what was checked and why the report can be approved, or return it`);
       const material = materialDigest(r.snapshot as Snapshot, r, s.record_kind === 'synthetic');
       if (material !== req.reviewedSha256) throw new ApiError('conflict', 'the rendering has changed since you opened it; open the revision again before approving');
       await q.query(`UPDATE energy_report_revisions SET state='approved', reviewed_by=$2, reviewed_at=$3, approved_by=$2, approved_at=$3, approved_rendering_sha256=$4 WHERE id=$1`, [r.id, p.userId, now, material]);
     } else await q.query(`UPDATE energy_report_revisions SET state='changes_requested', reviewed_by=$2, reviewed_at=$3 WHERE id=$1`, [r.id, p.userId, now]);
     await event(q, r.id as string, r.tenant_id as string, req.decision, p.userId, req.note ?? null);
     return req.decision;
-  }); });
+  }, req.decision === 'approved'); });
   app.post('/v1/energy/report-revisions/:id/issue', (c) => change(c, c.req.param('id'), 'issue', async (q, r, p, s, who) => {
     need(r, ['approved'], 'only an approved revision is issued');
     const snap = r.snapshot as Snapshot;
@@ -472,7 +540,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     await q.query(`UPDATE energy_report_revisions SET state='issued', issued_by=$2, issued_at=$3 WHERE id=$1`, [r.id, p.userId, now]);
     await event(q, r.id as string, r.tenant_id as string, 'issued', p.userId, 'Issued in Tropos; nothing was sent.');
     return 'issued';
-  }));
+  }, true));
   // RC-03: `reason` is internal (report staff only). `customerNotice` is optional text written FOR the customer; it is
   // shown to customer viewers with financial visibility, never to restricted viewers.
   const Reason = z.object({ reason: z.string().trim().min(10).max(2000), customerNotice: z.string().trim().min(10).max(1000).optional() }).strict();

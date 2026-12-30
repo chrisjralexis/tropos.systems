@@ -86,7 +86,7 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
     });
     it('only a period with every day complete is called complete', async () => {
       const html = reportHtml(await report(Array.from({ length: 10 }, (_, i) => day(i + 1))));
-      expect(html).toContain('All 10 days in the period were complete.');
+      expect(html).toContain('A reading was received for every quarter hour of all 10 days in the period.');
       expect(html).not.toMatch(/◌<\/text>|class="none"/);
     });
     it('are listed in the CSV with empty cells, never zero', async () => {
@@ -107,12 +107,12 @@ describe('report semantics for planned facilities and missing data (C961-10)', (
     it('the days before a facility was commissioned are not asked for, and the report says so once (C.10.7)', async () => {
       const r = await report([day(6), day(7), day(8), day(9), day(10)]); r.site.commissionedOn = '2026-06-06';
       expect(reportDays(r).map((d) => d.day)).toEqual(['2026-06-06', '2026-06-07', '2026-06-08', '2026-06-09', '2026-06-10']);
-      const html = reportHtml(r); expect(html).toContain('In service on 5 of the 10 days of this period.'); expect(html).toContain('was commissioned on 6 Jun 2026'); expect(html).toContain('All 5 days in the period were complete.');
+      const html = reportHtml(r); expect(html).toContain('In service on 5 of the 10 days of this period.'); expect(html).toContain('was commissioned on 6 Jun 2026'); expect(html).toContain('A reading was received for every quarter hour of all 5 days in the period.');
     });
     it('prints its key and header in colour, and lets a long table continue on the next page', async () => {
       const css = reportHtml(await report(some)).split('</style>')[0]!;
       expect(css).toMatch(/print-color-adjust:exact/); expect(css).not.toMatch(/section\{break-inside/); expect(css).toMatch(/tr,svg[^{]*\{break-inside:avoid-page\}/);
     });
-    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/2.9'));
+    it('the renderer has a new version, so a report approved in the earlier wording is not issued in this one', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/3.0'));
   });
 });

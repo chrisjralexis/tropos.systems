@@ -2,6 +2,7 @@
 import type { DataPoint, Freshness, ValueSource } from './provenance';
 import type { Money } from './units';
 import type { SessionState, CommandState, CommandType, PriceBreakdown } from './domain/charging';
+import type { SolarEvidence } from './domain/solar-use';
 import type { Role } from './rbac';
 
 export interface ApiError { error: { code: ErrorCode; message: string; correlationId: string; details?: unknown } }
@@ -99,8 +100,17 @@ export interface EnergySiteSummaryDto {
   selfConsumption: number | null; selfSufficiency: number | null; specificYield: number | null; performanceRatio: number | null;
   expectedKwh: number; underperformance: { ratio: number; severity: string; basis: string } | null;
   avoidedKgCo2: number | null; emissionFactorId: string | null;
-  /** null when the caller's role may not see financial figures (e.g. O&M technician). */
+  /** Savings from the solar energy alone. null when the readings cannot prove them (figureNotes says why), when no tariff is recorded, and when the
+   *  caller's role may not see financial figures (e.g. O&M technician). */
   estimatedSavings: Money | null;
+  /** What the bill of the whole installation changed by, solar and battery together; negative when it went up. Only for a facility with a battery. */
+  systemSavings: Money | null;
+  /** For a person: why a figure is null, or what part of the energy it rests on. null: nothing to say. (Stage 1, domain/solar-use.ts.) */
+  figureNotes: { selfConsumption: string | null; selfSufficiency: string | null; estimatedSavings: string | null; systemSavings: string | null };
+  /** Figures above that cover a part of the period only. They are not a figure of the whole period and are in no sum. */
+  partialFigures: ('selfConsumption' | 'selfSufficiency' | 'estimatedSavings' | 'systemSavings')[];
+  /** Which readings the figures of solar use rest on, each with its denominator. null for a facility that was not in service. */
+  solarEvidence: (SolarEvidence & { battery: boolean }) | null;
   /** Share of the readings expected while the facility was in service; null when it was not in service in the period. */
   dataCompleteness: number | null;
   /** The same share, of the readings between 06:00 and 18:00 only (C.10.9): tells a source without nights from a broken connection. */

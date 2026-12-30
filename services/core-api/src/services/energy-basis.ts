@@ -7,7 +7,7 @@
 //   usable     the channel has a value, and it is neither missing nor suspect
 //   in service from the first to the last day of operation, on the facility's own calendar. What was read before or after is kept and
 //              exported, and is in no figure
-import { intervalRank, type IntervalQuality, type IntervalSource } from '@tropos/shared';
+import { DAYLIGHT_HOURS, intervalRank, type IntervalQuality, type IntervalSource } from '@tropos/shared';
 
 type Row = Record<string, unknown>;
 export const CHANNELS = [['generation', 'generation_kwh'], ['consumption', 'consumption_kwh'], ['grid_import', 'grid_import_kwh'], ['grid_export', 'grid_export_kwh'],
@@ -26,6 +26,16 @@ export const usable = (col: string, a = '') => `CASE WHEN ${countable(col, a)} T
 export const WHOLE = `CASE WHEN channel_provenance = '{}'::jsonb THEN quality NOT IN ('missing','suspect') ELSE (${CHANNELS.map(([, c]) => `(${c} IS NOT NULL AND ${countable(c)})`).join(' OR ')}) AND NOT (${CHANNELS.map(([k, c]) => `(${qualityOf(c)} = 'suspect' AND (${c} IS NOT NULL OR channel_provenance ? '${k}' OR quality = 'suspect'))`).join(' OR ')}) END`;
 /** SQL: a reading with at least one channel that counts. */
 export const RECEIVED = `CASE WHEN channel_provenance = '{}'::jsonb THEN quality NOT IN ('missing','suspect') ELSE (${CHANNELS.map(([, c]) => `(${c} IS NOT NULL AND ${countable(c)})`).join(' OR ')}) END`;
+/** SQL: a quarter hour that arrived, and in which a meter of this facility is silent although there was something to read (stage 1, F04): the export
+ *  while the sun or the battery gave energy, the import while energy was used, the generation by day, the consumption at any time. `has`: the
+ *  channels that this facility reports in the period; one that it does not have is not a gap. `hour`: the hour at the facility, as SQL. */
+export function silentMeter(has: Partial<Record<Channel, number | null>>, hour: string): string {
+  const u = (k: Channel) => usable(CHANNELS.find(([c]) => c === k)![1]), gone = (k: Channel, when = 'true') => (has[k] ? [`(${u(k)} IS NULL AND ${when})`] : []);
+  const list = [...gone('generation', `${hour} BETWEEN ${DAYLIGHT_HOURS.from} AND ${DAYLIGHT_HOURS.to - 1}`), ...gone('consumption'), ...gone('grid_export', `(${u('generation')} > 0 OR ${u('battery_discharge')} > 0)`), ...gone('grid_import', `(${u('consumption')} > 0 OR ${u('battery_charge')} > 0)`)];
+  return list.length ? `(${list.join(' OR ')})` : 'false';
+}
+/** The channels of which a period has usable readings, from the evidence of its summary. */
+export const channelsOf = (e: { readings: { generation: number; consumption: number; gridImport: number; gridExport: number } } | null | undefined): Partial<Record<Channel, number>> => (e ? { generation: e.readings.generation, consumption: e.readings.consumption, grid_import: e.readings.gridImport, grid_export: e.readings.gridExport } : {});
 /** SQL: read while the facility was in service. `i`: alias of energy_intervals, `e`: of energy_sites. */
 export const inService = (i: string, e: string) => `${e}.commissioned_on IS NOT NULL AND (${i}.interval_start AT TIME ZONE ${e}.timezone)::date BETWEEN ${e}.commissioned_on AND coalesce(${e}.closed_on, 'infinity'::date)`;
 
