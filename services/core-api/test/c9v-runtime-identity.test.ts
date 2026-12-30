@@ -95,7 +95,7 @@ describe.runIf(PG)('C.9V VG-04 · the runtime login (PostgreSQL)', () => {
   it('cannot grant privileges: PostgreSQL only warns, and the access list is unchanged', async () => {
     const acl = async () => (await sys<{ a: string }>(`SELECT relacl::text a FROM pg_class WHERE relname = 'energy_sites' AND relnamespace = 'public'::regnamespace`))[0]!.a;
     const before = await acl();
-    await sys('GRANT ALL ON energy_sites TO PUBLIC').catch(() => {});
+    await sys('GRANT ALL ON energy_sites TO PUBLIC');
     expect(await acl()).toBe(before);
     expect(before).not.toMatch(/(^|[{,])=/); // no PUBLIC entry
   });

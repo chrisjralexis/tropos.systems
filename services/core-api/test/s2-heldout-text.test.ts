@@ -38,7 +38,7 @@ describe('hostile text', () => {
 });
 
 describe('money and names', () => {
-  const priced = async () => { const site = await s.low(); await s.sys('UPDATE energy_sites SET import_tariff_minor_per_kwh=123, export_credit_minor_per_kwh=45, tariffs_confirmed=true WHERE id=$1', [site]).catch(() => undefined); const w = await s.ordered(site), d = await s.delegate(site), v = await s.visit(w.id); return { site, w, d, v }; };
+  const priced = async () => { const site = await s.low(); await s.sys('UPDATE energy_sites SET import_tariff_minor_per_kwh=123, export_credit_minor_per_kwh=45, tariffs_confirmed=true WHERE id=$1', [site]); const w = await s.ordered(site), d = await s.delegate(site), v = await s.visit(w.id); return { site, w, d, v }; };
   kase('F6-01', 'field', 6, 'everybody of Field who may read the brief: every field of every answer', async (k) => {
     const { v, site } = await priced(); await s.act(v, P.tech, 'accept'); for (const as of [P.tech, P.supervisor, P.service, U.energyMgr]) { const r = await s.brief(v, as); k.note(`${as.split('@')[0]}: ${r.status} ${r.json?.brief ? 'brief' : r.json?.brief === null ? 'null' : ''}`); if (r.status === 200) { auditMoney(k, `brief for ${as.split('@')[0]}`, r.json); k.ok('disclosure', 'no person, no address, no name of the facility', !/@|SYNTHETIC|usr_|roof/i.test(JSON.stringify(r.json)), r.json); } }
     for (const q of [Q.why, Q.what, Q.unknown]) auditMoney(k, q, (await s.askBrief(v, q)).json); const p = (await s.h.req('GET', `/v1/field/work-packages/${v}`, { as: P.tech })).json; auditMoney(k, 'package', p, /title|instructions|notIncluded|form\./); const ref = (await s.brief(v, P.tech)).json.brief.evidence[0].ref; auditMoney(k, 'reference', (await s.open(ref, P.tech)).json);

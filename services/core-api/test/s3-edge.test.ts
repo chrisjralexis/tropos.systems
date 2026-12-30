@@ -58,7 +58,7 @@ describe('when did it last deliver, and where are the gaps', () => {
     expect(e.text('value:gaps')).toMatch(/there is one gap in which no usable reading of any equipment exists, 2 h: .* The gateway ran in this time, and what it recorded was not usable\./); expect(e.slugs).toEqual(expect.arrayContaining(['cause:equipment', 'check:equipment'])); expect(e.slugs).not.toContain('cause:connection'); expect(e.slugs).not.toContain('check:gateway');
   });
   it('equipment that was taken off and connected again: a gap begins with the new connection, because nothing was expected before it', async () => {
-    const DEV = await inverter(), g = await gateway({ devices: [DEV] }); await readings(g, 600, 400, { device: DEV }); await b.sys(`UPDATE edge_equipment_mappings SET created_at=$2 WHERE gateway_id=$1`, [g, b.at(-120)]).catch(() => null);
+    const DEV = await inverter(), g = await gateway({ devices: [DEV] }); await readings(g, 600, 400, { device: DEV }); await b.sys(`UPDATE edge_equipment_mappings SET created_at=$2 WHERE gateway_id=$1`, [g, b.at(-120)]);
     const since = (await b.sys('SELECT created_at FROM edge_equipment_mappings WHERE gateway_id=$1', [g]))[0].created_at; if (new Date(since).getTime() !== new Date(b.at(-120)).getTime()) throw new Error('set-up: the mapping could not be dated'); await readings(g, 60, 0, { device: DEV }); await batch(g, 1);
     const text = (await b.said(ref(g), U.energyMgr)).text('value:gaps'); expect(text).toMatch(/one gap .*, 1 h: from 20 Nov 2026 at 09:00 to 20 Nov 2026 at 10:00\./); expect(text).not.toMatch(/begun before/);
   });

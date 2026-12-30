@@ -3,7 +3,7 @@
 import { ZipWriter } from '../src/services/zip';
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseCsvRecords } from '@tropos/shared';
+import { GRANTABLE_PERMISSIONS, parseCsvRecords } from '@tropos/shared';
 // @ts-expect-error a script without types
 import { checkCopy, readZip } from '../../../scripts/check-organisation-copy.mjs';
 import { approveReport, harness, U } from './helpers';
@@ -90,9 +90,13 @@ describe('whose records', () => {
     for (const bad of ["ten_harbour' OR 1=1", '*', ['ten_harbour'], null]) expect((await h.req('POST', PATH, { as: U.harbour, body: { organisationId: bad } })).status).toBe(400);
     expect((await h.req('GET', PATH, { as: PART })).status).toBe(403);
   });
-  it('support access does not open it', async () => {
-    await sys(`INSERT INTO support_access_grants (id, grantee_user_id, tenant_id, permissions, reason, starts_at, expires_at, approved_by) VALUES ('sag_c11b','usr_admin',$1,'{energy.read,workorders.read,reports.tenant}','SYNTHETIC case',$2,$3,'usr_admin2')`, [A, new Date(h.deps.now().getTime() - 60_000), new Date(h.deps.now().getTime() + 3_600_000)]).catch(() => {});
-    expect((await ask(U.admin, A)).status).toBe(404);
+  // Until Stage 5 this case wrote the access by hand, into a column that does not exist, and swallowed the error: no access was ever there to open anything.
+  it('support access does not open it, although it is in force and opens what was granted', async () => {
+    const asked = await post(U.admin, '/v1/platform/approvals', { kind: 'support_access', tenantId: A, permissions: [...GRANTABLE_PERMISSIONS], durationMinutes: 30, reason: 'SYNTHETIC case' });
+    await post(U.admin2, `/v1/platform/approvals/${asked.id}/decide`, { decision: 'approve', note: 'SYNTHETIC' });
+    expect((await h.req('GET', `/v1/energy/sites/${SITE}/performance`, { as: U.admin })).status).toBe(200);
+    expect((await ask(U.admin, A)).status).toBe(404); expect((await h.req('GET', PATH, { as: U.admin })).status).toBe(403);
+    expect(await sys(`SELECT 1 FROM audit_events WHERE action LIKE 'organisation.export.%' AND actor_user_id='usr_admin'`)).toEqual([]);
   });
 });
 
