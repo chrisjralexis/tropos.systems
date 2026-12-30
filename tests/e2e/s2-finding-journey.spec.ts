@@ -78,6 +78,10 @@ test('a finding goes from Energy to the site and back, and "completed" is not "r
   await phone.setOffline(true); await expect(t.getByText('Offline', { exact: true }).first()).toBeVisible(); await expect(t.getByText('Why this visit, and what to look at')).toHaveCount(0); await phone.setOffline(false);
   await card.getByRole('button', { name: `Show it to ${company}` }).click(); await expect(card.getByRole('button', { name: `Hide it from ${company}` })).toBeVisible();
 
+  // ── The owner decides who else sees it as well, and orders nothing
+  const own = await browser.newContext({ viewport: { width: 1440, height: 900 } }), o = await own.newPage(); await o.goto(`${ENERGY}/?as=facilities@example.invalid#/site/${id}/performance`);
+  await expect(o.locator('#output-check').getByRole('button', { name: `Hide it from ${company}` })).toBeVisible();
+
   // ── The record comes back; the order is closed; nothing is called recovered
   const step = (who: string, action: string, note?: string) => call(request, who, 'POST', `/v1/field/visits/${v.id}/transition`, { action, ...(note ? { note } : {}) });
   await step('field.technician', 'start');
@@ -89,9 +93,11 @@ test('a finding goes from Energy to the site and back, and "completed" is not "r
   await expect(card).not.toContainText('Ignore the list'); await card.scrollIntoViewIfNeeded(); await card.screenshot({ path: path.join(SHOTS, '5-energy-completed.png') });
   await clean(m, 'Energy, completed'); for (const width of [320, 390, 768]) { await m.setViewportSize({ width, height: 844 }); await expect(card).toBeVisible(); await clean(m, `Energy at ${width}`); } await card.screenshot({ path: path.join(SHOTS, '6-energy-768.png') });
 
-  // ── The owner reads all of it, orders nothing and decides who else sees it; another organisation gets nothing
-  const own = await browser.newContext({ viewport: { width: 1440, height: 900 } }), o = await own.newPage(); await o.goto(`${ENERGY}/?as=facilities@example.invalid#/site/${id}/performance`);
-  await expect(o.locator('#output-check').getByText('Completed', { exact: true })).toBeVisible(); await expect(o.locator('#output-check').getByRole('button', { name: /Order/ })).toHaveCount(0); await expect(o.locator('#output-check').getByRole('button', { name: `Hide it from ${company}` })).toBeVisible();
+  // ── The owner reads all of it; another organisation gets nothing
+  await o.reload();
+  await expect(o.locator('#output-check').getByText('Completed', { exact: true })).toBeVisible(); await expect(o.locator('#output-check').getByRole('button', { name: /Order/ })).toHaveCount(0);
+  // The order is closed: nobody in the company can open the finding any more, and nobody can be given it.
+  await expect(o.locator('#output-check').getByRole('button', { name: /^(Hide|Show) it/ })).toHaveCount(0); await expect(o.locator('#output-check')).not.toContainText('may see this finding');
   await call(request, 'host', 'GET', `/v1/energy/sites/${id}/output-check`, undefined, [404]); await call(request, 'host', 'GET', `/v1/intelligence/evidence/energy.finding:${job.findingId}`, undefined, [404]);
   await Promise.all([energy.close(), phone.close(), own.close()]);
 });
