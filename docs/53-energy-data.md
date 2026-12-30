@@ -19,6 +19,8 @@ Tests: `services/core-api/test/energy-import.test.ts`, `s1-units-and-forecasts.t
 | **A day is not always 96 intervals** | 92 or 100 when clocks change (`expectedIntervals`) |
 | **Every value has a source** | Each interval carries:<ul><li>`source`: measured / reported / calculated / estimated</li><li>`quality`</li><li>`provider`</li></ul> |
 | **Each channel has its own source** | `source`, `quality` and `provider` are those of the row. A channel that came from elsewhere has its own entry in `channel_provenance`. Imports and connectors decide precedence **for each channel** and never touch the origin of another (`mergeInterval`, since C.11A) |
+| **Never negative** | Import and export, charge and discharge are channels of their own, each from 0 up. A file with a negative value is refused; a connector stores such a reading, or one above twice what the array can give, as `suspect` without a number; the database refuses it from every door (migration 0099, stage 5) |
+| **A part says that it is one** | A sum over some of the days, and what is worked out from it (yield, deviation, losses, avoided emissions), carries which quarter hours it covers. Of a day of which only the night was read nothing is known: "—" and not 0 (stage 5) |
 | **No invented resolution** | Hourly data split into 15-minute rows is marked `calculated`, never `measured` or `reported`. The same for the hourly values of a manufacturer's connection (since C.11A) |
 | **Live data wins** | Intervals written by a live connector (`measured`) are never overwritten by an import. They are counted in the result as `keptMeasured`. |
 | **Corrections are visible** | An import that changes an earlier one counts each replaced interval as `corrected` and writes an audit entry with the file's SHA-256. If a report was prepared for that time, the people who prepare reports see that its readings have changed since; the issued document stays what was issued. |
@@ -47,7 +49,8 @@ Requires `energy.write` on the site. The body is `text/csv`, at most 100 000 row
 - the heading: `Generation (MWh)`, `generation_wh`. The same channel in another unit beside a heading that says kWh is an extra column and is listed as ignored;
 - a column *Unit*, *Units*, *Unit of measure* or `generation_unit`: every filled cell must say kWh;
 - a line of units under the heading, a *Multiplier* or *Scale* other than 1, a unit such as MWh in any other column;
-- kW is refused as well: it is power, and Tropos does not turn power into energy.
+- kW is refused as well: it is power, and Tropos does not turn power into energy;
+- kWh/m² is the unit of the irradiation and of nothing else (stage 5).
 
 No unit is ever concluded from the size of a value. **What remains:** a file that says nothing about its unit and holds MWh cannot be recognised. The check of the file shows the total before anything is stored: compare it with the portal.
 
@@ -131,7 +134,7 @@ The rule is now one function, `solarUse()` in `packages/shared/src/domain/solar-
 |---|---|---|
 | Self-consumption (`self_consumption`) | the share of the generation that the building used directly | solar energy also charged the battery, or was exported in the same quarter hours as the battery (each above 1 % of it); the battery or the export was not read; readings contradict each other; no more was generated than the counting steps of a meter make up |
 | Solar share of the consumption (`selfSufficiency` in the API) | the share of the consumption that the generation of the period supplied. What a battery gave from the grid, or from before the period, is not solar | as above, or consumption or import are missing |
-| Savings from solar energy (`estimated_savings`) | that energy × import tariff + solar energy exported × export credit | as above |
+| Savings from solar energy (`estimated_savings`) | that energy × import tariff + solar energy exported × export credit. The tariffs count as placeholders until somebody confirms them on the page of the facility ("Edit site details"), and again after each change; a tariff has no date and applies to every period | as above |
 | Change of the bill, solar and battery (`system_savings`), only with a battery | (generation + discharge − charge − export) × import tariff + export × export credit, and consumption − import where one of the first four was not read. The two are the same energy, but the second is a small difference of two large readings: with meters of class 1 at a large consumer it was off by 16 %, up to 57 %. It needs no answer to the question where the energy in the battery came from, and is negative when the bill went up | more than 5 % of the energy that makes it up could be missing |
 | Efficiency of the battery (`battery_round_trip`) | discharge ÷ charge | more than 5 % of the energy into it, or out of it, could be missing; fewer than 7 days |
 
@@ -215,6 +218,14 @@ Tropos works out the availability of inverters from their major and critical ala
 
 What counts as an outage, and whether 06:00 to 18:00 is the right measure, is for a qualified engineer to confirm ([109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports)).
 
+## 4b · Three definitions that were not written down (stage 5)
+
+- **Expected generation counts quarter hours of daylight.** Capacity × reference daily yield × the days with data, where 48 quarter hours between 06:00 and 18:00 with a generation reading are one day. Eight missing quarter hours at noon make 40 of 48: 33.3 of 40 kWh. A night without readings takes nothing away.
+- **The solar share of the consumption does not always need the export.** Without a battery, consumption − import is the solar energy that was used, so the share can be shown while self-consumption cannot.
+- **On the day of an exchange the new inverter counts**, not the old one. The capacity of a battery that was exchanged is the average over the days of the period.
+
+These are descriptions of what Tropos does. An engineer has to confirm that they are what a customer should read (OA-S1-01).
+
 ## 5 · Maintenance workflow (alarm → work order → customer acknowledgement)
 
 1. An alarm (from a connector, or raised manually) is linked to a corrective work order, either "Raise work order" on the alarm or `alarmId` on `POST /v1/work-orders`.
@@ -228,4 +239,4 @@ Evidence:
 ## 6 · What is not claimed
 
 - No vendor connector has been verified against real equipment. See docs/54 and docs/56.
-- Emissions figures use the territory's configured factor, with its source and year. They are estimates of avoided emissions, not measured savings, and no factor is invented for territories without one (docs/47).
+- Emissions figures use the territory's configured factor. The report gives its value, method, source and years (renderer 3.1). They are estimates of avoided emissions, not measured savings. A territory without a factor has no such figure, and the factor of another one is never used (docs/47).

@@ -11,7 +11,7 @@
 // Size: ~1,100 lines. Extraction candidates are listed in docs/handbook/11-technical-debt.md.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DerivedSite, NetworkId } from '../data/sites';
-import { avoidedTransportKg, emissionFactor, freshness, fromMinor, money as sharedMoney, splitInclusiveTax, toMinor } from '@tropos/shared';
+import { avoidedTransportKg, EMISSION_FACTORS, freshness, fromMinor, money as sharedMoney, splitInclusiveTax, toMinor } from '@tropos/shared';
 import { siteById as currentSite } from '../data/sites';
 import { BackHandler, Platform } from 'react-native';
 import { backTarget, nextStack } from './navigation';
@@ -686,7 +686,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // Estimated vs 8.1 L/100 km petrol, grid factor gd-grid-cm-2014 (to verify). Demo: the design's Kona (6.1 km/kWh);
     // live: the session vehicle's own efficiency, or no estimate when the session has no vehicle.
     const lsVehicle = ls?.vehicleId ? live.vehicles.find((v) => v.id === ls.vehicleId) ?? null : null;
-    const co2Kg = ls ? (lsVehicle?.kmPerKwh != null ? avoidedTransportKg(finalKwhNum, lsVehicle.kmPerKwh, 8.1, emissionFactor()) : null) : avoidedTransportKg(finalKwhNum, 6.1, 8.1, emissionFactor());
+    // Stage 5: the factor of the territory where the car was charged. A territory without one has no estimate; Grenada's is for Grenada.
+    const grid = EMISSION_FACTORS.find((f) => f.territory === (ls ? ls.territory : 'GD'));
+    const co2Kg = !grid ? null : ls ? (lsVehicle?.kmPerKwh != null ? avoidedTransportKg(finalKwhNum, lsVehicle.kmPerKwh, 8.1, grid) : null) : avoidedTransportKg(finalKwhNum, 6.1, 8.1, grid);
     const phaseLabel = ls ? PHASE_LABEL[phaseOf(ls)] : null;
 
     // Live views: built from the session Tropos Core returned (never the design's sample values).
@@ -1066,7 +1068,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       liveSessionView, liveCompleteView, sessionOpen: !!ls && !isTerminal(phaseOf(ls)),
       sessionWindow: ls ? `${lsSite?.name ?? ls.siteId} · connector ${ls.connectorNo}\n${day(ls.startedAt)}, ${hhmm(ls.startedAt)} — ${hhmm(ls.endedAt)}` : '',
       invoiceLine: ls ? `Sandbox receipt ${(ls as { receiptNumber?: string | null }).receiptNumber ?? ls.id} · tariff ${ls.price?.tariffVersionId ?? '—'} · not a tax invoice` : 'Tax invoice INV-90418 · REAP Charge Ltd. · TIN 473-00-1182',
-      co2Line: ls ? (co2Kg == null ? 'No CO₂ estimate: the vehicle or its efficiency is not known' : `≈ ${Math.round(co2Kg)} kg CO₂ avoided vs petrol`) : `≈ 18 kg CO₂ avoided vs petrol`,
+      co2Line: ls ? (co2Kg == null ? (grid ? 'No CO₂ estimate: the vehicle or its efficiency is not known' : 'No CO₂ estimate: no emission factor is recorded for this territory') : `≈ ${Math.round(co2Kg)} kg CO₂ avoided vs petrol`) : `≈ 18 kg CO₂ avoided vs petrol`,
       paidLine: liveCompleteView ? liveCompleteView.payment.text : 'Paid with Visa ···· 4417',
       settledLabel: liveCompleteView ? liveCompleteView.payment.tag : 'SETTLED',
       phase: livePhase,

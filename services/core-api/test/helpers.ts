@@ -190,3 +190,10 @@ export async function disposeEvidenceAsCustodian(h: Awaited<ReturnType<typeof ha
   await c.connect();
   try { return (await c.query(sql, args)).rows[0].id as string; } finally { await c.end(); }
 }
+
+/** Writes rows as a database can hold them that was filled before migration 0099 forbade negative energy: the rule is NOT VALID and leaves them as they are. */
+export async function beforeNegativesWereRefused(h: { owner: () => Promise<{ exec: (sql: string) => Promise<unknown> }> }, sql: string): Promise<void> {
+  const o = await h.owner(), rule = `ALTER TABLE energy_intervals ADD CONSTRAINT energy_intervals_not_negative CHECK (coalesce(least(generation_kwh, consumption_kwh, grid_import_kwh, grid_export_kwh, battery_charge_kwh, battery_discharge_kwh, poa_irradiation_kwh_m2), 0) >= 0) NOT VALID`;
+  await o.exec(`ALTER TABLE energy_intervals DROP CONSTRAINT energy_intervals_not_negative`);
+  try { await o.exec(sql); } finally { await o.exec(rule); }
+}

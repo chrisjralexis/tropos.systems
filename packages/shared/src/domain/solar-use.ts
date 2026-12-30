@@ -202,7 +202,8 @@ export function solarUse(days: readonly SolarDay[], o: { battery: BatteryDays; e
   const withIt = days.filter((d) => d.battery), battery = withIt.length > 0 || silent.includes(true), always = battery && withIt.length === days.length && !silent.includes(false);
   const T = total(days), s = T, notes = (...xs: (string | false | undefined)[]) => xs.filter(Boolean).join('; ') || undefined;
   const { out, wrong: contradiction, comparison, notes: said } = compare(days, battery, o.kwp ?? null), judged = days.filter((d) => !out.has(d)), t = total(judged);
-  const evidence: SolarEvidence = { expectedQuarters: expected, expectedDaylight: daylight, daylightGeneration: s.n_day, pairedQuarters: t.pairs, generationKwh: s.gen, supportedKwh: t.g_pair, exportable: { all: s.b_exp, read: s.b_exp_known }, importable: { all: s.b_imp, read: s.b_imp_known }, comparison,
+  // Readings of the last hour are not expected yet (coverage.ts), and they may be there: never more received than expected.
+  const evidence: SolarEvidence = { expectedQuarters: Math.max(expected, s.n), expectedDaylight: Math.max(daylight, s.n_day), daylightGeneration: s.n_day, pairedQuarters: t.pairs, generationKwh: s.gen, supportedKwh: t.g_pair, exportable: { all: s.b_exp, read: s.b_exp_known }, importable: { all: s.b_imp, read: s.b_imp_known }, comparison,
     readings: { generation: s.n_gen, consumption: s.n_cons, gridImport: s.n_imp, gridExport: s.n_exp, batteryCharge: battery ? s.n_bch : null, batteryDischarge: battery ? s.n_bdis : null } };
   const wrong = !s.n_gen && !s.n_cons && !s.n_imp && !s.n_exp ? no('no_readings', 'no usable readings in the period') : contradiction;
   const unmetered = battery && (!s.n_bch || !s.n_bdis) ? no('battery_not_metered', 'a battery is recorded here, but its charge and discharge were not read. How much solar energy it took, and what it exported, is not known') : null;
@@ -211,7 +212,8 @@ export function solarUse(days: readonly SolarDay[], o: { battery: BatteryDays; e
   const lost = Math.min(Math.max(0, expected - s.n), withIt.reduce((a, d) => a + Math.max(0, 96 - d.n), 0) + 96 * silent.filter(Boolean).length);
 
   // Generation that was not read: whole days when whole days are missing, otherwise quarter hours of daylight, or the energy that the other meters show.
-  const byCount = daylight ? s.n_day / daylight : 1, byEnergy = s.gen + s.unseen > 0 ? s.gen / (s.gen + s.unseen) : 1, readDays = days.filter((d) => d.n_day > 0).length, unseenDays = daylight / DAYLIGHT_INTERVALS - readDays;
+  const byCount = daylight ? Math.min(1, s.n_day / daylight) : 1, // more than expected is all of it; as 1.06 it made energy that nobody lost (stage 5)
+    byEnergy = s.gen + s.unseen > 0 ? s.gen / (s.gen + s.unseen) : 1, readDays = days.filter((d) => d.n_day > 0).length, unseenDays = daylight / DAYLIGHT_INTERVALS - readDays;
   const gaps = daylight % DAYLIGHT_INTERVALS === 0 && daylight - s.n_day === unseenDays * DAYLIGHT_INTERVALS ? `${readDays} of ${daylight / DAYLIGHT_INTERVALS} days` : `${s.n_day.toLocaleString('en-GB')} of the ${daylight.toLocaleString('en-GB')} quarter hours between 06:00 and 18:00`;
   const covers = byEnergy < byCount - EPS ? `covers ${shareText(byEnergy, 1)} of the solar energy: the other meters show at least ${Math.max(1, Math.round(s.unseen)).toLocaleString('en-GB')} kWh more, of which the generation was not read` : s.n_day < daylight ? `covers ${gaps}; what is missing is not in this figure` : undefined;
   const missing = (needs: string) => no('generation_gaps', `generation was read on ${gaps} (needs ${s.gen > 0 ? needs : 'all of them where nothing was generated'}). ${s.unseen > 1 ? `By the other meters, at least ${Math.round(s.unseen)} kWh were generated in the rest. ` : ''}What is missing is not counted as zero`.replace(/^(generation was read) on(?= [\d,]+ of the )/, '$1 in'));

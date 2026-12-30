@@ -157,6 +157,12 @@ export function qualityCheckHourly(kwh: number | null, capacityKwp: number | nul
   return 'good';
 }
 
+/** The same for a quarter hour as a vendor reports it. The limit is that of a file (modules/energy-import.ts): more than twice what the modules can give in it. */
+export function qualityCheckQuarter(kwh: number | null, capacityKwp: number | null): 'good' | 'suspect' | 'missing' {
+  if (kwh == null || !Number.isFinite(kwh)) return 'missing';
+  return kwh < 0 || (capacityKwp != null && capacityKwp > 0 && kwh > 2 * capacityKwp * 0.25) ? 'suspect' : 'good';
+}
+
 /** Convert hourly plant KPIs into 15-min intervals (each hour split evenly — CALCULATED, flagged). */
 export function normaliseHourly(payload: unknown, capacityKwp: number | null): { intervalStart: string; generationKwh: number | null; quality: 'good' | 'suspect' | 'missing'; derivation: 'hourly_split' }[] {
   const p = payload as { success?: boolean; data?: { collectTime?: unknown; dataItemMap?: Record<string, unknown> }[] };

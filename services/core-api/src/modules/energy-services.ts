@@ -76,7 +76,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const inverters = equipment.filter((d) => d.kind === 'inverter'), inverterOf = new Map(inverters.map((d) => [d.id, d]));
   const battery = equipment.filter((d) => d.kind === 'battery').reduce((a, d) => a + d.capacityKwh * d.share, 0);
   const lifecycle = lifecycleAt(s, to, now), planned = lifecycle === 'planned';
-  const factor = (() => { try { return emissionFactor((s.emission_factor_id as string) ?? undefined); } catch { return null; } })();
+  const factor = (() => { try { return s.emission_factor_id ? emissionFactor(s.emission_factor_id as string) : null; } catch { return null; } })(); // no factor of the territory: no avoided emissions (docs/53 §6)
   const n = (v: unknown) => (v == null ? null : Number(v));
   // C.11I: only the demonstration has alarms of its equipment. No connector, gateway or file brings them yet (docs/53 §4a), so for every other
   // facility "no alarm" means that nobody looked. A connector that reads alarms has to say here from when to when it did.

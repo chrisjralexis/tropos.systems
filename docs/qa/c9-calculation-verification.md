@@ -45,7 +45,7 @@ Those need the live pilot parallel run ([87](../87-live-energy-pilot-package.md)
 
 | Case | Expected behaviour | Hand result | Test |
 |---|---|---|---|
-| 10 daylight intervals without generation | Missing ≠ zero; generation over the rest; availability withheld below 95 % daylight coverage; expectation scaled to covered time | generation 38; availability null; expected 10 × 4 × 86/96 ≈ 35.8 | ✓ |
+| 10 daylight intervals without generation (since C.10.8A counted in daylight, [53 §4b](../53-energy-data.md): 38 of 48) | Missing ≠ zero; generation over the rest; availability withheld below 95 % daylight coverage; expectation scaled to covered time | generation 38; availability null; expected 10 × 4 × 86/96 ≈ 35.8 | ✓ |
 | One interval flagged missing (gap/suspect) | Excluded from every channel | generation 47; completeness 95/96 = 98.96 % | ✓ |
 | A negative reading (KPI-02) | Treated as missing, never subtracted | generation 47 | ✓ |
 | One generation interval without irradiance | PR withheld (unknown irradiance) | null | ✓ |

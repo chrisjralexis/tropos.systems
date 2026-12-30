@@ -15,3 +15,13 @@ test('one field, also one that had no value', () => {
 test('an emptied field is left as it is: the API has no way to forget a capacity', () => {
   assert.deepEqual(siteChanges({ ...shown, acKw: '150' }, { ...shown, acKw: '', name: '' }), {});
 });
+test('prices are typed as on the bill and sent in cents; a price that changes is confirmed again or not at all (stage 5)', () => {
+  const priced = { ...shown, currency: 'XCD', importTariff: '1.00', exportCredit: '0.40', tariffsConfirmed: '' };
+  assert.deepEqual(siteChanges(priced, { ...priced, importTariff: '1' }), {});
+  assert.deepEqual(siteChanges(priced, { ...priced, tariffsConfirmed: 'yes' }), { tariffsConfirmed: true });
+  assert.deepEqual(siteChanges(priced, { ...priced, importTariff: '1.15' }), { importTariffMinorPerKwh: 115 });
+  const confirmed = { ...priced, tariffsConfirmed: 'yes' };
+  assert.deepEqual(siteChanges(confirmed, { ...confirmed, exportCredit: '0.29', tariffsConfirmed: '' }), { exportCreditMinorPerKwh: 29, tariffsConfirmed: false });
+  assert.deepEqual(siteChanges(confirmed, { ...confirmed, exportCredit: '0.29' }), { exportCreditMinorPerKwh: 29, tariffsConfirmed: true });
+  assert.deepEqual(siteChanges(confirmed, { ...confirmed, name: 'Harbour Foods East' }), { name: 'Harbour Foods East' });
+});
