@@ -2,6 +2,8 @@
 export function redactPath(path: string): string {
   return path
     .replace(/^(\/v1\/csms\/[^/]+\/(?:frames|callback))\/[^/?]+/, '$1/:token')
+    // A reference of evidence (docs/120) says of which session or which gateway somebody reads.
+    .replace(/(\/evidence\/[^/?:%]+)(?::|%3a)[^/?]*/i, '$1:id')
     .replace(/\/[A-Za-z0-9_-]{16,}/g, '/:id');
 }
 

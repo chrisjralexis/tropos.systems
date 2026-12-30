@@ -23,6 +23,7 @@ import { ALL_SITES, replaceSites, siteById, type Site } from '../data/sites';
 const findSite = (id: string) => ALL_SITES.find((s) => s.id === id) ?? null;
 import { CHARGING_SITES } from '@tropos/shared/fixtures';
 import { clearSiteCache, loadSiteCache, saveSiteCache, toCachedSites } from '../data/siteCache';
+import type { SessionAnswer } from '../components/SessionQuestions';
 import type { MyCase, ReportCall } from './reports';
 import { OPEN_STATES, startProblem, stopProblem, topupIsOver, topupProblem, type StartProblem } from './chargingFlow';
 
@@ -463,6 +464,9 @@ export function useLiveDriver() {
       await loadSites().catch(() => { /* public list reloads when online */ });
     },
     notifications, unread: notifications.filter((n) => !n.readAt).length,
+    /** One of the questions of the list about an own session (docs/120). It reads, and changes nothing. */
+    askAboutSession: (sessionId: string, question: string) => api.request<SessionAnswer>('POST', `/v1/intelligence/evidence/driver.session:${encodeURIComponent(sessionId)}/ask`, { question }),
+    failureWords: describeError,
     markAllRead: async () => { try { await api.request('POST', '/v1/notifications/read', {}); await reload(); } catch (e) { setError(describeError(e)); } },
     privacy, me,
     setNotify: async (k: 'session' | 'receipts' | 'support' | 'fleet', on: boolean) => { try { await api.request('POST', '/v1/me/privacy', { notify: { [k]: on } }); await reload(); } catch (e) { setError(describeError(e)); } },

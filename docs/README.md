@@ -36,7 +36,7 @@
 | What is whose | [117](117-intellectual-property-inventory.md) inventory for counsel (draft), [licences](sbom/licences.md) |
 | Partners and investors | [118](118-partner-information-room.md) what is public, a room for the rest (proposal, nothing switched on), decisions |
 | Field and Edge | [98](98-field-edge-contracts-and-plan.md) contracts and migration numbers |
-| Intelligence | [83](83-tropos-intelligence.md) architecture, [84](84-ai-governance.md) governance, [85](85-energy-copilot.md) Copilot, [105](105-intelligence-evaluation.md) evaluation, [119](119-shared-intelligence.md) one finding shared by Energy and Field |
+| Intelligence | [83](83-tropos-intelligence.md) architecture, [84](84-ai-governance.md) governance, [85](85-energy-copilot.md) Copilot, [105](105-intelligence-evaluation.md) evaluation, [119](119-shared-intelligence.md) one finding shared by Energy and Field, [120](120-intelligence-of-every-product.md) one question for each product |
 | Public data | [public-data](public-data/README.md): [sources](public-data/source-register.md), [licences](public-data/licensing-matrix.md), [dictionary](public-data/data-dictionary.md), [permission requests](public-data/permission-requests.md) |
 | Website and domains | [81](81-domains-dns-and-website.md) |
 | Demonstrations | [102](102-c9i-demonstration-journeys.md) journeys, [guide](demo-guide.md) |

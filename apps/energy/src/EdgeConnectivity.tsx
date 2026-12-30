@@ -7,7 +7,8 @@
 // equipment is the last thing heard, not the present state; a value that is too old is not called instantaneous; and
 // equipment read from the simulator says so beside its name.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, ProvenanceTag, Select, Skeleton, fmtAge, fmtDate, type Tone } from '@tropos/ui-web';
+import { GATEWAY_QUESTIONS } from '@tropos/shared';
+import { AskEvidence, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, ProvenanceTag, Select, Skeleton, fmtAge, fmtDate, type EvidenceAnswer, type Tone } from '@tropos/ui-web';
 import { healthState, lossFigure, outOfDate, refusal, type HealthReport, type HealthState } from './edge-health';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -183,6 +184,8 @@ function GatewayDetail({ id, tick, fetcher, canWrite, toast, onChanged }: { id: 
         <Fact label="Reported data loss" value={loss.value} note={loss.note} />
         <Fact label="Key" value={d.keys.find((k) => k.status === 'approved')?.fingerprint.slice(0, 19) ?? '—'} note={d.keys.find((k) => k.status === 'approved') ? 'approved' : 'no approved key'} />
       </div>
+      <AskEvidence key={id} title="Ask about this gateway" intro="When it last delivered, and where readings are missing. About the gateway and its data, not about the plant." questions={GATEWAY_QUESTIONS} failed={(e) => (e instanceof Error ? e.message : String(e))}
+        ask={(question) => api<EvidenceAnswer>(fetcher, 'POST', `/v1/intelligence/evidence/edge.gateway:${id}/ask`, { question })} />
       <h3 style={{ margin: '12px 0 4px' }}>Equipment</h3>
       {!d.mappings.length ? <EmptyState title="No equipment mapped">Map registered equipment of this installation to a verified profile.</EmptyState> : (
         <DataTable rows={d.mappings} rowKey={(x) => x.id} caption="Mapped equipment: communication, freshness and observed values are separate facts"

@@ -5,26 +5,20 @@
 // memberships. Nothing here reads charging, payment, wallet, vehicle or private Energy-client tables.
 // Workflow: submitted → validated → reviewed → approved → published → superseded (or returned), with distinct
 // contributor, reviewer and publisher roles; published data is immutable (migration 0027 trigger).
-import { DEFAULT_TIMEZONE, localDate, csvCell } from '@tropos/shared';
+import { csvCell } from '@tropos/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
   TRANSITION_FACTORS, TRANSITION_METHODS, validateSubmission, CSV_HEADERS, INSTALLED_STAGES, PIPELINE_STAGES, PROJECT_STAGES, type IndicatorValue, type Observation } from '@tropos/shared';
 import { CALENDAR, FLOW_METRICS, fiscalYears, type Convention } from '../services/fiscal-years';
 import { approvalFor, insertObservation, methodApprovals, observations, OBS_KINDS, periodInputs, periodsOf, rangeInputs, reproduce, writeManifest, yearInputs } from '../services/transition-data';
+import { activeIn, jurisdictionToday, lifecycleOf, publishedOf, qualityOf } from '../services/transition-quality';
 import type { Deps, Env } from './common';
 import { cut, arg, audit, body, iso, newId, num, queryParams, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
-
-/** Today's date in the jurisdiction's own zone (territories.timezone; Phase 6.4 §6). Deadlines and "overdue" are local:
- *  at 21:00 on a due date in Grenada it is already the next day in UTC, and the item is not yet overdue. */
-export async function jurisdictionToday(db: { query: <T>(sql: string, params?: unknown[]) => Promise<{ rows: T[] }> }, code: string, now: Date): Promise<string> {
-  const tz = (await db.query<{ timezone: string }>('SELECT timezone FROM territories WHERE code=$1', [code])).rows[0]?.timezone ?? DEFAULT_TIMEZONE;
-  return localDate(now, tz);
-}
-
+export { jurisdictionToday } from '../services/transition-quality';
 
 type Row = Record<string, unknown>;
 type Role = 'viewer' | 'contributor' | 'reviewer' | 'publisher';
@@ -33,29 +27,6 @@ const PERIOD = z.string().regex(PERIOD_RE, 'period must be YYYY or YYYY-MM with 
 const DISCLAIMER = 'Tropos Transition presents data submitted and approved through this platform. It does not by itself satisfy any UNFCCC reporting obligation, '
   + 'and energy-sector indicators are not economy-wide emissions progress.';
 
-/** C.9.4.7: when each electricity system was in service (null = not recorded). */
-type Lifecycle = Map<string, { commissioned: string | null; retired: string | null }>;
-async function lifecycleOf(q: Queryable, code?: string): Promise<Lifecycle> {
-  const rows = (await q.query<Row>(`SELECT id, commissioned_on::text AS c, retired_on::text AS r FROM transition_systems${code ? ' WHERE jurisdiction=$1' : ''}`, code ? [code] : [])).rows;
-  return new Map(rows.map((x) => [x.id as string, { commissioned: (x.c as string | null) ?? null, retired: (x.r as string | null) ?? null }]));
-}
-/** First and last day of a period label (YYYY or YYYY-MM). */
-export function periodBounds(period: string): [string, string] {
-  if (period.length === 4) return [`${period}-01-01`, `${period}-12-31`];
-  const [y, m] = period.split('-').map(Number) as [number, number];
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return [`${period}-01`, `${period}-${String(last).padStart(2, '0')}`];
-}
-/**
- * C.9.4.7: the systems that were in service at some point in the period. A system retired before the period starts (or
- * commissioned after it ends) is not part of that period's boundary, so its absence never makes a later period
- * "partial"; its own earlier data is unaffected.
- */
-export function activeIn(lc: Lifecycle, ids: string[], period: string | null): string[] {
-  if (!period) return ids;
-  const [a, b] = periodBounds(period);
-  return ids.filter((id) => { const l = lc.get(id); return !l || (!(l.retired && a > l.retired) && !(l.commissioned && b < l.commissioned)); });
-}
 
 export function registerTransition(app: Hono<Env>, deps: Deps) {
   const ctx = (p: Principal) => ({ tenantIds: [] as string[], userId: p.userId });
@@ -80,12 +51,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
 
   /** Published (non-superseded) datasets of a jurisdiction, optionally of one kind and period. Synthetic ones are
    *  excluded unless REPORTS_INCLUDE_SYNTHETIC is on (demo/test), and the exclusion is counted. */
-  async function published(q: Queryable, code: string, filter: { kind?: string; period?: string } = {}) {
-    const all = (await q.query<Row>(`SELECT * FROM transition_datasets WHERE jurisdiction=$1 AND state='published' AND ($2::text IS NULL OR kind=$2) AND ($3::text IS NULL OR period_label=$3) ORDER BY period_label, kind`,
-      [code, filter.kind ?? null, filter.period ?? null])).rows;
-    const used = includeSynthetic() ? all : all.filter((d) => !d.synthetic);
-    return { used, excludedSynthetic: all.length - used.length };
-  }
+  const published = (q: Queryable, code: string, filter: { kind?: string; period?: string } = {}) => publishedOf(q, code, includeSynthetic(), filter);
   /** Targets of the latest published NDC tracker (for checking policy milestones and projections against them). */
   const ndcTargets = async (q: Queryable, code: string) => {
     const nd = (await q.query<Row>(`SELECT id FROM transition_datasets WHERE jurisdiction=$1 AND kind='ndc' AND state='published' ORDER BY period_label DESC, version DESC LIMIT 1`, [code])).rows[0];
@@ -404,56 +370,13 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     return c.json({ id, state: 'confirmed' });
   });
 
-  // ── national data-quality dashboard (Phase 6.2 §6) ──
-  // Reporting deadlines are ILLUSTRATIVE until agreed with the institutions: annual generation, capacity and vehicle
-  // data by 31 March of the following year; the project register and NDC tracker by 30 June; monthly generation 45
-  // days after the month ends.
-  const DUE = { annual: (y: string, k: string) => (k === 'projects' || k === 'ndc' ? `${Number(y) + 1}-06-30` : `${Number(y) + 1}-03-31`),
-    monthly: (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 1) + 44 * 86_400_000).toISOString().slice(0, 10) };
+  // ── national data-quality dashboard (Phase 6.2 §6); the calculation is in services/transition-quality.ts ──
   app.get('/v1/transition/jurisdictions/:code/quality', async (c) => {
     const p = requireAuth(c);
     const code = arg(CODE, c.req.param('code'));
     const roles = await rolesIn(p, code);
     const today = await jurisdictionToday(deps.db, code, deps.now());
-    const r = await tx(p, async (q) => {
-      const visible = (await q.query<Row>('SELECT * FROM transition_datasets WHERE jurisdiction=$1 ORDER BY period_label, kind, version', [code])).rows;
-      const pub = await published(q, code);
-      const systems = (await q.query<Row>('SELECT id FROM transition_systems WHERE jurisdiction=$1', [code])).rows.map((x) => x.id as string);
-      const lc = await lifecycleOf(q, code);
-      const avail = periodsOf(pub.used);
-      const years = avail.annual.length ? Array.from({ length: Number(avail.annual.at(-1)) - Number(avail.annual[0]) + 1 }, (_, i) => String(Number(avail.annual[0]) + i)) : [];
-      const expected: { kind: string; period: string; dueBy: string }[] = [];
-      for (const y of years) for (const k of DATASET_KINDS) if (DUE.annual(y, k) <= today || pub.used.some((d) => d.kind === k && (d.period_label as string).startsWith(y))) expected.push({ kind: k, period: y, dueBy: DUE.annual(y, k) });
-      if (avail.monthly.length) for (const m of monthRange(avail.monthly[0]!, today.slice(0, 7))) expected.push({ kind: 'generation', period: m, dueBy: DUE.monthly(m) });
-      const datasets = expected.map((e) => {
-        const isYear = e.period.length === 4;
-        const pubd = pub.used.find((d) => d.kind === e.kind && d.period_label === e.period) ?? (isYear && e.kind !== 'projects' && e.kind !== 'ndc' && pub.used.filter((d) => d.kind === e.kind && (d.period_label as string).startsWith(`${e.period}-`)).length === 12 ? { id: 'monthly' } : null);
-        const pending = visible.find((d) => d.kind === e.kind && d.period_label === e.period && ['submitted', 'validated', 'reviewed', 'approved'].includes(d.state as string));
-        const state = pubd ? 'published' : pending ? `in review (${pending.state})` : roles.size === 1 && roles.has('viewer') ? 'not published' : 'not submitted';
-        return { ...e, state, overdue: !pubd && e.dueBy < today };
-      });
-      const coverage = [];
-      for (const per of [...years, ...avail.monthly.slice(-12)]) {
-        const act = activeIn(lc, systems, per);
-        const inp = per.length === 4 ? await yearInputs(q, pub.used, per, act) : await periodInputs(q, pub.used, per);
-        if (!inp.datasets.length) continue;
-        const ind = computeIndicators(inp.obs, act, { allSystems: act });
-        for (const i of ind) if (i.coverage.level !== 'complete' && ['re_generation_share', 're_capacity_share', 'storage_capacity', 'ev_stock'].includes(i.indicator))
-          coverage.push({ period: (inp as { basis?: string }).basis === 'year_to_date' ? `${per} (year to date)` : per, indicator: i.indicator, level: i.coverage.level, reason: i.reason });
-      }
-      const latest = years.filter((y) => DUE.annual(y, 'generation') <= today).at(-1) ?? null;
-      const latestInd = latest ? computeIndicators((await yearInputs(q, pub.used, latest, activeIn(lc, systems, latest))).obs, activeIn(lc, systems, latest), { allSystems: activeIn(lc, systems, latest) }) : [];
-      const obsLatest = avail.monthly.length ? await observations(q, pub.used.filter((d) => d.period_label === avail.monthly.at(-1)).map((d) => d.id as string)) : [];
-      const valued = obsLatest.filter((o) => o.value != null);
-      return {
-        datasets, awaitingReview: visible.filter((d) => ['submitted', 'validated', 'reviewed', 'approved'].includes(d.state as string)).map(dsDto),
-        coverage, approvals: await methodApprovals(q, code), latest, latestInd,
-        revisions: visible.filter((d) => num(d.version) > 1 || d.state === 'superseded').map((d) => ({ id: d.id, kind: d.kind, period: d.period_label, version: num(d.version), state: d.state, supersedesId: d.supersedes_id ?? null, createdAt: iso(d.created_at) })),
-        uncertainty: { period: avail.monthly.at(-1) ?? null, values: valued.length, withStatedUncertainty: valued.filter((o) => (o.lower != null && o.upper != null) || o.uncertaintyPct != null || o.value === 0).length,
-          withConfidence: valued.filter((o) => o.confidence).length, verified: valued.filter((o) => o.verification === 'third_party_verified').length },
-        pub,
-      };
-    });
+    const r = await tx(p, (q) => qualityOf(q, { code, roles, today, includeSynthetic: includeSynthetic() }));
     const year = String(deps.now().getUTCFullYear());
     if (c.req.query('format') === 'csv') {
       const lines: unknown[][] = [['section', 'subject', 'period', 'status', 'detail']];
@@ -470,7 +393,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       jurisdiction: code, asOf: today, deadlinesNote: 'Deadlines are illustrative until agreed with the institutions.',
       summary: { overdue: r.datasets.filter((d) => d.overdue).length, awaitingReview: r.awaitingReview.length, coverageGaps: r.coverage.length, revisions: r.revisions.length,
         methodsApproved: CURRENT_METHODS.filter((m) => approvalFor(r.approvals, m.indicator, m.version, year).status === 'approved').length, methodsTotal: CURRENT_METHODS.length },
-      datasets: r.datasets, awaitingReview: r.awaitingReview, coverageGaps: r.coverage,
+      datasets: r.datasets, awaitingReview: r.awaitingReview.map(dsDto), coverageGaps: r.coverage,
       methods: CURRENT_METHODS.map((m) => ({ indicator: m.indicator, version: m.version, approval: approvalFor(r.approvals, m.indicator, m.version, year) })),
       factors: TRANSITION_FACTORS.map((f) => ({ id: f.id, globalStatus: f.status, approval: approvalFor(r.approvals, f.id, '1', year) })),
       revisions: r.revisions,

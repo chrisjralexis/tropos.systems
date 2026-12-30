@@ -31,6 +31,7 @@ Decision record: [ADR-0010](../../adr/0010-tropos-edge.md). Contract: [docs/98 Â
 | `packages/edge-protocol/src/diagnostics.ts` | Before/after summaries |
 | `tools/edge-ingress.mjs` | The only public route for gateways: four paths, nothing else ([docs/103](../../103-field-edge-staging-package.md)) |
 | `apps/energy/src/EdgeConnectivity.tsx` | Edge & connectivity in Energy |
+| `services/core-api/src/services/edge-evidence.ts` | When a gateway last delivered, and where usable readings are missing ([docs/120](../../120-intelligence-of-every-product.md)) |
 
 ## API and services
 

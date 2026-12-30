@@ -2,8 +2,8 @@
 // methodology, reports), moved unchanged out of TransitionApp.tsx.
 import { useEffect, useState } from 'react';
 import { TroposApiError } from '@tropos/api-client';
-import { endOfList, technologyLabel, todayHere } from '@tropos/shared';
-import { chooseAgain, fileText, useAsk } from '@tropos/ui-web';
+import { endOfList, PERIOD_QUESTIONS, technologyLabel, todayHere } from '@tropos/shared';
+import { AskEvidence, chooseAgain, fileText, useAsk, type EvidenceAnswer } from '@tropos/ui-web';
 import { PERIOD_RE } from './state';
 import { ROWS_AT_ONCE, submissionColumns } from './submission-rows';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
@@ -114,6 +114,8 @@ export function Quality({ client, code }: { client: Client; code: string }) {
         </div>
         <p className="sub">{x.deadlinesNote}</p>
       </section>
+      <AskEvidence key={code} level={2} title="What is incomplete, and what can be compared?" intro="From the data shown on this page. No figure is given, and no other country is read." questions={PERIOD_QUESTIONS} failed={errText}
+        ask={(question) => client.request<EvidenceAnswer>('POST', `/v1/intelligence/evidence/transition.periods:${code}/ask`, { question })} />
       <section className="card"><h2>Expected datasets</h2>
         <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Dataset</th><th>Period</th><th>Due by</th><th>State</th></tr></thead>
           <tbody>{[...overdue, ...x.datasets.filter((r: any) => !r.overdue && r.state !== 'published').slice(0, 10)].map((r: any) => <tr key={`${r.kind}${r.period}`}><td>{r.kind}</td><td>{r.period}</td><td>{r.dueBy}</td><td>{r.overdue ? <span className="pill warn">OVERDUE</span> : null} {r.state}</td></tr>)}</tbody></table></div>

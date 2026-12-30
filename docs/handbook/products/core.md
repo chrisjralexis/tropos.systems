@@ -60,6 +60,7 @@ Every route is in the [API reference](../reference/api.md), with its file.
 | `src/services/messages.ts` | outgoing messages: encrypted secrets, retries, limits. Off until a provider is chosen |
 | `src/services/edge-monitor.ts` | notices silent gateways |
 | `src/services/intelligence.ts`, `ai-*.ts` | AI gateway ([intelligence.md](intelligence.md)) |
+| `src/services/work-evidence.ts` | Which background work or connections need attention, and when each last succeeded ([docs/120](../../120-intelligence-of-every-product.md)) |
 | `src/integrations/*` | adapters with simulators: charging, payments, energy vendors, vehicles ([08-integrations.md](../08-integrations.md)) |
 | `src/auth/principal.ts` | identity verification, principal, `hasPerm`, `siteAllowed`, `ctxFor` |
 | `src/db/*` | `db.ts` (tx/sys, RLS context), `identity.ts` (which login the API may use), `migrate.ts`, `seed.ts`, `bootstrap.ts`, `cli.ts` |

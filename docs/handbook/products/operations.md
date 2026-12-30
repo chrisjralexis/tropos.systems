@@ -27,6 +27,7 @@
 | `src/model/*.ts` | Pure, tested view models: `sessions`, `chargers`, `finance`, `cases` (disputes and support), `periods` (local reporting periods), `datasets` (data states), `format`, `screens` (navigation), `live-state` |
 | `src/PlatformConsole.tsx` | Platform screens and the payment reconciliation screens |
 | `src/Workflows.tsx` | Case assignment, failed jobs, charger maintenance, messages |
+| `services/core-api/src/services/charger-evidence.ts` | Which chargers need investigation: evidence of an outage, or only missing data ([docs/120](../../120-intelligence-of-every-product.md)) |
 | `src/FleetPlanDetail.tsx`, `StorageReconciliation.tsx`, `AiControls.tsx`, `AdminForms.tsx`, `Invitation.tsx` | One screen or form each |
 | `src/showcase.tsx` | The design system with every state: `/design-system.html` |
 | `public/start.html` | The Experience Centre |

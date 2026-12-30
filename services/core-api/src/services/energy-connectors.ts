@@ -19,6 +19,8 @@ import { connector, ConnectorError } from '../integrations/energy/connectors';
 
 type Row = Record<string, unknown>;
 const MAX_BACKOFF_S = 6 * 3600;
+/** Recorded when no credential is there. The portal was not asked, so nobody may say that it refused anything (services/work-evidence.ts). */
+export const NO_CREDENTIAL = 'credential not configured for this environment';
 
 export interface PollOptions { fetchImpl?: typeof fetch; env?: NodeJS.ProcessEnv; force?: string }
 export interface PollResult { id: string; outcome: 'ok' | 'duplicate' | 'skipped_quota' | 'auth_failed' | 'failed' | 'no_credential' | 'site_closed'; rows?: number; error?: string }
@@ -67,7 +69,7 @@ async function pollOne(deps: Deps, c: Row, env: NodeJS.ProcessEnv, fetchImpl: ty
   }
   const cred = secret(env, c.secret_ref as string | null);
   if (!cred.primary && !cred.next) {
-    await set(`poll_state='auth_failed', last_error=$2, last_attempt_at=$3`, ['credential not configured for this environment', now.toISOString()]);
+    await set(`poll_state='auth_failed', last_error=$2, last_attempt_at=$3`, [NO_CREDENTIAL, now.toISOString()]);
     return { id, outcome: 'no_credential' };
   }
   // Window: from the cursor (1-hour overlap) for at most maxWindowDays. Before Phase 6 the start was clamped to

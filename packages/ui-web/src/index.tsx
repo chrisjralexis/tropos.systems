@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type KeyboardEvent, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 export { enter, replaceAddress, screenTitle, useScreen, type ScreenOptions } from './screen';
-export { Explanation, type ExplainedStatement } from './explanation';
+export { AskEvidence, Explanation, type EvidenceAnswer, type ExplainedStatement } from './explanation';
 
 /** Gives the reader a file that the page made, for example a copy of their own data (C.10.9). */
 export function saveFile(name: string, text: string | Blob, type = 'application/json') {

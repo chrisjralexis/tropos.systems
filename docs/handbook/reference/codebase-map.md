@@ -31,7 +31,7 @@ Folder: `services/core-api/src/modules`
 | [`energy-services.ts`](../../../services/core-api/src/modules/energy-services.ts) | Tropos Energy — performance analytics and REAP technical services. | `/v1/energy` (3), `/v1/inspections` (6), `/v1/findings` (3), `/v1/warranty-claims` (3) |
 | [`energy-waiting.ts`](../../../services/core-api/src/modules/energy-waiting.ts) | GET /v1/energy/waiting: what waits for an answer of the person who asks (C.11B). | `/v1/energy` |
 | [`energy.ts`](../../../services/core-api/src/modules/energy.ts) | Tropos Energy API: solar/storage site summaries, performance, recommendations, EV balance and work orders. | `/v1/energy` (5), `/v1/work-orders` (2) |
-| [`evidence.ts`](../../../services/core-api/src/modules/evidence.ts) | The doors of the evidence boundary (ADR-0013, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to whom. | `/v1/intelligence`, `/v1/energy` (3), `/v1/field` (2) |
+| [`evidence.ts`](../../../services/core-api/src/modules/evidence.ts) | The doors of the evidence boundary (ADR-0013, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to whom; and one door for the evidence of the other products (docs/120), which each … | `/v1/intelligence` (2), `/v1/energy` (3), `/v1/field` (2) |
 | [`field-diagnostics.ts`](../../../services/core-api/src/modules/field-diagnostics.ts) | Edge diagnostic sessions inside Field visits (migration 0081; ADR-0010 §1; docs/98 §7 step 3). | `/v1/field` (5) |
 | [`field-edge.ts`](../../../services/core-api/src/modules/field-edge.ts) | What Field and Edge share: permission for a service partner, labels of equipment, and which source of a value wins (ADR-0009, ADR-0010; docs/98 §2; migration 0069). | `/v1/service-delegations` (4), `/v1/assets`, `/v1/energy` (3) |
 | [`field.ts`](../../../services/core-api/src/modules/field.ts) | Work on site: visits, forms, measurements, instruments, working time, offline sync and review (Tropos Field C.9F.1; ADR-0009; docs/98 §3 and §5; migration 0071). | `/v1/field` (17) |
@@ -72,12 +72,14 @@ Folder: `services/core-api/src/services`
 | [`ai-anthropic.ts`](../../../services/core-api/src/services/ai-anthropic.ts) | Anthropic Claude adapter behind the provider-independent gateway (services/intelligence.ts). |
 | [`ai-claims.ts`](../../../services/core-api/src/services/ai-claims.ts) | C.9.2.7, C.9.4.9, C.10: a figure is shown only when the evidence it cites contains it, with its value, sign, unit or currency, and date. |
 | [`ai-statements.ts`](../../../services/core-api/src/services/ai-statements.ts) | The AI chooses, Tropos writes (ADR-0011, docs/105-intelligence-evaluation.md). |
+| [`charger-evidence.ts`](../../../services/core-api/src/services/charger-evidence.ts) | Tropos Operations as a source of evidence (services/evidence.ts, docs/120): which chargers of a network need to be looked at, and whether that is an outage or only missing data. |
 | [`charging.ts`](../../../services/core-api/src/services/charging.ts) | Charging service: session state machine, pricing and payment capture. |
 | [`commissioning-report.ts`](../../../services/core-api/src/services/commissioning-report.ts) | Commissioning acceptance summary, rendered from a snapshot of the commissioning record (or of a legacy attestation) and its facility. |
 | [`copilot-evidence.ts`](../../../services/core-api/src/services/copilot-evidence.ts) | What Tropos gives the Energy Copilot, and what Tropos itself says about it (docs/85, docs/105). |
 | [`csms.ts`](../../../services/core-api/src/services/csms.ts) | CSMS ingestion: raw OCPP-J frames mirrored by a CSMS → message audit → charger state, CSMS transactions, Tropos session progress, offline recovery and energy reconciliation. |
 | [`diagnostic-report.ts`](../../../services/core-api/src/services/diagnostic-report.ts) | Edge diagnostic summary for a Field visit, rendered from a snapshot taken when the draft was prepared. |
 | [`disclosure.ts`](../../../services/core-api/src/services/disclosure.ts) | Disclosure control for cross-product contributions (Phase C.6.0, revision control rebuilt in C.7.1). |
+| [`edge-evidence.ts`](../../../services/core-api/src/services/edge-evidence.ts) | Tropos Edge as a source of evidence (services/evidence.ts, docs/120): when a gateway last delivered readings, and where they are missing. |
 | [`edge-monitor.ts`](../../../services/core-api/src/services/edge-monitor.ts) | Edge monitoring (staging gap ST-05): what an operator needs to know about gateways without watching a screen. |
 | [`energy-basis.ts`](../../../services/core-api/src/services/energy-basis.ts) | Which readings count, and where each channel of a reading came from: the one place for both (C.11A). |
 | [`energy-connectors.ts`](../../../services/core-api/src/services/energy-connectors.ts) | Polling runner for read-only energy vendor connections (integration_connections, mode live_readonly). |
@@ -86,7 +88,8 @@ Folder: `services/core-api/src/services`
 | [`engine.ts`](../../../services/core-api/src/services/engine.ts) | Background engine: advances simulated sessions, drains the payment outbox, emits simulator heartbeats and runs durable jobs (monitoring, retention, notifications, scheduled reports, maintenance plans, webhook processing). |
 | [`equipment.ts`](../../../services/core-api/src/services/equipment.ts) | The equipment that a facility had in a period, not the one it has today (C.10.7). |
 | [`evidence-sources.ts`](../../../services/core-api/src/services/evidence-sources.ts) | The sources of evidence that exist, by product (ADR-0013). |
-| [`evidence.ts`](../../../services/core-api/src/services/evidence.ts) | The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md). |
+| [`evidence-words.ts`](../../../services/core-api/src/services/evidence-words.ts) | Words that the statements of several products share (docs/120): a moment, a length of time, a number of things, a list that says what it leaves out. |
+| [`evidence.ts`](../../../services/core-api/src/services/evidence.ts) | The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md, docs/120-intelligence-of-every-product.md). |
 | [`field-access.ts`](../../../services/core-api/src/services/field-access.ts) | Who may do what with a visit (Tropos Field; the rules are described in modules/field.ts). |
 | [`fiscal-years.ts`](../../../services/core-api/src/services/fiscal-years.ts) | Methodology-neutral fiscal-year views for Tropos Transition. |
 | [`handlers.ts`](../../../services/core-api/src/services/handlers.ts) | Job handlers run by the engine. |
@@ -101,16 +104,20 @@ Folder: `services/core-api/src/services`
 | [`output-evidence.ts`](../../../services/core-api/src/services/output-evidence.ts) | Tropos Energy as a source of evidence (services/evidence.ts): the output of the last days, and the finding that a job was ordered for. |
 | [`own-export.ts`](../../../services/core-api/src/services/own-export.ts) | The copy of one's own data (POST /v1/me/export): what is in it, in which order, and how a large one is given in parts (C.11A). |
 | [`payments.ts`](../../../services/core-api/src/services/payments.ts) | Payment integrity: receipt numbering and refunds via an outbox. |
+| [`period-evidence.ts`](../../../services/core-api/src/services/period-evidence.ts) | Tropos Transition as a source of evidence (services/evidence.ts, docs/120): which reporting periods or submissions are incomplete, and which years of a jurisdiction can be compared with each other. |
 | [`public-data-ocm.ts`](../../../services/core-api/src/services/public-data-ocm.ts) | Open Charge Map snapshot ingestion (Phase 6.7.3). Read-only public charging listings into public_charging_sites (migration 0041), never into Tropos-managed infrastructure. |
 | [`public-data-power.ts`](../../../services/core-api/src/services/public-data-power.ts) | NASA POWER snapshot ingestion (Phase 6.7.3). Same guarantees as the World Bank ingestion (public-data.ts): per-source advisory lock, whole-bundle integrity check, suspension, licence-first storage, immutable versioned rows through … |
 | [`public-data.ts`](../../../services/core-api/src/services/public-data.ts) | Public-data ingestion (Phase 6.7). Reads a snapshot bundle (scripts/public-data/fetch-worldbank.mts) and records it in the public_* tables (migration 0037). |
 | [`public-records.ts`](../../../services/core-api/src/services/public-records.ts) | Storage of one parsed public-data record, shared by every source adapter (Phase 6.7.3). |
 | [`report-words.ts`](../../../services/core-api/src/services/report-words.ts) | The words of customer reports (B55; wording approved by REAP's owner on 22 December 2026, docs/qa/phase-c10.3b-report.md). |
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
+| [`session-evidence.ts`](../../../services/core-api/src/services/session-evidence.ts) | Tropos Driver as a source of evidence (services/evidence.ts, docs/120): what explains one session of the driver who asks, and what is still open. |
 | [`solar-use-sql.ts`](../../../services/core-api/src/services/solar-use-sql.ts) | The sums behind solar use and savings, added up by the database for the site page and the portfolio (packages/shared/src/domain/solar-use.ts has the rules, and the same sums for the indicators; test/s1-solar-parity.test.ts … |
 | [`transition-data.ts`](../../../services/core-api/src/services/transition-data.ts) | Tropos Transition data access shared by the API and the seed (Phase 6.2): observations, period inputs (no double counting between granularities), and release manifests with database-verified hashes. |
+| [`transition-quality.ts`](../../../services/core-api/src/services/transition-quality.ts) | The quality of the published data of a jurisdiction: which datasets were expected and are there, what they cover, and which years can be compared. |
 | [`visit-evidence.ts`](../../../services/core-api/src/services/visit-evidence.ts) | Tropos Field as a source of evidence (services/evidence.ts): what the record of a visit shows, for those who may read it. |
 | [`watch.ts`](../../../services/core-api/src/services/watch.ts) | Who tells somebody when the worker has stopped? |
+| [`work-evidence.ts`](../../../services/core-api/src/services/work-evidence.ts) | Tropos Core as a source of evidence (services/evidence.ts, docs/120): which background work or connections need attention, and when each last succeeded. |
 | [`zip.ts`](../../../services/core-api/src/services/zip.ts) | A ZIP file written while it is read: nothing of it is held in memory but the present piece (C.11B). |
 
 ## Core: request, identity, database, storage, logs
@@ -181,7 +188,7 @@ Folder: `packages/shared/src`
 | [`domain/data-precedence.ts`](../../../packages/shared/src/domain/data-precedence.ts) | Data-source precedence for energy intervals (docs/53 §1). |
 | [`domain/emissions.ts`](../../../packages/shared/src/domain/emissions.ts) | Versioned emission factors. Every avoided-emissions figure must cite the factor version it used. |
 | [`domain/energy.ts`](../../../packages/shared/src/domain/energy.ts) | Renewable energy performance metrics — methodology tropos.energy.v2. |
-| [`domain/evidence.ts`](../../../packages/shared/src/domain/evidence.ts) | What Tropos Intelligence shows, whichever product it comes from (ADR-0013, docs/119-shared-intelligence.md). |
+| [`domain/evidence.ts`](../../../packages/shared/src/domain/evidence.ts) | What Tropos Intelligence shows, whichever product it comes from (ADR-0013, docs/119-shared-intelligence.md, docs/120-intelligence-of-every-product.md). |
 | [`domain/kpis.ts`](../../../packages/shared/src/domain/kpis.ts) | Energy performance indicators: methodology registry + pure calculations. |
 | [`domain/lists.ts`](../../../packages/shared/src/domain/lists.ts) | What to say below a list that Core cut at its limit (C.10.7). |
 | [`domain/money-visibility.ts`](../../../packages/shared/src/domain/money-visibility.ts) | What a person without financial visibility is given instead of money. |
@@ -423,6 +430,7 @@ Folder: `apps/driver/src`
 | [`components/ReceiptSheet.tsx`](../../../apps/driver/src/components/ReceiptSheet.tsx) | The receipt of one charging session. |
 | [`components/ScenarioSwitcher.tsx`](../../../apps/driver/src/components/ScenarioSwitcher.tsx) | Development only: opens the situations of the design (offline, declined, faulted, interrupted). |
 | [`components/ScreenFrame.tsx`](../../../apps/driver/src/components/ScreenFrame.tsx) | The change from one screen to the next (C.10.6): a short fade and rise, the same 180 ms as in the web applications. |
+| [`components/SessionQuestions.tsx`](../../../apps/driver/src/components/SessionQuestions.tsx) | What explains one session, and what is still open (docs/120 §4.3). |
 | [`components/TroposMapView.tsx`](../../../apps/driver/src/components/TroposMapView.tsx) | The map on a phone: Leaflet, bundled, in a web view. |
 | [`components/TroposMapView.web.tsx`](../../../apps/driver/src/components/TroposMapView.web.tsx) | Web build of the map: the same bundled Leaflet page as the native WebView (TroposMapView.tsx), hosted in an iframe. react-native-webview has no web implementation, so without this the web Driver showed no map. |
 | [`components/ds.tsx`](../../../apps/driver/src/components/ds.tsx) | C.9.5 Driver Design System 2.0 primitives (React Native). Same tokens as the web (apps/driver/src/theme.ts is checked against @tropos/design-tokens); targets at least 44 px (buttons 48), safe areas from … |

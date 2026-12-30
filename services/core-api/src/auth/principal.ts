@@ -25,6 +25,8 @@ export interface Principal {
   displayName: string;
   memberships: Membership[];
   permissions: Set<Permission>;
+  /** The session epoch at the moment of loading: "sign out everywhere" raises it. */
+  epoch?: number;
   /** Active support-access grants (platform staff only): customer-data permissions in one organisation. */
   grants?: { id: string; tenantId: string; permissions: Permission[]; expiresAt: string }[];
 }
@@ -85,14 +87,14 @@ export async function loadPrincipal(db: Db, sub: string, kind: 'dev' | 'oidc' | 
           'SELECT id, tenant_id, permissions, expires_at FROM support_access_grants WHERE grantee_user_id=$1 AND revoked_at IS NULL AND starts_at <= $2 AND expires_at > $2', [u.id, now.toISOString()])).rows
           .map((g) => ({ id: g.id, tenantId: g.tenant_id, permissions: g.permissions as Permission[], expiresAt: new Date(g.expires_at).toISOString() }))
       : [];
-    return { userId: u.id, email: u.email, displayName: u.display_name, memberships, permissions: permissionsFor(memberships.map((m) => m.role)), grants };
+    return { userId: u.id, email: u.email, displayName: u.display_name, memberships, permissions: permissionsFor(memberships.map((m) => m.role)), grants, epoch: Number(u.session_epoch) };
   });
 }
 
 /** The same person with the rights they hold at this moment, for a decision after something slow such as the answer of a model. Never more than the
- *  request began with: an organisation that it did not cover is left out. */
+ *  request began with: an organisation that it did not cover is left out. Nobody any more when the person has signed out everywhere meanwhile. */
 export async function principalNow(db: Db, p: Principal, now: Date): Promise<Principal | null> {
-  const fresh = await loadPrincipal(db, p.userId, 'session', 'any', now);
+  const fresh = await loadPrincipal(db, p.userId, 'session', p.epoch ?? 'any', now);
   if (!fresh) return null;
   const memberships = fresh.memberships.filter((m) => p.memberships.some((x) => x.tenantId === m.tenantId && x.role === m.role)), grants = (fresh.grants ?? []).filter((g) => (p.grants ?? []).some((x) => x.id === g.id));
   return { ...fresh, memberships, grants, permissions: permissionsFor(memberships.map((m) => m.role)) };

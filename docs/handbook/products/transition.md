@@ -30,6 +30,7 @@
 | Set-up of countries | `apps/transition/src/onboarding.tsx`; `modules/transition-admin.ts` |
 | Contributions from other products (off) | `apps/transition/src/contributions.tsx`; `modules/ecosystem-reporting.ts` ([docs/75](../../75-cross-product-reporting.md)) |
 | Public reference statistics | `apps/transition/src/public.tsx`; `modules/public-data.ts` ([docs/public-data](../../public-data/README.md)) |
+| Data quality, and which years can be compared | `services/transition-quality.ts`, the same calculation for the page and for the questions; `services/period-evidence.ts` ([docs/120](../../120-intelligence-of-every-product.md)) |
 | Fixtures | `packages/shared/src/fixtures/transition.ts` (synthetic) |
 
 ## Screen → code → API

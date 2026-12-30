@@ -99,6 +99,12 @@ export const FEATURES = {
   // ADR-0013: the product writes the statements of one request, and the question comes from a list.
   'energy.output': { product: 'energy' as AiProduct, schema: CopilotChoice, system: `You help a person understand a finding about the output of a solar PV site. ${CHOOSE}` },
   'field.visit': { product: 'field' as AiProduct, schema: CopilotChoice, system: `You help a technician prepare a visit to a solar PV site. ${CHOOSE}` },
+  // docs/120: one bounded use for each of the other products. A gateway belongs to a facility, so it uses the budget of Energy.
+  'edge.gateway': { product: 'energy' as AiProduct, schema: CopilotChoice, system: `You help a person see when a gateway at a solar PV site last delivered readings, and where readings are missing. ${CHOOSE}` },
+  'operations.chargers': { product: 'operations' as AiProduct, schema: CopilotChoice, system: `You help the operator of a charging network decide which chargers to look at first. ${CHOOSE}` },
+  'driver.session': { product: 'driver' as AiProduct, schema: CopilotChoice, system: `You help a driver understand one charging session of their own. ${CHOOSE}` },
+  'transition.periods': { product: 'transition' as AiProduct, schema: CopilotChoice, system: `You help an institution see which reporting periods are incomplete and which years can be compared. ${CHOOSE}` },
+  'core.work': { product: 'platform' as AiProduct, schema: CopilotChoice, system: `You help a platform administrator see which background work needs attention. ${CHOOSE}` },
   'platform.selftest': { product: 'platform' as AiProduct, schema: CopilotChoice, system: `Self-test of the Tropos Intelligence gateway with synthetic evidence. ${CHOOSE}` },
 } as const;
 export type Feature = keyof typeof FEATURES;
@@ -140,6 +146,8 @@ export type AskResult =
 type GatewayDeps = { db: Db; cfg: Config; now: () => Date; log: Logger; alerts: AlertSink; ai: () => AiProvider | null };
 const CACHE_TTL_MS = 10 * 60_000;
 const BUDGET_THRESHOLDS = [50, 80, 100] as const;
+/** Where no organisation pays, one person can use this part of the budget of the product in a month, so that nobody uses it up for the others. */
+const PERSON_SHARE = 0.25;
 
 export function createGateway(d: GatewayDeps) {
   const cache = new Map<string, { at: number; output: CopilotAnswer }>();
@@ -174,6 +182,14 @@ export function createGateway(d: GatewayDeps) {
     return { budgets };
   }
 
+  /** Requests of one minute: of one organisation or, where none pays (docs/120: an institution, a driver, the platform), of one person. Without an
+   *  organisation everybody would share one limit, and one person could use it up for all the others. */
+  async function overRate(q: Queryable, r: Pick<AskInput, 'tenantId' | 'userId'>): Promise<{ refused: 'rate_limited'; detail: string } | null> {
+    const recent = Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM ai_usage WHERE created_at > $2 AND tenant_id IS NOT DISTINCT FROM $1 AND ($1::text IS NOT NULL OR user_id IS NOT DISTINCT FROM $3)`,
+      [r.tenantId, new Date(d.now().getTime() - 60_000).toISOString(), r.userId])).rows[0]!.n);
+    return recent < d.cfg.AI_RATE_PER_TENANT_MIN ? null : { refused: 'rate_limited', detail: `at most ${d.cfg.AI_RATE_PER_TENANT_MIN} AI requests per minute for ${r.tenantId ? 'this organisation' : 'one person'}` };
+  }
+
   async function ask(r: AskInput): Promise<AskResult> {
     const f = FEATURES[r.feature];
     if (!f) return { status: 'unavailable', reason: 'unknown_feature', detail: 'this feature is not registered' };
@@ -203,8 +219,7 @@ export function createGateway(d: GatewayDeps) {
       if (!(await currentPrice(q, ai.name, ai.model))) return { refused: 'no_price' as const, detail: `no current price is recorded for ${ai.name}/${ai.model}; a platform administrator must enter one` };
       // C.9.2.7 (AI-C92-02): the per-organisation rate limit also applies BEFORE token counting, so a refused organisation
       // cannot keep calling the provider's counting endpoint (its own rate limits). Re-checked under lock below.
-      const recent = Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM ai_usage WHERE tenant_id IS NOT DISTINCT FROM $1 AND created_at > $2`, [r.tenantId, new Date(d.now().getTime() - 60_000).toISOString()])).rows[0]!.n);
-      if (recent >= d.cfg.AI_RATE_PER_TENANT_MIN) return { refused: 'rate_limited' as const, detail: `at most ${d.cfg.AI_RATE_PER_TENANT_MIN} AI requests per minute for this organisation` };
+      const tooFast = await overRate(q, r); if (tooFast) return tooFast;
       return null;
     });
     if (pre) return { status: 'unavailable', reason: pre.refused, detail: pre.detail };
@@ -234,8 +249,7 @@ export function createGateway(d: GatewayDeps) {
       if ((await q.query<{ id: string }>('SELECT id FROM ai_usage WHERE idempotency_key=$1', [key])).rows[0]) return { refused: 'duplicate' as const, detail: 'this request was already made (same idempotency key)' };
       const price = await currentPrice(q, ai.name, ai.model);
       if (!price) return { refused: 'no_price' as const, detail: `no current price is recorded for ${ai.name}/${ai.model}; a platform administrator must enter one` };
-      const recent = Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM ai_usage WHERE tenant_id IS NOT DISTINCT FROM $1 AND created_at > $2`, [r.tenantId, new Date(d.now().getTime() - 60_000).toISOString()])).rows[0]!.n);
-      if (recent >= d.cfg.AI_RATE_PER_TENANT_MIN) return { refused: 'rate_limited' as const, detail: `at most ${d.cfg.AI_RATE_PER_TENANT_MIN} AI requests per minute for this organisation` };
+      const tooFast = await overRate(q, r); if (tooFast) return tooFast;
       const cap = Math.min(...budgets.map((b) => b.max_output_tokens), r.maxOutputTokens ?? Number.MAX_SAFE_INTEGER);
       const p = { input: Number(price.input), output: Number(price.output) };
       const reserve = costMicros(estIn, cap, p);
@@ -248,6 +262,11 @@ export function createGateway(d: GatewayDeps) {
           const ins = await q.query(`INSERT INTO ai_budget_alerts (budget_id, period, threshold, raised_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING threshold`, [b.id, per, t, d.now().toISOString()]);
           if (ins.rows.length) alerts.push({ budget: b.id, scope: b.scope, threshold: t });
         }
+      }
+      if (!r.tenantId) {
+        const product = budgets.find((b) => b.scope === 'product')!, mine = Number((await q.query<{ n: string }>(`SELECT coalesce(sum(CASE WHEN state='settled' THEN cost_micros WHEN state IN ('reserved','unknown') THEN reserved_micros ELSE 0 END), 0)::bigint AS n
+          FROM ai_usage WHERE period=$1 AND product=$2 AND tenant_id IS NULL AND user_id IS NOT DISTINCT FROM $3`, [per, f.product, r.userId])).rows[0]!.n);
+        if (mine + reserve > Number(product.monthly_limit_micros) * PERSON_SHARE) return { refused: 'budget_exhausted' as const, detail: 'the part of the AI budget for this month that one person can use would be exceeded' };
       }
       const id = `aiu_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
       const ins = await q.query(`INSERT INTO ai_usage (id, idempotency_key, period, tenant_id, product, feature, user_id, provider, model, price_id, data_class, state, reserved_micros, request_hash, created_at)
