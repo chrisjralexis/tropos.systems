@@ -53,6 +53,15 @@ describe('when did it last deliver, and where are the gaps', () => {
     const g = await gateway(); await readings(g, 600, 0, { received: 2 }); await batch(g, 2);
     const e = await b.said(ref(g), U.energyMgr); expect(e.text('value:gaps')).toMatch(/no gap of more than 5 min/); expect(e.slugs.filter((x) => /^(cause|check):/.test(x))).toEqual([]);
   });
+  it('two hours in which the gateway recorded errors only: a gap, but not one of the connection', async () => {
+    const DEV = await inverter(), g = await gateway({ devices: [DEV] }); await readings(g, 600, 300, { device: DEV }); await readings(g, 299, 181, { device: DEV, quality: 'comm_error' }); await readings(g, 180, 0, { device: DEV }); await batch(g, 1); const e = await b.said(ref(g), U.energyMgr);
+    expect(e.text('value:gaps')).toMatch(/there is one gap in which no usable reading of any equipment exists, 2 h: .* The gateway ran in this time, and what it recorded was not usable\./); expect(e.slugs).toEqual(expect.arrayContaining(['cause:equipment', 'check:equipment'])); expect(e.slugs).not.toContain('cause:connection'); expect(e.slugs).not.toContain('check:gateway');
+  });
+  it('equipment that was taken off and connected again: a gap begins with the new connection, because nothing was expected before it', async () => {
+    const DEV = await inverter(), g = await gateway({ devices: [DEV] }); await readings(g, 600, 400, { device: DEV }); await b.sys(`UPDATE edge_equipment_mappings SET created_at=$2 WHERE gateway_id=$1`, [g, b.at(-120)]).catch(() => null);
+    const since = (await b.sys('SELECT created_at FROM edge_equipment_mappings WHERE gateway_id=$1', [g]))[0].created_at; if (new Date(since).getTime() !== new Date(b.at(-120)).getTime()) throw new Error('set-up: the mapping could not be dated'); await readings(g, 60, 0, { device: DEV }); await batch(g, 1);
+    const text = (await b.said(ref(g), U.energyMgr)).text('value:gaps'); expect(text).toMatch(/one gap .*, 1 h: from 20 Nov 2026 at 09:00 to 20 Nov 2026 at 10:00\./); expect(text).not.toMatch(/begun before/);
+  });
   it('one inverter that gives no usable reading while the gateway delivers is said of that inverter, and not of the whole', async () => {
     const DEV = await inverter(), DEV2 = await inverter(), g = await gateway({ devices: [DEV, DEV2] }); await readings(g, 600, 0); await readings(g, 600, 60, { device: DEV2 }); await readings(g, 59, 0, { device: DEV2, quality: 'comm_error' }); await batch(g, 0);
     const e = await b.said(ref(g), U.energyMgr); expect(e.text('value:gaps')).toMatch(/no gap of more than 5 min/);

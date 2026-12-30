@@ -25,7 +25,8 @@ const NAMED = 3;
 const KIND: Record<string, string> = { pv_array: 'solar array', inverter: 'inverter', battery: 'battery', meter: 'meter', ev_charger: 'charger', gateway: 'gateway', irradiance_sensor: 'irradiance sensor' };
 const LOST: Record<string, string> = { queue_full: 'its storage was full', disk_full: 'its disk was full', corrupt: 'they were damaged in its storage' };
 
-export interface Stretch { from: number; to: number; open: boolean }
+/** `failed`: the gateway ran in this time, and what it recorded was not usable. */
+export interface Stretch { from: number; to: number; open: boolean; failed?: boolean }
 const overlap = (a: Stretch, b: Stretch) => Math.max(0, Math.min(a.to, b.to) - Math.max(a.from, b.from));
 
 /** Where usable readings are missing, by the moment of measuring. `silent`: none of any equipment; an answer that was an error is no reading. `unread`: for
@@ -44,8 +45,9 @@ export async function gapsOf(q: Queryable, g: { id: string; pollSeconds: number 
   const earlier = new Map((await q.query<{ d: string; at: unknown }>(`SELECT x.d, max(y.at) AS at FROM unnest($2::text[], $3::text[]) AS x(d, p), LATERAL (SELECT max(o.observed_at) AS at FROM edge_observations o WHERE o.device_id=x.d AND o.parameter=x.p AND o.gateway_id=$1 AND o.quality='good' AND o.observed_at < $4) y GROUP BY x.d`,
     [g.id, equipment.flatMap((e) => e.parameters.map(() => e.deviceId)), equipment.flatMap((e) => e.parameters), new Date(from).toISOString()])).rows.map((r) => [r.d, ms(r.at)] as const));
   const before = (device: string | null): number | null => { const all = device ? [earlier.get(device)] : [...earlier.values()], known = all.filter((x) => x != null); return known.length ? Math.max(...known) : null; };
-  /** Since when nothing was there: the last reading before, or the moment from which readings were expected. */
-  const begun = (device: string | null, since: number, expected: number) => before(device) ?? Math.min(since, expected);
+  /** Since when nothing was there: the moment from which readings were expected when that lies in the time that is looked through; otherwise the last reading
+   *  before it. */
+  const begun = (device: string | null, since: number, expected: number) => (since > start ? since : before(device) ?? Math.min(since, expected));
   /** The rows are the first reading, the last one, and every reading that came late after the one before it. */
   const stretches = (device: string | null, since: number, expected: number): { gaps: Stretch[]; last: number | null } => {
     const own = rows.filter((r) => r.device_id === device).map((r) => ({ before: ms(r.before), at: ms(r.at)! })), gaps: Stretch[] = [];
@@ -61,6 +63,10 @@ export async function gapsOf(q: Queryable, g: { id: string; pollSeconds: number 
     // What the silence of the whole gateway explains is not said a second time of each piece of equipment.
     const own = gaps.filter((x) => x.to - x.from - silent.reduce((a, y) => a + overlap(x, y), 0) > limit); if (own.length) unread.set(e.deviceId, own);
   }
+  // A gateway without power or connection records nothing. Where it recorded errors, it ran.
+  if (silent.length) for (const r of (await q.query<{ i: number }>(`SELECT g.i::int AS i FROM unnest($4::timestamptz[], $5::timestamptz[]) WITH ORDINALITY AS g(f, t, i)
+      WHERE EXISTS (SELECT 1 FROM edge_observations o WHERE o.device_id = ANY($1::text[]) AND o.parameter = ANY($2::text[]) AND o.gateway_id=$3 AND o.quality<>'good' AND o.observed_at > g.f AND o.observed_at < g.t)`,
+    [equipment.map((e) => e.deviceId), [...new Set(equipment.flatMap((e) => e.parameters))], g.id, silent.map((x) => new Date(x.from).toISOString()), silent.map((x) => new Date(x.to).toISOString())])).rows) silent[r.i - 1]!.failed = true;
   return { from, silent, unread, lastGood };
 }
 
@@ -106,8 +112,8 @@ export function gatewaySource(deps: Deps): Source<DbContext> {
       const stretch = (x: Stretch) => (x.open ? `from ${on(x.from)} until now` : `from ${on(x.from)} to ${on(x.to)}`), latest = (xs: Stretch[]) => named([...xs].reverse().map(stretch), NAMED);
       const READ = `The readings that arrived, by the moment of measuring. A gap is a stretch of more than ${span(limit)} without a usable reading.`;
       if (gaps && !ended) {
-        const minute = (x: number) => Math.floor(x / 60_000) * 60_000, sum = (xs: Stretch[]) => xs.reduce((a, x) => a + minute(x.to) - minute(x.from), 0), total = sum(gaps.silent); // as a reader adds up the times that are shown
-        say('value:gaps', 'observation', gaps.silent.length ? `Since ${on(from)} there ${gaps.silent.length === 1 ? 'is one gap' : `are ${gaps.silent.length} gaps`} in which no usable reading of any equipment exists, ${span(total)}${gaps.silent.length === 1 ? '' : ' together'}: ${latest(gaps.silent)}.${gaps.silent[0]!.from < from! ? ` ${gaps.silent.length === 1 ? 'It' : 'The first of them'} had begun before the time that is looked through.` : ''} That the readings are missing does not say that nothing was generated.`
+        const minute = (x: number) => Math.floor(x / 60_000) * 60_000, sum = (xs: Stretch[]) => xs.reduce((a, x) => a + minute(x.to) - minute(x.from), 0), total = sum(gaps.silent), failed = gaps.silent.filter((x) => x.failed).length; // as a reader adds up the times that are shown
+        say('value:gaps', 'observation', gaps.silent.length ? `Since ${on(from)} there ${gaps.silent.length === 1 ? 'is one gap' : `are ${gaps.silent.length} gaps`} in which no usable reading of any equipment exists, ${span(total)}${gaps.silent.length === 1 ? '' : ' together'}: ${latest(gaps.silent)}.${gaps.silent[0]!.from < from! ? ` ${gaps.silent.length === 1 ? 'It' : 'The first of them'} had begun before the time that is looked through.` : ''}${failed ? ` ${gaps.silent.length === 1 ? 'The gateway ran in this time' : failed === gaps.silent.length ? 'The gateway ran in all of them' : `The gateway ran in ${failed} of them`}, and what it recorded was not usable.` : ''} That the readings are missing does not say that nothing was generated.`
           : `Since ${on(from)} there is no gap of more than ${span(limit)} in the readings as a whole.`, READ, OWN);
         for (const e of equipment.filter((x) => gaps.unread.has(x.deviceId))) {
           const own = gaps.unread.get(e.deviceId)!, like = equipment.filter((x) => x.kind === e.kind).length, last = gaps.lastGood.get(e.deviceId);
@@ -124,7 +130,7 @@ export function gatewaySource(deps: Deps): Source<DbContext> {
       const open = gaps && !ended ? [...gaps.silent, ...[...gaps.unread.values()].flat()] : [];
       if (gaps && !ended && open.length) {
         // A gateway that is in contact now has power and a connection: they do not explain a gap that is still open.
-        const now_ = !late && open.some((x) => x.open), past = gaps.silent.some((x) => late || !x.open), equipmentToo = gaps.unread.size > 0 || now_, CAUSE = 'What usually explains such a gap.', NOBODY = 'Nobody has confirmed it.', APART = 'What tells the possible causes apart.', IDEA = 'A suggestion. Nothing was ordered.';
+        const now_ = !late && open.some((x) => x.open), past = gaps.silent.some((x) => !x.failed && (late || !x.open)), equipmentToo = gaps.unread.size > 0 || now_ || gaps.silent.some((x) => x.failed), CAUSE = 'What usually explains such a gap.', NOBODY = 'Nobody has confirmed it.', APART = 'What tells the possible causes apart.', IDEA = 'A suggestion. Nothing was ordered.';
         if (equipmentToo) say('cause:equipment', 'hypothesis', `${now_ ? 'The gateway is in contact' : 'The gateway ran'}, so the equipment could ${now_ ? 'be' : 'have been'} switched off, or the cable, the address or the settings between the two could be wrong.`, CAUSE, NOBODY);
         if (past) say('cause:connection', 'hypothesis', `The connection of the site or the power of the gateway could have been interrupted${now_ ? ' in the gaps that are over' : ''}. A gateway that still ran kept its readings and sends them when it is back, unless its storage was full.`, CAUSE, NOBODY);
         if (gaps.silent.length) say('cause:standby', 'hypothesis', 'Equipment that switches itself off, as some inverters do at night, gives no reading either.', CAUSE, NOBODY);
