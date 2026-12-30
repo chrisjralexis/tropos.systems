@@ -23,7 +23,7 @@ describe('long lists', () => {
   });
   it('O05 O06: no limit on payments with an unknown outcome, or on chargers', async () => {
     await k.sys(`INSERT INTO payments (id,tenant_id,user_id,provider,amount_minor,currency,status,created_at) SELECT 'pay_s5_'||n,'ten_reap','usr_driver','pay.sandbox',1000,'XCD','authorised',$1 FROM generate_series(1,320) n`, [k.at(-DAY)]); expect(k.ok(await k.get('/v1/payments/unconfirmed?tenantId=ten_reap', U.operator)).data).toHaveLength(320);
-    await k.sys(`DELETE FROM payments WHERE id LIKE 'pay_s5_%'`).catch(() => undefined); // the database keeps payments; the later sums do not count what was not taken
+    await expect(k.sys(`DELETE FROM payments WHERE id LIKE 'pay_s5_%'`)).rejects.toThrow(/payment/i); // the database keeps payments; the later sums do not count what was not taken
     await k.sys(`INSERT INTO chargers (id,tenant_id,site_id,ocpp_id,protocol,adapter,lifecycle) SELECT 'chg_s5_'||n,'ten_green',(SELECT id FROM sites WHERE tenant_id='ten_green' ORDER BY id LIMIT 1),'S5-'||n,'sim','sim.ocpp16','registered' FROM generate_series(1,620) n`); const r = k.ok(await k.get('/v1/chargers', U.greenOp)).data; expect(r.filter((x: any) => x.id.startsWith('chg_s5_'))).toHaveLength(620);
   });
 });
