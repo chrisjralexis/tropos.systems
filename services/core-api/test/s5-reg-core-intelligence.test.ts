@@ -55,6 +55,6 @@ describe('switches', () => {
       const caps = k.h.deps.cfg.CAPS as Record<string, string>, was = caps[cap]!; caps[cap] = 'off'; try { for (const [name, x] of Object.entries(refs)) { const r = await open(x.ref, x.may[0]), off = (gone as readonly string[]).includes(name) || (cap === 'charging' && name === 'session'); expect(r.status, `${cap} off: ${name}`).toBe(off ? 404 : r.status === 404 && name === 'visit' ? 404 : 200); } } finally { caps[cap] = was; } }
   });
   it('I09: no request left the process during all of this, with an assistant that is off as with one that is asked for without approval', async () => {
-    expect(out.mock.calls.filter(([to]: any[]) => !/^(http:\/\/(localhost|127\.0\.0\.1))/.test(String(to?.url ?? to))).map((c: any[]) => String(c[0]))).toEqual([]); await expect(harness({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'synthetic-key-that-is-not-real' })).rejects.toThrow(/AI_EXTERNAL_APPROVED/);
+    expect(out.mock.calls.filter(([to]: any[]) => !/^(http:\/\/(localhost|127\.0\.0\.1))/.test(String(to?.url ?? to))).map((c: any[]) => String(c[0]))).toEqual([]); await expect(harness({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'x'.repeat(24) })).rejects.toThrow(/AI_EXTERNAL_APPROVED/);
   });
 });
