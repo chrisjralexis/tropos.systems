@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { createMockProvider } from '../src/services/intelligence';
-import { AI, auditAnswer, auditExplained, auditMoney, book, join, K, kinds, OUT, Q, stage, walk, type Stage } from './s2-heldout-kit.test';
+import { AI, auditAnswer, auditExplained, auditMoney, book, join, K, kinds, OUT, Q, stage, walk, type Stage, said } from './s2-heldout-kit.test';
 import { P } from './s2-site';
 import { U } from './helpers';
 
@@ -51,5 +51,5 @@ describe('money and names', () => {
       k.eq('disclosure', `${role}: may read`, r.status === 200, reads); if (r.status !== 200) continue; auditMoney(k, role!, { ...r.json, jobs: r.json.jobs.map((j: any) => ({ ...j, title: '' })) }); k.eq('disclosure', `${role}: jobs`, r.json.jobs.length, orders ? 1 : 0); k.eq('disclosure', `${role}: may order`, (await s.order(site, '2026-11-19', { as: `${id}@example.invalid`, share: false /* since review point M2 these roles do not share */ })).status, ['om_technician', 'field_engineer'].includes(role!) ? 409 : 404);
     } void w; void kinds; void join;
   });
-  kase('E6-04', 'energy', 6, 'the record of a visit on the page of the customer: numbers of records, no name, text, address or amount', async (k) => { const { site, w, v } = await priced(); await s.began(v); await s.record(v, P.tech, [{ kind: 'defect', severity: 'high', text: 'SYNTHETIC: Mr Smith of 12 Bay Street, call 473 555 0100, invoice EC$ 800' }]); await s.done(v); const j = (await s.check(site)).json.jobs[0], t = JSON.stringify({ ...j, title: '' }); k.ok('disclosure', 'nothing typed', !/Smith|Bay Street|555|800|usr_|@/.test(t), t); auditMoney(k, 'job', { ...j, title: '' }); k.ok('answer', 'one defect of the visit is reported', /\b(1|one) defect/i.test(join(j.statements)), join(j.statements)); void w; });
+  kase('E6-04', 'energy', 6, 'the record of a visit on the page of the customer: numbers of records, no name, text, address or amount', async (k) => { const { site, w, v } = await priced(); await s.began(v); await s.record(v, P.tech, [{ kind: 'defect', severity: 'high', text: 'SYNTHETIC: Mr Smith of 12 Bay Street, call 473 555 0100, invoice EC$ 800' }]); await s.done(v); const j = (await s.check(site)).json.jobs[0], t = said({ ...j, title: '' }); k.ok('disclosure', 'nothing typed', !/Smith|Bay Street|555|800|usr_|@/.test(t), t); auditMoney(k, 'job', { ...j, title: '' }); k.ok('answer', 'one defect of the visit is reported', /\b(1|one) defect/i.test(join(j.statements)), join(j.statements)); void w; });
 });

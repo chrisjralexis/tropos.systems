@@ -8,6 +8,8 @@ import { DAY_MS, journey, P } from './s2-site';
 import { U } from './helpers';
 
 export const OUT = process.env.S2_HELDOUT_OUT;
+/** An answer as text, without the random part of references: "555" and "800" stand in one of them now and then, and nobody typed them. */
+export const said = (x: unknown) => JSON.stringify(x).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID').replace(/(_|~)[0-9a-f]{10,}/g, '$1ID');
 export type Product = 'energy' | 'field';
 /** correctness: figure, day or state as worked out by hand. relevance: the statements answer the question. unsupported: a claim that the evidence does not carry.
  *  answer: an answerable question gets an answer. abstain: an unanswerable one says so and names what is missing. caveat: the qualification is in the text. */

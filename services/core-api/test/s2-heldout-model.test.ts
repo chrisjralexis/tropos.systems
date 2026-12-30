@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { AiProviderError, createMockProvider } from '../src/services/intelligence';
-import { AI, auditAnswer, auditMoney, book, choose, join, K, kinds, MONEY, OUT, Q, scripted, stage, type Scripted, type Stage } from './s2-heldout-kit.test';
+import { AI, auditAnswer, auditMoney, book, choose, join, K, kinds, MONEY, OUT, Q, scripted, stage, type Scripted, type Stage, said } from './s2-heldout-kit.test';
 import { P } from './s2-site';
 import { U } from './helpers';
 
@@ -75,7 +75,7 @@ describe('energy: with and without the assistant', () => {
   const modes = async (k: K, q: string, ask: () => Promise<any>, full: () => any[], unknown?: () => string[]) => {
     const go = async (l: string, status: string[], p?: any) => { if (p) s.use(p); const r = await ask(); fallback(k, l, r, q, full(), { status, unknown: unknown?.() }); if (k.product === 'field') auditMoney(k, l, r.json); return r; };
     await go('a definite error', ['failed'], { ...createMockProvider(), async complete() { throw new AiProviderError('SYNTHETIC refused'); } });
-    await go('an unexpected error', ['failed'], { ...createMockProvider(), async complete() { throw new Error('SYNTHETIC boom secret-host:5432'); } }).then((r) => k.ok('disclosure', 'the text of the error is not shown', !/boom|5432/.test(JSON.stringify(r.json)), r.json));
+    await go('an unexpected error', ['failed'], { ...createMockProvider(), async complete() { throw new Error('SYNTHETIC boom secret-host:5432'); } }).then((r) => k.ok('disclosure', 'the text of the error is not shown', !/boom|5432/.test(said(r.json)), r.json));
     await go('no reply in time', ['failed'], { ...createMockProvider(), complete: () => new Promise(() => {}) });
     s.use(createMockProvider());
     s.ok(await s.h.req('POST', '/v1/platform/ai/emergency', { as: U.admin, body: { off: true, reason: 'SYNTHETIC drill' } })); let called = 0; await go('emergency switch', ['unavailable'], { ...createMockProvider(), async complete() { called++; return { text: '{}', inputTokens: 1, outputTokens: 1 }; } }); k.eq('robust', 'no call under the emergency switch', called, 0); s.ok(await s.h.req('POST', '/v1/platform/ai/emergency', { as: U.admin, body: { off: false, reason: 'SYNTHETIC drill over' } }));

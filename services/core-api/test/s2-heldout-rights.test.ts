@@ -1,7 +1,7 @@
 // Held back, group 7: a right that ended between two requests or while a model works, and answers that were kept from before.
 import { afterAll, beforeAll, describe } from 'vitest';
 import { createMockProvider } from '../src/services/intelligence';
-import { AI, auditAnswer, book, choose, join, K, Q, scripted, stage, type Stage } from './s2-heldout-kit.test';
+import { AI, auditAnswer, book, choose, join, K, Q, scripted, stage, type Stage, said } from './s2-heldout-kit.test';
 import { P } from './s2-site';
 import { U } from './helpers';
 
@@ -46,7 +46,7 @@ describe('field: while the model works', () => {
 });
 describe('energy', () => {
   const MGR = 'usr_energymgr'; const all = async (site: string, as: string, f?: string) => { const g = await s.check(site, as), a = await s.ask(site, Q.explain, as, f), e = await s.open(`energy.current:${site}`, as); return { g, a, e }; };
-  const closed = (k: K, l: string, r: Awaited<ReturnType<typeof all>>) => { for (const [n, x] of Object.entries(r)) k.ok('disclosure', `${l}: ${n}`, [401, 403, 404].includes(x.status) && !DATA.test(JSON.stringify(x.json)), x); };
+  const closed = (k: K, l: string, r: Awaited<ReturnType<typeof all>>) => { for (const [n, x] of Object.entries(r)) k.ok('disclosure', `${l}: ${n}`, [401, 403, 404].includes(x.status) && !DATA.test(said(x.json)), x); };
   kase('E7-01', 'energy', 7, 'membership ended, account suspended, membership limited to another facility; the answer was kept', async (k) => {
     s.use(createMockProvider()); const site = await s.low(), other = await s.low(); const id = 'usr_s2_reader', m = await member(id, 'ten_harbour'); await s.ask(site, Q.explain, P.reader); const kept = await s.ask(site, Q.explain, P.reader); k.eq('robust', 'an answer is kept', kept.json.ai.cached, true);
     await drop(id, 'ten_harbour'); try { closed(k, 'no member', await all(site, P.reader)); } finally { await put(m); }
