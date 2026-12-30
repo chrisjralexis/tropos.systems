@@ -607,6 +607,7 @@ Folder: `scripts`
 | [`release-checks.mjs`](../../../scripts/release-checks.mjs) | Release gate (C.9.1.2, strengthened in C.9.2.2). Establishes that the EXACT release commit passed the EXPECTED CI workflow, run by GitHub Actions in THIS repository, and that every required job of that run's latest attempt … |
 | [`release-dry-run.sh`](../../../scripts/release-dry-run.sh) | Build, verify, scan and record a release image WITHOUT publishing it. |
 | [`restore-check.sh`](../../../scripts/restore-check.sh) | Can the newest copy be restored? |
+| [`review-rehearsal.mjs`](../../../scripts/review-rehearsal.mjs) | Stage 4 (docs/121): a fourteen-day solar review rehearsed from the first file to the corrected report and the follow-up on site, on a REAL running system. |
 | [`rolling-restart.sh`](../../../scripts/rolling-restart.sh) | Planned rolling restart (or rolling update to a new image) of the two API replicas, one at a time. |
 | [`staging-acceptance-field-edge.mjs`](../../../scripts/staging-acceptance-field-edge.mjs) | ST-06: staging acceptance for Tropos Field and Tropos Edge, from the outside: people go through the web servers, the gateway through the Edge ingress, exactly as deployed. |
 | [`staging-acceptance.mjs`](../../../scripts/staging-acceptance.mjs) | The staging acceptance tests S1 to S19 (docs/80 §10) in one place, with evidence for each. |
