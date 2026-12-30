@@ -95,10 +95,11 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     // C.9.2.5 (ADM-C92-01): guarded, so a repeated or concurrent suspension cannot overwrite the original suspension
     // time or record a second audit event; an erased account cannot be suspended. Mirrors reactivation (409).
     await deps.db.sys(async (q) => {
-      const cur = (await q.query<Row>('SELECT disabled_at, erased_at FROM users WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      const cur = (await q.query<Row>('SELECT disabled_at, erased_at, suspended_by_platform FROM users WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (cur?.erased_at) throw new ApiError('conflict', 'this account has been erased');
-      if (cur?.disabled_at) throw new ApiError('conflict', 'this account is already suspended');
-      await q.query('UPDATE users SET disabled_at=$2, session_epoch=session_epoch+1 WHERE id=$1', [id, deps.now().toISOString()]);
+      // An account that its organisation has deactivated can still be suspended here: otherwise the organisation could open it again.
+      if (cur?.disabled_at && cur.suspended_by_platform) throw new ApiError('conflict', 'this account is already suspended');
+      await q.query('UPDATE users SET disabled_at=coalesce(disabled_at,$2), suspended_by_platform=true, session_epoch=session_epoch+1 WHERE id=$1', [id, deps.now().toISOString()]);
       await audit(q, c, { tenantId: null, action: 'platform.user.suspended', category: 'auth', targetType: 'user', targetId: id, detail: { reason: req.reason } });
     });
     await deps.sessions.revokeAll(id, 'platform_suspension');
@@ -116,7 +117,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
       const u = (await q.query<Row>('SELECT id, disabled_at, erased_at FROM users WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!u || u.erased_at) return 'missing' as const;
       if (!u.disabled_at) return 'active' as const;
-      await q.query('UPDATE users SET disabled_at=NULL WHERE id=$1', [id]);
+      await q.query('UPDATE users SET disabled_at=NULL, suspended_by_platform=false WHERE id=$1', [id]);
       await audit(q, c, { tenantId: null, action: 'platform.user.reactivated', category: 'auth', targetType: 'user', targetId: id, detail: { reason: req.reason } });
       return 'ok' as const;
     });
@@ -129,9 +130,9 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
   // Failed background jobs (payload keys only — payloads may reference customer records).
   app.get('/v1/platform/jobs', async (c) => {
     requirePlatform(c);
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, kind, state, attempts, max_attempts, last_error, run_at, updated_at, dedupe_key FROM jobs WHERE state = ANY($1) ORDER BY id DESC LIMIT 200`,
-      [(c.req.query('state') ?? 'dead').split(',').filter((x) => ['queued', 'running', 'done', 'dead'].includes(x)).slice(0, 5)]))).rows;
-    return c.json({ data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts), lastError: cleared(j.last_error), runAt: iso(j.run_at), updatedAt: iso(j.updated_at) })) });
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, kind, state, attempts, max_attempts, last_error, run_at, updated_at, dedupe_key FROM jobs WHERE state = ANY($1) ORDER BY (state <> 'dead'), id DESC LIMIT 201`,
+      [(c.req.query('state') ?? 'dead').split(',').filter((x) => ['queued', 'running', 'done', 'dead'].includes(x)).slice(0, 5)]))).rows);
+    return c.json({ truncated, data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts), lastError: cleared(j.last_error), runAt: iso(j.run_at), updatedAt: iso(j.updated_at) })) });
   });
 
   // C.7.3: transactional messages (platform administrators). Recipients are redacted; message bodies, links and
@@ -140,10 +141,10 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
   app.get('/v1/platform/messages', async (c) => {
     requirePlatform(c);
     const states = (c.req.query('state') ?? MSG_STATES.join(',')).split(',').filter((x) => MSG_STATES.includes(x)).slice(0, MSG_STATES.length);
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, channel, template, recipient, tenant_id, jurisdiction, subject_type, subject_id, state, provider, attempts, last_error, created_at, sent_at,
-        secret_ciphertext IS NOT NULL AS holds_secret FROM outbound_messages WHERE state = ANY($1) ORDER BY created_at DESC LIMIT 200`, [states]))).rows;
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, channel, template, recipient, tenant_id, jurisdiction, subject_type, subject_id, state, provider, attempts, last_error, created_at, sent_at,
+        secret_ciphertext IS NOT NULL AS holds_secret FROM outbound_messages WHERE state = ANY($1) ORDER BY created_at DESC, id LIMIT 201`, [states]))).rows);
     const counts = Object.fromEntries((await deps.db.sys((q) => q.query<Row>(`SELECT state, count(*)::int n FROM outbound_messages GROUP BY state`))).rows.map((r) => [r.state, num(r.n)]));
-    return c.json({ provider: deps.mail.name, counts, data: rows.map((m) => ({ id: m.id, channel: m.channel, template: m.template, recipient: redactAddress(String(m.recipient)), tenantId: m.tenant_id ?? null,
+    return c.json({ provider: deps.mail.name, counts, truncated, data: rows.map((m) => ({ id: m.id, channel: m.channel, template: m.template, recipient: redactAddress(String(m.recipient)), tenantId: m.tenant_id ?? null,
       jurisdiction: m.jurisdiction ?? null, subject: m.subject_type ? { type: m.subject_type, id: m.subject_id } : null, state: m.state, provider: m.provider ?? null, attempts: num(m.attempts),
       lastError: cleared(m.last_error), holdsSecret: !!m.holds_secret, createdAt: iso(m.created_at), sentAt: iso(m.sent_at) })) });
   });
@@ -235,7 +236,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
       const upd = await q.query(`UPDATE approval_requests SET state=$2, decided_by=$3, decided_at=$4, decision_note=$5 WHERE id=$1 AND state='pending' RETURNING id`,
         [a.id, req.decision === 'approve' ? 'approved' : 'rejected', p.userId, now.toISOString(), req.note]);
       if (!upd.rows.length) throw new ApiError('conflict', 'approval already decided');
-      await audit(q, c, { tenantId: (a.tenant_id as string) ?? null, action: `platform.approval.${req.decision}d.${a.kind}`, category: 'config', targetType: 'approval', targetId: a.id as string });
+      await audit(q, c, { tenantId: (a.tenant_id as string) ?? null, action: `platform.approval.${req.decision === 'approve' ? 'approved' : 'rejected'}.${a.kind}`, category: 'config', targetType: 'approval', targetId: a.id as string });
       if (req.decision !== 'approve') return;
       const payload = a.payload as Record<string, any>;
       if (a.kind === 'support_access') {
@@ -273,10 +274,10 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const orgAdminOf = p.memberships.filter((m) => m.role === 'org_admin').map((m) => m.tenantId);
     if (!isPlatformAdmin(p) && !orgAdminOf.length) throw new ApiError('forbidden', 'administrators only');
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT g.*, u.display_name AS grantee FROM support_access_grants g JOIN users u ON u.id=g.grantee_user_id
-      WHERE ($1 OR g.tenant_id = ANY($2)) ORDER BY g.starts_at DESC LIMIT 200`, [isPlatformAdmin(p), orgAdminOf]))).rows;
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT g.*, u.display_name AS grantee FROM support_access_grants g JOIN users u ON u.id=g.grantee_user_id
+      WHERE ($1 OR g.tenant_id = ANY($2)) ORDER BY (g.revoked_at IS NOT NULL OR g.expires_at <= $3), g.starts_at DESC, g.id LIMIT 201`, [isPlatformAdmin(p), orgAdminOf, deps.now().toISOString()]))).rows); // who has access now, first
     const now = deps.now().getTime();
-    return c.json({ data: rows.map((g) => ({ id: g.id, tenantId: g.tenant_id, grantee: g.grantee, granteeUserId: g.grantee_user_id, permissions: g.permissions, reason: g.reason, approvalId: g.approval_id,
+    return c.json({ truncated, data: rows.map((g) => ({ id: g.id, tenantId: g.tenant_id, grantee: g.grantee, granteeUserId: g.grantee_user_id, permissions: g.permissions, reason: g.reason, approvalId: g.approval_id,
       startsAt: iso(g.starts_at), expiresAt: iso(g.expires_at), revokedAt: iso(g.revoked_at), active: !g.revoked_at && new Date(g.expires_at as string).getTime() > now })) });
   });
 
@@ -316,9 +317,9 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
 
   app.get('/v1/platform/incidents', async (c) => {
     requirePlatform(c);
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT i.*, (SELECT json_agg(json_build_object('at', e.at, 'kind', e.kind, 'body', e.body, 'actor', e.actor_user_id) ORDER BY e.id) FROM incident_events e WHERE e.incident_id=i.id) AS timeline
-      FROM incidents i ORDER BY (i.status='resolved'), i.opened_at DESC LIMIT 100`))).rows;
-    return c.json({ data: rows.map((i) => ({ id: i.id, severity: i.severity, title: i.title, status: i.status, tenantId: i.tenant_id ?? null, openedAt: iso(i.opened_at), resolvedAt: iso(i.resolved_at), source: i.source, timeline: i.timeline ?? [] })) });
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT i.*, (SELECT json_agg(json_build_object('at', e.at, 'kind', e.kind, 'body', e.body, 'actor', e.actor_user_id) ORDER BY e.id) FROM incident_events e WHERE e.incident_id=i.id) AS timeline
+      FROM incidents i ORDER BY (i.status='resolved'), i.opened_at DESC, i.id LIMIT 201`))).rows);
+    return c.json({ truncated, data: rows.map((i) => ({ id: i.id, severity: i.severity, title: i.title, status: i.status, tenantId: i.tenant_id ?? null, openedAt: iso(i.opened_at), resolvedAt: iso(i.resolved_at), source: i.source, timeline: i.timeline ?? [] })) });
   });
 
   const IncidentUpd = z.object({ status: z.enum(['open', 'mitigated', 'resolved']).optional(), severity: z.enum(['S1', 'S2', 'S3', 'S4']).optional(), note: z.string().trim().min(3).max(2000) });

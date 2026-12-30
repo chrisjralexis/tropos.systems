@@ -125,7 +125,7 @@ export function JobFailures({ client, toast }: ConsoleProps) {
 type Msg = { id: string; template: string; recipient: string; state: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null; tenantId: string | null; jurisdiction: string | null };
 const MSG_TEXT: Record<string, string> = { 'invitation.transition': 'Transition invitation', 'invitation.organisation': 'Organisation invitation', 'notification.operational': 'Operational notification' };
 export function MessageDelivery({ client, toast }: ConsoleProps) {
-  const [msgs, reload, err] = useLoad<{ provider: string; counts: Record<string, number>; data: Msg[] }>(client, '/v1/platform/messages');
+  const [msgs, reload, err] = useLoad<{ provider: string; counts: Record<string, number>; truncated: boolean; data: Msg[] }>(client, '/v1/platform/messages');
   const { busy, run } = useRun(toast, reload);
   return (
     <section style={card} aria-labelledby="msg-h">
@@ -133,7 +133,7 @@ export function MessageDelivery({ client, toast }: ConsoleProps) {
       <div style={sub}>E-mails Tropos sends (invitations; operational notifications for people who opted in). Addresses are shortened; message text, links and invitation tokens are never shown here.
         {msgs ? <> Provider: <b>{msgs.provider === 'off' ? 'none configured: nothing is sent' : msgs.provider === 'log' ? 'development log (nothing is sent)' : msgs.provider}</b>.</> : null}</div>
       {!msgs ? <Loading err={err} retry={reload} /> : (
-        <Table label="Messages" cols={['Created', 'Message', 'To', 'For', 'State', 'Last error', '']} empty="No messages yet."
+        <Table label="Messages" cols={['Created', 'Message', 'To', 'For', 'State', 'Last error', '']} empty="No messages yet." end={msgs.truncated ? `Only the latest ${msgs.data.length} are listed.` : null}
           rows={msgs.data.map((m) => [<span style={mono}>{t16(m.createdAt)}</span>, MSG_TEXT[m.template] ?? m.template, <span style={mono}>{m.recipient}</span>, m.jurisdiction ?? m.tenantId ?? '—',
             <Pill k={m.state === 'sent' || m.state === 'delivered' ? 'done' : m.state === 'queued' || m.state === 'sending' ? 'queued' : 'failed'}>{m.state.replace(/_/g, ' ').toUpperCase()}</Pill>, m.lastError ?? '—',
             m.state === 'queued' ? <button type="button" style={btn} disabled={busy} onClick={() => void run(() => client.request('POST', `/v1/platform/messages/${m.id}/cancel`, {}), 'Message cancelled; its link was erased.')}>Cancel</button> : ''])} />

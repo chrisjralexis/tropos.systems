@@ -15,8 +15,8 @@ import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { isValidZone, localMonthOf, localPeriod, ChargerCommandRequest, isCompatible, idempotencyKey, RefundRequest, StartSessionRequest, freshness, STALE_AFTER_S, type SessionState, type CommandDto, formatMoney, money, type CurrencyCode, DEFAULT_TIMEZONE } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { actorOf, audit, body, idempotent, iso, lockVehicle, newId, num, requireAuth } from './common';
-import { ctxFor, hasPerm, siteAllowed, tenantsWith } from '../auth/principal';
+import { actorOf, audit, body, cut, idempotent, iso, lockVehicle, newId, num, requireAuth } from './common';
+import { ctxFor, hasPerm, siteAllowed, siteCondition, tenantsWith, wholeOrg } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { ACTIVE_STATES, DRIVER_BUSY_STATES, chargerRef, sessionDto, tariffOf, type ChargingService } from '../services/charging';
 import { allocateReceipt, decideRefund, processOutbox } from '../services/payments';
@@ -36,7 +36,12 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
 
   async function loadSession(c: Context<Env>, id: string): Promise<Row> {
     const p = requireAuth(c);
-    const s = await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => svc.loadWithPayment(q, id));
+    // Row security answers for the organisation; whoever is limited to some sites sees the own sessions and those of these sites.
+    const s = await deps.db.tx(ctxFor(p, 'sessions.read'), async (q) => {
+      const args: unknown[] = [id, p.userId];
+      const mine = (await q.query<Row>(`SELECT 1 FROM charging_sessions s JOIN sites st ON st.id=s.site_id WHERE s.id=$1 AND (s.user_id=$2 OR ${siteCondition(p, 'sessions.read', args, 's.site_id', 's.tenant_id', 's.driver_tenant_id', 'st.host_tenant_id')})`, args)).rows[0];
+      return mine && svc.loadWithPayment(q, id);
+    });
     if (!s) throw notFound('session');
     return s;
   }
@@ -189,7 +194,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const args: unknown[] = [];
     if (scope === 'mine') { args.push(p.userId); where.push(`s.user_id = $${args.length}`); }
     // The organisation's sessions: as operator, payer or site owner. Row security also lets people see their own private ones (B47).
-    else where.push('(tropos_visible(s.tenant_id) OR tropos_visible(s.driver_tenant_id) OR tropos_visible(st.host_tenant_id))');
+    else where.push('(tropos_visible(s.tenant_id) OR tropos_visible(s.driver_tenant_id) OR tropos_visible(st.host_tenant_id))', siteCondition(p, 'sessions.read', args, 's.site_id', 's.tenant_id', 's.driver_tenant_id', 'st.host_tenant_id'));
     if (state === 'active') { args.push(ACTIVE_STATES); where.push(`s.state = ANY($${args.length})`); }
     if (state === 'completed' || state === 'failed') { args.push(state); where.push(`s.state = $${args.length}`); }
     if (siteId) { args.push(siteId); where.push(`s.site_id = $${args.length}`); }
@@ -360,7 +365,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const p = requireAuth(c);
     let s = await svc.advance(await loadSession(c, c.req.param('id')), actorOf(c));
     const own = s.user_id === p.userId;
-    if (!own && !hasPerm(p, 'chargers.command', s.tenant_id as string)) throw new ApiError('forbidden', 'only the driver or operator can stop this session');
+    if (!own && !siteAllowed(p, 'chargers.command', s.tenant_id as string, s.site_id as string)) throw new ApiError('forbidden', 'only the driver or operator can stop this session');
     // Idempotent: a repeated stop (double tap, retry after a timeout) returns the session as it now is. Only
     // the first request reaches the charger. Terminal sessions are returned unchanged; the state tells the app.
     if (s.state === 'finishing' || s.state === 'completed' || s.state === 'failed' || (s.stop_requested_at && s.state !== 'authorising' && s.state !== 'handshake')) return c.json(await respond(s));
@@ -436,9 +441,10 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const out = await idempotent(deps, p, `POST /v1/chargers/${ch.id}/commands`, req.idempotencyKey, req, async () => {
       const id = newId('cmd');
       const ctx = { tenantIds: [ch.tenant_id as string], userId: p.userId };
+      // The connector first: a command that was refused must not stay behind as one "the station did not answer".
+      const ref = await deps.db.sys((q) => chargerRef(q, ch.id as string, req.connectorNo ?? 1));
       await deps.db.tx(ctx, (q) => q.query(`INSERT INTO charger_commands (id,tenant_id,charger_id,connector_no,command,state,requested_by,reason) VALUES ($1,$2,$3,$4,$5,'submitted',$6,$7)`,
         [id, ch.tenant_id, ch.id, req.connectorNo ?? null, req.command, p.userId, req.reason ?? null]));
-      const ref = await deps.db.sys((q) => chargerRef(q, ch.id as string, req.connectorNo ?? 1));
       let r: Awaited<ReturnType<typeof deps.charging.command>>;
       try {
         r = await deps.charging.command(ref, req.command, { commandId: id });
@@ -471,8 +477,8 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
 
   app.get('/v1/commands/:id', async (c) => {
     const p = requireAuth(c);
-    const r = (await deps.db.tx(ctxFor(p, 'chargers.command'), (q) => q.query<Row>('SELECT * FROM charger_commands WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!r) throw notFound('command');
+    const r = (await deps.db.tx(ctxFor(p, 'chargers.command'), (q) => q.query<Row>('SELECT k.*, ch.site_id FROM charger_commands k JOIN chargers ch ON ch.id=k.charger_id WHERE k.id=$1', [c.req.param('id')]))).rows[0];
+    if (!r || !siteAllowed(p, 'chargers.command', r.tenant_id as string, r.site_id as string)) throw notFound('command');
     return c.json({ id: r.id, chargerId: r.charger_id, command: r.command, state: r.state, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), detail: r.detail });
   });
 
@@ -537,8 +543,9 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
   app.post('/v1/payments/:id/refunds', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, RefundRequest);
-    const pay = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM payments WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!pay || !hasPerm(p, 'payments.refund', pay.tenant_id as string)) throw notFound('payment');
+    const pay = (await deps.db.sys((q) => q.query<Row>('SELECT p.*, s.site_id FROM payments p LEFT JOIN charging_sessions s ON s.id=p.session_id WHERE p.id=$1', [c.req.param('id')]))).rows[0];
+    // A payment without a session (a wallet top-up) belongs to no site: for the whole organisation only.
+    if (!pay || !(pay.site_id ? siteAllowed(p, 'payments.refund', pay.tenant_id as string, pay.site_id as string) : wholeOrg(p, 'payments.refund', pay.tenant_id as string))) throw notFound('payment');
     const out = await idempotent(deps, p, `POST /v1/payments/${pay.id}/refunds`, req.idempotencyKey, req, async () => {
       // Decision is transactional; the provider call happens after commit (outbox).
       const d = await deps.db.sys((q) => decideRefund(q, actorOf(c), { paymentId: pay.id as string, amountMinor: req.amountMinor, reason: req.reason }));
@@ -552,10 +559,12 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
   app.get('/v1/payments', async (c) => {
     const p = requireAuth(c);
     if (!hasPerm(p, 'sessions.read')) throw new ApiError('forbidden', 'sessions.read required');
-    const rows = (await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>(
+    const args: unknown[] = [c.req.query('sessionId') ?? null];
+    const { rows, truncated } = cut((await deps.db.tx(ctxFor(p, 'sessions.read'), (q) => q.query<Row>(
       `SELECT p.*, coalesce((SELECT sum(amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.state='processed'),0) AS refunded
-       FROM payments p WHERE ($1::text IS NULL OR p.session_id=$1) ORDER BY p.created_at DESC LIMIT 200`, [c.req.query('sessionId') ?? null]))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, sessionId: r.session_id, provider: r.provider, status: r.status, receiptNumber: r.receipt_number,
+       FROM payments p LEFT JOIN charging_sessions s ON s.id=p.session_id WHERE ($1::text IS NULL OR p.session_id=$1) AND ${siteCondition(p, 'sessions.read', args, 's.site_id', 'p.tenant_id')}
+       ORDER BY p.created_at DESC, p.id LIMIT 201`, args))).rows);
+    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, sessionId: r.session_id, provider: r.provider, status: r.status, receiptNumber: r.receipt_number,
       amount: { amountMinor: num(r.amount_minor), currency: r.currency }, refunded: { amountMinor: num(r.refunded), currency: r.currency }, createdAt: iso(r.created_at) })) });
   });
 }

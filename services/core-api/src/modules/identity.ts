@@ -4,10 +4,10 @@
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';
-import { ROLES, type Role } from '@tropos/shared';
+import { permissionsFor, ROLES, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { cut, audit, body, iso, newId, num, requireAuth } from './common';
-import { hasPerm, tenantsWith } from '../auth/principal';
+import { hasPerm, tenantsWith, type Principal } from '../auth/principal';
 import { assertWithinLimit } from './saas';
 import { queueMessage } from '../services/messages';
 import type { Queryable } from '../db/db';
@@ -18,7 +18,10 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** Roles an organisation admin may grant inside their own organisation. */
 const DELEGABLE: readonly Role[] = ROLES.filter((r) => r !== 'platform_admin' && r !== 'gov_analyst' && r !== 'utility_analyst');
 
-function canAdminister(p: import('../auth/principal').Principal, tenantId: string, role: Role): boolean {
+const ADMINISTERS: readonly Role[] = ROLES.filter((r) => r !== 'platform_admin' && permissionsFor([r]).has('users.manage'));
+const PLATFORM = 'ten_platform';
+
+function canAdminister(p: Principal, tenantId: string, role: Role): boolean {
   if (!hasPerm(p, 'users.manage', tenantId)) return false;
   if (p.memberships.some((m) => m.role === 'platform_admin')) return true;
   return DELEGABLE.includes(role);
@@ -47,6 +50,23 @@ export async function sendInvitation(deps: Deps, i: { id: string; tenantId: stri
 async function endOpenInvitations(q: Queryable, tenantId: string, email: string, role: string | null, at: string): Promise<void> {
   await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`invitation:${tenantId}:${email.toLowerCase()}`]);
   await q.query('UPDATE invitations SET revoked_at=$4 WHERE tenant_id=$1 AND lower(email)=lower($2) AND ($3::text IS NULL OR role=$3) AND accepted_at IS NULL AND revoked_at IS NULL', [tenantId, email, role, at]);
+}
+/** Is this person an administrator of the organisation at this moment? Asked inside the transaction that acts: the right may have ended since the request began, or since an invitation was sent. */
+const administersNow = async (q: Queryable, userId: string, tenantId: string) => (await q.query<Row>(`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN tenants t ON t.id=m.tenant_id
+  WHERE m.user_id=$1 AND u.disabled_at IS NULL AND t.status='active' AND (m.role='platform_admin' OR (m.tenant_id=$2 AND m.role = ANY($3::text[])))`, [userId, tenantId, ADMINISTERS])).rows.length > 0;
+/** Changes of who has access to an organisation, one after the other. Two administrators who removed each other at the same moment left the organisation without one. */
+async function changeAccess(q: Queryable, p: Principal, tenantIds: string[]): Promise<void> {
+  for (const t of [...new Set(tenantIds)].sort()) {
+    await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`access:${t}`]);
+    if (!(await administersNow(q, p.userId, t)) && !(p.grants ?? []).some((g) => g.tenantId === t && g.permissions.includes('users.manage'))) throw new ApiError('forbidden', 'you no longer administer this organisation');
+  }
+}
+/** Platform staff never become members of customer organisations, and nobody is both: their access to customer data is by approved grant only, which needs a second
+ *  person. Asked by every route on which somebody joins an organisation. The lock is that of the person, so two routes at once cannot both pass. */
+async function notBoth(q: Queryable, email: string, tenantId: string): Promise<void> {
+  await q.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`person:${email.trim().toLowerCase()}`]);
+  const other = (await q.query<Row>(`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id WHERE lower(u.email)=lower($1) AND CASE WHEN $2 = '${PLATFORM}' THEN m.tenant_id <> '${PLATFORM}' ELSE (m.role='platform_admin' OR m.tenant_id='${PLATFORM}') END`, [email.trim(), tenantId])).rows[0];
+  if (other) throw new ApiError('forbidden', tenantId === PLATFORM ? 'a member of a customer organisation cannot become platform staff with the same account' : 'platform administrators cannot join customer organisations; request support access instead');
 }
 const emailOf = async (q: Queryable, userId: string) => String((await q.query<Row>('SELECT email FROM users WHERE id=$1', [userId])).rows[0]?.email ?? '');
 
@@ -120,15 +140,16 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     const { result, inv } = await deps.db.sys(async (q) => {
       // Read and lock the invitation INSIDE the accepting transaction (C.3 INV-01): concurrent acceptances of the same
       // link, or a revocation racing an acceptance, are serialised; only one can succeed, and a revoked link cannot.
+      const to = (await q.query<Row>('SELECT email, tenant_id FROM invitations WHERE token_hash=$1', [sha0])).rows[0]; // neither of the two ever changes
+      if (to) await notBoth(q, String(to.email), String(to.tenant_id)); // before the invitation is locked, in the order of the other routes
       const inv = (await q.query<Row>('SELECT * FROM invitations WHERE token_hash=$1 FOR UPDATE', [sha0])).rows[0];
       if (!inv || inv.revoked_at || inv.accepted_at || Date.parse(iso(inv.expires_at)!) < deps.now().getTime()) throw new ApiError('unprocessable', 'invitation is invalid, used, revoked or expired');
       if (idpEmail !== null && idpEmail.trim().toLowerCase() !== String(inv.email).trim().toLowerCase())
         throw new ApiError('forbidden', 'this invitation was sent to a different e-mail address; sign in as the invited person');
+      // An invitation is worth what its sender may do now: it ends with the right to invite. (The first one of an installation is sent by the system.)
+      if (inv.invited_by && inv.invited_by !== 'usr_system' && !(await administersNow(q, String(inv.invited_by), String(inv.tenant_id)))) throw new ApiError('unprocessable', 'invitation is invalid, used, revoked or expired');
       const existing = (await q.query<Row>('SELECT id, session_epoch, auth_subject, disabled_at FROM users WHERE lower(email)=lower($1)', [inv.email])).rows[0];
       if (existing?.disabled_at) throw new ApiError('forbidden', 'this account is deactivated; an administrator has to reactivate it first');
-      // Platform staff never become members of customer organisations: their access is by approved grant only.
-      if (existing && inv.tenant_id !== 'ten_platform' && (await q.query<Row>(`SELECT 1 FROM memberships WHERE user_id=$1 AND role='platform_admin'`, [existing.id])).rows[0])
-        throw new ApiError('forbidden', 'platform administrators cannot join customer organisations; request support access instead');
       if (authSubject) {
         // One person, one IdP identity: an account bound to another subject is not re-bound here (account recovery
         // clears the binding first), and a subject already linked to a different account cannot be reused.
@@ -162,7 +183,9 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     if (req.userId === p.userId) throw new ApiError('forbidden', 'you cannot change your own access');
     if (!canAdminister(p, req.tenantId, req.role)) throw new ApiError('forbidden', 'cannot grant this role in this organisation');
     await deps.db.sys(async (q) => {
+      await changeAccess(q, p, [req.tenantId]);
       if (!(await q.query<Row>('SELECT 1 FROM users WHERE id=$1', [req.userId])).rows[0]) throw notFound('user');
+      await notBoth(q, await emailOf(q, req.userId), req.tenantId);
       // Same seat rule as invitation acceptance: the other route by which a person joins an organisation.
       if (!(await q.query<Row>('SELECT 1 FROM memberships WHERE tenant_id=$1 AND user_id=$2', [req.tenantId, req.userId])).rows[0])
         await assertWithinLimit(deps, q, req.tenantId, 'user');
@@ -180,13 +203,13 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     const req = await body(c, Revoke);
     if (req.userId === p.userId) throw new ApiError('forbidden', 'you cannot change your own access');
     if (!canAdminister(p, req.tenantId, req.role)) throw new ApiError('forbidden', 'cannot revoke this role in this organisation');
-    const n = await deps.db.sys(async (q) => {
+    await deps.db.sys(async (q) => {
+      await changeAccess(q, p, [req.tenantId]);
       const r = await q.query<Row>('DELETE FROM memberships WHERE tenant_id=$1 AND user_id=$2 AND role=$3 RETURNING 1', [req.tenantId, req.userId, req.role]);
-      if (r.rows.length) { await q.query('UPDATE users SET session_epoch = session_epoch + 1 WHERE id=$1', [req.userId]); await endOpenInvitations(q, req.tenantId, await emailOf(q, req.userId), req.role, deps.now().toISOString()); }
+      if (!r.rows.length) throw notFound('membership'); // nothing was taken away, so nothing is recorded as taken away
+      { await q.query('UPDATE users SET session_epoch = session_epoch + 1 WHERE id=$1', [req.userId]); await endOpenInvitations(q, req.tenantId, await emailOf(q, req.userId), req.role, deps.now().toISOString()); }
       await audit(q, c, { tenantId: req.tenantId, action: 'membership.revoked', category: 'auth', targetType: 'user', targetId: req.userId, detail: { role: req.role } });
-      return r.rows.length;
     });
-    if (!n) throw notFound('membership');
     return c.json({ revoked: true });
   });
 
@@ -203,6 +226,10 @@ export function registerIdentity(app: Hono<Env>, deps: Deps) {
     const said = z.object({ reason: z.string().max(500).optional() }).safeParse(given); if (!said.success) throw new ApiError('bad_request', 'reason must be a text of at most 500 characters');
     const reason = disable ? said.data.reason ?? 'deactivated by administrator' : null;
     await deps.db.sys(async (q) => {
+      await changeAccess(q, p, ms.map((m) => m.tenant_id as string));
+      // A suspension by Tropos (a suspected takeover, for example) is lifted by Tropos, with its reason and its security event.
+      const u = (await q.query<Row>('SELECT suspended_by_platform FROM users WHERE id=$1 FOR UPDATE', [target])).rows[0];
+      if (!disable && u?.suspended_by_platform) throw new ApiError('forbidden', 'Tropos has suspended this account; ask Tropos support to reactivate it');
       await q.query(`UPDATE users SET disabled_at=$2, disabled_reason=$3, session_epoch = session_epoch + 1 WHERE id=$1`, [target, disable ? deps.now().toISOString() : null, reason]);
       if (disable) for (const t of new Set(ms.map((m) => m.tenant_id as string))) await endOpenInvitations(q, t, await emailOf(q, target), null, deps.now().toISOString());
       for (const t of new Set(ms.map((m) => m.tenant_id as string))) await audit(q, c, { tenantId: t, action: disable ? 'user.deactivated' : 'user.reactivated', category: 'auth', targetType: 'user', targetId: target });

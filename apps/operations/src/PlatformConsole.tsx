@@ -80,7 +80,7 @@ const GRANTABLE = ['sites.read', 'chargers.read', 'sessions.read', 'vehicles.rea
 export function PlatformApprovals({ client, toast, userId, tenants = [] }: ConsoleProps) {
   const [ask, question] = useAsk();
   const [ap, reloadAp, apErr] = useLoad<{ data: any[]; truncated: boolean }>(client, '/v1/platform/approvals');
-  const [gr, reloadGr, grErr] = useLoad<{ data: any[] }>(client, '/v1/platform/access-grants');
+  const [gr, reloadGr, grErr] = useLoad<{ data: any[]; truncated: boolean }>(client, '/v1/platform/access-grants');
   const [f, setF] = useState({ tenantId: tenants.find((t) => !t.id.startsWith('ten_platform'))?.id ?? '', reason: '', minutes: 60, perms: ['sites.read'] as string[] });
   const [busy, setBusy] = useState('');
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
@@ -128,7 +128,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
       <div style={card}>
         <div style={h}>Support access grants</div>
         {!gr ? <Loading err={grErr} retry={reloadGr} /> : <Table label="Support access grants" cols={['Organisation', 'Grantee', 'Permissions', 'Window', 'State', '']}
-          empty="No grants." rows={gr.data.map((g) => [g.tenantId, g.grantee, <span style={mono}>{(g.permissions ?? []).join(', ')}</span>, <span style={mono}>{t16(g.startsAt)} → {t16(g.expiresAt)}</span>,
+          empty="No grants." end={endOfList(gr, gr.data.length, gr.data.filter((g) => g.active).length)} rows={gr.data.map((g) => [g.tenantId, g.grantee, <span style={mono}>{(g.permissions ?? []).join(', ')}</span>, <span style={mono}>{t16(g.startsAt)} → {t16(g.expiresAt)}</span>,
             <Pill k={g.active ? 'active' : 'ended'} />, g.active ? <button style={btn} disabled={busy === g.id} onClick={() => void run(g.id, () => client.request('POST', `/v1/platform/access-grants/${g.id}/revoke`, {}), 'Access revoked.')}>Revoke now</button> : null])} />}
       </div>
     </Wrap>
@@ -138,7 +138,7 @@ export function PlatformApprovals({ client, toast, userId, tenants = [] }: Conso
 // ── Incidents, security events and audit integrity ─────────────────────────────────────────
 export function PlatformIncidents({ client, toast }: ConsoleProps) {
   const [ask, question] = useAsk();
-  const [inc, reloadInc, incErr] = useLoad<{ data: any[] }>(client, '/v1/platform/incidents');
+  const [inc, reloadInc, incErr] = useLoad<{ data: any[]; truncated: boolean }>(client, '/v1/platform/incidents');
   const [sev, reloadSev, sevErr] = useLoad<{ data: any[] }>(client, '/v1/platform/security-events');
   const [f, setF] = useState({ title: '', severity: 'S3', note: '' });
   const [verify, setVerify] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export function PlatformIncidents({ client, toast }: ConsoleProps) {
           <button style={btn} onClick={() => client.request<any>('GET', '/v1/platform/audit/verify').then((r) => setVerify(r.ok ? `Audit chain verified: ${r.seals} seals covering ${r.events} events intact.` : `Audit chain FAILED at seal ${r.brokenSealId}: ${r.reason}. Escalate as S1.`), (e) => setVerify(errText(e)))}>Verify audit chain</button>
         </div>
         {verify ? <div role="status" style={{ ...sub, marginTop: '8px' }}>{verify}</div> : null}
-        {!inc ? <Loading err={incErr} retry={reloadInc} /> : <Table label="Incidents" cols={['Opened', 'Severity', 'Title', 'Status', 'Latest', '']} empty="No incidents recorded."
+        {!inc ? <Loading err={incErr} retry={reloadInc} /> : <Table label="Incidents" cols={['Opened', 'Severity', 'Title', 'Status', 'Latest', '']} empty="No incidents recorded." end={endOfList(inc, inc.data.length, inc.data.filter((i) => i.status !== 'resolved').length)}
           rows={inc.data.map((i) => [<span style={mono}>{t16(i.openedAt)}</span>, <Pill k={i.severity} />, i.title, <Pill k={i.status} />,
             <span style={sub}>{(i.timeline ?? []).at(-1)?.body ?? '—'}</span>,
             NEXT[i.status] ? <button style={btn} onClick={() => update(i.id, NEXT[i.status]!)}>Mark {NEXT[i.status]}</button> : null])} />}
@@ -255,7 +255,7 @@ export function PlatformTerritories({ client, toast }: ConsoleProps) {
 // ── Integrations and background jobs ──────────────────────────────────────────────────────
 export function PlatformIntegrations({ client }: ConsoleProps) {
   const [ints, reloadInts, iErr] = useLoad<{ data: any[] }>(client, '/v1/platform/integrations');
-  const [jobs, reloadJobs, jErr] = useLoad<{ data: any[] }>(client, '/v1/platform/jobs?state=dead,queued');
+  const [jobs, reloadJobs, jErr] = useLoad<{ data: any[]; truncated: boolean }>(client, '/v1/platform/jobs?state=dead,queued');
   const [reg, reloadReg, rErr] = useLoad<{ data: any[] }>(client, '/v1/integrations/register');
   return (
     <Wrap>
@@ -273,7 +273,7 @@ export function PlatformIntegrations({ client }: ConsoleProps) {
       </div>
       <div style={card}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}><div style={h}>Dead and waiting background jobs</div><button style={btn} onClick={reloadJobs}>Refresh</button></div>
-        {!jobs ? <Loading err={jErr} retry={reloadJobs} /> : <Table label="Background jobs" cols={['Job', 'Kind', 'State', 'Attempts', 'Run at', 'Last error']} empty="No dead or waiting jobs."
+        {!jobs ? <Loading err={jErr} retry={reloadJobs} /> : <Table label="Background jobs" cols={['Job', 'Kind', 'State', 'Attempts', 'Run at', 'Last error']} empty="No dead or waiting jobs." end={jobs.truncated ? `More than ${jobs.data.length} jobs are dead or waiting. The dead ones are listed first.` : null}
           rows={jobs.data.map((j) => [`#${j.id}`, <span style={mono}>{j.kind}</span>, <Pill k={j.state} />, `${j.attempts}/${j.maxAttempts}`, <span style={mono}>{t16(j.runAt)}</span>, <span style={sub}>{j.lastError ?? '—'}</span>])} />}
       </div>
     </Wrap>
@@ -428,7 +428,7 @@ export function PlatformSubscriptions({ client, toast }: ConsoleProps) {
 export function CsmsReview({ client, toast }: ConsoleProps) {
   const [ask, question] = useAsk();
   const [all, setAll] = useState(false);
-  const [list, reload, err] = useLoad<{ data: any[] }>(client, `/v1/csms/transactions?status=${all ? 'all' : 'review'}`);
+  const [list, reload, err] = useLoad<{ data: any[]; truncated: boolean }>(client, `/v1/csms/transactions?status=${all ? 'all' : 'review'}`);
   const resolve = async (id: string) => {
     const note = await ask({ title: 'Resolve this transaction?', confirmLabel: 'Resolve', reason: { label: 'What was checked and decided', hint: 'Kept in the audit log.', min: 10 } });
     if (note == null) return;
@@ -444,7 +444,7 @@ export function CsmsReview({ client, toast }: ConsoleProps) {
           <label style={{ ...sub, display: 'flex', gap: '6px', alignItems: 'center' }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show all, not only those needing review</label>
         </div>
         <div style={sub}>Transactions reported by the charging system. Nothing here is billed or corrected automatically; resolving records your decision in the audit log.</div>
-        {!list ? <Loading err={err} retry={reload} /> : <Table label="Charger transactions" cols={['Last event', 'Charger / connector', 'Transaction', 'Energy', 'Reconciliation', '']} empty={all ? 'No transactions.' : 'Nothing needs review.'}
+        {!list ? <Loading err={err} retry={reload} /> : <Table label="Charger transactions" cols={['Last event', 'Charger / connector', 'Transaction', 'Energy', 'Reconciliation', '']} empty={all ? 'No transactions.' : 'Nothing needs review.'} end={endOfList(list, list.data.length, list.data.filter((t) => ['unmatched', 'energy_mismatch', 'stale'].includes(t.reconciliation)).length)}
           rows={list.data.map((t) => [<span style={mono}>{t16(t.lastEventAt)}</span>, <span>{t.chargerId}<span style={{ ...sub, display: 'block' }}>connector {t.connectorNo ?? '—'}</span></span>,
             <span style={mono}>{t.csmsTxId ?? 'awaiting id'}{t.sessionId ? <span style={{ ...sub, display: 'block' }}>session {t.sessionId}</span> : null}</span>,
             t.energyWh == null ? '—' : `${(t.energyWh / 1000).toFixed(2)} kWh`,

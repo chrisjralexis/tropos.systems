@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { freshness, STALE_AFTER_S, money, type CurrencyCode, type Money, DEFAULT_TIMEZONE } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, lockVehicle, num, queryParams, requireAuth, localStart, localEndOfToday, localMonthStart } from './common';
-import { ctxFor, hasPerm, tenantsWith, type Principal } from '../auth/principal';
+import { ctxFor, ctxWhole, hasPerm, tenantsWith, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { ACTIVE_STATES } from '../services/charging';
 
@@ -148,11 +148,12 @@ export function registerFleet(app: Hono<Env>, deps: Deps) {
   // Departments: budget vs spend (spend attributed through the vehicle's department).
   app.get('/v1/departments', async (c) => {
     const p = requireAuth(c);
-    if (!hasPerm(p, 'reports.tenant')) throw new ApiError('forbidden', 'reports.tenant required');
+    const whole = ctxWhole(p, 'reports.tenant'); // a department and a statement belong to no site
+    if (!whole.tenantIds.length) throw new ApiError('forbidden', 'reports.tenant required for the whole organisation');
     const per = queryParams(c, Period);
     const to = per.to ? localStart(per.to) : localEndOfToday(deps.now()) // default: through the end of today (local);
     const from = per.from ? localStart(per.from) : localMonthStart(to, undefined, true);
-    const rows = (await deps.db.tx(ctxFor(p, 'reports.tenant'), (q) => q.query<Row>(
+    const rows = (await deps.db.tx(whole, (q) => q.query<Row>(
       `SELECT d.*, (SELECT count(*) FROM vehicles v WHERE v.department_id=d.id AND v.archived_at IS NULL) AS vehicles,
          coalesce((SELECT sum(s.gross_minor) FROM charging_sessions s JOIN vehicles v ON v.id=s.vehicle_id WHERE v.department_id=d.id AND s.state='completed' AND s.currency=d.currency AND s.ended_at >= $1 AND s.ended_at < $2),0) AS spend,
          (SELECT count(*) FROM charging_sessions s JOIN vehicles v ON v.id=s.vehicle_id WHERE v.department_id=d.id AND s.state='completed' AND s.currency<>d.currency AND s.ended_at >= $1 AND s.ended_at < $2) AS other_currency_sessions,
@@ -181,8 +182,9 @@ export function registerFleet(app: Hono<Env>, deps: Deps) {
   // Enterprise billing record: fleet-account sessions grouped by month and department (statement, not a tax invoice).
   app.get('/v1/billing/statements', async (c) => {
     const p = requireAuth(c);
-    if (!hasPerm(p, 'reports.tenant')) throw new ApiError('forbidden', 'reports.tenant required');
-    const rows = (await deps.db.tx(ctxFor(p, 'reports.tenant'), (q) => q.query<Row>(
+    const whole = ctxWhole(p, 'reports.tenant'); // a department and a statement belong to no site
+    if (!whole.tenantIds.length) throw new ApiError('forbidden', 'reports.tenant required for the whole organisation');
+    const rows = (await deps.db.tx(whole, (q) => q.query<Row>(
       `SELECT to_char(date_trunc('month', s.ended_at AT TIME ZONE coalesce((SELECT tr.timezone FROM tenants tn JOIN territories tr ON tr.code=tn.territory WHERE tn.id=s.driver_tenant_id),'UTC')),'YYYY-MM') AS month,
          coalesce(d.name,'Unallocated') AS department, s.tenant_id AS operator, s.currency AS currency,
          count(*) AS sessions, sum(s.meter_stop_wh - s.meter_start_wh) AS wh, sum(s.gross_minor) AS gross, sum(s.net_minor) AS net, sum(s.tax_minor) AS tax

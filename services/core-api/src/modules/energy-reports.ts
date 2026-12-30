@@ -246,7 +246,7 @@ export function reportAuthority(p: Principal, s: Record<string, unknown>) {
   const t = s.tenant_id as string, id = s.id as string;
   const on = (perm: Parameters<typeof hasPerm>[1]) => hasPerm(p, perm, t) && siteAllowed(p, perm, t, id);
   const view = on('energy.read');
-  const money = hasPerm(p, 'reports.tenant', t);
+  const money = siteAllowed(p, 'reports.tenant', t, id);
   const prepare = view && money && on('reports.prepare');
   const approve = view && money && on('reports.approve');
   const issue = view && money && on('reports.issue');

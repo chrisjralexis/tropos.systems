@@ -741,6 +741,8 @@ export interface RegionalEntry {
   synthetic: boolean;
   /** How the period was built: 'annual dataset', 'monthly dataset', or 'N monthly datasets' (derived). */
   periodBasis: string;
+  /** For indicators that rest on another kind of file than generation (capacity, vehicles): how that kind was published. */
+  basisOf?: Record<string, string>;
   registerVersions: string[];
   indicators: Record<string, { value: number | null; unit: string; coverage: string; method: string; inputStatus: string | null } | undefined>;
 }
@@ -756,7 +758,8 @@ export interface IndicatorComparability { comparable: boolean; assessment: Compa
  *  - differing input provenance (measured vs estimated, etc.) is a caveat, not a refusal.
  * Boundaries are each country's own declared systems and are never adjusted; that is stated, not assessed.
  */
-export function assessComparability(entries: RegionalEntry[], indicators: readonly string[]): { comparable: boolean; assessment: ComparabilityAssessment; indicators: Record<string, IndicatorComparability>; issues: string[] } {
+/** `ended`: the period is over. What was published for one that is not over is a part or a projection, and is never compared. */
+export function assessComparability(entries: RegionalEntry[], indicators: readonly string[], ended = true): { comparable: boolean; assessment: ComparabilityAssessment; indicators: Record<string, IndicatorComparability>; issues: string[] } {
   const per: Record<string, IndicatorComparability> = {};
   const issues: string[] = [];
   for (const k of indicators) {
@@ -769,10 +772,11 @@ export function assessComparability(entries: RegionalEntry[], indicators: readon
       assessment = 'insufficient_information';
       reasons.push(`${usable.length} of ${entries.length} included countr${entries.length === 1 ? 'y has' : 'ies have'} a usable value; at least two are needed${without.length ? ` (no usable value: ${without.join(', ')})` : ''}.`);
     } else {
+      if (!ended) reasons.push('The period has not ended.');
       if (distinct((e) => e.indicators[k]!.method)) reasons.push('Indicator method versions differ.');
       if (distinct((e) => e.indicators[k]!.unit)) reasons.push('Units differ.');
       if (distinct((e) => [...e.registerVersions].sort().join('|'))) reasons.push('Methodology registers differ.');
-      if (distinct((e) => e.periodBasis.replace(/^\d+ /, ''))) reasons.push('Periods are built differently (an annual dataset in one country, monthly datasets in another).');
+      if (distinct((e) => (e.basisOf?.[k] ?? e.periodBasis).replace(/^\d+ /, ''))) reasons.push('Periods are built differently (an annual dataset in one country, monthly datasets in another).');
       if (distinct((e) => String(e.synthetic))) reasons.push('Synthetic and submitted data are mixed.');
       if (distinct((e) => e.indicators[k]!.inputStatus ?? 'unknown')) caveats.push('Input provenance differs (for example measured in one country, estimated in another).');
       if (without.length) caveats.push(`Not available for ${without.join(', ')}.`);

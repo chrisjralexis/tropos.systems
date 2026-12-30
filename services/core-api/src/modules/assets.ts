@@ -249,7 +249,8 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const q = queryParams(c, UpQ);
     const o = await ownerTenantFor(p, q.ownerType, q.ownerId);
     if (!o || !canWriteOwner(p, o)) throw notFound(q.ownerType);
-    const filename = decodeURIComponent(c.req.header('x-filename') ?? '');
+    let filename: string;
+    try { filename = decodeURIComponent(c.req.header('x-filename') ?? ''); } catch { throw new ApiError('bad_request', 'x-filename must be percent-encoded UTF-8'); }
     const contentType = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const err = validateUpload(filename, contentType, bytes);
@@ -361,7 +362,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const from = rq.from ? localStart(rq.from, zone) : new Date(to.getTime() - (rq.kind === 'annual' ? 365 : 30) * 86_400_000);
     if (!(from < to)) throw new ApiError('bad_request', 'from must be before to');
     if (to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'period too long (max 400 days)');
-    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', site.tenant_id as string, site.id as string);
     const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, money, rq.kind);
     if (!built) throw notFound('energy site');
     const input = money ? built.input : { ...built.input, ...restricted(built.input) };
@@ -390,7 +391,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     if (!hasPerm(p, 'energy.read')) throw new ApiError('forbidden', 'energy.read required');
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id FROM energy_sites WHERE id=$1', [c.req.param('id')]))).rows[0];
     if (!site || !siteAllowed(p, 'energy.read', site.tenant_id as string, site.id as string)) throw notFound('energy site');
-    const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', site.tenant_id as string, site.id as string);
     const rows = (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>(`SELECT a.* FROM report_acknowledgements a
       WHERE a.energy_site_id=$1 ORDER BY a.acknowledged_at DESC LIMIT 200`, [site.id]))).rows;
     const d = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v);

@@ -129,7 +129,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!(from < to) || to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'invalid period (max 400 days)');
     const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
     // Financial indicators only for roles with tenant reporting (technicians see energy, not money).
-    const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', s.tenant_id as string, s.id as string);
     return c.json({
       energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString(), days: (to.getTime() - from.getTime()) / 86_400_000, inServiceDays: perf.days }, lifecycle: perf.lifecycle,
       currency: (s.currency as string) ?? null, timezone: s.timezone, emissionFactor: perf.factor ? { id: perf.factor.id, kgPerKwh: perf.factor.gridKgCo2PerKwh, status: perf.factor.status } : null,
@@ -167,7 +167,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const tz = String(s.timezone ?? DEFAULT_TIMEZONE);
     const to = localEndOfToday(deps.now(), tz), from = new Date(to.getTime() - 30 * 86_400_000);
     const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
-    const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', s.tenant_id as string, s.id as string);
     const evidence = perf.planned ? [] : copilotEvidence(perf.kpis, { from, to, days: (to.getTime() - from.getTime()) / 86_400_000, timeZone: tz, money, currency: (s.currency as string | null) ?? null });
     const r = perf.planned || !evidence.length
       ? { status: 'unavailable' as const, reason: 'no_indicators', detail: 'this site has no calculated indicators for the period (planned facility or no data)' }

@@ -3,7 +3,7 @@
 // Verification here is supervisor verification of recorded activity only — commissioning acceptance and report approval
 // keep their existing Energy controls. Resolving a sync exception records a decision; it never applies the operation.
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_TIMEZONE, DELEGATION_ACTIVITIES, FORM_TEMPLATES, MAX_DELEGATION_DAYS, delegationPeriod, suggestedDelegationDays } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, DELEGATION_ACTIVITIES, endOfList, FORM_TEMPLATES, MAX_DELEGATION_DAYS, delegationPeriod, suggestedDelegationDays } from '@tropos/shared';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TabPanel, Tabs, fmtDate } from '@tropos/ui-web';
 import { api, failure, STATE_TONE, Words, words, type Fetcher, type People, type Tenant, type Toast } from './fieldApi';
 import { Dispatch } from './FieldDispatch';
@@ -57,10 +57,11 @@ function sentLines(payload: unknown): [string, string][] {
 
 function Exceptions({ fetcher, toast }: { fetcher: Fetcher; toast: Toast }) {
   const [rows, setRows] = useState<Exception[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [people, setPeople] = useState<People>({});
   const [err, setErr] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const load = useCallback(async () => { try { setErr(''); const r = await api<{ data: Exception[]; people: People }>(fetcher, 'GET', '/v1/field/sync/exceptions'); setRows(r.data); setPeople(r.people ?? {}); } catch (e) { setErr(failure(e)); } }, [fetcher]);
+  const load = useCallback(async () => { try { setErr(''); const r = await api<{ data: Exception[]; people: People; truncated: boolean }>(fetcher, 'GET', '/v1/field/sync/exceptions'); setRows(r.data); setTruncated(r.truncated); setPeople(r.people ?? {}); } catch (e) { setErr(failure(e)); } }, [fetcher]);
   useEffect(() => { void load(); }, [load]);
   const resolve = async (x: Exception, resolution: 'discarded' | 'reentered') => {
     try { await api(fetcher, 'POST', `/v1/field/sync/exceptions/${x.opId}/resolve`, { resolution, note: notes[x.opId] ?? '' }); toast('Your decision is recorded. Tropos did not change the visit.'); }
@@ -70,8 +71,9 @@ function Exceptions({ fetcher, toast }: { fetcher: Fetcher; toast: Toast }) {
   if (err) return <ErrorState detail={err} onRetry={() => void load()} />;
   if (rows == null) return <Skeleton height={80} />;
   return (
-    <Card title={`Work that was not saved (${rows.length})`} subtitle="A phone sent these after working without a connection, and Tropos could not safely add them to the visit. Nothing was lost: decide what to do with each one.">
+    <Card title={`Work that was not saved (${rows.length}${truncated ? ' or more' : ''})`} subtitle="A phone sent these after working without a connection, and Tropos could not safely add them to the visit. Nothing was lost: decide what to do with each one.">
       {!rows.length ? <EmptyState title="Everything was saved">Nothing sent from a phone is waiting for a decision.</EmptyState> : null}
+      {truncated ? <Notice tone="info">{endOfList({ truncated }, rows.length, rows.length)} Older ones appear when these are decided.</Notice> : null}
       {rows.map((x) => {
         const who = people[x.userId] ?? 'the technician', note = notes[x.opId] ?? '', ready = note.trim().length >= 5;
         return (
@@ -93,12 +95,13 @@ function Exceptions({ fetcher, toast }: { fetcher: Fetcher; toast: Toast }) {
 
 function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; tenants: Tenant[]; sites: Site[]; toast: Toast }) {
   const [rows, setRows] = useState<Delegation[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [err, setErr] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const approver = new Set(tenants.filter((t) => ['org_admin', 'energy_owner', 'energy_manager'].includes(t.role)).map((t) => t.id));
   const manager = new Set(tenants.filter((t) => ['org_admin', 'service_manager'].includes(t.role)).map((t) => t.id));
   const member = new Set(tenants.map((t) => t.id));
-  const load = useCallback(async () => { try { setErr(''); setRows((await api<{ data: Delegation[] }>(fetcher, 'GET', '/v1/service-delegations')).data); } catch (e) { setErr(failure(e)); } }, [fetcher]);
+  const load = useCallback(async () => { try { setErr(''); const r = await api<{ data: Delegation[]; truncated: boolean }>(fetcher, 'GET', '/v1/service-delegations'); setRows(r.data); setTruncated(r.truncated); } catch (e) { setErr(failure(e)); } }, [fetcher]);
   useEffect(() => { void load(); }, [load]);
   const post = async (d: Delegation, path: string, body: unknown, done: string) => {
     try { await api(fetcher, 'POST', `/v1/service-delegations/${d.id}/${path}`, body); toast(done); } catch (e) { toast(failure(e), 'warn'); }
@@ -112,6 +115,7 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
     <div style={stack}>
     <Card title="Service delegations" subtitle="A provider works on a customer's installations only for the activities and period the customer approved. A delegation grants no membership of the customer's organisation.">
       {!rows.length ? <EmptyState title="No approvals yet">When a service company asks to work at a facility, its request stands here, and nobody goes before it is approved.</EmptyState> : null}
+      {truncated ? <Notice tone="info">{endOfList({ truncated }, rows.length, rows.filter((d) => ['proposed', 'scheduled', 'active'].includes(d.state)).length)}</Notice> : null}
       {rows.map((d) => {
         const canDecide = approver.has(d.customerTenantId) && !member.has(d.providerTenantId) && d.status === 'proposed';
         // Before a decision the customer approves or declines; only the provider can take its own request back.
