@@ -365,6 +365,7 @@ first Energy pilot about 15–30 after Gates C and P.
 | B75 | Work on chargers whose technician lost access | Energy names it (C.11H); the list of Operations does not. **A good first task** | 0.5 |
 | B76 | A gateway's assignment stays with equipment that was exchanged | Until a person moves it, readings of the new device at the same address are recorded for the old one. Read in the code on 28 December 2026, not tried. **Before the first real gateway.** To decide: end the assignment with the exchange, or ask the person who records it | 1 |
 | B77 | No connector brings alarms of the equipment into Tropos | The Huawei client can read them; nothing stores them. Until then the availability of inverters is "—" for every real facility ([53 §4a](../53-energy-data.md)). Store each alarm once, and from when to when they were read. Only after a real, permitted connection | 2–4 |
+| B78 | Every charger is entered with the adapter of the simulator, and nothing changes that when a real one reports | `modules/network.ts`, `services/csms.ts`. No decision about data rests on it since Stage 3 ([120 §8](../120-intelligence-of-every-product.md#8--known-limits)), but the record is wrong. Set the adapter when a charging system reports the charger for the first time, before a real one is connected |
 | — | Hours | **234–454, with a reserve 293–590** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). Removing an organisation (24–40) stands beside it | — |
 
 ## D · Technical debt (known)

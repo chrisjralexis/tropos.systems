@@ -25,6 +25,7 @@
 - `state/AppState.tsx` is one context with navigation as a stack (`state/navigation.ts`).
 - Mapping from API shapes is in `state/liveMapping.ts` (pure, tested).
 - The charging phase comes from the server's session state (`state/chargingFlow.ts` `phaseOf`).
+- `components/SessionQuestions.tsx` explains one's own session on the receipt; Core answers in `services/session-evidence.ts` ([docs/120](../../120-intelligence-of-every-product.md)). Nobody else can open that, and no organisation reads that it was asked.
 
 **In Core:** `modules/sites.ts`, `charging.ts`, `driver.ts`, `vehicles.ts`, `support.ts`, `home-charging.ts`, `privacy.ts`, `payments.ts`.
 **Tables:** [Charging and vehicles](../reference/schema.md#charging-and-vehicles), [Payments, wallet and money](../reference/schema.md#payments-wallet-and-money).

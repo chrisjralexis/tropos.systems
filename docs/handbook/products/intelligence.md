@@ -18,6 +18,7 @@ answer (free text, an extra field, an unknown id) refuses the whole answer. Sequ
 |---|---|---|
 | Energy manager, owner | Asks about a site; sees the figures used, cautions and an answer. With AI off: figures and cautions, no answer | Energy → site → Performance |
 | Whoever orders or carries out a job for low output | Sees one finding in Energy and in Field, each with their own rights, and asks questions of a list. With AI off: all statements | Energy → site → Performance; Field → visit ([docs/119](../../119-shared-intelligence.md)) |
+| Others, on the page of their product | One question or a few for a gateway, a charging network, an own charging session, the periods of a country, the background work. With AI off: all statements that answer it | Energy → Edge & connectivity; Operations → Chargers and System health; Driver → receipt; Transition → Data quality ([docs/120](../../120-intelligence-of-every-product.md)) |
 | Platform administrator | Sets budgets and prices, sees use, stops all AI at once, settles unclear costs | Operations → System health → Tropos Intelligence |
 
 ## Entry points and modules
@@ -29,6 +30,7 @@ answer (free text, an extra field, an unknown id) refuses the whole answer. Sequ
 | `services/ai-claims.ts` | Second check: each figure must equal its evidence |
 | `services/copilot-evidence.ts` | Collects a site's figures with source, coverage and estimates |
 | `services/evidence.ts`, `evidence-sources.ts` | The one door to evidence of several products: rights, statements with ids, a second look after the model ([ADR-0013](../../adr/0013-one-evidence-boundary.md)) |
+| `services/*-evidence.ts` | What each product says, and who may open it. `asks` holds its questions and which statements answer them ([docs/120](../../120-intelligence-of-every-product.md)) |
 | `services/ai-anthropic.ts` | Adapter for an external provider. **Off**; tested against a mock server only |
 | `modules/intelligence.ts` | Routes: the Copilot, and administration under `/v1/platform/ai` |
 | `apps/energy/src/Copilot.tsx`, `apps/operations/src/AiControls.tsx` | Screens |
@@ -74,5 +76,5 @@ One product (Energy), one kind of question (a site, last 30 days), English. No f
 |---|---|
 | **A statement** | `ai-statements.ts`: the condition on the evidence, the text, its cautions. Add cases that must **not** produce it |
 | **Evidence** (alarms, maintenance) | `copilot-evidence.ts`, through the caller's own authorisation. Give it a source and a coverage |
-| **Another product** | A new feature name and its evidence function; reuse the gateway unchanged |
+| **Another product, another question** | A source in `services/*-evidence.ts` with `authorise`, `read` and `asks`, one line in `evidence-sources.ts`, a feature name, a row in [docs/120 §1](../../120-intelligence-of-every-product.md#1--what-each-product-can-answer). The identifier of a record follows a `#` in the name of a statement, so that a model never receives it. Test one useful answer, one honest unknown, one refusal, and a model that chooses badly |
 | **A provider** | Implement `AiProvider` (`external: true`), test against a mock server, leave it off |
