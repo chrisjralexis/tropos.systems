@@ -681,14 +681,14 @@ async function rehearse(args) {
     t1 = Date.now();
     if (bad.length) await post(ADMIN, `/v1/system/jobs/${bad[0].id}/retry`);
     does('platform administrator', 'decide', 'the job runs again after the cause was removed', [['system.job.retried', ADMIN]]);
-    const state = async () => (await sql(second, 'SELECT state FROM jobs WHERE id=$1', [bad[0]?.id ?? 0]))[0]?.state;
-    let now = '';
-    for (let i = 0; i < 80 && now !== 'done'; i++) {
-      now = await state();
-      if (now !== 'done') await new Promise((r) => setTimeout(r, 250));
+    const job = async () => (await sql(second, 'SELECT state, attempts FROM jobs WHERE id=$1', [bad[0]?.id ?? 0]))[0];
+    let now = null;
+    for (let i = 0; i < 80 && now?.state !== 'done'; i++) {
+      now = await job();
+      if (now?.state !== 'done') await new Promise((r) => setTimeout(r, 250));
     }
     times.jobAgain = Date.now() - t1;
-    check('it has succeeded', 'done', now);
+    check('it has run once more, and succeeded', { state: 'done', attempts: 1 }, now);
     trouble = null;
     end();
 
