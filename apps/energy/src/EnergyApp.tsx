@@ -28,6 +28,7 @@ import { SetupSummary } from './SetupSummary';
 import { WORK_NOTICE, endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
+import { OutputCheckCard } from './OutputCheck';
 import { answeredBy } from './unanswered';
 import { SiteAlarms, SiteJobs, type AlarmRow, type JobRow } from './SiteWork';
 import { ReportingConsentCard } from './Reporting';
@@ -552,6 +553,7 @@ export function EnergyApp() {
         {/* C.9.5: Overview stays concise; onboarding and commissioning have their own tab, linked from a summary. */}
         {tab === 'overview' && !isClosed ? <SetupSummary siteId={d.id} fetcher={fetcher} href={`#/site/${d.id}/commissioning`} /> : null}
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
+        {tab === 'performance' && !isPlanned && !isClosed ? <OutputCheckCard key={`output-${d.id}`} client={client} siteId={d.id} toast={toast} onOrdered={() => site.reload()} /> : null}
         {tab === 'performance' && !isPlanned ? <CopilotCard key={d.id} client={client} siteId={d.id} /> : null}
         {tab === 'data' ? <EnergyDataCard key={d.id} siteId={d.id} siteName={d.name} timeZone={d.timezone} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}
         {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}

@@ -22,27 +22,16 @@ import {
 import type { Deps, Env } from './common';
 import { stillIs, audit, body, iso, newId, requireAuth, plausibleYear } from './common';
 import { ApiError } from '../http/errors';
-import { hasPerm, siteAllowed, tenantsWith, type Principal } from '../auth/principal';
+import { hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
+import { visitBrief } from './evidence';
 import { registerFieldDiagnostics } from './field-diagnostics';
+import { CONTEXT_PERMS, FIELD_PERMS, fieldAccess, tenantsWithAny, VISIT_SQL } from '../services/field-access';
 
 type Row = Record<string, unknown>;
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
-const FIELD_PERMS: readonly Permission[] = ['field.work', 'field.dispatch', 'field.review'];
-const CONTEXT_PERMS: readonly Permission[] = [...FIELD_PERMS, 'workorders.read', 'workorders.write'];
 const s = (v: unknown) => v as string;
 const LIST_LIMIT = 500, CLOCK_TOLERANCE_MS = 5 * 60_000; // a phone may be a few minutes ahead
-
-function tenantsWithAny(p: Principal, perms: readonly Permission[]): string[] {
-  const out = new Set<string>();
-  for (const perm of perms) { const t = tenantsWith(p, perm); if (t !== '*') for (const x of t) out.add(x); }
-  return [...out];
-}
-
-const VISIT_SQL = `SELECT v.*, d.status AS del_status, d.activities AS del_activities, d.effective_from AS del_from, d.expires_at AS del_expires, w.title AS wo_title, w.kind AS wo_kind, w.state AS wo_state,
-    e.name AS site_name, e.timezone AS site_timezone, ot.name AS owner_name, pt.name AS provider_name FROM service_visits v JOIN work_orders w ON w.id=v.work_order_id JOIN energy_sites e ON e.id=v.energy_site_id
-    JOIN tenants ot ON ot.id=v.tenant_id LEFT JOIN tenants pt ON pt.id=v.provider_tenant_id
-    LEFT JOIN service_delegations d ON d.id=v.delegation_id`;
 
 // What an operation of the telephone carries, for each kind. docs/api/openapi.yaml describes the same (test/openapi.ts holds one against the other).
 const ObsP = z.object({ kind: z.enum(OBSERVATION_KINDS), severity: z.enum(['low', 'medium', 'high', 'critical']).optional(), text: z.string().trim().min(1).max(4000),
@@ -60,41 +49,7 @@ export const SYNC_PAYLOADS = { 'visit.transition': TransP, 'observation.create':
 const DONE: Record<VisitAction, string> = { assign: 'assigned', unassign: 'unassigned', accept: 'accepted', decline: 'declined', start: 'started', pause: 'paused', resume: 'resumed',
   submit: 'submitted', verify: 'verified', request_changes: 'sent back for changes', close: 'closed', cancel: 'cancelled' };
 export function registerField(app: Hono<Env>, deps: Deps) {
-  // ── Authority ──
-  async function delegatedSites(p: Principal): Promise<string[]> {
-    const providers = tenantsWithAny(p, FIELD_PERMS);
-    if (!providers.length) return [];
-    const now = deps.now();
-    const rows = (await deps.db.sys((q) => q.query<{ site: string }>(`SELECT DISTINCT unnest(energy_site_ids) AS site FROM service_delegations
-      WHERE status='active' AND provider_tenant_id = ANY($1::text[]) AND effective_from <= $2 AND expires_at > $2`, [providers, now]))).rows;
-    return rows.map((r) => r.site);
-  }
-  async function requestCtx(p: Principal): Promise<DbContext> {
-    return { tenantIds: tenantsWithAny(p, CONTEXT_PERMS), userId: p.userId, delegatedSites: await delegatedSites(p) };
-  }
-  async function loadVisit(id: string): Promise<Row | null> {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
-    return (await deps.db.sys((q) => q.query<Row>(`${VISIT_SQL} WHERE v.id=$1`, [id]))).rows[0] ?? null;
-  }
-  const live = (v: Row) => {
-    if (v.provider_tenant_id == null) return true;
-    const now = deps.now().getTime();
-    return v.del_status === 'active' && new Date(s(v.del_from)).getTime() <= now && new Date(s(v.del_expires)).getTime() > now;
-  };
-  /** May `p` use `perm` on this visit in the organisation that performs it? */
-  const actsWith = (p: Principal, v: Row, perm: Permission) => v.provider_tenant_id == null
-    ? siteAllowed(p, perm, s(v.tenant_id), s(v.energy_site_id))
-    : hasPerm(p, perm, s(v.provider_tenant_id)) && live(v);
-  const isWorker = (p: Principal, v: Row) => v.assignee_user_id === p.userId && actsWith(p, v, 'field.work');
-  const canDispatch = (p: Principal, v: Row) => actsWith(p, v, 'field.dispatch') || (v.provider_tenant_id == null && siteAllowed(p, 'workorders.write', s(v.tenant_id), s(v.energy_site_id)));
-  const canReview = (p: Principal, v: Row) => actsWith(p, v, 'field.review');
-  const ownerCanCancel = (p: Principal, v: Row) => siteAllowed(p, 'workorders.write', s(v.tenant_id), s(v.energy_site_id));
-  const canSee = (p: Principal, v: Row) => v.assignee_user_id === p.userId
-    || siteAllowed(p, 'workorders.read', s(v.tenant_id), s(v.energy_site_id))
-    || (v.provider_tenant_id != null && (hasPerm(p, 'field.dispatch', s(v.provider_tenant_id)) || hasPerm(p, 'field.review', s(v.provider_tenant_id))))
-    || (v.provider_tenant_id == null && (siteAllowed(p, 'field.dispatch', s(v.tenant_id), s(v.energy_site_id)) || siteAllowed(p, 'field.review', s(v.tenant_id), s(v.energy_site_id))));
-  /** The organisation on whose behalf the actor works on this visit (owns time entries and sync records). */
-  const actorTenant = (v: Row) => s(v.provider_tenant_id ?? v.tenant_id);
+  const { requestCtx, loadVisit, live, actsWith, isWorker, canDispatch, canReview, ownerCanCancel, canSee, actorTenant } = fieldAccess(deps);
 
   /** Who may be assigned: field.work in the performing organisation (and, for own staff, at this installation). */
   async function eligibleWorkers(v: Row): Promise<{ userId: string; name: string; role: Role }[]> {
@@ -388,6 +343,8 @@ export function registerField(app: Hono<Env>, deps: Deps) {
       visit: visitDto(v, p),
       installation: { id: site.id, name: site.name, parish: site.parish ?? null, lat: site.lat == null ? null : Number(site.lat), lng: site.lng == null ? null : Number(site.lng) },
       equipment: devices.map((d) => ({ id: d.id, assetRef: d.asset_ref, kind: d.kind, manufacturer: d.manufacturer ?? null, model: d.model ?? null, serial: d.serial ?? null, status: d.status ?? null })),
+      // Why the job was ordered and what to look at (ADR-0012), as it is now: the telephone shows when that was.
+      brief: (await visitBrief(deps, p, s(v.id))).brief,
       form, formResponse: response ? { answers: response.answers, version: response.version } : null,
       instruments: instruments.map((i) => ({ id: i.id, name: i.name, serial: i.serial ?? null, calibrationDueOn: i.calibration_due_on ? String(iso(i.calibration_due_on)).slice(0, 10) : null,
         calibrationState: calibrationState({ calibrationDocumentId: (i.calibration_document_id as string) ?? null, calibrationDueOn: i.calibration_due_on ? String(iso(i.calibration_due_on)).slice(0, 10) : null }, today) })),

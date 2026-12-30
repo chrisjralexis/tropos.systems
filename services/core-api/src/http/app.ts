@@ -38,6 +38,7 @@ import { registerEnergyReports } from '../modules/energy-reports';
 import { registerPortfolioMaintenance } from '../modules/portfolio-maintenance';
 import { registerFieldEdge } from '../modules/field-edge';
 import { registerField } from '../modules/field';
+import { registerEvidence } from '../modules/evidence';
 import { registerEdge } from '../modules/edge';
 import { createChargingService, type ChargingService } from '../services/charging';
 import { registerAdmin, registerJobsAdmin, registerOnboarding } from '../modules/admin';
@@ -196,6 +197,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerPortfolioMaintenance(app, deps);
   registerFieldEdge(app, deps);
   registerField(app, deps);
+  registerEvidence(app, deps);
   registerEdge(app, deps);
   registerEnergyOnboarding(app, deps);
   registerEnergyCommissioning(app, deps);

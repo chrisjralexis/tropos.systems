@@ -44,3 +44,10 @@ body { margin: 0; background: var(--tp-color-surface); }
 .fd-visit:active { background: var(--tp-stone75); }
 .fd-back:hover, .fd-headlink:hover:not(.fd-headbtn) { text-decoration: underline; }
 .fd-headlink[aria-current] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+
+/* Why the visit was ordered (ADR-0012) */
+.fd-brief { display: grid; gap: 16px; min-width: 0; }
+.fd-h3 { margin: 0 0 6px; font: 600 14px/1.4 var(--tp-font-sans); }
+.fd-brief .tp-btn { white-space: normal; text-align: left; max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; }
+.fd-answer { margin-top: 12px; padding: 12px; background: var(--tp-color-card-muted); border-radius: 8px; display: grid; gap: 10px; }
+.fd-answer p { margin: 0; }

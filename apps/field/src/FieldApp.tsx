@@ -10,6 +10,7 @@ import { FieldStore, forgetPerson, rememberedPerson, rememberPerson, type Exclus
 import { idbKV } from './idb';
 import { flipSign, NUMBER_HINT, readNumber } from './number';
 import { beforeSubmit } from './submit';
+import { VisitBrief } from './VisitBrief';
 import { createTransport } from './transport';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -388,6 +389,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
         {visit.delegationInForce === false ? 'You cannot record or change anything on this visit. Anything queued will go to your supervisor, not into the customer\'s records.' : 'You have access to this installation only, for this activity, while the delegation is in force. Records belong to the customer.'}
       </Notice> : null}
       {visit.instructions ? <Card title="Instructions from your dispatcher"><p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{visit.instructions}</p></Card> : null}
+      <VisitBrief key={`brief-${id}`} id={id} client={client} online={online} copy={pkg?.brief ?? null} tick={tick} onGone={() => void store.forgetBrief(id).catch(() => { /* it expires with the copy */ })} />
       {visit.reviewNote && state === 'changes_requested' ? <Notice tone="warn" title="Changes requested">{visit.reviewNote}</Notice> : null}
       {detail && !detail.recordsVisible ? <Notice tone="warn">Records of this visit are no longer visible to your organisation.</Notice> : null}
 
