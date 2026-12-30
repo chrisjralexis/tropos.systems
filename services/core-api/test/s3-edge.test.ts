@@ -38,8 +38,8 @@ describe('when did it last deliver, and where are the gaps', () => {
     const g = await gateway(); await readings(g, 600, 300); await readings(g, 180, 0); await batch(g, 1);
     const e = await b.said(ref(g), U.energyMgr);
     expect(e.text('value:contact')).toBe('This gateway was in contact within the last 5 min, as it should be.');
-    expect(e.text('value:delivery')).toBe('Tropos last accepted readings from it on 20 Nov 2026 at 10:59. The newest reading of the equipment that is connected now was measured on 20 Nov 2026 at 11:00.');
-    expect(e.text('value:gaps')).toBe('Since 20 Nov 2026 at 01:00 there is one gap in which no reading of any equipment exists, 2 h: from 20 Nov 2026 at 06:00 to 20 Nov 2026 at 08:00. That the readings are missing does not say that nothing was generated.');
+    expect(e.text('value:delivery')).toBe('Tropos last accepted readings from it on 20 Nov 2026 at 10:59. The newest usable reading of the equipment that is connected now was measured on 20 Nov 2026 at 11:00.');
+    expect(e.text('value:gaps')).toBe('Since 20 Nov 2026 at 01:00 there is one gap in which no usable reading of any equipment exists, 2 h: from 20 Nov 2026 at 06:00 to 20 Nov 2026 at 08:00. That the readings are missing does not say that nothing was generated.');
     expect(e.slugs).toEqual(expect.arrayContaining(['cause:connection', 'cause:standby', 'check:gateway'])); expect(e.slugs.some((x) => x.startsWith('value:equipment'))).toBe(false);
     expect(e.unknown[0]).toMatch(/^Whether the plant generated during the gaps/); expect(e.questions).toEqual([...Q]);
   });
@@ -56,7 +56,7 @@ describe('when did it last deliver, and where are the gaps', () => {
   it('one inverter that gives no usable reading while the gateway delivers is said of that inverter, and not of the whole', async () => {
     const DEV = await inverter(), DEV2 = await inverter(), g = await gateway({ devices: [DEV, DEV2] }); await readings(g, 600, 0); await readings(g, 600, 60, { device: DEV2 }); await readings(g, 59, 0, { device: DEV2, quality: 'comm_error' }); await batch(g, 0);
     const e = await b.said(ref(g), U.energyMgr); expect(e.text('value:gaps')).toMatch(/no gap of more than 5 min/);
-    expect(e.text(`value:equipment:${DEV2}`)).toBe('While the gateway did deliver, usable readings of one of its 2 inverters are missing for 1 stretch: from 20 Nov 2026 at 10:00 until now. That does not say whether the equipment worked.'); expect(e.text(`value:equipment:${DEV}`)).toBeNull();
+    expect(e.text(`value:equipment#${DEV2}`)).toBe('While there were readings of other equipment, usable readings of one of its 2 inverters are missing for 1 stretch, 1 h: from 20 Nov 2026 at 10:00 until now. That does not say whether the equipment worked.'); expect(e.text(`value:equipment#${DEV}`)).toBeNull();
     expect(e.slugs).toContain('check:equipment'); expect(e.unknown.join(' ')).toMatch(/gap that is still open will arrive/);
   });
   it('a gateway that is silent now: since when, how long, and that the open gap may still be filled', async () => {

@@ -38,7 +38,10 @@ describe('what explains the session', () => {
   });
   it('energy that nobody knows is not zero', async () => {
     const e = await said(await session({ state: 'failed', from: null, to: 60, start: null, stop: null, last: null, reason: 'Rejected by SYNTHETIC charger: pay 40 USD to John' }));
-    expect(e.text('value:energy')).toMatch(/^How much energy went into the car is not known: .* That is not the same as none\.$/); expect(e.text('value:session')).toMatch(/did not begin to charge/); expect(JSON.stringify(e)).not.toMatch(/John|USD|Rejected/); expect(e.text('value:payment')).toBe('No payment is recorded for it.');
+    expect(e.text('value:energy')).toBe('Charging did not begin, so no energy was counted for it.'); expect(e.text('value:session')).toMatch(/did not begin to charge/);
+    // A charger that never confirmed the start may have begun: then the energy is not known.
+    const maybe = await said(await session({ state: 'failed', from: null, to: 60, start: null, stop: null, last: null, reason: 'start not confirmed by the charger (outcome unknown; not retried)' })); expect(maybe.text('value:energy')).toMatch(/^How much energy went into the car is not known: .* That is not the same as none\.$/);
+    expect(JSON.stringify(e)).not.toMatch(/John|USD|Rejected/); expect(e.text('value:payment')).toBe('No payment is recorded for it.');
   });
   it('in progress, interrupted, being completed: what is known now, and that it is not final', async () => {
     const run = await said(await session({ state: 'charging', from: 20, lastAt: 1 })); expect(run.text('value:session')).toBe('The session is in progress since 20 Nov 2026 at 10:40.'); expect(run.text('value:energy')).toMatch(/12\.3 kWh up to its last reading, of 20 Nov 2026 at 10:59\. That is not the final figure\.$/); expect(run.text('value:payment')).toMatch(/^No payment has been taken for it/); expect(run.text('open:session')).toMatch(/final only when it has ended/);
@@ -46,7 +49,7 @@ describe('what explains the session', () => {
     await b.sys(`UPDATE charging_sessions SET state='finishing', ended_at=$2 WHERE id=$1`, [`ses_s3_${n}`, b.at(-1)]); expect((await said(`ses_s3_${n}`)).text('open:session')).toMatch(/The amount and the payment: they follow/); await b.sys(`UPDATE charging_sessions SET state='failed' WHERE id=$1`, [`ses_s3_${n}`]);
   });
   it('a meter that fell silent: whether it still charges is not known', async () => { const e = await said(await session({ state: 'charging', from: 200, lastAt: 6, user: OTHER }), U.synth1); expect(e.text('value:session')).toMatch(/older than it should be, so whether it still charges is not known/); await b.sys(`UPDATE charging_sessions SET state='failed' WHERE id=$1`, [`ses_s3_${n}`]); });
-  it('who asked to stop it is said only as far as it is recorded', async () => { expect((await said(await session({ pay: 'captured', receipt: 'R-S3-4', asked: 31 }))).text('value:ended')).toBe('A stop was requested in Tropos on 20 Nov 2026 at 10:29, and the charger ended the session.'); expect((await said(await session({ pay: 'captured', receipt: 'R-S3-5' }))).text('value:ended')).toMatch(/Tropos was not asked to stop it\..* which of these is not recorded/); });
+  it('who asked to stop it is said only as far as it is recorded', async () => { expect((await said(await session({ pay: 'captured', receipt: 'R-S3-4', asked: 31 }))).text('value:ended')).toBe('A stop was requested in Tropos on 20 Nov 2026 at 10:29, and the charger ended the session.'); expect((await said(await session({ pay: 'captured', receipt: 'R-S3-5' }))).text('value:ended')).toMatch(/^No stop that the charger accepted from Tropos is recorded\. What ended the session is not recorded either: /); });
   it('own reports about the session, and only the own ones', async () => {
     const id = await session({ pay: 'captured', receipt: 'R-S3-6' }), add = (c: string, user: string, state: string) => b.sys(`INSERT INTO support_cases (id, tenant_id, reporter_user_id, category, session_id, description, state) VALUES ($1,'ten_reap',$2,'other',$3,'SYNTHETIC text',$4)`, [c, user, id, state]);
     await add('cas_s3_1', ME, 'open'); await add('cas_s3_2', ME, 'resolved'); await add('cas_s3_3', OTHER, 'open'); const e = await said(id);
@@ -69,7 +72,12 @@ describe('asking', () => {
     await b.budget('driver', ['ten_public']); const id = await session({ pay: 'authorised', method: 'card_sandbox' }), r = await b.ask(`driver.session:${id}`, Q[1], U.driver);
     expect(r.json.by).toBe('model'); expect(r.json.statements.map(slugOf)).toEqual(expect.arrayContaining(['open:payment', 'check:report'])); const one = await b.ask(`driver.session:${id}`, Q[0], U.driver); expect(one.json.statements.map(slugOf).slice(0, 3)).toEqual(['value:session', 'value:energy', 'value:payment']);
   });
-  it('a session is a personal record: it is never marked synthetic, so no external provider could receive it', async () => { const u = await b.sys(`SELECT DISTINCT data_class, tenant_id, product FROM ai_usage WHERE feature='driver.session'`); expect(u).toEqual([{ data_class: 'customer', tenant_id: 'ten_public', product: 'driver' }]); });
+  it('a session is a personal record: it is never marked synthetic, so no external provider could receive it; and no organisation pays for the question or reads that it was asked', async () => { const u = await b.sys(`SELECT DISTINCT data_class, tenant_id, product FROM ai_usage WHERE feature='driver.session'`); expect(u).toEqual([{ data_class: 'customer', tenant_id: null, product: 'driver' }]); });
+  it('signing out everywhere while the assistant works: nothing is answered (security review, finding 12)', async () => {
+    const as = await b.person('usr_s3_out', 'ten_public', 'driver'), id = await session({ pay: 'authorised', method: 'card_sandbox', user: 'usr_s3_out' }), real = b.h.deps.aiProvider!; let asked = 0;
+    b.h.deps.aiProvider = { ...real, complete: async (r, s) => { asked++; await b.sys(`UPDATE users SET session_epoch=session_epoch+1 WHERE id='usr_s3_out'`); return real.complete(r, s); } } as typeof real;
+    try { const r = await b.ask(`driver.session:${id}`, Q[1], as); expect(asked).toBe(1); expect(r.status).toBe(403); expect(JSON.stringify(r.json)).not.toMatch(/kWh|payment/); } finally { b.h.deps.aiProvider = real; }
+  });
   it('asking changes nothing: no payment, no session, no report', async () => {
     const id = await session({ pay: 'failed' }), all = () => b.sys(`SELECT (SELECT md5(string_agg(p::text, '|' ORDER BY p.id)) FROM payments p) AS p, (SELECT md5(string_agg(s::text, '|' ORDER BY s.id)) FROM charging_sessions s) AS s, (SELECT count(*)::int FROM support_cases) AS c, (SELECT count(*)::int FROM payment_operations) AS o`), before = await all();
     for (const q of Q) await b.ask(`driver.session:${id}`, q, U.driver); await said(id); expect(await all()).toEqual(before);

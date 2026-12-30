@@ -40,11 +40,28 @@ export const only = (required: string[] | RegExp, offered: RegExp): Offer => (sl
 export const NOTICE = 'Tropos calculated and wrote every statement from the readings and records named here. It is no engineering assessment, and nothing was ordered, changed or switched by it.';
 const REF = /^([a-z]+\.[a-z]+):([A-Za-z0-9_-]{1,64})$/;
 /** What the evidence says now. An id carries it, so that also a possible cause belongs to the finding it was offered for, and not to one of last week. */
-const stateOf = (i: Item) => JSON.stringify([i.about.ref, i.about.period, i.about.validity, i.about.freshness.state, ...i.statements.filter((s) => s.kind === 'observation').map((s) => s.text)]);
-const stamped = (state: string) => (d: Draft): EvidenceStatement => { const { slug, ...rest } = d; return { id: `${slug}~${createHash('sha256').update(JSON.stringify([state, d.evidence, d.text])).digest('hex').slice(0, 10)}`, ...rest }; };
+const digest = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const stateOf = (i: Item) => digest([i.about.ref, i.about.period, i.about.validity, i.about.freshness.state, ...i.statements.filter((s) => s.kind === 'observation').map((s) => s.text)]);
+const stamped = (state: string) => (d: Draft): EvidenceStatement => { const { slug, ...rest } = d; return { id: `${slug}~${digest([state, slug, d.evidence, d.text]).slice(0, 10)}`, ...rest }; };
+/** What follows a `#` in the name of a statement is the identifier of a record: of a device, or of a charger. A model gets the name without it. The end of
+ *  the id tells the statements apart. */
+const forModel = (id: string) => id.replace(/#[^~]*/, '');
 const slugOf = (id: string) => id.slice(0, id.lastIndexOf('~'));
 /** A guard, not a filter: evidence that names money is a fault of the product that wrote it, and is not shown to anybody. */
 const MONEY = /\b(?:XCD|USD|EUR|GBP|EC\$|US\$)|[$€£]|\b(?:tariff|savings?|price|invoice|cost)\b/i;
+
+/** At most so many readers of evidence hold a connection to the database at the same time: a gateway with a week of readings must not keep everybody else
+ *  waiting. The next one waits for its turn. */
+const AT_ONCE = 4;
+function turns(most: number) {
+  let free = most; const waiting: (() => void)[] = [];
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (free > 0) free--; else await new Promise<void>((go) => waiting.push(go));
+    try { return await work(); } finally { const next = waiting.shift(); if (next) next(); else free++; }
+  };
+}
+/** More than this is a list to read, and not a choice for a model: the page shows it as Tropos put it in order. */
+const MOST_OFFERED = 60;
 
 export type Offer = (slug: string) => 'required' | 'offered' | null;
 /** `needs`: an answer without a statement of this kind does not answer the question. */
@@ -54,12 +71,12 @@ export interface EvidenceAnswer { question: string; by: 'model' | 'tropos'; stat
   ai: { status: 'ok'; provider: string; model: string; cached: boolean } | { status: 'unavailable' | 'failed' | 'not_asked'; reason: string } }
 
 export function createEvidence(deps: Deps, sources: Source[]) {
-  const by = new Map(sources.map((s) => [`${s.product}.${s.kind}`, s]));
+  const turn = turns(AT_ONCE), by = new Map(sources.map((s) => [`${s.product}.${s.kind}`, s]));
   const parse = (ref: string) => { const m = REF.exec(ref), source = m ? by.get(m[1]!) : undefined; return source ? { source, id: m![2]! } : null; };
   /** One piece of evidence, or null: no right and no such thing look the same. */
   async function open(p: Principal, ref: string, place: Place = 'desk'): Promise<Item | null> {
     const at = parse(ref); if (!at || deps.cfg.CAPS[at.source.capability] === 'off') return null;
-    const grant = await at.source.authorise(p, at.id), item = grant ? await at.source.read(p, at.id, grant, place) : null;
+    const grant = await at.source.authorise(p, at.id), item = grant ? await turn(() => at.source.read(p, at.id, grant, place)) : null;
     if (item && [...item.statements.map((s) => `${s.text} ${s.source} ${s.uncertainty}`), ...item.unknown, ...item.about.limitations].some((t) => MONEY.test(t))) {
       deps.log.error('evidence withheld: it names money', { product: item.about.product, kind: item.about.kind });
       return null;
@@ -86,8 +103,9 @@ export function createEvidence(deps: Deps, sources: Source[]) {
     if (!offered.length) return own({ status: 'not_asked', reason: 'no_evidence' });
     // Nothing to choose between: a model would add a cost and no choice.
     if (offered.length === required.length) return own({ status: 'not_asked', reason: 'one_answer' });
+    if (offered.length > MOST_OFFERED) return own({ status: 'not_asked', reason: 'too_many' });
     const r = await deps.ai.ask({ feature: a.feature, tenantId: a.tenantId, userId: p.userId, dataClass: items.find((i) => i.dataClass !== 'synthetic')?.dataClass ?? 'synthetic', question: a.question, freeText: false, evidence: [],
-      statements: offered.map(({ id, kind, text, evidence }) => ({ id, kind, text, evidence })), required: required.map((s) => s.id), idempotencyKey: a.idempotencyKey ? `${a.feature}:${p.userId}:${a.idempotencyKey}` : undefined,
+      statements: offered.map(({ id, kind, text, evidence }) => ({ id: forModel(id), kind, text, evidence })), required: required.map((s) => forModel(s.id)), idempotencyKey: a.idempotencyKey ? `${a.feature}:${p.userId}:${a.idempotencyKey}` : undefined,
       stillAuthorised: async () => { const now = await principalNow(deps.db, p, deps.now()); return !!now && (await Promise.all(items.map((i) => { const at = parse(i.about.ref)!; return at.source.authorise(now, at.id); }))).every((g) => g != null); } });
     // The model took its time, also when it failed. Whoever lost the right meanwhile gets nothing, not the same statements by another way; and what is
     // shown is what the evidence says now.
@@ -95,7 +113,7 @@ export function createEvidence(deps: Deps, sources: Source[]) {
     if (!again || again.items.length < items.length) throw new ApiError('forbidden', 'your access to this was withdrawn');
     const fresh = offerOf(again);
     if (r.status !== 'ok') return fresh.own({ status: r.status, reason: r.reason });
-    const chosen = r.output.findings.map((f) => fresh.offered.find((s) => s.id === f.id));
+    const chosen = r.output.findings.map((f) => fresh.offered.find((s) => forModel(s.id) === f.id));
     if (chosen.some((s) => !s)) return fresh.own({ status: 'failed', reason: 'evidence_changed' });
     if (r.output.summary === 'none' || (a.needs && !chosen.some((s) => s!.kind === a.needs))) return fresh.own({ status: 'failed', reason: 'no_choice' });
     return { question: a.question, by: 'model', statements: chosen.map((s) => s!), unknown: fresh.unknown, notice: fresh.notice, ai: { status: 'ok', provider: r.usage.provider, model: r.usage.model, cached: r.cached } };
