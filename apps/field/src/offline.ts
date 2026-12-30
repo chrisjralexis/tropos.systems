@@ -66,6 +66,8 @@ export type Transport = {
 };
 /** Thrown by a transport when nothing was decided by the server (no network, or the server is busy). */
 export class Offline extends Error {}
+/** The server refused a file. `status` 404: the visit takes no evidence of this person any more (cancelled, given to somebody else, or the approval has ended). */
+export class Refused extends Error { constructor(message: string, public status: number) { super(message); } }
 /** The sign-in has expired. Nothing was decided: the work stays queued until the person signs in again. */
 export class SignInNeeded extends Offline {}
 /** The answer is not a valid result for what was sent (an intermediary's page, a truncated or foreign answer). */
@@ -227,6 +229,7 @@ export class FieldStore {
             let doc: { id: string };
             try { doc = await t.upload(head); } catch (e) {
               if (e instanceof Offline || e instanceof InvalidAnswer) throw e;
+              if (e instanceof Refused && e.status === 404) await this.report(t, head);
               await this.settle([{ op: head, result: 'upload_failed', reason: e instanceof Error ? e.message : 'upload failed' }]);
               continue;
             }
@@ -259,6 +262,13 @@ export class FieldStore {
         throw e;
       }
     }
+  }
+  /** The visit takes no evidence any more. The file stays here, and what was written with it goes to Core like every other record that comes too late: Core keeps
+   *  it for the supervisor, who would otherwise never hear that a photo was taken. Sent under an id of its own, so that a later upload of the file is not taken for a repetition. */
+  private async report(t: Transport, op: EvidenceOp & { queuedAt: string }): Promise<void> {
+    const note = `[A file belongs to this and was not accepted: ${op.filename}. It is still on the device of the person who recorded it.]`;
+    const said: ServerOp = { opId: `${op.opId}_n`.slice(0, 64), kind: 'observation.create', visitId: op.visitId, createdAt: op.queuedAt, payload: { ...op.observation, text: `${String(op.observation.text ?? '').slice(0, 3999 - note.length)} ${note}`.trim() } };
+    try { checkedResults([said], await t.sync([said])); } catch (e) { if (e instanceof Offline || e instanceof InvalidAnswer) throw e; /* refused as well: the person still sees it here */ }
   }
   private resultOf(r: SyncResult): { result: OpOutcome['result']; reason?: string; entityId?: string } {
     // A duplicate of something the server did not apply is shown as what it was.

@@ -8,7 +8,8 @@
 // • Platform administrators get '*' ONLY for platform-scope permissions. They never read customer data by role:
 //   customer-data permissions come from their own memberships or an approved, time-limited support grant.
 // • Invariant: `hasPerm(p, perm, tenantId)` answers at ORGANISATION level and ignores a membership's site list.
-//   Any handler that acts on a specific site must ALSO call `siteAllowed` (site-scoped operators, site owners).
+//   Any handler that acts on a specific site must ALSO call `siteAllowed` (site-scoped operators, site owners), a list uses
+//   `siteScope` or `siteCondition`, and what cannot be told apart by site asks `wholeOrg`.
 // • `ctxFor` turns the principal into the database context; PostgreSQL row-level security then enforces the same
 //   tenant list (db/db.ts). Both layers must agree; the API check gives clear errors, RLS is the backstop.
 import { DEFAULT_TIMEZONE } from '@tropos/shared';
@@ -137,9 +138,31 @@ export function siteScope(p: Principal, perm: Permission): { all: boolean; tenan
   return { all: false, tenants: [...m.filter((x) => x.siteIds == null).map((x) => x.tenantId), ...(p.grants ?? []).filter((g) => g.permissions.includes(perm)).map((g) => g.tenantId)], sites: m.flatMap((x) => x.siteIds ?? []) };
 }
 
+/** The right for the WHOLE organisation, not for somebody who is limited to some sites. For figures and records that cannot be told apart by site:
+ *  the journal, the reconciliation with a provider, the budget of a department, the audit log. */
+export function wholeOrg(p: Principal, perm: Permission, tenantId: string): boolean {
+  const s = siteScope(p, perm);
+  return s.all || s.tenants.includes(tenantId);
+}
+
+/** `siteScope` as a condition of a query: the organisation (one of `orgs`) is covered as a whole, or the site is one of the person's own. It adds its values
+ *  to `args`. `true` for somebody without a limit, so that their queries stay as they are. Row security goes on narrowing to the organisations. */
+export function siteCondition(p: Principal, perm: Permission, args: unknown[], site: string, ...orgs: string[]): string {
+  const s = siteScope(p, perm);
+  if (s.all || !p.memberships.some((m) => m.siteIds != null && permissionsFor([m.role]).has(perm))) return 'true';
+  const t = args.push(s.tenants), x = args.push(s.sites);
+  return `(${orgs.map((o) => `${o} = ANY($${t}::text[])`).join(' OR ')} OR ${site} = ANY($${x}::text[]))`;
+}
+
 export function ctxFor(p: Principal | null, perm?: Permission): DbContext {
   if (!p) return { tenantIds: [], userId: null };
   return { tenantIds: perm ? tenantsWith(p, perm) : [...new Set(p.memberships.map((m) => m.tenantId))], userId: p.userId };
+}
+
+/** `ctxFor` for what concerns the whole organisation (see `wholeOrg`): without the organisations in which the person is limited to some sites. */
+export function ctxWhole(p: Principal, perm: Permission): DbContext {
+  const s = siteScope(p, perm);
+  return { tenantIds: s.all ? '*' : [...new Set(s.tenants)], userId: p.userId };
 }
 
 /** Narrow a principal to one organisation (x-tropos-tenant). Platform admins keep platform scope and

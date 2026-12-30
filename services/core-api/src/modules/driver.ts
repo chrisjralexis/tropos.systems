@@ -11,7 +11,7 @@ import { audit, body, iso, newId, num, requireAuth, wellFormed } from './common'
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { redact } from '../obs/log';
-import { ctxFor, hasPerm } from '../auth/principal';
+import { ctxFor, siteAllowed } from '../auth/principal';
 import { escapeHtml as esc } from '../services/html';
 
 type Row = Record<string, unknown>;
@@ -80,7 +80,8 @@ export function registerDriverServices(app: Hono<Env>, deps: Deps) {
   app.get('/v1/notifications', async (c) => {
     const p = requireAuth(c);
     const rows = (await deps.db.tx({ tenantIds: [], userId: p.userId }, (q) => q.query<Row>('SELECT * FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [p.userId]))).rows;
-    return c.json({ unread: rows.filter((r) => !r.read_at).length, data: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, refType: r.ref_type ?? null, refId: r.ref_id ?? null, createdAt: iso(r.created_at), readAt: iso(r.read_at) })) });
+    const unread = num((await deps.db.tx({ tenantIds: [], userId: p.userId }, (q) => q.query<Row>('SELECT count(*) n FROM notifications WHERE user_id=$1 AND read_at IS NULL', [p.userId]))).rows[0]!.n); // of all, not of the 100 listed
+    return c.json({ unread, data: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, refType: r.ref_type ?? null, refId: r.ref_id ?? null, createdAt: iso(r.created_at), readAt: iso(r.read_at) })) });
   });
   const ReadIn = z.object({ ids: z.array(z.string().max(64)).max(200).optional() });
   app.post('/v1/notifications/read', async (c) => {
@@ -155,7 +156,7 @@ export function registerDriverServices(app: Hono<Env>, deps: Deps) {
       FROM charging_sessions s JOIN sites st ON st.id=s.site_id JOIN tenants t ON t.id=s.tenant_id LEFT JOIN tariff_versions tv ON tv.id=s.tariff_version_id
       LEFT JOIN LATERAL (SELECT receipt_number, status, under_review_since FROM payments WHERE session_id=s.id ORDER BY created_at DESC LIMIT 1) pay ON true WHERE s.id=$1`, [c.req.param('id')]))).rows[0];
     const own = s && s.user_id === p.userId;
-    const operator = s && hasPerm(p, 'sessions.read', s.tenant_id as string);
+    const operator = s && siteAllowed(p, 'sessions.read', s.tenant_id as string, s.site_id as string);
     if (!s || !(own || operator)) throw notFound('session');
     if (s.state !== 'completed' || s.gross_minor == null) throw new ApiError('unprocessable', 'receipt available after the session is completed and priced');
     // Phase 6.6: a receipt states that money was taken. It is issued only for a CONFIRMED capture (receipt numbers are

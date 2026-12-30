@@ -8,7 +8,7 @@
 import { csvCell } from '@tropos/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
+import { assessComparability, COMPARISON_MEASURES, comparisonValues, computeIndicators, defaultComparisonPeriod, periodEnded, localDate, DEFAULT_TIMEZONE, generationMix, type RegionalEntry, parseSystemSelection, CURRENT_METHODS, DATASET_KINDS, monthRange, GENERATION_TECH, granularityOf, METHOD_REGISTER_VERSION, ndcProgress, PERIOD_RE, RENEWABLE_TECH, methodFor,
   TRANSITION_FACTORS, TRANSITION_METHODS, validateSubmission, CSV_HEADERS, INSTALLED_STAGES, PIPELINE_STAGES, PROJECT_STAGES, type IndicatorValue, type Observation } from '@tropos/shared';
 import { CALENDAR, FLOW_METRICS, fiscalYears, type Convention } from '../services/fiscal-years';
 import { approvalFor, insertObservation, methodApprovals, observations, OBS_KINDS, periodInputs, periodsOf, rangeInputs, reproduce, writeManifest, yearInputs } from '../services/transition-data';
@@ -32,6 +32,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
   const ctx = (p: Principal) => ({ tenantIds: [] as string[], userId: p.userId });
   const tx = <T>(p: Principal, fn: (q: Queryable) => Promise<T>) => deps.db.tx(ctx(p), fn);
   const includeSynthetic = () => deps.cfg.REPORTS_INCLUDE_SYNTHETIC === 'on';
+  const today = () => localDate(deps.now(), DEFAULT_TIMEZONE);
 
   /** The caller's roles in a jurisdiction (RLS: own membership rows only). Non-members get 404 (no existence leak). */
   async function rolesIn(p: Principal, code: string, inTx?: Queryable): Promise<Set<Role>> {
@@ -110,7 +111,8 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       const periods = avail.annual;
       // Default: the latest COMPLETE year (annual dataset or twelve months), never a part-year.
       const complete = [];
-      for (const y of periods) { const b = (await yearInputs(q, pub.used, y)).basis; if (b === 'annual_dataset' || b === 'derived_12_months') complete.push(y); }
+      // A year that has not ended is not complete, even when somebody has published a file for the whole of it.
+      for (const y of periods.filter((x) => periodEnded(x, today()))) { const b = (await yearInputs(q, pub.used, y)).basis; if (b === 'annual_dataset' || b === 'derived_12_months') complete.push(y); }
       const period = periodQ ? arg(PERIOD, periodQ) : complete.at(-1) ?? periods.at(-1) ?? null;
       const all = systems.map((x) => x.id as string);
       const pick = parseSystemSelection(c.req.query('systems'), all); // MRV-01: a set, validated, canonical order
@@ -807,7 +809,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       if (unknown.length) throw new ApiError('bad_request', `unknown jurisdiction: ${unknown.join(', ')}`);
       const all = (await q.query<Row>(`SELECT d.jurisdiction, d.kind, d.period_label, d.synthetic FROM transition_datasets d JOIN transition_jurisdictions j ON j.code=d.jurisdiction WHERE j.regional_opt_in AND d.state='published' AND d.kind IN ('generation','capacity','ev')`)).rows;
       const selectable = all.filter((d) => includeSynthetic() || !d.synthetic).map((d) => ({ jurisdiction: d.jurisdiction as string, kind: d.kind as string, period: d.period_label as string }));
-      const period = asked ?? defaultComparisonPeriod(selectable) ?? String(deps.now().getUTCFullYear() - 1);
+      const period = asked ?? defaultComparisonPeriod(selectable, today()) ?? String(Number(today().slice(0, 4)) - 1);
       return { shared: js, selectable, period, r: {
         js: js.filter((j) => !only || only.includes(j.code as string)),
         ds: (await q.query<Row>(`SELECT d.*, rel.published_at FROM transition_datasets d JOIN transition_jurisdictions j ON j.code=d.jurisdiction LEFT JOIN transition_releases rel ON rel.dataset_id=d.id
@@ -834,9 +836,12 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
         return { kind, published: used.length > 0, datasets: used.length, version: used.length === 1 ? num(used[0]!.version) : null, publishedAt: iso(used.map((d) => d.published_at).filter(Boolean).sort().at(-1) ?? null) };
       });
       const pick = (k: string) => { const x = ind.find((i) => i.indicator === k)!; return { value: x.value, unit: x.unit, inputStatus: x.inputStatus, reason: x.reason, coverage: x.coverage.level, method: x.method }; };
-      const periods = [...new Set(mine.filter((d) => OBS_KINDS.includes(d.kind as string)).map((d) => d.period_label as string))].sort();
+      // How each kind of file was published, as periodInputs uses it. A yearly file about capacity does not make twelve monthly files about generation a yearly dataset.
+      const built = (kind: string) => { const used = input.datasets.filter((d) => d.kind === kind).map((d) => d.period_label as string);
+        return used.includes(period) ? (period.length === 4 ? 'annual dataset' : 'monthly dataset') : used.length ? `${used.length} monthly datasets` : 'none'; };
+      const basisOf = Object.fromEntries([['re_capacity_share', 'capacity'], ['re_capacity', 'capacity'], ['storage_capacity', 'capacity'], ['ev_stock', 'ev']].map(([k, kind]) => [k!, built(kind!)]));
       return { jurisdiction: j.code as string, name: j.name, included: true as const, measures, reporting, systems: jsys.filter((s) => systems.includes(s.id as string)).map((s) => s.name), synthetic: mine.some((d) => d.synthetic), methodologyVersions: [...new Set(mine.map((d) => d.methodology_version))],
-        compatibility: { periodBasis: periods.includes(period) ? (period.length === 4 ? 'annual dataset' : 'monthly dataset') : periods.length ? `${periods.length} monthly datasets` : 'none', boundary: systems,
+        compatibility: { periodBasis: ['generation', 'capacity', 'ev'].map(built).find((x) => x !== 'none') ?? 'none', basisOf, boundary: systems,
           methods: Object.fromEntries(['re_generation_share', 're_capacity_share'].map((k) => [k, ind.find((i) => i.indicator === k)?.method ?? null])) },
         reGenerationShare: pick('re_generation_share'), reSupplyShare: pick('re_supply_share'), reCapacityShare: pick('re_capacity_share'), fossilGenerationShare: pick('fossil_generation_share'), evStock: pick('ev_stock') };
     });
@@ -844,11 +849,11 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     const REGIONAL_KEYS = ['re_generation_share', 're_supply_share', 're_capacity_share', 'fossil_generation_share', 'ev_stock'] as const;
     const FIELD = { re_generation_share: 'reGenerationShare', re_supply_share: 'reSupplyShare', re_capacity_share: 'reCapacityShare', fossil_generation_share: 'fossilGenerationShare', ev_stock: 'evStock' } as const;
     const included = rows.filter((x) => x.included), entriesOf = (indicators: (x: (typeof included)[number]) => RegionalEntry['indicators']): RegionalEntry[] =>
-      included.map((x) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis, registerVersions: x.methodologyVersions as string[], indicators: indicators(x) }));
+      included.map((x) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis, basisOf: x.compatibility.basisOf, registerVersions: x.methodologyVersions as string[], indicators: indicators(x) }));
     const entries = entriesOf((x) => Object.fromEntries(REGIONAL_KEYS.map((k) => [k, x[FIELD[k]]])));
-    const assessed = assessComparability(entries, REGIONAL_KEYS);
+    const ended = periodEnded(period, today()), assessed = assessComparability(entries, REGIONAL_KEYS, ended);
     // C.10.3C: the same assessment for every comparison measure, over exactly the countries asked for.
-    const comparability = assessComparability(entriesOf((x) => x.measures), COMPARISON_MEASURES.map((m) => m.key));
+    const comparability = assessComparability(entriesOf((x) => x.measures), COMPARISON_MEASURES.map((m) => m.key), ended);
     const issues = [...assessed.issues, ...(entries.length === 0 ? ['No country has published, shared data for this period.'] : [])];
     await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'transition.regional.viewed', category: 'data_access', targetType: 'region', targetId: 'CARICOM', detail: { period, jurisdictions: only ?? 'all' } }));
     return c.json({

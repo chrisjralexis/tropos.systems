@@ -8,6 +8,7 @@
 //
 // Normalised output: 15-minute UTC buckets with kWh (Tropos data standard).
 
+import { instantsOfWallTime } from '@tropos/shared';
 import { KWH_SCALE, reading, registerIntervals, storedShare } from './allocation';
 
 export interface TruthPoint { t: number; /** epoch ms, UTC, start of 15-min interval */ genKwh: number | null }
@@ -21,7 +22,8 @@ export interface VendorAdapter {
   /** Build a payload in the vendor's format from a truth series (simulator). */
   simulate(points: TruthPoint[], ctx: { tzOffsetH: number; sourceRef: string }): unknown;
   /** Convert the vendor payload into 15-min intervals. Throws on malformed input. */
-  normalise(payload: unknown, ctx: { tzOffsetH: number }): NormalisedInterval[];
+  /** `timeZone`: for a vendor that writes local times, when the window may contain a change of the clocks. Without it the one offset is taken for all of them. */
+  normalise(payload: unknown, ctx: { tzOffsetH: number; timeZone?: string }): NormalisedInterval[];
   status: 'simulated';
 }
 
@@ -156,8 +158,16 @@ export const ADAPTERS: VendorAdapter[] = [
       assertObj(payload, 'SolarEdge');
       const e = payload.energy;
       if (e.timeUnit !== 'QUARTER_OF_AN_HOUR') throw new Error('SolarEdge: expected 15-min resolution');
-      const f = e.unit === 'Wh' ? 1 / 1000 : 1;
-      return toBuckets((e.values as any[]).map((v) => { const [d, t] = String(v.date).split(' '); const [y, mo, dd] = d!.split('-').map(Number); const [h, mi, s] = t!.split(':').map(Number); return { t: fromLocal(y!, mo!, dd!, h!, mi!, s!, ctx.tzOffsetH), kwh: reading(v.value) == null ? null : reading(v.value)! * f }; }));
+      const f = { Wh: 1 / 1000, kWh: 1 }[String(e.unit)]; // Stage 5: whatever was not Wh was taken for kWh, also MWh and W
+      if (f === undefined) throw new Error('SolarEdge: the unit of the energy is not Wh');
+      let last = -Infinity;
+      return toBuckets((e.values as any[]).flatMap((v) => {
+        const [d, t] = String(v.date).split(' '); const [y, mo, dd] = d!.split('-').map(Number); const [h, mi, s] = t!.split(':').map(Number);
+        const wall = Date.UTC(y!, mo! - 1, dd!, h!, mi!, s!), at = ctx.timeZone ? instantsOfWallTime(wall, ctx.timeZone) : [wall - ctx.tzOffsetH * 3_600_000];
+        if (!at.length) return []; // an hour that the clocks left out has no energy
+        last = at.find((x) => x > last) ?? at[0]!; // the repeated hour comes twice, in order
+        return [{ t: last, kwh: reading(v.value) == null ? null : reading(v.value)! * f }];
+      }));
     },
   },
   {

@@ -55,7 +55,7 @@ Endpoints: [API reference](../reference/api.md) (`/v1/field/…`, `/v1/service-d
 - **The work order is the authority.** No visit action changes it. "Verified" means that a supervisor checked the record. It is not commissioning acceptance or professional approval.
 - **Nothing is last-write-wins.** Each change is an operation with its own id. Sent twice, it is applied once. Based on an old version, it becomes a conflict.
 - **An operation leaves the phone only** when Core has answered for exactly that operation. A busy server or an expired sign-in decides nothing.
-- **Authority is checked when the work arrives,** not when it was typed: membership, delegation, assignment, installation. Work from someone who lost access is quarantined, never applied and never dropped.
+- **Authority is checked when the work arrives,** not when it was typed: membership, delegation, assignment, installation. Work from someone who lost access is quarantined, never applied and never dropped; also when the person has no field role left. A file that comes too late stays on the telephone, and its note reaches the supervisor.
 - **Records belong to the customer;** time belongs to the provider. The customer sees the provider organisation, not the employee's name.
 - **Measurements carry their origin** (`manual`, `instrument`, `imported`, `calculated`, `edge`, `synthetic`). "Calibrated" needs a stored document and a date that has not passed, both judged on the day the reading was taken, however late it arrives (`field_instrument_certificates`). An instrument taken out of use keeps the readings made before that.
 - **No acceptance limits.** Forms record what was seen. All templates are drafts until REAP engineering approves them.

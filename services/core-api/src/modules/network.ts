@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { GRENADA_PARISHES, fromMinor, isCurrency } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, num, requireAuth } from './common';
-import { ctxFor, hasPerm, siteAllowed } from '../auth/principal';
+import { ctxFor, hasPerm, siteAllowed, siteCondition, wholeOrg } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { assertWithinLimit } from './saas';
 
@@ -45,7 +45,7 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
   app.post('/v1/sites', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, SiteCreate);
-    if (!hasPerm(p, 'sites.write', req.tenantId)) throw new ApiError('forbidden', 'sites.write required for this organisation');
+    if (!wholeOrg(p, 'sites.write', req.tenantId)) throw new ApiError('forbidden', 'sites.write required for this organisation');
     await deps.db.tx({ tenantIds: [req.tenantId], userId: p.userId }, async (q) => {
       const exists = (await q.query<Row>('SELECT 1 FROM sites WHERE id=$1', [req.id])).rows[0];
       if (exists) throw new ApiError('conflict', 'site id already exists');
@@ -63,7 +63,7 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, ChargerCreate);
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, access FROM sites WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!site || !hasPerm(p, 'sites.write', site.tenant_id as string) || !siteAllowed(p, 'sites.write', site.tenant_id as string, site.id as string)) throw notFound('site');
+    if (!site || !siteAllowed(p, 'sites.write', site.tenant_id as string, site.id as string)) throw notFound('site');
     const id = `chg_${newId('x').slice(2, 14)}`;
     await deps.db.tx({ tenantIds: [site.tenant_id as string], userId: p.userId }, async (q) => {
       if ((await q.query<Row>('SELECT 1 FROM chargers WHERE ocpp_id=$1', [req.ocppId])).rows[0]) throw new ApiError('conflict', 'OCPP id already registered');
@@ -88,7 +88,7 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
   app.post('/v1/chargers/:id/commission', async (c) => {
     const p = requireAuth(c);
     const ch = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM chargers WHERE id=$1', [c.req.param('id')]))).rows[0];
-    if (!ch || !hasPerm(p, 'sites.write', ch.tenant_id as string)) throw notFound('charger');
+    if (!ch || !siteAllowed(p, 'sites.write', ch.tenant_id as string, ch.site_id as string)) throw notFound('charger');
     if (ch.lifecycle === 'live') throw new ApiError('conflict', 'already commissioned');
     const tariff = (await deps.db.sys((q) => q.query<Row>(`SELECT id FROM tariff_versions WHERE site_id=$1 AND effective_to IS NULL`, [ch.site_id]))).rows[0];
     if (!tariff) throw new ApiError('unprocessable', 'publish a tariff for the site before commissioning');
@@ -106,8 +106,9 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
   app.get('/v1/tariffs', async (c) => {
     const p = requireAuth(c);
     if (!hasPerm(p, 'sites.read')) throw new ApiError('forbidden', 'sites.read required');
+    const args: unknown[] = [c.req.query('siteId') ?? null];
     const rows = (await deps.db.tx(ctxFor(p, 'sites.read'), (q) => q.query<Row>(
-      `SELECT t.*, s.name AS site_name FROM tariff_versions t JOIN sites s ON s.id=t.site_id WHERE ($1::text IS NULL OR t.site_id=$1) AND tropos_visible(t.tenant_id) ORDER BY t.site_id, t.effective_from DESC`, [c.req.query('siteId') ?? null]))).rows;
+      `SELECT t.*, s.name AS site_name FROM tariff_versions t JOIN sites s ON s.id=t.site_id WHERE ($1::text IS NULL OR t.site_id=$1) AND tropos_visible(t.tenant_id) AND ${siteCondition(p, 'sites.read', args, 't.site_id', 't.tenant_id')} ORDER BY t.site_id, t.effective_from DESC`, args))).rows;
     const now = deps.now().getTime();
     // The current one is what a session that starts now is priced by: the latest that has begun. There is one for each site (C.10.7).
     const current = new Map<unknown, unknown>();
@@ -123,7 +124,7 @@ export function registerNetwork(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, TariffCreate);
     const site = (await deps.db.sys((q) => q.query<Row>('SELECT s.id, s.tenant_id, s.territory, t.vat_rate_bps, t.currency FROM sites s JOIN territories t ON t.code=s.territory WHERE s.id=$1', [c.req.param('id')]))).rows[0];
-    if (!site || !hasPerm(p, 'tariffs.write', site.tenant_id as string)) throw notFound('site');
+    if (!site || !siteAllowed(p, 'tariffs.write', site.tenant_id as string, site.id as string)) throw notFound('site');
     const from = req.effectiveFrom ? new Date(req.effectiveFrom) : deps.now();
     if (from.getTime() < deps.now().getTime() - 60_000) throw new ApiError('unprocessable', 'tariffs cannot be back-dated');
     const id = `trf_${String(site.id).replace(/-/g, '_')}_${from.getTime().toString(36)}`;

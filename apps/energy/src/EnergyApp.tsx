@@ -15,7 +15,7 @@ import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
 import { SiteVisits } from './FieldDispatch';
 import { EdgeWorkspace } from './EdgeConnectivity';
-import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, siteChanges, Stack } from './EnergyExtras';
+import { DocumentsCard, EnergyDataCard, HistoryCard, MaintenanceCard, PeriodChips, MainAndSide, ScheduleReport, SiteForm, siteChanges, inUnits, Stack } from './EnergyExtras';
 import { InspectionsCard, WarrantyCard } from './Inspections';
 import { OnboardingCard } from './Onboarding';
 import { deviceState, outsideNote, readingsFrom, SiteStatus, workToDo } from './SiteStatus';
@@ -33,7 +33,7 @@ import { answeredBy } from './unanswered';
 import { SiteAlarms, SiteJobs, type AlarmRow, type JobRow } from './SiteWork';
 import { ReportingConsentCard } from './Reporting';
 import { Template } from './Template';
-import { sentence } from './savings';
+import { sentence, gridNote } from './savings';
 import { onDay, chartPeriod, periodStart, periodWords } from './dates';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -304,12 +304,12 @@ export function EnergyApp() {
   let siteTiles: any[] = [], days: any[] = [], ticks: any[] = [], readout = { date: '', gen: '', con: '', state: '' }, chartLabel = '';
   if (d) {
     siteTiles = [
-      isPlanned ? tile(`GENERATION (${PERIOD_LABEL[bucket]})`, '—', 'unavailable', 'Planned facility — no telemetry until commissioning') : tile(`GENERATION (${PERIOD_LABEL[bucket]})`, fmtKwh(d.generationKwh), weakestSrc([d.provenance?.generation]), `Expected ${fmtKwh(d.expectedKwh)} (estimated)`),
-      d.performanceRatio == null ? tile('PERFORMANCE RATIO', '—', 'unavailable', isPlanned ? 'Not commissioned' : 'No irradiance sensor on site') : tile('PERFORMANCE RATIO', pct(d.performanceRatio), weakestSrc([d.provenance?.generation, 'calculated']), 'IEC 61724-1 simplified'),
+      isPlanned ? tile(`GENERATION (${PERIOD_LABEL[bucket]})`, '—', 'unavailable', 'Planned facility — no telemetry until commissioning') : tile(`GENERATION (${PERIOD_LABEL[bucket]})`, fmtKwh(d.generationKwh), weakestSrc([d.provenance?.generation]), d.generationKwh != null && d.figureNotes?.generation ? sentence(d.figureNotes.generation) : `Expected ${fmtKwh(d.expectedKwh)} (estimated)`),
+      d.performanceRatio == null ? tile('PERFORMANCE RATIO', '—', 'unavailable', isPlanned ? 'Not commissioned' : 'Needs a reading of the sun for every quarter hour') : tile('PERFORMANCE RATIO', pct(d.performanceRatio), weakestSrc([d.provenance?.generation, 'calculated']), 'IEC 61724-1 simplified'),
       // C.9.0 (KPI-01): a ratio is only as good as its weakest input; derived from simulated data it is simulated, not "calculated".
       tile('SELF-CONSUMPTION', pct(isPlanned ? null : d.selfConsumption), isPlanned || d.selfConsumption == null ? 'unavailable' : weakestSrc([d.provenance?.generation, d.provenance?.gridExport, 'calculated']), isPlanned || !d.figureNotes?.selfConsumption ? 'Share of the solar energy used on site' : sentence(d.figureNotes.selfConsumption)),
       tile('SOLAR SHARE OF USE', pct(isPlanned ? null : d.selfSufficiency), isPlanned || d.selfSufficiency == null ? 'unavailable' : weakestSrc([d.provenance?.consumption, d.provenance?.gridImport, 'calculated']), isPlanned || !d.figureNotes?.selfSufficiency ? 'Share of the consumption supplied by the sun' : sentence(d.figureNotes.selfSufficiency)),
-      isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', [d.gridImportKwh, d.gridExportKwh].map((v) => fmtKwh(v).replace(' ', '\u00A0')).join(' / '), weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
+      isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', [d.gridImportKwh, d.gridExportKwh].map((v) => fmtKwh(v).replace(' ', '\u00A0')).join(' / '), weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : gridNote(d.figureNotes) ?? 'Site interface meter', { size: '18px' }),
       tile('READINGS RECEIVED', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of the expected 15-minute readings'),
     ];
     // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.
@@ -543,7 +543,8 @@ export function EnergyApp() {
     siteGlance: isClosed ? null : d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo || !can('reports.acknowledge'))} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
-        ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '' }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
+        ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '',
+            ...(d.tariffs ? { currency: d.tariffs.currency ?? '', importTariff: inUnits(d.tariffs.importMinorPerKwh), exportCredit: inUnits(d.tariffs.exportCreditMinorPerKwh), tariffsConfirmed: d.tariffsConfirmed ? 'yes' : '' } : {}) }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
             onSave={(f, shown) => { const send = siteChanges(shown, f); if (Object.keys(send).length) void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, send), 'Site updated.'); else setUi((u) => ({ ...u, form: null })); }} />
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
       {tab === 'commissioning' ? <MainAndSide main={<CommissioningCard siteId={d.id} fetcher={fetcher} toast={toast} onChanged={() => { setSetup((x) => x + 1); site.reload(); portfolio.reload(); }} canDecide={!!me?.tenants.some((t) => t.role === 'energy_owner' || t.role === 'energy_manager' || t.role === 'org_admin')} />}

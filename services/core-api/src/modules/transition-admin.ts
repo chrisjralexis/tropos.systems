@@ -28,7 +28,7 @@ import { territoryByIso2 } from '@tropos/shared';
 import { deliveryOf, queueMessage } from '../services/messages';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
-import { arg, audit, body, iso, newId, num, requireAuth, type Deps, type Env } from './common';
+import { arg, audit, body, cut, iso, newId, num, requireAuth, type Deps, type Env } from './common';
 
 type Row = Record<string, unknown>;
 const CODE = z.string().regex(/^[A-Z]{2}$/);
@@ -351,11 +351,11 @@ export function registerTransitionAdmin(app: Hono<Env>, deps: Deps) {
   app.get('/v1/transition/admin/jurisdictions/:code/invitations', async (c) => {
     requirePlatformAdmin(c);
     const code = arg(CODE, c.req.param('code'));
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT i.id, i.email, i.role, i.agency_id, i.expires_at, i.accepted_at, i.revoked_at, i.superseded_at, i.superseded_by, i.created_at, a.name agency_name
-      FROM transition_invitations i JOIN transition_agencies a ON a.id=i.agency_id WHERE i.jurisdiction=$1 ORDER BY i.created_at DESC LIMIT 200`, [code]))).rows;
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT i.id, i.email, i.role, i.agency_id, i.expires_at, i.accepted_at, i.revoked_at, i.superseded_at, i.superseded_by, i.created_at, a.name agency_name
+      FROM transition_invitations i JOIN transition_agencies a ON a.id=i.agency_id WHERE i.jurisdiction=$1 ORDER BY (i.revoked_at IS NOT NULL OR i.accepted_at IS NOT NULL OR i.superseded_at IS NOT NULL OR i.expires_at <= $2), i.created_at DESC, i.id LIMIT 201`, [code, deps.now().toISOString()]))).rows);
     const now = deps.now().getTime();
     const delivery = await deps.db.sys((q) => deliveryOf(q, 'transition_invitation', rows.map((r) => String(r.id))));
-    return c.json({ data: rows.map((r) => ({ id: r.id, email: r.email, role: r.role, delivery: delivery.get(String(r.id)) ?? null, agencyId: r.agency_id, agencyName: r.agency_name, expiresAt: iso(r.expires_at), createdAt: iso(r.created_at),
+    return c.json({ truncated, data: rows.map((r) => ({ id: r.id, email: r.email, role: r.role, delivery: delivery.get(String(r.id)) ?? null, agencyId: r.agency_id, agencyName: r.agency_name, expiresAt: iso(r.expires_at), createdAt: iso(r.created_at),
       supersededBy: r.superseded_by ?? null,
       state: r.revoked_at ? 'revoked' : r.accepted_at ? 'accepted' : r.superseded_at ? 'superseded' : Date.parse(iso(r.expires_at)!) <= now ? 'expired' : 'pending' })) });
   });

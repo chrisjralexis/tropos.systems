@@ -100,7 +100,8 @@ describe('energy metrics', () => {
     expect(underperformance(85, 100, null)?.severity).toBe('watch');
   });
   it('avoided emissions are non-negative and cite a factor', () => {
-    const f = emissionFactor();
+    const f = emissionFactor('gd-grid-cm-2014');
+    expect(() => emissionFactor('lc-grid-unknown')).toThrow(/unknown/); // no default: a territory without a factor has none (stage 5)
     expect(f.status).toBe('verify');
     expect(avoidedTransportKg(100, 6, 8, f)).toBeGreaterThan(0);
     expect(avoidedTransportKg(100, 0.1, 1, f)).toBe(0);

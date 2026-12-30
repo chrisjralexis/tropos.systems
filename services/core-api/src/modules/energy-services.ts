@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { computePerformance, emissionFactor, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
-import { ctxFor, hasPerm, siteAllowed, type Principal } from '../auth/principal';
+import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import { deriveRecommendations, type DataBasis } from '../services/energy-report';
@@ -76,7 +76,7 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   const inverters = equipment.filter((d) => d.kind === 'inverter'), inverterOf = new Map(inverters.map((d) => [d.id, d]));
   const battery = equipment.filter((d) => d.kind === 'battery').reduce((a, d) => a + d.capacityKwh * d.share, 0);
   const lifecycle = lifecycleAt(s, to, now), planned = lifecycle === 'planned';
-  const factor = (() => { try { return emissionFactor((s.emission_factor_id as string) ?? undefined); } catch { return null; } })();
+  const factor = (() => { try { return s.emission_factor_id ? emissionFactor(s.emission_factor_id as string) : null; } catch { return null; } })(); // no factor of the territory: no avoided emissions (docs/53 §6)
   const n = (v: unknown) => (v == null ? null : Number(v));
   // C.11I: only the demonstration has alarms of its equipment. No connector, gateway or file brings them yet (docs/53 §4a), so for every other
   // facility "no alarm" means that nobody looked. A connector that reads alarms has to say here from when to when it did.
@@ -129,7 +129,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!(from < to) || to.getTime() - from.getTime() > 400 * 86_400_000) throw new ApiError('bad_request', 'invalid period (max 400 days)');
     const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
     // Financial indicators only for roles with tenant reporting (technicians see energy, not money).
-    const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', s.tenant_id as string, s.id as string);
     return c.json({
       energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString(), days: (to.getTime() - from.getTime()) / 86_400_000, inServiceDays: perf.days }, lifecycle: perf.lifecycle,
       currency: (s.currency as string) ?? null, timezone: s.timezone, emissionFactor: perf.factor ? { id: perf.factor.id, kgPerKwh: perf.factor.gridKgCo2PerKwh, status: perf.factor.status } : null,
@@ -167,7 +167,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const tz = String(s.timezone ?? DEFAULT_TIMEZONE);
     const to = localEndOfToday(deps.now(), tz), from = new Date(to.getTime() - 30 * 86_400_000);
     const perf = await deps.db.tx(ctxFor(p, 'energy.read'), (q) => sitePerformance(q, s, from, to, deps.now()));
-    const money = hasPerm(p, 'reports.tenant', s.tenant_id as string);
+    const money = siteAllowed(p, 'reports.tenant', s.tenant_id as string, s.id as string);
     const evidence = perf.planned ? [] : copilotEvidence(perf.kpis, { from, to, days: (to.getTime() - from.getTime()) / 86_400_000, timeZone: tz, money, currency: (s.currency as string | null) ?? null });
     const r = perf.planned || !evidence.length
       ? { status: 'unavailable' as const, reason: 'no_indicators', detail: 'this site has no calculated indicators for the period (planned facility or no data)' }

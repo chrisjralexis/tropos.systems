@@ -6,8 +6,8 @@ import { planById } from '@tropos/shared';
 import { healthChecks } from '../services/monitor';
 import { profileOf } from '../config';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth } from './common';
-import { ctxFor, hasPerm } from '../auth/principal';
+import { audit, body, cut, iso, newId, num, requireAuth } from './common';
+import { ctxWhole, hasPerm } from '../auth/principal';
 import { sendInvitation } from './identity';
 import { ApiError } from '../http/errors';
 import { redactString } from '../obs/log';
@@ -23,13 +23,14 @@ const withoutAmounts = (v: unknown): unknown => (Array.isArray(v) ? v.map(withou
 export function registerAdmin(app: Hono<Env>, deps: Deps) {
   app.get('/v1/audit-events', async (c) => {
     const p = requireAuth(c);
-    if (!hasPerm(p, 'audit.read')) throw new ApiError('forbidden', 'audit.read required');
+    const whole = ctxWhole(p, 'audit.read'); // an entry names no site
+    if (!whole.tenantIds.length) throw new ApiError('forbidden', 'audit.read required for the whole organisation');
     // C.10.6: filter and page here. Operations filtered the newest 200 entries in the browser, so "Money" could look empty while there
     // were entries. `before` is the id of the last entry seen; the order is by time, then id, so pages neither overlap nor skip.
     const f = AuditQuery.safeParse({ category: c.req.query('category'), before: c.req.query('before'), limit: c.req.query('limit') });
     if (!f.success) throw new ApiError('bad_request', 'category, before or limit is not valid', f.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     const { category, before, limit } = f.data;
-    const rows = (await deps.db.tx(ctxFor(p, 'audit.read'), (q) => q.query<Row>(
+    const rows = (await deps.db.tx(whole, (q) => q.query<Row>(
       `SELECT id, tenant_id, actor_user_id, actor_role, action, category, target_type, target_id, correlation_id, detail, occurred_at FROM audit_events
        WHERE ($1::text IS NULL OR category=$1) AND ($2::bigint IS NULL OR (occurred_at, id) < (SELECT b.occurred_at, b.id FROM audit_events b WHERE b.id=$2::bigint))
        ORDER BY occurred_at DESC, id DESC LIMIT $3`, [category ?? null, before ?? null, limit + 1]))).rows;
@@ -91,8 +92,8 @@ export function registerJobsAdmin(app: Hono<Env>, deps: Deps) {
     if (!p.memberships.some((m) => m.role === 'platform_admin')) throw new ApiError('forbidden', 'platform admin only');
     const state = c.req.query('state') ?? 'dead';
     if (!['queued', 'running', 'done', 'dead'].includes(state)) throw new ApiError('bad_request', 'state must be queued, running, done or dead');
-    const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT id, kind, state, attempts, max_attempts, last_error, run_at, updated_at FROM jobs WHERE state=$1 ORDER BY updated_at DESC, id DESC LIMIT 100`, [state]))).rows;
-    return c.json({ data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts),
+    const { rows, truncated } = cut((await deps.db.sys((q) => q.query<Row>(`SELECT id, kind, state, attempts, max_attempts, last_error, run_at, updated_at FROM jobs WHERE state=$1 ORDER BY updated_at DESC, id DESC LIMIT 201`, [state]))).rows);
+    return c.json({ truncated, data: rows.map((j) => ({ id: num(j.id), kind: j.kind, state: j.state, attempts: num(j.attempts), maxAttempts: num(j.max_attempts),
       lastError: j.last_error == null ? null : redactString(String(j.last_error)), runAt: iso(j.run_at), updatedAt: iso(j.updated_at) })) });
   });
 

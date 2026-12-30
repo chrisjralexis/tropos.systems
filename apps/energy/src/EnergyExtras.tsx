@@ -59,10 +59,16 @@ export function PeriodChips({ value, onPick }: { value: string; onPick: (b: stri
 
 /** Only what the person changed, compared with what the form showed when it was opened. A form that sent every field put back what a colleague had
  *  corrected meanwhile (C.11H). */
-export function siteChanges(shown: Record<string, string>, f: Record<string, string>): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
+const cents = (x: string): number | null => (x.trim() ? Math.round(Number(x) * 100) : null);
+export const inUnits = (minor: number | null | undefined): string => (minor == null ? '' : (minor / 100).toFixed(2));
+export function siteChanges(shown: Record<string, string>, f: Record<string, string>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
   if (f.name?.trim() && f.name.trim() !== shown.name) out.name = f.name.trim();
   for (const k of ['dcKwp', 'acKw', 'refYieldPerDay']) if (f[k]?.trim() && Number(f[k]) !== Number(shown[k]?.trim() || NaN)) out[k] = Number(f[k]);
+  // Stage 5: prices are typed as on the bill and sent in cents. A price that changes is confirmed again or not at all.
+  let otherPrice = false;
+  for (const [k, name] of [['importTariff', 'importTariffMinorPerKwh'], ['exportCredit', 'exportCreditMinorPerKwh']] as const) if (f[k]?.trim() && cents(f[k]) !== cents(shown[k] ?? '')) { out[name] = cents(f[k])!; otherPrice = true; }
+  if ((f.tariffsConfirmed === 'yes') !== (shown.tariffsConfirmed === 'yes') || (otherPrice && f.tariffsConfirmed === 'yes')) out.tariffsConfirmed = f.tariffsConfirmed === 'yes';
   return out;
 }
 
@@ -70,6 +76,7 @@ export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: '
   const [shown] = useState(initial ?? {});
   const [f, setF] = useState<Record<string, string>>(initial ?? { segment: 'commercial', parish: 'St. George', refYieldPerDay: '4.4', tenantId: tenants?.[0]?.id ?? '' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const price = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value, tariffsConfirmed: '' })); // another price, another look at the bill
   const parishes = ['St. George', 'St. David', 'St. Andrew', 'St. Patrick', 'St. Mark', 'St. John', 'Carriacou', 'Petite Martinique'];
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSave({ ...f, id: f.id ?? codeFrom('esite_', f.name ?? '') }, shown); }} style={{ ...card, marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,170px),1fr))', gap: '10px', alignItems: 'end' }}>
@@ -90,6 +97,12 @@ export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: '
       <label style={lbl}>AC capacity (kW)<input type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.acKw ?? ''} onChange={set('acKw')} style={input} /></label>
       <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" placeholder={mode === 'edit' ? 'Unchanged' : undefined} value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
       {mode === 'edit' ? <p style={{ ...note, gridColumn: '1 / -1', margin: 0 }}>Capacity and reference yield apply to every period. If you change them, the yield, performance and expected output of past periods are calculated again with the new values. Reports already issued keep their figures.</p> : null}
+      {mode === 'edit' && f.currency ? <>
+        <label style={lbl}>Price of a kWh from the grid ({f.currency})<input type="number" min="0" max="10" step="0.01" inputMode="decimal" value={f.importTariff ?? ''} onChange={price('importTariff')} style={input} /></label>
+        <label style={lbl}>Credit for a kWh sent to the grid ({f.currency})<input type="number" min="0" max="10" step="0.01" inputMode="decimal" value={f.exportCredit ?? ''} onChange={price('exportCredit')} style={input} /></label>
+        <label style={{ ...lbl, gridColumn: '1 / -1', gridTemplateColumns: 'auto 1fr', alignItems: 'center', gap: '8px' }}><input type="checkbox" checked={f.tariffsConfirmed === 'yes'} disabled={!f.importTariff?.trim() || !f.exportCredit?.trim()} onChange={(e) => setF((x) => ({ ...x, tariffsConfirmed: e.target.checked ? 'yes' : '' }))} />Both prices were compared with a recent electricity bill</label>
+        <p style={{ ...note, gridColumn: '1 / -1', margin: 0 }}>Until somebody confirms the prices, every amount says that they are placeholders. A price has no date in Tropos: a new one applies to past periods too, except in reports already issued.</p>
+      </> : null}
       <span style={{ display: 'flex', gap: '8px' }}><button type="submit" style={dark}>Save</button><button type="button" onClick={onCancel} style={btn}>Cancel</button></span>
     </form>
   );

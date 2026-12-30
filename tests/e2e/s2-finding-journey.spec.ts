@@ -22,7 +22,8 @@ const today = () => Math.floor((Date.now() - ZONE_HOURS * 3_600_000) / DAY) * DA
 const local = (t: number) => new Date(t - ZONE_HOURS * 3_600_000).toISOString();
 /** Whole days of a 50 kWp plant: `share` of the 220 kWh expected each day. */
 const file = (first: number, days: number, share: number) => ['timestamp,Generation (kWh)', ...Array.from({ length: days * 96 }, (_, k) => { const light = k % 96 >= 24 && k % 96 < 72; return `${local(first + k * 900_000).slice(0, 16).replace('T', ' ')},${light ? ((220 * share) / 48).toFixed(3) : 0}`; })].join('\n');
-const clean = async (page: Page, what: string) => { const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); expect(r.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? '')).map((v) => `${what}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
+/** From the top of the page: a button that is scrolled half under the fixed bar counts as too small to touch, whatever its size (stage 5). */
+const clean = async (page: Page, what: string) => { await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); expect(r.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? '')).map((v) => `${what}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${what}: sideways scroll`).toBeLessThanOrEqual(0); };
 
 test('a finding goes from Energy to the site and back, and "completed" is not "recovered"', async ({ browser, request }) => {

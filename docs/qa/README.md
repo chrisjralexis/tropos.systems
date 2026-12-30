@@ -7,6 +7,7 @@
 | Register | Holds |
 |---|---|
 | [Beta test, C.11C](c11c-beta-register.md) | What was tried in every product, in thirteen roles; sixteen faults with cause, correction and test; what was not tested |
+| [Regression of all products, Stage 5](stage5-regression.md) | Two testers against expectations written first: 31 defects of 30 December 2026, what was wrong and what it is now; what was left and why |
 | [Figures that can be defended, Stage 1](stage1-defensible-figures.md) | Units, forecasts, batteries and missing readings: four findings of 29 December 2026, what an issued report said and says now, what an engineer still has to confirm |
 | [Second independent audit, C.11I](c11i-audit-register.md) | Sixteen findings of 28 December 2026: reproduced, corrected or open |
 | [Findings of the independent audit](c11a-audit-register.md) | Nine findings of December 2026, how each was reproduced and what became of it |

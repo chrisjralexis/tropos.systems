@@ -1,7 +1,8 @@
 // The network side of the offline store. Every request ends: on a weak phone signal a request can stay open for ever, and
 // it would hold the one sync this device may run at a time. A request that did not finish decided nothing, so the work
 // stays queued and is sent again under the same id (the server applies each id once).
-import { InvalidAnswer, Offline, SignInNeeded, type Transport } from './offline';
+import { TroposApiError } from '@tropos/api-client';
+import { InvalidAnswer, Offline, Refused, SignInNeeded, type Transport } from './offline';
 
 export const SYNC_TIMEOUT_MS = 45_000;
 /** Time for a file: a minute, plus what it takes at 20 KB/s (a poor mobile connection). 15 MB is about 14 minutes. */
@@ -26,7 +27,8 @@ export function createTransport(o: { api: string; bearer: () => Promise<string |
   return {
     async sync(operations) {
       const r = await request(`${o.api}/v1/field/sync`, SYNC_TIMEOUT_MS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ protocol: 1, operations }) });
-      if (!r.ok) throw new Error(r.body?.error?.message ?? `sync refused (${r.status})`);
+      // With its status, so that the page says what happened (a role that has ended) and not that something in it went wrong.
+      if (!r.ok) throw new TroposApiError(r.status, r.body?.error?.code ?? 'bad_request', r.body?.error?.message ?? `sync refused (${r.status})`, r.body?.error?.correlationId);
       if (r.body?.protocol !== 1) throw new InvalidAnswer('Tropos Core did not confirm the changes. Nothing was removed from this device.');
       return r.body.results;
     },
@@ -34,7 +36,7 @@ export function createTransport(o: { api: string; bearer: () => Promise<string |
       const kind = op.contentType === 'application/pdf' ? 'inspection_report' : 'photo';
       const r = await request(`${o.api}/v1/documents/upload?ownerType=service_visit&ownerId=${encodeURIComponent(op.visitId)}&kind=${kind}`, uploadTimeoutMs(op.file.size), { method: 'POST',
         headers: { 'content-type': op.contentType, 'x-filename': encodeURIComponent(op.filename), 'idempotency-key': op.opId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128) }, body: op.file });
-      if (!r.ok) throw new Error(r.body?.error?.message ?? `upload refused (${r.status})`);
+      if (!r.ok) throw new Refused(r.body?.error?.message ?? `upload refused (${r.status})`, r.status);
       return { id: r.body?.id };
     },
   };

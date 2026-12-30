@@ -21,7 +21,9 @@ export interface ReportControl {
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
 }
-/** 3.0 (Stage 1, methodology tropos.energy.v2): self-consumption and savings only where the meters prove them, with the reason where they do not;
+/** 3.1 (Stage 5): the emission factor with its value, source and years, and no sentence about a factor where the territory has none; losses, deviation and
+ *  specific yield say when they cover a part of the period only; a day of which only the night was read has no yield and no avoided emissions.
+ *  3.0 (Stage 1, methodology tropos.energy.v2): self-consumption and savings only where the meters prove them, with the reason where they do not;
  *  the bill of solar and battery together beside the savings from the sun; what each figure rests on, with its denominator; "received" is no longer
  *  called "complete"; no "0 alarms" where nothing reports them; a small amount of energy is not printed as 0.
  *  2.9 (C.11I): where nothing reports faults to Tropos, inverter availability and the number of faults are not known (100 % and 0 before);
@@ -36,7 +38,10 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/3.0';
+export const RENDERER_VERSION = 'tropos.energy.report/3.1';
+
+/** What the avoided emissions were calculated with, so that a reader can work them out again (docs/53 §6). */
+export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved' }
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -54,6 +59,8 @@ export interface ReportInput {
   financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null } | null;
   /** C.9.6.2: methodology and renderer identifiers captured in the snapshot. */
   methodology?: string;
+  /** Stage 5: the factor of the territory. null: it has none, and no other is used. */
+  emissionFactor?: ReportFactor | null;
   clientName?: string | null;
   timezone?: string;
   dataBasis?: DataBasis;
@@ -119,7 +126,7 @@ function kpiValue(k: KpiValue, r: ReportInput): string {
   if (k.unit === 'kWh') return kwh(k.value);
   if (k.unit === 'kg CO₂') return `${(k.value / 1000).toFixed(2)} t CO₂`;
   if (k.unit === '%') return `${k.value.toFixed(1)}%`;
-  return `${k.value.toLocaleString('en-GB')} ${k.unit}`;
+  return `${k.value.toLocaleString('en-GB')}${k.unit === 'count' ? '' : ` ${k.unit}`}`;
 }
 
 // C.9.6.1 (C961-10): zero, not assessed and not applicable are different statements. A planned facility has no
@@ -332,8 +339,7 @@ ${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${ch
 ${reportMonths(r).map((m) => `<tr><td>${esc(sayMonth(m.month))}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span><span><i style="background:#EFEDE8;border:1px solid #D8D5CF"></i>no data</span></div>
 ${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: sayDay(d.day), a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
-${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>, calculated as generation × grid emission factor <code>${esc(s.emissionFactorId)}</code>.
-The factor is versioned and <strong>under verification</strong>; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.</p>`) : ''}
+${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>${factorText(r)}</p>`) : ''}
 ${section('Plant and equipment', `<table><thead><tr><th>Device</th><th>Make / model</th><th>Integration</th></tr></thead><tbody>
 ${s.devices.map((d) => `<tr><td>${esc(words(d.kind))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(integration(d.integrationStatus))}</td></tr>`).join('')}
 </tbody></table>`)}
@@ -360,12 +366,20 @@ Figures marked <strong>measured</strong> were read from a meter or device; <stro
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
 ${!isPlanned && evidence.length ? `<h3>What the figures rest on</h3><table><thead><tr><th>Usable readings</th><th style="text-align:right">Received</th><th style="text-align:right">Expected</th><th style="text-align:right">Share</th></tr></thead><tbody>
 ${evidence.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${x.unit === 'kWh' ? kwh(x.have) : x.have.toLocaleString('en-GB')}</td><td class="n">${x.unit === 'kWh' ? kwh(x.of) : x.of.toLocaleString('en-GB')}</td><td class="n">${shareText(x.have, x.of).replace(' %', '%')}</td></tr>`).join('')}</tbody></table>
-<p class="sub">In quarter hours, except the last line. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>` : ''}
+<p class="sub">In quarter hours, where no other unit stands. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>` : ''}
 ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>'
   : basis === 'reported' ? '<p class="sub">The readings, or a part of them, were supplied by a file or by a manufacturer\'s portal. Tropos did not read them from the meter itself. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
 </main>
-<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)} · emission factor ${esc(s.emissionFactorId)} · delivery: download only (email delivery disabled)</footer>
+<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)} · ${s.emissionFactorId ? `emission factor ${esc(s.emissionFactorId)}` : 'no emission factor'} · delivery: download only (email delivery disabled)</footer>
 </body></html>`;
+}
+
+/** How the avoided emissions were worked out, or why there are none. A preview of a snapshot from before has the identifier only. */
+function factorText(r: ReportInput): string {
+  const f = r.emissionFactor, id = r.site.emissionFactorId;
+  if (!id) return '. No emission factor is registered for this territory, and Tropos does not use the one of another.';
+  return `, calculated as generation × grid emission factor <code>${esc(id)}</code>${f ? `: ${f.kgPerKwh} kg of CO₂ for each kWh. Method: ${esc(f.method)}. Source: ${esc(f.source)}. Data: ${esc(f.vintage)}` : ''}.
+The factor is versioned and ${f?.status === 'approved' ? 'approved' : '<strong>under verification</strong>'}; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
 }
 
 export function reportCsv(r: ReportInput): string {
@@ -379,7 +393,7 @@ export function reportCsv(r: ReportInput): string {
     ...(s.lifecycle !== 'planned' && new Date(r.generatedAt) < new Date(s.period.to) ? [['period_not_over_figures_end_on', localDate(new Date(r.generatedAt), r.timezone ?? DEFAULT_TIMEZONE)]] : []), ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],
-    ...(s.closedOn && s.closedOn <= periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last ? [['closed_after', s.closedOn]] : []), ['data_completeness', s.lifecycle === 'planned' || s.dataCompleteness == null ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ['methodology', r.methodology ?? ENERGY_METHODOLOGY],
+    ...(s.closedOn && s.closedOn <= periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last ? [['closed_after', s.closedOn]] : []), ['data_completeness', s.lifecycle === 'planned' || s.dataCompleteness == null ? '' : s.dataCompleteness.toFixed(4)], ['emission_factor_id', s.emissionFactorId], ...(r.emissionFactor ? [['emission_factor_kg_co2_per_kwh', r.emissionFactor.kgPerKwh], ['emission_factor_source', r.emissionFactor.source], ['emission_factor_years', r.emissionFactor.vintage]] : []), ['methodology', r.methodology ?? ENERGY_METHODOLOGY],
   ];
   if (r.kpis?.length) {
     lines.push([], ['kpi', 'value', 'unit', 'provenance', 'note', 'status']);

@@ -13,6 +13,7 @@ never moved to another commit (a correction is a new version).
 
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
+- **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
 ### The first day of a developer, and the settings of staging (Stage 5)
 
@@ -39,6 +40,34 @@ never moved to another commit (a correction is a new version).
 
 - **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
 - **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
+
+### Rights and records, checked again from outside (Stage 5)
+
+[Record](docs/qa/stage5-regression.md) of 21 defects, each with a test that failed before.
+
+- **Security (Core):** nobody becomes platform staff and a member of a customer at once, on any route. A role that is limited to some sites is limited in sessions, payments, refunds, prices, reports, support cases and the approval of service companies. Only Tropos lifts a suspension by Tropos. An invitation ends with its sender's right to invite.
+- **Fixed (Driver):** taking back a consent erases the vehicle's data of every earlier consent too; several refund requests at the same moment open one case; the number of unread messages is that of all.
+- **Fixed (Field):** the work of somebody who lost the role before the telephone had a connection, and the note of a photo that came too late, reach the supervisor. Nobody sends back or closes the own visit.
+- **Fixed (Operations):** the days of the accounting journal are those of the organisation, not of UTC. The load of a depot is what charges there. Long lists show what is open first and say when they are cut.
+- **Fixed (Edge):** the energy of a period is made of every reading, also when there are more than a list can hold.
+- **Fixed (Transition):** a year that has not ended is not compared and does not open the page; each indicator is judged by the files it rests on.
+- **Changed (API):** `truncated` in the lists of field exceptions, service delegations, charger transactions, payments, own support cases, jobs, messages, support access and incidents. A depot has `chargingElsewhere` and `loadNote`; `chargingNow`, `loadKw` and `headroomKw` are null without a recorded site. `/v1/audit-events`, `/v1/departments`, `/v1/billing/statements` and the journal answer 403 to a role that is limited to some sites.
+- **Migrations:** `0100_suspended_by_platform.sql` (additive).
+
+### Figures of Energy, checked again from outside (Stage 5)
+
+- **Fixed (Energy):** a facility in a territory without an emission factor had avoided emissions with the factor of Grenada, in the indicators, for the assistant and in the report. Now "—" with the reason. The Driver app does the same for a charging session.
+- **Fixed (Energy, connectors; off by default):** a manufacturer's portal was believed whatever it sent. A negative value, or one above twice what the array can give in a quarter hour, is kept as doubtful without a number; another unit than Wh or kWh is an error. A window over a change of the clocks is stored at the right hours.
+- **Fixed (Energy):** no channel can be negative, from any door. One report had 46 and 47 kWh for the same days.
+- **Fixed (Energy):** generation in a file that says kWh/m² is refused.
+- **Fixed (Energy):** of a day of which only the night was read, yield and avoided emissions are not known; they were 0.
+- **Fixed (Energy):** readings of the last hour of a running day no longer produce "the other meters show more, of which the generation was not read".
+- **Fixed (Energy):** losses, deviation, yield and the sums of the grid say when they cover a part of the period only.
+- **Added (Energy):** the two tariffs can be entered and confirmed on the page of a facility. Until then every amount says that they are placeholders, also after a change. No screen and no address of the API could do that.
+- **Changed (Energy):** report renderer 3.1: the emission factor with its value, method, source and years. Reports that were approved and not yet issued go back for review; issued ones stay as they are.
+- **Changed (API):** `figureNotes` has `generation`, `gridImport` and `gridExport`; a facility has `tariffs` for those who may see money; `tariffsConfirmed` can be sent with an update of the facility.
+- **Migrations:** `0099_energy_not_negative.sql` (additive; rows that are there already are not looked at: its head has the question to ask before).
+- **Operational validation required:** an engineer reads the definitions in [53 §4b](docs/53-energy-data.md).
 
 ### One finding from Energy to the site and back (Stage 2)
 

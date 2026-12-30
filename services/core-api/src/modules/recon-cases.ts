@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { Deps, Env } from './common';
 import { cut, stillIs, arg, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
-import { hasPerm, type Principal } from '../auth/principal';
+import { wholeOrg, type Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
 import { allocateReceipt } from '../services/payments';
 import { CAPTURE_UNCONFIRMED_MS } from '../services/charging';
@@ -28,12 +28,12 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
   /** The payment, if the caller holds payments.reconcile for its organisation; otherwise 404 (no existence leak). */
   async function paymentFor(p: Principal, id: string) {
     const pay = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM payments WHERE id=$1', [id]))).rows[0];
-    if (!pay || !hasPerm(p, 'payments.reconcile', pay.tenant_id as string)) throw notFound('payment');
+    if (!pay || !wholeOrg(p, 'payments.reconcile', pay.tenant_id as string)) throw notFound('payment');
     return pay;
   }
   async function caseFor(p: Principal, id: string) {
     const k = (await deps.db.sys((q) => q.query<Row>('SELECT * FROM payment_recon_cases WHERE id=$1', [id]))).rows[0];
-    if (!k || !hasPerm(p, 'payments.reconcile', k.tenant_id as string)) throw notFound('reconciliation case');
+    if (!k || !wholeOrg(p, 'payments.reconcile', k.tenant_id as string)) throw notFound('reconciliation case');
     return k;
   }
   const event = (q: Queryable, k: Row, kind: string, actor: string, detail: object) =>
@@ -69,7 +69,7 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
   app.get('/v1/payments/unconfirmed', async (c) => {
     const p = requireAuth(c);
     const tenantId = arg(z.string().min(1), c.req.query('tenantId'));
-    if (!hasPerm(p, 'payments.reconcile', tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
+    if (!wholeOrg(p, 'payments.reconcile', tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT p.id, p.session_id, p.user_id, p.amount_minor, p.currency, p.provider, p.provider_ref, p.created_at, k.id case_id, k.state case_state
       FROM payments p LEFT JOIN payment_recon_cases k ON k.payment_id=p.id AND k.state <> 'resolved'
       WHERE p.tenant_id=$1 AND p.status='authorised' AND p.created_at < $2 ORDER BY p.created_at`, [tenantId, cutoff()]))).rows;
@@ -111,7 +111,7 @@ export function registerReconCases(app: Hono<Env>, deps: Deps) {
   app.get('/v1/payments/recon-cases', async (c) => {
     const p = requireAuth(c);
     const tenantId = arg(z.string().min(1), c.req.query('tenantId'));
-    if (!hasPerm(p, 'payments.reconcile', tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
+    if (!wholeOrg(p, 'payments.reconcile', tenantId)) throw new ApiError('forbidden', 'payments.reconcile required for this organisation');
     const { rows, truncated } = cut((await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, (q) => q.query<Row>(`SELECT k.*, p.amount_minor, p.currency, p.status payment_status FROM payment_recon_cases k JOIN payments p ON p.id=k.payment_id WHERE k.tenant_id=$1
       ORDER BY (k.state='resolved'), k.opened_at DESC, k.id LIMIT 201`, [tenantId]))).rows);
     return c.json({ truncated, data: rows.map(dto) });

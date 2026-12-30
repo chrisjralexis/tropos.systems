@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 151. **Migrations:** 83.
+**Tables:** 151. **Migrations:** 85.
 
 ## Contents
 
@@ -1434,7 +1434,7 @@ Created in `0004_telemetry` · RLS: system_access (ALL), tenant_isolation (ALL) 
 
 **Keys:** FK FOREIGN KEY (energy_site_id) REFERENCES energy_sites(id) ON DELETE CASCADE; FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (energy_site_id, interval_start)
 
-**Checks:** (((battery_soc_pct >= (0)::numeric) AND (battery_soc_pct <= (100)::numeric))); ((quality = ANY (ARRAY['good'::text, 'suspect'::text, 'missing'::text, 'simulated'::text]))); ((source = ANY (ARRAY['measured'::text, 'reported'::text, 'calculated'::text, 'estimated'::text])))
+**Checks:** (((battery_soc_pct >= (0)::numeric) AND (battery_soc_pct <= (100)::numeric))); ((COALESCE(LEAST(generation_kwh, consumption_kwh, grid_import_kwh, grid_export_kwh, battery_charge_kwh, battery_discharge_kwh, poa_irradiation_kwh_m2), (0)::numeric) >= (0)::numeric)) NOT VALID; ((quality = ANY (ARRAY['good'::text, 'suspect'::text, 'missing'::text, 'simulated'::text]))); ((source = ANY (ARRAY['measured'::text, 'reported'::text, 'calculated'::text, 'estimated'::text])))
 
 ### energy_legacy_commissioning
 
@@ -3193,6 +3193,7 @@ Created in `0001_identity_tenancy` · RLS: off
 | `erased_at` | timestamp with time zone | yes |  |  |
 | `phone` | text | yes |  |  |
 | `locale` | text |  | `'en-GD'::text` |  |
+| `suspended_by_platform` | boolean |  | `false` | Suspended by Tropos: an organisation cannot reactivate the account. |
 
 **Keys:** PK PRIMARY KEY (id); unique UNIQUE (auth_subject); unique UNIQUE (email); unique index users_auth_subject_key; unique index users_email_key
 
