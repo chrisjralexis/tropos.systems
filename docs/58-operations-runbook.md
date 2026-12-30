@@ -10,12 +10,15 @@ proposals for REAP to approve.
 |---|---|---|---|
 | PostgreSQL (all tenant data, audit chain, ledger) | Managed point-in-time recovery (provider) | Continuous WAL | 7–14 days PITR window |
 | PostgreSQL logical dump | `scripts/db-backup.sh` (pg_dump custom format, with a manifest of every table's content) to separate storage | Every night with the files, `scripts/backup-nightly.sh`: also to another provider, read back and compared (C.11A); and before every migration | 30 daily, 12 monthly |
-| Uploaded files (documents, inspection images) | `scripts/objects-backup.sh` (manifest with SHA-256 for every object) | Daily, after the database dump | Same as the database dump it pairs with |
+| Uploaded files (documents, inspection images) | `scripts/objects-backup.sh` (manifest with SHA-256 for every object). It compares the copy with the files that the database backup in the same folder knows, and ends with an error and an alert when one is missing or changed | Daily, after the database dump | Same as the database dump it pairs with |
 | Object storage versioning | Provider setting | Always on | 30 days for non-current versions |
 | Secrets | Provider secret manager. Never in backups | On change | Provider |
 
 A database dump and a file backup taken together form one **restore point**. The file manifest is
-checked against the `documents` table on restore.
+checked against the `documents` table twice: when the copy is made, and on restore.
+
+**"INCOMPLETE" from the backup of the files:** everything that is there was copied, and at night it was also taken to the other provider. A file that the database knows is gone or altered. Do not remove older copies: one of
+them may be the only one that has it. Look for the key in the manifests of earlier nights and in the versions of the bucket, put the file back, and run the backup again. An installation that never stored a file is copied without an error.
 
 ## 2 · Recovery objectives (proposal; REAP to approve)
 
@@ -35,7 +38,10 @@ Never restore over the live database. The live one stays as it is until the copy
    It refuses a target that is not empty, compares the copy with the manifest of the backup, **every table by its rows and its content**, the policies, triggers, rules between tables, functions and rights, and only then applies newer migrations.
 3. **On a new server** the rights of the running login come from step 1; nothing is granted afterwards (C.11A).
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
-5. **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
+5. **Look at what starts by itself.** Step 2 ends with the work that waits in the copy. It begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss waits in the copy
+   and is sent a second time; the link of an invitation works once all the same. Where that is not wanted, start the API without the worker and cancel the message (Operations → *Platform console* → *Messages*). Imports, reports and the other jobs can
+   run again without harm. A job that was under way when the system was lost is taken up after five minutes.
+   **Start** the same release with the new `DATABASE_URL` and `S3_BUCKET`, without public hosts. Then in its API container:
    `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
 6. **What is missing:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. The incident owner decides who enters it again.
    Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).

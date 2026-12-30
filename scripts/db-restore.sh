@@ -17,6 +17,9 @@ if [ "$tables" != "0" ]; then echo "target database is not empty ($tables tables
 sql -qc "DO \$\$ DECLARE r text; BEGIN FOREACH r IN ARRAY ARRAY['tropos_app','tropos_system','tropos_evidence_custodian'] LOOP IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN EXECUTE format('CREATE ROLE %I NOLOGIN', r); END IF; END LOOP; END \$\$;"
 pgtool sh -c 'pg_restore --no-owner --exit-on-error --dbname="$DATABASE_URL" "$FILE"'
 if [ -f "$file.manifest" ]; then "$HERE/db-verify.sh" "$file.manifest"; else echo "no manifest with this backup (made before C.10.8): run scripts/db-verify.sh against the original"; fi
+# What was done between the backup and the loss is not known here: a message that waited at the time of the backup and was sent since goes out again (docs/58 §3).
+echo "Work that waits in this copy, and starts with the first worker:"
+sql -Atq -c "SELECT '  ' || rpad(kind, 28) || count(*) || ' ×' FROM jobs WHERE state IN ('queued', 'running') GROUP BY kind UNION ALL SELECT '  none' WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE state IN ('queued', 'running')) ORDER BY 1"
 # Any migrations newer than the backup are applied; existing ones are recorded in schema_migrations.
 if [ -n "${TROPOS_IMAGE:-}" ]; then
   # shellcheck disable=SC2086

@@ -127,6 +127,8 @@ async function rehearse(args) {
     METER = 'a day without a value of the meter',
     LOSS = 'the loss of the system',
     JOB = 'a job that failed',
+    CUT = 'a program that was killed in the middle of its work',
+    WARRANTY = 'an inverter that was exchanged under warranty',
     ACCESS = 'access that was taken back';
   /** An amount of money, in any of the ways in which one could be written to a technician. */
   const AMOUNT = /[$€£]\s?\d|\b(?:EC|US)\$|\b(?:XCD|USD|EUR|GBP|dollars?|cents?|tariffs?|prices?|costs?|revenues?|savings?)\b/gi;
@@ -149,11 +151,12 @@ async function rehearse(args) {
     running = new Set();
   let base = '';
   const sh = (cmd, a, env = {}) => execFileSync(cmd, a, { cwd: root, encoding: 'utf8', env: { ...plain, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
-  const cli = (url, what) => {
+  const cli = (url, what, more = {}) => {
     const [c, a] = tsxCommand(['src/db/cli.ts', what]);
-    execFileSync(c, a, {
+    return execFileSync(c, a, {
+      encoding: 'utf8',
       cwd: path.join(root, 'services/core-api'),
-      env: { ...plain, DATABASE_URL: url, TROPOS_ENV: 'development' },
+      env: { ...plain, DATABASE_URL: url, TROPOS_ENV: 'development', ...more },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   };
@@ -242,6 +245,37 @@ async function rehearse(args) {
     if (r.status >= 300) throw new Error(`${method} ${p} as ${who}: ${r.status} ${r.text.slice(0, 300)}`);
     return r.json ?? r.text;
   };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms)),
+    until = async (f, tries = 100, ms = 150) => {
+      for (let i = 0; i < tries; i++) {
+        const x = await f();
+        if (x) return x;
+        await pause(ms);
+      }
+      return null;
+    };
+  /** `work` begins, and is held up where it writes to `table`. There its program is killed without a warning, and the way is free again. */
+  async function killedWhileWriting(u, table, work, victim) {
+    const c = new pg.Client({ connectionString: u });
+    await c.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query(`LOCK TABLE ${table} IN SHARE MODE`);
+      const begun = Promise.resolve(work()).catch(() => null),
+        held = await until(async () => (await c.query('SELECT 1 FROM pg_locks WHERE NOT granted AND relation = $1::regclass', [table])).rowCount > 0);
+      victim.kill();
+      await c.query('ROLLBACK');
+      await begun;
+      // What the program had begun ends in the database a moment later.
+      await until(
+        async () =>
+          (await c.query(`SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND usename = $1 AND xact_start IS NOT NULL`, [login])).rowCount === 0,
+      );
+      return Boolean(held);
+    } finally {
+      await c.end();
+    }
+  }
   const get = (who, p) => must(who, 'GET', p),
     post = (who, p, body = {}) => must(who, 'POST', p, body);
 
@@ -338,6 +372,8 @@ async function rehearse(args) {
       refYieldPerDay: 4.4,
     });
     does('energy manager', 'enter', 'the facility: power, place, expected yield');
+    const inverter = await post(MGR, `/v1/energy/sites/${S}/devices`, { kind: 'inverter', manufacturer: 'SYNTHETIC', model: 'INV-50', serial: 'S4-0001', ratedKw: 50 });
+    does('energy manager', 'enter', 'the inverter');
     const letter = await call(
       MGR,
       'POST',
@@ -362,7 +398,7 @@ async function rehearse(args) {
     check('the facility counts as operating', 'operating', (await get(MGR, '/v1/energy/sites')).data.find((x) => x.id === S)?.lifecycle);
     end();
 
-    begin('Readings of fourteen days: a forecast is refused, two files overlap, two hours are missing');
+    begin('Readings of fourteen days: a forecast is refused, one import breaks off, two files overlap, two hours are missing');
     const dry = (text) => must(MGR, 'POST', `/v1/energy/sites/${S}/import?dryRun=1`, text, 'text/csv'),
       bring = async (text) => {
         const d = await dry(text);
@@ -379,7 +415,23 @@ async function rehearse(args) {
       forecast.status >= 400 || (forecast.json?.report?.errors?.length ?? 0) > 0 || !forecast.json?.report?.intervals,
     );
     trouble = null;
-    const f1 = await bring(file([0, 1, 2, 3, 4, 5, 6, 7])),
+    trouble = CUT;
+    const week = file([0, 1, 2, 3, 4, 5, 6, 7]),
+      token = (await dry(week)).validationToken;
+    does('energy manager', 'file', 'a file of the portal');
+    does('energy manager', 'read', 'the check of the file before it is taken');
+    const cut = await killedWhileWriting(first, 'audit_events', () => call(MGR, 'POST', `/v1/energy/sites/${S}/import?confirm=${token}`, week, 'text/csv'), api);
+    check('the API is killed when it has written the readings of the first file, and not yet its entry in the log', true, cut);
+    const kept0 = await sql(
+      first,
+      `SELECT (SELECT count(*)::int FROM energy_intervals WHERE energy_site_id=$1) AS readings, (SELECT count(*)::int FROM audit_events WHERE action='energy.import.csv') AS entries`,
+      [S],
+    );
+    check('nothing of that file is kept', { readings: 0, entries: 0 }, kept0[0]);
+    api = await start('api', url, objects, false);
+    base = `http://127.0.0.1:${api.port}`;
+    trouble = null;
+    const f1 = await bring(week),
       f2 = await bring(file([7, 8, 9, 10, 11, 12, 13]));
     check('the first file: eight days without the two hours', 8 * 96 - 8, f1.written);
     check('the second file: the day that is in both is not written twice', [6 * 96, 96], [f2.written, f2.unchanged]);
@@ -522,6 +574,22 @@ async function rehearse(args) {
     check('the report says how much it knows, and that the fifth day is not whole', [((13 * 96 + 88) / (14 * 96)).toFixed(4), 'no'], wholeness(paper1.csv));
     const DISPUTE = 'SYNTHETIC: two hours of the fifth day are missing; our meter has them.';
     await answer(draft.revisionId, 'disputed', DISPUTE);
+    trouble = WARRANTY;
+    const claim = await post(MGR, '/v1/warranty-claims', { deviceId: inverter.id, faultDescription: 'SYNTHETIC: the display is dark' });
+    does('energy manager', 'enter', 'a claim to the manufacturer');
+    for (const [status, note, more] of [
+      ['submitted', 'SYNTHETIC: sent', {}],
+      ['approved', 'SYNTHETIC: accepted', {}],
+      ['replaced', 'SYNTHETIC: exchanged', { replacement: { manufacturer: 'SYNTHETIC', model: 'INV-50', serial: 'S4-0002' } }],
+    ]) {
+      await post(MGR, `/v1/warranty-claims/${claim.id}/status`, { status, note, ...more });
+      does('energy manager', 'enter', `the claim is ${status}`);
+    }
+    trouble = null;
+    const equipment = async () =>
+        (await get(MGR, `/v1/energy/sites/${S}/lifecycle`)).replacements.map((x) => [x.replacedDeviceId, x.replacedSerial, x.replacedOn, x.deviceId, x.serial]),
+      exchanged = await equipment();
+    check('the facility remembers which inverter was replaced by which', ['S4-0001', 'S4-0002'], [exchanged[0]?.[1], exchanged[0]?.[4]]);
     end();
 
     begin('The backup, and work that is done after it');
@@ -544,12 +612,23 @@ async function rehearse(args) {
     const written = await entries(first),
       sealed = (await seal(url)).sealed;
     check('every entry of the audit log so far is under a seal', written, sealed);
+    // Work of the background: some is finished when the backup is made, and one piece is waiting, because the worker is down at this moment.
+    const jobs = async (u, where) => sql(u, `SELECT id::int AS id, kind, state, attempts, updated_at FROM jobs WHERE ${where} ORDER BY id`);
+    await until(async () => (await jobs(first, `state IN ('queued','running')`)).length === 0 && (await jobs(first, `state='done'`)).length > 0);
+    worker.kill();
+    const finished = await jobs(first, `state='done'`);
+    await post('s4.admin', '/v1/invitations', { tenantId: T, email: mail('s4.colleague'), role: 'energy_manager' });
+    does('customer administrator', 'enter', 'an invitation (a colleague)');
+    const letters = async (u) =>
+      (await sql(u, `SELECT state, attempts FROM outbound_messages WHERE recipient=$1`, [mail('s4.colleague')])).map((x) => `${x.state} ${x.attempts}`);
+    check('one piece of work waits when the backup is made, and others are finished', [['queued 0'], true], [await letters(first), finished.length >= 10]);
     mkdirSync(backups, { recursive: true });
     let t0 = Date.now();
     sh('scripts/db-backup.sh', [backups], { DATABASE_URL: first });
     sh('scripts/objects-backup.sh', [backups], { OBJECT_STORAGE_DIR: objects });
     times.backup = Date.now() - t0;
     does('operator', 'enter', 'the backup (in operation: on a schedule)');
+    worker = await start('worker', url, objects, true);
     const taken = Date.now();
     let n = 0;
     const op = (kind, payload, baseVersion, visitId = visit) => ({
@@ -579,6 +658,8 @@ async function rehearse(args) {
     );
     const waiting = look(CRACK);
     does('technician', 'enter', 'a second defect, without a connection');
+    await until(async () => (await letters(first))[0] === 'sent 1');
+    check('meanwhile the invitation is sent', ['sent 1'], await letters(first));
     end();
 
     begin('The system is lost, and brought back from the backup into another database');
@@ -609,6 +690,7 @@ async function rehearse(args) {
       /VERIFIED: restored copy matches.*rules between tables, indexes, functions and rights/.test(said),
     );
     if (!/VERIFIED/.test(said)) step.note = said.slice(-600);
+    check('it says which work starts by itself in the copy', true, /Work that waits in this copy[^]*message\.send +1 ×/.test(said));
     let t1 = Date.now();
     sh('scripts/objects-restore.sh', [newest('.tar.gz'), restored]);
     sh(process.execPath, ['scripts/backup-verify.mjs', second, restored]);
@@ -646,6 +728,9 @@ async function rehearse(args) {
       ],
     );
     check('the issued report is the same to the last character, as a page and as a table', hashes(paper1), hashes(await papers(draft.revisionId)));
+    check('the history of the equipment is the same', exchanged, await equipment());
+    const own = cli(second, 'verify', { DATABASE_URL: url, OBJECT_STORAGE: 'local', OBJECT_STORAGE_DIR: restored, DEV_AUTH_SECRET: secret });
+    check("the product's own check of the restored system passes", true, /all required checks passed/.test(own));
     const v0 = (await get(TECH, `/v1/field/visits/${visit}`)).visit;
     check('the visit is where the backup left it: accepted, not begun', 'accepted', v0.state);
     const verify = async () => {
@@ -660,7 +745,7 @@ async function rehearse(args) {
     trouble = null;
     end();
 
-    begin('A job that failed, on purpose: seen, understood, run again');
+    begin('Work of the background: what waited, what failed on purpose, and what was cut off');
     trouble = JOB;
     worker = await start('worker', url, restored, true);
     const dead = async () => (await get(ADMIN, '/v1/system/jobs?state=dead')).data.filter((j) => j.kind === 'edge.monitor');
@@ -689,6 +774,21 @@ async function rehearse(args) {
     }
     times.jobAgain = Date.now() - t1;
     check('it has run once more, and succeeded', { state: 'done', attempts: 1 }, now);
+    await until(async () => (await letters(second))[0] === 'sent 1');
+    check('what waited at the time of the backup is done, once', ['sent 1'], await letters(second));
+    step.note = 'The invitation was sent before the loss as well: whatever goes out between a backup and a loss goes out a second time. The link in it works once.';
+    const line = (x) => `${x.id} ${x.kind} ${x.state} ${x.attempts} ${x.updated_at.toISOString()}`;
+    check('what was finished before the backup is not done again', finished.map(line), (await jobs(second, `id IN (${finished.map((x) => x.id).join(',')})`)).map(line));
+    trouble = CUT;
+    await sql(second, `INSERT INTO jobs (kind, dedupe_key) VALUES ('saas.usage', 'rehearsal')`);
+    const died = await killedWhileWriting(second, 'usage_snapshots', () => null, worker);
+    const mark = async () => (await sql(second, `SELECT state, attempts FROM jobs WHERE dedupe_key='rehearsal'`))[0];
+    check('a worker is killed in the middle of a job, which is still marked as running', [true, { state: 'running', attempts: 1 }], [died, await mark()]);
+    // Another worker may take it when its lease of five minutes is over. Nobody waits for that here.
+    await sql(second, `UPDATE jobs SET locked_until = now() - interval '1 second' WHERE dedupe_key='rehearsal'`);
+    worker = await start('worker', url, restored, true);
+    await until(async () => (await mark()).state === 'done');
+    check('the next worker does it after the lease has ended, by itself', { state: 'done', attempts: 2 }, await mark());
     trouble = null;
     end();
 
