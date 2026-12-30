@@ -23,7 +23,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 380.
+**Operations:** 381.
 
 ## System and identity (21)
 
@@ -275,7 +275,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 403 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (155)
+## Platform, organisations and reporting (156)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -348,6 +348,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | GET | `/v1/integrations/register` | Integration verification register: level (planned → approved_for_production), evidence, blocker per integration; production enables only approved ones |  | 200 401 | [integrations.ts](../../../services/core-api/src/modules/integrations.ts) |
 | GET | `/v1/integrations/vendors` *(public)* | Integration capability register (assessment, not access) |  | 200 | [system.ts](../../../services/core-api/src/modules/system.ts) |
 | GET | `/v1/intelligence/evidence/{ref}` | Opens one piece of evidence by its reference, with a new decision about the right to it. 404 alike for no right and for no such evidence |  | 200 400 401 403 404 | [evidence.ts](../../../services/core-api/src/modules/evidence.ts) |
+| POST | `/v1/intelligence/evidence/{ref}/ask` | One of the questions that this evidence answers by itself (docs/120). The assistant may choose among the statements that Tropos offers for it; without the assistant all of them are returned (by: tropos). Reads and explains only: nothing is changed, ordered or sent |  | 200 400 401 403 404 422 | [evidence.ts](../../../services/core-api/src/modules/evidence.ts) |
 | POST | `/v1/memberships` | Grant a role in an organisation (no self-changes; org admins cannot grant platform or government roles) |  | 201 400 401 403 409 | [identity.ts](../../../services/core-api/src/modules/identity.ts) |
 | POST | `/v1/memberships/revoke` | Revoke a role (also ends the user's sessions) |  | 200 400 401 | [identity.ts](../../../services/core-api/src/modules/identity.ts) |
 | GET | `/v1/notifications` | The caller's in-app notifications (latest 100) with unread count |  | 200 401 | [driver.ts](../../../services/core-api/src/modules/driver.ts) |
