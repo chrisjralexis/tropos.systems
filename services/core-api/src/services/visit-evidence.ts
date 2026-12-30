@@ -18,7 +18,7 @@ const OPEN: Record<string, string> = { planned: 'A visit is planned; nobody is a
 
 export function visitSource(deps: Deps): Source<{ v: Row; owner: boolean }> {
   const field = fieldAccess(deps);
-  return { product: 'field', kind: 'visit',
+  return { product: 'field', kind: 'visit', capability: 'energy_services',
     async authorise(p, id) {
       const v = await field.loadVisit(id);
       if (!v || !field.canSee(p, v)) return null;
@@ -32,10 +32,13 @@ export function visitSource(deps: Deps): Source<{ v: Row; owner: boolean }> {
         kinds: (await q.query<{ kind: string; severe: boolean; n: number }>(`SELECT kind, coalesce(severity IN ('high','critical'), false) AS severe, count(*)::int n FROM field_observations WHERE visit_id=$1 GROUP BY 1, 2`, [id])).rows,
         measured: (await q.query<{ n: number }>('SELECT count(*)::int n FROM field_measurements m WHERE visit_id=$1 AND NOT EXISTS (SELECT 1 FROM field_measurements x WHERE x.supersedes_id=m.id)', [id])).rows[0]!.n }));
       const count = (f: (k: { kind: string; severe: boolean }) => boolean) => r.kinds.filter(f).reduce((a, k) => a + k.n, 0);
-      const defects = count((k) => k.kind === 'defect'), severe = count((k) => k.kind === 'defect' && k.severe), others = count((k) => k.kind !== 'defect');
-      const who = v.provider_tenant_id == null ? 'the organisation’s own staff' : 'a service company', content = [defects ? `${many(defects, 'defect')}${severe ? ` (${severe} of high or critical severity)` : ''}` : 'no defect', others ? many(others, 'other observation') : '', many(r.measured, 'measurement')].filter(Boolean).join(', ');
+      /** Each kind with its worst: a critical safety observation is not "1 other observation". */
+      const of = (kind: string, one: string) => { const n = count((k) => k.kind === kind), bad = count((k) => k.kind === kind && k.severe); return n ? `${many(n, one)}${bad ? ` (${bad} of high or critical severity)` : ''}` : ''; };
+      const others = count((k) => k.kind !== 'defect' && k.kind !== 'safety'), othersBad = count((k) => k.kind !== 'defect' && k.kind !== 'safety' && k.severe);
+      const who = v.provider_tenant_id == null ? 'the organisation’s own staff' : 'a service company', content = [of('safety', 'safety observation'), of('defect', 'defect'), others ? `${many(others, 'other observation')}${othersBad ? ` (${othersBad} of high or critical severity)` : ''}` : '', many(r.measured, 'measurement')].filter(Boolean).join(', ');
+      const noDefect = count((k) => k.kind === 'defect') ? '' : ' No defect was entered; that is not a finding that there is none.';
       const checked = state === 'submitted' ? 'Nobody has checked the record yet.' : `A supervisor checked the record on ${on(v.verified_at)}; that is no professional approval.`;
-      const text = done ? `The record of a visit by ${who}, sent on ${on(v.submitted_at)}, holds ${content}. ${checked} A record says what was found and done, not that the output has recovered.` : OPEN[state]!;
+      const text = done ? `The record of a visit by ${who}, sent on ${on(v.submitted_at)}, holds ${content}.${noDefect} ${checked} A record says what was found and done, not that the output has recovered.` : OPEN[state]!;
       const statement: Draft = { slug: 'visit:record', kind: 'observation', text, evidence: [ref], source: done ? `The record of the visit in Tropos Field, entered by the person on site.` : 'The state of the visit in Tropos Field.', uncertainty: done ? 'What was typed on site. Tropos has not verified it against anything.' : 'Nothing is known about the site from this.' };
       const at = v.submitted_at ?? v.updated_at, about: EvidenceRef = { ref, product: 'field', kind: 'visit', entity: { kind: 'service_visit', id }, period: done ? { from: localDate(new Date(v.submitted_at as string), zone), to: localDate(new Date(v.submitted_at as string), zone), timeZone: zone } : null,
         source: statement.source, freshness: { state: 'current', asOf: deps.now().toISOString(), text: `Last changed on ${on(at)}. What a telephone without a connection still holds is not in it.` }, validity: done ? 'valid' : 'not_proven', coverage: null, methodology: null,

@@ -10,16 +10,17 @@
 import { DAYLIGHT_HOURS, ENERGY_METHODOLOGY, expectedBy, expectedGenerationKwh, localDate, localHour, localPeriod, MIN_COVERAGE, OUTPUT_DAYS, solarUse, withheld,
   type EvidenceStatement, type OutputStatus, type RecoveryState } from '@tropos/shared';
 import type { Queryable } from '../db/db';
-import { CAUSES, CHECKS } from './ai-statements';
+import { CAUSES } from './ai-statements';
 import { countable } from './energy-basis';
-import { serviceOf, summarise } from '../modules/energy';
+import { lifecycleAt, serviceOf, summarise } from '../modules/energy';
 import { day } from './report-words';
-import { solarSumsOf } from './solar-use-sql';
+import { batteryDays, EQUIPMENT_SQL } from './equipment';
+import { solarDaysOf } from './solar-use-sql';
 
 type Row = Record<string, unknown>;
 const DAY = 86_400_000, QUARTER = 900_000;
 export const OUTPUT_METHOD = `${ENERGY_METHODOLOGY} · output check 1`;
-export type OutputReason = 'not_in_service' | 'too_new' | 'no_readings' | 'no_expectation' | 'generation_gaps' | 'readings_contradict';
+export type OutputReason = 'no_service_date' | 'not_in_service' | 'too_new' | 'no_readings' | 'no_expectation' | 'generation_gaps' | 'readings_contradict';
 
 /** What was calculated. This is what is kept with a work order. */
 export interface OutputFinding {
@@ -62,15 +63,18 @@ export async function outputOf(q: Queryable, s: Row, from: Date, to: Date, now: 
   const alarms = watched ? Number((await q.query<{ n: number }>(`SELECT count(*)::int n FROM alarms WHERE energy_site_id=$1 AND severity IN ('major','critical') AND device_id IS NOT NULL AND raised_at < $3 AND (cleared_at IS NULL OR cleared_at >= $2)`,
     [s.id, base.from, base.to])).rows[0]!.n) : null;
   const none = (reason: OutputReason): OutputFinding => ({ ...base, status: 'unknown', severity: null, reason, basis: null, ratio: null, generationKwh: site!.generationKwh, expectedKwh: null, coverage, source: site!.provenance.generation, alarms });
-  if (service.days <= 0) return none('not_in_service');
+  if (!s.commissioned_on) return none('no_service_date'); // its readings are kept and counted nowhere (docs/53 §1)
+  if (service.days <= 0 || lifecycleAt(s, to, now) === 'planned') return none('not_in_service');
   if (Math.round(service.days) < days) return none('too_new');
   if (site!.generationKwh == null) return none('no_readings');
   if (!(full > 0)) return none('no_expectation');
   if (coverage! < MIN_COVERAGE - 1e-9) return none('generation_gaps');
   // Readings that contradict each other prove nothing about the generation either (docs/53 §2a).
-  const battery = site!.solarEvidence?.battery ?? false, sums = (await solarSumsOf(q, [{ id: s.id as string, from: service.from, to: service.to, timeZone: zone, battery }])).get(s.id as string);
-  const use = sums ? solarUse(sums, { battery, expected: expectedBy(service, now, zone) }).selfConsumption : null;
+  const battery = batteryDays((await q.query<Row>(`SELECT ${EQUIPMENT_SQL} FROM energy_devices d WHERE d.energy_site_id=$1`, [s.id])).rows), read = (await solarDaysOf(q, [{ id: s.id as string, from: service.from, to: service.to, timeZone: zone, battery }])).get(s.id as string);
+  const use = read ? solarUse(read, { battery, kwp: Number(s.dc_kwp ?? 0), first: localDate(service.from, zone), expected: expectedBy(service, now, zone) }).selfConsumption : null;
   if (use && withheld(use) && (use.reason === 'readings_contradict' || use.reason === 'export_above_sources')) return none('readings_contradict');
+  // A negative reading is a fault and not a small output. No import stores one; the sums of a day leave it out, the total of the page does not.
+  if (Math.abs((read ?? []).reduce((a, d) => a + d.gen, 0) - site!.generationKwh) > 1e-3) return none('readings_contradict');
   const u = site!.underperformance;
   if (!u) return none('no_expectation');
   return { ...base, status: u.severity === 'none' ? 'normal' : 'below', severity: u.severity === 'none' ? null : u.severity as 'investigate' | 'watch', reason: null, basis: u.basis as OutputFinding['basis'], ratio: Math.round(u.ratio * 1e6) / 1e6,
@@ -85,20 +89,34 @@ export async function currentOutput(q: Queryable, s: Row, now: Date): Promise<Cu
   return { finding: await outputOf(q, s, daysBefore(end, OUTPUT_DAYS, zone), end, now), behind: Math.round((startOf(localDate(now, zone), zone).getTime() - end.getTime()) / DAY) };
 }
 
-export interface Recovery { state: RecoveryState; reason: 'work_open' | 'days_missing' | 'not_proven' | 'other_basis' | 'finding_superseded' | null; daysSince: number; finding: OutputFinding | null }
-/** What the readings show after the work. As many whole days as the finding had, from the day after the order was closed: the day of the work itself
- *  belongs to neither side. */
+export interface Recovery { state: RecoveryState; reason: 'work_open' | 'days_missing' | 'not_proven' | 'other_basis' | 'finding_superseded' | null; daysSince: number;
+  /** The days that the answer rests on. */ finding: OutputFinding | null;
+  /** The last whole days that were read, where they are others. */ latest: OutputFinding | null;
+  /** The output was not low before the order was closed either: these days. */ already: OutputFinding | null }
+/** What the readings show after the work: as many whole days as the finding had, from the day after the order was closed. The day of the work itself
+ *  belongs to neither side. When these days cannot be judged, the last ones count. Each answer names its days: it is not said that it is so today. */
 export async function recoveryOf(q: Queryable, s: Row, before: OutputFinding, completedAt: Date | null, now: Date, stillHolds = true): Promise<Recovery> {
-  const none = (reason: Recovery['reason'], daysSince = 0, finding: OutputFinding | null = null): Recovery => ({ state: 'unknown', reason, daysSince, finding });
+  const none = (reason: Recovery['reason'], daysSince = 0, finding: OutputFinding | null = null): Recovery => ({ state: 'unknown', reason, daysSince, finding, latest: null, already: null });
   if (!stillHolds) return none('finding_superseded');
   if (!completedAt) return none('work_open');
-  const zone = before.timeZone, from = after(localDate(completedAt, zone), zone), end = await lastWholeDay(q, s.id, zone, now);
+  const zone = before.timeZone, closed = localDate(completedAt, zone), from = after(closed, zone), end = await lastWholeDay(q, s.id, zone, now);
   const read = end ? Math.max(0, Math.round((end.getTime() - from.getTime()) / DAY)) : 0;
   if (read < before.days) return none('days_missing', read);
-  const finding = await outputOf(q, s, from, daysAfter(from, before.days, zone), now);
-  if (finding.status === 'unknown') return none('not_proven', read, finding);
-  if (finding.basis !== before.basis) return none('other_basis', read, finding); // a performance ratio and a share of an estimate are not the same measure
-  return { state: finding.status === 'normal' ? 'restored' : 'not_restored', reason: null, daysSince: read, finding };
+  const first = await outputOf(q, s, from, daysAfter(from, before.days, zone), now), last = read > before.days ? await outputOf(q, s, daysBefore(end!, before.days, zone), end!, now) : null;
+  const says = (f: OutputFinding | null) => f != null && f.status !== 'unknown' && f.basis === before.basis; // a performance ratio and a share of an estimate are not the same measure
+  const finding = says(first) || !says(last) ? first : last!;
+  if (!says(finding)) return none(finding.status === 'unknown' ? 'not_proven' : 'other_basis', read, finding);
+  const latest = last && last !== finding && says(last) ? last : null, day0 = startOf(closed, zone), earlier = daysBefore(day0, before.days, zone);
+  const prior = finding.status === 'normal' && earlier.getTime() >= new Date(before.to).getTime() ? await outputOf(q, s, earlier, day0, now) : null;
+  return { state: latest && latest.status !== finding.status ? 'changed' : finding.status === 'normal' ? 'restored' : 'not_restored', reason: null, daysSince: read, finding, latest, already: prior && says(prior) && prior.status === 'normal' ? prior : null };
+}
+/** What was changed since a finding was kept, in words; null when it is the same. A corrected yield is not a corrected reading. */
+export function changeOf(was: OutputFinding, is: OutputFinding): string | null {
+  const differ = (a: number | null, b: number | null) => (a == null || b == null ? a !== b : Math.abs(a - b) > 1e-3 * Math.max(1, Math.abs(a))), full = (f: OutputFinding) => (f.expectedKwh != null && f.coverage ? f.expectedKwh / f.coverage : null);
+  const readings = differ(was.generationKwh, is.generationKwh) || differ(was.coverage, is.coverage) || was.source !== is.source || (was.basis !== is.basis && is.basis != null) || (was.basis === 'irradiance-adjusted' && differ(was.ratio, is.ratio) && !differ(full(was), full(is)));
+  const expected = is.status !== 'unknown' && differ(full(was), full(is)), other = !readings && !expected && was.status !== is.status;
+  const what = [readings && 'readings were added or corrected', (expected || other) && 'the recorded size, reference yield or time of service of the facility was changed'].filter(Boolean);
+  return what.length ? what.join(', and ') : null;
 }
 
 // ── The words ──
@@ -106,23 +124,28 @@ const n = (v: number, digits = 0) => v.toLocaleString('en-GB', { maximumFraction
 /** One decimal. 89.96 % does not become the 90 % at which the mark is, nor 94.96 % the 95 % that are needed. */
 export const share = (v: number, mark = MIN_COVERAGE) => { const r = Math.round(v * 1000) / 10; return `${n(v < mark - 1e-9 && r >= mark * 100 ? Math.floor(v * 1000) / 10 : r, 1)} %`; };
 const kwh = (v: number) => `${n(v, v < 100 ? 1 : 0)} kWh`;
+/** Two decimals, or three where two would say that it is at the mark. */
+const ratioText = (v: number) => (v < 0.75 - 1e-9 && Math.round(v * 100) >= 75 ? (Math.floor(v * 1000) / 1000).toFixed(3) : v.toFixed(2));
+const dates = (f: Pick<OutputFinding, 'firstDay' | 'lastDay'>) => (f.firstDay === f.lastDay ? day(f.firstDay) : `${day(f.firstDay)} to ${day(f.lastDay)}`);
 export const span = (f: Pick<OutputFinding, 'firstDay' | 'lastDay'>) => (f.firstDay === f.lastDay ? `On ${day(f.firstDay)}` : `From ${day(f.firstDay)} to ${day(f.lastDay)}`);
 const READ: Record<string, string> = { simulated: 'the readings are simulated', reported: 'the readings come from a file or a portal, not from the meter itself', measured: 'the readings were measured', calculated: 'the readings are calculated', estimated: 'the readings are estimates' };
 const BRIEFLY: Record<string, string> = { simulated: 'simulated readings', reported: 'readings from a file or a portal', measured: 'measured readings', calculated: 'calculated readings', estimated: 'estimated readings' };
 export const sourceText = (f: Pick<OutputFinding, 'source' | 'coverage'>) => `${(READ[f.source] ?? 'the origin of the readings is not known').replace(/^t/, 'T')}${f.coverage == null ? '' : `; generation was read in ${share(f.coverage)} of the daylight`}.`;
 const YIELD = 'The expected output is an estimate from the reference yield of the facility and does not know the weather of these days', RATIO = 'The performance ratio allows for the sunlight that was measured on site, not for the temperature of the modules';
 export const limitationsOf = (f: OutputFinding): string[] => [f.basis === 'irradiance-adjusted' ? RATIO : YIELD, 'Low output is not a fault: nothing in the readings shows the cause',
-  ...(f.alarms == null ? ['Tropos receives no alarms from the equipment of this facility'] : [])];
+  ...(f.alarms == null ? ['The alarms of the equipment of this facility do not reach Tropos'] : [])];
 
 /** What was measured, as one sentence that cannot be read without what it rests on. */
 export function outputText(f: OutputFinding): string {
   if (f.status === 'unknown') return `${span(f)} it is not known whether the output was low: ${WHY[f.reason!](f)}.`;
   const basis = `${BRIEFLY[f.source] ?? 'readings of unknown origin'}, ${share(f.coverage!)} of the daylight read`;
-  if (f.basis === 'irradiance-adjusted') return `${span(f)} the performance ratio was ${f.ratio!.toFixed(2)} (allowing for the sunlight measured on site; ${basis}). Tropos marks a facility below 0.75.`;
-  return `${span(f)} the facility generated ${kwh(f.generationKwh!)}, ${share(f.ratio!, 0.9)} of the ${kwh(f.expectedKwh!)} expected (an estimate that does not know the weather; ${basis}). Tropos marks a facility below 90 %.`;
+  const mark = (at: string) => (f.status === 'below' ? `Tropos marks a facility below ${at}.` : `Tropos marks a facility only below ${at}; this one is not marked.`);
+  if (f.basis === 'irradiance-adjusted') return `${span(f)} the performance ratio was ${ratioText(f.ratio!)} (allowing for the sunlight measured on site; ${basis}). ${mark('0.75')}`;
+  return `${span(f)} the facility generated ${kwh(f.generationKwh!)}, ${share(f.ratio!, 0.9)} of the ${kwh(f.expectedKwh!)} expected (an estimate that does not know the weather; ${basis}). ${mark('90 %')}`;
 }
 const WHY: Record<OutputReason, (f: OutputFinding) => string> = {
-  not_in_service: () => 'the facility was not in service',
+  no_service_date: () => 'the facility has no date of service, so its readings are not counted',
+  not_in_service: () => 'by its recorded dates the facility was not in service',
   too_new: (f) => `the facility was not in service on all of these ${f.days} days`,
   no_readings: () => 'no generation was read',
   no_expectation: () => 'the size or the reference yield of the facility is not recorded, so nothing says what to expect',
@@ -131,34 +154,51 @@ const WHY: Record<OutputReason, (f: OutputFinding) => string> = {
 };
 export function recoveryText(r: Recovery, before: OutputFinding): string {
   const f = r.finding;
-  if (r.state !== 'unknown') return `${r.state === 'restored' ? 'Since the work the output is not below the mark any more.' : 'Since the work the output is still below the mark.'} ${outputText(f!)} ${r.state === 'restored' ? 'This does not show that the work was the cause.' : 'This does not show that the work was wrong.'}`;
+  if (r.state !== 'unknown') {
+    const normal = f!.status === 'normal', was = (x: OutputFinding) => (x.status === 'normal' ? 'not below the mark' : 'below the mark');
+    return [`In ${r.latest || r.daysSince === f!.days ? `the ${f!.days} whole days after the order was closed` : `the last ${f!.days} whole days that were read since the order was closed`} the output was ${was(f!)}.`, outputText(f!),
+      r.already ? `It was not below the mark before the order was closed either (${dates(r.already)}).` : '',
+      !r.latest ? '' : r.latest.status === f!.status ? `The last ${f!.days} whole days that were read say the same (${dates(r.latest)}).` : `That is not so any more. ${outputText(r.latest)}`,
+      normal ? 'This does not show that the work was the cause.' : 'This does not show why.'].filter(Boolean).join(' ');
+  }
   const start = 'It is not known whether the output has recovered: ';
   if (r.reason === 'work_open') return `${start}the work order is not closed.`;
   if (r.reason === 'days_missing') return `${start}${before.days} whole days with readings are needed after the day on which the work order was closed, and there ${r.daysSince === 1 ? 'is 1' : `are ${r.daysSince}`}.`;
   if (r.reason === 'other_basis') return `${start}sunlight was measured on one side of the work only, and the two results cannot be compared.`;
-  if (r.reason === 'finding_superseded') return `${start}with the readings that Tropos holds now, the output was not shown to be low before the work.`;
+  if (r.reason === 'finding_superseded') return `${start}with what Tropos holds now, the output is not shown to have been low before the work.`;
   return `${start}${WHY[f!.reason!](f!)}.`;
 }
 
 type Draft = Omit<EvidenceStatement, 'id'> & { slug: string };
+/** What a person could look at. No instruction about equipment, and nothing that this evidence says is not there to compare with. */
+const LOOK = { modules: 'look at the modules for dirt, shading or damage, from where you may safely stand', meter: 'compare the generation reading with the meter on site', alarms: 'read the messages of the inverter on its display or in its portal; they do not reach Tropos',
+  irradiance: 'measure the sunlight on site, or take it from a nearby station, and compare it with the output', reference: 'ask an engineer whether the reference yield suits this site' };
+const LOOK_FOR_READINGS = { meter: 'compare the readings with the utility meter', times: 'find out when readings are missing and whether the site was connected at those times' };
+const NO_PERMISSION = 'This is no permission to open, touch, climb or switch. The safety rules and permits of your company apply.';
 /** Everything Tropos is prepared to say about a finding. `where`: only what can be looked at on site, or also what is decided at a desk. */
 export function outputStatements(f: OutputFinding, ref: string, where: 'desk' | 'site'): Draft[] {
   // A cause or a check does not come from the readings: it is general knowledge, offered because of what they show.
   const say = (slug: string, kind: Draft['kind'], text: string, uncertainty: string): Draft => ({ slug, kind, text, evidence: [ref], source: kind === 'observation' ? sourceText(f) : 'General knowledge about solar plants, offered because of this finding.', uncertainty });
-  const out = [say('value:output', 'observation', outputText(f), f.status === 'unknown' ? 'Not enough is known for a finding.' : `${f.basis === 'irradiance-adjusted' ? RATIO : YIELD}.`)];
+  const measured = f.basis === 'irradiance-adjusted', out = [say('value:output', 'observation', outputText(f), f.status === 'unknown' ? 'Not enough is known for a finding.' : `${measured ? RATIO : YIELD}.`)];
   if (f.status === 'below') {
     if (f.alarms) out.push(say('value:alarms', 'observation', `In these days ${f.alarms} major or critical alarm${f.alarms === 1 ? ' was' : 's were'} active (as the equipment reported). That an alarm explains the output is not shown.`, 'An alarm is the message of the equipment, not a finding of a person.'));
     // With measured sunlight a dull week does not explain a low performance ratio.
-    for (const [id, text] of Object.entries(CAUSES.lower_output!)) if (!(id === 'weather' && f.basis === 'irradiance-adjusted') && !(id === 'reference' && f.basis === 'irradiance-adjusted'))
-      out.push(say(`cause:${id}`, 'hypothesis', `Possible, not confirmed: ${text}.`, 'Nothing recorded here points to one of them more than to the others.'));
-    for (const [id, text] of Object.entries(CHECKS.lower_output)) if (where === 'desk' || id !== 'reference') out.push(say(`check:${id}`, 'check', `Worth checking: ${text}.`, 'What may be touched, and how, is decided by the qualified person on site.'));
+    for (const [id, text] of Object.entries(CAUSES.lower_output!)) if (!measured || (id !== 'weather' && id !== 'reference')) out.push(say(`cause:${id}`, 'hypothesis', `Possible, not confirmed: ${text}.`, 'The readings alone do not show whether this applies.'));
+    for (const [id, text] of Object.entries(LOOK)) if ((id !== 'reference' || (where === 'desk' && !measured)) && (id !== 'irradiance' || !measured) && (id !== 'alarms' || f.alarms == null)) out.push(say(`check:${id}`, 'check', `Worth checking: ${text}.`, NO_PERMISSION));
   }
   if (f.status === 'unknown' && (f.reason === 'generation_gaps' || f.reason === 'no_readings' || f.reason === 'readings_contradict'))
-    for (const [id, text] of Object.entries(CHECKS.missing_readings)) if (where === 'desk' || id === 'meter') out.push(say(`check:${id}`, 'check', `Worth checking: ${text}.`, 'A suggestion. The readings do not say why they are missing or wrong.'));
+    for (const [id, text] of Object.entries(LOOK_FOR_READINGS)) if (where === 'desk' || id === 'meter') out.push(say(`check:${id}`, 'check', `Worth checking: ${text}.`, `The readings do not say why they are missing or wrong. ${NO_PERMISSION}`));
   return out;
+}
+/** What has been read since a finding, for whoever is about to go there. null: the finding holds the last day that was read, and that was yesterday. */
+export function sinceStatement(f: OutputFinding, c: CurrentOutput, ref: string): Draft | null {
+  const last = c.finding; if (!last) return null;
+  const about = (text: string, source: string, uncertainty: string): Draft => ({ slug: 'value:latest', kind: 'observation', text, evidence: [ref], source, uncertainty });
+  if (last.lastDay <= f.lastDay) return c.behind > 0 ? about(`Nothing is known of the days since ${day(f.lastDay)}: no whole day has been read.`, 'The readings that have arrived.', 'The output may have changed.') : null;
+  return about(`The last ${last.days} whole days that were read are later than the finding. ${outputText(last)}`, sourceText(last), last.status === 'unknown' ? 'Not enough is known for a finding.' : 'What happens on the day of the visit is not in it.');
 }
 /** What the evidence cannot tell, said whether or not somebody asks. */
 export function outputUnknowns(f: OutputFinding): string[] {
   return ['The cause. The readings show how much was generated, not why.', ...(f.basis === 'expected-yield' ? ['How much of it was the weather: no sunlight was measured on site.'] : []),
-    ...(f.alarms == null ? ['Whether the equipment reported a fault: Tropos receives no alarms from this facility.'] : []), 'Whether the installation is safe to touch. Nothing here says so.'];
+    ...(f.alarms == null ? ['Whether the equipment reported a fault: its alarms do not reach Tropos. Read them at the inverter.'] : []), 'Whether the installation is safe to touch. Nothing here says so.'];
 }

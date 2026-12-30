@@ -56,5 +56,7 @@ export function fieldAccess(deps: Deps) {
     || (v.provider_tenant_id == null && (siteAllowed(p, 'field.dispatch', s(v.tenant_id), s(v.energy_site_id)) || siteAllowed(p, 'field.review', s(v.tenant_id), s(v.energy_site_id))));
   /** The organisation on whose behalf the actor works on this visit (owns time entries and sync records). */
   const actorTenant = (v: Row) => s(v.provider_tenant_id ?? v.tenant_id);
-  return { requestCtx, loadVisit, live, actsWith, isWorker, canDispatch, canReview, ownerCanCancel, canSee, actorTenant };
+  /** The organisation through which somebody reads a visit, and whose budget their questions use: the service company only for its own people. */
+  const readerTenant = (p: Principal, v: Row) => (isWorker(p, v) || FIELD_PERMS.some((perm) => actsWith(p, v, perm)) ? actorTenant(v) : s(v.tenant_id));
+  return { readerTenant, requestCtx, loadVisit, live, actsWith, isWorker, canDispatch, canReview, ownerCanCancel, canSee, actorTenant };
 }

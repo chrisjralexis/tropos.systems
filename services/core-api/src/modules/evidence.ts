@@ -6,11 +6,12 @@ import { localDate, OUTPUT_DAYS, OUTPUT_QUESTIONS, VISIT_QUESTIONS } from '@trop
 import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import type { Queryable } from '../db/db';
 import { ApiError, notFound } from '../http/errors';
-import type { Offer } from '../services/evidence';
+import type { Answers, Offer } from '../services/evidence';
 import { evidenceOf } from '../services/evidence-sources';
 import { fieldAccess } from '../services/field-access';
 import { currentOutput, OUTPUT_METHOD, type OutputFinding } from '../services/output-check';
 import { siteRow, type FindingRow } from '../services/output-evidence';
+import { lifecycleAt } from './energy';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
 
@@ -18,32 +19,56 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => v as string;
 /** Which statements answer a question of the list. The rest is not offered to a model. */
 const only = (required: string[], offered: RegExp): Offer => (slug) => (required.includes(slug) ? 'required' : offered.test(slug) ? 'offered' : null);
-const ANSWERS: Record<string, Offer> = {
-  [OUTPUT_QUESTIONS[0]]: only(['value:output'], /^value:/), [OUTPUT_QUESTIONS[1]]: only(['value:output'], /^cause:/), [OUTPUT_QUESTIONS[2]]: only(['value:output'], /^check:/),
-  [OUTPUT_QUESTIONS[3]]: only(['work:state', 'recovery:output'], /^visit:/),
-  [VISIT_QUESTIONS[0]]: only(['value:output'], /^value:/), [VISIT_QUESTIONS[1]]: only(['value:output'], /^(check|cause):/), [VISIT_QUESTIONS[2]]: only([], /^unknown:/),
+const FOUND = ['value:output', 'value:alarms'];
+const ANSWERS: Record<string, Answers> = {
+  [OUTPUT_QUESTIONS[0]]: { offer: only(['value:output'], /^value:/) }, [OUTPUT_QUESTIONS[1]]: { offer: only(FOUND, /^cause:/), needs: 'hypothesis' }, [OUTPUT_QUESTIONS[2]]: { offer: only(FOUND, /^check:/), needs: 'check' },
+  [OUTPUT_QUESTIONS[3]]: { offer: only(['work:state', 'recovery:output'], /^visit:/) },
+  [VISIT_QUESTIONS[0]]: { offer: only(['value:output', 'value:latest'], /^value:/) }, [VISIT_QUESTIONS[1]]: { offer: only(FOUND, /^(check|cause):/), needs: 'check' }, [VISIT_QUESTIONS[2]]: { offer: only([], /^unknown:/) },
 };
-/** The jobs of a facility that are shown with their finding: the last ones. */
-const JOBS = 5;
+/** The jobs of a facility that are shown with their finding, and the visits of a job: the last ones. */
+const JOBS = 5, VISITS = 5;
 
-/** What a person says when ordering a job because of the output (POST /v1/work-orders). The finding itself is never taken from them. */
-export const OutputFindingIn = z.object({ lastDay: z.iso.date(), providerMayRead: z.boolean() });
-/** Was a job for the output of this facility completed after `until`? */
-const afterWork = async (q: Queryable, siteId: string, until: Date) => !!(await q.query(`SELECT 1 FROM work_order_evidence e JOIN work_orders w ON w.id=e.work_order_id WHERE e.energy_site_id=$1 AND w.state='done' AND w.completed_at >= $2 LIMIT 1`, [siteId, until.toISOString()])).rows[0];
+/** What a person says when ordering a job because of the output (POST /v1/work-orders). The finding itself is never taken from them. `shareWith`: the one
+ *  service company that may see it. */
+const Company = z.string().regex(/^ten_[a-z0-9_]{1,60}$/).nullable();
+export const OutputFindingIn = z.object({ lastDay: z.iso.date(), shareWith: Company });
+/** Who gives data of a facility to another organisation: the people who also decide which organisation has access to it at all, and who may read what
+ *  they give. */
+const mayShare = (p: Principal, tenantId: string, siteId: string) => siteAllowed(p, 'delegations.approve', tenantId, siteId) && siteAllowed(p, 'energy.read', tenantId, siteId);
+/** The service companies with access in force to this facility. */
+async function companies(q: Queryable, tenantId: string, siteId: string, now: Date): Promise<{ id: string; name: string }[]> {
+  return (await q.query<{ id: string; name: string }>(`SELECT DISTINCT t.id, t.name FROM service_delegations d JOIN tenants t ON t.id=d.provider_tenant_id WHERE d.status='active' AND d.customer_tenant_id=$1 AND $2 = ANY(d.energy_site_ids) AND d.effective_from <= $3 AND d.expires_at > $3 ORDER BY t.name, t.id`, [tenantId, siteId, now.toISOString()])).rows;
+}
+/** The day on which the last job for the output of this facility was completed, on its own clock. */
+async function workedOn(q: Queryable, siteId: string, zone: string): Promise<string | null> {
+  const at = (await q.query<{ at: unknown }>(`SELECT max(w.completed_at) AS at FROM work_order_evidence e JOIN work_orders w ON w.id=e.work_order_id WHERE e.energy_site_id=$1 AND w.state='done'`, [siteId])).rows[0]?.at;
+  return at ? localDate(new Date(at as string), zone) : null;
+}
+/** Before the transaction that makes the order: who may order for a finding, and whom it may be shown to. */
+export async function mayOrderFor(deps: Deps, p: Principal, o: { siteId: string; tenantId: string; shareWith: string | null }) {
+  if (!siteAllowed(p, 'energy.read', o.tenantId, o.siteId)) throw notFound('energy site');
+  if (o.shareWith && !mayShare(p, o.tenantId, o.siteId)) throw new ApiError('forbidden', 'showing a finding to a service company needs the right to approve its access');
+  if (o.shareWith) await knownCompany(deps, o.tenantId, o.siteId, o.shareWith);
+}
+/** One order at a time for a facility, so that two people who see the same page do not send two technicians. Before the order is written: afterwards two
+ *  of them would wait for each other. */
+export const oneAtATime = (q: Queryable, siteId: string) => q.query('SELECT 1 FROM energy_sites WHERE id=$1 FOR UPDATE', [siteId]);
+async function knownCompany(deps: Deps, tenantId: string, siteId: string, company: string) {
+  if (!(await deps.db.sys((q) => companies(q, tenantId, siteId, deps.now()))).some((x) => x.id === company)) throw new ApiError('unprocessable', 'that organisation has no access in force to this facility');
+}
 /** Calculates the finding again and keeps it with the order, in the transaction that makes the order. */
 export async function keepFinding(deps: Deps, q: Queryable, p: Principal, o: { siteId: string; tenantId: string; workOrderId: string; asked: z.infer<typeof OutputFindingIn> }): Promise<string> {
   const site = (await siteRow(q, o.siteId))!, f: OutputFinding | null = (await currentOutput(q, site, deps.now())).finding;
   if (!f || f.lastDay !== o.asked.lastDay) throw new ApiError('conflict', 'newer readings have arrived since this was shown; look at the finding again', { reason: 'finding_changed' });
   if (f.status !== 'below') throw new ApiError('conflict', 'the readings do not show that the output is low', { reason: 'finding_not_shown' });
-  // One open job for one finding: two people who see the same page do not send two technicians.
-  await q.query('SELECT 1 FROM energy_sites WHERE id=$1 FOR UPDATE', [o.siteId]);
   const open = (await q.query<Row>(`SELECT w.id, w.title FROM work_order_evidence e JOIN work_orders w ON w.id=e.work_order_id WHERE e.energy_site_id=$1 AND w.state NOT IN ('done','cancelled') LIMIT 1`, [o.siteId])).rows[0];
   if (open) throw new ApiError('conflict', `there is an open work order for the low output of this facility already: ${s(open.title)}`, { reason: 'finding_has_work_order', workOrderId: open.id });
-  // Work that was finished after these readings may have changed what they show: the next job waits for a day that was read since.
-  if (await afterWork(q, o.siteId, new Date(f.to))) throw new ApiError('conflict', 'these readings are from before the last job was completed; wait for a whole day that was read since', { reason: 'finding_before_work' });
+  // Work may have changed what days from before it show: the next job rests on days that were read since, all of them.
+  const worked = await workedOn(q, o.siteId, f.timeZone);
+  if (worked && worked >= f.firstDay) throw new ApiError('conflict', `some of these days are from before the last job was completed; wait for ${f.days} whole days that were read since`, { reason: 'finding_before_work' });
   const id = newId('wev'), at = deps.now().toISOString();
-  await q.query(`INSERT INTO work_order_evidence (id, tenant_id, energy_site_id, work_order_id, kind, period_from, period_to, timezone, finding, methodology, provider_may_read, provider_decided_by, provider_decided_at, created_by, created_at)
-    VALUES ($1,$2,$3,$4,'output_below_expected',$5,$6,$7,$8,$9,$10,$11,$12,$11,$12)`, [id, o.tenantId, o.siteId, o.workOrderId, f.from, f.to, f.timeZone, JSON.stringify(f), OUTPUT_METHOD, o.asked.providerMayRead, p.userId, at]);
+  await q.query(`INSERT INTO work_order_evidence (id, tenant_id, energy_site_id, work_order_id, kind, period_from, period_to, timezone, finding, methodology, shared_with_tenant_id, shared_decided_by, shared_decided_at, created_by, created_at)
+    VALUES ($1,$2,$3,$4,'output_below_expected',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [id, o.tenantId, o.siteId, o.workOrderId, f.from, f.to, f.timeZone, JSON.stringify(f), OUTPUT_METHOD, o.asked.shareWith, o.asked.shareWith ? p.userId : null, o.asked.shareWith ? at : null, p.userId, at]);
   return id;
 }
 
@@ -60,51 +85,59 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
 
   // ── Tropos Energy ──
   async function site(p: Principal, id: string): Promise<Row> {
-    const e = /^esite_[a-z0-9_]+$/.test(id) ? (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>('SELECT id, tenant_id, timezone FROM energy_sites WHERE id=$1', [id]))).rows[0] : undefined;
+    const e = /^esite_[a-z0-9_]+$/.test(id) ? (await deps.db.tx(ctxFor(p, 'energy.read'), (q) => q.query<Row>('SELECT id, tenant_id, timezone, commissioned_on, closed_on FROM energy_sites WHERE id=$1', [id]))).rows[0] : undefined;
     if (!e || !siteAllowed(p, 'energy.read', s(e.tenant_id), id)) throw notFound('energy site');
     return e;
   }
   /** The jobs that were ordered for a finding of this facility, for whoever may read its work orders. */
-  async function jobs(p: Principal, e: Row): Promise<(FindingRow & { title: string; visits: string[] })[]> {
+  type Job = FindingRow & { title: string; visits: string[]; shared_name: string | null; total: number };
+  async function jobs(p: Principal, e: Row): Promise<Job[]> {
     if (!siteAllowed(p, 'workorders.read', s(e.tenant_id), s(e.id))) return [];
-    return deps.db.tx(ctxFor(p, 'workorders.read'), async (q) => (await q.query<FindingRow & { title: string; visits: string[] }>(`SELECT f.*, w.title, coalesce((SELECT array_agg(v.id ORDER BY v.created_at) FROM service_visits v WHERE v.work_order_id=w.id AND v.state <> 'cancelled'), '{}') AS visits
+    return deps.db.tx(ctxFor(p, 'workorders.read'), async (q) => (await q.query<Job>(`SELECT f.*, w.title, (count(*) OVER ())::int AS total, (SELECT t.name FROM tenants t WHERE t.id=f.shared_with_tenant_id) AS shared_name,
+        coalesce((SELECT array_agg(x.id ORDER BY x.created_at) FROM (SELECT v.id, v.created_at FROM service_visits v WHERE v.work_order_id=w.id AND v.state <> 'cancelled' ORDER BY v.created_at DESC LIMIT ${VISITS}) x), '{}') AS visits
       FROM work_order_evidence f JOIN work_orders w ON w.id=f.work_order_id WHERE f.energy_site_id=$1 ORDER BY f.created_at DESC, f.id LIMIT ${JOBS}`, [e.id])).rows);
   }
   const refsOf = (j: { id: string; visits: string[] }) => [`energy.finding:${j.id}`, ...j.visits.map((v) => `field.visit:${v}`)];
 
   app.get('/v1/energy/sites/:id/output-check', async (c) => {
-    const p = requireAuth(c), e = await site(p, c.req.param('id')), writes = siteAllowed(p, 'workorders.write', s(e.tenant_id), s(e.id));
-    const { items, ...current } = await evidence.explain(p, [`energy.current:${s(e.id)}`]), about = items[0]?.about, list = await jobs(p, e);
+    const p = requireAuth(c), e = await site(p, c.req.param('id')), tenant = s(e.tenant_id), id = s(e.id), zone = s(e.timezone), gives = mayShare(p, tenant, id);
+    const { items, ...current } = await evidence.explain(p, [`energy.current:${id}`]), about = items[0]?.about, list = await jobs(p, e), choice = gives ? await deps.db.sys((q) => companies(q, tenant, id, deps.now())) : [];
     const shown = await Promise.all(list.map(async (j) => {
-      const { items: parts, ...finding } = await evidence.explain(p, refsOf(j)), extra = parts[0]?.extra as { work: { state: string; completedAt: string | null } | null; recovery: { state: string; reason: string | null; daysSince: number; daysNeeded: number } } | undefined;
-      return { findingId: j.id, workOrderId: j.work_order_id, title: j.title, orderedAt: iso(j.created_at), providerMayRead: j.provider_may_read, canShare: writes, ...extra!, ...finding };
+      const { items: parts, ...finding } = await evidence.explain(p, refsOf(j)), extra = parts[0]?.extra as { work: { state: string; completedAt: string | null }; recovery: { state: string; reason: string | null; daysSince: number; daysNeeded: number } } | undefined;
+      const open = extra != null && !['completed', 'cancelled'].includes(extra.work.state);
+      return { findingId: j.id, workOrderId: j.work_order_id, title: j.title, orderedAt: iso(j.created_at), sharedWith: j.shared_with_tenant_id ? { id: j.shared_with_tenant_id, name: j.shared_name ?? j.shared_with_tenant_id, firstReadAt: j.first_read_at ? iso(j.first_read_at) : null } : null, canShare: gives && (open || j.shared_with_tenant_id != null), ...extra!, ...finding };
     }));
-    const status = !about ? 'unknown' : about.validity === 'not_proven' ? 'unknown' : items[0]!.statements.some((x) => x.slug.startsWith('cause:')) ? 'below' : 'normal';
-    // Not while a job is open, and not for readings from before the last one was completed.
-    const last = about?.period?.to ?? '', open = shown.some((j) => j.work && (!['completed', 'cancelled'].includes(j.work.state) || (j.work.completedAt && localDate(new Date(j.work.completedAt), s(e.timezone)) > last)));
-    return c.json({ energySiteId: e.id, timezone: s(e.timezone), days: OUTPUT_DAYS, status, lastDay: about?.period?.to ?? null, canOrder: writes && status === 'below' && !open, current: about ? current : null, jobs: shown, questions: OUTPUT_QUESTIONS });
+    const status = about?.validity !== 'valid' ? 'unknown' : items[0]!.statements.some((x) => x.slug.startsWith('cause:')) ? 'below' : 'normal', orders = siteAllowed(p, 'workorders.write', tenant, id) && status === 'below';
+    // Not while a job is open, and not for days from before the last one was completed: said, so that nobody looks for the button.
+    const worked = orders ? await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => workedOn(q, id, zone)) : null;
+    const wait = !orders ? null : lifecycleAt(e, deps.now(), deps.now()) === 'closed' ? 'closed' : shown.some((j) => !['completed', 'cancelled'].includes(j.work?.state)) ? 'job_open' : worked && worked >= about!.period!.from ? 'after_work' : null;
+    return c.json({ energySiteId: e.id, timezone: zone, days: OUTPUT_DAYS, status, lastDay: about?.period?.to ?? null, canOrder: orders && !wait, wait, companies: choice, current: about ? current : null, jobs: shown, olderJobs: Math.max(0, (list[0]?.total ?? 0) - list.length), questions: OUTPUT_QUESTIONS });
   });
 
   const AskOutput = z.object({ question: z.enum(OUTPUT_QUESTIONS), findingId: z.string().regex(/^wev_[A-Za-z0-9]+$/).optional(), idempotencyKey: z.string().min(8).max(100).optional() });
   app.post('/v1/energy/sites/:id/output-check/ask', async (c) => {
     const p = requireAuth(c), e = await site(p, c.req.param('id')), req = await body(c, AskOutput);
-    const j = req.findingId ? (await jobs(p, e)).find((x) => x.id === req.findingId) : null;
+    const list = req.findingId || req.question === OUTPUT_QUESTIONS[3] ? await jobs(p, e) : [], j = req.findingId ? list.find((x) => x.id === req.findingId) : null;
     if (req.findingId && !j) throw notFound('finding');
-    if (!j && req.question === OUTPUT_QUESTIONS[3]) throw new ApiError('unprocessable', 'choose the job that this question is about');
-    return c.json(await evidence.ask(p, { refs: j ? refsOf(j) : [`energy.current:${s(e.id)}`], question: req.question, feature: 'energy.output', tenantId: s(e.tenant_id), offer: ANSWERS[req.question]!, idempotencyKey: req.idempotencyKey }));
+    if (!j && req.question === OUTPUT_QUESTIONS[3]) throw new ApiError('unprocessable', list.length ? 'this question is about a job that was ordered for a finding: say which (findingId)' : 'no job was ordered for the output of this facility, so there is nothing to compare');
+    return c.json(await evidence.ask(p, { refs: j ? refsOf(j) : [`energy.current:${s(e.id)}`], question: req.question, feature: 'energy.output', tenantId: s(e.tenant_id), ...ANSWERS[req.question]!, idempotencyKey: req.idempotencyKey }));
   });
 
-  /** Lets the service company of the job see the finding, or takes that back. From then on it is refused at the next request. */
-  const Access = z.object({ providerMayRead: z.boolean() });
+  /** Names the one service company that may see the finding, or nobody. From then on every other is refused at its next request. */
+  const Access = z.object({ shareWith: Company });
   app.post('/v1/energy/findings/:id/access', async (c) => {
-    const p = requireAuth(c), req = await body(c, Access), ctx = ctxFor(p, 'workorders.write');
-    const id = c.req.param('id'), f = (await deps.db.tx(ctx, (q) => q.query<Row>('SELECT tenant_id, energy_site_id FROM work_order_evidence WHERE id=$1', [id]))).rows[0];
-    if (!f || !siteAllowed(p, 'workorders.write', s(f.tenant_id), s(f.energy_site_id))) throw notFound('finding');
+    const p = requireAuth(c), req = await body(c, Access), ctx = ctxFor(p, 'delegations.approve'), id = c.req.param('id');
+    const f = (await deps.db.tx(ctx, (q) => q.query<Row>('SELECT tenant_id, energy_site_id, shared_with_tenant_id FROM work_order_evidence WHERE id=$1', [id]))).rows[0];
+    if (!f || !mayShare(p, s(f.tenant_id), s(f.energy_site_id))) throw notFound('finding');
+    if (req.shareWith) await knownCompany(deps, s(f.tenant_id), s(f.energy_site_id), req.shareWith);
     await deps.db.tx(ctx, async (q) => {
-      await q.query('UPDATE work_order_evidence SET provider_may_read=$2, provider_decided_by=$3, provider_decided_at=$4 WHERE id=$1', [id, req.providerMayRead, p.userId, deps.now().toISOString()]);
-      await audit(q, c, { tenantId: s(f.tenant_id), action: req.providerMayRead ? 'energy.finding.shared' : 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: id });
+      const was = (await q.query<{ was: string | null }>('SELECT shared_with_tenant_id AS was FROM work_order_evidence WHERE id=$1 FOR UPDATE', [id])).rows[0]!.was;
+      if (was === req.shareWith) return;
+      await q.query('UPDATE work_order_evidence SET shared_with_tenant_id=$2, shared_decided_by=$3, shared_decided_at=$4, first_read_at=NULL WHERE id=$1', [id, req.shareWith, p.userId, deps.now().toISOString()]);
+      if (was) await audit(q, c, { tenantId: s(f.tenant_id), action: 'energy.finding.unshared', category: 'energy', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: was } });
+      if (req.shareWith) await audit(q, c, { tenantId: s(f.tenant_id), action: 'energy.finding.shared', category: 'energy', targetType: 'work_order_evidence', targetId: id, detail: { providerTenantId: req.shareWith } });
     });
-    return c.json({ findingId: id, providerMayRead: req.providerMayRead });
+    return c.json({ findingId: id, sharedWith: req.shareWith });
   });
 
   // ── Tropos Field ──
@@ -114,7 +147,7 @@ export function registerEvidence(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c), req = await body(c, AskVisit), v = await field.loadVisit(c.req.param('id'));
     if (!v || !field.canSee(p, v)) throw notFound('visit');
     const ref = await findingRefOf(deps, p, v);
-    return c.json(await evidence.ask(p, { refs: ref ? [ref] : [], question: req.question, feature: 'field.visit', tenantId: field.actorTenant(v), offer: ANSWERS[req.question]!, idempotencyKey: req.idempotencyKey }));
+    return c.json(await evidence.ask(p, { refs: ref ? [ref] : [], place: 'site', question: req.question, feature: 'field.visit', tenantId: field.readerTenant(p, v), ...ANSWERS[req.question]!, idempotencyKey: req.idempotencyKey }));
   });
 }
 
@@ -126,7 +159,7 @@ async function findingRefOf(deps: Deps, p: Principal, v: Row): Promise<string | 
 export async function visitBrief(deps: Deps, p: Principal, visitId: string) {
   const field = fieldAccess(deps), v = await field.loadVisit(visitId);
   if (!v || !field.canSee(p, v)) throw notFound('visit');
-  const ref = await findingRefOf(deps, p, v), { items, ...view } = await evidenceOf(deps).explain(p, ref ? [ref] : []);
+  const ref = await findingRefOf(deps, p, v), { items, ...view } = await evidenceOf(deps).explain(p, ref ? [ref] : [], 'site');
   // Not whether there is one that this person may not see: whoever ordered the job can say.
   return { visitId, brief: items.length ? { ...view, asOf: deps.now().toISOString() } : null, questions: VISIT_QUESTIONS };
 }

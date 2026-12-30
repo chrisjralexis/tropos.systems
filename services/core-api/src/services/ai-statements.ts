@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { MONEY_KPIS, NIGHTS_MISSING } from '@tropos/shared';
 import type { Evidence } from './intelligence';
 
-export type StatementKind = 'observation' | 'hypothesis' | 'check';
+export type StatementKind = 'observation' | 'hypothesis' | 'check' | 'unknown';
 export interface Statement { id: string; kind: StatementKind; text: string; evidence: string[] }
 export interface CopilotAnswer { summary: string; findings: { id?: string; statement: string; kind: StatementKind; evidence: string[] }[]; limitations: string[] }
 

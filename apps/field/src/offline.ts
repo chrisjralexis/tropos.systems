@@ -122,7 +122,10 @@ export class FieldStore {
 
   // ── Work packages ──
   /** The finding behind a visit is no longer for this person: the copy of it goes, the visit and what was recorded stay. */
-  async forgetBrief(visitId: string) { const pkg = await this.getPackage(visitId); if (pkg?.brief) await this.savePackage({ ...pkg, brief: null }); }
+  async forgetBrief(visitId: string) { // in one step: what is recorded meanwhile must not be written over with an older copy
+    const key = this.pkg(visitId);
+    await this.kv.update([key], (c) => { const pkg = c[key] as WorkPackage | undefined; return pkg?.brief ? { set: { [key]: { ...pkg, brief: null } }, result: true } : { result: false }; });
+  }
   async savePackage(pkg: WorkPackage) { await this.kv.set(this.pkg(pkg.visit.id), pkg); }
   /**
    * Replace the offline copy with a fresh download. Refused while changes for the visit are queued: they are based on

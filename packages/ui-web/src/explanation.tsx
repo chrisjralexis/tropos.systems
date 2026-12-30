@@ -2,11 +2,12 @@
 // check, where it comes from, and what nobody knows. A statement is one text with its qualification in it; this component never shortens it.
 import type { ReactNode } from 'react';
 
-export interface ExplainedStatement { id: string; kind: 'observation' | 'hypothesis' | 'check'; text: string; source: string; uncertainty: string }
+export interface ExplainedStatement { id: string; kind: 'observation' | 'hypothesis' | 'check' | 'unknown'; text: string; source: string; uncertainty: string }
 const GROUPS = [
   { kind: 'observation', title: 'What was found', means: 'Follows from the readings and records named below.' },
   { kind: 'hypothesis', title: 'What could explain it', means: 'Possibilities. Nobody has confirmed any of them.' },
   { kind: 'check', title: 'What a person could check', means: 'Suggestions. Tropos orders and changes nothing.' },
+  { kind: 'unknown', title: 'What is not known', means: 'Said so that nobody takes it for known.' },
 ] as const;
 const unique = (xs: string[]) => [...new Set(xs.filter(Boolean))];
 

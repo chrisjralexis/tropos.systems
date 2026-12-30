@@ -88,14 +88,16 @@ export interface UnderperformanceFinding {
  * Flag underperformance. Prefers PR (weather adjusted) when irradiance exists,
  * otherwise compares to an expected-yield model (estimated; lower confidence).
  */
+/** 90 % of 220 kWh is not below 90 %, whatever the last digit of a sum says. */
+const EXACT = 1e-9;
 export function underperformance(actualKwh: number, expectedKwh: number, pr: number | null, prThreshold = 0.75): UnderperformanceFinding | null {
   if (pr != null) {
-    const sev = pr >= prThreshold ? 'none' : pr >= prThreshold - 0.1 ? 'watch' : 'investigate';
+    const sev = pr >= prThreshold - EXACT ? 'none' : pr >= prThreshold - 0.1 ? 'watch' : 'investigate';
     return { ratio: pr, severity: sev, basis: 'irradiance-adjusted' };
   }
   if (expectedKwh <= 0) return null;
   const r = actualKwh / expectedKwh;
-  return { ratio: r, severity: r >= 0.9 ? 'none' : r >= 0.8 ? 'watch' : 'investigate', basis: 'expected-yield' };
+  return { ratio: r, severity: r >= 0.9 - EXACT ? 'none' : r >= 0.8 ? 'watch' : 'investigate', basis: 'expected-yield' };
 }
 
 /** Energy-balance sanity check (catches bad adapter mappings). Tolerance in kWh. */

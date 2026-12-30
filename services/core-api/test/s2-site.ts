@@ -31,11 +31,21 @@ export async function journey(env: Record<string, string> = {}) {
   };
   const check = async (site: string, as: string = U.energyMgr) => h.req('GET', `/v1/energy/sites/${site}/output-check`, { as });
   const ask = (site: string, question: string, as: string = U.energyMgr, findingId?: string) => h.req('POST', `/v1/energy/sites/${site}/output-check/ask`, { as, body: { question, ...(findingId ? { findingId } : {}) } });
-  const order = (site: string, lastDay: string, o: { as?: string; share?: boolean; title?: string } = {}) => h.req('POST', '/v1/work-orders', { as: o.as ?? U.energyMgr, body: { energySiteId: site, kind: 'corrective', title: o.title ?? 'SYNTHETIC: look at the array', outputFinding: { lastDay, providerMayRead: o.share ?? true } } });
-  const delegate = async (site: string, o: { days?: number } = {}) => {
+  /** Access of REAP to a facility: the customer approves it. `early`: given only because a finding was to be shown to it (`share: true`); delegate() puts its own in the place. */
+  const access = new Map<string, { id: string; early: boolean }>();
+  const allow = async (site: string, days: number) => {
     const at = (d: number) => new Date(h.deps.now().getTime() + d * DAY_MS).toISOString();
-    const d = ok(await h.req('POST', '/v1/service-delegations', { as: P.service, body: { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: [site], activities: ['corrective_maintenance', 'inspection'], effectiveFrom: at(-1), expiresAt: at(o.days ?? 60) } }));
+    const d = ok(await h.req('POST', '/v1/service-delegations', { as: P.service, body: { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: [site], activities: ['corrective_maintenance', 'inspection'], effectiveFrom: at(-1), expiresAt: at(days) } }));
     ok(await h.req('POST', `/v1/service-delegations/${d.id}/decision`, { as: U.harbour, body: { decision: 'approve' } })); return d.id as string;
+  };
+  const delegate = async (site: string, o: { days?: number } = {}) => {
+    const before = access.get(site), id = await allow(site, o.days ?? 60); access.set(site, { id, early: false });
+    if (before?.early) ok(await h.req('POST', `/v1/service-delegations/${before.id}/revoke`, { as: U.harbour, body: { reason: 'SYNTHETIC: replaced' } })); return id;
+  };
+  /** Unless `share` is false, the finding is shown to REAP, which gets access first where it has none. */
+  const order = async (site: string, lastDay: string, o: { as?: string; share?: boolean | string; title?: string } = {}) => {
+    const share = o.share ?? true; if (share === true && !access.has(site)) access.set(site, { id: await allow(site, 60), early: true });
+    return h.req('POST', '/v1/work-orders', { as: o.as ?? U.energyMgr, body: { energySiteId: site, kind: 'corrective', title: o.title ?? 'SYNTHETIC: look at the array', outputFinding: { lastDay, shareWith: share === true ? 'ten_reap' : share || null } } });
   };
   const visit = async (workOrderId: string, o: { own?: boolean; assignee?: string } = {}) => ok(await h.req('POST', '/v1/field/visits', { as: o.own ? U.energyMgr : P.service, body: { workOrderId, activity: 'corrective_maintenance', ...(o.own ? {} : { providerTenantId: 'ten_reap' }), assigneeUserId: o.assignee ?? (o.own ? 'usr_s2_own' : 'usr_s2_tech') } })).id as string;
   const act = async (id: string, as: string, action: string, extra: object = {}) => ok(await h.req('POST', `/v1/field/visits/${id}/transition`, { as, body: { action, ...extra } }));

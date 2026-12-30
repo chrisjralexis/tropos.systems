@@ -16,11 +16,12 @@ beforeAll(async () => {
 afterAll(async () => { await j.close(); });
 
 describe('one finding, five readers', () => {
-  it('the manager, the owner and a reader of the facility see the finding; work and jobs only with the right to work orders', async () => {
+  it('the manager, the owner and a reader of the facility see the output; that a job was ordered only with the right to work orders', async () => {
     for (const as of [U.energyMgr, U.harbour]) { const r = j.ok(await j.check(site, as)); expect(r.jobs, as).toHaveLength(1); expect(r.jobs[0].statements.some((s: any) => s.id.startsWith('work:state'))).toBe(true); expect(r.canOrder).toBe(false); }
-    expect(j.ok(await j.check(site, U.harbour)).jobs[0].canShare).toBe(false); expect(j.ok(await j.check(site, U.energyMgr)).jobs[0].canShare).toBe(true);
-    const r = j.ok(await j.check(site, P.reader)); expect(r).toMatchObject({ status: 'below', jobs: [], canOrder: false });
-    const f = j.ok(await open(`energy.finding:${finding}`, P.reader)); expect(f.statements.map((s: any) => s.id.split('~')[0])).not.toContain('work:state');
+    // Whoever decides which company has access to the facility decides what it is shown.
+    for (const as of [U.harbour, U.energyMgr]) { const r = j.ok(await j.check(site, as)); expect(r.jobs[0].canShare, as).toBe(true); expect(r.companies, as).toEqual([{ id: 'ten_reap', name: expect.any(String) }]); }
+    const r = j.ok(await j.check(site, P.reader)); expect(r).toMatchObject({ status: 'below', jobs: [], companies: [], canOrder: false });
+    expect((await open(`energy.finding:${finding}`, P.reader)).status).toBe(404);
   });
   it('the technician of the service company sees the finding of this job and nothing else of the customer', async () => {
     const r = j.ok(await open(`energy.finding:${finding}`, P.tech)); expect(r.evidence[0].link).toBeNull(); expect(r.statements.map((s: any) => s.kind)).toContain('check');
@@ -42,15 +43,15 @@ describe('one finding, five readers', () => {
 });
 
 describe('a right that ends', () => {
-  it('the consent of the person who ordered is needed, and can be taken back at once', async () => {
-    const access = (as: string, providerMayRead: boolean) => j.h.req('POST', `/v1/energy/findings/${finding}/access`, { as, body: { providerMayRead } });
-    for (const as of [U.harbour, P.tech, P.supervisor, P.other]) expect((await access(as, false)).status, as).toBe(404);
-    j.ok(await access(U.energyMgr, false));
+  it('the consent of the customer is needed, and can be taken back at once, also by the owner', async () => {
+    const access = (as: string, shareWith: string | null) => j.h.req('POST', `/v1/energy/findings/${finding}/access`, { as, body: { shareWith } });
+    for (const as of [P.tech, P.supervisor, P.other, P.reader, P.own]) expect((await access(as, null)).status, as).toBe(404);
+    j.ok(await access(U.harbour, null));
     expect((await open(`energy.finding:${finding}`, P.tech)).status).toBe(404); expect(j.ok(await j.brief(visit, P.tech)).brief).toBeNull(); expect(j.ok(await j.h.req('GET', `/v1/field/work-packages/${visit}`, { as: P.tech })).brief).toBeNull();
     // Also below the application: the row itself is closed to the service company.
     const seen = await j.h.deps.db.tx({ tenantIds: ['ten_reap'], userId: 'usr_s2_tech', delegatedSites: [site] }, (q) => q.query('SELECT id FROM work_order_evidence WHERE id=$1', [finding])); expect(seen.rows).toEqual([]);
-    j.ok(await access(U.energyMgr, true)); expect((await open(`energy.finding:${finding}`, P.tech)).status).toBe(200);
-    expect((await j.sys(`SELECT action FROM audit_events WHERE target_id=$1 ORDER BY id`, [finding])).map((x: any) => x.action)).toEqual(['energy.finding.unshared', 'energy.finding.shared']);
+    j.ok(await access(U.energyMgr, 'ten_reap')); expect((await open(`energy.finding:${finding}`, P.tech)).status).toBe(200);
+    expect((await j.sys(`SELECT action FROM audit_events WHERE target_id=$1 ORDER BY id`, [finding])).map((x: any) => x.action)).toEqual(['energy.finding.shared', 'energy.finding.read', 'energy.finding.unshared', 'energy.finding.shared', 'energy.finding.read']);
   });
   it('an assignment that is taken back takes the finding with it, and the new person gets it', async () => {
     await j.act(visit, P.service, 'assign', { assigneeUserId: 'usr_s2_tech2' });
@@ -87,21 +88,21 @@ describe('the assistant chooses among what it is offered, and is not needed', ()
     expect(prompts.join(' ')).not.toMatch(/esite_|ten_|usr_|wev_|svv_|SYNTHETIC|EC\$|XCD|tariff/i);
   });
   it.each([['an id of its own making', () => ['cause:lightning~0000000000']], ['an id without its mark', () => ['cause:soiling']], ['text instead of an id', () => ['The plant is safe to touch']]])('%s refuses the choice, and the reader gets what Tropos offers', async (_n, ids) => {
-    reply = () => ({ answered: true, statements: ids() }); const r = await j.ask(other, OUTPUT_QUESTIONS[2]); expect(r.json).toMatchObject({ by: 'tropos', ai: { status: 'failed', reason: 'invalid_output' } }); expect(slugs(r)).toEqual(['value:output', 'check:modules', 'check:irradiance', 'check:meter', 'check:reference']);
+    reply = () => ({ answered: true, statements: ids() }); const r = await j.ask(other, OUTPUT_QUESTIONS[2]); expect(r.json).toMatchObject({ by: 'tropos', ai: { status: 'failed', reason: 'invalid_output' } }); expect(slugs(r)).toEqual(['value:output', 'check:modules', 'check:meter', 'check:alarms', 'check:irradiance', 'check:reference']);
   });
   it('an id from before a correction, or of another facility, chooses nothing', async () => {
     let old = ''; reply = (o) => { old = o.find((s) => s.id.startsWith('cause:shading'))!.id; return { answered: true, statements: [old] }; };
     j.h.advance(61_000); expect((await j.ask(other, OUTPUT_QUESTIONS[1])).json.by).toBe('model');
     reply = () => ({ answered: true, statements: [old] });
     const s = await j.site(); await j.readings(s, '2026-11-13', 7, 0.7); expect((await j.ask(s, OUTPUT_QUESTIONS[1])).json).toMatchObject({ by: 'tropos', ai: { reason: 'invalid_output' } }); // the same readings, another facility
-    await j.readings(other, '2026-11-13', 1, 0.5); const r = await j.ask(other, OUTPUT_QUESTIONS[1]);
-    // The words of a cause do not change with a reading; the finding they belong to does, and is shown as it is now.
+    // The words of a cause do not change with a reading. The finding they were offered for does, and the id belongs to that.
+    await j.readings(other, '2026-11-13', 1, 0.5); const r = await j.ask(other, OUTPUT_QUESTIONS[1]); expect(r.json).toMatchObject({ by: 'tropos', ai: { reason: 'invalid_output' } });
     expect(r.json.statements[0].text).toMatch(/67\.1 % of the 1,540 kWh/);
   });
   it('when it chooses nothing, is switched off, or fails, the same question is answered by Tropos', async () => {
     j.h.advance(61_000); reply = () => ({ answered: false, statements: [] }); expect((await j.ask(other, OUTPUT_QUESTIONS[2])).json).toMatchObject({ by: 'tropos', ai: { status: 'failed', reason: 'no_choice' } });
     await j.sys('UPDATE ai_controls SET emergency_off=true'); const before = prompts.length, off = await j.ask(other, OUTPUT_QUESTIONS[2]); await j.sys('UPDATE ai_controls SET emergency_off=false');
-    expect(off.json).toMatchObject({ by: 'tropos', ai: { status: 'unavailable', reason: 'emergency_off' } }); expect(slugs(off)).toHaveLength(5); expect(prompts.length).toBe(before);
+    expect(off.json).toMatchObject({ by: 'tropos', ai: { status: 'unavailable', reason: 'emergency_off' } }); expect(slugs(off)).toHaveLength(6); expect(prompts.length).toBe(before);
     j.h.advance(11 * 60_000); // an answer is kept for ten minutes, also that it chose nothing
     j.h.deps.aiProvider = { ...real, complete: async () => { throw new AiProviderError('SYNTHETIC'); } } as AiProvider; expect((await j.ask(other, OUTPUT_QUESTIONS[2])).json).toMatchObject({ by: 'tropos', ai: { status: 'failed', reason: 'provider_error' } });
     j.h.deps.aiProvider = null; expect((await j.ask(other, OUTPUT_QUESTIONS[2])).json).toMatchObject({ by: 'tropos', ai: { status: 'unavailable', reason: 'ai_off' } }); j.h.deps.aiProvider = scripted(real);
@@ -110,7 +111,7 @@ describe('the assistant chooses among what it is offered, and is not needed', ()
   it('Field has a budget of its own, and without one is answered by Tropos', async () => {
     const d = await j.delegate(other), o = j.ok(await j.order(other, '2026-11-19')), v = await j.visit(o.id); expect(d).toBeTruthy(); reply = (x) => ({ answered: true, statements: [x.find((s) => s.id.startsWith('check:meter'))!.id] });
     const first = await askVisit(v, VISIT_QUESTIONS[1], P.tech); expect(first.json, JSON.stringify(first.json.ai)).toMatchObject({ by: 'model' }); expect((await j.sys(`SELECT DISTINCT tenant_id, product, feature FROM ai_usage WHERE product='field'`))).toEqual([{ tenant_id: 'ten_reap', product: 'field', feature: 'field.visit' }]);
-    await j.sys(`DELETE FROM ai_budgets WHERE product='field' AND tenant_id='ten_reap'`); j.h.advance(61_000); const r = await askVisit(v, VISIT_QUESTIONS[1], P.tech); expect(r.json).toMatchObject({ by: 'tropos', ai: { reason: 'not_entitled' } }); expect(slugs(r).slice(0, 2)).toEqual(['value:output', 'cause:weather']); expect(slugs(r).slice(-3)).toEqual(['check:modules', 'check:irradiance', 'check:meter']);
+    await j.sys(`DELETE FROM ai_budgets WHERE product='field' AND tenant_id='ten_reap'`); j.h.advance(61_000); const r = await askVisit(v, VISIT_QUESTIONS[1], P.tech); expect(r.json).toMatchObject({ by: 'tropos', ai: { reason: 'not_entitled' } }); expect(slugs(r).slice(0, 6)).toEqual(['value:output', 'check:modules', 'check:meter', 'check:alarms', 'check:irradiance', 'cause:weather']);
     expect((await askVisit(v, VISIT_QUESTIONS[2], P.tech)).json.statements.map((s: any) => s.text).join(' ')).toMatch(/Not known: The cause.*safe to touch/);
   });
 });
@@ -122,10 +123,11 @@ describe('what is not known stays unknown', () => {
   ])('%s: no finding, no cause, no job', async (_n, o, why) => {
     const s = await j.site(); await j.readings(s, '2026-11-13', 7, 0.6, o as object); const r = j.ok(await j.check(s)); expect(r).toMatchObject({ status: 'unknown', canOrder: false });
     const text = r.current.statements.map((x: any) => x.text).join(' '); expect(text).toMatch(why); expect(text).not.toMatch(/Possible, not confirmed|%\s*of the [\d,]+ kWh expected/); expect(r.current.evidence[0].validity).toBe('not_proven');
-    expect((await j.order(s, '2026-11-19')).json.error).toMatchObject({ code: 'conflict', details: { reason: 'finding_not_shown' } });
+    expect((await j.order(s, '2026-11-19', { share: false })).json.error).toMatchObject({ code: 'conflict', details: { reason: 'finding_not_shown' } });
   });
   it('no reading at all, a facility three days old, and normal output', async () => {
-    const none = await j.site(); expect(j.ok(await j.check(none))).toMatchObject({ status: 'unknown', current: null, lastDay: null, canOrder: false });
+    const none = await j.site(), n = j.ok(await j.check(none)); expect(n).toMatchObject({ status: 'unknown', lastDay: null, canOrder: false, wait: null, current: { statements: [{ text: 'No whole day of generation has been read yet, so nothing can be said about the output. That is not zero output.' }] } });
+    expect(j.ok(await j.ask(none, OUTPUT_QUESTIONS[0])).statements[0].text).toMatch(/That is not zero output/);
     const fine = await j.site(); await j.readings(fine, '2026-11-13', 7, 0.95); const f = j.ok(await j.check(fine)); expect(f.status).toBe('normal'); expect(f.current.statements).toHaveLength(1);
     const young = await j.site({ since: '2026-11-17' }); await j.readings(young, '2026-11-17', 3, 0.5); const y = j.ok(await j.check(young)); expect(y.status).toBe('unknown'); expect(y.current.statements[0].text).toMatch(/not in service on all of these 7 days/);
   });
@@ -136,12 +138,12 @@ describe('what is not known stays unknown', () => {
   it('a finding that a correction takes away is not acted on any more, and the job says so', async () => {
     const s = await j.site(); await j.readings(s, '2026-11-13', 7, 0.62); await j.delegate(s); const o = j.ok(await j.order(s, '2026-11-19')), v = await j.visit(o.id);
     await j.readings(s, '2026-11-13', 7, 0.98); const b = j.ok(await j.brief(v, P.tech)).brief; expect(b.evidence[0]).toMatchObject({ validity: 'superseded', freshness: { state: 'changed' } }); expect(b.statements).toHaveLength(1);
-    expect(b.statements[0].text).toMatch(/^The job was ordered on 20 Nov 2026 because the output seemed to be low\. Readings were added or corrected since, and they do not show that any more\./);
+    expect(b.statements[0].text).toMatch(/^The job was ordered on 20 Nov 2026 because the output seemed to be low\. Since then readings were added or corrected, and that is not shown any more\./);
     j.ok(await j.h.req('POST', `/v1/work-orders/${o.id}/state`, { as: U.energyMgr, body: { state: 'done', findings: 'SYNTHETIC' } })); expect(j.ok(await j.check(s)).jobs[0].recovery).toMatchObject({ state: 'unknown', reason: 'finding_superseded' });
   });
   it('sunlight measured on one side of the work only: not compared', async () => {
     const s = await j.site(); await j.readings(s, '2026-11-13', 7, 0.5, { poa: 5 }); const r = j.ok(await j.check(s)); expect(r.current.statements[0].text).toMatch(/performance ratio was 0\.44 \(allowing for the sunlight measured on site.*Tropos marks a facility below 0\.75\./); expect(r.current.statements.map((x: any) => x.id.split('~')[0])).not.toContain('cause:weather');
-    const o = j.ok(await j.order(s, '2026-11-19')); j.ok(await j.h.req('POST', `/v1/work-orders/${o.id}/state`, { as: U.energyMgr, body: { state: 'done', findings: 'SYNTHETIC' } }));
+    const o = j.ok(await j.order(s, '2026-11-19', { share: false })); j.ok(await j.h.req('POST', `/v1/work-orders/${o.id}/state`, { as: U.energyMgr, body: { state: 'done', findings: 'SYNTHETIC' } }));
     j.h.advance(9 * DAY_MS); await j.readings(s, '2026-11-21', 8, 1); expect(j.ok(await j.check(s)).jobs[0].recovery).toMatchObject({ state: 'unknown', reason: 'other_basis' });
   });
 });

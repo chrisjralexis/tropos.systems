@@ -78,7 +78,7 @@ export function createMockProvider(): AiProvider {
       const question = r.prompt.slice(0, r.prompt.indexOf(EVIDENCE_START)), missing = offered.filter((s) => s.text.startsWith('There is no value')).slice(0, 8).map((s) => s.id);
       const typed = question.replace(/^Question: /, '').trim(), named = offered.filter((s) => namedIn(typed, s.id)).slice(0, 6).map((s) => s.id);
       // The questions of ADR-0013: the server offers only what answers them, the most important first.
-      const statements = isEvidenceQuestion(typed) ? offered.slice(0, 5).map((s) => s.id) : !isCopilotQuestion(typed) ? named : /site visit/i.test(question) ? [...first('check', 4), ...first('hypothesis', 2)] : /no data/i.test(question) && missing.length ? missing
+      const statements = isEvidenceQuestion(typed) ? offered.slice(0, 8).map((s) => s.id) : !isCopilotQuestion(typed) ? named : /site visit/i.test(question) ? [...first('check', 4), ...first('hypothesis', 2)] : /no data/i.test(question) && missing.length ? missing
         : [...first('observation', 6), ...first('hypothesis', 1), ...first('check', 1)];
       const text = JSON.stringify({ answered: statements.length > 0, statements });
       return { text, inputTokens: tokensOf(r.system + r.prompt), outputTokens: Math.min(tokensOf(text), r.maxOutputTokens) };

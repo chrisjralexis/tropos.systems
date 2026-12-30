@@ -24,7 +24,7 @@ import type { Queryable } from '../db/db';
 import { territoryFactor } from '../services/aggregate';
 import { batteryDays } from '../services/equipment';
 import { solarDaysOf } from '../services/solar-use-sql';
-import { keepFinding, OutputFindingIn } from './evidence';
+import { keepFinding, mayOrderFor, oneAtATime, OutputFindingIn } from './evidence';
 import { channelsOf, countable, inService, originOf, qualityOf, RECEIVED, silentMeter, usable, WHOLE } from '../services/energy-basis';
 
 type Row = Record<string, unknown>;
@@ -413,6 +413,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       const sameAsset = a && a.tenant_id === tenantId && (energySiteId ? a.energy_site_id === energySiteId : a.charger_id === req.chargerId);
       if (!sameAsset) throw notFound('alarm');
     }
+    if (req.outputFinding) await mayOrderFor(deps, p, { siteId: energySiteId!, tenantId, shareWith: req.outputFinding.shareWith });
     const id = newId('wo'); let finding: string | null = null;
     await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, async (q) => {
       // One open job for an alarm (C.10.7): two people who answer the same alarm do not send two technicians. Locked, so that both cannot be first.
@@ -421,10 +422,12 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         const open = (await q.query<Row>(`SELECT id, title FROM work_orders WHERE alarm_id=$1 AND state NOT IN ('done','cancelled') LIMIT 1`, [req.alarmId])).rows[0];
         if (open) throw new ApiError('conflict', `this alarm already has an open work order: ${open.title as string}`, { reason: 'alarm_has_work_order', workOrderId: open.id });
       }
+      if (req.outputFinding) await oneAtATime(q, energySiteId!);
       await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,charger_id,device_id,alarm_id,kind,title,due_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [id, tenantId, energySiteId, siteId, req.chargerId ?? null, req.deviceId ?? null, req.alarmId ?? null, req.kind, req.title, req.dueOn ?? null, p.userId]);
       if (req.outputFinding) finding = await keepFinding(deps, q, p, { siteId: energySiteId!, tenantId, workOrderId: id, asked: req.outputFinding });
       await audit(q, c, { tenantId, action: 'workorder.created', category: req.chargerId ? 'charger' : 'energy', targetType: 'work_order', targetId: id, detail: { chargerId: req.chargerId ?? null, deviceId: req.deviceId ?? null, ...(finding ? { finding } : {}) } });
+      if (finding && req.outputFinding?.shareWith) await audit(q, c, { tenantId, action: 'energy.finding.shared', category: 'energy', targetType: 'work_order_evidence', targetId: finding, detail: { providerTenantId: req.outputFinding.shareWith } });
     });
     return c.json({ id, state: 'open', tenantId, ...(finding ? { findingId: finding } : {}) }, 201);
   });

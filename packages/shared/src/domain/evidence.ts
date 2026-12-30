@@ -5,7 +5,8 @@
 // claim without it.
 
 export type EvidenceProduct = 'energy' | 'field';
-export type StatementKind = 'observation' | 'hypothesis' | 'check';
+/** `unknown`: what the evidence cannot tell, as an answer to a question. */
+export type StatementKind = 'observation' | 'hypothesis' | 'check' | 'unknown';
 
 /** One piece of evidence, as the caller may see it. It never holds an amount of money, a name of a person or a text that somebody typed. */
 export interface EvidenceRef {
@@ -46,6 +47,7 @@ export const isEvidenceQuestion = (q: string) => ([...OUTPUT_QUESTIONS, ...VISIT
  *  both sides, because a day of rain is not a fault and a day of sun is not a repair. A choice of policy that awaits the engineer (docs/119 §4). */
 export const OUTPUT_DAYS = 7;
 export type OutputStatus = 'below' | 'normal' | 'unknown';
-/** `restored`: over the days after the work the output was not below the mark any more. It does not say why. */
-export type RecoveryState = 'unknown' | 'restored' | 'not_restored';
+/** `restored`: over the days after the work the output was not below the mark. It does not say why. `changed`: the last days that were read say something
+ *  else than the days after the work, in either direction. */
+export type RecoveryState = 'unknown' | 'restored' | 'not_restored' | 'changed';
 export type WorkState = 'none' | 'ordered' | 'on_site' | 'recorded' | 'completed' | 'cancelled';

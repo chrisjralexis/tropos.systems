@@ -4,8 +4,8 @@
 -- order, as it was calculated at that moment by Tropos Core (never sent by a browser), without money and without a name. It is never rewritten: when
 -- later readings no longer support it, that is worked out when it is read.
 --
--- A service company reads it only when the person who ordered the job allowed that (provider_may_read). The rule is in the database as well: a
--- delegation in force alone does not open the row.
+-- A service company reads it only when the customer has allowed THIS company to (shared_with_tenant_id). The rule is in the database as well: neither a
+-- delegation in force nor a visit opens the row to anybody else.
 CREATE TABLE work_order_evidence (
   id                  TEXT PRIMARY KEY,
   tenant_id           TEXT NOT NULL REFERENCES tenants(id),
@@ -17,18 +17,26 @@ CREATE TABLE work_order_evidence (
   timezone            TEXT NOT NULL,
   finding             JSONB NOT NULL,
   methodology         TEXT NOT NULL,
-  provider_may_read   BOOLEAN NOT NULL DEFAULT false,
-  provider_decided_by TEXT REFERENCES users(id),
-  provider_decided_at TIMESTAMPTZ,
+  shared_with_tenant_id TEXT REFERENCES tenants(id),
+  shared_decided_by   TEXT REFERENCES users(id),
+  shared_decided_at   TIMESTAMPTZ,
+  first_read_at       TIMESTAMPTZ,
   created_by          TEXT REFERENCES users(id),
   created_at          TIMESTAMPTZ NOT NULL,
-  CHECK (period_to > period_from)
+  CHECK (period_to > period_from),
+  CHECK (shared_with_tenant_id IS DISTINCT FROM tenant_id),
+  CHECK (first_read_at IS NULL OR shared_with_tenant_id IS NOT NULL)
 );
 CREATE INDEX work_order_evidence_site ON work_order_evidence (energy_site_id, created_at DESC);
 
 CREATE FUNCTION work_order_evidence_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'the evidence of a work order is never deleted' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- Only a company that the customer has approved for this installation can be named.
+  IF NEW.shared_with_tenant_id IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.shared_with_tenant_id IS DISTINCT FROM OLD.shared_with_tenant_id) AND NOT EXISTS (
+    SELECT 1 FROM service_delegations d WHERE d.status = 'active' AND d.provider_tenant_id = NEW.shared_with_tenant_id AND d.customer_tenant_id = NEW.tenant_id AND NEW.energy_site_id = ANY (d.energy_site_ids)) THEN
+    RAISE EXCEPTION 'that organisation has no approved access to this installation' USING ERRCODE = 'check_violation';
+  END IF;
   IF TG_OP = 'INSERT' THEN
     IF NOT EXISTS (SELECT 1 FROM work_orders w WHERE w.id = NEW.work_order_id AND w.tenant_id = NEW.tenant_id AND w.energy_site_id = NEW.energy_site_id) THEN
       RAISE EXCEPTION 'the work order is not at this installation of this organisation' USING ERRCODE = 'check_violation';
@@ -47,13 +55,14 @@ CREATE TRIGGER work_order_evidence_guard BEFORE INSERT OR UPDATE OR DELETE ON wo
 
 ALTER TABLE work_order_evidence ENABLE ROW LEVEL SECURITY;
 CREATE POLICY work_order_evidence_access ON work_order_evidence
-  USING (tropos_visible(tenant_id) OR (provider_may_read AND tropos_delegated(energy_site_id)))
+  USING (tropos_visible(tenant_id) OR (shared_with_tenant_id IS NOT NULL AND tropos_visible(shared_with_tenant_id) AND tropos_delegated(energy_site_id)))
   WITH CHECK (tropos_visible(tenant_id));
 CREATE POLICY system_access ON work_order_evidence AS PERMISSIVE FOR ALL TO tropos_system USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON work_order_evidence TO tropos_app;
 REVOKE DELETE ON work_order_evidence FROM tropos_app, tropos_system;
 COMMENT ON TABLE work_order_evidence IS 'What the readings showed when a work order was made because of them: calculated by Tropos Core at that moment, without money or names, never rewritten.';
-COMMENT ON COLUMN work_order_evidence.provider_may_read IS 'The person who ordered the job allowed a service company with a delegation in force to read the finding. Can be taken back.';
+COMMENT ON COLUMN work_order_evidence.shared_with_tenant_id IS 'The one service company that the customer allowed to read the finding, while it has a visit for the job and its access lasts. NULL: none. Can be taken back.';
+COMMENT ON COLUMN work_order_evidence.first_read_at IS 'When somebody of that company first opened it. Written by Tropos Core together with a data_access entry in the audit log of the customer.';
 
 -- Tropos Field asks Tropos Intelligence with a budget of its own.
 ALTER TABLE ai_budgets DROP CONSTRAINT ai_budgets_product_check;

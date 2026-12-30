@@ -25,7 +25,7 @@ One ZIP file:
 | | |
 |---|---|
 | `README.txt` | For a person: what it is, from when, whether it is complete, what is not in it |
-| `data/*.csv` | A table for each kind of record: facilities, equipment, commissioning and its corrections, closing, alarms, maintenance plans, work orders, inspections and findings, warranty claims, approvals for service companies, visits with their steps, notes, measurements and checklists, reports with their revisions, notices and answers; and `energy.csv` with every interval, the source and quality of each value |
+| `data/*.csv` | A table for each kind of record: facilities, equipment, commissioning and its corrections, closing, alarms, maintenance plans, work orders with what the readings showed when one was ordered for low output and which service company was shown it, inspections and findings, warranty claims, approvals for service companies, visits with their steps, notes, measurements and checklists, reports with their revisions, notices and answers; and `energy.csv` with every interval, the source and quality of each value |
 | `documents/` | Files of facilities, equipment, work, inspections and visits |
 | `reports/` | Every report that was issued to the customer, also replaced and withdrawn ones, exactly as issued |
 | `manifest.json` | For a computer: version of the format (`tropos.organisation-export`, 1), version of Tropos and of the database, the moment, records, size and SHA-256 of each file, what could not be given, and what is not in it |
