@@ -39,6 +39,7 @@ Never restore over the live database. The live one stays as it is until the copy
    `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored file and compares it with the hash recorded at its upload.
 6. **What is missing:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. The incident owner decides who enters it again.
    Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
+   **A phone does not send again what the lost server had confirmed.** When the old database cannot be read, ask everybody who recorded something since the time of the backup, technicians on site first ([121 §2](121-pilot-review-rehearsal.md#2--loss-and-recovery)).
 7. Switch the public hosts to the copy. Write down the restore point, the output of steps 2, 5 and 6, and who decided.
 
 With provider tools (point-in-time recovery) steps 1 and 2 are the provider's; the rest is the same. `scripts/db-verify.sh <manifest>` works on any copy, before new migrations and before anybody uses it.
