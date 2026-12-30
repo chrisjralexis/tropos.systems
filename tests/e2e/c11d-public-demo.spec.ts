@@ -82,6 +82,26 @@ test('the three journeys lead through their steps, also with the keyboard, and s
   expect(await unanswered(page)).toEqual([]);
 });
 
+test('somebody at a keyboard keeps their place in the guide: the page that a step opens does not take the focus (Stage 5)', async ({ page }) => {
+  await page.goto(`${base}/energy/?journey=owner`); await settled(page);
+  const guide = page.getByRole('region', { name: /^Guided journey/ }), next = guide.getByRole('button', { name: 'Next' }), previous = guide.getByRole('button', { name: 'Previous' });
+  // Each heading is that of the page which the step opens. When it stands there, the application has taken the focus, and the guide has it back.
+  const opens = async (step: number, heading: string) => { await expect(guide).toContainText(`step ${step} of 6`); await expect(page.locator('main h1').first()).toContainText(heading); await settled(page); };
+  await next.focus();
+  for (const [step, heading] of [[2, 'Nutmeg Bay Hotel'], [3, 'Nutmeg Bay Hotel'], [4, 'Cinnamon Hill Market'], [5, 'Fort View Offices'], [6, 'Breadfruit Ridge']] as const) { await page.keyboard.press('Enter'); await opens(step, heading); if (step < 6) await expect(next).toBeFocused(); }
+  await expect(guide.getByRole('button', { name: 'Finish' })).toBeFocused();
+  await previous.focus(); for (const [step, heading] of [[5, 'Fort View Offices'], [4, 'Cinnamon Hill Market'], [3, 'Nutmeg Bay Hotel'], [2, 'Nutmeg Bay Hotel']] as const) { await page.keyboard.press('Enter'); await opens(step, heading); await expect(previous).toBeFocused(); }
+  await page.keyboard.press('Enter'); await opens(1, 'Portfolio'); await expect(next).toBeFocused(); // there is nothing before the first step
+  // The end takes the focus as a whole: one more Enter opens no mail program.
+  for (let i = 1; i < 6; i++) { await page.keyboard.press('Enter'); await expect(guide).toContainText(`step ${i + 1} of 6`); await settled(page); }
+  await page.keyboard.press('Enter'); await expect(page.getByRole('region', { name: 'End of the journey' })).toBeFocused();
+  await page.getByRole('button', { name: 'Explore without a guide' }).focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('button', { name: 'Guided journeys' })).toBeFocused();
+  // A link of the application itself still gives the focus to the heading of its page.
+  await page.goto(`${base}/energy/#/`); await settled(page); await page.getByRole('link', { name: 'Cinnamon Hill Market' }).first().focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('main h1').first()).toContainText('Cinnamon Hill Market'); await expect(page.locator('main h1').first()).toBeFocused();
+  expect(await unanswered(page)).toEqual([]);
+});
+
 test('the guide marks the part it speaks of, keeps it in view on a large screen, and leaves the page as it was (C.11F)', async ({ page }) => {
   for (const [width, height] of [[1280, 860], [390, 844]] as const) {
     await page.setViewportSize({ width, height }); await page.goto('about:blank'); await page.goto(`${base}/energy/?journey=fault`); await settled(page);

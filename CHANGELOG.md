@@ -11,6 +11,7 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+- **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
 ### One finding from Energy to the site and back (Stage 2)

@@ -1,6 +1,6 @@
 // The bar above the public demonstration: what this is (always visible), the way back, the guided journeys, and at their end the way to REAP. The guide
 // speaks about the application and is no part of it: it marks a part of the page from outside and changes nothing in it.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { JOURNEYS, type Step } from './journeys';
 
 /** Links for enquiries, from apps/website/src/contact.mjs (vite.config.ts). Nothing of the demonstration is put into them. */
@@ -44,10 +44,26 @@ export function Notice() {
   const [open, setOpen] = useState(!at && location.hash.length < 3);
   useEffect(() => { const f = () => setOpen(false); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []); // somebody who looks around needs the room
   const journey = find(at?.j), count = journey?.steps.length ?? 0, step = journey?.steps[at!.n], ended = !!journey && at!.n >= count, part = useLook(step);
-  const go = (v: At | null) => { setAt(v); save(v); setOpen(false); const s = v && find(v.j)!.steps[v.n]; if (s) { location.hash = s.to; scrollTo(0, 0); } };
+  // Whoever moves through the guide keeps the focus in it. The application gives the focus to the heading of a page that it opens, which is right for its
+  // own links; after a step of the guide it would take "Next" away from somebody at a keyboard. For the page that a step has opened it is given back, once.
+  const guide = useRef<HTMLElement>(null), turned = useRef(false), [moves, setMoves] = useState(0);
+  const mine = () => { const g = guide.current; (g?.querySelector<HTMLElement>('.demo__end') ?? g?.querySelector<HTMLElement>('.demo__next') ?? g?.querySelector('button'))?.focus({ preventScroll: true }); };
+  useEffect(() => {
+    const taken = (e: FocusEvent) => {
+      if (!turned.current || !(e.target as Element).matches('main, main h1, main h2')) return;
+      turned.current = false; const from = e.relatedTarget as HTMLElement | null;
+      if (!from || from.matches(':disabled')) mine(); else if (guide.current?.contains(from)) from.focus({ preventScroll: true });
+    };
+    const elsewhere = (e: Event) => { if (!guide.current?.contains(e.target as Node)) turned.current = false; };
+    document.addEventListener('focusin', taken); document.addEventListener('pointerdown', elsewhere, true);
+    return () => { document.removeEventListener('focusin', taken); document.removeEventListener('pointerdown', elsewhere, true); };
+  }, []);
+  // The button that was pressed can be gone (Finish, Exit, a journey of the list) or have nothing left to do (Previous, at the first step).
+  useEffect(() => { const e = document.activeElement; if (moves && (!guide.current?.contains(e) || e!.matches(':disabled'))) mine(); }, [moves]);
+  const go = (v: At | null) => { setAt(v); save(v); setOpen(false); setMoves((n) => n + 1); const s = v && find(v.j)!.steps[v.n]; if (s) { turned.current = location.hash !== s.to; location.hash = s.to; scrollTo(0, 0); } };
   const list = (without?: string) => <ul>{JOURNEYS.filter((j) => j.id !== without).map((j) => <li key={j.id}><button type="button" onClick={() => go({ j: j.id, n: 0 })}><b>{j.name}</b><span>{j.who}, {j.steps.length} steps</span></button></li>)}</ul>;
   return (
-    <aside className="demo" aria-label="About this demonstration">
+    <aside ref={guide} className="demo" aria-label="About this demonstration">
       <div className="demo__bar">
         <p><b>Interactive demonstration — synthetic data. Not a live customer installation.</b></p>
         <div className="demo__links">
@@ -77,7 +93,7 @@ export function Notice() {
         </section>
       ) : null}
       {journey && ended ? (
-        <section className="demo__panel demo__end" aria-label="End of the journey">
+        <section className="demo__panel demo__end" aria-label="End of the journey" tabIndex={-1}>
           <div role="status"><small>{journey.name}, completed</small><h2>How could Tropos Energy support your installation?</h2></div>
           <p>REAP would be glad to discuss it. These links open your own email program; nothing from this demonstration is included.</p>
           <div className="demo__move"><a className="demo__next" href={MAIL.discuss}>Discuss your installation</a><a href={MAIL.pilot}>Express interest in a pilot</a><a href="../">Return to the Experience Centre</a></div>
