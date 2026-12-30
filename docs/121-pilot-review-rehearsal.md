@@ -147,5 +147,5 @@ This is no approval by a person, and the way was built by the author of the prod
 | | State |
 |---|---|
 | **The rehearsal of the software (Stage 4)** | Complete for the synthetic way described here: it succeeds, the recovery was exercised on real PostgreSQL and examined by a role that did not build it, the defects of §6 are corrected and tested |
-| **Acceptance of private staging** | Not begun. There is no server ([107](107-staging-provisioning-checklist.md)). The recovery has to be done there once more by a person |
+| **Acceptance of private staging** | Not begun. There is no server ([107](107-staging-readiness.md)). The recovery has to be done there once more by a person |
 | **A pilot with a customer** | Not approved. It needs the agreements, the engineer and the people of §4 and §5 |

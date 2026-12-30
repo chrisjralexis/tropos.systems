@@ -27,7 +27,7 @@ never moved to another commit (a correction is a new version).
 
 ### One read-only question for each other product (Stage 3)
 
-- **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). Off by default, no outside model.
+- **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
 - **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
 
 ### One finding from Energy to the site and back (Stage 2)
