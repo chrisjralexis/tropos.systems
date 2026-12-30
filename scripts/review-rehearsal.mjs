@@ -128,6 +128,7 @@ async function rehearse(args) {
     LOSS = 'the loss of the system',
     JOB = 'a job that failed',
     CUT = 'a program that was killed in the middle of its work',
+    OLDER = 'older readings, and values that the portal corrected later',
     WARRANTY = 'an inverter that was exchanged under warranty',
     ACCESS = 'access that was taken back';
   /** An amount of money, in any of the ways in which one could be written to a technician. */
@@ -297,7 +298,7 @@ async function rehearse(args) {
     [
       'Timestamp,Generation (kWh)',
       ...list.flatMap((i) =>
-        Array.from({ length: 96 }, (_, q) => (skip(i, q) ? null : `${days[i]} ${clock(q)},${lit(q) ? QUARTER(i).toFixed(4) : '0'}`)).filter(Boolean),
+        Array.from({ length: 96 }, (_, q) => (skip(i, q) ? null : `${dayOf(i)} ${clock(q)},${lit(q) ? QUARTER(i).toFixed(4) : '0'}`)).filter(Boolean),
       ),
     ].join('\n') + '\n';
   const truth = days.reduce((a, _, i) => a + EXPECTED * share(i), 0),
@@ -623,6 +624,7 @@ async function rehearse(args) {
       (await sql(u, `SELECT state, attempts FROM outbound_messages WHERE recipient=$1`, [mail('s4.colleague')])).map((x) => `${x.state} ${x.attempts}`);
     check('one piece of work waits when the backup is made, and others are finished', [['queued 0'], true], [await letters(first), finished.length >= 10]);
     mkdirSync(backups, { recursive: true });
+    const lastEntry = (await sql(first, 'SELECT max(id)::int AS id FROM audit_events'))[0].id;
     let t0 = Date.now();
     sh('scripts/db-backup.sh', [backups], { DATABASE_URL: first });
     sh('scripts/objects-backup.sh', [backups], { OBJECT_STORAGE_DIR: objects });
@@ -677,11 +679,16 @@ async function rehearse(args) {
             .at(-1),
         ),
       restored = path.join(out, 'objects-restored');
-    let said = '';
+    // A worker that was forgotten goes on in the lost system and does the same work as the one of the copy, for example sends the same messages.
+    const alive = async () => (await sql(first, `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND usename = $1`, [login]))[0].n;
+    check('the lost system is really off: no program of it is connected any more', true, await until(async () => (await alive()) === 0));
+    let said = '',
+      ended = 0;
     try {
       said = sh('scripts/db-restore.sh', [newest('.dump')], { TARGET_DATABASE_URL: second });
     } catch (e) {
       said = `${e.stdout}${e.stderr}`;
+      ended = e.status;
     }
     times.restoreDatabase = Date.now() - t0;
     check(
@@ -689,7 +696,8 @@ async function rehearse(args) {
       true,
       /VERIFIED: restored copy matches.*triggers, rules, columns, indexes, views, functions and rights/.test(said),
     );
-    if (!/VERIFIED/.test(said)) step.note = said.slice(-600);
+    check('the restore came to its end: also the rights of the application, and the newer migrations', [0, true], [ended, /restored .* into the target/.test(said)]);
+    if (ended || !/VERIFIED/.test(said)) step.note = said.slice(-600);
     check('it says which work starts by itself in the copy', true, /Work that waits in this copy[^]*message\.send +1 ×/.test(said));
     let t1 = Date.now();
     sh('scripts/objects-restore.sh', [newest('.tar.gz'), restored]);
@@ -713,7 +721,15 @@ async function rehearse(args) {
     step.lost = (await held(first)).filter((x) => !kept.includes(x)).map((x) => x.split(' ')[1]);
     const since = sh('scripts/db-since.sh', [newest('.dump.manifest')], { DATABASE_URL: first });
     does('operator', 'read', 'what the runbook lists as missing');
-    check('the tool of the runbook names them, by action and without content', [true, false], [/field\.visit\.start/.test(since), /thick dust/.test(since)]);
+    // Every entry of the log from after the backup, read in the lost database itself, has to be in the list, and the tables that have more than before.
+    const missed = (await sql(first, `SELECT action, target_id FROM audit_events WHERE id > $1 AND category <> 'data_access' ORDER BY id`, [lastEntry])).filter(
+      (x) => !since.split('\n').some((l) => l.includes(x.action) && (!x.target_id || l.includes(x.target_id))),
+    );
+    check(
+      'the tool of the runbook lists everything that was recorded after the backup, by action and without content',
+      [[], true, true, false],
+      [missed, /field\.visit\.start/.test(since), /field_observations +0 rows then, 1 now/.test(since), /thick dust/.test(since)],
+    );
     check('exactly the two records from after the backup are lost', ['visit.transition', 'observation.create'], step.lost);
     times.workLost = lostAt - taken;
     const back = (await get(MGR, `/v1/energy/sites/${S}/reports`)).data;
@@ -728,6 +744,8 @@ async function rehearse(args) {
       ],
     );
     check('the issued report is the same to the last character, as a page and as a table', hashes(paper1), hashes(await papers(draft.revisionId)));
+    const editions = (u) => sql(u, 'SELECT revision_id, format, variant, sha256 FROM energy_report_artifacts ORDER BY 1, 2, 3');
+    check('every edition of it is there, also the one without amounts of money', await editions(first), await editions(second));
     check('the history of the equipment is the same', exchanged, await equipment());
     const own = cli(second, 'verify', { DATABASE_URL: url, OBJECT_STORAGE: 'local', OBJECT_STORAGE_DIR: restored, DEV_AUTH_SECRET: secret });
     check("the product's own check of the restored system passes", true, /all required checks passed/.test(own));
@@ -830,10 +848,18 @@ async function rehearse(args) {
         (await call(TECH, 'GET', finding)).status,
       ],
     );
-    const late = look('SYNTHETIC: noted after the access had ended');
+    const late = look('SYNTHETIC: noted after the access had ended'),
+      state = async () => (await sql(second, `SELECT state, (SELECT count(*)::int FROM field_measurements WHERE visit_id=v.id) AS measured FROM service_visits v WHERE id=$1`, [visit]))[0],
+      stood = await state(),
+      alsoLate = [
+        op('measurement.create', { parameter: 'dc_string_voltage', value: 1, unit: 'V', provenance: 'manual', observedAt: new Date().toISOString() }),
+        op('visit.transition', { action: 'submit' }, (await sql(second, 'SELECT version FROM service_visits WHERE id=$1', [visit]))[0].version),
+      ];
     does('technician', 'enter', 'a record, without knowing that the access has ended');
     check('a record from after the end of the access is kept apart', ['quarantined'], await send([late]));
+    check('so are a measurement and a step of the visit, and nothing of the visit changes', [['quarantined', 'quarantined'], stood], [await send(alsoLate), await state()]);
     does('field supervisor', 'read', 'the records that need a decision');
+    for (const x of alsoLate) await settle(x, 'discarded', 'SYNTHETIC: the customer was told');
     check(
       'it is applied nowhere: not when it came, and not by the decision about it',
       [[CRACK, DUST], false, [CRACK, DUST]],
@@ -901,6 +927,28 @@ async function rehearse(args) {
     near('the first report says what was known then', truth - lost, generationIn(paper1.csv), 0.1);
     near('the second says the whole', truth, generationIn(paper2.csv), 0.1);
     check('and that nothing is missing in it', ['1.0000', 'yes'], wholeness(paper2.csv));
+    trouble = OLDER;
+    // More lines than Tropos writes at a time (1,000), and then values for times that it knows already.
+    const TWELVE = Array.from({ length: 12 }, (_, i) => i - 12),
+      f3 = await bring(file(TWELVE));
+    const known = async () =>
+      (
+        await sql(second, `SELECT count(*)::int AS n, round(sum(generation_kwh)::numeric, 1)::float AS kwh FROM energy_intervals WHERE energy_site_id=$1 AND interval_start < $2`, [
+          S,
+          `${days[0]}T04:00:00Z`,
+        ])
+      )[0];
+    const older = Number((12 * EXPECTED * share(0)).toFixed(1));
+    check('the twelve days before arrive in one file: as many readings as it has lines, and their energy', [1152, { n: 1152, kwh: older }], [f3.written, await known()]);
+    const right = [`${dayOf(-3)} 12:00`, `${dayOf(-3)} 12:15`],
+      f4 = await bring(`Timestamp,Generation (kWh)\n${right.map((x) => `${x},1.0000`).join('\n')}\n`);
+    check(
+      'two values are corrected by a later file: no reading more, and the energy of the new values',
+      [{ n: 1152, kwh: Number((older - 2 * QUARTER(0) + 2).toFixed(1)) }, 2],
+      [await known(), f4.corrected],
+    );
+    check('neither report knows of it: both are what was issued', [hashes(paper1), hashes(paper2)], [hashes(await papers(draft.revisionId)), hashes(await papers(id2))]);
+    trouble = null;
     end();
 
     begin('The follow-up: the order is closed, and nothing is called recovered');
@@ -1026,6 +1074,11 @@ async function rehearse(args) {
       'every entry has a person and a time',
       true,
       trail.every((x) => x.actor_user_id && x.occurred_at),
+    );
+    check(
+      'every file that was taken stands in the log with the person, and the one that broke off does not',
+      [5, 1],
+      (await sql(second, `SELECT count(*)::int AS n, count(DISTINCT actor_user_id)::int AS who FROM audit_events WHERE action='energy.import.csv' AND id > $1`, [firstEntry])).flatMap((x) => [x.n, x.who]),
     );
     // Every decision that was counted, against the entries of the restored database: which action, by whom, how often. An entry that is missing shows here.
     const wanted = {},
