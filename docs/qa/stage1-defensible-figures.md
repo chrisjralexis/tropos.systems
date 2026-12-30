@@ -1,6 +1,6 @@
 # Stage 1: figures that can be defended
 
-**30 December 2026.** Four findings about issued figures, reproduced on `0e8d9c5` and corrected. All data is synthetic. The work is a local change for review: nothing was published and no issued report was touched.
+**30 December 2026.** Four findings about issued figures, reproduced on `0e8d9c5` and corrected. All data is synthetic. The work is a pull request for review ([#121](https://github.com/chrisjralexis/tropos.systems/pull/121)): nothing was published and no issued report was touched.
 
 What this page is not: the approval of an engineer. The software, the reference cases and the hostile tests were written by AI in separate roles. That finds errors; it does not make a figure right for a customer ([109 §5](../109-independent-assessment-packages.md#5--energy-calculations-and-reports)).
 
