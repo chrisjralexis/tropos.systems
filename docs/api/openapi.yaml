@@ -1156,7 +1156,7 @@ components:
     EnergySiteSummary:
       type: object
       description: One facility over a period, in its own calendar. Energy is in kWh over usable 15-minute intervals; null means that there is no reading, never zero
-      required: [id, tenantId, name, portfolio, segment, dcKwp, parish, commissionedOn, closedOn, lifecycle, chargingSiteId, recordKind, acKw, locationPrecision, period, generationKwh, consumptionKwh, gridImportKwh, gridExportKwh, provenance, timezone, selfConsumption, selfSufficiency, specificYield, performanceRatio, expectedKwh, underperformance, avoidedKgCo2, emissionFactorId, estimatedSavings, tariffsConfirmed, dataCompleteness, latestIntervalAt, telemetryFreshness, latestGenerationKwh, latestProvenance, dataByFile, openAlarms, devices, source]
+      required: [id, tenantId, name, portfolio, segment, dcKwp, parish, commissionedOn, closedOn, lifecycle, chargingSiteId, recordKind, acKw, locationPrecision, period, generationKwh, consumptionKwh, gridImportKwh, gridExportKwh, provenance, timezone, selfConsumption, selfSufficiency, specificYield, performanceRatio, expectedKwh, underperformance, avoidedKgCo2, emissionFactorId, estimatedSavings, systemSavings, figureNotes, solarEvidence, tariffsConfirmed, dataCompleteness, latestIntervalAt, telemetryFreshness, latestGenerationKwh, latestProvenance, dataByFile, openAlarms, devices, source]
       properties:
         id: { type: string }
         tenantId: { type: string }
@@ -1182,15 +1182,40 @@ components:
           required: [generation, consumption, gridImport, gridExport]
           properties: { generation: { $ref: '#/components/schemas/EnergyProvenance' }, consumption: { $ref: '#/components/schemas/EnergyProvenance' }, gridImport: { $ref: '#/components/schemas/EnergyProvenance' }, gridExport: { $ref: '#/components/schemas/EnergyProvenance' } }
         timezone: { type: string }
-        selfConsumption: { type: [number, 'null'], description: 'share of the generation used on site, 0 to 1; null: too few intervals have both readings' }
-        selfSufficiency: { type: [number, 'null'], description: 'share of the demand met on site, 0 to 1' }
+        selfConsumption: { type: [number, 'null'], description: 'share of the generation of the period that was used on site, 0 to 1; null: the readings do not prove it, and figureNotes says why (a battery took part of it, or the export was not read)' }
+        selfSufficiency: { type: [number, 'null'], description: 'share of the consumption that the generation of the period supplied, 0 to 1; null as above. What a battery gave from the grid or from before the period is not solar' }
         specificYield: { type: [number, 'null'], description: kWh per kWp }
         performanceRatio: { type: [number, 'null'], description: 'null without measured irradiation' }
         expectedKwh: { type: number, description: a model for the days that have readings }
         underperformance: { type: [object, 'null'], required: [ratio, severity, basis], properties: { ratio: { type: number }, severity: { type: string, enum: [none, watch, investigate] }, basis: { type: string, enum: [irradiance-adjusted, expected-yield] } } }
         avoidedKgCo2: { type: [number, 'null'] }
         emissionFactorId: { type: [string, 'null'], description: 'null: no factor for this territory, and then no avoided emissions' }
-        estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'an estimate, never a bill; null without permission to see money' }
+        estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'from the solar energy alone; an estimate, never a bill; null without permission to see money, and when the readings do not prove it (figureNotes)' }
+        systemSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'what the bill of the whole installation changed by, solar and battery together; negative: it went up. Only for a facility with a battery; null without permission to see money. Not to be added to estimatedSavings' }
+        figureNotes:
+          type: object
+          description: 'for a person: why a figure is null, or which part of the energy it rests on; null: nothing to say. The two about money are null without permission to see money'
+          required: [selfConsumption, selfSufficiency, estimatedSavings, systemSavings]
+          properties: { selfConsumption: { type: [string, 'null'] }, selfSufficiency: { type: [string, 'null'] }, estimatedSavings: { type: [string, 'null'] }, systemSavings: { type: [string, 'null'] } }
+        solarEvidence:
+          type: [object, 'null']
+          description: 'what the figures of solar use rest on, each with its denominator; null: the facility was not in service or has no readings. That a reading arrived (dataCompleteness) does not mean that every meter was in it'
+          required: [battery, expectedQuarters, expectedDaylight, readings, daylightGeneration, pairedQuarters, generationKwh, supportedKwh, exportable, importable]
+          properties:
+            battery: { type: boolean, description: 'one is recorded for the period, or was read' }
+            expectedQuarters: { type: integer, description: 'quarter hours in service, up to now' }
+            expectedDaylight: { type: integer, description: 'of these, between 06:00 and 18:00 in the calendar of the facility' }
+            readings:
+              type: object
+              description: usable readings of each channel, in quarter hours; null for a battery that does not exist
+              required: [generation, consumption, gridImport, gridExport, batteryCharge, batteryDischarge]
+              properties: { generation: { type: integer }, consumption: { type: integer }, gridImport: { type: integer }, gridExport: { type: integer }, batteryCharge: { type: [integer, 'null'] }, batteryDischarge: { type: [integer, 'null'] } }
+            daylightGeneration: { type: integer }
+            pairedQuarters: { type: integer, description: 'quarter hours with every reading that the solar figures need' }
+            generationKwh: { type: number }
+            supportedKwh: { type: number, description: 'generation of the paired quarter hours: the solar figures need at least 95 % of generationKwh' }
+            exportable: { type: object, required: [all, read], description: 'kWh that could have been exported, and the part of it with an export reading beside it', properties: { all: { type: number }, read: { type: number } } }
+            importable: { type: object, required: [all, read], description: 'the same for the grid import', properties: { all: { type: number }, read: { type: number } } }
         tariffsConfirmed: { type: boolean }
         dataCompleteness: { type: [number, 'null'], description: 'received share of the expected intervals while the facility was in service, 0 to 1; null: it was not in service' }
         daylightCompleteness: { type: [number, 'null'], description: 'the same share of the intervals between 06:00 and 18:00 in the calendar of the facility. Near 1 beside a dataCompleteness near 0.5: the source has no readings at night' }
@@ -1224,7 +1249,7 @@ components:
         portfolio:
           type: object
           description: 'Totals of the facilities that have readings, with their number. Outside the demonstration, synthetic facilities are in no total'
-          required: [sites, dcKwp, closedSites, closedInPeriod, excludedSyntheticSites, generationKwh, generationSitesReporting, avoidedKgCo2, avoidedSitesReporting, openAlarms, estimatedSavings]
+          required: [sites, dcKwp, closedSites, closedInPeriod, excludedSyntheticSites, generationKwh, generationSitesReporting, avoidedKgCo2, avoidedSitesReporting, openAlarms, estimatedSavings, billChange, billChangeSitesReporting, billChangeSites]
           properties:
             sites: { type: integer, description: without closed ones }
             dcKwp: { type: number }
@@ -1236,7 +1261,10 @@ components:
             avoidedKgCo2: { type: [number, 'null'] }
             avoidedSitesReporting: { type: integer }
             openAlarms: { type: integer }
-            estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'null also when the facilities have more than one currency' }
+            estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'the sum of estimatedSavings of all facilities in service; null when one of them has none, when they have more than one currency, and without permission to see money' }
+            billChange: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'what the bills changed by: of each facility the whole installation where it has a battery (systemSavings), otherwise its solar energy (without a battery the same). null when no facility has a figure, when they have more than one currency, and without permission to see money' }
+            billChangeSitesReporting: { type: [integer, 'null'], description: 'facilities in billChange. Fewer than billChangeSites: a partial sum, and to be called one. null without permission to see money' }
+            billChangeSites: { type: [integer, 'null'], description: 'facilities in service in the period' }
         period: { $ref: '#/components/schemas/EnergyCalendarPeriod' }
         simulated: { type: boolean, description: 'true: at least one figure rests on simulated readings' }
     EnergyCalendarPeriod: { type: object, required: [from, to, timeZone, basis], properties: { from: { type: string, format: date }, to: { type: string, format: date, description: exclusive }, timeZone: { type: string }, basis: { type: string } } }
@@ -1382,7 +1410,7 @@ components:
         dataBasis: { type: string, enum: [none, synthetic, mixed, reported, measured], description: 'reported: a file or a portal supplied the readings, in whole or in part; measured: a meter or device delivered all of them' }
         kpis:
           type: array
-          description: 'empty for a planned facility; estimated_savings only with permission to see money'
+          description: 'empty for a planned facility; estimated_savings and system_savings only with permission to see money, the latter only with a battery'
           items:
             type: object
             required: [id, value, unit, provenance, method]
@@ -1393,6 +1421,8 @@ components:
               provenance: { $ref: '#/components/schemas/EnergyProvenance' }
               method: { $ref: '#/components/schemas/EnergyKpiMethod' }
               note: { type: string }
+              reason: { type: string, enum: [no_readings, no_generation, no_consumption, battery_not_metered, export_not_read, import_not_read, consumption_not_read, generation_gaps, consumption_gaps, energy_not_supported, solar_in_battery, solar_and_battery_mixed, readings_contradict, export_above_sources], description: 'why there is no value, for a program; note says it to a person' }
+              partial: { type: boolean, description: 'the value covers only the part of the period that note names; not to be scaled, compared with another period or added to a year without it' }
         note: { type: string }
         recommendations:
           type: array
@@ -1626,8 +1656,9 @@ components:
       allOf:
         - { $ref: '#/components/schemas/EnergyReportRevision' }
         - type: object
-          required: [preparedByName, approvedByName, issuedByName, withdrawnByName, replacedBy, events, acknowledgements]
+          required: [preparedByName, approvedByName, issuedByName, withdrawnByName, replacedBy, openQuestions, events, acknowledgements]
           properties:
+            openQuestions: { type: array, items: { type: string }, description: 'readings behind the report that contradict each other; the approval then needs a note of what was checked. Only for the people who work on reports; empty for others' }
             preparedByName: { type: [string, 'null'] }
             approvedByName: { type: [string, 'null'] }
             issuedByName: { type: [string, 'null'] }

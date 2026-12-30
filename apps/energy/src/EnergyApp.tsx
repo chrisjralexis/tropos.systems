@@ -32,6 +32,7 @@ import { answeredBy } from './unanswered';
 import { SiteAlarms, SiteJobs, type AlarmRow, type JobRow } from './SiteWork';
 import { ReportingConsentCard } from './Reporting';
 import { Template } from './Template';
+import { sentence } from './savings';
 import { onDay, chartPeriod, periodStart, periodWords } from './dates';
 
 const API = (import.meta.env.VITE_TROPOS_API_URL as string | undefined) ?? '/api';
@@ -305,10 +306,10 @@ export function EnergyApp() {
       isPlanned ? tile(`GENERATION (${PERIOD_LABEL[bucket]})`, '—', 'unavailable', 'Planned facility — no telemetry until commissioning') : tile(`GENERATION (${PERIOD_LABEL[bucket]})`, fmtKwh(d.generationKwh), weakestSrc([d.provenance?.generation]), `Expected ${fmtKwh(d.expectedKwh)} (estimated)`),
       d.performanceRatio == null ? tile('PERFORMANCE RATIO', '—', 'unavailable', isPlanned ? 'Not commissioned' : 'No irradiance sensor on site') : tile('PERFORMANCE RATIO', pct(d.performanceRatio), weakestSrc([d.provenance?.generation, 'calculated']), 'IEC 61724-1 simplified'),
       // C.9.0 (KPI-01): a ratio is only as good as its weakest input; derived from simulated data it is simulated, not "calculated".
-      tile('SELF-CONSUMPTION', pct(isPlanned ? null : d.selfConsumption), isPlanned || d.selfConsumption == null ? 'unavailable' : weakestSrc([d.provenance?.generation, d.provenance?.gridExport, 'calculated']), 'Share of generation used on site'),
-      tile('SELF-SUFFICIENCY', pct(isPlanned ? null : d.selfSufficiency), isPlanned || d.selfSufficiency == null ? 'unavailable' : weakestSrc([d.provenance?.consumption, d.provenance?.gridImport, 'calculated']), 'Share of load met without the grid'),
+      tile('SELF-CONSUMPTION', pct(isPlanned ? null : d.selfConsumption), isPlanned || d.selfConsumption == null ? 'unavailable' : weakestSrc([d.provenance?.generation, d.provenance?.gridExport, 'calculated']), isPlanned || !d.figureNotes?.selfConsumption ? 'Share of the solar energy used on site' : sentence(d.figureNotes.selfConsumption)),
+      tile('SOLAR SHARE OF USE', pct(isPlanned ? null : d.selfSufficiency), isPlanned || d.selfSufficiency == null ? 'unavailable' : weakestSrc([d.provenance?.consumption, d.provenance?.gridImport, 'calculated']), isPlanned || !d.figureNotes?.selfSufficiency ? 'Share of the consumption supplied by the sun' : sentence(d.figureNotes.selfSufficiency)),
       isPlanned ? tile('GRID IMPORT / EXPORT', '—', 'unavailable', 'No interface meter data yet', { size: '18px' }) : tile('GRID IMPORT / EXPORT', [d.gridImportKwh, d.gridExportKwh].map((v) => fmtKwh(v).replace(' ', '\u00A0')).join(' / '), weakestSrc([d.provenance?.gridImport, d.provenance?.gridExport]), d.gridImportKwh == null || d.gridExportKwh == null ? 'One direction has no meter data — shown as —' : 'Site interface meter', { size: '18px' }),
-      tile('DATA COMPLETENESS', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of expected 15-min intervals'),
+      tile('READINGS RECEIVED', isPlanned ? '—' : pct(d.dataCompleteness), isPlanned ? 'unavailable' : 'calculated', !isPlanned && nightsOnly(d) ? 'Every reading by day; the source has none at night' : 'Share of the expected 15-minute readings'),
     ];
     // B53: a day without data keeps its place. A channel that sent nothing is "—", never 0.
     // Before the first and after the last day of operation no day is "without data" (C.11A).

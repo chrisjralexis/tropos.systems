@@ -169,7 +169,7 @@ Folder: `packages/shared/src`
 | [`domain/contributions.ts`](../../../packages/shared/src/domain/contributions.ts) | Cross-product reporting (Phase C.5.5): commercial Tropos data (Operations, Energy) offered to a jurisdiction's institutions as AGGREGATE contributions. |
 | [`domain/data-precedence.ts`](../../../packages/shared/src/domain/data-precedence.ts) | Data-source precedence for energy intervals (docs/53 §1). |
 | [`domain/emissions.ts`](../../../packages/shared/src/domain/emissions.ts) | Versioned emission factors. Every avoided-emissions figure must cite the factor version it used. |
-| [`domain/energy.ts`](../../../packages/shared/src/domain/energy.ts) | Renewable energy performance metrics — methodology tropos.energy.v1. |
+| [`domain/energy.ts`](../../../packages/shared/src/domain/energy.ts) | Renewable energy performance metrics — methodology tropos.energy.v2. |
 | [`domain/kpis.ts`](../../../packages/shared/src/domain/kpis.ts) | Energy performance indicators: methodology registry + pure calculations. |
 | [`domain/lists.ts`](../../../packages/shared/src/domain/lists.ts) | What to say below a list that Core cut at its limit (C.10.7). |
 | [`domain/periods.ts`](../../../packages/shared/src/domain/periods.ts) | Local reporting periods. Timestamps are stored in UTC; a "day", "month" or "year" in a report is the calendar period in the site's (or territory's) IANA time zone. |

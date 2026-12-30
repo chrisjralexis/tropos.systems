@@ -18,21 +18,21 @@ test('open alarms and a large shortfall mean investigate, with the evidence name
 test('C.10.8: where readings come by file, the days after the last file are not a gap; a gap inside the files is', () => {
   const file = { ...base, dataByFile: true, latestIntervalAt: '2026-11-11T03:45:00Z', commissionedOn: '2024-01-01', period: { from: '2026-10-22T04:00:00Z', to: '2026-11-21T04:00:00Z' } };
   assert.equal(attentionOf({ ...file, dataCompleteness: 20 / 30 }), null);
-  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 15 / 30 }), { level: 'watch', reasons: ['data completeness 75 % up to the last file'] });
+  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 15 / 30 }), { level: 'watch', reasons: ['readings received 75 % up to the last file'] });
   assert.equal(attentionOf({ ...file, commissionedOn: '2026-11-01', dataCompleteness: 10 / 20 }), null); // in service for the last twenty days
-  assert.deepEqual(attentionOf({ ...file, dataByFile: false, dataCompleteness: 20 / 30 })!.reasons, ['data completeness 67 %']);
+  assert.deepEqual(attentionOf({ ...file, dataByFile: false, dataCompleteness: 20 / 30 })!.reasons, ['readings received 67 %']);
 });
 test('C.10.9: a source without readings at night is not a facility to look at; a gap by day is', () => {
   assert.equal(attentionOf({ ...base, dataCompleteness: 0.5, daylightCompleteness: 1 }), null);
   assert.equal(attentionOf({ ...base, dataCompleteness: 0.52, daylightCompleteness: 0.99 }), null); // a few readings at dusk
-  for (const [all, day] of [[0.5, 0.5], [0.5, 0.94], [0.8, 1], [0.5, undefined]] as const) assert.deepEqual(attentionOf({ ...base, dataCompleteness: all, daylightCompleteness: day })!.reasons, [`data completeness ${Math.round(all * 100)} %`], `${all} ${day}`);
+  for (const [all, day] of [[0.5, 0.5], [0.5, 0.94], [0.8, 1], [0.5, undefined]] as const) assert.deepEqual(attentionOf({ ...base, dataCompleteness: all, daylightCompleteness: day })!.reasons, [`readings received ${Math.round(all * 100)} %`], `${all} ${day}`);
   // By file: twenty of thirty days have come, each of them without its night.
   const file = { ...base, dataByFile: true, latestIntervalAt: '2026-11-11T03:45:00Z', commissionedOn: '2024-01-01', period: { from: '2026-10-22T04:00:00Z', to: '2026-11-21T04:00:00Z' } };
   assert.equal(attentionOf({ ...file, dataCompleteness: 10 / 30, daylightCompleteness: 20 / 30 }), null);
-  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 8 / 30, daylightCompleteness: 16 / 30 })!.reasons, ['data completeness 40 % up to the last file']);
+  assert.deepEqual(attentionOf({ ...file, dataCompleteness: 8 / 30, daylightCompleteness: 16 / 30 })!.reasons, ['readings received 40 % up to the last file']);
 });
 test('data gaps and missing data are watch items, not inferred faults', () => {
-  assert.deepEqual(attentionOf({ ...base, dataCompleteness: 0.82 }), { level: 'watch', reasons: ['data completeness 82 %'] });
+  assert.deepEqual(attentionOf({ ...base, dataCompleteness: 0.82 }), { level: 'watch', reasons: ['readings received 82 %'] });
   assert.deepEqual(attentionOf({ ...base, generationKwh: null, underperformance: null }), { level: 'watch', reasons: ['no generation data in the period'] });
 });
 test('C.10.1: with measured sunlight the reason is a performance ratio, not a share of expected generation', () => {
@@ -55,7 +55,7 @@ const work = (over: Partial<SiteWork> = {}): SiteWork => ({ siteId: 's1', siteNa
 const site = (id: string, over = {}) => ({ ...base, id, name: id.toUpperCase(), portfolio: 'P', ...over });
 test('C.10.3B: work, alarms, findings, output and data are one list, the most serious reason first', () => {
   assert.deepEqual(attentionOf({ ...base, openAlarms: 1, dataCompleteness: 0.5 }, work({ overdue: 2, dueSoon: 1, severeFindings: 1, openAlarms: { critical: 0, major: 1, minor: 0 } })),
-    { level: 'investigate', reasons: ['2 jobs overdue', '1 open alarm', '1 open critical or major finding', 'data completeness 50 %', '1 job due within 7 days'] });
+    { level: 'investigate', reasons: ['2 jobs overdue', '1 open alarm', '1 open critical or major finding', 'readings received 50 %', '1 job due within 7 days'] });
   assert.deepEqual(attentionOf(base, work({ dueSoon: 1 })), { level: 'watch', reasons: ['1 job due within 7 days'] });
   assert.equal(attentionOf(base, work()), null);
 });

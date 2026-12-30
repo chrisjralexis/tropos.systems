@@ -6,9 +6,10 @@ import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 import { nightsOnly, received } from './attention';
 import { onDay } from './dates';
+import { worth } from './savings';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
-  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile' | 'daylightCompleteness'> & Partial<Pick<EnergySiteSummaryDto, 'period'>> & { timezone?: string };
+  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile' | 'daylightCompleteness'> & Partial<Pick<EnergySiteSummaryDto, 'period' | 'systemSavings' | 'figureNotes' | 'solarEvidence'>> & { timezone?: string };
 /** Work on the site that somebody still has to act on (C.10.3A). `mine`: this person does the work; otherwise a customer. */
 export type Work = { overdue: number; open: number; awaiting: number; mine: boolean };
 export function workToDo(orders: { state: string; dueOn: string | null; customerAck?: unknown }[], today: string, mine: boolean): Work {
@@ -106,8 +107,9 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
     : { a: 'No action needed', tab: w.open ? 'maintenance' : 'reports', tone: 'ok',
       detail: w.open ? `Your service provider has ${jobs(w.open, 'open ')} here${w.overdue ? `, ${w.overdue} past the due date` : ''}` : `No alarms, data gaps, low output or open work${byFile ? ` up to ${onDay(s.latestIntervalAt, s.timezone)}` : ''}${w.mine && w.awaiting ? `. ${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for the customer to confirm` : ''}` };
   out.push({ q: 'What should I do?', a: action.a, tone: action.tone, detail: action.detail, tab: action.tab });
-  out.push(planned ? na('What is the financial impact?') : s.estimatedSavings == null ? { q: 'What is the financial impact?', a: '—', tone: 'neutral', detail: 'Not shared with your role, or no tariff recorded' }
-    : { q: 'What is the financial impact?', a: fmtMoney(s.estimatedSavings.amountMinor, s.estimatedSavings.currency), tone: 'info', detail: 'Estimated savings from recorded tariffs; not invoiced revenue', tab: 'reports' });
+  const { amount, detail } = worth(s);
+  out.push(planned ? na('What is the financial impact?') : !amount ? { q: 'What is the financial impact?', a: '—', tone: 'neutral', detail }
+    : { q: 'What is the financial impact?', a: fmtMoney(amount.amountMinor, amount.currency), tone: 'info', detail, tab: 'reports' });
   return out;
 }
 

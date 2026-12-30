@@ -13,6 +13,19 @@ never moved to another commit (a correction is a new version).
 
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 
+### Figures that can be defended (Stage 1, findings F01 to F04)
+
+- **Fixed (Energy):** the unit that a file names is read everywhere: in the heading, in a column, in a line below the headings, as a multiplier. Anything but kWh is refused; nothing is converted or concluded from the size of a value. A file with a column *unit: MWh* was imported as kWh, and an approved report said 0 kWh instead of 240.
+- **Fixed (Energy):** a forecast, a budget or a plan is refused however the file marks it, also with yes, true, 1 or ✓ in a column *Forecast* and in the heading of the values. 96 kWh of a forecast were reported as generation.
+- **Fixed (Energy):** what a battery took from the grid and exported is no longer counted as exported solar energy. Self-consumption, the solar share of the consumption and the savings are shown when the readings prove them, otherwise "—" with the reason. A day with 100 % self-consumption and EC$ 48.00 was reported as 66.7 % and EC$ 38.40.
+- **Fixed (Energy):** coverage counts energy, not rows. One missing export reading at the only quarter hour with generation gave savings of EC$ 0.00 beside "100 % complete"; now the amount is not known and the report says of how much solar energy the export was read.
+- **Added (Energy):** for a facility with a battery, the estimated change of the bill of the whole installation (`system_savings`), beside the savings from solar energy and never added to it. It is hidden from roles that may not see money like the other one.
+- **Added (Energy):** partial figures are marked (`partial`) and name what they cover; days whose readings contradict each other are left out and named; the report has a table of what its figures rest on.
+- **Added (Energy):** a report is not submitted, approved or issued when its figures, its tariffs or its method have changed since it was prepared; drafts of a schedule too. Contradicting readings need a note of the approver. Issued documents do not change.
+- **Changed (Energy):** methodology `tropos.energy.v2`, report renderer 3.0. "Data completeness" is called "Readings received", because a received row can lack a meter. A small amount of energy is no longer printed as 0 kWh, and "0 alarms" no longer stands where nothing reports them.
+- **Changed (API):** `EnergySiteSummary` has `systemSavings`, `figureNotes` and `solarEvidence`; the portfolio `billChange` with the number of facilities in it; an indicator `reason` or `partial`; a revision `openQuestions`. `selfSufficiency` is the share of the consumption supplied by the generation of the period.
+- **Operational validation required:** the limits of the policy (95, 90 and 50 %; 3, 2 and 1 %) and the rule for batteries need the confirmation of a qualified engineer ([53 §2a](docs/53-energy-data.md)). Files imported before this version can be checked again as described there.
+
 ### Independent audit of 28 December 2026 (C.11I)
 
 - **Fixed (Energy):** what a file says about its readings is kept. Readings marked simulated, forecast or planned are refused; estimated and calculated ones stay so in every figure; doubtful values are not taken over. Outside an export of Tropos these columns were ignored, and simulated readings were stored as reported.

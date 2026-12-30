@@ -12,7 +12,7 @@ import { ApiError, notFound } from '../http/errors';
 import { instrumentEvidenceAccess, visitEvidenceAccess } from './field';
 import { ADAPTERS, adapter } from '../integrations/energy/vendors';
 import { generateIntervals } from '../integrations/energy/synthetic';
-import { reportCsv, reportHtml, type ReportKind } from '../services/energy-report';
+import { reportCsv, reportHtml, restricted, type ReportKind } from '../services/energy-report';
 import { buildReportInput } from '../services/energy-report-input';
 import { assertWithinLimit } from './saas';
 import { validateUpload } from '../storage/objects';
@@ -360,7 +360,7 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
     const money = hasPerm(p, 'reports.tenant', site.tenant_id as string);
     const built = await buildReportInput(deps, ctxFor(p, 'energy.read'), site.id as string, from, to, money, rq.kind);
     if (!built) throw notFound('energy site');
-    const input = money ? built.input : { ...built.input, showMoney: false, site: { ...built.input.site, estimatedSavings: null }, kpis: built.input.kpis?.map((k) => (k.id === 'estimated_savings' ? { ...k, value: null } : k)) };
+    const input = money ? built.input : { ...built.input, ...restricted(built.input) };
     const csv = reportCsv(input);
     return { ...built, input, from, to, csv, sha256: createHash('sha256').update(csv).digest('hex') };
   }

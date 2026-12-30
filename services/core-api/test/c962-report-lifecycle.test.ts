@@ -50,7 +50,7 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'performance', from: '2026-11-01', to: '2026-10-01' } })).status).toBe(400);
     expect((await h.req('POST', `/v1/energy/sites/${SITE}/reports`, { as: U.energyMgr, body: { kind: 'commissioning' } })).status).toBe(400);
     const rev = (await sql('SELECT * FROM energy_report_revisions WHERE id=$1', [rv])).rows[0]!;
-    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/2.9' });
+    expect(rev).toMatchObject({ state: 'draft', revision: 1, prepared_by: 'usr_energymgr', contains_financial: true, renderer_version: 'tropos.energy.report/3.0' });
   });
 
   it('only people with energy.write on the site prepare; customers and technicians never see drafts', async () => {
@@ -139,7 +139,7 @@ describe('report lifecycle: preparation, review and the two-person rule', () => 
     const snap = (await sql('SELECT snapshot, content_sha256 FROM energy_report_revisions WHERE id=$1', [rv])).rows[0]!;
     expect(snap.content_sha256).toBe(sha(canonical(snap.snapshot)));
     const s = snap.snapshot as Record<string, any>;
-    expect(s).toHaveProperty('alarms'); expect(s).toHaveProperty('workOrders'); expect(s).toHaveProperty('financial'); expect(s.methodology).toBe('tropos.energy.v1');
+    expect(s).toHaveProperty('alarms'); expect(s).toHaveProperty('workOrders'); expect(s).toHaveProperty('financial'); expect(s.methodology).toBe('tropos.energy.v2');
     const mutate = (f: (x: any) => void) => { const c = structuredClone(s); f(c); return sha(canonical(c)); };
     const base = sha(canonical(s));
     expect(mutate((x) => { x.workOrders.push({ kind: 'corrective', title: 'x', state: 'open', dueOn: null, findings: null }); })).not.toBe(base);

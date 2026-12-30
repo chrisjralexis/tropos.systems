@@ -7,11 +7,12 @@
 //  • unknown values are "—"; synthetic data is labelled by the provenance tag; money keeps its currency.
 import { useMemo, useState } from 'react';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
+import { billNote, type Amount } from './savings';
 import { AttentionCard, type Missing } from './AttentionCard';
 import { attentionList, attentionOf, nightsOnly, type SiteWork } from './attention';
 import { Badge, Button, Card, DataTable, EmptyState, MetricCard, MetricGrid, Notice, ProvenanceTag, replaceAddress, SearchField, Segmented, Select, Skeleton, fmtMoney, fmtNumber, type Provenance, type Tone } from '@tropos/ui-web';
 
-type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; estimatedSavings: { amountMinor: number; currency: string } | null };
+type Pf = { sites: number; closedInPeriod?: number; dcKwp: number; excludedSyntheticSites: number; generationKwh: number | null; generationSitesReporting: number; avoidedKgCo2: number | null; avoidedSitesReporting: number; openAlarms: number; billChange?: Amount | null; billChangeSites?: number | null; billChangeSitesReporting?: number | null };
 /** Generation against the expected-yield model. The column used to show the performance ratio for sites with a sunlight
  *  sensor, so the same heading meant two different things (C.10.1). null = nothing to compare. */
 export function vsExpected(s: Pick<EnergySiteSummaryDto, 'lifecycle' | 'generationKwh' | 'expectedKwh'>): number | null {
@@ -42,7 +43,7 @@ export function PortfolioLoading() {
     <div className="tp-root tp-stack" style={{ marginTop: 20 }}>
       <p role="status" className="tp-sr">Loading from Tropos Core…</p>
       <MetricGrid label="Portfolio summary, loading">
-        {['Operating capacity', 'Planned capacity', 'Generation, last 30 days', 'Sites needing attention', 'Open alarms', 'Mean data completeness', 'Estimated savings'].map((l) => <MetricCard key={l} label={l} value={null} loading />)}
+        {['Operating capacity', 'Planned capacity', 'Generation, last 30 days', 'Sites needing attention', 'Open alarms', 'Mean readings received', 'Estimated bill savings'].map((l) => <MetricCard key={l} label={l} value={null} loading />)}
       </MetricGrid>
       <Card title="Needs attention"><Skeleton height={64} /></Card>
       <Card title="Sites"><Skeleton height={160} /></Card>
@@ -93,9 +94,8 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
           source={SRC[weakest([...operating, ...closed].map((s) => s.provenance?.generation))] ?? 'none'} note={pf ? `${pf.generationSitesReporting} of ${operating.length} operating sites reporting${pf.closedInPeriod ? `, and ${pf.closedInPeriod} until ${pf.closedInPeriod === 1 ? 'it was' : 'they were'} closed` : ''}; gaps are not filled` : undefined} />
         <MetricCard label="Sites needing attention" value={queue.length} note={queue.length ? `${queue.filter((r) => r.attention.level === 'investigate').length} to investigate` : 'None'} />
         <MetricCard label="Open alarms" value={pf?.openAlarms ?? '—'} source="reported" />
-        <MetricCard label="Mean data completeness" value={pct(completeness)} source="calculated" note="Share of expected 15-minute intervals, operating sites" />
-        <MetricCard label="Estimated savings" value={pf?.estimatedSavings ? fmtMoney(pf.estimatedSavings.amountMinor, pf.estimatedSavings.currency) : '—'} source={pf?.estimatedSavings ? 'estimated' : 'none'}
-          note={pf?.estimatedSavings ? 'Estimate from recorded tariffs; not invoiced revenue' : 'Not shared with your role, or no tariff recorded'} />
+        <MetricCard label="Mean readings received" value={pct(completeness)} source="calculated" note="Share of the expected 15-minute readings, operating sites" />
+        <MetricCard label="Estimated bill savings" value={pf?.billChange ? fmtMoney(pf.billChange.amountMinor, pf.billChange.currency) : '—'} source={pf?.billChange ? 'estimated' : 'none'} note={billNote(pf)} />
       </MetricGrid>
 
       <AttentionCard rows={queue} missing={missing} loading={loadingWork} period={periodLabel} />

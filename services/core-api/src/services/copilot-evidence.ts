@@ -4,7 +4,7 @@
 // it is an estimate, and what the calculation noted about it (why a value is missing, how much of the period it covers).
 // The cautions are written by Tropos from the same calculations, never by a model, and are shown with or without an AI
 // answer. They contain no threshold of their own: only what was recorded or what the calculation already decided.
-import { KPI_METHODS, localDate, type KpiValue } from '@tropos/shared';
+import { KPI_METHODS, localDate, MONEY_KPIS, type KpiValue } from '@tropos/shared';
 import type { DataBasis } from './energy-report';
 import type { Evidence } from './intelligence';
 
@@ -22,8 +22,8 @@ export function copilotEvidence(kpis: KpiValue[], o: { from: Date; to: Date; day
     // `to` is the start of the day after the period: the last day of the period is the one before it.
     { ref: 'context:period', label: `Period: last ${o.days} days`, value: `${day(o.from)} to ${day(new Date(o.to.getTime() - 1))}`, unit: null, quality: 'context' },
     // Money only for a role that may see it, and only in a known currency (C.9.0 COP-01): stored in minor units, given in major.
-    ...kpis.filter((k) => (o.money && o.currency) || k.id !== 'estimated_savings').map((k): Evidence => {
-      const m = method(k.id), money = k.id === 'estimated_savings', note = noteOf(k);
+    ...kpis.filter((k) => (o.money && o.currency) || !MONEY_KPIS.has(k.id)).map((k): Evidence => {
+      const m = method(k.id), money = MONEY_KPIS.has(k.id), note = noteOf(k);
       return { ref: ref(k.id), label: m?.name ?? k.id, value: money && k.value != null ? Math.round(k.value) / 100 : k.value, unit: money ? o.currency : k.unit || null,
         quality: k.provenance, ...(m?.provenance === 'estimated' ? { estimate: true } : {}), ...(note ? { note } : {}) };
     }),

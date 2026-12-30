@@ -47,7 +47,7 @@ describe('from a hand-calculated day to the words a user reads', () => {
       'value:self_consumption': 'Self-consumption was 50 % (calculated).',
       'value:peak_demand': 'Peak demand (15-min average) was 2 kW (calculated).',
       'value:battery_round_trip': 'There is no value for battery round-trip efficiency: no battery data.',
-      'value:estimated_savings': 'Estimated energy savings were XCD 36.00 (estimate).',
+      'value:estimated_savings': 'Estimated savings from solar energy were XCD 36.00 (estimate).',
       'value:avoided_emissions': 'Avoided emissions were 38 kg CO₂ (estimate).',
       'compare:generation:expected_generation': 'Generation (48 kWh) was lower than expected generation (60 kWh).',
       'compare:grid_export:grid_import': 'Grid export (24 kWh) was the same as grid import (24 kWh).',

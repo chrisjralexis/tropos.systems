@@ -1,12 +1,12 @@
 // What a client report of one facility and period says, gathered from the database: the same input for a preview
 // (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. The words and the layout are
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
-import { DEFAULT_TIMEZONE, expectedIntervals, serviceWindow } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, expectedIntervals, hideMoney, serviceWindow, withoutMoney } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
 import { iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
 import { PERF_SITE_SQL, sitePerformance } from '../modules/energy-services';
-import { RECEIVED, usable, WHOLE } from './energy-basis';
+import { channelsOf, RECEIVED, silentMeter, usable, WHOLE } from './energy-basis';
 import type { ReportInput, ReportKind } from './energy-report';
 
 type Row = Record<string, unknown>;
@@ -24,7 +24,7 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     const [summary] = await summarise(q, [s], from, to, deps.now());
     const perfRow = (await q.query<Row>(PERF_SITE_SQL, [siteId])).rows[0]!;
     const perf = await sitePerformance(q, perfRow, from, to, deps.now());
-    const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(${usable('generation_kwh')}) g, sum(${usable('consumption_kwh')}) c, count(*) FILTER (WHERE ${WHOLE}) whole
+    const daily = (await q.query<Row>(`SELECT (interval_start AT TIME ZONE $4)::date AS d, sum(${usable('generation_kwh')}) g, sum(${usable('consumption_kwh')}) c, count(*) FILTER (WHERE ${WHOLE} AND NOT ${silentMeter(channelsOf(summary!.solarEvidence), 'extract(hour FROM interval_start AT TIME ZONE $4)')}) whole
       FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), perf.until.toISOString(), tz])).rows;
     const monthly = kind === 'annual' ? (await q.query<Row>(`SELECT to_char(interval_start AT TIME ZONE $4, 'YYYY-MM') AS m, sum(${usable('generation_kwh')}) g, count(*) FILTER (WHERE ${RECEIVED}) ok
       FROM energy_intervals WHERE energy_site_id=$1 AND interval_start >= $2 AND interval_start < $3 GROUP BY 1 ORDER BY 1`, [s.id, perf.since.toISOString(), perf.until.toISOString(), tz])).rows : [];
@@ -37,7 +37,7 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     return { s, tz, summary: summary!, perf, daily, monthly, alarms, wos, insp, findings, warranty, tenant };
   });
   if (!out) return null;
-  if (!showMoney) out.summary.estimatedSavings = null;
+  if (!showMoney) { out.summary = hideMoney(out.summary); out.perf.kpis = out.perf.kpis.map(withoutMoney); }
   const day = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? null : String(v).slice(0, 10));
   /** Readings expected in a month: while the facility was in service, by its own clock. */
   const life = serviceWindow(new Date(0), new Date(8.64e14), out.tz, day(out.s.commissioned_on), day(out.s.closed_on));

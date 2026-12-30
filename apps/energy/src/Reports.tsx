@@ -17,6 +17,7 @@ type Revision = { id: string; revision: number; state: State; replacedBy?: strin
   preparedBy: string; preparedByName?: string | null; preparedAt: string | null; submittedAt: string | null; approvedBy: string | null; approvedByName?: string | null; approvedAt: string | null;
   issuedBy: string | null; issuedByName?: string | null; issuedAt: string | null; supersededAt: string | null; withdrawnAt: string | null; withdrawnReason: string | null;
   statusNotice?: string | null; customerNotices?: { kind: 'withdrawal' | 'correction'; body: string; at: string | null }[];
+  /** Readings that contradict each other (stage 1): the approval needs a note of what was checked. Report staff only. */ openQuestions?: string[];
   events?: { action: string; actor: string | null; note: string | null; at: string | null }[]; acknowledgements: Ack[] };
 type Report = { id: string; reference: string; kind: string; siteId: string; from: string | null; to: string | null; commissioningRecordId: string | null; legacyAttestationId: string | null; revisions: Revision[] };
 type Authority = { canPrepare: boolean; canApprove: boolean; canIssue: boolean; canAcknowledge: boolean; financialVisible: boolean };
@@ -149,7 +150,7 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [text, setText] = useState<{ kind: 'return' | 'comment' | 'withdraw' | 'revise' | 'dispute'; value: string; notice?: string } | null>(null);
-  const [confirm, setConfirm] = useState<null | 'issue' | 'approve'>(null);
+  const [confirm, setConfirm] = useState<null | 'issue' | 'approve'>(null), [checked, setChecked] = useState('');
   // What this person has opened in this session: the rendering reviewed (approval names it, C963-04) and the stored
   // document read (acknowledgement names it, C963-07). Cleared whenever the report changes.
   const [reviewed, setReviewed] = useState<{ revisionId: string; sha: string } | null>(null);
@@ -218,7 +219,8 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
         {(cur.customerNotices ?? []).filter((n) => n.kind === 'correction').map((n, i) => <Notice key={i} tone="info" title="Notice from REAP about this correction">{n.body}</Notice>)}
         {!staff && d.revisions.some((v) => v.state === 'superseded') && issued ? <Notice tone="info" title={`Revision ${issued.revision} is the current issued revision.`}>Earlier revisions were replaced; they stay available as history, marked superseded.</Notice> : null}
         {/* C.10.8: a late file or a gateway that came back. The issued document stays as it is; only the people who prepare reports see this. */}
-        {d.readingsChangedAt && !['withdrawn'].includes(cur.state) ? <Notice tone="warn" title={`Readings of this period changed on ${when(d.readingsChangedAt)}, after this revision was prepared.`}>{canEdit ? 'Regenerate the draft to include them.' : 'The document still shows the earlier figures. Compare it with the facility page; if the difference matters to the customer, start a corrected revision and say why.'}</Notice> : null}
+        {d.readingsChangedAt && !['withdrawn'].includes(cur.state) ? <Notice tone="warn" title={`Readings of this period changed on ${when(d.readingsChangedAt)}, after this revision was prepared.`}>{canEdit ? 'Regenerate the draft to include them. If they change a figure, it cannot be submitted before.' : cur.state === 'in_review' ? 'If they change a figure, it cannot be approved: return it, and it is regenerated.' : cur.state === 'approved' ? 'If they change a figure, it cannot be issued: withdraw it and start a corrected revision.' : 'The document still shows the earlier figures. Compare it with the facility page; if the difference matters to the customer, start a corrected revision and say why.'}</Notice> : null}
+        {staff && cur.openQuestions?.length && !cur.issuedAt ? <Notice tone="warn" title="The readings behind this report contradict each other.">{cur.openQuestions.map((x) => `${x.charAt(0).toUpperCase()}${x.slice(1)}.`).join(' ')} The figures concerned are not shown. Have the meters checked. Whoever approves the report says in a note what was checked.</Notice> : null}
         {cur.state === 'changes_requested' ? <Notice tone="warn" title="Returned by the reviewer.">{cur.events?.filter((e) => e.action === 'changes_requested').at(-1)?.note ?? 'See the history below.'}</Notice> : null}
         {cur.state === 'in_review' && own ? <Notice tone="info">You prepared this revision, so a different person reviews and approves it.</Notice> : null}
         {cur.state === 'in_review' && d.canApprove && !own ? <Notice tone="info" title="Review.">{reviewedThis ? 'You have opened this revision. Approve or return it.' : 'Open the revision first; the approval names exactly the rendering you opened.'}</Notice> : null}
@@ -274,7 +276,9 @@ function ReportDetail({ reportId, fetcher, toast, onChanged }: { reportId: strin
       </div>
       <ConfirmDialog open={confirm === 'approve'} title={`Approve revision ${cur.revision}?`} danger={false} confirmLabel="Approve" busy={!!busy}
         consequence={<>You confirm you have reviewed the revision you opened. Approval records your name and the rendering reviewed; it is not a signature or professional certification. It is then issued separately.</>}
-        onConfirm={() => void post(`${R}/decision`, { decision: 'approved', reviewedSha256: reviewed?.sha }, 'Approved.', 'approve')} onCancel={() => setConfirm(null)} />
+        onConfirm={() => void post(`${R}/decision`, { decision: 'approved', reviewedSha256: reviewed?.sha, ...(checked.trim() ? { note: checked.trim() } : {}) }, 'Approved.', 'approve').then((ok) => { if (ok) setChecked(''); })} onCancel={() => setConfirm(null)}>
+        {cur.openQuestions?.length ? <Field label="What was checked about the contradicting readings" hint="Needed for the approval; report staff see it in the review history.">{({ id }) => <TextArea id={id} rows={3} value={checked} onChange={(e) => setChecked(e.target.value)} minLength={10} maxLength={4000} />}</Field> : null}
+      </ConfirmDialog>
       <ConfirmDialog open={confirm === 'issue'} title={`Issue revision ${cur.revision}?`} danger={false} confirmLabel="Issue" busy={!!busy}
         consequence={<>The document is stored with its SHA-256 and becomes visible to the customer{issued ? `; revision ${issued.revision} becomes superseded` : ''}. Nothing is e-mailed or sent. The issued content cannot be changed afterwards.</>}
         onConfirm={() => void post(`${R}/issue`, {}, 'Issued. The customer finds it under "Waiting for you"; no e-mail was sent.', 'issue')} onCancel={() => setConfirm(null)} />
