@@ -143,8 +143,9 @@ describe('the second review: a service company sees the finding, and nothing bes
     j.ok(await share(x.finding, U.energyMgr, 'ten_reap')); expect(await see()).toBe(200); expect(j.ok(await j.check(x.site)).jobs[0].sharedWith).toMatchObject({ id: 'ten_reap' });
     expect((await j.sys(`SELECT action FROM audit_events WHERE target_id=$1 AND action='energy.finding.shared'`, [x.finding])).length).toBe(2);
   });
-  it('no date of service any more: the customer reads what was changed, the company only that something was; nobody reads that readings were', async () => {
-    const x = await shared(); await j.sys('UPDATE energy_sites SET commissioned_on=NULL WHERE id=$1', [x.site]).catch(() => j.sys(`UPDATE energy_sites SET ref_yield_kwh_per_kwp_day=0 WHERE id=$1`, [x.site]));
+  // The date of service itself cannot go away like this: the database refuses it. Until Stage 5 the test swallowed that refusal and changed the reference yield unnoticed.
+  it('no reference yield any more: the customer reads what was changed, the company only that something was; nobody reads that readings were', async () => {
+    const x = await shared(); await expect(j.sys('UPDATE energy_sites SET commissioned_on=NULL WHERE id=$1', [x.site])).rejects.toThrow(/a commissioning date is never moved once recorded/); await j.sys('UPDATE energy_sites SET ref_yield_kwh_per_kwp_day=0 WHERE id=$1', [x.site]);
     const own = JSON.stringify(j.ok(await open(`energy.finding:${x.finding}`, U.energyMgr))), theirs = JSON.stringify(j.ok(await j.brief(x.visit, P.tech)));
     expect(own).toMatch(/recorded size, reference yield or time of service of the facility was changed/); expect(theirs).toMatch(/something that is recorded about the facility has to be looked at first/); expect(theirs).toMatch(/something that Tropos holds about the facility was changed/);
     for (const t of [own, theirs]) expect(t).not.toMatch(/readings were added or corrected/); expect(theirs).not.toMatch(/date of service|time of service|reference yield of the facility is not|equipment was changed/);
