@@ -579,6 +579,8 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     return c.json({ id: vid, reportId: e.id }, 201);
   });
 
+  /** The evidence itself is damaged: nobody gets a replacement for it, and somebody who looks after the system is told. */
+  const broken = (r: Row, what: string) => { deps.alerts.alert(`energy.report_document.${r.id as string}`, `Report ${r.reference as string} revision ${Number(r.revision)}: ${what}`, { revision: r.id as string }); return new ApiError('internal', what); };
   const DocQ = z.object({ format: z.enum(['html', 'csv']).default('html') });
   app.get('/v1/energy/report-revisions/:id/document', async (c) => {
     const p = requireAuth(c);
@@ -589,8 +591,12 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const art = (await deps.db.sys((q) => q.query<Row>('SELECT content, sha256 FROM energy_report_artifacts WHERE revision_id=$1 AND variant=$2 AND format=$3', [r.id, variant, format]))).rows[0];
     if (art) {
       // Issued (or later superseded / withdrawn after issue): the stored artifact, verified against its digest.
-      if (sha256(art.content as string) !== art.sha256) throw new ApiError('internal', 'the stored report failed its integrity check');
+      if (sha256(art.content as string) !== art.sha256) throw broken(r, 'the stored report failed its integrity check');
       content = art.content as string; digest = art.sha256 as string;
+    } else if (r.issued_at) {
+      // The database issues nothing without its four documents (0064), so one that is not there was lost. Writing it anew would look like the original,
+      // with today's status and wording, and nobody would notice the loss (Stage 5, found by the examination of the recovery rehearsal).
+      throw broken(r, 'the document of this issued report is missing in the storage; it is not made again, because it would not be the one that was issued');
     } else {
       const ctl = control(await peopleOf(r), r, s, {}, !au.money);
       content = render(au.money ? (r.snapshot as Snapshot) : restrictSnapshot(r.snapshot as Snapshot), ctl, format); digest = sha256(content);

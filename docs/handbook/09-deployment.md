@@ -57,7 +57,7 @@ The full table, with how each service fails safely, is in [docs/67 §3](../67-de
 |---|---|---|
 | Database dump (custom format) | `scripts/db-backup.sh` | CI backup → restore → verify |
 | Restore into a new database | `scripts/db-restore.sh` | — |
-| Verify a restored copy (every table by its content; row-level security, policies, triggers, rules between tables, functions, rights) | `scripts/db-verify.sh` | — |
+| Verify a restored copy (every table by its content; row-level security, policies, triggers, rules, columns, indexes, functions, rights) | `scripts/db-verify.sh` | — |
 | End-to-end drill (database **and** documents) | `node scripts/backup-drill.mjs <src> <dst>` | CI on every push. Must also be run on the chosen provider before the first production use |
 
 The targets (RPO and RTO), the schedule and retention are in [docs/58](../58-operations-runbook.md) and [docs/67 §6](../67-deployment-runbook.md).

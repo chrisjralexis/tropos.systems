@@ -31,7 +31,7 @@ function night(change = () => {}, extra = '') {
   const w = mkdtempSync(path.join(tmpdir(), 'tropos-night-')), f = (...p) => path.join(w, ...p), sh = (name, text) => { writeFileSync(f(name), `#!/usr/bin/env bash\nset -eu\n${text}\n`); chmodSync(f(name), 0o755); };
   for (const d of ['scripts', 'bin', 'out', 'remote']) mkdirSync(f(d));
   for (const s of ['backup-nightly.sh', 'backup-tools.sh']) cpSync(path.join(ROOT, 'scripts', s), f('scripts', s));
-  sh('scripts/db-backup.sh', 'for x in dump dump.manifest dump.sha256; do echo "db $x" > "$1/tropos-20260101T000000Z.$x"; done');
+  sh('scripts/db-backup.sh', 'for x in dump dump.files dump.manifest dump.sha256; do echo "db $x" > "$1/tropos-20260101T000000Z.$x"; done');
   sh('scripts/objects-backup.sh', 'for x in tar.gz tar.gz.sha256 manifest; do echo "files $x" > "$1/tropos-objects-20260101T000000Z.$x"; done');
   // Reads its input, as a program in a container does: the list of files must not be on it.
   sh('bin/aws', `cat > /dev/null; echo "$AWS_ACCESS_KEY_ID" >> ${f('keys')}; a=(); while [ $# -gt 0 ]; do case "$1" in --endpoint-url|--sse) shift ;; --*) ;; *) a+=("$1") ;; esac; shift; done; m() { case "$1" in s3://*) echo "${f('remote')}/$(echo "$1" | sed 's#s3://##; s#/#_#g')" ;; *) echo "$1" ;; esac; }; cp "$(m "\${a[2]}")" "$(m "\${a[3]}")"`);
@@ -45,8 +45,8 @@ function night(change = () => {}, extra = '') {
 }
 const linux = process.platform === 'linux' ? {} : { skip: 'GNU find, stat and flock: the server is Linux' };
 
-test('a good night: six files at the other provider with its own key, one sign of life, nothing removed unless asked', linux, () => {
-  const r = night(); assert.equal(r.status, 0, r.stderr); assert.equal(r.remote.length, 6); assert.match(r.stdout, /complete: 6 files/);
+test('a good night: seven files at the other provider with its own key, one sign of life, nothing removed unless asked', linux, () => {
+  const r = night(); assert.equal(r.status, 0, r.stderr); assert.equal(r.remote.length, 7); assert.match(r.stdout, /complete: 7 files/);
   assert.deepEqual([...new Set(r.keys.trim().split('\n'))], ['second']); assert.match(r.told, /ping/); assert.doesNotMatch(r.told, /alert/); assert.equal(r.old, true);
   assert.equal(night(undefined, 'KEEP_LOCAL_DAYS="14"\n').old, false);
 });
@@ -60,6 +60,17 @@ test('every bad night ends with an error and tells somebody once, and never remo
   };
   for (const [what, change] of Object.entries(bad)) { const r = night(change, 'KEEP_LOCAL_DAYS="14"\n'); assert.notEqual(r.status, 0, what); assert.equal(r.told.match(/alert/g)?.length, 1, `${what}: ${r.told}`); assert.doesNotMatch(r.told, /ping/, what); assert.equal(r.old, true, what); assert.doesNotMatch(r.stdout, /complete/, what); }
 });
+test('a stored file that is gone: what is there reaches the other provider, and the night has failed all the same', linux, () => {
+  const r = night((_w, sh) => sh('scripts/objects-backup.sh', 'for x in tar.gz tar.gz.sha256 manifest; do echo "files $x" > "$1/tropos-objects-20260101T000000Z.$x"; done; exit 3'), 'KEEP_LOCAL_DAYS="0"\n');
+  assert.equal(r.status, 3); assert.equal(r.remote.length, 7); assert.equal(r.told.match(/alert/g)?.length, 1); assert.doesNotMatch(r.told, /ping/); assert.equal(r.old, true, 'an older copy may be the only one that has the file');
+});
+test('the storage of the files is away: the copy of the database reaches the other provider all the same, and the night has failed (Stage 5)', linux, () => {
+  const r = night((_w, sh) => sh('scripts/objects-backup.sh', 'exit 1'), 'KEEP_LOCAL_DAYS="0"\n');
+  assert.equal(r.status, 1); assert.deepEqual(r.remote.map((f) => f.replace(/^.*Z\./, '')).sort(), ['dump', 'dump.files', 'dump.manifest', 'dump.sha256']);
+  assert.equal(r.told.match(/alert/g)?.length, 1); assert.doesNotMatch(r.told, /ping/); assert.equal(r.old, true);
+});
 test('settings that others can read are refused before anything is done', linux, () => {
   const r = night((w) => chmodSync(path.join(w, 'env'), 0o644)); assert.equal(r.status, 2); assert.equal(r.remote.length, 0); assert.match(r.stderr, /chmod 600/);
+  // A path that does not exist said "chmod 600", which sent people the wrong way.
+  const gone = night((w) => rmSync(path.join(w, 'env'))); assert.equal(gone.status, 2); assert.equal(gone.remote.length, 0); assert.match(gone.stderr, /not there/); assert.doesNotMatch(gone.stderr, /chmod/);
 });

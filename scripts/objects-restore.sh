@@ -17,6 +17,6 @@ s3://*)
   [ -z "$(ls -A "$target")" ] || { echo "target $target is not empty — refusing to restore over existing files"; exit 1; } ;;
 esac
 tar -C "$dir" -xzf "$archive"
-( cd "$dir" && sha256sum -c --quiet "$manifest" )
+[ ! -s "$manifest" ] || ( cd "$dir" && sha256sum -c --quiet "$manifest" ) # a system that never stored a file has an empty one
 [ "$dir" = "$target" ] || awstool s3 sync "$dir" "$target" --only-show-errors ${S3_SERVER_SIDE_ENCRYPTION:+$([ "$S3_SERVER_SIDE_ENCRYPTION" = AES256 ] && echo "--sse AES256")}
 echo "objects restored to $target ($(wc -l < "$manifest") objects, checksums verified)"
