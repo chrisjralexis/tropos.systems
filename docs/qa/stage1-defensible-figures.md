@@ -32,7 +32,8 @@ The rules, with everything that is still a decision of policy: [53 §2 and §2a]
 | One rule on the page, in the portfolio, the indicators, reports and for the assistant | `s1-solar-parity.test.ts`: the sums of the database and of the program, day by day, over random readings: nine cases in six zones, clocks that change, a battery that comes or goes |
 | Every number of an issued document: money, percentages, kilograms and tonnes, dates, source, dash with reason, no amount for people who may not see money | `s1-issuance.test.ts`, read from the stored artifact |
 | An outdated revision does not go out, at none of the three steps, also from a schedule; the issued one stays byte for byte | the same |
-| No zone matters | 262 tests with the process in UTC, Grenada, Tokyo and New York, each against a PostgreSQL 16 with each of the four as its default: the same 231 values in all 16 pairs |
+| No zone matters | 341 tests with the process in UTC, Grenada, Tokyo and New York, each against a PostgreSQL 16 with each of the four as its default (16 pairs, the effective zones recorded): 0 failed, and the 308 values that the hostile tests write down are the same in all pairs, except for the random part of a report number |
+| Read on a telephone, on paper and without colour | Previews of the cases F03 and F04, with the export missing and with a measured zero: no sideways scroll at 320, 390, 768 and 1440 px (at 320 px it was up to 19 px until this work), printed on A4 in shades of grey. A missing figure is "—", *Not available* and its reason; a zero is a number |
 
 ## Can the tests fail?
 
@@ -57,7 +58,24 @@ Each correction was undone, and each scale changed, one at a time in a copy that
 
 On `0e8d9c5` halving the percentages, and dividing by 100, failed none of the 325 tests in the 31 files that touch reports: nothing read the numbers of an issued document.
 
-@@MUTATIONS2@@
+**Again on the corrected version, after the second challenge.** The same defects and five new ones, against 1,161 tests: the unchanged copy passes all of them, before the first change and after the last.
+
+| Defect put in | Tests that fail | The reason they give |
+|---|---|---|
+| F01: the unit column; the heading | 91; 44 | 0.24 kWh stored where 240 were produced |
+| F02: `forecast: yes` | 82 | forecast values held as readings |
+| F03: the battery is not looked at | 44 | the reference case gives no 100 % |
+| F04: rows instead of energy; a missing export as zero; a silent meter in a complete day | 56; 36; 2 | a zero in place of an unknown amount |
+| **New:** the meters are never found to contradict each other | 6 | self-consumption 100 %, in truth 66.67 % |
+| **New:** the limit is a share of all energy, as in the first correction | 44 | the hotel of finding 1 |
+| **New:** a generation meter that is dead and reads 0 | 19 | a share of 0 kWh where the building bought less than it used |
+| **New:** a battery counts for the whole month, whatever its dates | 11 | no 65 % for October because of a battery of November |
+| **New:** that nothing confirms a figure is not said | 26 | the remark is missing |
+| An outdated revision goes out; the method is not compared | 25; 1 | 200 instead of 409 |
+| Printed percentages halved | 61 | 48.1 % where 96.2 % belongs |
+| Kilograms ÷ 100, in the table; in the tile and the sentence | 2; 2 | 6.09 t instead of 0.61 t |
+| The second amount is not hidden | 20 | the amount stands in the restricted document |
+| The database adds up by another rule than the program | 7 | the two sums of a day differ |
 
 ## The second challenge
 
@@ -115,7 +133,7 @@ The words of reports were approved by REAP's owner on 22 December 2026. New or c
 - **For a battery that the sun charges there is no self-consumption and no saving from solar energy**, only the change of the bill. It is the most common battery. A rule that shows a number would have to assume where the stored energy came from.
 - **What no comparison of meters finds** is listed in [53 §2a](../53-energy-data.md#do-the-meters-agree): above all consumption that a portal has calculated, and an export meter that counts too little where consumption is not read.
 - **Tariffs have no date**, and a new facility begins with EC$ 1.00 and 0.40, marked as placeholders until somebody confirms them.
-- **A long portfolio is slow.** 60 facilities on PostgreSQL 16, one request: @@PERF@@. The days could be kept when readings arrive; they are now a table of their own that everything is decided from.
+- **A long portfolio is slow.** 60 facilities on PostgreSQL 16, one request: 1.3 s for a month and 15.5 s for 400 days, while other tests ran on the same machine; one facility 0.03 and 0.4 s. On `0e8d9c5` it was about 0.5 and 5 s. The days could be kept when readings arrive; they are now a table of their own that everything is decided from.
 - **The limits are policy**, tried on synthetic days only (OA-S1-01).
 - Files imported before this version can be checked again, not automatically ([53 §2](../53-energy-data.md)).
 - Reports issued before this version stay as they are. Which of them are concerned: every one of a facility with a battery, and every one whose period had missing export readings.

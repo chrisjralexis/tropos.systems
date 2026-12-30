@@ -256,6 +256,7 @@ th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6
 .note{background:#FDF6E7;border:1px solid #EBD9B4;color:#7A4E06;padding:8px 10px;border-radius:8px;margin-top:8px}
 .rec{border-left:3px solid #00918A;padding:4px 10px;margin:8px 0}.rec.high{border-color:#B3261E}.rec.medium{border-color:#B5650A}.rec dl{margin:4px 0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}.rec dt{color:#6B6E7A}.rec dd{margin:0}
 footer{color:#6B6E7A;font-size:10px;padding:10px 22px;border-top:1px solid #EFEDE8}
+@media screen and (max-width:400px){header,main,footer{padding-left:12px;padding-right:12px}th,td{padding:5px 3px}}
 `;
 
 export const STATE_TEXT: Record<ReportControl['state'], string> = {
