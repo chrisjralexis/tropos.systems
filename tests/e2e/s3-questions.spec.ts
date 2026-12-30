@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 const API = 'http://127.0.0.1:4000', ENERGY = 'http://127.0.0.1:5174', OPERATIONS = 'http://127.0.0.1:3000', TRANSITION = 'http://127.0.0.1:5176', DRIVER = 'http://127.0.0.1:8081';
+const CSMS = `${API}/v1/csms/citrineos/frames/e2e-csms-token-0123456789abcdefghijklmn`;
 const SHOTS = path.join(process.cwd(), 'generated-artifacts', 's3'); mkdirSync(SHOTS, { recursive: true });
 const token = async (request: APIRequestContext, who: string) => (await (await request.post(`${API}/v1/auth/dev-login`, { data: { email: `${who}@example.invalid` } })).json()).token as string;
 const call = async (request: APIRequestContext, who: string, method: 'GET' | 'POST', p: string, data?: unknown) => { const headers = { authorization: `Bearer ${await token(request, who)}` }; return method === 'GET' ? request.get(`${API}${p}`, { headers }) : request.post(`${API}${p}`, { headers, data }); };
@@ -25,11 +26,15 @@ test('Edge: a gateway that was never in contact is said to be that, and not a pl
 });
 
 test('Operations: an outage that a charger reports, by keyboard alone; another operator is refused', async ({ page, request }) => {
+  // The charger reports the fault here: another test resets this charger, and the case must not depend on what that leaves behind.
+  const says = (status: 'Faulted' | 'Available', errorCode: string) => ({ ocppConnectionName: 'GND-REAP-GRANDA-01', event: 'message', origin: 'cs', message: JSON.stringify([2, `s3-${status}-${Date.now()}`, 'StatusNotification', { connectorId: 2, errorCode, status, timestamp: new Date().toISOString(), vendorErrorCode: 'S3' }]) });
+  expect((await (await request.post(CSMS, { data: says('Faulted', 'GroundFailure') })).json()).outcome).toBe('applied');
   await page.goto(`${OPERATIONS}/?role=operator&view=chargers`);
   const box = page.getByRole('region', { name: 'Which chargers need a look?' }), first = box.getByRole('button', { name: 'Which chargers need investigation?' }); await first.focus(); await page.keyboard.press('Enter');
   await expect(first).toHaveAttribute('aria-pressed', 'true'); await expect(box).toContainText(/\d+ chargers of this network are in operation/); await expect(box).toContainText('That is evidence of an outage: the charger says so itself.'); await expect(box).toContainText('GND-REAP-GRANDA-01');
   await shot(box, 'operations'); await clean(page, 'Operations'); await page.setViewportSize({ width: 390, height: 844 }); await expect(box).toBeVisible(); await clean(page, 'Operations on a telephone'); await shot(box, 'operations-390');
   expect((await call(request, 'operator.green', 'GET', '/v1/intelligence/evidence/operations.chargers:ten_reap')).status()).toBe(404); expect((await call(request, 'operator.green', 'GET', '/v1/intelligence/evidence/operations.chargers:ten_green')).status()).toBe(200);
+  await request.post(CSMS, { data: says('Available', 'NoError') });
 });
 
 test('Core: what needs attention, for a platform administrator only', async ({ page, request }) => {
