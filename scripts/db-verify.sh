@@ -3,7 +3,7 @@
 #   TARGET_DATABASE_URL=… scripts/db-verify.sh backups/tropos-….dump.manifest     against what the backup had, before any later migration
 #   SOURCE_DATABASE_URL=… TARGET_DATABASE_URL=… scripts/db-verify.sh              against a source that nobody changes meanwhile
 # Compares the rows and the content of every table, the row-level security, its policies, the triggers, the rules between tables, the indexes, the functions and
-# the rights of the roles.
+# the rights of the roles. In the copy itself: every counter of ids stands behind the highest id that is there, or the first new record would be refused.
 set -euo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 : "${TARGET_DATABASE_URL:?}"
@@ -16,6 +16,14 @@ export DATABASE_URL="$TARGET_DATABASE_URL"; manifest "$TARGET_DATABASE_URL" > "$
 compared="triggers, rules between tables, indexes, functions and rights"
 unsaid=$(comm -13 <(cut -f1 "$work/source" | grep '^#' | sort) <(cut -f1 "$work/target" | grep '^#' | sort))
 if [ -n "$unsaid" ]; then compared="triggers and rights to tables"; grep -vFf <(sed 's/$/\t/' <<<"$unsaid") "$work/target" > "$work/known"; mv "$work/known" "$work/target"; echo "not compared, because this backup is older and does not say it: $(tr '\n' ' ' <<<"$unsaid")"; fi
+pgtool sh -c 'psql -X -q -v ON_ERROR_STOP=1 "$DATABASE_URL"' <<'SQL' || { echo "MISMATCH: a counter of ids is behind its table"; exit 1; }
+DO $$ DECLARE c record; highest bigint; at bigint; BEGIN
+  FOR c IN SELECT s.oid::regclass AS seq, t.oid::regclass AS tab, a.attname AS col FROM pg_class s JOIN pg_depend d ON d.objid = s.oid AND d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
+    JOIN pg_class t ON t.oid = d.refobjid JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid WHERE s.relkind = 'S' LOOP
+    EXECUTE format('SELECT max(%I) FROM %s', c.col, c.tab) INTO highest; EXECUTE format('SELECT CASE WHEN is_called THEN last_value ELSE last_value - 1 END FROM %s', c.seq) INTO at;
+    IF highest > at THEN RAISE EXCEPTION '% stands at %, but % has % up to %', c.seq, at, c.tab, c.col, highest; END IF;
+  END LOOP; END $$;
+SQL
 if diff -U0 "$work/source" "$work/target" > "$work/diff"; then
   echo "VERIFIED: restored copy matches: $(grep -vc '^#' "$work/target") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$work/target") rows, content, row-level security, policies, $compared"
 else

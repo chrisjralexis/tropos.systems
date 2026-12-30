@@ -22,7 +22,10 @@ umask 077; mkdir -p "$dir"; dir="$(cd "$dir" && pwd)"
 exec 9> "$dir/.lock"; flock -n 9 || { echo "another backup is still running" >&2; false; }
 mark="$dir/.started"; touch "$mark"; sleep 1.1 # newer than the mark, also where a file system counts in seconds
 # One alert and one sign of life for the whole night, from here.
-( unset ALERT_WEBHOOK_URL BACKUP_PING_URL; "$HERE/db-backup.sh" "$dir"; "$HERE/objects-backup.sh" "$dir" )
+( unset ALERT_WEBHOOK_URL BACKUP_PING_URL; "$HERE/db-backup.sh" "$dir" )
+# 3: a file that the database knows is gone. What is there is still taken to the other provider; the night counts as failed at its end.
+files=0; ( unset ALERT_WEBHOOK_URL BACKUP_PING_URL; "$HERE/objects-backup.sh" "$dir" ) || files=$?
+[ "$files" = 0 ] || [ "$files" = 3 ] || ( exit "$files" )
 offsite() { S3_ENDPOINT="${OFFSITE_S3_ENDPOINT:-}" S3_REGION="${OFFSITE_S3_REGION:-us-east-1}" AWS_ACCESS_KEY_ID="$OFFSITE_AWS_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$OFFSITE_AWS_SECRET_ACCESS_KEY" AWS_SESSION_TOKEN="" awstool "$@"; }
 to="s3://$OFFSITE_S3_BUCKET/$(date -u +%Y/%m)"; back="$dir/.back"; count=0
 mapfile -d '' -t made < <(find "$dir" -maxdepth 1 -type f -name 'tropos-*' -newer "$mark" -print0)
@@ -31,7 +34,8 @@ for f in "${made[@]}"; do
   rm -f "$back"; offsite s3 cp "$to/$(basename "$f")" "$back" --only-show-errors
   cmp "$f" "$back"; rm -f "$back"; count=$((count + 1))
 done
-[ "$count" -ge 6 ] || { echo "only $count files of this night were found; expected the dump, the archive, two manifests and two checksums" >&2; false; }
+[ "$count" -ge 7 ] || { echo "only $count files of this night were found; expected the dump with its list of files, the archive, two manifests and two checksums" >&2; false; }
+[ "$files" = 0 ] || { echo "the copies are at the other provider, but stored files are missing in them (above); nothing older was removed" >&2; ( exit "$files" ); }
 if [ -n "${KEEP_LOCAL_DAYS:-}" ]; then find "$dir" -maxdepth 1 -type f -name 'tropos-*' -mtime +"$KEEP_LOCAL_DAYS" -delete; fi
 echo "$(date -u +%FT%TZ) complete: $count files here and at the other provider, read back and equal"
 say_done

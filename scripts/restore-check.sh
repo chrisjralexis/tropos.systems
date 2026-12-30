@@ -19,5 +19,6 @@ docker exec -i -e TROPOS_OWNER_PASSWORD -e TROPOS_RUNTIME_PASSWORD "$name" psql 
 port="$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://')"
 TOOL_DOCKER_ARGS="--network host" TARGET_DATABASE_URL="postgres://tropos_owner:$TROPOS_OWNER_PASSWORD@127.0.0.1:$port/tropos" "$HERE/db-restore.sh" "$dir/$dump"
 "$HERE/objects-restore.sh" "$dir/$files" "$work/objects"
+[ ! -f "$dir/$dump.files" ] || { gone="$(files_missing "$dir/$dump.files" "$dir/${files%.tar.gz}.manifest")" || { echo "files that $dump knows are not in $files:" >&2; echo "$gone" >&2; false; }; }
 echo "$(date -u +%FT%TZ) restored and compared: $dump, $files"
 say_done
