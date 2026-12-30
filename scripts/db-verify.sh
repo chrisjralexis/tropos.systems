@@ -2,7 +2,8 @@
 # Is a restored copy the same as the backup, to the last row? (C.10.8; before, eight totals were compared, none of them of Energy or Field.)
 #   TARGET_DATABASE_URL=… scripts/db-verify.sh backups/tropos-….dump.manifest     against what the backup had, before any later migration
 #   SOURCE_DATABASE_URL=… TARGET_DATABASE_URL=… scripts/db-verify.sh              against a source that nobody changes meanwhile
-# Compares the rows and the content of every table, the row-level security, its policies, the triggers and the rights of the roles.
+# Compares the rows and the content of every table, the row-level security, its policies, the triggers, the rules between tables, the indexes, the functions and
+# the rights of the roles.
 set -euo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 : "${TARGET_DATABASE_URL:?}"
@@ -11,8 +12,11 @@ manifest() { DATABASE_URL="$1" pgtool sh -c 'psql -X -q -v ON_ERROR_STOP=1 "$DAT
 if [ -n "${1:-}" ]; then grep -v '^#taken' "$1" > "$work/source"; else manifest "${SOURCE_DATABASE_URL:?name the manifest of the backup, or set SOURCE_DATABASE_URL}" > "$work/source"; fi
 export DATABASE_URL="$TARGET_DATABASE_URL"; manifest "$TARGET_DATABASE_URL" > "$work/target"
 [ -s "$work/source" ] && [ "$(grep -vc '^#' "$work/source")" -gt 10 ] || { echo "MISMATCH: nothing to compare with"; exit 1; }
+# A backup from before a kind of protection was written into the manifest says nothing about it. That is told, and it is no difference.
+unsaid=$(comm -13 <(cut -f1 "$work/source" | grep '^#' | sort) <(cut -f1 "$work/target" | grep '^#' | sort))
+if [ -n "$unsaid" ]; then grep -vFf <(sed 's/$/\t/' <<<"$unsaid") "$work/target" > "$work/known"; mv "$work/known" "$work/target"; echo "not compared, because this backup is older and does not say it: $(tr '\n' ' ' <<<"$unsaid")"; fi
 if diff -U0 "$work/source" "$work/target" > "$work/diff"; then
-  echo "VERIFIED: restored copy matches: $(grep -vc '^#' "$work/target") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$work/target") rows, content, row-level security, policies, triggers and rights"
+  echo "VERIFIED: restored copy matches: $(grep -vc '^#' "$work/target") tables, $(awk -F'\t' '!/^#/{n+=$2} END{print n+0}' "$work/target") rows, content, row-level security, policies, triggers, rules between tables, indexes, functions and rights"
 else
   echo "MISMATCH (- expected, + found; name, rows, hash of the content):"; grep -E '^[-+][^-+]' "$work/diff" | head -40; exit 1
 fi

@@ -20,7 +20,8 @@ test('a database that holds anything is refused, whichever of the two it is', as
 
 test('another computer is refused before anything is asked of it', async () => {
   const asked = []; const tables = async (u) => { asked.push(u); return 0; };
-  for (const u of ['postgres://o:x@db.example.invalid/one', 'postgres://o:x@10.0.0.5:5432/one', 'postgres://o:x@127.0.0.1:5999/one?host=db.example.invalid', 'postgres://o:x@127.0.0.1.example.invalid/one']) {
+  for (const u of ['postgres://o:x@db.example.invalid/one', 'postgres://o:x@10.0.0.5:5432/one', 'postgres://o:x@127.0.0.1:5999/one?host=db.example.invalid', 'postgres://o:x@127.0.0.1:5999/one?hostaddr=10.0.0.5',
+    'postgres://o:x@127.0.0.1:5999/one?dbname=other', 'postgres://o:x@127.0.0.1:5999/one?service=production', 'postgres://o:x@127.0.0.1.example.invalid/one']) {
     assert.match(await refusal(u, B, nowhere, tables), /only databases on this computer/); assert.match(await refusal(B, u, nowhere, tables), /only databases on this computer/);
   }
   assert.deepEqual(asked, []);

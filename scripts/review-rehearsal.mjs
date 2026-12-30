@@ -14,9 +14,10 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tsImport } from 'tsx/esm/api';
 import { ensureRuntimeLogin } from './db-runtime-login.mjs';
-import { parseCsv, reconcile, sentence } from './pilot-reconcile.mjs';
+import { parseCsv, reconcile, record as comparisonRecord, sentence } from './pilot-reconcile.mjs';
 import { ownGroup, startedDirectly, stopTree, tsxCommand } from './platform.mjs';
 
 const pg = createRequire(import.meta.url)('pg');
@@ -30,8 +31,14 @@ const sql = async (url, text, params) => {
     await c.end();
   }
 };
+/** Tables, views, sequences: counted in the catalogue, so that one which this login may not read counts as well. */
 const tablesIn = async (url) =>
-  (await sql(url, `SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')`))[0].n;
+  (
+    await sql(
+      url,
+      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p','v','m','S','f') AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\\_%'`,
+    )
+  )[0].n;
 
 /** Why the rehearsal may not run here, or null. It invents people and data, so it only takes two databases of this computer that hold nothing, and a folder that holds nothing. */
 export async function refusal(first, second, out, tables = tablesIn) {
@@ -42,11 +49,12 @@ export async function refusal(first, second, out, tables = tablesIn) {
   } catch {
     return 'both databases are given as postgres:// addresses';
   }
-  if (urls.some((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) || u.searchParams.has('host')))
-    return 'only databases on this computer: this rehearsal invents people and data';
+  // A parameter such as ?host=, ?hostaddr= or ?dbname= would lead the tools of PostgreSQL somewhere else than the address says.
+  if (urls.some((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) || u.search))
+    return 'only databases on this computer, given without parameters: this rehearsal invents people and data';
   if (urls[0].pathname === urls[1].pathname && (urls[0].port || '5432') === (urls[1].port || '5432'))
     return 'the two databases must be different: the second one receives the backup of the first';
-  if (existsSync(out) && readdirSync(out).length) return `${out} is not empty: choose a new folder`;
+  if (out && existsSync(out) && readdirSync(out).length) return `${out} is not empty: choose a new folder`;
   for (const [i, url] of [first, second].entries()) if (await tables(url)) return `the database ${urls[i].pathname.slice(1)} is not empty: nothing was touched`;
   return null;
 }
@@ -60,14 +68,18 @@ export function generationIn(csv) {
 
 async function rehearse(args) {
   const oi = args.indexOf('--out'),
-    out = oi >= 0 && args[oi + 1] ? path.resolve(args[oi + 1]) : mkdtempSync(path.join(os.tmpdir(), 'tropos-review-'));
+    asked_ = oi >= 0 && args[oi + 1] ? path.resolve(args[oi + 1]) : null;
   const [first, second] = args.filter((_, i) => oi < 0 || (i !== oi && i !== oi + 1));
-  const no = await refusal(first, second, out);
+  const no = await refusal(first, second, asked_);
   if (no) {
     console.error(no);
     process.exit(2);
   }
+  const out = asked_ ?? mkdtempSync(path.join(os.tmpdir(), 'tropos-review-'));
   mkdirSync(out, { recursive: true });
+  // The programs get these variables and no others: with an address for alarms or for "backup succeeded" in the environment of whoever runs this, an invented
+  // backup would be reported as a real one.
+  const plain = Object.fromEntries(['PATH', 'HOME', 'USER', 'LANG', 'LC_ALL', 'TMPDIR', 'SYSTEMROOT'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 
   // ── What is recorded ──
   const steps = [],
@@ -104,7 +116,22 @@ async function rehearse(args) {
       typeof actual === 'number' && Math.abs(actual - expected) <= tolerance,
     );
   /** What a person does: enter (a form), file (a file chosen or saved), decide (a decision that carries a name), read (something looked through to judge it). */
-  const does = (role, kind, what) => effort.push({ step: step.n, role, kind, what });
+  // A decision says where it stands: [action, who] of its entries in the audit log, or one of the two exceptions below.
+  const does = (role, kind, what, proof) => effort.push({ step: step.n, role, kind, what, ...(trouble ? { because: trouble } : {}), ...(proof ? { proof } : {}) });
+  const COMPARISON = 'the record of the comparison',
+    NOWHERE = 'nowhere';
+  /** The trouble without which the following actions would not be there, or null: the work that there is in any case. */
+  let trouble = null;
+  const FORECAST = 'a file of forecasts, by mistake',
+    HOURS = 'two hours missing in a file',
+    METER = 'a day without a value of the meter',
+    LOSS = 'the loss of the system',
+    JOB = 'a job that failed',
+    ACCESS = 'access that was taken back';
+  /** An amount of money, in any of the ways in which one could be written to a technician. */
+  const AMOUNT = /[$€£]\s?\d|\b(?:EC|US)\$|\b(?:XCD|USD|EUR|GBP|dollars?|cents?|tariffs?|prices?|costs?|revenues?|savings?)\b/gi;
+  /** A part of the product itself, for what the API does not offer. */
+  const product = (f) => tsImport(pathToFileURL(path.join(root, 'services/core-api/src', f)).href, import.meta.url);
 
   // ── The system ──
   const free = () =>
@@ -116,16 +143,17 @@ async function rehearse(args) {
     });
   const secret = randomBytes(24).toString('hex'),
     runtimePassword = randomBytes(18).toString('hex'),
+    login = `tropos_s4_${randomBytes(4).toString('hex')}`,
     objects = path.join(out, 'objects'),
     backups = path.join(out, 'backups'),
     running = new Set();
   let base = '';
-  const sh = (cmd, a, env = {}) => execFileSync(cmd, a, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const sh = (cmd, a, env = {}) => execFileSync(cmd, a, { cwd: root, encoding: 'utf8', env: { ...plain, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   const cli = (url, what) => {
     const [c, a] = tsxCommand(['src/db/cli.ts', what]);
     execFileSync(c, a, {
       cwd: path.join(root, 'services/core-api'),
-      env: { ...process.env, DATABASE_URL: url, TROPOS_ENV: 'development' },
+      env: { ...plain, DATABASE_URL: url, TROPOS_ENV: 'development' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   };
@@ -138,7 +166,7 @@ async function rehearse(args) {
         ...ownGroup(),
         stdio: ['ignore', 'pipe', 'pipe'],
         env: {
-          ...process.env,
+          ...plain,
           TROPOS_ENV: 'development',
           DATABASE_URL: url,
           PORT: String(port),
@@ -181,7 +209,7 @@ async function rehearse(args) {
   process.on('exit', () => {
     for (const x of running) stopTree(x.pid, 'SIGKILL');
   });
-  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(130));
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
   const tokens = new Map(),
     mail = (who) => `${who}@example.invalid`;
@@ -229,8 +257,8 @@ async function rehearse(args) {
     clock = (q) => `${String(q >> 2).padStart(2, '0')}:${String((q % 4) * 15).padStart(2, '0')}`,
     lit = (q) => q >= 24 && q < 72;
   const GAP = 4,
-    NO_PORTAL = 10,
-    missing = (i, q) => i === GAP && q >= 44 && q < 52; // two hours at noon of the fifth day are not in the file; on the eleventh the portal of the customer was down
+    NO_VALUE = 10,
+    missing = (i, q) => i === GAP && q >= 44 && q < 52; // two hours at noon of the fifth day are not in the file; for the eleventh the meter has no value
   const file = (list, skip = missing) =>
     [
       'Timestamp,Generation (kWh)',
@@ -255,7 +283,7 @@ async function rehearse(args) {
     begin('A system of its own: schema, a login without special rights, an API and a worker');
     cli(first, 'migrate');
     cli(first, 'seed');
-    const runtime = (u) => ensureRuntimeLogin(u, 'tropos_s4_runtime', runtimePassword);
+    const runtime = (u) => ensureRuntimeLogin(u, login, runtimePassword);
     let url = await runtime(first);
     let api = await start('api', url, objects, false),
       worker = await start('worker', url, objects, true);
@@ -265,6 +293,7 @@ async function rehearse(args) {
     end();
 
     begin('Intake: the customer, its people, the facility, and since when it runs');
+    const firstEntry = (await sql(first, 'SELECT coalesce(max(id),0)::int AS id FROM audit_events'))[0].id;
     const org = await post(ADMIN, '/v1/tenants', {
       id: T,
       name: 'SYNTHETIC customer of the rehearsal',
@@ -276,6 +305,7 @@ async function rehearse(args) {
     });
     does('REAP administrator', 'enter', 'the organisation');
     await must(null, 'POST', '/v1/invitations/accept', { token: org.adminInvitation.token, displayName: 'SYNTHETIC administrator' });
+    does('customer administrator', 'enter', 'the account, from the invitation');
     await post(ADMIN, '/v1/platform/subscriptions', {
       tenantId: T,
       planId: 'energy_per_site',
@@ -293,6 +323,7 @@ async function rehearse(args) {
       const i = await post('s4.admin', '/v1/invitations', { tenantId: T, email: mail(who), role });
       await must(null, 'POST', '/v1/invitations/accept', { token: i.token, displayName: `SYNTHETIC ${role}` });
       does('customer administrator', 'enter', `an invitation (${role})`);
+      does({ [MGR]: 'energy manager', [REV]: 'second reviewer', [OWN]: 'owner' }[who], 'enter', 'the account, from the invitation');
     }
     await post(MGR, '/v1/energy/sites', {
       tenantId: T,
@@ -307,11 +338,6 @@ async function rehearse(args) {
       refYieldPerDay: 4.4,
     });
     does('energy manager', 'enter', 'the facility: power, place, expected yield');
-    const l = await post(MGR, `/v1/energy/sites/${S}/legacy-commissioning`, {
-      inServiceOn: '2025-03-01',
-      statement: 'SYNTHETIC: in operation before Tropos, shown by the connection letter.',
-    });
-    does('energy manager', 'enter', 'since when it runs, with the document that shows it');
     const letter = await call(
       MGR,
       'POST',
@@ -320,12 +346,19 @@ async function rehearse(args) {
       'application/pdf',
       'connection-letter.pdf',
     );
-    does('energy manager', 'file', 'the letter that shows it');
+    does('energy manager', 'file', 'the letter of the connection');
     check('the letter is stored', 201, letter.status);
+    const l = await post(MGR, `/v1/energy/sites/${S}/legacy-commissioning`, {
+      inServiceOn: '2025-03-01',
+      statement: 'SYNTHETIC: in operation before Tropos, shown by the connection letter.',
+      evidenceDocumentId: letter.json.id,
+    });
+    does('energy manager', 'enter', 'since when it runs, with the letter that shows it');
+    check('the statement stands on the letter, not on the word of a person alone', 'records_on_file', l.evidenceLevel);
     const alone = (await call(MGR, 'POST', `/v1/energy/legacy-commissioning/${l.id}/decision`, { decision: 'confirmed' })).status;
-    check('nobody confirms their own statement', true, alone >= 400, alone >= 400);
+    check('nobody confirms their own statement', 403, alone);
     await post(OWN, `/v1/energy/legacy-commissioning/${l.id}/decision`, { decision: 'confirmed' });
-    does('owner', 'decide', 'the date of service is confirmed');
+    does('owner', 'decide', 'the date of service is confirmed', [['energy.commissioning.legacy_confirmed', OWN]]);
     check('the facility counts as operating', 'operating', (await get(MGR, '/v1/energy/sites')).data.find((x) => x.id === S)?.lifecycle);
     end();
 
@@ -337,6 +370,7 @@ async function rehearse(args) {
         does('energy manager', 'read', 'the check of the file before it is taken');
         return must(MGR, 'POST', `/v1/energy/sites/${S}/import?confirm=${d.validationToken}`, text, 'text/csv');
       };
+    trouble = FORECAST;
     const forecast = await call(MGR, 'POST', `/v1/energy/sites/${S}/import?dryRun=1`, file([0]).replace('Generation (kWh)', 'Forecast generation (kWh)'), 'text/csv');
     does('energy manager', 'file', 'a file of the portal (a forecast, by mistake)');
     check(
@@ -344,6 +378,7 @@ async function rehearse(args) {
       true,
       forecast.status >= 400 || (forecast.json?.report?.errors?.length ?? 0) > 0 || !forecast.json?.report?.intervals,
     );
+    trouble = null;
     const f1 = await bring(file([0, 1, 2, 3, 4, 5, 6, 7])),
       f2 = await bring(file([7, 8, 9, 10, 11, 12, 13]));
     check('the first file: eight days without the two hours', 8 * 96 - 8, f1.written);
@@ -354,10 +389,11 @@ async function rehearse(args) {
 
     begin('Fourteen days against an independent meter: two are explained by a person');
     const reference =
-        ['local_date,kwh', ...days.map((d, i) => `${d},${i === NO_PORTAL ? '' : (EXPECTED * share(i) * (1 + 0.008 * Math.sin(i * 2.3))).toFixed(2)}`)].join('\n') + '\n',
+        ['local_date,kwh', ...days.map((d, i) => `${d},${i === NO_VALUE ? '' : (EXPECTED * share(i) * (1 + 0.008 * Math.sin(i * 2.3))).toFixed(2)}`)].join('\n') + '\n',
       exported = await must(MGR, 'GET', `/v1/energy/sites/${S}/intervals.csv?from=${days[0]}&to=${after}`);
     does('energy manager', 'file', 'the export of Tropos');
     does('customer', 'file', 'the daily values of the meter');
+    does('engineer', 'enter', 'the comparison is run');
     const input = { tropos: parseCsv(exported), reference: parseCsv(reference), zone: 'America/Grenada', from: days[0] },
       open = reconcile(input);
     check('twelve days agree within 2 %, two are open', [12, 2], [open.within, open.open]);
@@ -365,11 +401,28 @@ async function rehearse(args) {
       ...input,
       explanations: [
         { local_date: days[GAP], explanation: 'SYNTHETIC: two hours are missing in the file', reviewer: 'engineer A' },
-        { local_date: days[NO_PORTAL], explanation: 'SYNTHETIC: the portal was down', reviewer: 'engineer A' },
+        { local_date: days[NO_VALUE], explanation: 'SYNTHETIC: the meter has no value for this day', reviewer: 'engineer A' },
       ],
     });
-    for (const i of [GAP, NO_PORTAL]) does('engineer', 'decide', `why ${days[i]} does not agree`);
+    for (const [i, why] of [
+      [GAP, HOURS],
+      [NO_VALUE, METER],
+    ]) {
+      trouble = why;
+      does('engineer', 'decide', `why ${days[i]} does not agree`, COMPARISON);
+    }
+    trouble = null;
     check('the comparison is met only with the two explanations', true, explained.met && !open.met);
+    const compared = comparisonRecord(explained, { site: S, name: NAME, source: 'SYNTHETIC meter', zone: 'America/Grenada' });
+    writeFileSync(path.join(out, 'comparison.csv'), compared);
+    check(
+      'its record names who explained both days',
+      [days[GAP], days[NO_VALUE]],
+      compared
+        .split('\n')
+        .filter((x) => /,engineer A,/.test(x))
+        .map((x) => /\d{4}-\d\d-\d\d/.exec(x)[0]),
+    );
     step.note = sentence(explained);
     end();
 
@@ -394,28 +447,37 @@ async function rehearse(args) {
         });
         does('service manager', 'enter', 'a request for access to the facility');
         await post(OWN, `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' });
-        does('owner', 'decide', 'access of the service company');
+        does('owner', 'decide', 'access of the service company', [['field.delegation.approved', OWN]]);
         return d.id;
       };
-    let delegation = await access();
+    const delegation = await access();
     const order = await post(MGR, '/v1/work-orders', {
       energySiteId: S,
       kind: 'corrective',
       title: 'SYNTHETIC: low output, check on site',
       outputFinding: { lastDay: seen.lastDay, shareWith: 'ten_reap' },
     });
-    does('energy manager', 'decide', 'the check on site, and that the service company may see the finding');
+    does('energy manager', 'decide', 'the check on site, and that the service company may see the finding', [
+      ['workorder.created', MGR],
+      ['energy.finding.shared', MGR],
+    ]);
     const me = (await get(TECH, '/v1/me')).user.id,
-      visit = (await post(SVC, '/v1/field/visits', { workOrderId: order.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: me })).id;
-    does('service manager', 'enter', 'the visit and who goes');
-    await post(TECH, `/v1/field/visits/${visit}/transition`, { action: 'accept' });
-    does('technician', 'decide', 'the visit is accepted');
-    const pkg = await get(TECH, `/v1/field/work-packages/${visit}`);
-    check(
-      'the technician reads why, and no amount',
-      [true, false],
-      [/62 % of the 1,540 kWh/.test(JSON.stringify(pkg.brief ?? (await get(TECH, `/v1/field/visits/${visit}/brief`)))), /EC\$|XCD|tariff/i.test(JSON.stringify(pkg))],
-    );
+      sendOut = async () => {
+        const v = await post(SVC, '/v1/field/visits', { workOrderId: order.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: me });
+        does('service manager', 'enter', 'the visit and who goes');
+        await post(TECH, `/v1/field/visits/${v.id}/transition`, { action: 'accept' });
+        does('technician', 'decide', 'the visit is accepted', [['field.visit.accept', TECH]]);
+        return v.id;
+      };
+    const visit = await sendOut(),
+      findingId = (await get(MGR, `/v1/energy/sites/${S}/output-check`)).jobs[0].findingId,
+      finding = `/v1/intelligence/evidence/energy.finding:${findingId}`;
+    const pkg = await get(TECH, `/v1/field/work-packages/${visit}`),
+      page = await get(TECH, finding);
+    // The package says itself that prices are not in it; that sentence is no amount.
+    const told = JSON.stringify([{ ...pkg, notIncluded: undefined }, page]);
+    check('the technician reads why', true, /62 % of the 1,540 kWh/.test(told));
+    check('and no amount, in the work package or on the page of the finding', [], told.match(AMOUNT) ?? []);
     end();
 
     begin('The first report: prepared by one person, approved by another, disputed by the customer');
@@ -429,19 +491,22 @@ async function rehearse(args) {
         });
     const issue = async (rv) => {
       await post(MGR, `/v1/energy/report-revisions/${rv}/submit`);
+      does('energy manager', 'enter', 'the report is handed in for approval');
       const self = (await decide(MGR, rv)).status;
       const r = await decide(REV, rv);
       if (r.status >= 300) throw new Error(`approval: ${r.status} ${r.text.slice(0, 300)}`);
       does('second reviewer', 'read', 'the whole report');
-      does('second reviewer', 'decide', 'the report is approved');
+      does('second reviewer', 'decide', 'the report is approved', [['energy.report.approved', REV]]);
       await post(MGR, `/v1/energy/report-revisions/${rv}/issue`);
-      does('energy manager', 'decide', 'the report is issued');
+      does('energy manager', 'decide', 'the report is issued', [['energy.report.issued', MGR]]);
       return self;
     };
-    const self = await issue(draft.revisionId);
-    check('nobody approves their own report', 403, self);
-    const paper1 = (await doc(OWN, draft.revisionId, 'csv')).text,
-      hash = (t) => createHash('sha256').update(t).digest('hex');
+    check('nobody approves their own report', 403, await issue(draft.revisionId));
+    // What the customer opens is the page; the table is the same report for a spreadsheet. Both must stay as they were issued.
+    const hash = (t) => createHash('sha256').update(t).digest('hex'),
+      papers = async (rv) => Object.fromEntries(await Promise.all(['html', 'csv'].map(async (f) => [f, (await doc(OWN, rv, f)).text]))),
+      hashes = (p) => [hash(p.html), hash(p.csv)];
+    const paper1 = await papers(draft.revisionId);
     const answer = async (rv, status, note) => {
       const d = await doc(OWN, rv);
       does('owner', 'read', 'the report');
@@ -451,13 +516,34 @@ async function rehearse(args) {
         artifactSha256: d.header('x-report-artifact-sha256'),
         ...(note ? { note } : {}),
       });
-      does('owner', 'decide', `the report is ${status}`);
+      does('owner', 'decide', `the report is ${status}`, [[`energy.report.${status}`, OWN]]);
     };
-    await answer(draft.revisionId, 'disputed', 'SYNTHETIC: two hours of the fifth day are missing; our meter has them.');
-    check('the report says that readings are missing', true, /missing|incomplete|complete/i.test(paper1));
+    const wholeness = (csv) => [/^data_completeness,([\d.]+)/m.exec(csv)?.[1], new RegExp(`^${days[GAP]},.*,(yes|no)$`, 'm').exec(csv)?.[1]];
+    check('the report says how much it knows, and that the fifth day is not whole', [((13 * 96 + 88) / (14 * 96)).toFixed(4), 'no'], wholeness(paper1.csv));
+    const DISPUTE = 'SYNTHETIC: two hours of the fifth day are missing; our meter has them.';
+    await answer(draft.revisionId, 'disputed', DISPUTE);
     end();
 
     begin('The backup, and work that is done after it');
+    // The API seals only what is older than a minute; the same function is called here with a shorter wait, with the login of the application.
+    const { openDb } = await product('db/db.ts'),
+      { sealAudit, verifyAuditChain } = await product('services/security.ts'),
+      onDb = async (u, f) => {
+        const db = await openDb({ DATABASE_URL: u });
+        try {
+          return await f({ db, now: () => new Date() });
+        } finally {
+          await db.close();
+        }
+      },
+      seal = async (u) => {
+        await new Promise((r) => setTimeout(r, 1700));
+        return onDb(u, (d) => sealAudit(d, 1500));
+      },
+      entries = async (u) => (await sql(u, 'SELECT count(*)::int AS n FROM audit_events'))[0].n;
+    const written = await entries(first),
+      sealed = (await seal(url)).sealed;
+    check('every entry of the audit log so far is under a seal', written, sealed);
     mkdirSync(backups, { recursive: true });
     let t0 = Date.now();
     sh('scripts/db-backup.sh', [backups], { DATABASE_URL: first });
@@ -466,27 +552,37 @@ async function rehearse(args) {
     does('operator', 'enter', 'the backup (in operation: on a schedule)');
     const taken = Date.now();
     let n = 0;
-    const op = (kind, payload, baseVersion) => ({
+    const op = (kind, payload, baseVersion, visitId = visit) => ({
         opId: `op_s4_${Date.now().toString(36)}_${++n}`,
         kind,
-        visitId: visit,
+        visitId,
         payload,
         ...(baseVersion == null ? {} : { baseVersion }),
         createdAt: new Date().toISOString(),
       }),
       send = async (ops) => (await post(TECH, '/v1/field/sync', { protocol: 1, operations: ops })).results.map((x) => x.result),
-      look = (text) => op('observation.create', { kind: 'defect', severity: 'high', text, recordedAt: new Date().toISOString() });
+      look = (text, v) => op('observation.create', { kind: 'defect', severity: 'high', text, recordedAt: new Date().toISOString() }, null, v),
+      // What is really stored for a visit: read in the database, because the answer of the product is only what it says about itself.
+      stored = async (u, v = visit) => (await sql(u, 'SELECT text FROM field_observations WHERE visit_id=$1', [v])).map((x) => x.text).sort();
+    const DUST = 'SYNTHETIC: thick dust on the lower rows',
+      CRACK = 'SYNTHETIC: a cracked connector at row 3';
     const begins = op('visit.transition', { action: 'start' }, pkg.visit.version),
-      dust = look('SYNTHETIC: thick dust on the lower rows');
+      dust = look(DUST);
     check('two records of the technician arrive', ['applied', 'applied'], await send([begins, dust]));
     does('technician', 'enter', 'the visit has begun');
     does('technician', 'enter', 'a defect');
-    check('sent a second time, they are not recorded twice', ['duplicate', 'duplicate'], await send([begins, dust]));
-    const offline = look('SYNTHETIC: a cracked connector at row 3');
+    check('sent a second time, they are answered as known', ['duplicate', 'duplicate'], await send([begins, dust]));
+    check(
+      'and are stored once',
+      [[DUST], 1],
+      [await stored(first), (await sql(first, `SELECT count(*)::int AS n FROM service_visit_events WHERE visit_id=$1 AND action='start'`, [visit]))[0].n],
+    );
+    const waiting = look(CRACK);
     does('technician', 'enter', 'a second defect, without a connection');
     end();
 
     begin('The system is lost, and brought back from the backup into another database');
+    trouble = LOSS;
     t0 = Date.now();
     api.kill();
     worker.kill();
@@ -507,7 +603,12 @@ async function rehearse(args) {
       said = `${e.stdout}${e.stderr}`;
     }
     times.restoreDatabase = Date.now() - t0;
-    check('every row, right and rule of the backup is there again', true, /VERIFIED: restored copy matches/.test(said));
+    check(
+      'the copy has every row of the backup, its rules between tables, functions and rights',
+      true,
+      /VERIFIED: restored copy matches.*rules between tables, indexes, functions and rights/.test(said),
+    );
+    if (!/VERIFIED/.test(said)) step.note = said.slice(-600);
     let t1 = Date.now();
     sh('scripts/objects-restore.sh', [newest('.tar.gz'), restored]);
     sh(process.execPath, ['scripts/backup-verify.mjs', second, restored]);
@@ -523,7 +624,7 @@ async function rehearse(args) {
     base = `http://127.0.0.1:${api.port}`;
     times.startApi = Date.now() - t1;
     times.recovery = Date.now() - lostAt;
-    does('operator', 'decide', 'the system is opened again');
+    does('operator', 'decide', 'the system is opened again', NOWHERE);
     // The lost database is still there, because this is a rehearsal: what it has and the restored one has not is what was lost.
     const held = async (u) => (await sql(u, 'SELECT op_id, kind FROM field_sync_operations ORDER BY op_id')).map((x) => `${x.op_id} ${x.kind}`),
       kept = await held(second);
@@ -533,17 +634,34 @@ async function rehearse(args) {
     check('the tool of the runbook names them, by action and without content', [true, false], [/field\.visit\.start/.test(since), /thick dust/.test(since)]);
     check('exactly the two records from after the backup are lost', ['visit.transition', 'observation.create'], step.lost);
     times.workLost = lostAt - taken;
+    const back = (await get(MGR, `/v1/energy/sites/${S}/reports`)).data;
     check(
-      'the report, the dispute and the order are there',
-      [true, true],
-      [(await get(OWN, `/v1/energy/sites/${S}/reports`)).data.length === 1, (await get(MGR, `/v1/energy/sites/${S}/output-check`)).jobs.length === 1],
+      'the order is there, and the report with the words of the dispute',
+      [1, 1, 'disputed', DISPUTE],
+      [
+        (await get(MGR, `/v1/energy/sites/${S}/output-check`)).jobs.length,
+        back.length,
+        back[0]?.revisions[0]?.acknowledgements[0]?.status,
+        (await get(MGR, `/v1/energy/reports/${draft.id}`)).revisions[0]?.acknowledgements[0]?.note,
+      ],
     );
-    check('the issued report is the same to the last character', hash(paper1), hash((await doc(OWN, draft.revisionId, 'csv')).text));
+    check('the issued report is the same to the last character, as a page and as a table', hashes(paper1), hashes(await papers(draft.revisionId)));
     const v0 = (await get(TECH, `/v1/field/visits/${visit}`)).visit;
     check('the visit is where the backup left it: accepted, not begun', 'accepted', v0.state);
+    const verify = async () => {
+      const r = await get(ADMIN, '/v1/platform/audit/verify');
+      return [r.ok, r.seals, r.events];
+    };
+    check('the seal of the audit log came with it, and holds', [true, 1, sealed], await verify());
+    // Can that check fail at all? One sealed entry is altered, in the lost database, which nobody uses any more.
+    await sql(first, `ALTER TABLE audit_events DISABLE TRIGGER USER`);
+    await sql(first, `UPDATE audit_events SET action='altered' WHERE action='energy.report.disputed'`);
+    check('an altered entry breaks the seal (tried in the lost database)', false, (await onDb(first, verifyAuditChain)).ok);
+    trouble = null;
     end();
 
-    begin('A job that failed: seen, understood, run again');
+    begin('A job that failed, on purpose: seen, understood, run again');
+    trouble = JOB;
     worker = await start('worker', url, restored, true);
     const dead = async () => (await get(ADMIN, '/v1/system/jobs?state=dead')).data.filter((j) => j.kind === 'edge.monitor');
     let bad = [];
@@ -562,7 +680,7 @@ async function rehearse(args) {
     await sql(second, 'GRANT UPDATE ON edge_gateway_signals TO tropos_system');
     t1 = Date.now();
     if (bad.length) await post(ADMIN, `/v1/system/jobs/${bad[0].id}/retry`);
-    does('platform administrator', 'decide', 'the job runs again after the cause was removed');
+    does('platform administrator', 'decide', 'the job runs again after the cause was removed', [['system.job.retried', ADMIN]]);
     const state = async () => (await sql(second, 'SELECT state FROM jobs WHERE id=$1', [bad[0]?.id ?? 0]))[0]?.state;
     let now = '';
     for (let i = 0; i < 80 && now !== 'done'; i++) {
@@ -571,95 +689,134 @@ async function rehearse(args) {
     }
     times.jobAgain = Date.now() - t1;
     check('it has succeeded', 'done', now);
-    const chain = await get(ADMIN, '/v1/platform/audit/verify');
-    check('the seals of the audit log hold after the restore', true, chain.ok);
+    trouble = null;
     end();
 
-    begin('On site: the lost records again, a phone without a connection, and access that is taken back meanwhile');
+    begin('On site: the phone is first, the lost records again, and access that is taken back meanwhile');
+    trouble = LOSS;
+    // The phone sends what it holds by itself, before anybody has entered the lost start again. The visit has not begun, so the record cannot be added.
+    check('what the phone still held is refused, because the visit has not begun in the restored system', ['conflict'], await send([waiting]));
+    check('nothing of it is stored with the visit', [], await stored(second));
+    const queue = (await get(SUP, '/v1/field/sync/exceptions')).data.filter((x) => x.visitId === visit);
+    does('field supervisor', 'read', 'the records that need a decision');
+    check('the supervisor finds it, with its words', [waiting.opId, true], [queue[0]?.opId, JSON.stringify(queue[0]?.payload ?? '').includes(CRACK)]);
     const v1 = (await get(TECH, `/v1/field/visits/${visit}`)).visit;
     check(
-      'the lost records are entered again by hand',
-      ['applied', 'applied'],
-      await send([op('visit.transition', { action: 'start' }, v1.version), look('SYNTHETIC: thick dust on the lower rows (entered again)')]),
+      'the lost records and the refused one are entered again by hand',
+      ['applied', 'applied', 'applied'],
+      await send([op('visit.transition', { action: 'start' }, v1.version), look(DUST), look(CRACK)]),
     );
-    does('technician', 'enter', 'the lost start of the visit again');
-    does('technician', 'enter', 'the lost defect again');
-    check('what the phone still held arrives by itself', ['applied'], await send([offline]));
-    await post(OWN, `/v1/service-delegations/${delegation}/revoke`, { reason: 'SYNTHETIC: access ended by mistake' });
-    does('owner', 'decide', 'access is taken back');
-    const late = look('SYNTHETIC: noted after the access had ended');
-    check('a record from after the end of the access is kept apart and applied nowhere', ['quarantined'], await send([late]));
-    does('technician', 'enter', 'a record, without knowing that the access has ended');
+    for (const x of ['the lost start of the visit again', 'the lost defect again', 'the refused defect again']) does('technician', 'enter', x);
+    const settle = async (it, resolution, note) => {
+      const r = await post(SUP, `/v1/field/sync/exceptions/${it.opId}/resolve`, { resolution, note });
+      does('field supervisor', 'decide', `what becomes of a record that was not taken: ${resolution}`, [['field.sync.resolved', SUP]]);
+      return r.applied;
+    };
     check(
-      'the finding is closed to the technician at once',
-      404,
-      (await call(TECH, 'GET', `/v1/intelligence/evidence/energy.finding:${(await get(MGR, `/v1/energy/sites/${S}/output-check`)).jobs[0].findingId}`)).status,
+      'the supervisor notes that it was entered again; that adds nothing',
+      [false, [CRACK, DUST]],
+      [await settle(waiting, 'reentered', 'SYNTHETIC: entered again by the technician'), await stored(second)],
     );
-    const resolved = await post(SUP, `/v1/field/sync/exceptions/${late.opId}/resolve`, { resolution: 'discarded', note: 'SYNTHETIC: the customer was told' });
-    does('field supervisor', 'decide', 'what becomes of the record that came too late');
-    check('a decision about it applies nothing', false, resolved.applied);
+    trouble = ACCESS;
+    await post(OWN, `/v1/service-delegations/${delegation}/revoke`, { reason: 'SYNTHETIC: access ended by mistake' });
+    does('owner', 'decide', 'access is taken back', [['field.delegation.revoked', OWN]]);
+    check(
+      'with the access ends, at once, that the company may see the finding',
+      [1, 404],
+      [
+        (await sql(second, `SELECT count(*)::int AS n FROM audit_events WHERE action='energy.finding.unshared' AND target_id=$1`, [findingId]))[0].n,
+        (await call(TECH, 'GET', finding)).status,
+      ],
+    );
+    const late = look('SYNTHETIC: noted after the access had ended');
+    does('technician', 'enter', 'a record, without knowing that the access has ended');
+    check('a record from after the end of the access is kept apart', ['quarantined'], await send([late]));
+    does('field supervisor', 'read', 'the records that need a decision');
+    check(
+      'it is applied nowhere: not when it came, and not by the decision about it',
+      [[CRACK, DUST], false, [CRACK, DUST]],
+      [await stored(second), await settle(late, 'discarded', 'SYNTHETIC: the customer was told'), await stored(second)],
+    );
     // The visit belonged to the access that has ended. A new access does not revive it: the work goes on in a visit of its own.
-    delegation = await access();
-    const second_ = await call(SVC, 'POST', '/v1/field/visits', {
-      workOrderId: order.id,
-      activity: 'corrective_maintenance',
-      providerTenantId: 'ten_reap',
-      assigneeUserId: me,
-    });
-    check('with a new access a new visit is possible', 201, second_.status);
-    const v2 = second_.json.id;
-    does('service manager', 'enter', 'a new visit');
-    await post(TECH, `/v1/field/visits/${v2}/transition`, { action: 'accept' });
-    const w2 = (await get(TECH, `/v1/field/work-packages/${v2}`)).visit.version;
-    const forV2 = (o) => ({ ...o, visitId: v2 });
+    await access();
+    const v2 = await sendOut();
+    const old = await call(TECH, 'GET', `/v1/field/work-packages/${visit}`),
+      oldVisit = (await get(TECH, `/v1/field/visits/${visit}`)).visit;
+    check('the new access does not revive the visit of the old one', [true, false, false], [old.status >= 400, oldVisit.delegationInForce, oldVisit.can.work]);
+    await post(MGR, `/v1/field/visits/${visit}/transition`, { action: 'cancel', note: 'SYNTHETIC: its access has ended; the work goes on in a visit of its own' });
+    does('energy manager', 'decide', 'the visit that nobody can finish is called off', [['field.visit.cancel', MGR]]);
+    trouble = null;
+    const w2 = (await get(TECH, `/v1/field/work-packages/${v2}`)).visit.version,
+      DONE = 'SYNTHETIC: modules cleaned, connector exchanged';
+    trouble = ACCESS;
+    does('technician', 'enter', 'the visit has begun, once more');
+    trouble = null;
     check(
       'the work is recorded',
       ['applied', 'applied', 'applied'],
       await send([
-        forV2(op('visit.transition', { action: 'start' }, w2)),
-        forV2(op('measurement.create', { parameter: 'dc_string_voltage', value: 640.2, unit: 'V', provenance: 'manual', observedAt: new Date().toISOString() })),
-        forV2(look('SYNTHETIC: modules cleaned, connector exchanged')),
+        op('visit.transition', { action: 'start' }, w2, v2),
+        op('measurement.create', { parameter: 'dc_string_voltage', value: 640.2, unit: 'V', provenance: 'manual', observedAt: new Date().toISOString() }, null, v2),
+        look(DONE, v2),
       ]),
     );
-    for (const x of ['the visit has begun', 'a measurement', 'what was done']) does('technician', 'enter', x);
+    for (const x of ['a measurement', 'what was done']) does('technician', 'enter', x);
     const w3 = (await get(TECH, `/v1/field/visits/${v2}`)).visit.version;
-    check('the record is sent', ['applied'], await send([forV2(op('visit.transition', { action: 'submit' }, w3))]));
-    check('the technician does not check the own record', 403, (await call(TECH, 'POST', `/v1/field/visits/${v2}/transition`, { action: 'verify' })).status);
-    await post(SUP, `/v1/field/visits/${v2}/transition`, { action: 'verify', note: 'SYNTHETIC: complete' });
+    check('the record is handed in', ['applied'], await send([op('visit.transition', { action: 'submit' }, w3, v2)]));
+    does('technician', 'enter', 'the record is handed in');
+    check('checking a record is not the work of a technician', 403, (await call(TECH, 'POST', `/v1/field/visits/${v2}/transition`, { action: 'verify' })).status);
     does('field supervisor', 'read', 'the record of the visit');
-    does('field supervisor', 'decide', 'the record is complete');
+    await post(SUP, `/v1/field/visits/${v2}/transition`, { action: 'verify', note: 'SYNTHETIC: complete' });
+    does('field supervisor', 'decide', 'the record is complete', [['field.visit.verify', SUP]]);
     end();
 
     begin('The correction: the two hours arrive, a second revision, and the first one stays as it was');
+    trouble = HOURS;
     const patch = await bring(file([GAP], (i, q) => !(q >= 44 && q < 52)));
     check('eight quarter hours are added', 8, patch.written);
     near('generation is now the whole of the fourteen days', truth, await kpi(), 0.5);
     const listed = (await get(MGR, `/v1/energy/sites/${S}/reports`)).data[0];
     check('the people who prepare reports are told', true, Boolean(listed.readingsChangedAt));
     check('the customer is not: the report is what was issued', null, (await get(OWN, `/v1/energy/sites/${S}/reports`)).data[0].readingsChangedAt);
-    const rv2 = await post(MGR, `/v1/energy/reports/${draft.id}/revisions`, { reason: 'SYNTHETIC: the two missing hours of the fifth day arrived after the issue.' }),
+    const NOTICE = 'SYNTHETIC: you told us that two hours of the fifth day were missing. They are in this revision.';
+    const rv2 = await post(MGR, `/v1/energy/reports/${draft.id}/revisions`, {
+        reason: 'SYNTHETIC: the two missing hours of the fifth day arrived after the issue.',
+        customerNotice: NOTICE,
+      }),
       id2 = rv2.revisionId ?? rv2.id;
-    does('energy manager', 'enter', 'the reason of the correction');
+    does('energy manager', 'enter', 'the reason of the correction, and a word to the customer');
     await issue(id2);
+    const shown = (await get(OWN, `/v1/energy/sites/${S}/reports`)).data[0].revisions.find((r) => r.id === id2);
+    check('the customer reads the word to them, and not the internal reason', [NOTICE, null], [shown?.customerNotices[0]?.body, shown?.reason]);
     await answer(id2, 'accepted');
-    const paper2 = (await doc(OWN, id2, 'csv')).text;
+    trouble = null;
+    const paper2 = await papers(id2);
     check(
-      'the first report is unchanged, the second is another',
-      [hash(paper1), true],
-      [hash((await doc(OWN, draft.revisionId, 'csv')).text), hash(paper2) !== hash(paper1)],
+      'the first report is unchanged, as a page and as a table; the second is another',
+      [hashes(paper1), true],
+      [hashes(await papers(draft.revisionId)), hash(paper2.html) !== hash(paper1.html) && hash(paper2.csv) !== hash(paper1.csv)],
     );
-    near('the first report says what was known then', truth - lost, generationIn(paper1), 0.1);
-    near('the second says the whole', truth, generationIn(paper2), 0.1);
+    near('the first report says what was known then', truth - lost, generationIn(paper1.csv), 0.1);
+    near('the second says the whole', truth, generationIn(paper2.csv), 0.1);
+    check('and that nothing is missing in it', ['1.0000', 'yes'], wholeness(paper2.csv));
     end();
 
     begin('The follow-up: the order is closed, and nothing is called recovered');
+    const records = [];
+    for (const v of [visit, v2]) {
+      records.push(...(await get(MGR, `/v1/field/visits/${v}`)).observations.map((o) => o.text).sort());
+      trouble = v === visit ? ACCESS : null;
+      does('energy manager', 'read', 'what was found and done on site');
+    }
+    trouble = null;
+    check('what was found on both visits is read before the order is closed', [CRACK, DUST, DONE], records);
     await post(MGR, `/v1/work-orders/${order.id}/state`, { state: 'done', findings: 'SYNTHETIC: modules cleaned, connector exchanged' });
-    does('energy manager', 'decide', 'the order is closed with what was done');
+    does('energy manager', 'decide', 'the order is closed with what was done', [['workorder.done', MGR]]);
     const fin = (await get(MGR, `/v1/energy/sites/${S}/output-check`)).jobs[0];
     check('the work is completed, the recovery is not known', ['completed', 'unknown'], [fin.work.state, fin.recovery.state]);
     step.note =
-      'Whether the output recovered can be judged after seven whole days with readings. A rehearsal cannot let them pass; the judgement itself is tested with a moved clock (docs/119 §4).';
-    check('the service company cannot open the finding any more', 404, (await call(TECH, 'GET', `/v1/intelligence/evidence/energy.finding:${fin.findingId}`)).status);
+      'Whether the output recovered can be judged after seven whole days with readings. A rehearsal cannot let them pass; the judgement itself is tested with a moved clock (services/core-api/test/s2-journey.test.ts).';
+    check('the service company cannot open the finding any more', 404, (await call(TECH, 'GET', finding)).status);
     end();
 
     begin('Who sees what: strangers, and the roles of the customer');
@@ -671,32 +828,56 @@ async function rehearse(args) {
       `/v1/energy/sites/${S}/intervals.csv?from=${days[0]}&to=${after}`,
       `/v1/energy/reports/${draft.id}`,
       `/v1/energy/report-revisions/${id2}/document`,
+      `/v1/documents/${letter.json.id}/content`,
+      `/v1/work-orders/${order.id}/assignees`,
       `/v1/field/visits/${v2}`,
       `/v1/intelligence/evidence/energy.current:${S}`,
-      `/v1/intelligence/evidence/energy.finding:${fin.findingId}`,
+      finding,
     ];
+    const opened = [];
+    for (const p of paths) opened.push((await call(MGR, 'GET', p)).status);
+    check(
+      `all ${paths.length} addresses exist: the energy manager opens every one`,
+      paths.map(() => 200),
+      opened,
+    );
     let refused = 0;
-    const got = [];
-    for (const who of ['energy.manager', 'facilities', 'host', 'operator', 'driver.demo', 'org.admin', ADMIN])
+    const got = [],
+      strangers = ['energy.manager', 'facilities', 'host', 'operator', 'driver.demo', 'org.admin'];
+    for (const who of [...strangers, ADMIN])
       for (const p of paths) {
         const s = (await call(who, 'GET', p)).status;
         if (s === 404 || s === 403) refused++;
         else got.push(`${who} ${p}: ${s}`);
       }
     check(`${7 * paths.length} requests of people of other organisations, and of the platform administrator, are refused`, [7 * paths.length, []], [refused, got]);
+    const mentions = {};
+    for (const who of strangers) {
+      const r = await call(who, 'GET', '/v1/audit-events?limit=200');
+      if (r.status !== 200) continue;
+      mentions[who] = [...new Set(r.json.data.filter((x) => JSON.stringify(x).includes(T)).map((x) => `${x.tenant_id} ${x.action}`))];
+      if (r.text.includes(S)) mentions[who].push('the facility');
+    }
+    // Two of them work for the service company. Its own log says that it asked this customer for access, and nothing about the facility or what is in it.
+    check(
+      'in the audit logs that they may read, this customer appears only where the service company asked for access',
+      { 'energy.manager': ['ten_reap field.delegation.proposed'], operator: ['ten_reap field.delegation.proposed'], 'org.admin': [] },
+      mentions,
+    );
     const may = [];
     for (const [who, m, p, b] of [
       [OWN, 'POST', `/v1/energy/sites/${S}/reports`, { kind: 'performance', from: days[0], to: after }],
       [OWN, 'POST', '/v1/work-orders', { energySiteId: S, kind: 'corrective', title: 'x y z' }],
       [TECH, 'GET', `/v1/energy/sites/${S}/reports`],
       [TECH, 'GET', `/v1/energy/sites/${S}/performance`],
+      [TECH, 'GET', `/v1/documents/${letter.json.id}/content`],
       [SVC, 'GET', `/v1/energy/report-revisions/${id2}/document`],
       ['s4.admin', 'GET', `/v1/energy/sites/${S}/performance`],
     ]) {
       const s = (await call(who, m, p, b)).status;
       if (s < 400) may.push(`${who} ${m} ${p}: ${s}`);
     }
-    check('no role does what is not its work (6 attempts)', [], may);
+    check('no role does what is not its work (7 attempts)', [], may);
     end();
 
     begin('The trail: who did what, in order, on both sides of the loss');
@@ -708,10 +889,14 @@ async function rehearse(args) {
       before = r.nextBefore;
     } while (before);
     trail.reverse();
-    const names = trail.map((x) => x.action);
     step.trail = trail.length;
-    const steps_ = (re) => trail.filter((x) => re.test(x.action)).map((x) => x.action.split('.').at(-1));
-    step.actions = [...new Set(names)];
+    // Whoever opens the same page twice has read it once.
+    const steps_ = (re) =>
+      trail
+        .filter((x) => re.test(x.action))
+        .map((x) => x.action.split('.').at(-1))
+        .filter((x, i, a) => x !== a[i - 1]);
+    step.actions = [...new Set(trail.map((x) => x.action))];
     check(
       'the finding: shared with the order, read by the company, closed when its access ended, and never shared again without a decision',
       ['shared', 'read', 'unshared'],
@@ -740,7 +925,30 @@ async function rehearse(args) {
       true,
       trail.every((x) => x.actor_user_id && x.occurred_at),
     );
-    check('the seals hold at the end', true, (await get(ADMIN, '/v1/platform/audit/verify')).ok);
+    // Every decision that was counted, against the entries of the restored database: which action, by whom, how often. An entry that is missing shows here.
+    const wanted = {},
+      found = {};
+    for (const [a, who] of effort.flatMap((e) => (Array.isArray(e.proof) ? e.proof : []))) wanted[`${a} by ${who}`] = (wanted[`${a} by ${who}`] ?? 0) + 1;
+    for (const x of await sql(
+      second,
+      `SELECT a.action, split_part(u.email, '@', 1) AS who, count(DISTINCT (a.target_id, a.correlation_id))::int AS n FROM audit_events a LEFT JOIN users u ON u.id=a.actor_user_id WHERE a.id > $1 AND a.action = ANY($2) GROUP BY 1, 2`,
+      [firstEntry, [...new Set(Object.keys(wanted).map((k) => k.split(' by ')[0]))]],
+    ))
+      found[`${x.action} by ${x.who}`] = x.n;
+    const sorted = (o) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1));
+    const inLog = effort.filter((e) => Array.isArray(e.proof)).length;
+    check(`${inLog} decisions stand in the audit log, each with the person who took it`, sorted(wanted), sorted(found));
+    check(
+      'the others: two stand in the record of the comparison, and one nowhere, the opening of the restored system',
+      [2, ['the system is opened again']],
+      [
+        effort.filter((e) => e.kind === 'decide' && e.proof === COMPARISON).length,
+        effort.filter((e) => e.kind === 'decide' && !Array.isArray(e.proof) && e.proof !== COMPARISON).map((e) => e.what),
+      ],
+    );
+    const all = await entries(second),
+      again = (await seal(url)).sealed;
+    check('every entry since the restore is sealed as well, and both seals hold', [[true, 2], true], [(await verify()).slice(0, 2), again > 0 && sealed + again >= all]);
     end();
   } catch (e) {
     wrong++;
@@ -748,13 +956,15 @@ async function rehearse(args) {
     console.error(`  ✗ stopped: ${e?.stack ?? e}`);
   } finally {
     for (const x of [...running]) x.kill();
+    await sql(first, `DROP ROLE IF EXISTS ${login}`).catch((e) => console.error(`the login ${login} could not be removed: ${e.message}`));
   }
 
   // ── The record ──
   const count = (f) => effort.filter(f).length,
     roles = [...new Set(effort.map((e) => e.role))],
     sec = (ms) => (ms == null ? '—' : `${(ms / 1000).toFixed(1)} s`),
-    checks = steps.flatMap((s) => s.checks);
+    checks = steps.flatMap((s) => s.checks),
+    troubles = [...new Set(effort.map((e) => e.because).filter(Boolean))];
   const record = {
     synthetic: true,
     at: new Date().toISOString(),
@@ -768,7 +978,7 @@ async function rehearse(args) {
   writeFileSync(path.join(out, 'record.json'), JSON.stringify(record, null, 1));
   writeFileSync(
     path.join(out, 'record.md'),
-    `# Fourteen-day review, rehearsed\n\nSYNTHETIC. ${record.at}. PostgreSQL ${record.postgres}, Node.js ${record.node}. ${record.checks.passed} checks as expected, ${record.checks.failed} not.\n\n| Step | Checks | Seconds of the machine |\n|---|---|---|\n${steps.map((s) => `| ${s.n} ${s.title} | ${s.checks.filter((c) => c.ok).length} of ${s.checks.length} | ${s.seconds ?? '—'} |`).join('\n')}\n\n**Loss and recovery:** backup ${sec(times.backup)}; from the loss to the first answer ${sec(times.recovery)} (database ${sec(times.restoreDatabase)}, files ${sec(times.restoreFiles)}, start ${sec(times.startApi)}). Lost: the work of ${sec(times.workLost)}, ${steps.find((s) => s.lost)?.lost.length ?? '—'} records, which were entered again by hand. A failed job ran again after ${sec(times.jobAgain)}.\n\n**What people did**\n\n| Role | Enters | Files | Reads | Decides |\n|---|---|---|---|---|\n${roles.map((r) => `| ${r} | ${['enter', 'file', 'read', 'decide'].map((k) => count((e) => e.role === r && e.kind === k)).join(' | ')} |`).join('\n')}\n| **all** | ${['enter', 'file', 'read', 'decide'].map((k) => count((e) => e.kind === k)).join(' | ')} |\n\nHow long a person needs for these is not measured: a program did them.\n`,
+    `# Fourteen-day review, rehearsed\n\nSYNTHETIC. ${record.at}. PostgreSQL ${record.postgres}, Node.js ${record.node}. ${record.checks.passed} checks as expected, ${record.checks.failed} not.\n\n| Step | Checks | Seconds of the machine |\n|---|---|---|\n${steps.map((s) => `| ${s.n} ${s.title} | ${s.checks.filter((c) => c.ok).length} of ${s.checks.length} | ${s.seconds ?? '—'} |`).join('\n')}\n\n**Loss and recovery:** backup ${sec(times.backup)}; from the loss to the first answer ${sec(times.recovery)} (database ${sec(times.restoreDatabase)}, files ${sec(times.restoreFiles)}, start ${sec(times.startApi)}). Lost: the work of ${sec(times.workLost)}, ${steps.find((s) => s.lost)?.lost.length ?? '—'} records, which were entered again by hand. A failed job ran again after ${sec(times.jobAgain)}.\n\n**What people did**\n\n| Role | Enters | Files | Reads | Decides |\n|---|---|---|---|---|\n${roles.map((r) => `| ${r} | ${['enter', 'file', 'read', 'decide'].map((k) => count((e) => e.role === r && e.kind === k)).join(' | ')} |`).join('\n')}\n| **all** | ${['enter', 'file', 'read', 'decide'].map((k) => count((e) => e.kind === k)).join(' | ')} |\n\n**What of it comes from a trouble**\n\n| Trouble | Actions |\n|---|---|\n${troubles.map((t) => `| ${t} | ${count((e) => e.because === t)} |`).join('\n')}\n| **all** | ${count((e) => e.because)} of ${effort.length} |\n\nHow long a person needs for these is not measured: a program did them.\n`,
   );
   console.log(`\n${record.checks.passed} checks as expected, ${record.checks.failed} not. The record: ${out}`);
   process.exit(wrong ? 1 : 0);
