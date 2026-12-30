@@ -1,4 +1,4 @@
-// Stage 5: the defects that the regression of the energy figures found on 3b3157c. EVERY TEST HERE FAILS THERE, and passes once its defect is corrected.
+// Stage 5: the defects that the regression of the energy figures found. Every test here failed on 3b3157c, and passes since each was corrected.
 // Each expects what the definition says (docs/53, the method registry), worked out by hand. By an AI tester, no approval by an engineer. Synthetic data only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { worth } from '../../../apps/energy/src/savings';
