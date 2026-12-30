@@ -1,4 +1,4 @@
-// Tropos Energy — was the output of the last seven days low, who looks at it, and has it recovered? (ADR-0012, docs/119-shared-intelligence.md)
+// Tropos Energy — was the output of the last seven days low, who looks at it, and has it recovered? (ADR-0013, docs/119-shared-intelligence.md)
 //
 // Everything on this card was calculated and written by Tropos Core. The card keeps three things apart that are easily taken for one: what the readings
 // show, what was done, and whether the output has recovered since. The assistant only chooses which statements answer a question; without it Core

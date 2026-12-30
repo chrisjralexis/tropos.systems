@@ -118,7 +118,7 @@ export function answerFrom(choice: z.infer<typeof CopilotChoice>, statements: St
   } };
 }
 
-/** The same for statements that a product wrote for one request (ADR-0012). The ids belong to that request: one of an earlier answer, of another
+/** The same for statements that a product wrote for one request (ADR-0013). The ids belong to that request: one of an earlier answer, of another
  *  facility or of the model's own making is not in the list, and refuses the whole choice. `required` is shown whatever the model chose, first: what a
  *  reader must know before anything else. The model cannot leave it out. */
 export function chosenOf(choice: z.infer<typeof CopilotChoice>, offered: Statement[], required: string[]): { answer: CopilotAnswer } | { refused: string } {

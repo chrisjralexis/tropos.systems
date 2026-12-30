@@ -384,7 +384,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
   });
 
   const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().trim().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional(),
-    /** The job is ordered because of the output check (ADR-0012): Tropos calculates the finding again and keeps it with the order. */ outputFinding: OutputFindingIn.optional() });
+    /** The job is ordered because of the output check (ADR-0013): Tropos calculates the finding again and keeps it with the order. */ outputFinding: OutputFindingIn.optional() });
   app.post('/v1/work-orders', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, WorkOrder);

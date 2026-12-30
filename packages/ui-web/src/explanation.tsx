@@ -1,4 +1,4 @@
-// How Tropos shows what it can say about evidence (ADR-0012), the same in every product: what was found, what could explain it, what a person could
+// How Tropos shows what it can say about evidence (ADR-0013), the same in every product: what was found, what could explain it, what a person could
 // check, where it comes from, and what nobody knows. A statement is one text with its qualification in it; this component never shortens it.
 import type { ReactNode } from 'react';
 

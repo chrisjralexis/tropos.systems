@@ -1,4 +1,4 @@
-// The sources of evidence that exist, by product (ADR-0012). A product that joins adds its source here, and a row to the table of docs/119 §3.
+// The sources of evidence that exist, by product (ADR-0013). A product that joins adds its source here, and a row to the table of docs/119 §3.
 import type { Deps } from '../modules/common';
 import { createEvidence, type Evidences, type Source } from './evidence';
 import { currentSource, findingSource } from './output-evidence';

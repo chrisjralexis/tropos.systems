@@ -1,4 +1,4 @@
-// Was the output of a facility low, and has it recovered? (Tropos Energy; Stage 2, ADR-0012, docs/119-shared-intelligence.md §4)
+// Was the output of a facility low, and has it recovered? (Tropos Energy; Stage 2, ADR-0013, docs/119-shared-intelligence.md §4)
 //
 // The rule is not new: it is the mark by which the portfolio has always listed a facility (packages/shared underperformance: a performance ratio
 // below 0.75 where sunlight was measured, otherwise less than 90 % of the expected yield), over the same readings (summarise). New is only when it may

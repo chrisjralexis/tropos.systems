@@ -1,4 +1,4 @@
-// Stage 2 (ADR-0012, docs/119): one finding from the readings to the site and back, in the real applications. Tropos Energy finds that the output of a
+// Stage 2 (ADR-0013, docs/119): one finding from the readings to the site and back, in the real applications. Tropos Energy finds that the output of a
 // facility was low; a manager orders a check on site and lets the service company see the finding; the technician reads why and what to look at in
 // Tropos Field, also without a connection; the record comes back; "completed" is not "recovered". Everything is synthetic.
 // Pictures go to generated-artifacts/s2/, which Git ignores.

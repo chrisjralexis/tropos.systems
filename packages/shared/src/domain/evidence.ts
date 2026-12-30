@@ -1,4 +1,4 @@
-// What Tropos Intelligence shows, whichever product it comes from (ADR-0012, docs/119-shared-intelligence.md).
+// What Tropos Intelligence shows, whichever product it comes from (ADR-0013, docs/119-shared-intelligence.md).
 //
 // A product calculates and writes; Tropos Core decides who may read it; a model may only choose among the statements it was offered. These are the
 // types that Energy and Field share. A statement carries its qualification in the same text, so that no screen, message or model can show the

@@ -1,4 +1,4 @@
-// One finding from the readings to the site and back (ADR-0012, docs/119 §5). The dates: today is 20 November 2026, 11:00 in Grenada.
+// One finding from the readings to the site and back (ADR-0013, docs/119 §5). The dates: today is 20 November 2026, 11:00 in Grenada.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { U } from './helpers';
 import { DAY_MS, journey, P } from './s2-site';

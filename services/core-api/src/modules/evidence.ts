@@ -1,4 +1,4 @@
-// The doors of the evidence boundary (ADR-0012, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to
+// The doors of the evidence boundary (ADR-0013, docs/119-shared-intelligence.md): what Tropos Energy and Tropos Field show of the same finding, and to
 // whom. Who may read what is decided in the sources (services/output-evidence.ts, services/visit-evidence.ts), at every request.
 import type { Hono } from 'hono';
 import { z } from 'zod';

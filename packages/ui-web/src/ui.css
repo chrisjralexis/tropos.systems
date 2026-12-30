@@ -257,7 +257,7 @@ a.tp-chip { text-decoration: none; }
 .tp-prose p, .tp-prose ul { margin: 0 0 6px; }
 .tp-open { padding-left: 10px; border-left: 3px solid #C9A227; }
 
-/* What Tropos can say about evidence (ADR-0012): the claim in full, and under it, apart from it, its source and its uncertainty. */
+/* What Tropos can say about evidence (ADR-0013): the claim in full, and under it, apart from it, its source and its uncertainty. */
 .tp-explain { display: grid; gap: var(--tp-space-4); min-width: 0; overflow-wrap: anywhere; }
 .tp-explain__group { min-width: 0; }
 .tp-explain h3, .tp-explain h4 { margin: 0 0 2px; font: 600 14px/1.4 var(--tp-font-sans); }

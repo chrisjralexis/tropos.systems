@@ -54,7 +54,7 @@ export type ServerOp = { opId: string; kind: FieldSyncKind; visitId: string; bas
 export type EvidenceOp = { opId: string; kind: 'evidence'; visitId: string; file: Blob; filename: string; contentType: string; observation: { kind: string; text: string; severity?: string; recordedAt: string }; documentId?: string };
 export type QueuedOp = (ServerOp | EvidenceOp) & { queuedAt: string };
 export type OpOutcome = { opId: string; kind: string; visitId: string; result: FieldSyncResult | 'upload_failed'; reason?: string; entityId?: string; at: string };
-/** Why a job was ordered and what to look at (ADR-0012), as it was at `asOf`. */
+/** Why a job was ordered and what to look at (ADR-0013), as it was at `asOf`. */
 export type StoredBrief = { asOf: string; statements: { id: string; kind: 'observation' | 'hypothesis' | 'check'; text: string; source: string; uncertainty: string }[]; unknown: string[]; notice: string };
 export type WorkPackage = { /** Absent in a copy made by an earlier version. */ brief?: StoredBrief | null; expiresAt: string; visit: { id: string; version: number; state: string; form: { key: string; version: number } | null } & Record<string, unknown>; formResponse: { answers: Record<string, unknown>; version: number } | null } & Record<string, unknown>;
 /** Unsaved text of a visit. Numbers are kept as typed. `form.base` is the form version the answers were typed over. */

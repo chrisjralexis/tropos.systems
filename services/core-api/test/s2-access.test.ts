@@ -1,4 +1,4 @@
-// Who sees what of one finding, and what happens when a right ends (ADR-0012, docs/119 §6). Synthetic people, organisations and readings.
+// Who sees what of one finding, and what happens when a right ends (ADR-0013, docs/119 §6). Synthetic people, organisations and readings.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OUTPUT_QUESTIONS, VISIT_QUESTIONS } from '@tropos/shared';
 import { AiProviderError, type AiProvider } from '../src/services/intelligence';

@@ -512,7 +512,7 @@ components:
     FieldInstrumentCreated: { type: object, required: [id, calibrationState], properties: { id: { type: string }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } }
     EvidenceRef:
       type: object
-      description: One piece of evidence, as this reader may see it (ADR-0012)
+      description: One piece of evidence, as this reader may see it (ADR-0013)
       required: [ref, product, kind, entity, period, source, freshness, validity, coverage, methodology, limitations, link]
       properties:
         ref: { type: string, description: 'opened again by GET /v1/intelligence/evidence/{ref}' }
@@ -613,7 +613,7 @@ components:
         equipment:
           type: array
           items: { type: object, required: [id, assetRef, kind, manufacturer, model, serial, status], properties: { id: { type: string }, assetRef: { type: string, description: the label on the equipment }, kind: { type: string }, manufacturer: { type: [string, 'null'] }, model: { type: [string, 'null'] }, serial: { type: [string, 'null'] }, status: { type: [string, 'null'] } } }
-        brief: { oneOf: [{ $ref: '#/components/schemas/Brief' }, { type: 'null' }], description: 'why the job was ordered and what to look at, as it was when the copy was made (ADR-0012)' }
+        brief: { oneOf: [{ $ref: '#/components/schemas/Brief' }, { type: 'null' }], description: 'why the job was ordered and what to look at, as it was when the copy was made (ADR-0013)' }
         form: { oneOf: [{ $ref: '#/components/schemas/FieldForm' }, { type: 'null' }] }
         formResponse: { type: [object, 'null'], required: [answers, version], properties: { answers: { $ref: '#/components/schemas/FieldAnswers' }, version: { type: integer } } }
         instruments: { type: array, items: { type: object, required: [id, name, serial, calibrationDueOn, calibrationState], properties: { id: { type: string }, name: { type: string }, serial: { type: [string, 'null'] }, calibrationDueOn: { type: [string, 'null'], format: date }, calibrationState: { $ref: '#/components/schemas/FieldCalibrationState' } } } }
@@ -1119,7 +1119,7 @@ components:
       properties:
         truncated: { type: boolean, description: 'true: there are more than 200; those that are open come first, then the newest' }
         data: { type: array, items: { $ref: '#/components/schemas/WorkOrder' } }
-    WorkOrderCreated: { type: object, required: [id, state, tenantId], properties: { id: { type: string }, state: { type: string, enum: [open] }, tenantId: { type: string }, findingId: { type: string, description: 'the finding about the output that was kept with the order (ADR-0012)' } } }
+    WorkOrderCreated: { type: object, required: [id, state, tenantId], properties: { id: { type: string }, state: { type: string, enum: [open] }, tenantId: { type: string }, findingId: { type: string, description: 'the finding about the output that was kept with the order (ADR-0013)' } } }
     WorkOrderChanged:
       type: object
       required: [id, state, changed]
@@ -2892,7 +2892,7 @@ paths:
   /v1/work-orders:
     get: { summary: 'Work orders (workorders.read; site grants honoured). Filters: energySiteId, chargerId, assignedTo=me', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderList' } } } }, '403': { description: 'workorders.read required' } } }
     post: { summary: 'Create a work order (workorders.write). alarmId must be an alarm of the same site or charger (else 404) that has no open work order. outputFinding: the job is ordered because of the output check; Tropos Core calculates the finding again and keeps it with the order (409 when newer readings have arrived, when the output is not low, or when such a job is open)', requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { energySiteId: { type: string, pattern: '^esite_[a-z0-9_]+$' }, chargerId: { type: string, maxLength: 64 }, deviceId: { type: string, maxLength: 64 }, kind: { type: string, enum: [corrective, preventive, inspection, thermal_drone, power_quality, commissioning] }, title: { type: string, minLength: 3, maxLength: 200 }, dueOn: { type: string, format: date }, outputFinding: { type: object, properties: { lastDay: { type: string, format: date }, providerMayRead: { type: boolean } }, required: [lastDay, providerMayRead] }, alarmId: { type: string, maxLength: 64 } }, required: [kind, title] } } } }, responses: { '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkOrderCreated' } } } }, '404': { description: asset or alarm not found }, '409': { description: 'the alarm has an open work order already (details.reason alarm_has_work_order, with its id), or the facility is closed' }, '400': { description: 'invalid, a due date with a year nobody can have meant, or neither energySiteId nor chargerId' } } }
-  # ── Shared intelligence (ADR-0012, docs/119-shared-intelligence.md) ─────────
+  # ── Shared intelligence (ADR-0013, docs/119-shared-intelligence.md) ─────────
   /v1/intelligence/evidence/{ref}:
     get: { summary: 'Opens one piece of evidence by its reference, with a new decision about the right to it. 404 alike for no right and for no such evidence', parameters: [{ name: ref, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Explained' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } } }
   /v1/energy/sites/{id}/output-check:

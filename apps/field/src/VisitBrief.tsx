@@ -1,4 +1,4 @@
-// Why this visit was ordered, and what to look at (ADR-0012). With a connection Tropos Core is asked each time, because the finding can have changed and
+// Why this visit was ordered, and what to look at (ADR-0013). With a connection Tropos Core is asked each time, because the finding can have changed and
 // the right to it can have ended. Without one, the copy that was downloaded for the visit is shown with its date. It shows no amount of money, and it
 // says nothing about whether something is safe to touch.
 import { useEffect, useState } from 'react';

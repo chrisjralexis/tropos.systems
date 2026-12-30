@@ -1,4 +1,4 @@
-// The evidence boundary of Tropos Intelligence (ADR-0012, docs/119-shared-intelligence.md).
+// The evidence boundary of Tropos Intelligence (ADR-0013, docs/119-shared-intelligence.md).
 //
 // A product registers a SOURCE: who may read a piece of evidence, and what Tropos says about it. Every other product, every screen and every model
 // gets it through here and nowhere else. That gives one place where the following is true:
