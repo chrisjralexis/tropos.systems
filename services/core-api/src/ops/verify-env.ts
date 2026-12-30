@@ -65,8 +65,15 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
       const ssl = (await d.db.query<{ ssl: boolean | null }>(`SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`)).rows[0]?.ssl;
       add('database', 'TLS to database', ssl ? 'pass' : strict ? 'fail' : 'warn', ssl ? 'connection encrypted' : 'connection NOT encrypted (use sslmode=require)');
     }
-    const rls = (await d.db.query<{ n: number; total: number }>(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int n, count(*)::int total FROM pg_class c JOIN pg_namespace s ON s.oid=c.relnamespace WHERE s.nspname='public' AND c.relkind='r'`)).rows[0]!;
-    add('database', 'row-level security', rls.n > 0 ? 'pass' : 'fail', `${rls.n} of ${rls.total} tables have RLS enabled`);
+    const rls = (await d.db.query<{ n: number; total: number; asleep: string | null }>(`SELECT count(*) FILTER (WHERE c.relrowsecurity)::int n, count(*)::int total,
+      string_agg(c.relname, ', ' ORDER BY c.relname) FILTER (WHERE NOT c.relrowsecurity AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname='public' AND p.tablename=c.relname)) asleep
+      FROM pg_class c JOIN pg_namespace s ON s.oid=c.relnamespace WHERE s.nspname='public' AND c.relkind='r'`)).rows[0]!;
+    // Stage 5: one table with row-level security was enough for "pass". A policy on a table where it is switched off protects nothing.
+    add('database', 'row-level security', rls.n > 0 && !rls.asleep ? 'pass' : 'fail', rls.asleep ? `switched off although there are policies: ${rls.asleep}` : `${rls.n} of ${rls.total} tables have RLS enabled`);
+    const off = (await d.db.query<{ names: string | null }>(`SELECT string_agg(c.relname || '.' || t.tgname, ', ' ORDER BY c.relname, t.tgname) names FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace s ON s.oid=c.relnamespace WHERE s.nspname='public' AND NOT t.tgisinternal AND t.tgenabled='D'`)).rows[0]!.names;
+    add('database', 'protecting triggers', off ? 'fail' : 'pass', off ? `switched off: ${off}` : 'all switched on');
+    const papers = (await d.db.query<{ n: number }>(`SELECT count(*)::int n FROM energy_report_revisions v WHERE v.issued_at IS NOT NULL AND (SELECT count(*) FROM energy_report_artifacts a WHERE a.revision_id=v.id) < 4`)).rows[0]!.n;
+    add('database', 'issued reports', papers ? 'fail' : 'pass', papers ? `${papers} issued revision(s) without all their documents: they were lost, and Tropos does not make them again` : 'every issued revision has its documents');
     const files = (await readdir(MIGRATIONS_DIR)).filter((x) => /^\d{4}_.+\.sql$/.test(x));
     const applied = new Set((await d.db.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
     const pending = files.filter((x) => !applied.has(x));

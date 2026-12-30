@@ -25,3 +25,9 @@ say_failed() {
 }
 # A backup that never started tells nobody anything. BACKUP_PING_URL: an address of the uptime service that expects one call after each success.
 say_done() { [ -z "${BACKUP_PING_URL:-}" ] || printf 'url = "%s"\n' "$BACKUP_PING_URL" | curl -fsS -m 15 -K - >/dev/null 2>&1 || echo "the uptime service could not be told" >&2; }
+# The files that a dump knows (its .files) against the manifest of a copy of the files. Prints what is missing or changed, one key in a line, and ends with 1
+# when a stored file is. One that was still waiting for the malware check may have been refused and removed since: it is told, and is no error.
+files_missing() { # files_missing <….dump.files> <tropos-objects-….manifest>
+  awk -F'\t' 'FILENAME == ARGV[1] { have[substr($0, 69)] = substr($0, 1, 64); next } NF >= 3 { if (!($3 in have)) { if ($1 == "stored") { print "  missing: " $3; bad++ } else print "  waited for the malware check and is not there: " $3 }
+    else if (have[$3] != $2) { print "  not the file that was uploaded: " $3; bad++ } } END { exit bad > 0 }' "$2" "$1"
+}
