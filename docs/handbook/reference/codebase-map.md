@@ -595,6 +595,7 @@ Folder: `scripts`
 | [`staging-recover.mjs`](../../../scripts/staging-recover.mjs) | C.10.8, rehearsal only: the way back. `node scripts/staging-rehearsal.mjs recover` (docs/58 §3, docs/42). |
 | [`staging-rehearsal.mjs`](../../../scripts/staging-rehearsal.mjs) | Rehearse private staging on one machine with the REAL staging files and the REAL staging settings. |
 | [`staging-smoke.mjs`](../../../scripts/staging-smoke.mjs) | Production-like local smoke test of the STAGING profile, against a mock OpenID provider. |
+| [`test-core-api.mjs`](../../../scripts/test-core-api.mjs) | Runs the tests of Core API in several parts at the same time (CI). |
 | [`test-workspaces.mjs`](../../../scripts/test-workspaces.mjs) | Runs `npm test` in every workspace that has a test script, except those named with --exclude (repeatable). |
 | [`third-party-images.mjs`](../../../scripts/third-party-images.mjs) | C.9.6 §15.7: the third-party container images Tropos deploys or rehearses with, read from the compose files (the pinned digests are the source of truth), plus the upstream tags to compare against. |
 | [`ui-a11y.cjs`](../../../scripts/ui-a11y.cjs) | C.9.5/C.9.6 accessibility sweep (optional argument. |
