@@ -155,6 +155,7 @@ test('the picture of the platform shows what works together, to a pointer and to
   await page.setViewportSize({ width: 1280, height: 900 }); await page.goto(`${base}/`); const lime = 'rgb(227, 229, 44)';
   const lit = () => page.evaluate((c) => [...document.querySelectorAll('.eco-node')].filter((n) => getComputedStyle(n.querySelector('.eco-box > rect')!).stroke === c).map((n) => /n-(\w+)/.exec(n.getAttribute('class')!)![1]).sort(), lime);
   const says = () => page.evaluate(() => [...document.querySelectorAll('.eco-say')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => [...e.children].map((t) => t.textContent).join(' ')));
+  await page.evaluate(() => document.fonts.ready.then(() => undefined)); // the page is shorter in its own fonts than in the ones it begins with
   const height = () => page.evaluate(() => document.documentElement.scrollHeight), at = await height();
   await page.mouse.move(2, 2); expect(await lit()).toEqual([]); expect(await says()).toEqual(['Select a product to see what it does.']);
   for (const [k, near] of [['energy', ['edge', 'energy', 'field', 'intelligence', 'operations']], ['driver', ['driver', 'operations']], ['transition', ['transition']]] as const) {
