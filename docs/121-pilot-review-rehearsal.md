@@ -38,9 +38,9 @@ It leaves both databases and the folder. Nothing runs it by itself: what follows
 
 | | Measured | What it does not say |
 |---|---|---|
-| Backup of database and files | @@BACKUP@@ s | Nothing about real amounts of data |
-| From the loss to the first answer | @@RECOVERY@@ s: database @@DB@@ s, files @@FILES@@ s, start @@START@@ s | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
-| A job that had failed | done @@JOB@@ s after it was started again | |
+| Backup of database and files | 0.5 s | Nothing about real amounts of data |
+| From the loss to the first answer | 3.0 s: database 2.1 s, files 0.1 s, start 0.8 s | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
+| A job that had failed | done 4.9 s after it was started again | |
 | Lost | 2 records of a technician | In operation: all since the last backup. **How often one is made is the decision D10** ([108](108-first-pilot-review-package.md)) |
 
 One machine. The targets of [58 §2](58-operations-runbook.md) are still proposals; the drill on staging measures them.
@@ -112,7 +112,9 @@ Accessibility is tested in the browser suite. **No outside developer has yet tri
 ## 7 · How far the rehearsal can be believed
 
 A second AI role, which did not write it, put 33 defects into the product and its tools, one at a time, and ran the rehearsal against each. **The first version noticed 19.** Fourteen passed unseen, among them a restore that lost all 424 foreign
-keys, a record stored twice, a page of an issued report that changed, and seals that were never made: too many checks believed what the product said about itself. They now read the database. **The present version notices @@CAUGHT@@ of the same 33**, and
-@@REST@@
+keys, a record stored twice, a page of an issued report that changed, and seals that were never made: too many checks believed what the product said about itself. They now read the database. **The present version notices 32 of the same 33**; the last one, a supervisor who verifies their own visit,
+is found by a test of the product.
+
+The corrections were made with these 33 in sight, so eight new defects were tried, chosen by the author. Seven were noticed at once. The eighth, a repeated job that only claimed to have run, was not, and is now. There will be others.
 
 This is no approval by a person, and the way was built by the author of the product.
