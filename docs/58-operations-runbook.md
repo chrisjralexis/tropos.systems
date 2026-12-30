@@ -35,7 +35,9 @@ Never restore over the live database. The live one stays as it is until the copy
 
 1. **New places:** an empty database (on a new server: `deploy/managed-db-setup.sql` first) and an empty bucket.
 2. **Database:** `TARGET_DATABASE_URL=<schema owner> TROPOS_IMAGE=<the release, by digest> scripts/db-restore.sh <file>.dump`.
-   It refuses a target that is not empty, compares the copy with the manifest of the backup, **every table by its rows and its content**, the policies, triggers, rules between tables, functions and rights, and only then applies newer migrations.
+   Bring the `.sha256` and the `.manifest` with the `.dump`: without them it refuses before it writes anything, because nobody could say whether the copy is the original (`TROPOS_OLD_BACKUP=yes` restores without them, and says what was
+   not compared). It refuses a target that is not empty, compares the copy with the manifest, **every table by its rows and its content**, the policies, triggers, rules, columns, indexes, functions and rights, and only then applies newer
+   migrations. "The manifest is not complete" means that the manifest was cut off or changed: take the one of the other copy.
 3. **On a new server** the rights of the running login come from step 1; nothing is granted afterwards (C.11A).
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
 5. **Look at what starts by itself.** Step 2 ends with the work that waits in the copy. It begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss waits in the copy

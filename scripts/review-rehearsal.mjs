@@ -685,9 +685,9 @@ async function rehearse(args) {
     }
     times.restoreDatabase = Date.now() - t0;
     check(
-      'the copy has every row of the backup, its rules between tables, functions and rights',
+      'the copy has every row of the backup, and its triggers, rules, columns, indexes, functions and rights',
       true,
-      /VERIFIED: restored copy matches.*rules between tables, indexes, functions and rights/.test(said),
+      /VERIFIED: restored copy matches.*triggers, rules, columns, indexes, views, functions and rights/.test(said),
     );
     if (!/VERIFIED/.test(said)) step.note = said.slice(-600);
     check('it says which work starts by itself in the copy', true, /Work that waits in this copy[^]*message\.send +1 ×/.test(said));
