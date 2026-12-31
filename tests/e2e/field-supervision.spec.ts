@@ -24,6 +24,8 @@ const axe = async (page: Page) => { const r = await new AxeBuilder({ page }).wit
 /** Nothing may widen the page on a phone; a table scrolls inside its card. */
 const fitsPhone = async (page: Page) => { const was = page.viewportSize()!; await page.setViewportSize({ width: 375, height: 800 }); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await page.setViewportSize(was); };
 
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test('approval, planning, review with evidence and the facility\'s record, without identifiers', async ({ browser, request }) => {
   test.setTimeout(120_000);
   const stamp = Date.now(), title = `SYNTHETIC inverter fan noise ${stamp}`, reference = `SYNTHETIC C11 ${stamp}`;
@@ -193,11 +195,11 @@ test('an approval that starts later is shown as such in planning, not as a refus
 });
 
 // Stage 5.1: a second press and a lost answer made a second visit, and the technician had two of them on the list.
-test('a visit is planned once for each form: a double click, a lost answer, and a further visit on purpose', async ({ browser, request }) => {
+test('a visit is planned once for each form: a double click, a lost answer, and a further visit on purpose', async ({ page, request }) => {
   const title = `SYNTHETIC planned once ${Date.now()}`;
   const wo = await call(request, MANAGER, 'POST', '/v1/work-orders', { energySiteId: SITE, kind: 'corrective', title });
   const planned = async () => (await call(request, MANAGER, 'GET', `/v1/field/visits?scope=team&energySiteId=${SITE}`)).data.filter((v: { workOrderId: string }) => v.workOrderId === wo.id).length;
-  const page = await (await browser.newContext()).newPage(), keys: string[] = []; let lose = false;
+  const keys: string[] = []; let lose = false;
   await page.route('**/v1/field/visits', async (r) => {
     if (r.request().method() !== 'POST') return r.continue();
     keys.push(r.request().postDataJSON().idempotencyKey);
