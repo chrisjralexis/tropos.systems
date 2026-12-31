@@ -63,7 +63,7 @@ test('the filters and periods that a visitor can choose are answered too', async
 
 test('the three journeys lead through their steps, also with the keyboard, and survive a reload', async ({ page }) => {
   await page.goto(`${base}/`);
-  for (const [name, steps] of [['My facilities at a glance', 6], ['From an alarm to a repair', 5], ['The monthly report', 3]] as const) {
+  for (const [name, steps] of [['My facilities at a glance', 6], ['From low output to recovery', 6], ['The monthly report', 3]] as const) {
     await page.goto(`${base}/`); await page.getByRole('link', { name, exact: true }).click(); await settled(page);
     const guide = page.getByRole('region', { name: `Guided journey: ${name}` });
     for (let i = 1; i < steps; i++) { await expect(guide).toContainText(`step ${i} of ${steps}`); await guide.getByRole('button', { name: 'Next' }).focus(); await page.keyboard.press('Enter'); await settled(page); }
@@ -106,18 +106,34 @@ test('the guide marks the part it speaks of, keeps it in view on a large screen,
   for (const [width, height] of [[1280, 860], [390, 844]] as const) {
     await page.setViewportSize({ width, height }); await page.goto('about:blank'); await page.goto(`${base}/energy/?journey=fault`); await settled(page);
     const guide = page.getByRole('region', { name: /^Guided journey/ }), marked = page.locator('[data-demo-look]');
-    for (const [facility, heading] of [['Old Mill Cold Store', 'Daily generation and consumption'], ['Old Mill Cold Store', null], ['Old Mill Cold Store', 'Work orders'], ['Old Mill Cold Store', 'Visits by technicians'], ['Old Mill Cold Store', 'Engineering reports']] as const) {
+    for (const [facility, heading] of [['Old Mill Cold Store', 'Daily generation and consumption'], ['Old Mill Cold Store', 'Output check'], ['Old Mill Cold Store', 'Work orders'], ['Old Mill Cold Store', 'Visits by technicians'], ['Old Mill Cold Store', 'Output check'], ['Old Mill Cold Store', 'Engineering reports']] as const) {
       await expect(page.getByRole('heading', { level: 1, name: facility })).toBeVisible(); // one story, one facility
-      if (!heading) await expect(marked).toHaveCount(0);
-      else {
-        await expect(marked).toHaveCount(1); await expect(marked.locator('h2, h3').first()).toContainText(heading);
-        if (width < 1000) await guide.getByRole('button', { name: 'Show the marked section' }).click();
-        await expect.poll(() => marked.evaluate((e) => { const r = e.getBoundingClientRect(), over = innerWidth >= 1024 ? document.getElementById('notice')!.getBoundingClientRect().bottom : 0; return r.top >= over - 1 && r.top < innerHeight - 60; }), { message: `${heading} at ${width} px` }).toBe(true);
-      }
+      await expect(marked).toHaveCount(1); await expect(marked.locator('h2, h3').first()).toContainText(heading);
+      if (width < 1000) await guide.getByRole('button', { name: 'Show the marked section' }).click();
+      await expect.poll(() => marked.evaluate((e) => { const r = e.getBoundingClientRect(), over = innerWidth >= 1024 ? document.getElementById('notice')!.getBoundingClientRect().bottom : 0; return r.top >= over - 1 && r.top < innerHeight - 60; }), { message: `${heading} at ${width} px` }).toBe(true);
       expect(await fits(page)).toBe(true); await guide.getByRole('button', { name: /^(Next|Finish)$/ }).click();
     }
     await expect(marked).toHaveCount(0);
+    // A step that speaks of no part marks nothing.
+    await page.goto('about:blank'); await page.goto(`${base}/energy/?journey=owner`); await settled(page);
+    for (let i = 1; i < 6; i++) await guide.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Breadfruit Ridge' })).toBeVisible(); await expect(marked).toHaveCount(0);
   }
+});
+
+test('the repair journey shows what Tropos calculated: the finding, its limits, the work and the recovery apart (Stage 5)', async ({ page }) => {
+  await page.goto(`${base}/energy/#/site/esite_old_mill/performance`); await settled(page);
+  const card = page.locator('#output-check'), job = card.getByRole('listitem').filter({ hasText: 'Inverter 2 stopped' }).first();
+  await expect(job).toContainText('From 6 Nov 2026 to 12 Nov 2026 the performance ratio was 0.63'); await expect(job).toContainText('Tropos marks a facility below 0.75');
+  await expect(job).toContainText('Closing an order says nothing about the output.'); await expect(job).toContainText('A supervisor checked the record on 20 Nov 2026; that is no professional approval.');
+  await expect(job).toContainText('From 21 Nov 2026 to 27 Nov 2026 the performance ratio was 0.80'); await expect(job).toContainText('This does not show that the work was the cause.');
+  await expect(card).toContainText('The cause. The readings show how much was generated, not why.');
+  await job.getByRole('button', { name: 'Has the output recovered since the work?' }).click(); await expect(job.getByText(/The work order was closed on 20 Nov 2026/)).toHaveCount(2);
+  // The job that is still open: nothing is claimed for it, and the visitor cannot order another.
+  await page.goto(`${base}/energy/#/site/esite_cinnamon_hill/performance`); await settled(page);
+  await expect(card.getByText('Below the mark', { exact: true })).toBeVisible(); await expect(card.getByText('It is not known whether the output has recovered: the work order is not closed.')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Order a check on site' })).toHaveCount(0);
+  expect(await unanswered(page)).toEqual([]); expect(await fits(page)).toBe(true);
 });
 
 test('the report opens as it was issued, and nothing can be changed or pretended', async ({ page, context }) => {

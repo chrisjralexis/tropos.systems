@@ -70,8 +70,9 @@ async function order(body: Record<string, unknown>) { const r = await done('mana
 at('2026-11-02T14:00:00Z');
 for (const x of SITES) await done('manager', 'POST', `/v1/energy/sites/${x.id}/update`, TARIFFS);
 await sql('UPDATE energy_sites SET tariffs_confirmed=true');
-at('2026-11-10T14:00:00Z'); tokens.clear();
-const fan = await order({ energySiteId: 'esite_old_mill', alarmId: 'alm_demo_1', deviceId: EVENTS.repaired.device, kind: 'corrective', title: 'Inverter 2 stopped: find the cause and bring it back', dueOn: '2026-11-20' });
+// Three days after the inverter stopped, the seven days before are below the mark. The job is ordered for that finding; Tropos calculates it again and keeps it.
+at('2026-11-13T14:00:00Z'); tokens.clear();
+const fan = await order({ energySiteId: 'esite_old_mill', alarmId: 'alm_demo_1', deviceId: EVENTS.repaired.device, kind: 'corrective', title: 'Inverter 2 stopped: find the cause and bring it back', dueOn: '2026-11-20', outputFinding: { lastDay: '2026-11-12', shareWith: null } });
 const visit = await done('supervisor', 'POST', '/v1/field/visits', { workOrderId: fan.id, activity: 'corrective_maintenance', assigneeUserId: 'usr_demo_technician' });
 const step = (who: Who, action: string, note?: string) => done(who, 'POST', `/v1/field/visits/${visit.id}/transition`, { action, ...(note ? { note } : {}) });
 at('2026-11-19T12:30:00Z'); tokens.clear(); await step('technician', 'accept'); at('2026-11-19T13:10:00Z'); await step('technician', 'start');
@@ -85,7 +86,7 @@ await done('manager', 'POST', `/v1/work-orders/${fan.id}/state`, { state: 'done'
 await done('owner', 'POST', `/v1/work-orders/${fan.id}/customer-acknowledgement`, { status: 'accepted' });
 
 at('2026-12-01T14:00:00Z'); tokens.clear();
-await order({ energySiteId: 'esite_cinnamon_hill', alarmId: 'alm_demo_2', deviceId: EVENTS.open.device, kind: 'corrective', title: 'Inverter 2 delivers less: measure the strings and compare them', dueOn: '2026-12-18' });
+await order({ energySiteId: 'esite_cinnamon_hill', alarmId: 'alm_demo_2', deviceId: EVENTS.open.device, kind: 'corrective', title: 'Inverter 2 delivers less: measure the strings and compare them', dueOn: '2026-12-18', outputFinding: { lastDay: '2026-11-30', shareWith: null } });
 await order({ energySiteId: 'esite_nutmeg_bay', kind: 'preventive', title: 'Yearly look at the roof, the battery room and the fire extinguisher', dueOn: '2027-01-15' });
 at('2026-12-02T14:00:00Z'); tokens.clear();
 const report = await done('manager', 'POST', '/v1/energy/sites/esite_old_mill/reports', { kind: 'performance', from: '2026-11-01', to: '2026-12-01' });
@@ -142,6 +143,9 @@ for (const s of SITES) {
   }
   for (const d of s.devices) await get(`/v1/energy/devices/${d.id}/history`);
 }
+// The guided journey tells one story (apps/energy/demo/journeys.ts). If Tropos Core does not say it, there is no build.
+const story = (site: string) => { const c = JSON.parse(bodies[answers[`GET /v1/energy/sites/${site}/output-check`]![2]]!) as { status: string; jobs: { work: { state: string }; recovery: { state: string } }[] }; return [c.status, ...c.jobs.flatMap((j) => [j.work.state, j.recovery.state])].join(' '); };
+for (const [site, told] of [['esite_old_mill', 'normal completed restored'], ['esite_cinnamon_hill', 'below ordered unknown'], ['esite_nutmeg_bay', 'normal'], ['esite_fort_view', 'unknown']] as const) if (story(site) !== told) throw new Error(`the output check of ${site} says "${story(site)}", and the journeys say "${told}"`);
 await get(`/v1/energy/reports/${JSON.parse(bodies[answers['GET /v1/energy/sites/esite_old_mill/reports']![2]]!).data[0].id}`);
 for (const f of ['html', 'csv']) await get(`/v1/energy/report-revisions/${rev}/document?format=${f}`);
 await get(`/v1/field/visits/${visit.id}`); await get(`/v1/field/visits/${visit.id}/diagnostics`); await get(`/v1/documents?ownerType=service_visit&ownerId=${visit.id}`);

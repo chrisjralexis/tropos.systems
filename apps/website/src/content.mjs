@@ -96,7 +96,7 @@ export const WALK = [
 ];
 
 /** "See Tropos at work": three situations on the home page, each across more than one product. Everything said happens in the demonstration or its
- *  preview; `demo` is the address there. The first is the journey "From an alarm to a repair" (apps/energy/demo/journeys.ts). */
+ *  preview; `demo` is the address there. The first is the journey "From low output to recovery" (apps/energy/demo/journeys.ts). */
 export const WORK = [
   { h: 'Solar output falls at a cold store', tag: 'Energy and Field', screen: 'energyMaintenance',
     p: 'Generation at a cold store drops by about half. Are readings missing, or has equipment stopped?',

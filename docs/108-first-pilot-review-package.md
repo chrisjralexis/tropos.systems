@@ -65,7 +65,7 @@ Tropos does not decide any of these. "Today" is what the software does if nothin
 | Existing contracts that touch it: maintenance, warranty, finance, insurance | |
 | I have the right to give this permission. I can take it back at any time | Name, date, signature |
 
-REAP checks before the first import: the power matches the documents; the time zone matches the portal; the start of operation is recorded with a second person.
+REAP checks before the first import: the power matches the documents; the time zone matches the portal; the start of operation is recorded with a second person. The working lists for this and for every later step: [kit for two facilities](pilot/two-facility-kit.md).
 
 ## 4 · Pilot agreement: outline
 

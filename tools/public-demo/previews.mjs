@@ -7,7 +7,7 @@ export const DISCLOSURE = 'Interactive demonstration — synthetic data. Not a l
 export const PREVIEW_DISCLOSURE = 'Guided preview — synthetic data. Not a live customer installation.';
 export const JOURNEYS = [
   ['owner', 'My facilities at a glance', 'For the owner of several solar installations. See which facility requires attention, how the others performed and where data is missing.', 6],
-  ['fault', 'From an alarm to a repair', 'Follow one inverter fault at a cold store, from the loss of output to the technician’s finding, the repair and the restored generation.', 5],
+  ['fault', 'From low output to recovery', 'Follow one loss of output at a cold store: what the readings show and what they cannot, the visit, the technician’s record, its review and the recovery.', 6],
   ['report', 'The monthly report', 'Open a performance report that was prepared by one person, approved by another and accepted by the customer.', 3]];
 
 export const PREVIEWS = {

@@ -15,6 +15,11 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### Two facilities, and the demonstration of a repair (Stage 5)
+
+- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
+- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
+
 ### The first day of a developer, and the settings of staging (Stage 5)
 
 - **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.

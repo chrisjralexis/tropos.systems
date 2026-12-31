@@ -10,4 +10,4 @@
 
 The test `services/core-api/test/energy-samples.test.ts` checks every file against the import rules (docs/53 §2).
 
-**With expected results, worked out by hand:** [reference cases](reference/README.md).
+**With expected results, worked out by hand:** [reference cases](reference/README.md), and [two facilities of two customers](two-facilities/README.md) for the [pilot kit](../../pilot/two-facility-kit.md).
