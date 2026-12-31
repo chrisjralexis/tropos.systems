@@ -26,7 +26,7 @@ import { buildReportInput } from '../services/energy-report-input';
 import { ENERGY_METHODOLOGY, KPI_METHODS, localDate } from '@tropos/shared';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
 import { reportCsv, reportHtml, restricted, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
-import { day } from '../services/report-words';
+import { day, dayAt } from '../services/report-words';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';
 import { diagnosticReportCsv, diagnosticReportHtml, type DiagnosticReportInput } from '../services/diagnostic-report';
 import { visitDiagnostics } from './field-diagnostics';
@@ -314,8 +314,8 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
   const statusNotice = (v: Row, all: Row[]) => {
     const rep = all.find((x) => Number(x.revision) > Number(v.revision) && x.issued_at != null && x.report_id === v.report_id);
     const keep = 'This is the original issued document, kept unchanged as a record; do not rely on it.';
-    if (v.state === 'superseded') return `Superseded${v.superseded_at ? ` on ${dateOnly(v.superseded_at)}` : ''}${rep ? ` by revision ${rep.revision}` : ''}. ${keep}${rep ? ` Use revision ${rep.revision}.` : ''}`;
-    if (v.state === 'withdrawn' && v.issued_at != null) return `Withdrawn on ${dateOnly(v.withdrawn_at)}. ${keep}${rep ? ` Revision ${rep.revision} has since been issued.` : ''}`;
+    if (v.state === 'superseded') return `Superseded${v.superseded_at ? ` on ${dayAt(iso(v.superseded_at)!, REPORT_ZONE)}` : ''}${rep ? ` by revision ${rep.revision}` : ''}. ${keep}${rep ? ` Use revision ${rep.revision}.` : ''}`;
+    if (v.state === 'withdrawn' && v.issued_at != null) return `Withdrawn on ${dayAt(iso(v.withdrawn_at)!, REPORT_ZONE)}. ${keep}${rep ? ` Revision ${rep.revision} has since been issued.` : ''}`;
     return null;
   };
   // C963-03: a viewer without financial visibility sees only restricted digests; full-variant metadata is never sent.

@@ -51,7 +51,7 @@ describe('RC-03 · free-text classification', () => {
     }
     // The superseded original carries its status for every viewer, including the restricted one.
     const old = (await get(`/v1/energy/reports/${rid}`, U.tech)).json.revisions.find((v: any) => v.id === rv);
-    expect(old.statusNotice).toMatch(/^Superseded on \d{4}-\d{2}-\d{2} by revision 2\. .*Use revision 2\./);
+    expect(old.statusNotice).toMatch(/^Superseded on \d{1,2} [A-Z][a-z]{2} \d{4} by revision 2\. .*Use revision 2\./);
   });
 
   it('the internal reason is not copied into the audit log a customer administrator can read', async () => {

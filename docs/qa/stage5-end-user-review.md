@@ -53,3 +53,31 @@ not been part of any test ([104](../104-mobile-readiness.md), OA-35).
 * Wide tables of Operations scroll sideways on a phone. The first column says what the row is, and the area can be reached and moved with the keyboard.
 * A share can be 91.6 % in a tile and 92 % in a sentence. Both are the same figure; the sentence rounds.
 * The five to seven sections at the top scroll sideways on a phone. The open one is always in view.
+
+## Stage 6A: the way of the first customer (31 December 2026)
+
+Another AI-assisted walk, along one line: a facility owner, an energy manager, a technician, a supervisor and somebody who decides about the service follow one low week from the first page to the recovery. The
+data were those of the [simulated pilot](../pilot/simulation-outcome.md), with files instead of a connection, which is what the first customer will have. Every step was opened in the real Tropos Energy and Tropos Field.
+
+| Step | Presses, from the first page | What stood in the way | Now |
+|---|---|---|---|
+| Is it operating normally? | 0 | **"Nothing needs attention" and "No action needed" in a week that gave 65 %**, because the last 30 days gave 91 % | The first page names the week, its days and its figure, and leads to the output check |
+| What is missing? | 1 | "0 open alarms" where a file never brings one | It says that files bring no alarms |
+| What is it worth? | 0 | The report did not say whether the tariff had been compared with a bill | Said in the summary and beside the rates |
+| Order an investigation | 2, and a form of three fields | – | – |
+| Plan the visit | 2, and a form of six fields | "When" did not say on whose clock | "On the clock of this computer" |
+| Work on site | Accept, start, record, submit | **On a telephone, three screens of explanation stood above "Start" and "Submit"** | Once the visit has begun, the steps and forms come first |
+| Read a report | 4: facility, *Reports*, the reference, the document | **On a telephone it opened as wide as a desk**; no summary; times in UTC; "send somebody" after a finished repair | [Renderer 3.2](../53-energy-data.md#4--reports) |
+| Which report is it? | – | On a telephone three rows said "Performance" and the month was off the screen | The period stands beside the reference |
+| Read the correction | 3, and the document | The document itself did not say what it replaces; "Superseded on 2026-10-06" | It does; "6 Oct 2026" |
+| Has it recovered? | 2 | – (the answer names its days, and that the work need not be the cause) | – |
+
+**Widths:** 320, 375, 390, 768, 1024, 1440 and 1920 px, in `tests/e2e/s6-first-customer.spec.ts` for the overview and the four kinds of report; pictures were looked at, at 390 and 1440 px. **Chromium only:** Firefox and WebKit are not installed where this was done, and run in the
+cross-browser job of the automatic checks. No telephone, no screen reader and no customer took part.
+
+**Looked at and left:**
+
+* "Service delegation" is a word of the software. The [first steps](../pilot/first-steps.md) explain it; a customer should be asked whether they understand it before it is renamed in every product.
+* Ten sections for one facility are many for an owner. On a telephone they are one list.
+* Nobody can record "looked at, and nobody is sent" beside a finding. That would be a new function; the pilot shows whether it is needed.
+* Commissioning and diagnostic summaries still give their times in UTC.
