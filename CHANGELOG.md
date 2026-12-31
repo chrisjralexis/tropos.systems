@@ -15,6 +15,8 @@ never moved to another commit (a correction is a new version).
 
 - **Added (tools):** the prerequisite check, `npm run demo`, `npm run dev` and `npm run e2e:prepare` name a temporary folder that cannot be written and a sandbox without local sockets, with the correction, before `tsx` fails. A browser test without its builds says at once `npm run e2e:prepare`, instead of a time limit after a minute.
 - **Changed (documents):** one starting point for a developer, [the first day](docs/handbook/12-onboarding.md): which environment is which, the command for each product, and every procedure in one table. The older starting pages 29 and 62 lead there. New lines about PostgreSQL programs of another version, Docker and `tsx` in the tables of errors.
+- **Fixed (demonstration):** the step about the recovery names the line that answers it, which stands below the visible part of the page. The packed demonstration no longer counts as a local change that stops the next publication build.
+- **Changed (documents):** [one checklist for the owner](docs/qa/c9.3-website-publication-checklist.md) for each upload of the website and the demonstration: package, files, version, address, way back, checks afterwards. Nothing was uploaded.
 
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.

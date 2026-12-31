@@ -244,7 +244,7 @@ psql -h localhost -U postgres -c "CREATE DATABASE tropos_drill_dst OWNER tropos_
 node scripts/backup-drill.mjs postgres://tropos_owner:devpass@localhost:5432/tropos_drill_src postgres://tropos_owner:devpass@localhost:5432/tropos_drill_dst
 ```
 
-- The last line must read `backup drill: database and files restored and verified`. It takes less than a minute.
+- The last line must begin with `backup drill: database and files restored and verified`. It takes less than a minute.
 - To repeat it, drop both databases and create them again: a restore into a database that holds tables is refused.
 - Without the PostgreSQL programs, put `PG_DOCKER_IMAGE=postgres:16` in front (Linux only: it uses the host's network). The scripts need `bash`: on Windows, use WSL 2.
 

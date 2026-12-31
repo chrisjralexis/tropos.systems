@@ -85,3 +85,4 @@ release-out/
 # The public demonstration (docs/115): recorded answers and the built pages
 /apps/energy/demo/recorded/
 /public-demo/
+/tropos-demo.zip
