@@ -94,6 +94,16 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 
 ## 4 · Monitoring and alert thresholds (proposal)
 
+**Who does what when something is wrong: [§9, for the administrator](#9--for-reaps-administrator-an-alert-arrived).** Four parts look, so that no part has to report its own death:
+
+| Looks | At | How it is switched on |
+|---|---|---|
+| **The worker**, every minute | Jobs that failed for good or are late, file storage, scanner, payments, gateways, connections | By itself. Messages go to `ALERT_WEBHOOK_URL` |
+| **Each API copy**, every minute | The database and the worker | By itself |
+| **[`scripts/server-watch.mjs`](../scripts/server-watch.mjs)** on the server, every ten minutes | Disk, age and completeness of the newest backup, containers that ended and were started again, certificates, and whether the API answers through its public name | Cron, line at the top of the file. Same settings file as the backup |
+| **An uptime service outside** | `https://<energy host>/api/readyz`; and the two signs of life that have to come: `BACKUP_PING_URL` once a night, `WATCH_PING_URL` every ten minutes | An account of REAP. **Without it nobody hears that the whole server is away** |
+
+
 | Signal | Source | Warn | Page (act now) |
 |---|---|---|---|
 | API liveness | `/healthz` | — | 3 consecutive failures (1 min) |
@@ -102,8 +112,11 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 | Error rate | Access logs (5xx / all) | > 1 % over 5 min | > 5 % over 5 min |
 | Latency | Access logs p95 | > 800 ms over 10 min | > 2 s over 10 min |
 | Database capacity | `/v1/system/health` → `database.capacity` (size, connections); provider metrics | > 70 % of the connections | > 85 % |
+| File storage, malware scanner | `health.storage`, `health.scanner`: after two looks in a row, and `….recovered` when it is over | Two minutes | One hour |
 | Files waiting for the scanner | `/v1/system/health` → `documents.scan` | Any for 1 h | Any for 6 h |
 | Worker | `health.worker` alert from the API copies (C.10.8); `/v1/system/health` | No heartbeat 3 min | No heartbeat 15 min, or any dead job |
+| Jobs that should have begun | `health.jobs.late`; `/v1/system/health` → `jobs.late` | One is 15 min late | Still so after 1 h |
+| Report by schedule | `energy.report_schedule_failed.*`, `energy.report_schedule_paused.*` | Any | Still so the next day |
 | Energy connector | Connection staleness alert | Stale > 2 polling intervals | Auth failure (connection disabled) |
 | Edge gateway out of contact | `edge.offline.*` alert (once when it opens, once when it ends) | No contact for 3 polls + 2 min | Same gateway offline for a working day |
 | Edge delivery | `edge.telemetry_stale`, `edge.equipment_unreachable`, `edge.deliveries_rejected`, `edge.queue_backlog` alerts | Any | Still open after a working day |
@@ -113,10 +126,17 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 | Payments | Reconciliation, `payments.session_unpaid.*` | Any unmatched item > 24 h | Any session completed without captured payment |
 | Security | Security-event thresholds (failed logins, refused cross-tenant access) | Threshold alert | Repeated alerts from one source |
 | Audit chain | `GET /v1/platform/audit/verify` (weekly) | — | Any break |
-| Backups | Backup job exit status and age | Last dump > 26 h | Last dump > 48 h, or a failed drill |
-| Disk / DB size | Provider metrics | > 70 % | > 85 % |
+| Backups | `backup.failed`; `server.backup` (age, and whether it is whole) | Newest whole copy > 26 h | Last dump > 48 h, or a failed drill |
+| The API through its public name | Uptime service; `server.api` | — | Any |
+| Disk of the server | `server.disk.*` | > 70 % | > 85 % |
+| Size of the database | Provider metrics | > 70 % | > 85 % |
+| Containers that ended by themselves | `server.restart.*`, `server.stopped.*` | One restart | Three in an hour, or one that stays away |
+| Certificates | `server.certificate.*` | 14 days before the end | 3 days, or not accepted |
 
-Alerts go to `ALERT_WEBHOOK_URL`, de-duplicated for 15 minutes.
+Alerts go to `ALERT_WEBHOOK_URL`, de-duplicated for 15 minutes; those of the server once at the beginning, once a day while it lasts, and once at the end. Nothing is sent before REAP has chosen that address.
+
+**A fault of Tropos or of a connection is never a fault of a solar facility.** Alerts whose key begins with `health.`, `server.`, `job.`, `backup.`, `edge.` or `energy.connection.` are about computers and lines; the ones about a silent gateway or portal say in words that nothing is known about the production.
+In Energy a facility without fresh readings shows "Unknown — data stale" or "Unknown — no telemetry", never zero and never an outage. **Do not call a customer about their facility because of such an alert.** What concerns the facility itself (alarms of the inverter, low output on complete data, a measured zero in daylight) stands in Energy, on the page of the facility.
 
 ## 5 · Incident response
 
@@ -154,8 +174,8 @@ Each row was broken on purpose and watched from outside (`scripts/staging-rehear
 | **One API copy dies** | Nothing; the other one answers | Docker starts it again | — (health page) | If it repeats: its log, then memory |
 | **Worker dies** | Nothing | Docker starts it again; it takes up what was waiting, nothing twice | — | Nothing |
 | **Worker stays away** | Nothing at first: no new alarms, reports, readings of vendors | No | `health.worker` from each API copy, 3 to 5 minutes after its last sign of life | `docker compose up -d worker`; its log |
-| **Malware scanner stops** | A new file is locked and cannot be opened | Scanned and released about 30 s after the scanner is back; after hours, up to six hours later | Dead job after the last try | Start it. Files waiting: health page, `documents.scan`. Never open the lock by hand |
-| **File storage away** | Uploads and downloads: 503 "cannot reach its file storage … not stored". No record without a file. The rest works | Yes | Error reports | The provider's status page |
+| **Malware scanner stops** | A new file is locked and cannot be opened | Scanned and released about 30 s after the scanner is back; after hours, up to six hours later | `health.scanner` after two minutes; a dead job after the last try | Start it. Files waiting: health page, `documents.scan`. Never open the lock by hand |
+| **File storage away** | Uploads and downloads: 503 "cannot reach its file storage … not stored". No record without a file. The rest works | Yes | `health.storage` after two minutes | The provider's status page |
 | **Identity provider away** | Who is signed in works on. A new sign-in is refused with that reason | Yes | Uptime check of the provider | Its status page |
 | **Gateway away** | Readings arrive late, once each, up to its buffer | Yes | `edge.offline`, and `edge.data_loss` if its buffer was too small | [103](103-field-edge-staging-package.md) |
 | A change is sent twice, or late | Nothing: applied once | — | A supervisor sees late field work that no longer fits | [103](103-field-edge-staging-package.md) |
@@ -199,3 +219,54 @@ Each row was broken on purpose and watched from outside (`scripts/staging-rehear
    - **capture confirmed:** the payment is corrected to captured once, with a receipt, and wallet top-ups are credited once (audited `payment.correction.late_capture`);
    - **not captured:** the payment stays as recorded.
 4. If the evidence conflicts, escalate to the provider, and resolve on its settlement answer.
+
+## 9 · For REAP's administrator: an alert arrived
+
+For the person who is called, who need not be a programmer. **Three rules:** look before you change anything; change one thing at a time; never delete. Write down when it began, what you saw and what you did.
+
+**First, always, two minutes:** 1. Open `https://<energy host>/api/readyz`. `"status":"ready"` means that Tropos and its database work. 2. Operations → *Tropos admin* → *System health*: which line is not good? 3. On the server: `$COMPOSE ps` (the command of [110 §3](110-private-staging-one-page.md#3-configuration)) and `df -h`.
+**Keep the evidence before you restart anything:** `mkdir -p ~/incident && $COMPOSE logs --no-color --since 2h > ~/incident/$(date -u +%Y%m%dT%H%M).log`. Docker keeps only the last 100 MB, and a replaced container takes its log with it.
+
+| Alert | What it means | Look first | Safe to do | Call the developer when |
+|---|---|---|---|---|
+| Uptime service, `server.api` | **Nobody can use Tropos.** Readings already stored are safe | The two minutes above. Does the provider's page report a fault? | `$COMPOSE up -d` starts what is missing and leaves the rest | It does not answer after 15 minutes |
+| `health.database` | The database does not answer. Tropos waits and comes back by itself | The provider's page: status, storage full, too many connections | Nothing on our side. No restart helps | 30 minutes, or the provider speaks of lost data |
+| `health.worker` | People can work; reports, checks and other alerts stand still | `$COMPOSE logs worker --tail 50` | `$COMPOSE up -d worker` | It stops again |
+| `health.jobs`, `job.dead.*` | A piece of background work failed at every try and was put aside | Operations → *Integrations & jobs*: which kind, and its error | When the cause is gone: "Retry" there. Each may be repeated safely | You do not know the cause, or it fails again |
+| `health.jobs.late` | Work is queued for more than 15 minutes: the worker is too slow or stuck | Is one kind waiting many times? Is the server busy (`docker stats --no-stream`)? | Wait 15 minutes; then `$COMPOSE restart worker` | It grows |
+| "recovery" on the health page, `"recovery": true` in the address above | The database was restored from a copy, and nobody has accepted it. Only platform administrators get in and no work starts by itself: **that is as it must be** | §3: which copy, and what ended after it was made? | Nothing by hand in the database. Accept it only as §3 says | The incident owner decides, not the person on call |
+| `health.storage` | Files cannot be stored or opened. **Readings, figures and pages are not affected** | The storage provider's page; has a key ended? | Nothing; uploads work again by themselves | An hour, or the message says 403 (the key) |
+| `health.scanner` | New files stay locked. That is the safe state | `$COMPOSE logs clamav --tail 30`; is memory short? | `$COMPOSE up -d clamav`, then wait five minutes. **Never open the lock by hand** | It does not load its list |
+| `backup.failed`, `server.backup`, the uptime service misses the backup | **There is no fresh copy.** Everything works, and a loss now would cost more than a day | `/var/log/tropos-backup.log`, last lines; the disk | Run the backup by hand the same day ([110 §6](110-private-staging-one-page.md#6-backup)) | "INCOMPLETE", or it fails twice |
+| `server.disk.*` | The disk fills. When it is full, backups and then containers stop | `du -xh / --max-depth=2 \| sort -h \| tail` | `docker image prune` (images that nothing uses). Copies of backups only by `KEEP_LOCAL_DAYS`, and only when newer whole ones are at the second provider | Above 85 %, or it is not images or copies |
+| `server.restart.*` | A part ended by itself and Docker started it again. Once is worth a note | Its log just before the restart; "used up its memory"? | Nothing | Three times in an hour, or memory |
+| `server.stopped.*` | A part is not running at all | Its log | `$COMPOSE up -d` | It does not stay up |
+| `server.certificate.*` | In 14 days or less browsers will refuse the site | Does the name still lead to this server? Is port 80 open? | Restart the reverse proxy (Dokploy: Traefik) once | 7 days before the end |
+| `energy.connection.*`, `edge.offline.*` | **The line to a portal or gateway is silent. It says nothing about the facility** | Energy → *Edge*, or the connection of the facility: since when? | Ask on site for power and internet at the gateway. Later readings fill the gap by themselves | A working day, or `edge.data_loss` |
+| A file with readings was refused | Nobody is called: whoever imports sees every line with its reason, and nothing is stored by half | The message of the import | Correct the file and import it again; the same readings are never counted twice | The file is right and is refused |
+| `energy.report_schedule_failed.*`, `…_paused.*` | A planned report was not made. None goes out by itself anyway | The report page of the facility: the reason | Make it by hand, or name somebody else who may prepare it | The message is not understandable |
+| `security.*`, `audit.chain.broken` | Many refused sign-ins, a file with malware, or an audit log that does not fit together | Operations → *Incidents & security* | Suspend the account in question. Change nothing else | **At once, at any hour** |
+| `ALERT NOT DELIVERED` in the log | An alert reached nobody | The address of the alerts | `cli.mjs verify --send-test-alert` | It does not arrive |
+
+### When customers must stay out
+
+Close access (`$COMPOSE stop operations energy field`: Core and the data stay) and open it again **only when the incident owner decides**, if one of these is true:
+
+- somebody could see, or may have seen, data of another customer;
+- the audit chain is broken, or nobody knows who changed something;
+- the database was restored, and access that had been ended since the copy has not been ended again (§3, step 6);
+- figures or issued reports are known to be wrong, and people may act on them;
+- a key or password was seen by somebody it was not meant for, and has not been changed.
+
+A slow page, a missing file storage, a late report or a silent gateway is **no** reason to close.
+
+### Whom to call, in this order
+
+1. **The incident owner** (OA-27, still open): decides about closing, restoring and telling customers. 2. **The developer or deputy:** everything in the last column. 3. **The provider,** through REAP's account, when its page says that all is well and it is not.
+4. **REAP's counsel,** through the incident owner, whenever personal data may have been seen, changed or lost: periods for a notice may run from the moment somebody knew.
+Never send logs, passwords or names of customers by e-mail or chat. Say the time, the key of the alert and what you saw.
+
+### What to keep
+
+The alert with its time; the log of the two hours before; a picture of *System health*; the output of `$COMPOSE ps` and `docker inspect <container>` when a part ended by itself; the list of the backups; every command you gave, with its time. After a suspected attack: the server as it is, not restarted, not updated, until the developer has looked. Keep it where only the
+incident owner and the developer can read it; how long, REAP decides (OA-C963-02). After every S1 or S2 the short review of §5.

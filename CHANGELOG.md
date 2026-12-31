@@ -11,6 +11,15 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Private staging prepared further (Stage 6A)
+
+- **Fixed (sign-in):** Microsoft Entra ID can be used as the identity provider. The web servers and the Driver send Core the ID token when the audience is the application itself; an address counts only when Entra has verified the owner of its domain (`xms_edov`), and only `mfa` counts as a second factor. [Guide](docs/94-identity-and-email-activation.md#6-microsoft-entra-id). Tested with invented tokens, not with a real directory. Other providers work as before.
+- **Security (sign-in):** staging and production do not start without `OIDC_AUDIENCE`. Without it a token that was made for another application of the same provider was accepted. The compose file has always asked for it.
+- **Added (monitoring):** alerts when the file storage or the malware scanner does not answer, and when background work is late; `scripts/server-watch.mjs` for the disk, the age of the backup, containers that ended by themselves, certificates and the public address. Alerts about a silent gateway or portal say that nothing is known about the production.
+- **Added (staging):** `npm run preflight:staging` and `npm run rehearse:staging` (`-- --without-docker` needs only PostgreSQL 16). `cli.mjs verify` compares the connections that the database allows with those that are needed; the acceptance test S11 fails when the bucket is not as it must be.
+- **Fixed (staging):** Docker kept the logs without a limit; now 100 MB for each container. `staging-rehearsal.mjs down` removed the network of a real Dokploy on the same computer, and any folder named in `TROPOS_REHEARSAL_DIR`; now only what a rehearsal made.
+- **Changed (documents):** [59](docs/59-hosting-architecture.md) is the architecture for staging and the pilot; [58 §9](docs/58-operations-runbook.md#9--for-reaps-administrator-an-alert-arrived) says what the administrator does when an alert arrives.
+
 - **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.

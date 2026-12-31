@@ -148,6 +148,9 @@ function renewOnce(req, refreshToken, ask) {
 
 const parseCookies = (h = '') => Object.fromEntries(h.split(';').map((p) => p.trim().split('=')).filter((x) => x.length === 2).map(([k, v]) => [k, decodeURIComponent(v)]));
 
+/** Has the API an audience of its own at the provider? Then the access token carries it. When the audience is the application itself (Microsoft Entra ID,
+ *  docs/94 §6), the ID token is the one that was made for it, and the access token belongs to somebody else. */
+const ownAudience = (o) => Boolean(o.audience) && o.audience !== o.clientId;
 /** OIDC settings published by Core (/v1/meta), cached for a minute; discovery cached with them. */
 let oidcCache = null;
 async function oidcSettings(apiBase) {
@@ -194,7 +197,7 @@ export async function handleBff(req, res, pathname, opts) {
     try {
       const o = await oidcSettings(opts.apiBase);
       const p = new URLSearchParams({ response_type: 'code', client_id: o.clientId, redirect_uri: redirectUri, scope: 'openid profile email', state: q.get('state'), code_challenge: q.get('code_challenge'), code_challenge_method: 'S256' });
-      if (o.audience) p.set('audience', o.audience);
+      if (ownAudience(o)) p.set('audience', o.audience);
       // Invitations ask the identity provider for a fresh sign-in, so a shared computer's existing IdP session is not
       // silently used to accept someone else's invitation.
       if (q.get('fresh') === '1') p.set('prompt', 'login');
@@ -248,7 +251,7 @@ export async function handleBff(req, res, pathname, opts) {
       if (!tr || tr.status >= 500) { send(502, { error: { code: 'upstream_unavailable', message: 'the identity provider does not answer at the moment; please try again in a few minutes' } }); return true; }
       const tj = tr ? await tr.json().catch(() => ({})) : {};
       // When an API audience is configured the access token carries it; otherwise the ID token (aud = client id).
-      const idToken = o.audience ? tj.access_token : tj.id_token ?? tj.access_token;
+      const idToken = ownAudience(o) ? tj.access_token : tj.id_token ?? tj.access_token;
       if (!tr?.ok || typeof idToken !== 'string') { send(401, { error: { code: 'unauthenticated', message: 'the identity provider did not complete the sign-in; please sign in again' } }); return true; }
       let accepted = null;
       if (inv) {

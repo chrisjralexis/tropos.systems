@@ -8,10 +8,20 @@ Beside them a load balancer and a malware scanner. A browser reaches only the we
 
 ## 0. See it once, before any account exists
 
-Needs Docker, openssl, Node.js 22 and about 6 GB of memory. Everything from outside is a stand-in; the settings are the real ones.
+Needs Docker (Engine 25 or later, with Compose), openssl, Node.js 22 and about 6 GB of memory. Everything from outside is a stand-in; the settings are the real ones.
 
 ```bash
 git clone https://github.com/chrisjralexis/tropos.systems.git && cd tropos.systems && npm ci    # main; the tag v1.0.0-rc.5 does not exist yet
+npm run rehearse:staging                        # everything: image, start, acceptance, gateway, twelve failures, recovery, restart; a report; and all of it removed
+npm run rehearse:staging -- --without-docker    # the part that needs no Docker: PostgreSQL 16 installed (it need not run) is enough
+```
+
+Both invent everything, touch no database or file of yours, say at once what is missing and end with a report beside the repository. **Neither is an acceptance.** What the second one leaves out stands in its report: containers, HAProxy, Traefik, ClamAV, the gateway.
+Measured on 31 December 2026 without Docker: 50 checks passed, none failed, 6 were not run (the containers, and what another part of it covers), in about 9 minutes. The whole command with Docker has not been run since it was put together: its single steps run in CI with every change.
+
+Step by step, to look around between the steps:
+
+```bash
 docker build -f deploy/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short=12 HEAD) -t tropos:rehearsal .
 node scripts/staging-rehearsal.mjs up --image tropos:rehearsal --profiles field,edge
 node scripts/staging-rehearsal.mjs accept    # the acceptance tests of part 5, as far as one machine can
@@ -27,7 +37,7 @@ If this works, the software and these instructions fit together. What it does **
 | | What | At least | What you need from it |
 |---|---|---|---|
 | Server | Ubuntu 24.04 LTS, Docker with Compose; Dokploy if REAP wants its web page | 4 virtual processors, 8 GB of memory, 80 GB of disk | Its address. Open: 80 and 443; 22 only for named addresses |
-| Database | Managed PostgreSQL **16** or later with point-in-time recovery, reached from the server only, encrypted connections only | 1 processor, 2 GB, 50 connections (about 35 are used; a smaller plan needs smaller limits in part B of the set-up file) | Administrator address, certificate of the authority (CA) as a file. The administrator must be allowed to create roles and databases (`CREATEROLE`, `CREATEDB`); no superuser is needed |
+| Database | Managed PostgreSQL **16** or later with point-in-time recovery, reached from the server only, encrypted connections only | 1 processor, 2 GB, **30 connections**: up to 18 are in use (three programs, `DB_POOL_MAX=6` each), 27 with a migration, a backup and a person beside them, and the server keeps about 3 for itself. With fewer, set `DB_POOL_MAX` lower (4 needs 22). `cli.mjs verify` compares; the limit of the login (40) is in part B of the set-up file | Administrator address, certificate of the authority (CA) as a file. The administrator must be allowed to create roles and databases (`CREATEROLE`, `CREATEDB`); no superuser is needed |
 | Image registry | The private package `ghcr.io/…/tropos` | — | A machine account that may **read this package and nothing else**, and its token (part 3) |
 | File storage | A private S3 bucket that keeps versions and accepts the request for encryption ([four conditions](78-staging-setup-guide.md#1-infrastructure-requirements)) | — | Address, region, name, a key for this bucket only |
 | Second storage | At another provider, for the copies | — | Address, name, a key |
@@ -58,7 +68,7 @@ At the sign-in provider register exactly these addresses. Another path is refuse
 | Operations | `https://operations.staging.<domain>/auth/callback` |
 | Energy, and Transition or Field if chosen | `https://energy.staging.<domain>/`, the same for the others |
 
-It must send `email` and `email_verified: true`, and name the second step in `amr`: administrators without it are refused ([94](94-identity-and-email-activation.md)).
+It must send `email` and `email_verified: true`, and name the second step in the claim `amr`. **Without it administrators are refused** (403 `mfa_required`), the first one as well ([94 §1](94-identity-and-email-activation.md#1-what-tropos-requires-from-an-identity-provider)). Microsoft Entra ID sends other claims, which Tropos knows: [94 §6](94-identity-and-email-activation.md#6-microsoft-entra-id).
 
 ## 3. Configuration
 
@@ -76,12 +86,14 @@ Every line says what belongs there. Remove the lines of what is not used (e-mail
 Check it. Values are never printed:
 
 ```bash
+npm run preflight:staging -- --env staging.env    # the computer and the settings in one list: PASS, FAIL, WARNING, OWNER ACTION, EXTERNAL VALIDATION REQUIRED
 export COMPOSE="docker compose -p tropos-staging --env-file staging.env -f deploy/compose.staging.yml -f deploy/compose.dokploy.yml"
 node scripts/check-deploy.mjs --env staging.env
 $COMPOSE config --format json | node scripts/check-deploy.mjs --env staging.env --resolved -
 ```
 
-The second line shows what Docker would really run. It has **every secret in clear text**, so it goes through the pipe and never into a file.
+The first line also refuses what belongs to a demonstration or a rehearsal: the mock sign-in, invented addresses, keys of tests. **Without a FAIL the settings fit together, and nothing more:** whether the database, the bucket and the sign-in work is tried in part 4, step 5.
+The last line shows what Docker would really run. It has **every secret in clear text**, so it goes through the pipe and never into a file.
 
 Fetch the image, and make sure that it is the released one:
 
@@ -145,6 +157,14 @@ These programs have to be those of PostgreSQL 16, like the server; the scripts r
 - **Every week, by itself:** `TROPOS_IMAGE=<digest> scripts/restore-check.sh /var/backups/tropos` restores the newest copy into a throwaway database, compares every table and file, and removes it. Best on another machine. It shows that the copy is complete.
 - **Once before anybody is invited, then every month, by a person:** [58 §3](58-operations-runbook.md#3--restore-procedure) with the real provider, into a new database and an empty bucket. Only this shows that the service can be brought back, and how long it takes.
 
+**How much room it takes:** every night copies *all* files again, not only the new ones. Files × nights kept is what both places need, with twice the files free while it runs.
+
+**Watch the server as well,** in the same file for cron. It tells the address of the alerts about a full disk, an old or incomplete backup, parts that ended by themselves, certificates, and an API that does not answer ([58 §4](58-operations-runbook.md#4--monitoring-and-alert-thresholds-proposal)):
+
+```
+*/10 * * * * tropos /usr/bin/node /opt/tropos/scripts/server-watch.mjs --settings /etc/tropos/backup.env --backups /var/backups/tropos --project tropos-staging --hosts operations.staging.<domain>,energy.staging.<domain> >> /var/log/tropos-watch.log 2>&1
+```
+
 ## 7. The way back
 
 | | When | How |
@@ -175,7 +195,7 @@ The first four mistakes were made on purpose with the rehearsal of part 0 (23 De
 | Uploads stay locked | The scanner is still loading its list, up to five minutes; then its log |
 | Every page answers, `/api/readyz` does not | The web servers live, the API does not: its log |
 
-Who is called when it stops later, and what each failure looks like: [58 §7](58-operations-runbook.md#7--when-a-part-fails).
+Who is called when it stops later, and what to do about each alert: [58 §9](58-operations-runbook.md#9--for-reaps-administrator-an-alert-arrived); what each failure looks like: [58 §7](58-operations-runbook.md#7--when-a-part-fails).
 
 ## 9. What the rehearsal shows, and what only the real place can show
 
