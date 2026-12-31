@@ -1,9 +1,11 @@
 // C.9.6 §18.1: the owner prerequisite check gives precise, safe guidance and never changes anything.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkNode, explainGitFailure, parseVersion, runPreflight } from '../preflight.mjs';
+import { checkNode, checkTemp, explainGitFailure, parseVersion, runPreflight } from '../preflight.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -44,8 +46,28 @@ test('a folder that is not the repository is refused with the fix', async () => 
   assert.ok(r.some((x) => x.level === 'fail' && /not the Tropos repository root/.test(x.title)));
 });
 
+test('Stage 6A: a temporary folder that cannot be used, and a sandbox without local sockets, are named before tsx fails in the middle', async () => {
+  const own = mkdtempSync(path.join(os.tmpdir(), 's6a-temp-'));
+  assert.equal((await checkTemp(own)).level, 'ok');
+  assert.deepEqual(readdirSync(own), [], 'it leaves nothing behind');
+  const none = await checkTemp(path.join(root, 'no-such-folder'));
+  assert.equal(none.level, 'fail'); assert.match(none.title, /no-such-folder/); assert.match(none.fix, /TMPDIR/);
+  const refused = () => { const s = new EventEmitter(); s.listen = () => process.nextTick(() => s.emit('error', Object.assign(new Error('listen EPERM'), { code: 'EPERM' }))); return s; };
+  const r = await checkTemp(undefined, refused);
+  assert.equal(r.level, 'fail'); assert.match(r.title, /sockets are not allowed here \(EPERM\)/); assert.match(r.fix, /node --import tsx/);
+});
+
+test('Stage 6A: the launchers stop with the correction, not with a stack trace', () => {
+  for (const f of ['scripts/demo.mjs', 'scripts/dev-all.mjs', 'scripts/e2e-prepare.mjs']) {
+    const r = spawnSync(process.execPath, [f], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, TMPDIR: path.join(root, 'no-such-folder'), TEMP: path.join(root, 'no-such-folder'), TMP: path.join(root, 'no-such-folder') } });
+    assert.equal(r.status, 2, f); assert.match(r.stderr, /temporary folder .*no-such-folder.* cannot be written/i, f); assert.doesNotMatch(r.stderr, /\n\s+at /, f);
+  }
+  const s = spawnSync(process.execPath, ['tests/e2e/static-server.mjs', 'apps/driver/no-such-build', '0'], { cwd: root, encoding: 'utf8', timeout: 20_000 });
+  assert.equal(s.status, 1); assert.match(s.stderr, /no-such-build has not been built\. Run `npm run e2e:prepare` first/);
+});
+
 // ── C.9.6.1 (C961-11): dependency state by content, and what the launcher may offer ──
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync as readF } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync as readF } from 'node:fs';
 import os from 'node:os';
 import { dependencyState, launcherDecision } from '../preflight.mjs';
 
