@@ -220,8 +220,8 @@ export class OpsApp extends Component<OpsProps, any> {
       unavailable: { bg: '#F3F1EC', fg: '#5F6270', label: 'NO DATA', title: 'Not available — shown as —' },
     };
     const map = {
-      fleetKpis: { VEHICLES: 'reported', 'CHARGING NOW': 'measured', 'READY TO DEPART': 'calculated', 'ACTION REQUIRED': 'calculated', 'ENERGY TODAY': 'measured', 'COST TODAY': 'calculated', 'ENERGY · MONTH': 'measured', 'COST · MONTH': 'calculated', 'COST / KM': 'calculated', UTILISATION: 'calculated' },
-      costKpis: { 'ENERGY MTD': 'measured', 'COST MTD': 'calculated', 'COST / VEHICLE': 'calculated', 'COST / KM': 'calculated' },
+      fleetKpis: { VEHICLES: 'reported', 'CHARGING NOW': 'measured', 'READY TO DEPART': 'calculated', 'ACTION REQUIRED': 'calculated', 'ENERGY TODAY': 'measured', 'COST TODAY': 'calculated', 'ENERGY · MONTH': 'measured', 'KNOWN ENERGY · MONTH': 'measured', 'COST · MONTH': 'calculated', 'KNOWN COST · MONTH': 'calculated', 'COST / KM': 'calculated', UTILISATION: 'calculated' },
+      costKpis: { 'ENERGY MTD': 'measured', 'KNOWN ENERGY MTD': 'measured', 'COST MTD': 'calculated', 'KNOWN COST MTD': 'calculated', 'COST / VEHICLE': 'calculated', 'COST / KM': 'calculated' },
       opKpis: { 'CHARGERS ONLINE': 'measured', 'CHARGERS OFFLINE': 'measured', 'ACTIVE SESSIONS': 'measured', 'ENERGY TODAY': 'measured', 'REVENUE TODAY': 'calculated', 'REVENUE MTD': 'calculated', UTILISATION: 'calculated', 'UPTIME 30D': 'calculated' },
       hostKpis: { 'ENERGY DELIVERED': 'measured', SESSIONS: 'measured', UTILISATION: 'calculated', UPTIME: 'calculated', 'YOUR SHARE': 'calculated' },
       portKpis: { SITES: 'reported', CHARGERS: 'reported', 'AVAILABLE NOW': 'measured', 'SESSIONS MTD': 'measured', 'NEEDS ATTENTION': 'measured', 'ENERGY MTD': 'measured', 'SPEND MTD': 'calculated', 'UPTIME 30D': 'calculated', 'CO₂ AVOIDED': 'estimated' },
@@ -1507,8 +1507,8 @@ export class OpsApp extends Component<OpsProps, any> {
       revenue: ['settlement-waterfall', ['Line', 'Note', 'Value'], out.waterfall.map((w) => [w.label, w.note, w.value])],
       vehicles: ['vehicles', ['Vehicle', 'Registration', 'Driver', 'SoC', 'Status', 'Depot', 'Departs', 'Priority'], out.vehicles.map((v) => [v.name, v.reg, v.driver, v.socPct, v.status, v.depot, v.departs, v.priority])],
       readiness: ['vehicle-readiness', ['Vehicle', 'Model', 'SoC', 'Status', 'Source', 'Reading age', 'Departs', 'Needs', 'Charger', 'Ready'], out.fleetVehicles.map((v) => [v.id, v.model, v.soc, v.status, v.source, v.age, v.departs, v.needs, v.charger, v.readyBy])],
-      costs: ['cost-by-vehicle', ['Vehicle', 'Cost', 'Cost per km'], out.costRows.map((r) => [r.name, r.value, r.perKm])],
-      departments: ['departments', ['Department', 'Spend', 'Budget', 'kWh', 'Vehicles'], out.departments.map((d) => [d.name, d.spend, d.budget, d.kwh, d.vehicles])],
+      costs: ['cost-by-vehicle', ['Vehicle', 'Sessions', 'Sessions without a price', 'Known cost', 'Is it complete', 'Cost per km'], (out.costRowsAll ?? out.costRows).map((r) => [r.name, r.sessions, r.unpriced, r.value, r.note, r.perKm])],
+      departments: ['departments', ['Department', 'Known spend', 'Is it complete', 'Budget', 'kWh', 'Vehicles'], out.departments.map((d) => [d.name, d.spend, d.note ?? 'every session has a price', d.budget, d.kwh, d.vehicles])],
       access: ['users-and-access', ['Name', 'Role', 'Scope', 'Two-step sign-in'], out.orgUsers.map((u) => [u.name, u.role, u.scope, u.last])],
       portfolio: ['portfolio', ['Site', 'Parish', 'Access', 'Chargers', 'State', 'Reason', 'Energy this month (kWh)', 'Sessions this month', 'Utilisation this month'], (out.portfolio as any[]).map((r) => [r.site, r.parish, r.dept, r.chargers, r.status, r.why ?? '', r.energyKwh ?? '', r.sessions ?? '', r.utilisation ?? ''])],
       national: ['parish-coverage', ['Parish', 'Sites', 'Connectors', 'Sessions', 'Energy'], out.parishes.map((r) => [r.name, r.sites, r.connectors, r.sessionsLabel, r.energyLabel])],

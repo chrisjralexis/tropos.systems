@@ -8,7 +8,7 @@
 // worked out here from the invented weather, not read from Tropos. It counts what people have to do; how long a person needs for it, it cannot know.
 // Ends with 1 when something was not as expected, and writes record.json and record.md either way.
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -520,7 +520,7 @@ async function rehearse(args) {
     ]);
     const me = (await get(TECH, '/v1/me')).user.id,
       sendOut = async () => {
-        const v = await post(SVC, '/v1/field/visits', { workOrderId: order.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: me });
+        const v = await post(SVC, '/v1/field/visits', { workOrderId: order.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: me, idempotencyKey: randomUUID() });
         does('service manager', 'enter', 'the visit and who goes');
         await post(TECH, `/v1/field/visits/${v.id}/transition`, { action: 'accept' });
         does('technician', 'decide', 'the visit is accepted', [['field.visit.accept', TECH]]);

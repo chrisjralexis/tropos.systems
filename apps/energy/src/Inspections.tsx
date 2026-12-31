@@ -1,6 +1,7 @@
 // Tropos Energy — REAP technical services: structured inspections, findings, follow-up work orders,
 // closure evidence, risk acceptance and warranty claims. Same card/pill/type system as the design.
 import { useState } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { Button, chooseAgain, Dialog, Field, Input, useAsk } from '@tropos/ui-web';
 import { btn, card, dark, DataState, h2, input, lbl, meta, note, pill, row, useJson } from './EnergyExtras';
 import { todayHere } from '@tropos/shared';
@@ -24,6 +25,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
   const empty = () => ({ kind: 'thermal_drone', performedOn: todayHere(), defectClass: 'hotspot', severity: 'major' });
   const [f, setF] = useState<Record<string, string>>(empty);
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const [inspectionOnce] = useState(() => oncePerForm('ins')), [findingOnce] = useState(() => oncePerForm('fnd')); // one for each form
   const refresh = () => { reload(); reloadDetail(); };
   const [ask, question] = useAsk();
   const numOr = (v?: string) => (v ? Number(v) : undefined);
@@ -82,7 +84,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
                 {canDecide && detail.status === 'submitted' ? <button style={dark} onClick={() => void act('close-' + i.id, () => client.request('POST', `/v1/inspections/${i.id}/close`), 'Inspection closed.').then(refresh)}>Close inspection</button> : null}
               </div>
               {form === 'finding' ? (
-                <form onSubmit={(e) => { e.preventDefault(); void act('fnd', () => client.request('POST', `/v1/inspections/${i.id}/findings`, { defectClass: f.defectClass, severity: f.severity, observation: f.observation, ...(f.deviceId ? { deviceId: f.deviceId } : {}), ...(f.equipmentRef ? { equipmentRef: f.equipmentRef } : {}), ...(f.location ? { location: f.location } : {}), ...(f.deltaTC ? { deltaTC: numOr(f.deltaTC) } : {}), ...(f.recommendation ? { recommendation: f.recommendation } : {}) }), 'Finding recorded.').then((done) => { if (done) { setForm(null); setF(empty()); refresh(); } }); }} style={grid}>
+                <form onSubmit={(e) => { e.preventDefault(); void act('fnd', () => findingOnce.send({ defectClass: f.defectClass, severity: f.severity, observation: f.observation, ...(f.deviceId ? { deviceId: f.deviceId } : {}), ...(f.equipmentRef ? { equipmentRef: f.equipmentRef } : {}), ...(f.location ? { location: f.location } : {}), ...(f.deltaTC ? { deltaTC: numOr(f.deltaTC) } : {}), ...(f.recommendation ? { recommendation: f.recommendation } : {}) }, (body) => client.request('POST', `/v1/inspections/${i.id}/findings`, body)), 'Finding recorded.').then((done) => { if (done) { setForm(null); setF(empty()); refresh(); } }); }} style={grid}>
                   <label style={lbl}>Defect class<select style={input} value={f.defectClass} onChange={set('defectClass')}>{DEFECTS.map((d) => <option key={d} value={d}>{d.replace(/_/g, ' ')}</option>)}</select></label>
                   <label style={lbl}>Severity<select style={input} value={f.severity} onChange={set('severity')}>{Object.keys(SEV).map((s) => <option key={s}>{s}</option>)}</select></label>
                   <label style={lbl}>Device<select style={input} value={f.deviceId ?? ''} onChange={set('deviceId')}><option value="">—</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</select></label>
@@ -99,7 +101,7 @@ export function InspectionsCard({ client, siteId, devices, canRecord, canDecide,
         </div>
       ))}
       {canRecord ? (form === 'inspection' ? (
-        <form onSubmit={(e) => { e.preventDefault(); void act('ins', () => client.request('POST', '/v1/inspections', { energySiteId: siteId, kind: f.kind, title: f.title, performedOn: f.performedOn, ...(f.standard ? { standard: f.standard } : {}), ...(f.irradianceWm2 ? { irradianceWm2: numOr(f.irradianceWm2) } : {}), ...(f.ambientC ? { ambientC: numOr(f.ambientC) } : {}) }), 'Inspection recorded.').then((done) => { if (done) { setForm(null); setF(empty()); reload(); } }); }} style={grid}>
+        <form onSubmit={(e) => { e.preventDefault(); void act('ins', () => inspectionOnce.send({ energySiteId: siteId, kind: f.kind, title: f.title, performedOn: f.performedOn, ...(f.standard ? { standard: f.standard } : {}), ...(f.irradianceWm2 ? { irradianceWm2: numOr(f.irradianceWm2) } : {}), ...(f.ambientC ? { ambientC: numOr(f.ambientC) } : {}) }, (body) => client.request('POST', '/v1/inspections', body)), 'Inspection recorded.').then((done) => { if (done) { setForm(null); setF(empty()); reload(); } }); }} style={grid}>
           <label style={lbl}>Type<select style={input} value={f.kind} onChange={set('kind')}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label style={lbl}>Title<input style={input} required minLength={3} value={f.title ?? ''} onChange={set('title')} /></label>
           <label style={lbl}>Date<input style={input} type="date" required value={f.performedOn} onChange={set('performedOn')} /></label>

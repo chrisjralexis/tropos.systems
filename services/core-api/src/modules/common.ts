@@ -6,13 +6,14 @@
 // • `audit`: append-only audit log (who, what, which organisation, correlation id). Called inside the same
 //   transaction as the change it records wherever possible, so a rolled-back change leaves no audit row.
 // • `idempotent`: claim → execute → record, so a retried money or charger request never runs twice (see below).
+// • `createOnce`: the same promise for what is created in this database alone, in one transaction (visits, work orders, service delegations, inspections, findings, plans, schedules, instruments).
 // • Local time: reports and "today" are computed in a site's or territory's IANA zone, never the server's; the
 //   default is DEFAULT_TIMEZONE (packages/shared). Values are stored in UTC.
 import type { Context } from 'hono';
 import type { z } from 'zod';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Config } from '../config';
-import type { Db, Queryable } from '../db/db';
+import type { Db, DbContext, Queryable } from '../db/db';
 import type { AuthProvider, Principal } from '../auth/principal';
 import type { SessionService } from '../auth/sessions';
 import type { AlertSink, ErrorReporter, Logger } from '../obs/log';
@@ -198,6 +199,39 @@ export async function idempotent<T>(deps: Deps, p: Principal, route: string, key
     `UPDATE idempotency_keys SET state='completed', response=$4, status_code=$5, updated_at=now() WHERE user_id=$1 AND route=$2 AND key=$3`,
     [p.userId, route, key, JSON.stringify(out.body), out.status]));
   return { ...out, replayed: false };
+}
+
+/**
+ * Create something at most once per (user, route, key), where everything that is created lies in this database: a visit, a work order.
+ * `idempotent` claims its key in a transaction of its own, because a provider is called in between. When the process ends after the change was
+ * kept and before the key was, its answer is unknown for ever. Here the key, the change and its audit entries are ONE transaction:
+ *  1. The same request again gets the first answer, however the first one ended for the caller. Nothing is made or recorded twice.
+ *  2. Of two at the same moment the second waits at the primary key for the first: it then gets that answer, or, if the first failed, its turn.
+ *  3. A refused or failed request leaves no key, so that it can be sent again after the reason is gone.
+ *  4. The same key with other content is a 409 `key_reused`, and creates nothing.
+ * The caller decides BEFORE this whether the person may do it now: an earlier answer is given only to somebody who still may. `before` holds the
+ * other conditions of a new one ("the job is still open"), which must not stand between a person and the answer to what is done already.
+ * Without a key (clients from before Stage 5.1) every request is a new one: that two requests look alike does not say that one was a mistake.
+ */
+export async function createOnce<T>(deps: Deps, p: Principal, o: { route: string; key: string | undefined; request: unknown; ctx: DbContext; before?: () => Promise<void>; create: (q: Queryable) => Promise<T> }): Promise<T> {
+  const { route, key } = o;
+  if (key === undefined) { await o.before?.(); return deps.db.tx(o.ctx, o.create); }
+  const hash = createHash('sha256').update(JSON.stringify(o.request)).digest('hex');
+  const earlier = async (q: Queryable): Promise<{ answer: T } | null> => {
+    const row = (await q.query<{ request_hash: string; response: T }>('SELECT request_hash, response FROM idempotency_keys WHERE user_id=$1 AND route=$2 AND key=$3', [p.userId, route, key])).rows[0];
+    if (row && row.request_hash !== hash) throw new ApiError('conflict', 'idempotency key reused with a different request', { reason: 'key_reused' });
+    return row ? { answer: row.response } : null;
+  };
+  const done = await deps.db.tx(o.ctx, earlier);
+  if (done) return done.answer;
+  await o.before?.();
+  return deps.db.tx(o.ctx, async (q) => {
+    const mine = (await q.query(`INSERT INTO idempotency_keys (key,user_id,route,request_hash,state,updated_at) VALUES ($1,$2,$3,$4,'pending',now()) ON CONFLICT (user_id, route, key) DO NOTHING RETURNING key`, [key, p.userId, route, hash])).rows.length > 0;
+    if (!mine) return (await earlier(q))!.answer; // the other one is kept by now: the insert waited for it
+    const answer = await o.create(q);
+    await q.query(`UPDATE idempotency_keys SET state='completed', response=$4, status_code=201, updated_at=now() WHERE user_id=$1 AND route=$2 AND key=$3`, [p.userId, route, key, JSON.stringify(answer)]);
+    return answer;
+  });
 }
 
 /**

@@ -41,9 +41,9 @@ test('revenue today is never added across currencies (was summed as one figure i
   assert.equal(todayTotals(daily(day('2026-12-03'))).count, 0);
 });
 
-test('a daily chart uses one currency; other currencies are counted, not converted, and so are sessions without a price', () => {
+test('a daily chart uses one currency; other currencies are counted, not converted, and a day whose sessions have no price yet is unknown, not 0', () => {
   const r = amountByDay(daily(day('2026-12-01', [1, 1500, 'XCD']), { ...day('2026-12-02'), sessions: 3, unpriced: 3 }, day('2026-12-03', [4, 6000, 'XCD'], [2, 900, 'BBD'])), 'XCD');
-  assert.deepEqual(r, { keys: ['2026-12-01', '2026-12-02', '2026-12-03'], values: [15, 0, 60], otherCurrency: 2, unpriced: 3 });
+  assert.deepEqual(r, { keys: ['2026-12-01', '2026-12-02', '2026-12-03'], values: [15, null, 60], otherCurrency: 2, unpriced: 3 });
 });
 
 const c = (o: Partial<OperatorCharger>): OperatorCharger => ({ id: 'chg_1', ocppId: 'GD-1', siteName: 'Site', lifecycle: 'live', freshness: 'live', lastSeenAt: '2026-12-03T14:59:00Z', utilisation30d: 0.2,
