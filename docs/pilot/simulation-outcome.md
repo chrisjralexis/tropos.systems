@@ -68,11 +68,11 @@ It refuses a database on another computer, one that holds anything, and one with
 
 | Process | Runs | Mean |
 |---|---|---|
-| Onboarding of a facility | 2 | 0.30 s |
+| Onboarding of a facility | 2 | 0.36 s |
 | Check of a file; import | 32; 32 | 0.01 s; 0.04 s |
 | Output check | 26 | 0.07 s |
-| Report: prepared, approved, issued | 11 | 0.58 s |
-| Correction of an issued report | 1 | 0.43 s |
+| Report: prepared, approved, issued | 11 | 0.78 s |
+| Correction of an issued report | 1 | 0.36 s |
 | Sending fieldwork from the phone | 7 | 0.02 s |
 
 **Counted:** 71 forms, 38 files, 90 things read, 70 decisions and 3 visits for both facilities together. Of the decisions, 66 stand in the audit log with a name, 1 in the record of the comparison and 3 nowhere.
