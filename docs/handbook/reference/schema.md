@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 151. **Migrations:** 84.
+**Tables:** 151. **Migrations:** 85.
 
 ## Contents
 
@@ -3193,6 +3193,7 @@ Created in `0001_identity_tenancy` · RLS: off
 | `erased_at` | timestamp with time zone | yes |  |  |
 | `phone` | text | yes |  |  |
 | `locale` | text |  | `'en-GD'::text` |  |
+| `suspended_by_platform` | boolean |  | `false` | Suspended by Tropos: an organisation cannot reactivate the account. |
 
 **Keys:** PK PRIMARY KEY (id); unique UNIQUE (auth_subject); unique UNIQUE (email); unique index users_auth_subject_key; unique index users_email_key
 

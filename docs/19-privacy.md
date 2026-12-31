@@ -40,7 +40,7 @@ Financial and audit classes are `keep` and cannot be swept. Values are proposals
 | Access / portability | `POST /v1/me/export` → one JSON file: *Download my data* in Driver (Privacy), Energy (top of the page) and Field (foot of the page) | Only the requester's data, at most five copies a day. Since C.11A no list is cut: a large copy comes in parts that the app joins, and the file says how many records are stored and what is not in it (next section) |
 | Rectification | `POST /v1/me/profile` | Name, phone, locale |
 | Erasure | `POST /v1/me/erasure` (confirm phrase) → platform admin decides (`/v1/privacy/requests/:id/decide`). **Off since C.10.8** (`PRIVACY_ERASURE=off`): an approval is refused until REAP has decided who approves and when (§3a) | Identity removed; telemetry, notifications and tokens deleted; payments/ledger/audit kept without identity; blocked while a session is active or the wallet holds a balance |
-| Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry |
+| Withdraw consent | `POST /v1/consents/:id/revoke` | Erases that vehicle's telemetry, also what was collected under an earlier consent of the same person |
 | Notification choices | `POST /v1/me/privacy` | Per category; acknowledgement of notice version is audited |
 
 ## 3a · Requests, and who sees them (C.10.8)

@@ -31,6 +31,19 @@ never moved to another commit (a correction is a new version).
 - **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
 - **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
 
+### Rights and records, checked again from outside (Stage 5)
+
+[Record](docs/qa/stage5-regression.md) of 21 defects, each with a test that failed before.
+
+- **Security (Core):** nobody becomes platform staff and a member of a customer at once, on any route. A role that is limited to some sites is limited in sessions, payments, refunds, prices, reports, support cases and the approval of service companies. Only Tropos lifts a suspension by Tropos. An invitation ends with its sender's right to invite.
+- **Fixed (Driver):** taking back a consent erases the vehicle's data of every earlier consent too; several refund requests at the same moment open one case; the number of unread messages is that of all.
+- **Fixed (Field):** the work of somebody who lost the role before the telephone had a connection, and the note of a photo that came too late, reach the supervisor. Nobody sends back or closes the own visit.
+- **Fixed (Operations):** the days of the accounting journal are those of the organisation, not of UTC. The load of a depot is what charges there. Long lists show what is open first and say when they are cut.
+- **Fixed (Edge):** the energy of a period is made of every reading, also when there are more than a list can hold.
+- **Fixed (Transition):** a year that has not ended is not compared and does not open the page; each indicator is judged by the files it rests on.
+- **Changed (API):** `truncated` in the lists of field exceptions, service delegations, charger transactions, payments, own support cases, jobs, messages, support access and incidents. A depot has `chargingElsewhere` and `loadNote`; `chargingNow`, `loadKw` and `headroomKw` are null without a recorded site. `/v1/audit-events`, `/v1/departments`, `/v1/billing/statements` and the journal answer 403 to a role that is limited to some sites.
+- **Migrations:** `0100_suspended_by_platform.sql` (additive).
+
 ### Figures of Energy, checked again from outside (Stage 5)
 
 - **Fixed (Energy):** a facility in a territory without an emission factor had avoided emissions with the factor of Grenada, in the indicators, for the assistant and in the report. Now "—" with the reason. The Driver app does the same for a charging session.

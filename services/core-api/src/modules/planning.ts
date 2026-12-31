@@ -262,12 +262,15 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const depots = (await deps.db.tx(ctxFor(p, 'vehicles.read'), (q) => q.query<Row>(`SELECT d.*, s.name AS site_name FROM depots d LEFT JOIN sites s ON s.id=d.site_id ORDER BY d.name`))).rows;
     return c.json({ data: depots.map((d) => {
       const vs = fleet.filter((v) => v.depot === d.name);
-      const loadKw = vs.reduce((a, v) => a + (v.charging?.powerKw ?? 0), 0);
+      // The load of a depot is what charges AT the depot. A vehicle that belongs to it and charges somewhere else is no load here. Which site the depot
+      // is has to be recorded; until then the load is not known, which is not the same as none.
+      const here = d.site_id ? vs.filter((v) => v.charging?.siteId === d.site_id) : null;
+      const loadKw = here && Math.round(here.reduce((a, v) => a + (v.charging?.powerKw ?? 0), 0) * 10) / 10;
       const cap = d.capacity_kw == null ? null : num(d.capacity_kw);
       return { id: d.id, name: d.name, siteId: d.site_id ?? null, siteName: d.site_name ?? null, capacityKw: cap, bays: d.bays == null ? null : num(d.bays),
         vehicles: vs.map((v) => ({ id: v.id, plate: v.plate, model: v.model, socPct: v.soc.value, freshness: v.freshness, charging: v.charging, readiness: v.readiness })),
-        chargingNow: vs.filter((v) => v.charging).length, loadKw: Math.round(loadKw * 10) / 10,
-        headroomKw: cap == null ? null : Math.round((cap - loadKw) * 10) / 10, capacityNote: cap == null ? 'Connection capacity not recorded — ask the site electrician or utility.' : 'Reported by the fleet manager.' };
+        chargingNow: here && here.length, chargingElsewhere: here && vs.filter((v) => v.charging).length - here.length, loadKw, loadNote: here ? null : 'The charging site of this depot is not recorded, so its load is not known.',
+        headroomKw: cap == null || loadKw == null ? null : Math.round((cap - loadKw) * 10) / 10, capacityNote: cap == null ? 'Connection capacity not recorded — ask the site electrician or utility.' : 'Reported by the fleet manager.' };
     }) });
   });
   const DepotIn = z.object({ capacityKw: z.number().positive().max(10_000).nullable().optional(), bays: z.number().int().min(0).max(500).nullable().optional(), siteId: z.string().max(64).nullable().optional() });

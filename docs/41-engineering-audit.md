@@ -19,7 +19,7 @@ blocks safe operation) · **Low** (hygiene, maintainability, performance headroo
 | ID | Area | Sev. | Finding | Status |
 |---|---|---|---|---|
 | A-01 | Authorization | **High** | `platform_admin` held every permission in every organisation: platform staff could read any customer's sessions, payments, energy data and host statements by role alone | **Fixed** — platform scope only; customer data via scoped, ≤ 8 h support-access grants approved by a second person (`test/platform.test.ts`) |
-| A-11 | Authorization | **High** | Platform staff could invite themselves or a colleague into a customer organisation and gain its data | **Fixed** — self-invitation refused; platform admins cannot join customer organisations |
+| A-11 | Authorization | **High** | Platform staff could invite themselves or a colleague into a customer organisation and gain its data | **Fixed** — self-invitation refused; platform admins cannot join customer organisations. Until Stage 5 this held for invitations only and not for a direct grant ([record](qa/stage5-regression.md)) |
 | A-02 | Sessions | Medium | Web apps kept access and refresh tokens in `sessionStorage` (readable by any XSS) | **Fixed** — refresh token in an HttpOnly SameSite=Strict cookie via `/bff`; access token in memory (`tools/bff.mjs`, BFF tests, staging smoke) |
 | A-03 | Headers | Medium | Energy had no production server, so no CSP or hardening headers | **Fixed** — `apps/energy/server.mjs` with strict CSP, COOP, frame denial, optional HSTS |
 | A-04 | Secrets | Medium | Rotating `SESSION_SECRET` signed everyone out | **Fixed** — key id + `SESSION_SECRET_PREVIOUS` verification window |

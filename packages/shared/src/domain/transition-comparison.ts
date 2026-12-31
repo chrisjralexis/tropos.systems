@@ -87,8 +87,12 @@ export function measureDifference(d: MeasureDef, value: number | null, reference
   return { value: diff, unit, text: diff === 0 ? 'the same' : `${diff > 0 ? '+' : '−'}${measureText(d, Math.abs(diff))} ${unit}` };
 }
 
-/** The year to open a comparison with: the latest one with annual generation from at least two countries. */
-export function defaultComparisonPeriod(datasets: readonly { jurisdiction: string; kind: string; period: string }[]): string | null {
+/** Is a year (2026) or a month (2026-04) over on the local day `today` (YYYY-MM-DD)? */
+export const periodEnded = (period: string, today: string): boolean => period < today.slice(0, period.length);
+
+/** The year to open a comparison with: the latest one with annual generation from at least two countries, of those that have ended (`today`: the local day). */
+export function defaultComparisonPeriod(all: readonly { jurisdiction: string; kind: string; period: string }[], today: string): string | null {
+  const over = all.filter((d) => periodEnded(d.period, today)), datasets = over.length ? over : all;
   const annual = datasets.filter((d) => d.kind === 'generation' && /^\d{4}$/.test(d.period));
   const years = [...new Set(annual.map((d) => d.period))].sort().reverse();
   return years.find((y) => new Set(annual.filter((d) => d.period === y).map((d) => d.jurisdiction)).size >= 2) ?? years[0] ?? datasets.map((d) => d.period).sort().at(-1) ?? null;

@@ -206,7 +206,7 @@ export function createTroposClient(opts: ClientOptions) {
     spending: (q: { period?: string; timeZone?: string } = {}) => call<Spending>('GET', `/v1/me/spending${qs(q)}`),
     chargingSummary: (q: { months?: number; timeZone?: string } = {}) => call<ChargingSummary>('GET', `/v1/me/charging/summary${qs({ months: q.months?.toString(), timeZone: q.timeZone })}`),
     homeCharging: (q: HomeChargingQuery = {}) => {
-      const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]));
+      const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]): [string, string] => [k, String(v)]));
       const qs = p.toString(); // not URLSearchParams.size: older Hermes builds lack it
       return call<HomeChargingLog>('GET', `/v1/me/home-charging${qs ? `?${qs}` : ''}`);
     },
@@ -236,7 +236,7 @@ export function createTroposClient(opts: ClientOptions) {
     publishTariff: (siteId: string, body: { energyPriceMinorPerKwh: number; idleFeeMinorPerMin?: number; idleGraceMin?: number; sessionFeeMinor?: number; effectiveFrom?: string; reason: string }) =>
       call<{ id: string; effectiveFrom: string }>('POST', `/v1/sites/${encodeURIComponent(siteId)}/tariffs`, body),
     supportCases: (kind?: 'disputes') => call<{ data: any[]; truncated: boolean }>('GET', `/v1/support/cases${qs({ kind })}`),
-    myCases: () => call<{ data: any[] }>('GET', '/v1/support/cases/mine'),
+    myCases: () => call<{ data: any[]; truncated: boolean }>('GET', '/v1/support/cases/mine'),
     replyCase: (id: string, body: { body: string; state?: string }) => call<{ state: string }>('POST', `/v1/support/cases/${encodeURIComponent(id)}/reply`, body),
     decideCase: (id: string, body: { decision: 'refund' | 'decline'; amountMinor?: number; reason: string }) => call<{ refundId: string | null }>('POST', `/v1/support/cases/${encodeURIComponent(id)}/decision`, body),
     refundRequest: (sessionId: string, body: { amountMinor: number; reason: string }) => call<{ id: string }>('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/refund-request`, body),
@@ -249,7 +249,7 @@ export function createTroposClient(opts: ClientOptions) {
     tenants: () => call<{ data: any[] }>('GET', '/v1/tenants'),
     health: () => call<any>('GET', '/v1/system/health'),
     audit: (q: { category?: string; before?: string } = {}) => call<{ data: any[]; nextBefore: string | null }>('GET', `/v1/audit-events${qs(q)}`),
-    payments: (sessionId?: string) => call<{ data: any[] }>('GET', `/v1/payments${qs({ sessionId })}`),
+    payments: (sessionId?: string) => call<{ data: any[]; truncated: boolean }>('GET', `/v1/payments${qs({ sessionId })}`),
     workOrders: (q: { energySiteId?: string; chargerId?: string } = {}) => call<{ data: any[] }>('GET', `/v1/work-orders${qs(q)}`),
   };
 }

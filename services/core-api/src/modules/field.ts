@@ -20,7 +20,7 @@ import {
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { stillIs, audit, body, iso, newId, requireAuth, plausibleYear } from './common';
+import { stillIs, audit, body, cut, iso, newId, requireAuth, plausibleYear } from './common';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
@@ -97,7 +97,7 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     } else if (by === 'dispatch' && !canDispatch(p, v)) throw new ApiError('forbidden', 'field.dispatch required in the organisation performing this visit');
     else if (by === 'review' && !canReview(p, v)) throw new ApiError('forbidden', 'field.review required in the organisation performing this visit');
     else if (by === 'assignee' && !isWorker(p, v)) throw new ApiError('forbidden', 'only the assigned person can do this');
-    if (action === 'verify' && v.assignee_user_id === p.userId) throw new ApiError('forbidden', 'a person cannot verify their own visit');
+    if (by === 'review' && v.assignee_user_id === p.userId) throw new ApiError('forbidden', action === 'verify' ? 'a person cannot verify their own visit' : 'a person cannot review their own visit');
     if (!(rule.from as readonly string[]).includes(s(v.state))) throw new ApiError('conflict', `${/^[aeiou]/.test(s(v.state)) ? 'an' : 'a'} ${s(v.state).replace('_', ' ')} visit cannot be ${DONE[action]}`);
     const note = opts.note?.trim() || null;
     if (['decline', 'request_changes', 'cancel'].includes(action) && (!note || note.length < 5)) throw new ApiError('unprocessable', 'a reason of at least 5 characters is required');
@@ -525,8 +525,11 @@ export function registerField(app: Hono<Env>, deps: Deps) {
 
   app.post('/v1/field/sync', async (c) => {
     const p = requireAuth(c);
-    if (!tenantsWithAny(p, ['field.work']).length) throw new ApiError('forbidden', 'field.work required');
     const req = await body(c, SyncReq);
+    // Somebody who lost the role before the phone had a connection: what was recorded for a visit that this person held is still taken, for the supervisor
+    // (quarantined below). Refused as a whole it stayed on the phone, and nobody in the company knew of it.
+    if (!tenantsWithAny(p, ['field.work']).length && !(await deps.db.sys((q) => q.query(`SELECT 1 FROM service_visits WHERE id = ANY($1::text[]) AND assignee_user_id=$2
+      UNION ALL SELECT 1 FROM service_visit_events WHERE visit_id = ANY($1::text[]) AND assignee_user_id=$2 LIMIT 1`, [req.operations.map((o) => o.visitId), p.userId]))).rows.length) throw new ApiError('forbidden', 'field.work required');
     if (new Set(req.operations.map((o) => o.opId)).size !== req.operations.length) throw new ApiError('bad_request', 'operation ids must be unique within a request');
     const results: OpResult[] = [];
     for (const op of req.operations) results.push(await processOp(c, p, op)); // in order: later operations may depend on earlier ones
@@ -537,11 +540,11 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const tenants = tenantsWithAny(p, ['field.review']);
     if (!tenants.length) throw new ApiError('forbidden', 'field.review required');
-    const rows = (await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM field_sync_operations WHERE tenant_id = ANY($1::text[])
-      AND result IN ('conflict','quarantined') AND ($2 = 'all' OR resolution IS NULL) ORDER BY received_at DESC LIMIT 500`, [tenants, c.req.query('include') === 'resolved' ? 'all' : 'open']))).rows;
+    const { rows, truncated } = cut((await deps.db.tx({ tenantIds: tenants, userId: p.userId }, (q) => q.query<Row>(`SELECT * FROM field_sync_operations WHERE tenant_id = ANY($1::text[])
+      AND result IN ('conflict','quarantined') AND ($2 = 'all' OR resolution IS NULL) ORDER BY (resolution IS NOT NULL), received_at DESC, op_id LIMIT 501`, [tenants, c.req.query('include') === 'resolved' ? 'all' : 'open']))).rows, 500);
     const visits = new Map((await deps.db.sys((q) => q.query<Row>('SELECT v.id, v.title, e.name AS site_name FROM service_visits v JOIN energy_sites e ON e.id=v.energy_site_id WHERE v.id = ANY($1::text[])', [rows.map((r) => r.visit_id).filter(Boolean)]))).rows.map((v) => [v.id, v]));
     const visitOf = (id: unknown) => { const v = visits.get(id); return v ? { title: v.title, siteName: v.site_name } : null; };
-    return c.json({ people: await people(p, rows.flatMap((r) => [r.user_id, r.resolved_by])), data: rows.map((r) => ({ opId: r.op_id, tenantId: r.tenant_id, userId: r.user_id, visitId: r.visit_id, visit: visitOf(r.visit_id), kind: r.kind, result: r.result, reason: r.reason, payload: r.payload,
+    return c.json({ truncated, people: await people(p, rows.flatMap((r) => [r.user_id, r.resolved_by])), data: rows.map((r) => ({ opId: r.op_id, tenantId: r.tenant_id, userId: r.user_id, visitId: r.visit_id, visit: visitOf(r.visit_id), kind: r.kind, result: r.result, reason: r.reason, payload: r.payload,
       clientCreatedAt: iso(r.client_created_at), receivedAt: iso(r.received_at), resolution: r.resolution ?? null, resolvedBy: r.resolved_by ?? null, resolvedAt: iso(r.resolved_at), resolutionNote: r.resolution_note ?? null })) });
   });
 

@@ -749,13 +749,15 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const dv = dep.vehicles as any[];
     o.depotEnergyLabel = 'THESE VEHICLES, ENERGY MTD'; o.depotEnergy = kwhS(mine.reduce((a, r) => a + r.energyKwh, 0));
     o.depotCostLabel = 'THESE VEHICLES, COST MTD';
-    o.depotAvailLabel = 'CHARGING NOW'; o.depotAvail = `${dep.chargingNow} / ${dv.length}`;
+    // What charges at this depot. A vehicle that charges somewhere else is said separately; without a recorded site the load is not known.
+    o.depotAvailLabel = 'CHARGING HERE NOW'; o.depotAvail = `${dep.chargingNow ?? '—'} / ${dv.length}`;
     o.depotFaultsLabel = 'NO BATTERY DATA'; o.depotFaults = String(dv.filter((v) => v.socPct == null).length);
-    o.depotLoad = String(dep.loadKw);
+    o.depotLoad = dep.loadKw == null ? '—' : String(dep.loadKw);
     o.depotCap = dep.capacityKw == null ? 'kW · capacity not recorded' : `kW of ${dep.capacityKw} kW`;
-    o.depotLoadW = dep.capacityKw ? Math.min(100, Math.round((dep.loadKw / dep.capacityKw) * 100)) + '%' : '0%';
-    o.depotHeadroom = dep.capacityKw == null ? 'Record the connection capacity to see headroom. No load cap is enforced; charging is manual.' : `Headroom ${dep.headroomKw} kW · advisory only, not enforced`;
-    o.dataNotice += ` · ${dep.name}: ${dep.capacityKw == null ? 'connection capacity not recorded' : `${dep.loadKw} of ${dep.capacityKw} kW in use`}`;
+    o.depotLoadW = dep.capacityKw && dep.loadKw != null ? Math.min(100, Math.round((dep.loadKw / dep.capacityKw) * 100)) + '%' : '0%';
+    const away = dep.chargingElsewhere ? ` ${dep.chargingElsewhere} of these vehicles ${dep.chargingElsewhere === 1 ? 'is' : 'are'} charging at another site.` : '';
+    o.depotHeadroom = dep.loadKw == null ? dep.loadNote : dep.capacityKw == null ? `Record the connection capacity to see headroom. No load cap is enforced; charging is manual.${away}` : `Headroom ${dep.headroomKw} kW · advisory only, not enforced.${away}`;
+    o.dataNotice += ` · ${dep.name}: ${dep.capacityKw == null ? 'connection capacity not recorded' : dep.loadKw == null ? 'its charging site is not recorded' : `${dep.loadKw} of ${dep.capacityKw} kW in use`}`;
   } else if (live.role === 'fleet') { blank(o, ['bays', 'depotAvail', 'depotAvailLabel', 'depotCap', 'depotCost', 'depotCostLabel', 'depotEnergy', 'depotEnergyLabel', 'depotFaults', 'depotFaultsLabel', 'depotHeadroom', 'depotLoad', 'depotTitle'], why('depots', 'depots'), cannot('Depot')); o.depotLoadW = '0%'; }
   if (live.role === 'fleet' && d.matrix) {
     const glyph: Record<string, string> = { full: '●', own_or_aggregate: '◐', none: '○' };

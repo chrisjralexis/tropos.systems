@@ -4,6 +4,7 @@
 // duties, history protection); this screen only presents them. No institutional approval is implied by any of it.
 import { useState } from 'react';
 import type { createTroposClient } from '@tropos/api-client';
+import { endOfList } from '@tropos/shared';
 import { useAsk } from '@tropos/ui-web';
 
 type Client = ReturnType<typeof createTroposClient>;
@@ -44,7 +45,7 @@ export function Onboarding({ client, load }: { client: Client; load: <T>(path: s
   const list = load<{ data: any[] }>('/v1/transition/admin/jurisdictions');
   const [sel, setSel] = useState<string>('');
   const detail = load<any>(sel ? `/v1/transition/admin/jurisdictions/${sel}` : '');
-  const invs = load<{ data: any[] }>(sel ? `/v1/transition/admin/jurisdictions/${sel}/invitations` : '');
+  const invs = load<{ data: any[]; truncated: boolean }>(sel ? `/v1/transition/admin/jurisdictions/${sel}/invitations` : '');
   const refresh = () => { list.reload?.(); detail.reload?.(); invs.reload?.(); };
   const jur = useAction(client, refresh), ag = useAction(client, refresh), sy = useAction(client, refresh), mem = useAction(client, refresh), inv = useAction(client, refresh);
   const [vf, setVf] = useState({ email: '', agencyId: '', role: 'viewer' });
@@ -153,7 +154,7 @@ export function Onboarding({ client, load }: { client: Client; load: <T>(path: s
                     <tr key={x.id}><td>{x.email}</td><td>{x.role}</td><td>{x.agencyName}</td><td>{x.state}</td><td>{x.expiresAt?.slice(0, 10)}</td>
                       <td>{x.state === 'pending' || x.state === 'expired' ? <button type="button" onClick={() => void renew(x.id)}>Renew</button> : null}
                         {x.state === 'pending' ? <> <button type="button" onClick={() => void revoke(x.id)}>Revoke</button></> : null}</td></tr>))}</tbody>
-                </table></div>
+                </table>{invs.data.truncated ? <p className="sub">{endOfList(invs.data, invs.data.data.length, invs.data.data.filter((x: any) => x.state === 'pending').length)}</p> : null}</div>
               ) : <p className="sub">{invs.error ? `Invitations could not be loaded: ${invs.error}` : 'No invitations yet.'}</p>}
             </>
           )}

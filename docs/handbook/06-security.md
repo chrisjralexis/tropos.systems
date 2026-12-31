@@ -23,7 +23,9 @@
 
 1. **API checks** (`auth/principal.ts`).
    - Permissions come from roles (`packages/shared/src/rbac.ts`; matrix in [docs/57 §1](../57-reference.md)).
-   - `hasPerm(p, perm, tenantId)` works at organisation level; `siteAllowed` adds the site narrowing. **A handler acting on a site must call both.**
+   - `hasPerm(p, perm, tenantId)` works at organisation level; `siteAllowed` adds the site narrowing. **A handler acting on a site must call both** (`siteAllowed` includes the first).
+   - A list asks for the sites in the query: `siteCondition` (or `siteScope`). What cannot be told apart by site, such as the journal or the audit log, asks `wholeOrg`: a role that is limited to some sites does not see it.
+   - Nobody is platform staff and a member of a customer at the same time (`notBoth` in `modules/identity.ts`, on every route by which somebody joins). Changes of access in one organisation run one after the other, and the right is looked at again inside the transaction.
    - An object that belongs to someone else returns 404, so its existence does not leak.
 2. **PostgreSQL row-level security.**
    - Each request transaction switches to the non-owner role `tropos_app` with the caller's tenant list and user id (`db/db.ts`).
