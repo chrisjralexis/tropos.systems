@@ -26,7 +26,7 @@ describe('the summary', () => {
     const html = await b.preview(id, 'html'), s = summary(html);
     expect(s['What the readings show']).toContain('In about 2 hours of daylight the readings show no generation.');
     expect(s['What is estimated']).toContain('Savings from solar energy are not stated, because the readings do not prove them');
-    expect(plain(await b.document(await b.draft(id), 'html'))).toContain('The rates were confirmed against a bill of the utility.');
+    expect(plain(await b.document(await b.draft(id), 'html'))).toContain('Somebody compared them with a bill.');
     const good = await b.site({ confirmed: true }); b.ok(await b.send(good, sunny(220)));
     expect(summary(await b.preview(good, 'html'))['What needs review']).toBe('Nothing in this report is waiting for a decision. This says nothing about the condition of the installation.');
   });
