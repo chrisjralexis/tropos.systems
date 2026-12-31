@@ -7,7 +7,7 @@
 
 **Row-level security (RLS):** every request transaction switches to the non-owner role `tropos_app` (`SET LOCAL ROLE`) with the caller's tenant list and user id set (services/core-api/src/db/db.ts); the owner role is used for migrations and the reviewed `db.sys()` paths. "RLS" below lists each table's policies; tables without RLS hold no customer data or are reachable only through reviewed privileged paths (docs/security/privileged-paths.json).
 
-**Tables:** 151. **Migrations:** 85.
+**Tables:** 151. **Migrations:** 86.
 
 ## Contents
 
@@ -1676,10 +1676,15 @@ Created in `0003_energy` · RLS: system_access (ALL), tenant_isolation (ALL) · 
 | `commissioning_basis` | text | yes |  |  |
 | `registered_as_planned` | boolean |  | `false` | C.9.6.1 C961-02: the facility was registered in Tropos as planned (a target date was ever recorded); permanent. |
 | `closed_on` | date | yes |  | B25: last day of operation. Set and cleared only by an approved energy_site_closures row. |
+| `tariff_source` | text | yes |  | Where both rates come from, for example the schedule or the bill of the utility. NULL: not recorded. |
+| `tariff_effective_from` | date | yes |  | First day on which both rates hold. NULL: not recorded. |
+| `tariff_effective_to` | date | yes |  | Last day on which both rates hold. NULL: no end is known. |
+| `tariffs_confirmed_by` | text | yes |  | Who compared both rates with a bill. NULL: nobody, or confirmed before migration 0101 (then see the audit log). |
+| `tariffs_confirmed_at` | timestamp with time zone | yes |  | When the rates were confirmed. NULL as for tariffs_confirmed_by. |
 
-**Keys:** FK FOREIGN KEY (portfolio_id) REFERENCES portfolios(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
+**Keys:** FK FOREIGN KEY (portfolio_id) REFERENCES portfolios(id); FK FOREIGN KEY (tariffs_confirmed_by) REFERENCES users(id); FK FOREIGN KEY (tenant_id) REFERENCES tenants(id); PK PRIMARY KEY (id)
 
-**Checks:** (((ac_kw IS NULL) OR (ac_kw > (0)::numeric))); ((commissioning_basis = ANY (ARRAY['commissioning_record'::text, 'legacy_attested'::text, 'legacy_unverified'::text]))); (((commissioned_on IS NULL) = (commissioning_basis IS NULL))); ((dc_kwp > (0)::numeric)); ((energy_management_mode = ANY (ARRAY['monitor'::text, 'recommend'::text]))); ((id ~ '^esite_[a-z0-9_]+$'::text)); ((location_precision = ANY (ARRAY['surveyed'::text, 'approximate'::text]))); ((record_kind = ANY (ARRAY['client'::text, 'project'::text, 'synthetic'::text]))); ((segment = ANY (ARRAY['residential'::text, 'commercial'::text, 'industrial'::text, 'utility'::text])))
+**Checks:** (((ac_kw IS NULL) OR (ac_kw > (0)::numeric))); ((commissioning_basis = ANY (ARRAY['commissioning_record'::text, 'legacy_attested'::text, 'legacy_unverified'::text]))); (((commissioned_on IS NULL) = (commissioning_basis IS NULL))); ((dc_kwp > (0)::numeric)); ((energy_management_mode = ANY (ARRAY['monitor'::text, 'recommend'::text]))); ((id ~ '^esite_[a-z0-9_]+$'::text)); ((location_precision = ANY (ARRAY['surveyed'::text, 'approximate'::text]))); ((record_kind = ANY (ARRAY['client'::text, 'project'::text, 'synthetic'::text]))); ((segment = ANY (ARRAY['residential'::text, 'commercial'::text, 'industrial'::text, 'utility'::text]))); ((tariff_effective_to >= tariff_effective_from)); (((char_length(tariff_source) >= 3) AND (char_length(tariff_source) <= 300)))
 
 ### energy_source_precedence
 

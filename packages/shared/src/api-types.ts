@@ -105,6 +105,8 @@ export interface EnergySiteSummaryDto {
   estimatedSavings: Money | null;
   /** false: nobody has compared the rates with a bill, and every amount made with them is said to rest on placeholders. */
   tariffsConfirmed: boolean;
+  /** The rates were compared with a bill, and hold only for a part of this period: then `tariffsConfirmed` is false for it. */
+  tariffNote?: string | null;
   /** What the bill of the whole installation changed by, solar and battery together; negative when it went up. Only for a facility with a battery. */
   systemSavings: Money | null;
   /** For a person: why a figure is null, or what part of the energy it rests on. null: nothing to say. (Stage 1, domain/solar-use.ts.) */

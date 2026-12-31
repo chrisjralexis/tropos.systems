@@ -24,6 +24,18 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### What is not known is not zero (Stage 5.1)
+
+[Review](docs/qa/c9-calculation-verification.md#5-missing-information-review-of-31-december-2026): every calculation outside the fleet, what was wrong and what was right.
+
+- **Fixed (charging):** an empty meter reading of a charger was read as 0 Wh. Without the reading at the start, the whole register would have been billed; without one at the end, a session was completed with 0 kWh. Now the energy is not known, nothing is charged, and a person decides.
+- **Fixed (reports, Operations, Driver):** sessions without a meter reading or a price are counted and stated, and no longer add 0 kWh, 0.00 or 0 t. Figures are empty when nothing is known.
+- **Fixed (Energy, fleet depots, accounting, usage):** charging beside a facility without readings, the load of a depot with a vehicle of unknown power, the cycles of batteries with a missing capacity, an amount whose VAT was never recorded, a day that nobody measured.
+- **Added (Energy):** source and days of the tariffs, and who confirmed them when. A period outside of these days is not called confirmed. An emission factor has unit, years, validity and approval, and one that is not confirmed or has lapsed makes no verified reduction. No factor and no tariff was added.
+- **Added (tools):** `db:energy-preflight` (only reads), `db:energy-mark-suspect` and `db:energy-validate` for energy readings from before migration 0099 ([53 §1a](docs/53-energy-data.md#1a--readings-from-before-the-rule-never-negative)).
+- **Changed (API):** energy and amounts of the reports, of a charger and of the own spending can be null; new counts of what is missing. Report renderer 3.2: a report that was approved and not issued goes back for review.
+- **Migrations:** `0101_energy_tariff_provenance.sql` (additive).
+
 ### A restored system stays closed until it was reconciled (Stage 5.1)
 
 - **Security (Core):** a database that was restored from a backup is in recovery mode: only platform administrators are let in, no background work runs, and sessions of the backup never work again. Before, whoever had lost their access after the backup was let in at once.

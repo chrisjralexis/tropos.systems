@@ -20,8 +20,8 @@
     "edge":          { "path": "services/edge-agent",     "version": "0.1.0-alpha.1", "status": "alpha", "note": "C.9E.1 laboratory agent (read-only Modbus TCP, synthetic simulator); not deployed to any site, no real equipment (docs/adr/0010-tropos-edge.md)" }
   },
   "database": {
-    "head": "0100_suspended_by_platform.sql",
-    "migrations": 85,
+    "head": "0101_energy_tariff_provenance.sql",
+    "migrations": 86,
     "minimumCompatibleSchema": "0080_edge_gateways.sql",
     "rule": "A build runs against a newer schema only when every newer migration declares compatibility in schema_compat (readiness fails closed otherwise)."
   },
@@ -29,7 +29,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.5",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "0f00aebde63954402e102406b6c988014e480855305bd5956d1bc61d2ea78581",
+    "openapiSha256": "38175cf132c0f27c5b54ae5b20741f63602d8bb22b0cf652fecd409b8c8ed5b6",
     "supportedMajors": ["v1"]
   },
   "protocols": {
@@ -39,7 +39,7 @@
     "edgeAgent":          { "supported": [">=0.1.0"], "status": "draft" },
     "equipmentProfiles":  { "status": "draft", "note": "synthetic.inverter@1 only (synthetic); no real equipment profile is written until official firmware-specific documentation is obtained" }
   },
-  "methodologies": { "reportRenderer": "tropos.energy.report/3.1", "register": "docs/handbook/reference (generated); Transition methodology register in the database" },
+  "methodologies": { "reportRenderer": "tropos.energy.report/3.2", "register": "docs/handbook/reference (generated); Transition methodology register in the database" },
   "requiredChecks": "release/required-checks.json",
   "integrations": { "register": "docs/95-integration-activation-register.md", "liveManufacturerIntegrations": "disabled", "payments": "simulated or off", "equipmentControl": "disabled", "externalAi": "off" }
 }

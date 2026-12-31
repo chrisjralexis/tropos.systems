@@ -146,7 +146,7 @@ export function Register({ client, code }: { client: Client; code: string }) {
         <div className="card tile"><div className="l">Commissioned (operational)</div><div className="v">{n(t.commissioned.acMw, 'MW AC')}</div><div className="sub">{n(t.commissioned.dcMwp, 'MWp DC')} · storage {n(t.commissioned.storageMw, 'MW')} / {n(t.commissioned.storageMwh, 'MWh')}</div></div>
         <div className="card tile"><div className="l">Pipeline (planned, under construction)</div><div className="v">{n(t.pipeline.acMw, 'MW AC')}</div><div className="sub">{n(t.pipeline.dcMwp, 'MWp DC')} · storage {n(t.pipeline.storageMw, 'MW')} / {n(t.pipeline.storageMwh, 'MWh')}</div></div>
       </div>
-      <p className="sub">{t.note}</p>
+      <p className="sub">{t.note}{t.commissioned.withoutAcMw || t.pipeline.withoutAcMw ? ` The MW AC are of the projects that state them: ${t.commissioned.withoutAcMw} commissioned and ${t.pipeline.withoutAcMw} in the pipeline do not, and are not counted as zero.` : ''}</p>
       <h3 style={{ fontSize: 14 }}>By stage</h3>
       <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Stage</th><th className="num">Projects</th><th className="num">MW AC</th><th className="num">MWp DC</th><th className="num">Storage MW / MWh</th></tr></thead>
         <tbody>{d.data.stages.map((x: any) => <tr key={x.stage}><td>{x.stage.replace(/_/g, ' ')}</td><td className="num">{x.projects}</td><td className="num">{n(x.acMw)}</td><td className="num">{n(x.dcMwp)}</td><td className="num">{x.storageMw == null ? '—' : `${x.storageMw} / ${n(x.storageMwh)}`}</td></tr>)}</tbody></table></div>

@@ -10,7 +10,8 @@
 // accepting a risk and warranty decisions need energy.write. Everything is tenant-isolated (RLS) and audited.
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { computePerformance, emissionFactor, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, idempotencyKey, isCopilotQuestion, localDate } from '@tropos/shared';
+import { tariffStanding } from '../services/energy-tariff';
+import { computePerformance, emissionFactor, factorNote, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, idempotencyKey, isCopilotQuestion, localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { stillIs, audit, body, createOnce, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
@@ -74,7 +75,9 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
   };
   const zone = String(s.timezone ?? s.territory_timezone ?? 'UTC'), equipment = equipmentIn(data.devices, service, zone);
   const inverters = equipment.filter((d) => d.kind === 'inverter'), inverterOf = new Map(inverters.map((d) => [d.id, d]));
-  const battery = equipment.filter((d) => d.kind === 'battery').reduce((a, d) => a + d.capacityKwh * d.share, 0);
+  const batteries = equipment.filter((d) => d.kind === 'battery');
+  // The cycles are of the whole installation. With the capacity of one battery missing they were divided by the others alone, and were too many.
+  const battery = batteries.some((d) => d.capacityKwh == null) ? null : batteries.reduce((a, d) => a + d.capacityKwh! * d.share, 0);
   const lifecycle = lifecycleAt(s, to, now), planned = lifecycle === 'planned';
   const factor = (() => { try { return s.emission_factor_id ? emissionFactor(s.emission_factor_id as string) : null; } catch { return null; } })(); // no factor of the territory: no avoided emissions (docs/53 §6)
   const n = (v: unknown) => (v == null ? null : Number(v));
@@ -90,8 +93,8 @@ export async function sitePerformance(q: Queryable, s: Row, from: Date, to: Date
       .map((a) => ({ inverter: a.device_id as string, raisedAt: Math.max(new Date(a.raised_at as string).getTime(), inverterOf.get(a.device_id as string)!.since), clearedAt: Math.min(a.cleared_at ? new Date(a.cleared_at as string).getTime() : Infinity, inverterOf.get(a.device_id as string)!.until) })),
     faultsWatched, alarmSource: s.record_kind === 'synthetic' ? 'simulated' : 'measured',
     alarms: data.alarms.map((a) => ({ severity: a.severity as string, raisedAt: new Date(a.raised_at as string).getTime(), clearedAt: a.cleared_at ? new Date(a.cleared_at as string).getTime() : null })),
-    tariffs: { importMinorPerKwh: n(s.import_tariff_minor_per_kwh), exportMinorPerKwh: n(s.export_credit_minor_per_kwh), confirmed: !!s.tariffs_confirmed },
-    emissionFactorKgPerKwh: factor?.gridKgCo2PerKwh ?? null, periodEnd: to.getTime(), now: now.getTime(),
+    tariffs: { importMinorPerKwh: n(s.import_tariff_minor_per_kwh), exportMinorPerKwh: n(s.export_credit_minor_per_kwh), ...tariffStanding(s, service, zone) },
+    emissionFactorKgPerKwh: factor?.gridKgCo2PerKwh ?? null, emissionFactorNote: factorNote(factor), periodEnd: to.getTime(), now: now.getTime(),
   });
   const sim = data.iv.filter((r) => r.quality === 'simulated').length;
   const dataBasis: DataBasis = !data.iv.length ? 'none' : sim === data.iv.length ? 'synthetic' : sim ? 'mixed'
@@ -132,7 +135,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     const money = siteAllowed(p, 'reports.tenant', s.tenant_id as string, s.id as string);
     return c.json({
       energySiteId: s.id, period: { from: from.toISOString(), to: to.toISOString(), days: (to.getTime() - from.getTime()) / 86_400_000, inServiceDays: perf.days }, lifecycle: perf.lifecycle,
-      currency: (s.currency as string) ?? null, timezone: s.timezone, emissionFactor: perf.factor ? { id: perf.factor.id, kgPerKwh: perf.factor.gridKgCo2PerKwh, status: perf.factor.status } : null,
+      currency: (s.currency as string) ?? null, timezone: s.timezone, emissionFactor: perf.factor ? { id: perf.factor.id, kgPerKwh: perf.factor.gridKgCo2PerKwh, status: perf.factor.status, note: factorNote(perf.factor) } : null,
       dataBasis: perf.dataBasis,
       kpis: perf.kpis.filter((k) => money || !MONEY_KPIS.has(k.id)).map((k) => ({ ...k, method: KPI_METHODS.find((m) => m.id === k.id) })),
       note: perf.planned ? 'Planned facility: no performance indicators until commissioning and real telemetry.' : DATA_BASIS_NOTE[perf.dataBasis],

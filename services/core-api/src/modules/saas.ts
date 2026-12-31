@@ -107,11 +107,16 @@ export async function measureUsage(deps: Deps): Promise<number> {
         ON CONFLICT (tenant_id,day,unit) DO UPDATE SET quantity=excluded.quantity, measured_at=excluded.measured_at`, [tid, day, unit, qty, at]);
       for (const u of UNITS) await put(day, u, await countUnit(q, tid, u));
       // Yesterday and today always, and every earlier day on which something was charged.
-      const used = (await q.query<Row>(`SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(cs.id) n, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0) wh
+      const used = (await q.query<Row>(`SELECT to_char(d.day, 'YYYY-MM-DD') AS day, count(cs.id) n, count(cs.meter_stop_wh - cs.meter_start_wh) metered, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0) wh
         FROM generate_series($2::date - $4::int, $2::date, interval '1 day') AS d(day)
         LEFT JOIN charging_sessions cs ON cs.tenant_id=$1 AND cs.state='completed' AND cs.ended_at >= (d.day::timestamp AT TIME ZONE $3) AND cs.ended_at < ((d.day::timestamp + interval '1 day') AT TIME ZONE $3)
         GROUP BY d.day HAVING count(cs.id) > 0 OR d.day >= $2::date - 1`, [tid, day, zone, USAGE_BACK_DAYS])).rows;
-      for (const x of used) { await put(x.day as string, 'session', num(x.n)); await put(x.day as string, 'energy_kwh', Math.round(num(x.wh)) / 1000); }
+      for (const x of used) {
+        await put(x.day as string, 'session', num(x.n));
+        // A day on which no session has both meter readings has no figure of energy; 0 kWh would be a measurement of nothing (these figures go into invoices).
+        if (num(x.metered) || !num(x.n)) await put(x.day as string, 'energy_kwh', Math.round(num(x.wh)) / 1000);
+        if (num(x.metered) < num(x.n)) deps.alerts.alert(`saas.usage_unmetered.${tid}.${x.day}`, `${num(x.n) - num(x.metered)} of ${num(x.n)} sessions of ${tid} on ${x.day} have no meter reading at their start or end; their energy is not in the usage`);
+      }
       const sub = await currentSubscription(q, tid);
       if (!sub) return;
       for (const u of UNITS) {

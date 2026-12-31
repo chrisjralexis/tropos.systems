@@ -25,6 +25,7 @@ import { hasPerm, loadPrincipal, siteAllowed, type Principal } from '../auth/pri
 import { buildReportInput } from '../services/energy-report-input';
 import { ENERGY_METHODOLOGY, KPI_METHODS, localDate } from '@tropos/shared';
 import { COMMISSIONING_ITEMS, STANDARD_REFERENCE } from './energy-commissioning';
+import { tariffRecord } from '../services/energy-tariff';
 import { reportCsv, reportHtml, restricted, RENDERER_VERSION, type ReportControl, type ReportInput, type ReportKind } from '../services/energy-report';
 import { day } from '../services/report-words';
 import { commissioningReportCsv, commissioningReportHtml, type CommissioningReportInput, type CommissioningBasis } from '../services/commissioning-report';
@@ -65,7 +66,9 @@ export async function periodSnapshot(deps: Deps, siteId: string, kind: ReportKin
   // A month that is not over goes on changing; what was over is kept by marks, so that a correction of it can be told from tomorrow's readings.
   const over = settle ? daysOver(from, to, tz, deps.now()) : null, settled = over ? { until: localStart(over, tz).toISOString(), marks: marksOf(await periodSnapshot(deps, siteId, kind, from, over, false) as Period) } : undefined;
   return { ...built.input, kind, methodology: ENERGY_METHODOLOGY, ...(settled ? { settled } : {}),
-    financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: (t.territory_currency as string | null) ?? null } };
+    financial: { importTariffMinorPerKwh: num(t.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(t.export_credit_minor_per_kwh), currency: (t.territory_currency as string | null) ?? null,
+      // Only what is recorded: a report prepared before migration 0101 keeps the mark of its tariffs.
+      ...Object.fromEntries(Object.entries(tariffRecord(t)).filter(([, v]) => v != null)) } };
 }
 
 const names = async (q: Queryable, ids: (string | null | undefined)[]) => {

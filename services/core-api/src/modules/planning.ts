@@ -6,7 +6,7 @@
 import type { Hono } from 'hono';
 import { localDate, DEFAULT_TIMEZONE, csvCell } from '@tropos/shared';
 import { z } from 'zod';
-import { avoidedTransportKg, localHour as zoneHour, MIN_AGGREGATE_GROUP, permissionsFor, ROLES, type Role } from '@tropos/shared';
+import { avoidedTransportKg, factorNote, localHour as zoneHour, MIN_AGGREGATE_GROUP, permissionsFor, ROLES, type Role } from '@tropos/shared';
 import { inService, usable } from '../services/energy-basis';
 import { dataBasis, reportBasis, sourceOf, suppressGroups, territoryFactor, territoryScope } from '../services/aggregate';
 import type { Deps, Env } from './common';
@@ -265,11 +265,13 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
       // The load of a depot is what charges AT the depot. A vehicle that belongs to it and charges somewhere else is no load here. Which site the depot
       // is has to be recorded; until then the load is not known, which is not the same as none.
       const here = d.site_id ? vs.filter((v) => v.charging?.siteId === d.site_id) : null;
-      const loadKw = here && Math.round(here.reduce((a, v) => a + (v.charging?.powerKw ?? 0), 0) * 10) / 10;
+      // One vehicle that charges with an unknown power makes the load unknown: as 0 kW it gave the depot room on its connection that it may not have.
+      // Before the energy flows there is no power to report, and the load is 0.
+      const mute = here ? here.filter((v) => v.charging?.state === 'charging' && v.charging.powerKw == null).length : 0, loadKw = here && !mute ? Math.round(here.reduce((a, v) => a + (v.charging?.powerKw ?? 0), 0) * 10) / 10 : null;
       const cap = d.capacity_kw == null ? null : num(d.capacity_kw);
       return { id: d.id, name: d.name, siteId: d.site_id ?? null, siteName: d.site_name ?? null, capacityKw: cap, bays: d.bays == null ? null : num(d.bays),
         vehicles: vs.map((v) => ({ id: v.id, plate: v.plate, model: v.model, socPct: v.soc.value, freshness: v.freshness, charging: v.charging, readiness: v.readiness })),
-        chargingNow: here && here.length, chargingElsewhere: here && vs.filter((v) => v.charging).length - here.length, loadKw, loadNote: here ? null : 'The charging site of this depot is not recorded, so its load is not known.',
+        chargingNow: here && here.length, chargingElsewhere: here && vs.filter((v) => v.charging).length - here.length, loadKw, loadNote: !here ? 'The charging site of this depot is not recorded, so its load is not known.' : mute ? `The charging power of ${mute} vehicle${mute === 1 ? '' : 's'} here is not reported, so the load is not known.` : null,
         headroomKw: cap == null || loadKw == null ? null : Math.round((cap - loadKw) * 10) / 10, capacityNote: cap == null ? 'Connection capacity not recorded — ask the site electrician or utility.' : 'Reported by the fleet manager.' };
     }) });
   });
@@ -328,7 +330,7 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const chWhere = `cs.state='completed' AND cs.ended_at >= $1 AND cs.ended_at < $2 AND s.territory = $3`;
     const ivWhere = `i.interval_start >= $1 AND i.interval_start < $2 AND e.territory = $3`;
     const r = await deps.db.sys(async (q) => ({
-      ch: (await q.query<Row>(`SELECT count(*)::int n, coalesce(sum(cs.meter_stop_wh - cs.meter_start_wh),0)/1000.0 kwh, bool_or(cs.simulated) sim,
+      ch: (await q.query<Row>(`SELECT count(*)::int n, count(cs.meter_stop_wh - cs.meter_start_wh)::int metered, sum(cs.meter_stop_wh - cs.meter_start_wh)/1000.0 kwh, bool_or(cs.simulated) sim,
           count(*) FILTER (WHERE cs.simulated)::int nsim FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id WHERE ${chWhere} AND ${b.sessions('cs')}`, args)).rows[0]!,
       solar: (await q.query<Row>(`SELECT count(DISTINCT i.energy_site_id)::int n, sum(${usable('generation_kwh', 'i.')}) kwh, bool_or(i.quality='simulated') sim
           FROM energy_intervals i JOIN energy_sites e ON e.id=i.energy_site_id WHERE ${ivWhere} AND ${b.intervals('i')} AND ${inService('i', 'e')}`, args)).rows[0]!,
@@ -338,23 +340,26 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const simCh = !!r.ch.sim, simSolar = !!r.solar.sim;
     const kwh = num(r.ch.kwh), sessions = num(r.ch.n);
     const suppressed = sessions < MIN_AGGREGATE_GROUP;
+    // Sessions without both meter readings are in no figure. When none has them the energy is not known, and nothing that is worked out from it either.
+    const unread = !suppressed && num(r.ch.metered) === 0, withheld = suppressed || unread, energyComplete = suppressed ? null : num(r.ch.metered) === sessions;
+    const part = unread ? ' No session of the period has both meter readings.' : energyComplete === false ? ' Some sessions have no meter reading at their start or end; their energy is not in this figure.' : '', of = (source: string) => (unread ? 'unavailable' : source);
     const km = kwh * EV_KM_PER_KWH;
     const litres = (km / 100) * ICE_L_PER_100KM;
     const avoidedT = factor ? avoidedTransportKg(kwh, EV_KM_PER_KWH, ICE_L_PER_100KM, factor) / 1000 : null;
-    const solarSuppressed = num(r.solar.n) < MIN_AGGREGATE_GROUP || r.solar.kwh == null;
+    const solarSuppressed = num(r.solar.n) < MIN_AGGREGATE_GROUP, solarUnread = !solarSuppressed && r.solar.kwh == null;
     const rows = [
-      { key: 'energy', label: 'Energy delivered to electric vehicles', value: suppressed ? null : Math.round(kwh) / 1000, unit: 'MWh', source: sourceOf(simCh, 'measured'), basis: simCh ? 'Metered at the charge point; includes simulated charging sessions.' : 'Metered at the charge point.' },
-      { key: 'avoided', label: 'Greenhouse gas emissions avoided', value: suppressed || avoidedT == null ? null : Math.round(avoidedT * 10) / 10, unit: 'tonnes CO₂e', source: factor ? 'estimated' : 'unavailable',
-        basis: factor ? `Petrol at ${ICE_L_PER_100KM} l/100 km displaced, minus grid emissions at ${factor.gridKgCo2PerKwh} kg/kWh (${factor.id}, status: ${factor.status}).` : `No emission factor is configured for ${terr.name}; no other territory's factor is substituted.` },
-      { key: 'km', label: 'Electric vehicle-kilometres', value: suppressed ? null : Math.round(km / 100) / 10, unit: 'thousand km', source: 'estimated', basis: `Delivered energy × ${EV_KM_PER_KWH} km/kWh (fleet average; odometer data not yet used).` },
-      { key: 'litres', label: 'Petrol displaced', value: suppressed ? null : Math.round(litres), unit: 'litres', source: 'estimated', basis: `Kilometres × ${ICE_L_PER_100KM} l/100 km.` },
-      { key: 'renewable', label: 'Solar generation on monitored sites', value: solarSuppressed ? null : Math.round(num(r.solar.kwh)) / 1000, unit: 'MWh', source: sourceOf(simSolar, 'reported'), basis: `Monitored REAP client systems (${solarSuppressed ? 'fewer than ' + MIN_AGGREGATE_GROUP + ' sites — suppressed' : num(r.solar.n) + ' sites'}).` },
+      { key: 'energy', label: 'Energy delivered to electric vehicles', value: withheld ? null : Math.round(kwh) / 1000, unit: 'MWh', source: of(sourceOf(simCh, 'measured')), basis: (simCh ? 'Metered at the charge point; includes simulated charging sessions.' : 'Metered at the charge point.') + part },
+      { key: 'avoided', label: 'Greenhouse gas emissions avoided', value: withheld || avoidedT == null ? null : Math.round(avoidedT * 10) / 10, unit: 'tonnes CO₂e', source: factor ? of('estimated') : 'unavailable',
+        basis: factor ? `Petrol at ${ICE_L_PER_100KM} l/100 km displaced, minus grid emissions at ${factor.gridKgCo2PerKwh} kg/kWh (${factor.id}, status: ${factor.status}). ${factorNote(factor) ?? ''}`.trim() + part : `No emission factor is configured for ${terr.name}; no other territory's factor is substituted.` },
+      { key: 'km', label: 'Electric vehicle-kilometres', value: withheld ? null : Math.round(km / 100) / 10, unit: 'thousand km', source: of('estimated'), basis: `Delivered energy × ${EV_KM_PER_KWH} km/kWh (fleet average; odometer data not yet used).${part}` },
+      { key: 'litres', label: 'Petrol displaced', value: withheld ? null : Math.round(litres), unit: 'litres', source: of('estimated'), basis: `Kilometres × ${ICE_L_PER_100KM} l/100 km.${part}` },
+      { key: 'renewable', label: 'Solar generation on monitored sites', value: solarSuppressed || solarUnread ? null : Math.round(num(r.solar.kwh)) / 1000, unit: 'MWh', source: solarUnread ? 'unavailable' : sourceOf(simSolar, 'reported'), basis: `Monitored REAP client systems (${solarSuppressed ? 'fewer than ' + MIN_AGGREGATE_GROUP + ' sites — suppressed' : num(r.solar.n) + ' sites' + (solarUnread ? ', none with a usable reading of its generation' : '')}).` },
       { key: 'renewable_share', label: 'Share of charging from renewable generation', value: null, unit: '%', source: 'unavailable', basis: 'Needs grid renewable share from the utility and per-site solar/charging metering. Not available.' },
       { key: 'fuel_cost', label: 'Fuel import substitution', value: null, unit: 'EC$', source: 'unavailable', basis: 'Needs the customs-declared landed fuel cost for the period. Not available.' },
     ];
-    return { period: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, territory: { code: terr.code, name: terr.name }, scope: `Tropos network data for ${terr.name} only — not national statistics`, sessions: suppressed ? null : sessions, suppressed, rows,
+    return { period: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, territory: { code: terr.code, name: terr.name }, scope: `Tropos network data for ${terr.name} only — not national statistics`, sessions: suppressed ? null : sessions, energyComplete, suppressed, rows,
       dataBasis: dataBasis(b, { containsSynthetic: simCh || simSolar, excludedSyntheticSessions: num(r.excluded?.sessions), excludedSyntheticIntervals: num(r.excluded?.intervals), factor }),
-      methodology: { emissionFactorId: factor?.id ?? null, factorStatus: factor?.status ?? null, iceLitresPer100km: ICE_L_PER_100KM, evKmPerKwh: EV_KM_PER_KWH, minimumGroup: MIN_AGGREGATE_GROUP, status: 'Draft methodology — requires ministry sign-off before publication (GOV-01).' } };
+      methodology: { emissionFactorId: factor?.id ?? null, factorStatus: factor?.status ?? null, factorNote: factorNote(factor), iceLitresPer100km: ICE_L_PER_100KM, evKmPerKwh: EV_KM_PER_KWH, minimumGroup: MIN_AGGREGATE_GROUP, status: 'Draft methodology — requires ministry sign-off before publication (GOV-01).' } };
   };
   app.get('/v1/reports/emissions', async (c) => {
     const p = requireAuth(c);
@@ -367,7 +372,7 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     await deps.db.sys((qq) => audit(qq, c, { tenantId: p.memberships[0]?.tenantId ?? null, action: q.format === 'csv' ? 'report.emissions.exported' : 'report.emissions.viewed', category: 'data_access', detail: r.period }));
     if (q.format === 'csv') {
       const esc = csvCell; // shared formula-safe encoder (Phase 6.6)
-      const lines = [['Measure', 'Value', 'Unit', 'Source', 'Method'], ...r.rows.map((x) => [x.label, x.value ?? '—', x.unit, x.source, x.basis]), [], ['Methodology', r.methodology.status], ['Emission factor', r.methodology.emissionFactorId ? `${r.methodology.emissionFactorId} (${r.methodology.factorStatus})` : 'not configured'], ['Data basis', r.dataBasis.official ? 'official' : `not official: ${r.dataBasis.reasons.join(' ')}`]];
+      const lines = [['Measure', 'Value', 'Unit', 'Source', 'Method'], ...r.rows.map((x) => [x.label, x.value ?? '—', x.unit, x.source, x.basis]), [], ['Methodology', r.methodology.status], ['Emission factor', r.methodology.emissionFactorId ? `${r.methodology.emissionFactorId} (${r.methodology.factorStatus}). ${r.methodology.factorNote ?? ''}`.trim() : 'not configured'], ['Data basis', r.dataBasis.official ? 'official' : `not official: ${r.dataBasis.reasons.join(' ')}`]];
       c.header('content-type', 'text/csv; charset=utf-8');
       c.header('content-disposition', `attachment; filename="tropos-decarbonisation-${r.period.from}-${r.period.to}.csv"`);
       return c.body(lines.map((l) => l.map(esc).join(',')).join('\n'));
@@ -387,7 +392,7 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const gridWhere = `cs.state='completed' AND cs.started_at IS NOT NULL AND cs.ended_at > cs.started_at AND cs.ended_at >= $1 AND cs.started_at < $2 AND s.territory = $3`;
     const all = (await deps.db.sys((qq) => qq.query<Row>(`SELECT cs.started_at, cs.ended_at, (cs.meter_stop_wh - cs.meter_start_wh) wh, cs.simulated FROM charging_sessions cs JOIN sites s ON s.id=cs.site_id
       WHERE ${gridWhere}`, [from.toISOString(), to.toISOString(), terr.code]))).rows;
-    const rows = b.includeSynthetic ? all : all.filter((x) => !x.simulated);
+    const counted = b.includeSynthetic ? all : all.filter((x) => !x.simulated), rows = counted.filter((x) => x.wh != null); // without both readings there is no power: it was drawn as 0 kW
     const simGrid = rows.some((x) => !!x.simulated);
     const days = Math.max(1, (to.getTime() - from.getTime()) / 86_400_000);
     const byHour = new Array(24).fill(0) as number[]; // kWh per local hour over the period
@@ -407,11 +412,11 @@ export function registerPlanning(app: Hono<Env>, deps: Deps) {
     const suppressed = rows.length < MIN_AGGREGATE_GROUP;
     const maxH = avgKw.indexOf(Math.max(...avgKw));
     return c.json({
-      period: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, sessions: suppressed ? null : rows.length, suppressed,
+      period: { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }, sessions: suppressed ? null : counted.length, energyComplete: suppressed ? null : rows.length === counted.length, suppressed,
       territory: { code: terr.code, name: terr.name, timezone: terr.timezone },
       scope: `Tropos charging sessions in ${terr.name} only. This is not grid demand: Tropos has no utility data.`,
       chargingProfileKw: suppressed ? null : avgKw.map((kw, h) => ({ hour: h, avgKw: hourGroups[h]!.suppressed ? null : kw, suppressed: hourGroups[h]!.suppressed })), source: sourceOf(simGrid, 'measured'),
-      dataBasis: dataBasis(b, { containsSynthetic: simGrid, excludedSyntheticSessions: all.length - rows.length }),
+      dataBasis: dataBasis(b, { containsSynthetic: simGrid, excludedSyntheticSessions: all.length - counted.length }),
       chargingPeak: suppressed || hourGroups[maxH]!.suppressed ? null : { hour: maxH, avgKw: avgKw[maxH] }, shareInEveningPeak: suppressed || total === 0 ? null : Math.round((peakKwh / total) * 1000) / 1000,
       systemLoad: null, feeders: null, utilityData: 'unavailable — no feed from the utility (GRENLEC). System peak, coincidence and feeder headroom cannot be calculated.',
       recommendation: { mode: 'advisory', text: `Shift fleet charging out of ${PEAK.from}:00–${PEAK.to}:00 where departures allow (see the fleet charging schedule).` },

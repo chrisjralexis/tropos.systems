@@ -429,7 +429,8 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     });
     const sum = (f: (x: Row) => boolean, k: string) => { const v = r.rows.filter(f).map((x) => x[k]).filter((x) => x != null).map(num); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) * 100) / 100 : null; };
     const installed = (x: Row) => (INSTALLED_STAGES as readonly string[]).includes(x.status as string), pipe = (x: Row) => (PIPELINE_STAGES as readonly string[]).includes(x.status as string);
-    const totalsFor = (f: (x: Row) => boolean) => ({ acMw: sum((x) => f(x) && x.technology !== 'battery', 'ac_mw'), dcMwp: sum((x) => f(x) && x.technology !== 'battery', 'dc_mwp'), storageMw: sum((x) => f(x) && x.technology === 'battery', 'storage_mw'), storageMwh: sum((x) => f(x) && x.technology === 'battery', 'storage_mwh') });
+    const totalsFor = (f: (x: Row) => boolean) => ({ acMw: sum((x) => f(x) && x.technology !== 'battery', 'ac_mw'), dcMwp: sum((x) => f(x) && x.technology !== 'battery', 'dc_mwp'), storageMw: sum((x) => f(x) && x.technology === 'battery', 'storage_mw'), storageMwh: sum((x) => f(x) && x.technology === 'battery', 'storage_mwh'),
+      /** Generation projects whose AC capacity is not stated: they are in the number of projects and not in acMw. */ withoutAcMw: r.rows.filter((x) => f(x) && x.technology !== 'battery' && x.ac_mw == null).length });
     // Scenario, never presented as capacity: approved-or-later renewable projects added in their planned year, with
     // fossil capacity held constant. Proposed and feasibility-stage projects are not counted.
     const firm = r.rows.filter((x) => ['approved', 'procurement', 'under_construction'].includes(x.status as string) && x.technology !== 'battery' && (RENEWABLE_TECH as readonly string[]).includes(x.technology as string) && x.ac_mw != null && x.planned_commissioning);
@@ -453,7 +454,7 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
         note: 'Installed (commissioned, operational) and pipeline (proposed to under construction) capacity are never added together. AC, DC, storage power and storage energy are separate.',
       },
       pipelineScenario: { label: 'SCENARIO — not installed capacity', baseline: r.baseline, steps: scenario,
-        assumptions: ['Only approved, procurement and under-construction renewable projects with a planned commissioning date are counted, in that year.', 'Proposed and feasibility-stage projects are excluded.', 'Fossil capacity is held at the baseline level; retirements are not modelled.', 'Battery storage is not generation capacity and is excluded.'],
+        assumptions: ['Only approved, procurement and under-construction renewable projects with a stated AC capacity and a planned commissioning date are counted, in that year.', 'Proposed and feasibility-stage projects are excluded.', 'Fossil capacity is held at the baseline level; retirements are not modelled.', 'Battery storage is not generation capacity and is excluded.'],
         target: r.capTarget ? { code: r.capTarget.code, value: r.capTarget.target_value == null ? null : num(r.capTarget.target_value), year: r.capTarget.target_year, unit: r.capTarget.unit } : null },
       projects: r.rows.map((x) => ({ name: x.name, systemId: x.system_id, technology: x.technology, segment: x.segment, status: x.status, stageGroup: installed(x) ? 'installed' : pipe(x) ? 'pipeline' : x.status, acMw: x.ac_mw == null ? null : num(x.ac_mw), dcMwp: x.dc_mwp == null ? null : num(x.dc_mwp),
         storageMw: x.storage_mw == null ? null : num(x.storage_mw), storageMwh: x.storage_mwh == null ? null : num(x.storage_mwh), commissionedYear: x.commissioned_year ?? null, dataStatus: x.data_status,

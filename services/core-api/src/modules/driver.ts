@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { formatMoney, money, type CurrencyCode } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, num, requireAuth, wellFormed } from './common';
+import { audit, body, iso, newId, num, requireAuth, sessionWh, wellFormed } from './common';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { redact } from '../obs/log';
@@ -163,12 +163,12 @@ export function registerDriverServices(app: Hono<Env>, deps: Deps) {
     // allocated at capture). Unconfirmed, failed, declined or under-review payments have no receipt. Fleet-billed
     // sessions carry their invoice reference instead (no payment row).
     if (s.payment_status && (s.payment_status === 'under_review' || !s.receipt_number)) throw new ApiError('conflict', s.payment_status === 'under_review' ? 'no receipt while the payment is under review; it is issued once the provider confirms the payment' : 'no receipt: the payment has not been confirmed');
-    const kwh = (num(s.meter_stop_wh) - num(s.meter_start_wh)) / 1000;
+    const wh = sessionWh(s.meter_start_wh, s.meter_stop_wh); // null: a reading is missing, and the receipt says so
     const m = (v: unknown) => formatMoney(money(num(v), s.currency as CurrencyCode)); // the session's own currency
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${esc(s.receipt_number)}</title><style>body{font-family:Archivo,system-ui,sans-serif;color:#14151A;max-width:520px;margin:32px auto;padding:0 16px}h1{font-size:20px}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #EFEDE8}td:last-child{text-align:right;font-family:monospace}.n{color:#7A4E06;background:#FDF6E7;padding:10px;border-radius:8px;font-size:12px}</style></head><body>
 <h1>Tropos charging receipt</h1><p>${esc(s.operator)}<br>Receipt ${esc(s.receipt_number)}</p>
 <table><tr><td>Site</td><td>${esc(s.site_name)}</td></tr><tr><td>Session</td><td>${esc(s.id)}</td></tr><tr><td>Started</td><td>${esc(iso(s.started_at))}</td></tr><tr><td>Ended</td><td>${esc(iso(s.ended_at))}</td></tr>
-<tr><td>Energy (metered)</td><td>${kwh.toFixed(3)} kWh</td></tr><tr><td>Tariff version</td><td>${esc(s.tariff_id)}</td></tr><tr><td>Net</td><td>${m(s.net_minor)}</td></tr><tr><td>VAT</td><td>${m(s.tax_minor)}</td></tr><tr><td><b>Total</b></td><td><b>${m(s.gross_minor)}</b></td></tr><tr><td>Payment</td><td>${esc(s.payment_status)}</td></tr></table>
+<tr><td>Energy (metered)</td><td>${wh == null ? '— (a meter reading is missing)' : `${(wh / 1000).toFixed(3)} kWh`}</td></tr><tr><td>Tariff version</td><td>${esc(s.tariff_id)}</td></tr><tr><td>Net</td><td>${m(s.net_minor)}</td></tr><tr><td>VAT</td><td>${m(s.tax_minor)}</td></tr><tr><td><b>Total</b></td><td><b>${m(s.gross_minor)}</b></td></tr><tr><td>Payment</td><td>${esc(s.payment_status)}</td></tr></table>
 <p class="n">Sandbox receipt — chargers and payments are simulated. Not a tax invoice until invoicing requirements are confirmed with an accountant.</p></body></html>`;
     await deps.db.sys((q) => audit(q, c, { tenantId: s.tenant_id as string, action: 'session.receipt.downloaded', category: 'data_access', targetType: 'session', targetId: s.id as string }));
     return c.body(html, 200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': `attachment; filename="tropos-receipt-${esc(s.receipt_number ?? s.id)}.html"`, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });

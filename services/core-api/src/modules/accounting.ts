@@ -28,6 +28,10 @@ export interface JournalLine { date: string; ref: string; account: Account; acco
 const line = (date: string, ref: string, account: Account, debitMinor: number, creditMinor: number, currency: string, memo: string): JournalLine =>
   ({ date, ref, account, accountName: ACCOUNTS[account], debitMinor, creditMinor, currency, memo });
 
+/** At the end of the memo of every line whose VAT is not known. */
+export const VAT_UNKNOWN = ' [VAT NOT RECORDED: to be split by the accountant]';
+const unsplit = (out: JournalLine[], sessionId: unknown) => { for (const l of out) if (l.memo === `Charging session ${sessionId}`) l.memo += VAT_UNKNOWN; };
+
 /** Split a VAT-inclusive refund into net and tax in the same proportion as the original sale (rounding to tax). */
 export function splitLike(amount: number, gross: number, tax: number): { net: number; tax: number } {
   if (gross <= 0) return { net: amount, tax: 0 };
@@ -51,6 +55,8 @@ export async function buildJournal(deps: Deps, ctx: Parameters<Deps['db']['tx']>
         const gross = num(p.gross_minor ?? amt), tax = num(p.tax_minor), net = gross - tax;
         out.push(line(at, ref, source, gross, 0, cur, `Charging session ${p.session_id}`), line(at, ref, '4000', 0, net, cur, `Charging session ${p.session_id}`));
         if (tax) out.push(line(at, ref, '2200', 0, tax, cur, `VAT on session ${p.session_id}`));
+        // The tax was never recorded: the whole amount stands as revenue and VAT payable is short of it. A rate that nobody recorded is not guessed; the lines say so.
+        if (p.tax_minor == null) unsplit(out, p.session_id);
       }
     }
     const refunds = (await q.query<Row>(`SELECT r.*, p.provider, p.currency, p.session_id, p.receipt_number, s.gross_minor, s.tax_minor FROM refunds r JOIN payments p ON p.id=r.payment_id LEFT JOIN charging_sessions s ON s.id=p.session_id
@@ -59,10 +65,11 @@ export async function buildJournal(deps: Deps, ctx: Parameters<Deps['db']['tx']>
       const ref = String(r.id), cur = String(r.currency), at = day(r.created_at), amt = num(r.amount_minor);
       const dest: Account = r.provider === 'wallet' ? '2100' : r.provider === 'fleet_invoice' ? '1200' : '1100';
       if (!r.session_id) { out.push(line(at, ref, '2100', amt, 0, cur, 'Top-up refunded'), line(at, ref, '1100', 0, amt, cur, 'Top-up refunded')); continue; }
-      const sp = splitLike(amt, num(r.gross_minor), num(r.tax_minor));
+      const sp = splitLike(amt, num(r.gross_minor), num(r.tax_minor)), first = out.length;
       out.push(line(at, ref, '4000', sp.net, 0, cur, `Refund of ${r.receipt_number ?? r.payment_id}`));
       if (sp.tax) out.push(line(at, ref, '2200', sp.tax, 0, cur, `VAT on refund of ${r.receipt_number ?? r.payment_id}`));
       out.push(line(at, ref, dest, 0, amt, cur, `Refund of ${r.receipt_number ?? r.payment_id}`));
+      if (r.tax_minor == null) for (const l of out.slice(first)) l.memo += VAT_UNKNOWN;
     }
     const lost = (await q.query<Row>(`SELECT * FROM payment_disputes WHERE tenant_id=$1 AND state='lost' AND closed_at >= $2 AND closed_at < $3 ORDER BY closed_at, id`, [tenantId, from.toISOString(), to.toISOString()])).rows;
     for (const d of lost) {
@@ -98,7 +105,7 @@ export function registerAccounting(app: Hono<Env>, deps: Deps) {
       const rows = [['date', 'reference', 'account', 'account_name', 'debit', 'credit', 'currency', 'memo'], ...lines.map((l) => [l.date, l.ref, l.account, l.accountName, (l.debitMinor / 100).toFixed(2), (l.creditMinor / 100).toFixed(2), l.currency, l.memo])];
       return c.body('﻿' + rows.map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n', 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="journal-${q.tenantId}-${q.from}_${q.to}.csv"` });
     }
-    return c.json({ tenantId: q.tenantId, period: { from: q.from, to: q.to }, accounts: ACCOUNTS, lines, totals: b.byCurrency, balanced: b.balanced,
+    return c.json({ tenantId: q.tenantId, period: { from: q.from, to: q.to }, accounts: ACCOUNTS, lines, totals: b.byCurrency, balanced: b.balanced, vatNotRecorded: [...new Set(lines.filter((l) => l.memo.endsWith(VAT_UNKNOWN)).map((l) => l.ref))],
       note: 'Account codes are placeholders for mapping to REAP\'s chart of accounts. VAT treatment and invoicing rules to be confirmed by REAP\'s accountant. Provider fees are not included until a provider settlement report is available.' });
   });
 }
