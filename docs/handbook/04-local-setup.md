@@ -6,13 +6,13 @@
 - Nothing else is needed for development: the API uses embedded **PGlite** and seeds synthetic data on start.
 - **Optional:**
   - PostgreSQL 16, to run the API and tests as CI does (§4.7);
-  - Docker, for the container smoke test;
+  - Docker with Compose, for the image and the [rehearsal of staging](../110-private-staging-one-page.md) only;
   - a browser for the browser tests: `npx playwright install chromium`;
   - Expo Go or a simulator, for the Driver on a device ([docs/70](../70-driver-native-testing.md)).
 
 ```sh
-git clone <repository>                          # main is the current build
-cd <repository>
+git clone https://github.com/chrisjralexis/tropos.systems.git   # main is the current build
+cd tropos.systems
 node scripts/preflight.mjs                      # looks only; says what is missing
 npm ci                                          # exact versions from package-lock.json
 # No .env is needed. `npm run demo` ignores database, cloud, mail, IdP, AI and connector settings from your shell
@@ -103,8 +103,9 @@ Open http://localhost:3000/start.html. Stop with Ctrl+C.
 | Screens or products are missing (Field, Edge) | An old copy, for example the branch `release/1.0` | Update, as below |
 | The Driver page shows an earlier version, or an error that names a file which exists | Expo's cache | `npm run web -w tropos-driver -- --clear`; for the demo `npm run demo -- --rebuild` |
 | A port is in use, `EADDRINUSE`, "Port 5174 is already in use" | Usually an earlier start that still runs | Ctrl+C in its window. `node scripts/preflight.mjs` names the program; nothing here stops one it did not start |
-| `ENOENT … package.json`, or `npm ci can only install with an existing package-lock.json` | You are in the folder above, or in another one | `cd tropos.systems`: the folder that holds `apps`, `services` and `package.json`. Do not install an older npm, as the message suggests |
+| `ENOENT … package.json`, `Cannot find module '…/scripts/preflight.mjs'`, `npx canceled due to missing packages … "expo@…"`, or `npm ci can only install with an existing package-lock.json` | You are in the folder above, or in another one | `cd tropos.systems`: the folder that holds `apps`, `services` and `package.json`. Do not install an older npm, as the message suggests |
 | `tsx: not found`, `vite: not found` | The packages are not installed | `npm ci` in the root of the repository |
+| `EPERM` or `EACCES` with `…/tsx-…/….pipe`; "Local sockets are not allowed here"; "The temporary folder … cannot be written" | A sandbox or a security program refuses `tsx`, which runs the TypeScript files, a local socket or the temporary folder | `node scripts/preflight.mjs` says which, and what to do. One file without a socket: `node --import tsx <file>` |
 | `Missing script: "dev:energy"` (or another one) | The command was started inside `apps/` or `services/` | Start it in the root |
 | "Node.js … is too old" | Some packages need 22.13 or later | `nvm install 22`, a new terminal, `npm ci` once more |
 | `database does not answer: ECONNREFUSED` | `DATABASE_URL` is set in the terminal and leads nowhere | `unset DATABASE_URL` (PowerShell: `Remove-Item Env:DATABASE_URL`) for the built-in database, or start PostgreSQL ([§4.7](#47--postgresql-locally-as-ci-runs-it)) |
@@ -348,11 +349,7 @@ The addresses work **only on the computer running the demo**: since Stage 5 it l
 
 **Automated equivalent:** `npm run e2e:prepare && npm run test:e2e` builds every app and runs the browser tests. `npm run demo:smoke` starts the demo, checks every Experience Centre link, and stops.
 
-**Sharing a preview.** There is no public deployment, and none should be made of this sandbox. To show the ecosystem to someone outside REAP:
-- use a screen share of a local or private-Repl preview; or
-- give them read access to the private Repl.
-
-Do not publish a preview address.
+**Showing it to someone outside REAP:** send them to the [public demonstration](../115-public-demonstration.md), or share your screen. Never publish the address of this sandbox: whoever has it is an administrator.
 
 ## 4.9 · Common problems
 

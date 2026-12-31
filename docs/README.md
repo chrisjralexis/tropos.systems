@@ -1,9 +1,10 @@
 # Tropos documentation
 
-**Two pages lead to everything else:**
+**Three pages lead to everything else:**
 
 | Question | Page |
 |---|---|
+| I am a developer and new. Where do I begin? | [First day and first week](handbook/12-onboarding.md) |
 | How is it built, and how do I change it? | [Developer handbook](handbook/README.md) |
 | Where does it stand today? | [00 · Current status](00-current-status.md) (how it got there: [history](00-history.md)) |
 

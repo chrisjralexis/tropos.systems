@@ -1,19 +1,19 @@
 # Tropos developer handbook
 
-**Start here.** This is the current technical reference for engineers. It explains how the system is built and how to change it
+**New here? Begin with [the first day](12-onboarding.md).** This is the current technical reference for engineers. It explains how the system is built and how to change it
 safely. Where a topic is covered in depth elsewhere, the handbook links to that one place.
 
 | Question | Answer |
 |---|---|
 | What is the state today: version, what is merged, what is waiting? | [docs/00-current-status.md](../00-current-status.md). The handbook does not repeat it, so that the two cannot disagree |
-| Is anything live? | No. Nothing is deployed, no equipment or money is connected, and all operational data is synthetic. Public reference statistics (World Bank) can be loaded in demo and test databases, and are kept apart ([docs/public-data](../public-data/README.md)) |
+| Is anything live? | Only static pages: the website and a [public demonstration](../115-public-demonstration.md) with recorded, invented data. No product is deployed, no equipment or money is connected, and all operational data is synthetic. Public reference statistics (World Bank) can be loaded in demo and test databases, and are kept apart ([docs/public-data](../public-data/README.md)) |
 | Which document wins? | Code and generated references, then this handbook and docs/00, then everything else. Documents marked *Historical* are evidence, never instructions |
 
 ## Start here
 
 | If you are… | Read |
 |---|---|
-| New to the project (day 1) | [12 · Onboarding: first day and first week](12-onboarding.md) → [1 · Overview](01-overview.md) → [4 · Local setup](04-local-setup.md) |
+| New to the project (day 1) | [12 · Onboarding: first day and first week](12-onboarding.md). It names what to read next |
 | Taking Tropos over as a professional developer | [111 · Takeover package](../111-developer-takeover-package.md): the job, the way to staging in order, the first 30 days |
 | Changing code | [5 · Development workflow, conventions and testing](05-development.md), then the product guide |
 | Touching security, money or data access | [6 · Security model](06-security.md) and [7 · Database](07-database.md) before you start |
@@ -36,7 +36,7 @@ safely. Where a topic is covered in depth elsewhere, the handbook links to that 
 9. [Deployment, backup and operations](09-deployment.md)
 10. [Troubleshooting](10-troubleshooting.md)
 11. [Technical debt: findings of the last review, what was corrected, what remains](11-technical-debt.md)
-12. [Onboarding: first-day checklist and first-week plan](12-onboarding.md)
+12. [Onboarding: first day, first week, every procedure in one table](12-onboarding.md)
 13. [Commercial launch prerequisites](13-launch-prerequisites.md)
 14. [Design language](14-design-language.md)
 15. [What to work on next: a prioritised way through the open work](15-developer-pathway.md)

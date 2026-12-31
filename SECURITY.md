@@ -5,12 +5,12 @@ Tropos is developed by REAP (Renewable Energy Asset Performance Ltd., Grenada). 
 ## Status
 
 This code is a **development sandbox**:
-- It is not deployed anywhere.
+- No product is deployed. Public are two sets of static pages without accounts or customer data: <https://tropos.systems> and <https://demo.tropos.systems>.
 - Every account and every figure in it is synthetic.
 - Chargers, payments, vehicle data and inverter feeds are simulated.
 - Equipment control is disabled.
 
-There is no production service to attack. Please do not test against any system you do not own.
+There is no production service. Please do not test against any system you do not own.
 
 ## Reporting a vulnerability
 
