@@ -88,7 +88,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
                 <option value="">Decide later</option>
                 {(people ?? []).map((x) => <option key={x.userId} value={x.userId}>{x.name} · {words(x.role)}</option>)}
               </Select>)}</Field>
-            <Field label="When (optional)">{(i) => <Input id={i.id} type="datetime-local" value={f.scheduledStart} disabled={!job} onChange={(e) => setF({ ...f, scheduledStart: e.target.value })} />}</Field>
+            <Field label="When (optional)" hint="On the clock of this computer">{(i) => <Input id={i.id} type="datetime-local" value={f.scheduledStart} disabled={!job} onChange={(e) => setF({ ...f, scheduledStart: e.target.value })} />}</Field>
             <Field label="Form to fill in (optional)" hint="Draft forms, not yet approved by REAP engineering">{(i) => <Select id={i.id} value={f.formKey} disabled={!job || !forms.length} onChange={(e) => setF({ ...f, formKey: e.target.value })}><option value="">{job && !forms.length ? 'No form for this activity' : 'No form'}</option>{forms.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</Select>}</Field>
           </div>
           <Field label="Instructions (optional)" hint="The technician sees this on the phone, also without a connection. The customer can read it too.">{(i) => <TextArea id={i.id} rows={2} maxLength={4000} value={f.instructions} disabled={!job} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>

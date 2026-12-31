@@ -89,11 +89,11 @@ export function PortfolioWorkspace({ sites, closed = [], pf, periodLabel, work, 
       <MetricGrid label={`Portfolio summary, ${periodLabel}`}>
         <MetricCard label="Operating capacity" value={fmtNumber(sum(operating, (s) => s.dcKwp), 1)} unit="kWp DC"
           note={`${operating.length} operating site${operating.length === 1 ? '' : 's'}${acKnown.length ? ` · ${fmtNumber(sum(acKnown, (s) => s.acKw), 0)} kW AC on ${acKnown.length}` : ''}`} />
-        <MetricCard label="Planned capacity" value={fmtNumber(sum(planned, (s) => s.dcKwp), 1)} unit="kWp DC" note={`${planned.length} planned · no generation is attributed`} />
+        {planned.length || !operating.length ? <MetricCard label="Planned capacity" value={fmtNumber(sum(planned, (s) => s.dcKwp), 1)} unit="kWp DC" note={`${planned.length} planned · no generation is attributed`} /> : null}
         <MetricCard label={`Generation, ${periodLabel}`} value={pf ? kwh(pf.generationKwh) : '—'}
           source={SRC[weakest([...operating, ...closed].map((s) => s.provenance?.generation))] ?? 'none'} note={pf ? `${pf.generationSitesReporting} of ${operating.length} operating sites reporting${pf.closedInPeriod ? `, and ${pf.closedInPeriod} until ${pf.closedInPeriod === 1 ? 'it was' : 'they were'} closed` : ''}; gaps are not filled` : undefined} />
         <MetricCard label="Sites needing attention" value={queue.length} note={queue.length ? `${queue.filter((r) => r.attention.level === 'investigate').length} to investigate` : 'None'} />
-        <MetricCard label="Open alarms" value={pf?.openAlarms ?? '—'} source="reported" />
+        <MetricCard label="Open alarms" value={pf?.openAlarms ?? '—'} source="reported" note={operating.length && operating.every((x) => x.dataByFile) ? 'Files bring no alarms: only those that somebody recorded' : undefined} />
         <MetricCard label="Mean readings received" value={pct(completeness)} source="calculated" note="Share of the expected 15-minute readings, operating sites" />
         <MetricCard label="Estimated bill savings" value={pf?.billChange ? fmtMoney(pf.billChange.amountMinor, pf.billChange.currency) : '—'} source={pf?.billChange ? 'estimated' : 'none'} note={billNote(pf)} />
       </MetricGrid>

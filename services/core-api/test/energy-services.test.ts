@@ -191,7 +191,7 @@ describe('branded client report family', () => {
   });
   it('annual report adds the monthly trend and KPI provenance; maintenance report shows reliability', async () => {
     const a = String((await h.req('GET', `/v1/energy/sites/esite_coral_resort/report?kind=annual&from=2026-10-01&to=2026-11-21`, { as: U.energyMgr })).json);
-    for (const s of ['Annual performance review', 'Month-by-month trend', 'Performance indicators', 'Environmental benefits', 'under verification', 'Estimated']) expect(a).toContain(s);
+    for (const s of ['Performance review by month', 'Month-by-month trend', 'Performance indicators', 'Environmental benefits', 'under verification', 'Estimated']) expect(a).toContain(s);
     const m = String((await h.req('GET', `/v1/energy/sites/${SITE}/report?kind=maintenance`, { as: U.harbour })).json);
     expect(m).toContain('Reliability and maintenance');
     expect(m).toContain('Warranty claims');
