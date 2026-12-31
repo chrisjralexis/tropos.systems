@@ -2,11 +2,12 @@
 // data; Maintenance knew work, findings and serious alarms. On the same day they named different facilities.
 // Only what Tropos Core returned is a reason, and each reason names its evidence. No fault is inferred.
 import { onlyNightsMissing, type EnergySiteSummaryDto } from '@tropos/shared';
+import { onDay } from './dates';
 
 /** A facility in the maintenance overview (GET /v1/energy/maintenance/portfolio, `attention`). */
 export interface SiteWork { siteId: string; siteName: string; organisation: string; overdue: number; dueSoon: number; severeFindings: number; /** Open work of somebody who lost access (C.11H). */ withoutAccess?: number; openAlarms: { critical: number; major: number; minor: number } }
 export type Attention = { level: 'investigate' | 'watch'; reasons: string[] };
-type Summary = Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'> & ByFile;
+type Summary = Pick<EnergySiteSummaryDto, 'lifecycle' | 'openAlarms' | 'underperformance' | 'dataCompleteness' | 'generationKwh'> & Partial<Pick<EnergySiteSummaryDto, 'recentLow'>> & ByFile;
 type ByFile = Partial<Pick<EnergySiteSummaryDto, 'dataByFile' | 'latestIntervalAt' | 'period' | 'commissionedOn' | 'daylightCompleteness'>>;
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
@@ -20,6 +21,11 @@ export function received(s: Pick<EnergySiteSummaryDto, 'dataCompleteness'> & ByF
 /** Every reading of the day came and none of the night (C.10.9): the source works like that, and there is nothing to repair. */
 export const nightsOnly = (s: Pick<EnergySiteSummaryDto, 'dataCompleteness'> & ByFile) => onlyNightsMissing(received(s), received(s, s.daylightCompleteness ?? null));
 
+type Low = NonNullable<EnergySiteSummaryDto['recentLow']>;
+export const share7 = (r: Low) => (r.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(r.ratio * 100)} %` : `${Math.floor(r.ratio * 100)} % of expected`);
+/** Which days a figure of the last week is about: 5 Oct 2026 to 11 Oct 2026. They end with the last file, not today. */
+export const days7 = (r: Low) => `${onDay(r.firstDay)} to ${onDay(r.lastDay)}`;
+
 /** Why somebody should look at this facility. null = nothing to act on. A planned facility can have work, never low output. */
 export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | null {
   const serious: string[] = [], rest: string[] = [];
@@ -31,7 +37,9 @@ export function attentionOf(s: Summary | undefined, w?: SiteWork): Attention | n
     // With measured sunlight the finding is a performance ratio, not a share of the expected generation (C.10.1).
     const u = s.underperformance;
     const why = u ? (u.basis === 'irradiance-adjusted' ? `performance ratio ${Math.round(u.ratio * 100)} % (adjusted for the sunlight received)` : `generation ${Math.round(u.ratio * 100)} % of the expected-yield estimate`) : '';
-    if (u?.severity === 'investigate') serious.push(why); else if (u?.severity === 'watch') rest.push(why);
+    // A good month hides a bad week: what the last seven whole days show counts as well (stage 6A).
+    const low = s.recentLow, week = low ? `generation ${share7(low)}, ${days7(low)}` : '';
+    if (u?.severity === 'investigate') serious.push(why); else if (low?.severity === 'investigate') serious.push(week); else if (low) rest.push(week); else if (u?.severity === 'watch') rest.push(why);
     if (s.generationKwh == null) rest.push('no generation data in the period');
     else { const share = received(s); if (share != null && share < 0.9 && !nightsOnly(s)) rest.push(`readings received ${Math.round(share * 100)} %${s.dataByFile ? ' up to the last file' : ''}`); }
   }

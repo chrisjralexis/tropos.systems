@@ -1,7 +1,7 @@
 // What a client report of one facility and period says, gathered from the database: the same input for a preview
 // (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. The words and the layout are
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
-import { DEFAULT_TIMEZONE, expectedIntervals, factorNote, hideMoney, serviceWindow, withoutMoney } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, expectedIntervals, factorNote, hideMoney, localDate, serviceWindow, withoutMoney } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
 import { dateOnly, iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
@@ -49,7 +49,7 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     daily: out.daily.map((d) => ({ day: dateOnly(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(dateOnly(d.d)!, 'day', out.tz) })),
     monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: m.g == null ? null : num(m.g), completeness: expectedIn(String(m.m)) ? Math.min(1, num(m.ok) / expectedIn(String(m.m))) : 0 })),
     alarms: out.alarms.map((a) => ({ severity: a.severity as string, message: a.message as string, raisedAt: iso(a.raised_at)!, clearedAt: iso(a.cleared_at) })),
-    workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: dateOnly(w.due_on), findings: (w.findings as string) ?? null })),
+    workOrders: out.wos.map((w) => ({ kind: w.kind as string, title: w.title as string, state: w.state as string, dueOn: dateOnly(w.due_on), orderedOn: localDate(new Date(iso(w.created_at)!), out.tz), completedOn: w.completed_at ? localDate(new Date(iso(w.completed_at)!), out.tz) : null, findings: (w.findings as string) ?? null })),
     inspections: out.insp.map((i) => ({ id: i.id as string, kind: i.kind as string, title: i.title as string, performedOn: dateOnly(i.performed_on)!, standard: (i.standard as string) ?? null, status: i.status as string,
       validityNote: (i.validity_note as string) ?? null, irradianceWm2: i.irradiance_wm2 == null ? null : num(i.irradiance_wm2),
       findings: out.findings.filter((f) => f.inspection_id === i.id).map((f) => ({ defectClass: f.defect_class as string, severity: f.severity as string, equipmentRef: (f.equipment_ref as string) ?? null, location: (f.location as string) ?? null,

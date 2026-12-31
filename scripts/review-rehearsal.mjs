@@ -22,7 +22,7 @@ import { ownGroup, startedDirectly, stopTree, tsxCommand } from './platform.mjs'
 
 const pg = createRequire(import.meta.url)('pg');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const sql = async (url, text, params) => {
+export const sql = async (url, text, params) => {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   try {
@@ -32,7 +32,7 @@ const sql = async (url, text, params) => {
   }
 };
 /** Tables, views, sequences: counted in the catalogue, so that one which this login may not read counts as well. */
-const tablesIn = async (url) =>
+export const tablesIn = async (url) =>
   (
     await sql(
       url,

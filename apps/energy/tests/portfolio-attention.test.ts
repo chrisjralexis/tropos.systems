@@ -93,3 +93,10 @@ test('C.11H: work of somebody who lost access is a reason to look, beside the ot
   assert.deepEqual(attentionOf(base, work), { level: 'watch', reasons: ['2 jobs assigned to somebody without access', '1 job due within 7 days'] });
   assert.equal(attentionOf(base, { ...work, withoutAccess: 0, dueSoon: 0 }), null);
 });
+test('stage 6A: a good month hides a low week, so the last seven days count; a month that is low says it once', () => {
+  const recentLow = { ratio: 0.6551, basis: 'expected-yield', severity: 'investigate' as const, firstDay: '2026-10-05', lastDay: '2026-10-11' };
+  assert.deepEqual(attentionOf({ ...base, recentLow }), { level: 'investigate', reasons: ['generation 65 % of expected, 5 Oct 2026 to 11 Oct 2026'] });
+  assert.deepEqual(attentionOf({ ...base, recentLow: { ...recentLow, ratio: 0.8999, severity: 'watch' } }), { level: 'watch', reasons: ['generation 89 % of expected, 5 Oct 2026 to 11 Oct 2026'] }); // never "90 %", which is not low
+  assert.deepEqual(attentionOf({ ...base, recentLow, underperformance: { ratio: 0.7, severity: 'investigate', basis: 'expected-yield' } })!.reasons, ['generation 70 % of the expected-yield estimate']);
+  assert.equal(attentionOf({ ...base, recentLow: null }), null);
+});

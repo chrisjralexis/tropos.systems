@@ -224,6 +224,12 @@ The way on is in the message: regenerate a draft, return a revision that is in r
 A customer acknowledges or disputes a report against that digest (docs/49 and §5). If the data
 changes after review, the acknowledgement is refused.
 
+**How a report reads (renderer 3.2, stage 6A).** It begins with a summary in three parts: what the readings show, what is estimated, what needs review. Every figure in it stands in the tables below. It says whether the tariff was compared with a bill, for how long nothing was
+generated, and on which days work was ordered and completed; after a finished repair it asks for the recovery and does not advise to send somebody. Times are on the clock of the facility, with its distance from UTC. A corrected report names the revision that it replaces and what the customer was told;
+the edition without amounts of money leaves that message out, because it may name one. A report that was approved in the earlier form and not issued goes back for review. Issued documents stay as they were, byte for byte.
+
+**The first pages and the last seven days (stage 6A).** The list of facilities and the page of one carry `recentLow`: the last seven whole days that were read, when the output check calls them low. The page of a month can say 91 % while the last week gave 65 %.
+
 ## 4a · Availability of inverters, and faults (C.11I)
 
 Tropos works out the availability of inverters from their major and critical alarms between 06:00 and 18:00. Alarms of one inverter that overlap are one stop and count once; two inverters that stop together are two.

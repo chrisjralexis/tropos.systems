@@ -608,6 +608,7 @@ Folder: `scripts`
 | [`perf-api.mjs`](../../../scripts/perf-api.mjs) | How long Tropos Core takes to answer for ONE large organisation (C.10.7). perf-scale.mjs looks at single queries; this asks the API what the screens ask it, and sends what a gateway and a technician's phone send. |
 | [`perf-scale.mjs`](../../../scripts/perf-scale.mjs) | Synthetic scale test for the database layer (PostgreSQL only; never production). node scripts/perf-scale.mjs &lt;postgres-url-of-a-DISPOSABLE-database&gt; &lt;tier: s\|m\|l&gt; [out.md] Seeds synthetic … |
 | [`pilot-reconcile.mjs`](../../../scripts/pilot-reconcile.mjs) | The fourteen-day comparison of the first pilot (docs/87, docs/qa/c9r-energy-pilot-pack.md §6): what Tropos holds for each local day against an INDEPENDENT reference, the vendor's portal or a revenue meter. |
+| [`pilot-simulation.mjs`](../../../scripts/pilot-simulation.mjs) | Stage 6A (docs/pilot/simulation-outcome.md): two invented facilities of two customers over three calendar months, from the onboarding to the review at the end, through the HTTP doors of Tropos Core on a real PostgreSQL. |
 | [`platform.mjs`](../../../scripts/platform.mjs) | How the launchers start and stop programs on Windows, macOS and Linux. |
 | [`preflight.mjs`](../../../scripts/preflight.mjs) | C.9.6 §18.1: owner prerequisite check — `node scripts/preflight.mjs` (works BEFORE `npm ci`) or `npm run preflight`. |
 | [`preview-tour.mjs`](../../../scripts/preview-tour.mjs) | Browser verification of the actual private-preview links. |

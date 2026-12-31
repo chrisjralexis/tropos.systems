@@ -11,6 +11,14 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+### Three simulated months, and a report that can be read (Stage 6A)
+
+- **Fixed (Energy):** a facility whose last seven days were low stood under "Nothing needs attention" and "No action needed" as long as its last thirty days were not. The first page, the page of the facility and Maintenance now name the week and its figure.
+- **Changed (Energy):** report renderer 3.2: a summary of what was read, what is estimated and what needs review; whether the tariff was compared with a bill; days of work; times on the clock of the facility; which revision a corrected report replaces and why; document control at the end; no battery rows without a battery. Reports, commissioning and diagnostic summaries fit a telephone; before, a phone showed them as wide as a desk. Approved reports that are not issued go back for review; issued ones stay as they are.
+- **Changed (Field):** once a visit has begun, its buttons and forms stand above the reason for it.
+- **Added (API):** `recentLow` in the list of facilities and in the page of one.
+- **Added (tools):** `scripts/pilot-simulation.mjs`: two synthetic customers from the onboarding to the review at the end, compared with figures that are worked out beside the product ([outcome](docs/pilot/simulation-outcome.md)). No migration.
+
 ### Private staging prepared further (Stage 6A)
 
 - **Fixed (sign-in):** Microsoft Entra ID can be used as the identity provider. The web servers and the Driver send Core the ID token when the audience is the application itself; an address counts only when Entra has verified the owner of its domain (`xms_edov`), and only `mfa` counts as a second factor. [Guide](docs/94-identity-and-email-activation.md#6-microsoft-entra-id). Tested with invented tokens, not with a real directory. Other providers work as before.
