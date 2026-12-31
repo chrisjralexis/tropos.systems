@@ -9,10 +9,10 @@
 > minor units + ISO-4217 currency. All timestamps ISO-8601 UTC.
 > Every error body is `{ error: { code, message, correlationId, details? } }`.
 > Mutations that move money or command equipment require `idempotencyKey`.
-> While a system that was restored from a backup has not been accepted, every operation except `/v1/meta`,
-> `/v1/capabilities` and the sign-in of platform administrators may answer 503 with the code `recovery_mode`.
 > Creating a visit, a work order, a service delegation, an inspection, a finding, a maintenance plan, a report
 > schedule or an instrument accepts one, so that a retry does not create it twice.
+> While a system that was restored from a backup has not been accepted, every operation except `/v1/meta`,
+> `/v1/capabilities` and the sign-in of platform administrators may answer 503 with the code `recovery_mode`.
 
 - **Authentication:** `Authorization: Bearer <token>` — a Tropos session token, an identity-provider token, or (demo/test only) a dev token from `POST /v1/auth/dev-login`. Operations marked *public* need none.
 - **Organisation scope:** `x-tropos-tenant: <tenantId>` narrows a multi-organisation user to one organisation. Authorisation is checked in the handler (`hasPerm`, `siteAllowed`) and again by row-level security.
