@@ -59,6 +59,14 @@ async function lastWholeDay(q: Queryable, siteId: unknown, zone: string, now: Da
   return localHour(t + QUARTER, zone) >= DAYLIGHT_HOURS.to || localDate(new Date(t + QUARTER), zone) !== date ? after(date, zone) : startOf(date, zone);
 }
 
+/** Readings that contradict each other prove nothing about the generation either (docs/53 §2a). */
+function contradicts(read: Awaited<ReturnType<typeof solarDaysOf>> extends Map<string, infer D> ? D | undefined : never, battery: ReturnType<typeof batteryDays>, s: Row, service: ReturnType<typeof serviceOf>, generationKwh: number, now: Date): boolean {
+  const zone = String(s.timezone ?? 'UTC'), use = read ? solarUse(read, { battery, kwp: Number(s.dc_kwp ?? 0), first: localDate(service.from, zone), expected: expectedBy(service, now, zone) }).selfConsumption : null;
+  if (use && withheld(use) && (use.reason === 'readings_contradict' || use.reason === 'export_above_sources')) return true;
+  // A negative reading is a fault and not a small output. No import stores one; the sums of a day leave it out, the total of the page does not.
+  return Math.abs((read ?? []).reduce((a, d) => a + d.gen, 0) - generationKwh) > 1e-3;
+}
+
 /** The finding for whole days [from, to). `s` is a row of SITE_SQL. */
 export async function outputOf(q: Queryable, s: Row, from: Date, to: Date, now: Date): Promise<OutputFinding> {
   const zone = String(s.timezone ?? 'UTC'), days = Math.round((to.getTime() - from.getTime()) / DAY), service = serviceOf(s, from, to);
@@ -78,12 +86,8 @@ export async function outputOf(q: Queryable, s: Row, from: Date, to: Date, now: 
   if (site!.generationKwh == null) return none('no_readings');
   if (!(full > 0)) return none('no_expectation');
   if (coverage! < MIN_COVERAGE - 1e-9) return none('generation_gaps');
-  // Readings that contradict each other prove nothing about the generation either (docs/53 §2a).
   const battery = batteryDays((await q.query<Row>(`SELECT ${EQUIPMENT_SQL} FROM energy_devices d WHERE d.energy_site_id=$1`, [s.id])).rows), read = (await solarDaysOf(q, [{ id: s.id as string, from: service.from, to: service.to, timeZone: zone, battery }])).get(s.id as string);
-  const use = read ? solarUse(read, { battery, kwp: Number(s.dc_kwp ?? 0), first: localDate(service.from, zone), expected: expectedBy(service, now, zone) }).selfConsumption : null;
-  if (use && withheld(use) && (use.reason === 'readings_contradict' || use.reason === 'export_above_sources')) return none('readings_contradict');
-  // A negative reading is a fault and not a small output. No import stores one; the sums of a day leave it out, the total of the page does not.
-  if (Math.abs((read ?? []).reduce((a, d) => a + d.gen, 0) - site!.generationKwh) > 1e-3) return none('readings_contradict');
+  if (contradicts(read, battery, s, service, site!.generationKwh, now)) return none('readings_contradict');
   const u = site!.underperformance;
   if (!u) return none('no_expectation');
   return { ...base, status: u.severity === 'none' ? 'normal' : 'below', severity: u.severity === 'none' ? null : u.severity as 'investigate' | 'watch', reason: null, basis: u.basis as OutputFinding['basis'], ratio: Math.round(u.ratio * 1e6) / 1e6,
@@ -100,7 +104,7 @@ export async function currentOutput(q: Queryable, s: Row, now: Date): Promise<Cu
 
 export type RecentLow = { ratio: number; basis: string; severity: 'watch' | 'investigate'; firstDay: string; lastDay: string };
 /** Which of these facilities were low in the last days that were read (stage 6A). The page of a month said 91 % and "nothing needs attention" in a week that
- *  gave 66 %. One sum for all facilities whose readings end on the same day; only where that is below the mark is the rule of the output check asked. */
+ *  gave 66 %. One sum for all facilities whose readings end on the same day; only where that is below the mark are the other conditions of the output check asked. */
 export async function recentlyLow(q: Queryable, sites: { row: Row; latest: string | null | undefined }[], now: Date): Promise<Map<string, RecentLow>> {
   const out = new Map<string, RecentLow>(), windows = new Map<string, { from: Date; to: Date; rows: Row[] }>();
   for (const { row, latest } of sites) {
@@ -110,10 +114,16 @@ export async function recentlyLow(q: Queryable, sites: { row: Row; latest: strin
     const end = new Date(Math.min(today.getTime(), (localHour(t + QUARTER, zone) >= DAYLIGHT_HOURS.to || localDate(new Date(t + QUARTER), zone) !== date ? after(date, zone) : startOf(date, zone)).getTime())), key = `${zone} ${end.getTime()}`;
     const w = windows.get(key) ?? { from: daysBefore(end, OUTPUT_DAYS, zone), to: end, rows: [] }; w.rows.push(row); windows.set(key, w);
   }
-  for (const w of windows.values()) for (const s of await summarise(q, w.rows, w.from, w.to, now)) {
-    if (!s.underperformance || s.underperformance.severity === 'none') continue;
-    const f = await outputOf(q, w.rows.find((r) => r.id === s.id)!, w.from, w.to, now);
-    if (f.status === 'below') out.set(s.id, { ratio: f.ratio!, basis: f.basis!, severity: f.severity!, firstDay: f.firstDay, lastDay: f.lastDay });
+  // The same conditions as outputOf(), asked for all of them together: in a week of cloud every facility of a portfolio can be low.
+  for (const w of windows.values()) {
+    const rows = new Map(w.rows.map((r) => [r.id as string, r])), zone = String(w.rows[0]!.timezone ?? 'UTC');
+    const low = (await summarise(q, w.rows, w.from, w.to, now)).flatMap((s) => { const r = rows.get(s.id)!, service = serviceOf(r, w.from, w.to), full = expectedGenerationKwh(Number(r.dc_kwp ?? 0), Number(r.ref_yield_kwh_per_kwp_day ?? 0) * OUTPUT_DAYS);
+      return s.underperformance && s.underperformance.severity !== 'none' && s.generationKwh != null && Math.round(service.days) >= OUTPUT_DAYS && full > 0 && s.expectedKwh / full >= MIN_COVERAGE - 1e-9 ? [{ s, r, service, u: s.underperformance }] : []; });
+    if (!low.length) continue;
+    const devices = (await q.query<Row>(`SELECT d.energy_site_id, ${EQUIPMENT_SQL} FROM energy_devices d WHERE d.energy_site_id = ANY($1)`, [low.map((x) => x.s.id)])).rows, batteries = new Map(low.map((x) => [x.s.id, batteryDays(devices.filter((d) => d.energy_site_id === x.s.id))]));
+    const read = await solarDaysOf(q, low.map((x) => ({ id: x.s.id, from: x.service.from, to: x.service.to, timeZone: zone, battery: batteries.get(x.s.id)! })));
+    for (const x of low) if (!contradicts(read.get(x.s.id), batteries.get(x.s.id)!, x.r, x.service, x.s.generationKwh!, now))
+      out.set(x.s.id, { ratio: Math.round(x.u.ratio * 1e6) / 1e6, basis: x.u.basis, severity: x.u.severity as 'watch' | 'investigate', firstDay: localDate(w.from, zone), lastDay: localDate(new Date(w.to.getTime() - 1), zone) });
   }
   return out;
 }
