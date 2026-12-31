@@ -82,3 +82,21 @@ Every defect below was reproduced by a test that failed on `3b3157c`, and is cor
 
 `services/core-api/test/s5-reg-energy-*.test.ts` and `s5-reg-core-*.test.ts` (the testers), `s5-rights-and-records.test.ts` (the corrections, at every door),
 `packages/shared/test/c103c-transition-comparison.test.ts`. The cases that need two instances run on PostgreSQL only.
+
+## Everything once more, with all corrections in place
+
+31 December 2026, on the software that holds every correction of Stage 5 (synthetic data, one computer, PostgreSQL 16). Documents were still added afterwards.
+
+| Check | Passed | Failed | Skipped, and where it runs |
+|---|---|---|---|
+| Core on PostgreSQL, process and database in UTC | 3,332 | 0 | 7: the live virus scanner has a job of its own; a measurement of speed is asked for by hand; a restore of the embedded database runs there |
+| The same in Grenada (four hours behind UTC) | 3,332 | 0 | the same 7 |
+| The same in Tokyo (nine hours ahead) | 3,332 | 0 | the same 7 |
+| Core on the embedded database (before the last corrections of screens and staging; the automatic checks of each pull request run it again) | 3,273 | 0 | 50: most of them need PostgreSQL; the scanner and the speed as above |
+| Browser, Chromium | 476 | 0 | 1: the list of what needs attention was too short to be cut |
+| Comparison with four reference pictures (`VISUAL=1`; not part of the automatic checks) | 4 | 0 | – |
+| Applications, packages, scripts, website | 1,072 | 0 | – |
+| The rehearsal of [121](../121-pilot-review-rehearsal.md) with its loss and recovery | 94 | 0 | – |
+| The backup drill | 14 planted differences found, copy verified | 0 | – |
+
+Firefox, WebKit, the two native applications, the images and the virus scanner run in the automatic checks of every pull request. **Blocked, because nothing here can do it:** real telephones, a real server, real files and equipment.

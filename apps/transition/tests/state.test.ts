@@ -1,7 +1,7 @@
 // Phase 6.1 §9: authentication fails closed; stale answers never overwrite newer selections.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { authUnreachable, comparisonHash, comparisonPeriods, completeChoice, countryOrder, createLatest, DEFAULT_MEASURES, periodChoices, plainReason, readComparison, resolveAuth } from '../src/state';
+import { authUnreachable, comparisonHash, comparisonPeriods, completeChoice, countryOrder, createLatest, DEFAULT_MEASURES, periodChoices, plainReason, readComparison, resolveAuth, toGo } from '../src/state';
 
 test('demonstration sign-in only when the API says development mode', () => {
   assert.equal(resolveAuth({ authMode: 'dev' }, 'https://x').mode, 'dev');
@@ -68,4 +68,11 @@ test('a period says how many of the chosen countries it can fill; one that none 
 test('a missing emission factor is explained in words; any other reason is left as it is', () => {
   assert.match(plainReason('hfo generation reported without fuel data or a factor: diesel-only emissions are not the power sector'), /^Heavy fuel oil is burned for electricity, but its fuel use or an emission factor for it is not on record/);
   assert.equal(plainReason('GD-PM: diesel (not declared)'), 'GD-PM: diesel (not declared)');
+});
+
+test('the way to a target: percentage points for a share, grouped digits, downwards too, and never "met" (stage 5)', () => {
+  assert.equal(toGo({ gap: 41.6, unit: '%', progressPct: 12 }), '41.6 percentage points to go');
+  assert.equal(toGo({ gap: 1843, unit: 'vehicles', progressPct: null }), '1,843 vehicles to go');
+  assert.equal(toGo({ gap: -12.5, unit: 'GWh', progressPct: 40 }), '12.5 GWh to go');
+  assert.equal(toGo({ gap: -3, unit: '%', progressPct: 104 }), 'at or beyond the target value');
 });

@@ -338,28 +338,28 @@ export function Template({ v }: { v: V }) {
                   </p>
                   {v.devicesState === 'loading' ? <Skeleton height={80} /> : v.devicesState === 'none' ? <p style={note}>No equipment is registered for this facility.</p> : v.devicesState ? v.devicesState : null}
                   <div className="en-scroll" tabIndex={0} role="region" aria-label="Equipment and integrations table (scrolls sideways on small screens)" style={{ "overflowX": "auto", display: v.devicesState ? 'none' : 'block' }}>
-                    <table style={{ "width": "100%", "borderCollapse": "collapse", "minWidth": "520px" }}>
-                      <thead>
-                        <tr>
-                          <th style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                    <table className="en-equipment" role="table" style={{ "width": "100%", "borderCollapse": "collapse" }}>
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th role="columnheader" style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                             DEVICE
                           </th>
-                          <th style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                          <th role="columnheader" style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                             MAKE / MODEL
                           </th>
-                          <th style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
+                          <th role="columnheader" style={{ "textAlign": "left", "padding": "9px 8px", "font": "500 11px 'JetBrains Mono',monospace", "letterSpacing": ".06em", "color": "#5F6270", "borderBottom": "1px solid #EFEDE8" }}>
                             INTEGRATION
                           </th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody role="rowgroup">
                         {(v.devices ?? []).map((dv: any, dv$i: number) => (
                           <Fragment key={dv$i}>
-                            <tr>
-                              <td style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top", "font": "500 13px Archivo,sans-serif" }}>
+                            <tr role="row">
+                              <td role="cell" style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top", "font": "500 13px Archivo,sans-serif" }}>
                                 {dv.kind}
                               </td>
-                              <td style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top" }}>
+                              <td role="cell" style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top" }}>
                                 <div style={{ "font": "500 13px Archivo,sans-serif" }}>
                                   {dv.make}
                                 </div>
@@ -367,7 +367,7 @@ export function Template({ v }: { v: V }) {
                                   {dv.model}
                                 </div>
                               </td>
-                              <td style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top" }}>
+                              <td role="cell" style={{ "padding": "10px 8px", "borderBottom": "1px solid #F3F1EC", "verticalAlign": "top" }}>
                                 <span style={{ "display": "inline-flex", "alignItems": "center", "gap": "6px", "padding": "2px 8px", "borderRadius": "999px", "background": `${dv.bg}`, "color": `${dv.fg}`, "font": "500 11px 'JetBrains Mono',monospace", "whiteSpace": "nowrap" }}>
                                   <span style={{ "width": "6px", "height": "6px", "borderRadius": "50%", "background": `${dv.fg}` }}></span>
                                   {dv.status}
@@ -422,10 +422,11 @@ export function Template({ v }: { v: V }) {
                       <button onClick={v.downloadCsv} disabled={v.busy === 'report-csv'} style={btn}>Download preview CSV</button>
                     </div>
                   </div>
+                  {v.siteImport}
                   {v.canWriteEnergy && !v.isPlanned && v.simulatedData ? (
                     <div style={{ ...card, display: v.show.ingestion ? 'block' : 'none' }}>
-                      <h2 style={h2}>Data ingestion</h2>
-                      <p style={note}>Simulates a vendor platform payload for this site. It is stored raw (SHA-256, duplicates ignored), then normalised to 15-minute intervals: reported, or calculated where the vendor gives whole hours. No real vendor account is connected.</p>
+                      <h2 style={h2}>Simulated delivery of readings</h2>
+                      <p style={note}>For demonstrations: simulates what a manufacturer’s platform would send for this site. It is stored raw (SHA-256, duplicates ignored), then normalised to 15-minute intervals: reported, or calculated where the vendor gives whole hours. No real vendor account is connected.</p>
                       <form onSubmit={(e) => { e.preventDefault(); v.simulate(); }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,150px),1fr))', gap: '8px', alignItems: 'end' }}>
                         <label style={lbl}>Vendor adapter<select value={v.draft.ingestAdapter ?? v.ingestAdapters[0]?.key ?? ''} onChange={v.set('ingestAdapter')} style={input}>{v.ingestAdapters.map((a: any) => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
                         <label style={lbl}>Day<input type="date" value={v.ingestDate} onChange={v.set('ingestDate')} style={input} /></label>

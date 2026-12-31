@@ -101,7 +101,7 @@ test('NDC targets are compared with a comparable indicator; the declared status 
   // The first E-1 row is the targets table (the trajectory table below also lists E-1).
   const e1 = page.getByRole('row').filter({ hasText: 'E-1' }).first();
   await expect(e1).toContainText('8.4 %');
-  await expect(e1).toContainText('41.6 % to go');
+  await expect(e1).toContainText('41.6 percentage points to go');
   await expect(e1).toContainText('declared baseline');
   await expect(e1).toContainText('declared, not calculated');
   await expect(page.getByRole('row').filter({ hasText: 'X-1' }).first()).toContainText('greenhouse-gas inventory');

@@ -77,6 +77,11 @@ describe('owner onboarding checklist', () => {
     expect(r.note).toBeNull();
     const syn = (await h.req('GET', '/v1/energy/sites/esite_harbour_cold/onboarding', { as: U.energyMgr })).json;
     expect(syn.note).toMatch(/Synthetic/);
+    // Stage 5: written for the owner of a facility: words for numbers of things, a day as people write it, no codes.
+    const all = [...r.items, ...syn.items].map((x: any) => `${x.detail} ${x.action ?? ''}`).join(' | ');
+    expect(all).not.toMatch(/\(s\)|\d{4}-\d{2}-\d{2}|energy_owner|\bsld\b|\b1 (inverters|meters|owners|readings)\b/);
+    expect(syn.items.find((x: any) => x.key === 'commissioning').detail).toBe('commissioned 2 Aug 2023');
+    expect(syn.items.find((x: any) => x.key === 'first_data').detail).toMatch(/^\d{1,3}(,\d{3})+ readings, of which \d{1,3}(,\d{3})+ synthetic$/);
   });
 
   it('is tenant-isolated (cross-tenant negative)', async () => {

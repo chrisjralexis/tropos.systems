@@ -25,3 +25,8 @@ test('prices are typed as on the bill and sent in cents; a price that changes is
   assert.deepEqual(siteChanges(confirmed, { ...confirmed, exportCredit: '0.29' }), { exportCreditMinorPerKwh: 29, tariffsConfirmed: true });
   assert.deepEqual(siteChanges(confirmed, { ...confirmed, name: 'Harbour Foods East' }), { name: 'Harbour Foods East' });
 });
+test('the reference yield is shown and goes back only when somebody changed it (stage 5)', () => {
+  const now = { ...shown, refYieldPerDay: '4.5' };
+  assert.deepEqual(siteChanges(now, { ...now, refYieldPerDay: '4.50' }), {});
+  assert.deepEqual(siteChanges(now, { ...now, refYieldPerDay: '4.7' }), { refYieldPerDay: 4.7 });
+});

@@ -37,7 +37,9 @@ export function Pending({ s, what }: { s: { error?: string; reload?: () => void 
 }
 
 export type Client = ReturnType<typeof createTroposClient>;
-export const Status = ({ s }: { s: string | null }) => <Badge tone={s === 'simulated' || s === 'projected' ? 'warn' : s === 'verified' || s === 'measured' ? 'ok' : 'neutral'}>{(s ?? 'unavailable').toUpperCase()}</Badge>;
+/** The colours of ProvenanceTag, so that one word has one colour in every product (stage 5). */
+const STATUS_TONE: Record<string, 'ok' | 'info' | 'warn' | 'brand'> = { measured: 'ok', verified: 'ok', reported: 'info', estimated: 'warn', projected: 'warn', simulated: 'brand' };
+export const Status = ({ s }: { s: string | null }) => <Badge tone={STATUS_TONE[s ?? ''] ?? 'neutral'}>{(s ?? 'unavailable').toUpperCase()}</Badge>;
 export const Coverage = ({ c }: { c?: CoverageLevel }) => (c ? <Badge tone={c === 'complete' ? 'ok' : 'warn'} title={COVERAGE_TEXT[c]}>{c === 'complete' ? 'COMPLETE' : c === 'partial' ? 'PARTIAL' : 'INCOMPLETE'}</Badge> : null);
 export const MethodLink = ({ m }: { m: string }) => <a className="mono" href={`#/methodology?m=${encodeURIComponent(m)}`} title="Open the definition in the methodology register">{m}</a>;
 /** What the figures are based on. The one thing nobody may miss stays visible; the full statement opens below it. */

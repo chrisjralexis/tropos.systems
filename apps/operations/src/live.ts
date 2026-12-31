@@ -34,7 +34,7 @@ export const CONNECTED_VIEWS = new Set(['op-overview', 'chargers', 'sessions', '
   'portfolio', 'departments', 'access', 'national', 'host-site', 'admin', 'health', 'audit', 'driver', 'energy',
   'schedule', 'depot', 'fleet-access', 'notice', 'emissions', 'grid', 'approvals', 'incidents', 'integrations', 'territories', 'reconciliation', 'subscriptions', 'csms-review', 'public-chargers', 'privacy']);
 
-import { ago, dayHm, getDisplayZone, hm, kwhS, monthToDate, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
+import { ago, dayHm, getDisplayZone, hm, kwhS, monthToDate, orgKind, pct, setDisplayZone, sumMoney, zonedDayTime } from './model/format';
 import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
 import { portfolioKpis, portfolioRows } from './model/portfolio';
 import { hostView, type HostSite } from './model/host';
@@ -311,7 +311,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       const maxKw = maxPowerKw(c);
       return {
         id: c.ocppId, chargerId: c.id, site: c.siteName, hw: [c.vendor, c.model].filter(Boolean).join(' ') || '—', power: maxKw == null ? '—' : `${maxKw} kW`,
-        connectors: conn.map((x) => `${x.standard} ${x.status}`).join(' · '), util: pct(c.utilisation30d),
+        connectors: conn.map((x) => `${x.standard} ${x.status === 'inuse' ? 'in use' : x.status}`).join(' · '), util: pct(c.utilisation30d),
         status: status.toUpperCase(), stBg: k[0], stDot: k[1], stFg: k[2],
         hbState: String(c.freshness).toUpperCase(), hbBg: hb[0], hbFg: hb[1], lastSeen: c.lastSeenAt ? `${dayHm(c.lastSeenAt)} · ${ago(c.lastSeenAt)} ago` : 'never reported',
         open: () => h.setState({ modal: { protocol: c.protocol, id: c.ocppId, chargerId: c.id, site: c.siteName, status: status.toUpperCase(), heartbeat: ago(c.lastSeenAt), util: pct(c.utilisation30d), fresh: c.freshness, last: dayHm(c.lastSeenAt) }, confirm: null, sent: false, cmd: null }),
@@ -502,7 +502,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       L('Gross after refunds (VAT-inclusive)', 'Gross charging revenue less refunds, like for like', !revenueKnown || R.grossAfterRefunds == null ? '—' : money(R.grossAfterRefunds), true, '#174C4F'),
       L('Energy cost, card fees, host share', 'Not yet recorded in Tropos Core — add supplier and settlement data', '—'),
     ];
-    o.refunds = !revenueKnown || R.refunds == null ? '—' : money(R.refunds, 2);
+    o.refunds = !revenueKnown || R.refunds == null ? '—' : `${sym(R.refundsCurrency ?? cur)} ${money(R.refunds, 2)}`;
     // Sales are not a provider settlement-due balance. Core does not supply that
     // aggregate; never retain the design prototype's 8,240 under a live account.
     o.settlementsDue = '—';
@@ -656,7 +656,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
 
   // ── Admin ──
   if (live.role === 'admin') {
-    o.orgs = (d.tenants as any[]).map((t) => ({ name: t.name, type: t.kind.replace('_', ' '), market: t.territory === 'GD' ? 'Grenada' : t.territory, sites: String(t.chargingSites ?? 0), chargers: String(t.chargers ?? 0), energy: String(t.energySites ?? 0), members: String(t.members ?? 0), access: t.kind === 'platform' ? 'ADMIN' : 'READ-ONLY', dot: '#174C4F', aBg: t.kind === 'platform' ? '#E7F0EE' : '#F2F0EB', aFg: t.kind === 'platform' ? '#0E3336' : '#54576A' }));
+    o.orgs = (d.tenants as any[]).map((t) => ({ name: t.name, type: orgKind(t.kind), market: t.territory === 'GD' ? 'Grenada' : t.territory, sites: String(t.chargingSites ?? 0), chargers: String(t.chargers ?? 0), energy: String(t.energySites ?? 0), members: String(t.members ?? 0), access: t.kind === 'platform' ? 'ADMIN' : 'READ-ONLY', dot: '#174C4F', aBg: t.kind === 'platform' ? '#E7F0EE' : '#F2F0EB', aFg: t.kind === 'platform' ? '#0E3336' : '#54576A' }));
     const hl = d.health;
     const row = (name: string, ok: boolean, note: string) => ({ name, state: ok ? 'OPERATIONAL' : 'DEGRADED', note, bg: ok ? '#E6F4F0' : '#FDF6E7', fg: ok ? '#0A6E55' : '#7A4E06' });
     o.services = [

@@ -28,6 +28,8 @@ export function zonedDayTime(days: number, time: string, now = Date.now(), zone 
 }
 /** Unknown or withheld energy is "—", never 0 kWh (ADR-0008). */
 export const kwhS = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v).toLocaleString('en-GB')} kWh`);
+/** What an organisation is, for a person: 'cpo' is a word of the trade. */
+export const orgKind = (kind: string): string => (kind === 'cpo' ? 'charging operator' : kind.replace(/_/g, ' '));
 export const pct = (v: number | null) => (v == null ? '—' : `${(v * 100).toFixed(1)}%`);
 /** "December 2026 to date" for a period starting on the 1st (the data's own period, never a fixed month). */
 export const monthToDate = (fromIso: string) => `${new Date(`${fromIso.slice(0, 10)}T12:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} to date`;

@@ -60,7 +60,7 @@ export const SCREEN_TITLES: Record<string, [string, string, Phase]> = {
   'portfolio': ['Charging portfolio', 'One account, many sites. For a ministry, utility, hotel group or campus operating chargers across several locations.', 'MVP'],
   'departments': ['Departments & budget', 'Energy and spend allocated to the department that incurred it, against its quarterly allocation.', 'POST-MVP'],
   'access': ['Users & access', 'Delegated administration: who can see which sites, and who is allowed to spend.', 'MVP'],
-  'admin': ['Organisations', 'Every tenant on Tropos. Read-only by default; elevation is explicit and audited.', 'MVP'],
+  'admin': ['Organisations', 'Every organisation on Tropos. Read-only by default; elevation is explicit and audited.', 'MVP'],
   'driver': ['Fleet driver', 'The deliberately small surface a depot driver sees on their phone.', 'MVP'],
   'host-site': ['Site performance', 'What the owner of the land sees: their own site, its uptime, and the share of revenue due to them. Nothing about drivers, nothing about other sites.', 'MVP'],
   'health': ['System health', 'Platform services as Tropos staff see them. Degradation is described to customers in plain language on the screen it affects.', 'MVP'],

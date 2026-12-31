@@ -26,3 +26,11 @@ describe('the tariffs of a facility', () => {
   });
   it('are not shown to a role that may not see money', async () => { expect((await page(U.tech)).tariffs).toBeNull(); expect((await page(U.tech)).tariffsConfirmed).toBe(true); });
 });
+
+describe('the reference yield of a facility', () => {
+  it('is said to whoever may change it, before and after a change', async () => {
+    const before = (await page()).refYieldPerDay; expect(before).toBe(4.5);
+    expect((await change({ refYieldPerDay: 4.7 })).status).toBe(200);
+    expect((await page()).refYieldPerDay).toBe(4.7);
+  });
+});

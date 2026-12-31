@@ -10,6 +10,12 @@ button:focus-visible,a:focus-visible{outline:2px solid #2A6467;outline-offset:2p
 h1:focus{outline:none}
 @keyframes tpop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 .en-day:hover .en-hover,.en-day:focus-visible .en-hover{background:#F3F1EC}
+/* Stage 5: on a phone each piece of equipment is a small block; as a table its state and its buttons were cut off at the side. */
+.en-equipment{min-width:520px}
+@media (max-width:600px){.en-equipment{display:block;min-width:0}
+.en-equipment thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.en-equipment tbody{display:block}.en-equipment tr{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);border-bottom:1px solid #F3F1EC;padding:4px 0 10px}
+.en-equipment td{border-bottom:0!important}.en-equipment td:nth-child(3){grid-column:1/-1;padding-top:0!important}.en-equipment button{min-height:44px!important}}
 @media (max-width:600px){.en-main{padding:0 12px 40px!important}.en-bar{padding:12px!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:0s!important}}
 

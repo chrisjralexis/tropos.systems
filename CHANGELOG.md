@@ -15,6 +15,16 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### The screens as nine kinds of person (Stage 5)
+
+[Record](docs/qa/stage5-end-user-review.md). No physical device was used.
+
+- **Fixed (Energy):** on a phone the list of equipment shows the state and the buttons of each piece; possible connections, setup steps and large figures are written for the owner of a facility; the import stands before the simulator; the form shows the reference yield that is in force.
+- **Fixed (Transition, Operations, Field):** a share is so many percentage points from its target; "in use", "charging operator" and refunds with their currency; no warning above an empty list.
+- **Changed (design):** the mark of where a figure comes from has one colour for one word in every product.
+- **Added (API):** `refYieldPerDay` in the page of a facility.
+- **Changed (documents):** the [status page](docs/00-current-status.md) says where Tropos stands today and nothing else; what happened before is in its [history](docs/00-history.md), word for word.
+
 ### Two facilities, and the demonstration of a repair (Stage 5)
 
 - **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.

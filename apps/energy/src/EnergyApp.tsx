@@ -25,7 +25,7 @@ import { silent, wholePeriod } from './series';
 import { CommissioningCard } from './Commissioning';
 import { LifecycleCards } from './Lifecycle';
 import { SetupSummary } from './SetupSummary';
-import { WORK_NOTICE, endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
+import { ACCESS_PATH_WORDS, type AccessPath, WORK_NOTICE, endOfList, localDate, type EnergySiteSummaryDto, experienceCentreUrl } from '@tropos/shared';
 import { SolarResourceCard } from './SolarResource';
 import { CopilotCard } from './Copilot';
 import { OutputCheckCard } from './OutputCheck';
@@ -65,13 +65,14 @@ export const ACCOUNTS = PUBLIC_DEMO ? [] : [
  *  list above is unchanged; this only widens the development-only ?as= allow-list. */
 export const DEEP_LINK_ACCOUNTS = PUBLIC_DEMO ? [] : [...ACCOUNTS.map((a) => a.email), 'service.manager@example.invalid', 'field.supervisor@example.invalid'];
 
+/** The same colours as ProvenanceTag: one word has one colour in every product (stage 5). */
 const P = {
-  measured: { bg: '#E6F4F0', fg: '#0A6E55', label: 'MEASURED', title: 'Read directly from a meter or device' },
-  reported: { bg: '#EEF1FE', fg: '#2B54D8', label: 'REPORTED', title: 'Supplied by a vendor platform or a person' },
-  calculated: { bg: '#F3F1EC', fg: '#54576A', label: 'CALCULATED', title: 'Derived from measured or reported inputs' },
-  estimated: { bg: '#FDF6E7', fg: '#7A4E06', label: 'ESTIMATED', title: 'Model or assumption based' },
-  simulated: { bg: '#F1ECFA', fg: '#5B3E96', label: 'SIMULATED', title: 'Synthetic data from a simulator — not real plant data' },
-  unavailable: { bg: '#F3F1EC', fg: '#5F6270', label: 'NO DATA', title: 'Not available — shown as —' },
+  measured: { bg: 'var(--tp-status-ok-bg)', fg: 'var(--tp-status-ok-fg)', label: 'MEASURED', title: 'Read directly from a meter or device' },
+  reported: { bg: 'var(--tp-status-info-bg)', fg: 'var(--tp-gov800)', label: 'REPORTED', title: 'Supplied by a vendor platform or a person' },
+  calculated: { bg: 'var(--tp-status-neutral-bg)', fg: 'var(--tp-status-neutral-fg)', label: 'CALCULATED', title: 'Derived from measured or reported inputs' },
+  estimated: { bg: 'var(--tp-status-warn-bg)', fg: 'var(--tp-status-warn-fg)', label: 'ESTIMATED', title: 'Model or assumption based' },
+  simulated: { bg: 'var(--tp-teal100)', fg: 'var(--tp-color-brand)', label: 'SIMULATED', title: 'Synthetic data from a simulator — not real plant data' },
+  unavailable: { bg: 'var(--tp-status-neutral-bg)', fg: 'var(--tp-status-neutral-fg)', label: 'NO DATA', title: 'Not available — shown as —' },
 } as const;
 type Src = keyof typeof P;
 
@@ -83,7 +84,7 @@ export const weakestSrc = (xs: (string | undefined)[]): Src => {
   return SRC_ORDER[Math.max(...have.map((x) => Math.max(0, SRC_ORDER.indexOf(x as 'measured'))))]!;
 };
 export const fmtKwh = (v: number | null | undefined) => (v == null ? '—' : v >= 10000 ? (v / 1000).toFixed(1) + ' MWh' : Math.round(v).toLocaleString('en-GB') + ' kWh');
-export const pct = (v: number | null | undefined) => (v == null ? '—' : (v * 100).toFixed(1) + '%');
+export const pct = (v: number | null | undefined) => (v == null ? '—' : (v * 100).toFixed(1) + '\u00A0%');
 const tile = (label: string, value: string, src: Src, note = '', opts: Record<string, string> = {}) => {
   const p = P[src];
   return { label, value, note, src: p.label, srcTitle: p.title, pBg: p.bg, pFg: p.fg, fg: src === 'unavailable' ? '#5F6270' : '#14151A', size: '26px', ...opts };
@@ -316,7 +317,7 @@ export function EnergyApp() {
     // Before the first and after the last day of operation no day is "without data" (C.11A).
     const inService = (t: string) => !d.commissionedOn || (t.slice(0, 10) >= d.commissionedOn.slice(0, bucket === 'year' ? 4 : bucket === 'month' ? 7 : 10) && (!d.closedOn || t.slice(0, 10) <= d.closedOn));
     const series = wholePeriod(d.series, d.period, bucket, d.timezone).filter((x) => !silent(x) || inService(x.t)), none = series.filter(silent).length;
-    const val = (v: number | null) => (v == null ? '—' : `${v.toFixed(1)} kWh`);
+    const val = (v: number | null) => (v == null ? '—' : `${v.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`);
     if (series.length) {
       const max = Math.max(1, ...series.map((x) => Math.max(x.generationKwh ?? 0, x.consumptionKwh ?? 0)));
       const rawStep = max / 4, mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
@@ -346,7 +347,7 @@ export function EnergyApp() {
   }
   const writeEnergy = can('energy.write') && !isClosed;
   const writeWo = can('workorders.write') && !isClosed;
-  const devStyle: Record<string, [string, string]> = { SIMULATED: ['#FDF6E7', '#7A4E06'], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], 'NOT CONNECTED': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
+  const devStyle: Record<string, [string, string]> = { SIMULATED: [P.simulated.bg, P.simulated.fg], 'NO TELEMETRY': ['#F3F1EC', '#5F6270'], 'NOT CONNECTED': ['#F3F1EC', '#5F6270'], CONNECTED: ['#E6F4F0', '#0A6E55'], FAULTED: ['#FDF1EF', '#8E2B20'], MAINTENANCE: ['#EEF1FE', '#2B54D8'], PLANNED: ['#EEF1FE', '#2B54D8'] };
   // C.10.9: a list that could not be loaded is not a facility without equipment: the table, the warranty claims and the choices of the forms were empty without a word.
   const noEquipment = siteId && devices.error && !devices.data ? <ErrorState title="The equipment of this facility could not be loaded" detail={devices.error} onRetry={devices.reload} /> : null;
   const devList = (devices.data?.data ?? []).map((x) => {
@@ -355,7 +356,7 @@ export function EnergyApp() {
     const w = x.warrantyState === 'unknown' ? 'warranty unknown' : `warranty ${x.warrantyState} · ${onDay(x.warrantyUntil)}`;
     return {
       id: x.id, kind: KIND[x.kind] ?? x.kind, make: x.manufacturer, model: x.model, status: st, bg: devStyle[st]![0], fg: devStyle[st]![1],
-      route: integ ? `${integ.paths.join(' or ')} · vendor access: ${integ.status === 'verify' ? 'to verify' : integ.status}` : 'No telemetry path — nameplate data only',
+      route: integ ? `Possible connection: ${integ.paths.map((p) => ACCESS_PATH_WORDS[p as AccessPath] ?? p.replace(/_/g, ' ')).join(' or ')}. ${integ.status === 'verify' ? 'Access to be confirmed with the manufacturer.' : integ.status === 'tested' ? 'Tested.' : 'Access agreed with the manufacturer.'}` : 'No connection to this equipment: the nameplate only.',
       extra: `${x.serial ? 'S/N ' + x.serial + ' · ' : ''}${x.capacityKwh != null ? x.capacityKwh + ' kWh · ' : ''}${w}`, warnFg: x.warrantyState === 'expired' ? '#8E2B20' : x.warrantyState === 'expiring' ? '#7A4E06' : '#5F6270',
       canEdit: writeEnergy && !isPlanned,
       toggleLabel: x.status === 'faulted' ? 'Mark in service' : 'Mark faulted',
@@ -490,6 +491,8 @@ export function EnergyApp() {
     tableLabel: ui.asTable ? 'Show chart' : 'Show table', tablePressed: ui.asTable ? 'true' : 'false',
     toggleTable: () => setUi((u) => ({ ...u, asTable: !u.asTable })),
     devices: devList, devicesState: devices.data ? (devList.length ? null : 'none') : devices.error ? (tab === 'equipment' ? noEquipment : null) : 'loading', siteAlarms: <SiteAlarms {...listed(alarms, alarms.filter((a) => a.open).length, d?.alarmsTruncated)} />, siteJobs: jobs,
+    // What people use every month stands before the simulator (stage 5).
+    siteImport: d && tab === 'data' ? <EnergyDataCard key={d.id} siteId={d.id} siteName={d.name} timeZone={d.timezone} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null,
     hasRec: !!r0, rec: r0 ? { title: r0.title, rationale: r0.rationale, notice: `Decision support only. Tropos does not control inverters, batteries or chargers${recData?.chargingSiteId ? ` (linked charging site: ${recData.chargingSiteId})` : ''}.` } : { title: '', rationale: '', notice: '' },
 
     // Phase 2
@@ -543,7 +546,7 @@ export function EnergyApp() {
     siteGlance: isClosed ? null : d && waiting && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><Skeleton height={148} /></div> : d && tab === 'overview' ? <div className="tp-root" style={{ marginBottom: 12 }}><SiteStatus site={d} period={periodWords(d.period, d.timezone)} work={workToDo(d.workOrders ?? [], localDate(new Date(), d.timezone), writeWo || !can('reports.acknowledge'))} /></div> : null,
     siteExtras: d ? (<>
       {tab === 'commissioning' && can('energy.write') ? (ui.form === 'site-edit'
-        ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: '',
+        ? <SiteForm mode="edit" initial={{ name: d.name, dcKwp: String(d.dcKwp), acKw: d.acKw == null ? '' : String(d.acKw), refYieldPerDay: String(d.refYieldPerDay),
             ...(d.tariffs ? { currency: d.tariffs.currency ?? '', importTariff: inUnits(d.tariffs.importMinorPerKwh), exportCredit: inUnits(d.tariffs.exportCreditMinorPerKwh), tariffsConfirmed: d.tariffsConfirmed ? 'yes' : '' } : {}) }} onCancel={() => setUi((u) => ({ ...u, form: null }))}
             onSave={(f, shown) => { const send = siteChanges(shown, f); if (Object.keys(send).length) void act('site-edit', () => client.request('POST', `/v1/energy/sites/${d.id}/update`, send), 'Site updated.'); else setUi((u) => ({ ...u, form: null })); }} />
         : <button onClick={() => setUi((u) => ({ ...u, form: 'site-edit' }))} style={{ marginTop: '12px', minHeight: '30px', padding: '0 11px', border: '1px solid #D8D5CF', borderRadius: '8px', background: '#fff', font: '600 12px Archivo,sans-serif', cursor: 'pointer' }}>Edit site details</button>) : null}
@@ -556,7 +559,6 @@ export function EnergyApp() {
         {tab === 'resource' ? <SolarResourceCard client={client} kWp={d.dcKwp} siteName={d.name} /> : null}
         {tab === 'performance' && !isPlanned && !isClosed ? <OutputCheckCard key={`output-${d.id}`} client={client} siteId={d.id} toast={toast} onOrdered={() => site.reload()} /> : null}
         {tab === 'performance' && !isPlanned ? <CopilotCard key={d.id} client={client} siteId={d.id} /> : null}
-        {tab === 'data' ? <EnergyDataCard key={d.id} siteId={d.id} siteName={d.name} timeZone={d.timezone} canWrite={writeEnergy} fetcher={fetcher} onImported={() => { site.reload(); portfolio.reload(); }} /> : null}
         {/* C.9.6.2 (B31): controlled reports; every permission (prepare, approve, issue, acknowledge, money) is enforced by the API. */}
         {tab === 'reports' ? <ReportsWorkspace siteId={d.id} fetcher={fetcher} toast={toast} backHref={`#/site/${d.id}/overview`} /> : null}
         {tab === 'documents' ? <DocumentsCard client={client} siteId={d.id} canWrite={writeEnergy || writeWo} act={act} download={downloadDoc} upload={(file, kind) => uploadFile('energy_site', d.id, file, kind)} /> : null}
