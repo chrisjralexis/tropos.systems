@@ -370,7 +370,7 @@ export function computeIndicators(obs: Observation[], systemsIn: string[], opts:
   const expSum = sum(exp.flatMap((x) => x.rows));
   if (supCov.level === 'unavailable') out.push(unavailable('electricity_supplied', genReason ?? `imports or exports not declared or unavailable — ${describeMissing(supCov.systems)}`, supCov, genNotes));
   else { const v = re + fossil + impSum - expSum; out.push({ ...base('electricity_supplied'), value: r1(v), status: supCov.level === 'partial' ? 'partial' : 'calculated', inputStatus: st([...genRows, ...imp.flatMap((x) => x.rows), ...exp.flatMap((x) => x.rows)]), numerator: r1(v), denominator: null, reason: null,
-    notes: [...genNotes, ...(supCov.level === 'partial' ? ['Partial coverage: this total is a lower bound.'] : []), 'Electricity supplied, not measured customer demand.'], coverage: supCov }); }
+    notes: [...genNotes, ...(supCov.level !== 'partial' ? [] : exp.some((x) => x.sc.level === 'partial') ? ['Partial coverage: a part of the exports is not reported, so this total can be too high.'] : ['Partial coverage: this total is a lower bound.']), 'Electricity supplied, not measured customer demand.'], coverage: supCov }); }
 
   // ── capacity share (stock, MW AC) ──
   const cap = systems.map((s) => declared(inSys, s, 'capacity_mw_ac', GENERATION_TECH));

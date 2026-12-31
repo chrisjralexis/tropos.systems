@@ -136,6 +136,17 @@ export const WITHHELD_REASON = 'Not released. Either there is not enough consent
 /** Indicators over the same records (C7-06): their record counts are the same statistic. */
 const linkedOf = (id: string) => { const i = contributionIndicator(id)!; return CONTRIBUTION_INDICATORS.filter((x) => x.id !== id && x.product === i.product && x.record === i.record).map((x) => x.id); };
 
+/** Ends the consent of an organisation to be counted; answers how many contributions under review went with it. Also used while a restored system is reconciled. */
+export async function endReportingConsent(q: Queryable, c: Context<Env>, cur: Row, userId: string, at: Date, because: Record<string, unknown> = {}): Promise<number> {
+  const now = at.toISOString();
+  await q.query('UPDATE ecosystem_consents SET revoked_at=$2, revoked_by=$3 WHERE id=$1', [cur.id, now, userId]);
+  // Contributions under review that relied on this consent are withdrawn; accepted ones keep their history.
+  const w = (await q.query<Row>(`UPDATE ecosystem_contributions SET state='withdrawn', updated_at=$2 WHERE $1 = ANY(consent_ids) AND state IN ('submitted','reviewed') RETURNING id, state`, [cur.id, now])).rows;
+  for (const x of w) await q.query(`INSERT INTO ecosystem_contribution_events (contribution_id,from_state,to_state,actor_user_id,actor_role,note,at) VALUES ($1,NULL,'withdrawn',NULL,'system',$2,$3)`, [x.id, 'a contributing organisation revoked its consent', now]);
+  await audit(q, c, { tenantId: cur.tenant_id as string, action: 'ecosystem.consent.revoked', category: 'consent', targetType: 'ecosystem_consent', targetId: String(cur.id), detail: { jurisdiction: cur.jurisdiction, indicator: cur.indicator, withdrawnContributions: w.length, ...because } });
+  return w.length;
+}
+
 export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
   const policy = (): DisclosurePolicy => ({ ...CONTRIBUTION_POLICY, revisions: deps.cfg.CONTRIBUTION_REVISIONS ?? 'frozen' });
   const enabled = () => { if (deps.cfg.CROSS_PRODUCT_REPORTING !== 'on') throw new CapabilityDisabledError('cross_product_reporting'); };
@@ -243,15 +254,9 @@ export function registerEcosystemReporting(app: Hono<Env>, deps: Deps) {
     const req = await body(c, ConsentIn);
     if (!isOrgAdmin(p, req.tenantId)) throw new ApiError('forbidden', 'only the organisation\'s administrator manages its reporting consent');
     const out = await deps.db.sys(async (q) => {
-      const cur = (await q.query<Row>('SELECT id FROM ecosystem_consents WHERE tenant_id=$1 AND jurisdiction=$2 AND indicator=$3 AND revoked_at IS NULL FOR UPDATE', [req.tenantId, req.jurisdiction, req.indicator])).rows[0];
+      const cur = (await q.query<Row>('SELECT * FROM ecosystem_consents WHERE tenant_id=$1 AND jurisdiction=$2 AND indicator=$3 AND revoked_at IS NULL FOR UPDATE', [req.tenantId, req.jurisdiction, req.indicator])).rows[0];
       if (!cur) throw notFound('consent');
-      const now = deps.now().toISOString();
-      await q.query('UPDATE ecosystem_consents SET revoked_at=$2, revoked_by=$3 WHERE id=$1', [cur.id, now, p.userId]);
-      // Contributions under review that relied on this consent are withdrawn; accepted ones keep their history.
-      const w = (await q.query<Row>(`UPDATE ecosystem_contributions SET state='withdrawn', updated_at=$2 WHERE $1 = ANY(consent_ids) AND state IN ('submitted','reviewed') RETURNING id, state`, [cur.id, now])).rows;
-      for (const x of w) await q.query(`INSERT INTO ecosystem_contribution_events (contribution_id,from_state,to_state,actor_user_id,actor_role,note,at) VALUES ($1,NULL,'withdrawn',NULL,'system',$2,$3)`, [x.id, 'a contributing organisation revoked its consent', now]);
-      await audit(q, c, { tenantId: req.tenantId, action: 'ecosystem.consent.revoked', category: 'consent', targetType: 'ecosystem_consent', targetId: String(cur.id), detail: { jurisdiction: req.jurisdiction, indicator: req.indicator, withdrawnContributions: w.length } });
-      return { id: num(cur.id), withdrawnContributions: w.length };
+      return { id: num(cur.id), withdrawnContributions: await endReportingConsent(q, c, cur, p.userId, deps.now()) };
     });
     return c.json({ ...out, active: false });
   });

@@ -23,7 +23,7 @@ export interface ReportControl {
   /** 3.2: the issued revision that this one takes the place of, and what the customer was told about it. */
   replaces?: { revision: number; issuedAt: string } | null; notice?: string | null;
 }
-/** 3.2 (Stage 6A): begins with a summary: what the readings show, what is estimated, what needs review. Says whether the tariff was confirmed; the days on
+/** 3.2 (Stage 5.1): whether the emission factor and the tariffs are confirmed, for which time and from where. 3.3 (Stage 6A): begins with a summary: what the readings show, what is estimated, what needs review. Says whether the tariff was confirmed; the days on
  *  which work was ordered and completed; which revision this one replaces, and why; times on the clock of the facility. No battery rows without a battery.
  *  Tariffs, data quality and document control stand in the order in which they are read. Readable on a phone.
  *  3.1 (Stage 5): the emission factor with its value, source and years, and no sentence about a factor where the territory has none; losses, deviation and
@@ -43,10 +43,10 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/3.2';
+export const RENDERER_VERSION = 'tropos.energy.report/3.3';
 
 /** What the avoided emissions were calculated with, so that a reader can work them out again (docs/53 §6). */
-export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved' }
+export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved'; /** What to know about a factor that does not stand (factorNote). Absent in a snapshot from before 3.2. */ note?: string | null }
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -61,7 +61,7 @@ export interface ReportInput {
   /** C.9.6.2: present for a controlled report revision; absent for an ad-hoc preview. */
   control?: ReportControl;
   /** C.9.6.2: tariff assumptions behind estimated savings (financial; removed from restricted variants). */
-  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null } | null;
+  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null; source?: string; effectiveFrom?: string; effectiveTo?: string; confirmedAt?: string } | null;
   /** C.9.6.2: methodology and renderer identifiers captured in the snapshot. */
   methodology?: string;
   /** Stage 5: the factor of the territory. null: it has none, and no other is used. */
@@ -383,7 +383,7 @@ ${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${ch
 ${reportMonths(r).map((m) => `<tr><td>${esc(sayMonth(m.month))}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span><span><i style="background:#EFEDE8;border:1px solid #D8D5CF"></i>no data</span></div>
 ${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: sayDay(d.day), a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
-${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. ${s.tariffsConfirmed ? 'The rates were confirmed against a bill of the utility.' : '<strong>Nobody has confirmed these rates against a bill yet</strong>, so the amount is provisional.'} The savings are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
+${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. ${tariffText(r)} The savings are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
 ${showMaint ? section(kind === 'maintenance' ? 'Reliability and maintenance' : 'Faults and maintenance', `<p class="sub">Alarms by severity: ${esc(alarmsBy)}</p>
 <table><thead><tr><th>Item</th><th>Detail</th><th>Status</th></tr></thead><tbody>
 ${r.alarms.map((a) => `<tr><td>Alarm · ${esc(words(a.severity))}</td><td>${esc(a.message)}</td><td>${esc(alarmTimes(a, tz))}</td></tr>`).join('')}
@@ -418,12 +418,18 @@ ${section('Document control', controlRows(r))}
 </body></html>`;
 }
 
+/** Where the tariffs come from and whether somebody compared them with a bill, for this period. */
+function tariffText(r: ReportInput): string {
+  const f = r.financial!, days = [f.effectiveFrom && `from ${sayDay(f.effectiveFrom)}`, f.effectiveTo && `until ${sayDay(f.effectiveTo)}`].filter(Boolean).join(' ');
+  return `${esc(f.source ? `Source: ${f.source}.` : 'Where they come from is not recorded.')} ${days ? `They hold ${esc(days)}.` : 'From when they hold is not recorded.'} ${r.site.tariffsConfirmed ? `Somebody compared them with a bill${f.confirmedAt ? ` (on ${esc(sayDay(localDate(new Date(f.confirmedAt), r.timezone ?? DEFAULT_TIMEZONE)))})` : ''}.` : `<strong>${r.site.tariffNote ? `${esc(r.site.tariffNote.charAt(0).toUpperCase() + r.site.tariffNote.slice(1))}.` : 'Nobody has confirmed these rates against a bill yet: they are placeholders, and the amount is provisional.'}</strong>`}`;
+}
+
 /** How the avoided emissions were worked out, or why there are none. A preview of a snapshot from before has the identifier only. */
 function factorText(r: ReportInput): string {
   const f = r.emissionFactor, id = r.site.emissionFactorId;
   if (!id) return '. No emission factor is registered for this territory, and Tropos does not use the one of another.';
   return `, calculated as generation × grid emission factor <code>${esc(id)}</code>${f ? `: ${f.kgPerKwh} kg of CO₂ for each kWh. Method: ${esc(f.method)}. Source: ${esc(f.source)}. Data: ${esc(f.vintage)}` : ''}.
-The factor is versioned and ${f?.status === 'approved' ? 'approved' : '<strong>under verification</strong>'}; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
+The factor is versioned and ${f?.status === 'approved' && !f.note ? 'approved' : '<strong>under verification</strong>'}.${f?.note ? ` ${esc(f.note)}` : ''} This is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
 }
 
 export function reportCsv(r: ReportInput): string {

@@ -7,7 +7,7 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { SupportCaseRequest, formatMoney, money, permissionsFor, type CurrencyCode, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, actorOf, audit, body, iso, newId, num, requireAuth } from './common';
+import { cut, actorOf, audit, body, iso, newId, num, requireAuth, sessionWh } from './common';
 import { ctxFor, hasPerm, siteAllowed, siteCondition, wholeOrg, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { decideRefund, processOutbox } from '../services/payments';
@@ -103,7 +103,7 @@ export function registerSupport(app: Hono<Env>, deps: Deps) {
       /** Of every amount in this case: the currency of the payment. null when nothing was paid (B57). */
       currency: (r.currency as string) ?? null,
       paidMinor: r.paid_minor == null ? null : num(r.paid_minor), refundedMinor: num(r.refunded_minor), paymentStatus: r.payment_status ?? null, receiptNumber: r.receipt_number ?? null,
-      evidence: r.session_id ? { energyKwh: r.meter_stop_wh != null ? (num(r.meter_stop_wh) - num(r.meter_start_wh)) / 1000 : null, sessionState: r.session_state, failureReason: r.failure_reason ?? null, source: 'measured' } : null,
+      evidence: r.session_id ? { energyKwh: ((wh) => (wh == null ? null : wh / 1000))(sessionWh(r.meter_start_wh, r.meter_stop_wh)), sessionState: r.session_state, failureReason: r.failure_reason ?? null, source: 'measured' } : null,
       assigneeUserId: r.assignee_user_id ?? null, assigneeName: r.assignee_user_id ? name.get(r.assignee_user_id) ?? null : null, decision: r.decision, decisionReason: r.decision_reason, ageHours: Math.round((now - Date.parse(iso(r.created_at)!)) / 360_000) / 10,
       createdAt: iso(r.created_at), updatedAt: iso(r.updated_at) })) });
   });

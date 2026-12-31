@@ -12,7 +12,7 @@
 // • Tropos does not send anything to chargers from this path.
 import { canTransition, type SessionState } from '@tropos/shared';
 import type { Deps } from '../modules/common';
-import { audit, newId, num, systemActor } from '../modules/common';
+import { audit, newId, num, sessionWh, systemActor } from '../modules/common';
 import type { ChargingService } from './charging';
 import { normalise, parseFrame, type ChargerEvent, type OcppVersion } from '../integrations/charging/ocpp';
 import type { Queryable } from '../db/db';
@@ -194,13 +194,25 @@ export function createCsmsIngest(deps: Deps, svc: ChargingService) {
     }
     // tx_ended
     return run(async (q) => {
-      const stop = e.meterStopWh ?? (t.meter_last_wh == null ? null : num(t.meter_last_wh));
+      // Without a final reading the last one counts, when there is one after the start: the first reading alone is no end.
+      const stop = e.meterStopWh ?? (t.meter_last_wh != null && (t.meter_start_wh == null || num(t.meter_last_wh) > num(t.meter_start_wh)) ? num(t.meter_last_wh) : null);
+      const below = stop != null && t.meter_start_wh != null && stop < num(t.meter_start_wh); // the database keeps no such pair (0012): the frame failed as a whole, and the session went on for ever
       await q.query(`UPDATE csms_transactions SET state='ended', meter_stop_wh=$2, ended_at=$3, stop_reason=$4, last_event_at=$3, offline_events=offline_events+$5, last_seq_no=coalesce($6,last_seq_no) WHERE id=$1`,
-        [t.id, stop, e.at, e.reason, e.offline ? 1 : 0, e.seqNo]);
-      if (!t.session_id || stop == null) return null;
+        [t.id, below ? null : stop, e.at, e.reason, e.offline ? 1 : 0, e.seqNo]);
+      if (!t.session_id) return null;
       const s = (await q.query<Row>('SELECT * FROM charging_sessions WHERE id=$1 FOR UPDATE', [t.session_id])).rows[0]!;
+      // No final reading, and nothing after the one at the start (or none at the start either): the energy is not known. The session used to be completed with
+      // 0 kWh and a price. It is held for a person, like one whose charger was lost, and nothing is charged.
+      if (!['completed', 'failed', 'finishing'].includes(s.state as string) && (stop == null || below || s.meter_start_wh == null || stop < num(s.meter_start_wh))) {
+        const why = s.meter_start_wh == null ? 'without a meter reading at the start' : stop == null ? 'without a meter reading after the start' : `with a meter reading (${stop} Wh) below the one at the start`;
+        await q.query(`UPDATE csms_transactions SET reconciliation='energy_mismatch', reconciliation_note=$2 WHERE id=$1`, [t.id, `ended ${why}: the energy is not known and nothing was charged`]);
+        if (canTransition(s.state as SessionState, 'interrupted')) await q.query(`UPDATE charging_sessions SET state='interrupted', ended_at=$2 WHERE id=$1`, [s.id, e.at]);
+        await audit(q, actor(source), { tenantId: s.tenant_id as string, action: 'charging.session.energy_unknown', category: 'charger', targetType: 'session', targetId: s.id as string, detail: { csmsTx: t.csms_tx_id, reason: `ended ${why}` } });
+        return null;
+      }
+      if (stop == null || below) return null;
       if (canTransition(s.state as SessionState, 'finishing')) {
-        await q.query(`UPDATE charging_sessions SET state='finishing', meter_stop_wh=$2, ended_at=$3, last_meter_wh=$2 WHERE id=$1`, [s.id, Math.max(stop, num(s.meter_start_wh)), e.at]);
+        await q.query(`UPDATE charging_sessions SET state='finishing', meter_stop_wh=$2, ended_at=$3, last_meter_wh=$2 WHERE id=$1`, [s.id, stop, e.at]);
         if (s.state === 'interrupted') {
           await q.query(`UPDATE csms_transactions SET reconciliation='recovered', reconciliation_note='session completed from CSMS meter values after the charger reconnected' WHERE id=$1`, [t.id]);
           await audit(q, actor(source), { tenantId: s.tenant_id as string, action: 'charging.session.recovered_offline', category: 'charger', targetType: 'session', targetId: s.id as string, detail: { csmsTx: t.csms_tx_id, meterStopWh: stop } });
@@ -223,6 +235,7 @@ export function createCsmsIngest(deps: Deps, svc: ChargingService) {
       const s = (await q.query<Row>('SELECT meter_start_wh, meter_stop_wh, state FROM charging_sessions WHERE id=$1', [sessionId])).rows[0];
       const t = (await q.query<Row>(`SELECT id, meter_start_wh, meter_stop_wh, reconciliation FROM csms_transactions WHERE session_id=$1 AND state='ended'`, [sessionId])).rows[0];
       if (!s || !t || s.state !== 'completed' || t.meter_start_wh == null || t.meter_stop_wh == null) return;
+      if (sessionWh(s.meter_start_wh, s.meter_stop_wh) == null) return;
       const csms = num(t.meter_stop_wh) - num(t.meter_start_wh), tropos = num(s.meter_stop_wh) - num(s.meter_start_wh);
       if (Math.abs(csms - tropos) > ENERGY_TOLERANCE(csms)) {
         await q.query(`UPDATE csms_transactions SET reconciliation='energy_mismatch', reconciliation_note=$2 WHERE id=$1`, [t.id, `Tropos billed ${tropos} Wh; CSMS reports ${csms} Wh`]);

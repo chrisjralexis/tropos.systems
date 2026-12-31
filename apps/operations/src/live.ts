@@ -286,16 +286,16 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const sessions = d.sessions as OperatorSession[];
     o.supportCommitments = null; // none is recorded or enforced; the prototype's response times were shown to operators (C.10.1)
     const daily = d.daily as DailySessions | null; // null: could not be loaded, which is not zero
-    const fc = fleetCounts(chargers), td = daily && todayTotals(daily);
+    const fc = fleetCounts(chargers), td = daily && todayTotals(daily), today = daily?.days.at(-1), many = (n: number) => `${n} session${n === 1 ? '' : 's'}`;
     const mtd = sumMoney((d.report?.sites ?? []).map((r: any) => r.gross));
     o.opKpis = [
       { label: 'CHARGERS ONLINE', value: String(fc.online), note: `of ${fc.live} in service${fc.planned ? ` · ${fc.planned} planned, not counted` : ''}`, color: '#14151A' },
       { label: 'CHARGERS OFFLINE', value: String(fc.offline), note: `${fc.faulted} with a faulted connector`, color: fc.offline ? '#C13B2E' : '#14151A' },
       { label: 'ACTIVE SESSIONS', value: daily ? String(daily.now.active) : '—', note: daily ? `across ${daily.now.activeSites} site${daily.now.activeSites === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#2B54D8' },
-      { label: 'ENERGY TODAY', value: td ? kwhS(td.energyKwh) : '—', note: td ? `${td.count} completed session${td.count === 1 ? '' : 's'}` : why('daily', 'session totals'), color: '#14151A' },
+      { label: 'ENERGY TODAY', value: td ? kwhS(td.energyKwh) : '—', note: td ? `${td.count} completed session${td.count === 1 ? '' : 's'}${today?.missingEnergy ? `, ${today.missingEnergy} without a meter reading` : ''}` : why('daily', 'session totals'), color: '#14151A' },
       { label: 'REVENUE TODAY', value: !td ? '—' : td.revenue.total == null ? (td.count ? '—' : cur + ' ' + money(0)) : sym(td.revenue.currency ?? cur) + ' ' + money(td.revenue.total),
-        note: !td ? why('daily', 'session totals') : td.revenue.mixed ? 'sessions in different currencies: not added together' : 'gross, VAT-inclusive', color: '#14151A' },
-      { label: 'REVENUE MTD', value: mtd.total == null ? '—' : sym(mtd.currency ?? cur) + ' ' + money(mtd.total), note: mtd.mixed ? 'sites report different currencies: not added together' : mtd.missing ? `gross, VAT-inclusive · excludes ${mtd.missing} site(s) with mixed currencies` : 'gross, VAT-inclusive', color: '#14151A' },
+        note: !td ? why('daily', 'session totals') : td.revenue.mixed ? 'sessions in different currencies: not added together' : today?.unpriced ? `gross, VAT-inclusive · ${many(today.unpriced)} without a price not in it` : 'gross, VAT-inclusive', color: '#14151A' },
+      { label: 'REVENUE MTD', value: mtd.total == null ? '—' : sym(mtd.currency ?? cur) + ' ' + money(mtd.total), note: mtd.mixed ? 'sites report different currencies: not added together' : mtd.missing ? `gross, VAT-inclusive · excludes ${mtd.missing} site(s) without one amount: several currencies, or no session with a price` : 'gross, VAT-inclusive', color: '#14151A' },
       { label: 'UTILISATION', value: pct(fc.utilisation), note: '30-day average', color: '#14151A' },
     ].slice(0, out.opKpis.length);
     const faulted = chargers.filter((c) => c.connectors.some((k) => k.status === 'faulted'));
@@ -502,7 +502,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     // Reporting period of the data on screen (month to date), never a fixed month.
     o.periodLabel = d.report?.period?.from ? monthToDate(String(d.report.period.from).slice(0, 10)) : 'Month to date';
     o.waterfall = [
-      L('Gross charging revenue', complete ? `${kwhS(kwh)} delivered · month to date` : 'Not totalled: sites report different currencies or a site has no single-currency amount', m(gross), true, '#174C4F'),
+      L('Gross charging revenue', complete ? `${kwhS(kwh)} delivered · month to date${R.sessionsWithoutPrice ? ` · without ${R.sessionsWithoutPrice} session${R.sessionsWithoutPrice === 1 ? '' : 's'} that ha${R.sessionsWithoutPrice === 1 ? 's' : 've'} no price` : ''}` : 'Not totalled: sites report different currencies or a site has no single-currency amount', m(gross), true, '#174C4F'),
       L('VAT collected', 'Payable to the tax authority', complete ? '−' + m(tax) : '—'),
       L('Net charging revenue (ex-VAT)', 'Calculated from priced sessions, before refunds', m(net), true, '#E3E52C'),
       L('Refunds processed (VAT-inclusive)', !revenueKnown ? why('report', 'revenue report') : R.refundsMixed ? 'Refunds in different currencies: not added together' : 'Decided this month, also for earlier sessions; their VAT share is not recorded per refund', !revenueKnown || R.refunds == null ? '—' : (R.refunds ? '−' : '') + money(R.refunds)),
@@ -651,7 +651,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       return { name, sites: ss.length, connectors: conns, evs: '—', perEv: '—', w: '0%', c: '#5F6270', label: 'NO EV DATA', sessionsLabel: !p ? '0' : p.suppressed ? 'withheld (privacy)' : String(p.sessions), energyLabel: !p ? '—' : p.suppressed ? 'withheld (privacy)' : kwhS(p.energyKwh), supFg: p?.suppressed ? '#5F6270' : '#14151A' }; });
     o.natNetworks = (n.byNetwork as any[]).map((x) => ({ name: x.network === 'reap' ? 'REAP Charge' : x.network === 'green' ? 'Green Power' : x.network === 'gog' ? 'Government of Grenada' : x.network, sessionsLabel: x.suppressed ? 'withheld (privacy)' : String(x.sessions), energyLabel: x.suppressed ? 'withheld (privacy)' : kwhS(x.energyKwh), supFg: x.suppressed ? '#5F6270' : '#14151A' }));
     o.ratioNote = 'EVs per parish are not available to Tropos (no vehicle-registry feed). The ratio test is shown as NO EV DATA rather than estimated.';
-    o.natKpis = out.natKpis.map((k: any) => ({ ...k, ...(({ 'EVS REGISTERED': { value: String(n.adoption.tropoRegisteredEvs), note: 'on Tropos — not the national registry' }, 'PUBLIC SITES': { value: String(n.infrastructure.liveSites), note: `${n.infrastructure.connectors} connectors` }, 'ENERGY YTD': { value: n.utilisation.energyKwh == null ? '—' : kwhS(n.utilisation.energyKwh), note: n.utilisation.suppressed ? 'withheld: fewer than five sessions' : `metered at Tropos charge points${n.utilisation.simulated ? ' (simulated chargers)' : ''}` }, 'CO₂ AVOIDED YTD': { value: n.emissions.avoidedKgCo2 == null ? '—' : (n.emissions.avoidedKgCo2 / 1000).toFixed(1) + ' t', note: `estimated · factor ${n.emissions.emissionFactorId} (to verify)` },
+    o.natKpis = out.natKpis.map((k: any) => ({ ...k, ...(({ 'EVS REGISTERED': { value: String(n.adoption.tropoRegisteredEvs), note: 'on Tropos — not the national registry' }, 'PUBLIC SITES': { value: String(n.infrastructure.liveSites), note: `${n.infrastructure.connectors} connectors` }, 'ENERGY YTD': { value: n.utilisation.energyKwh == null ? '—' : kwhS(n.utilisation.energyKwh), note: n.utilisation.suppressed ? 'withheld: fewer than five sessions' : n.utilisation.energyNote ? n.utilisation.energyNote : `metered at Tropos charge points${n.utilisation.simulated ? ' (simulated chargers)' : ''}` }, 'CO₂ AVOIDED YTD': { value: n.emissions.avoidedKgCo2 == null ? '—' : (n.emissions.avoidedKgCo2 / 1000).toFixed(1) + ' t', note: n.emissions.emissionFactorId ? `estimated · factor ${n.emissions.emissionFactorId}${n.emissions.factorNote ? ', not confirmed: no verified reduction' : ''}` : 'no emission factor for this territory' },
       // C.10.1: a label not listed above has no figure. It used to keep the design's sample ("2 · St. George, St. Mark").
       'NETWORK UPTIME': { value: '—', note: 'not reported to Tropos by every network' }, 'PARISHES BELOW RATIO': { value: '—', note: 'needs vehicle numbers by parish (no registry feed)' } } as any)[k.label] ?? { value: '—', note: 'not yet calculated from records' }) }));
     o.natCoverageNote = `${parishes.length} parish${parishes.length === 1 ? '' : 'es or dependencies'} with sites known to Tropos · year to date`;
@@ -855,7 +855,7 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     const maxKw = Math.max(1, ...prof.map((x) => x.avgKw ?? 0));
     // No system-load data: the grey bar mirrors the charging bar so nothing implies a known system curve.
     o.loadHours = prof.filter((x) => x.hour % 2 === 0).map((x) => { const ev = Math.round(((x.avgKw ?? 0) / maxKw) * 170) + 'px'; return { label: String(x.hour).padStart(2, '0'), sys: ev, ev, labelColor: x.hour >= 17 && x.hour < 21 ? '#14151A' : '#5F6270' }; });
-    o.gridSub = `${g.period.from} to ${lastDayOf(g.period.to)} · average public charging load by hour (measured). National system load: not available.`;
+    o.gridSub = `${g.period.from} to ${lastDayOf(g.period.to)} · average public charging load by hour (measured)${prof.some((x) => x.avgKw == null) ? '; an hour without a bar can be withheld, which is not zero' : ''}. National system load: not available.`;
     o.gridNarrative = g.chargingPeak ? `Charging peaks at ${String(g.chargingPeak.hour).padStart(2, '0')}:00 at ${g.chargingPeak.avgKw} kW on average; ${g.shareInEveningPeak == null ? '—' : Math.round(g.shareInEveningPeak * 100) + '%'} of charging energy falls in the 17:00–21:00 evening peak. The utility's system load and feeder data are not shared with Tropos, so contribution to the national peak cannot be calculated. ${g.recommendation.text}` : 'Fewer than five sessions in the period — the profile is suppressed.';
     o.gridKpis = [
       { label: 'SYSTEM PEAK', value: '—', note: 'No utility data feed', color: '#5F6270' },

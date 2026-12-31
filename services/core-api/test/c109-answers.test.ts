@@ -1,12 +1,12 @@
 // C.10.9: what sign-in, people and organisations, the operation of the platform, reporting to institutions and the rest of Energy answer,
-// held against docs/api/openapi.yaml. One walk through each; the rules themselves are tested where they belong. Synthetic data only.
+// held against docs/api/openapi.yaml (recovery mode: s51-recovery-mode). One walk through each; the rules themselves are tested where they belong. Synthetic data only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/http/app';
 import { sealAudit } from '../src/services/security';
 import { harness, U } from './helpers';
 import { describedAnswers, operationsOf, problemsOf } from './openapi';
 
-const AREA = /^\/(healthz|readyz)$|^\/v1\/(auth\/|me$|me\/(privacy|profile|export|erasure)$|users|invitations|memberships|tenants$|subscription$|access\/|notifications|meta$|capabilities$|territories$|emission-factors$|plans|integrations\/|system\/|platform\/(?!ai)|reports\/schedules|ecosystem\/|energy\/sites\/\{id\}\/(recommendations|ev-balance|copilot)$)/;
+const AREA = /^\/(healthz|readyz)$|^\/v1\/(auth\/|me$|me\/(privacy|profile|export|erasure)$|users|invitations|memberships|tenants$|subscription$|access\/|notifications|meta$|capabilities$|territories$|emission-factors$|plans|integrations\/|system\/|platform\/(?!ai|recovery)|reports\/schedules|ecosystem\/|energy\/sites\/\{id\}\/(recommendations|ev-balance|copilot)$)/;
 const SITE = 'esite_harbour_cold', IND = 'ops.charging_sessions';
 let h: Awaited<ReturnType<typeof harness>>, seen: Set<string>;
 beforeAll(async () => { h = await harness({ CROSS_PRODUCT_REPORTING: 'on' }); seen = describedAnswers(h, AREA); });

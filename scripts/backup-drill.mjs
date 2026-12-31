@@ -32,7 +32,18 @@ try {
 sh('scripts/db-backup.sh', [backups], { DATABASE_URL: src });
 sh('scripts/objects-backup.sh', [backups], { OBJECT_STORAGE_DIR: objects });
 const latest = (ext) => execFileSync('bash', ['-c', `ls -t ${backups}/*${ext} | head -1`]).toString().trim();
+// Stage 5.1: a restoration that stops half-way leaves a database into which nobody is let; one that comes to its end leaves recovery mode.
+const ask = async (url, text) => { const x = new pg.Client({ connectionString: url }); await x.connect(); try { return (await x.query(text)).rows ?? []; } finally { await x.end(); } };
+const phase = async () => JSON.parse(((await ask(dst, `SELECT shobj_description(oid, 'pg_database') AS c FROM pg_database WHERE datname = current_database()`))[0].c ?? 'tropos-recovery {}').slice(16)).phase;
+{
+  const damaged = path.join(work, 'damaged.dump'), bytes = readFileSync(latest('.dump')); writeFileSync(damaged, bytes.fill(0, Math.floor(bytes.length * 0.97), Math.floor(bytes.length * 0.98)));
+  copyFileSync(`${latest('.dump')}.manifest`, `${damaged}.manifest`); execFileSync('bash', ['-c', 'sha256sum damaged.dump > damaged.dump.sha256'], { cwd: work });
+  const r = spawnSync('scripts/db-restore.sh', [damaged], { encoding: 'utf8', env: { ...process.env, TARGET_DATABASE_URL: dst } });
+  if (!r.status || !/DID NOT COME TO ITS END/.test(r.stderr) || (await phase()) !== 'restoring') throw new Error(`a restoration that stopped half-way: status ${r.status}, phase ${await phase()}\n${r.stderr.slice(-600)}`);
+  await ask(dst, 'DROP SCHEMA public CASCADE'); await ask(dst, 'CREATE SCHEMA public');
+}
 sh('scripts/db-restore.sh', [latest('.dump')], { TARGET_DATABASE_URL: dst });
+if ((await phase()) !== 'recovery') throw new Error('the restored database is not in recovery mode');
 sh('scripts/objects-restore.sh', [latest('.tar.gz'), restored]);
 sh('scripts/db-verify.sh', [], { SOURCE_DATABASE_URL: src, TARGET_DATABASE_URL: dst });
 sh('node', ['scripts/backup-verify.mjs', dst, restored]);

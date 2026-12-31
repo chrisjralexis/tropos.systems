@@ -51,6 +51,7 @@ Folder: `services/core-api/src/modules`
 | [`privacy.ts`](../../../services/core-api/src/modules/privacy.ts) | Privacy self-service and governance. | `/v1/me` (6), `/v1/privacy` (5) |
 | [`public-data.ts`](../../../services/core-api/src/modules/public-data.ts) | Public reference data (Phase 6.7): read-only API over the public_* tables (migrations 0037, 0038). | `/v1/public-data` (8) |
 | [`recon-cases.ts`](../../../services/core-api/src/modules/recon-cases.ts) | Payment reconciliation cases (Phase 6.2 §11) — provider-neutral. | `/v1/payments` (8) |
+| [`recovery.ts`](../../../services/core-api/src/modules/recovery.ts) | A system that was restored from a backup: what has to be reconciled, ending once more what was ended after the backup, and the decision to open it (docs/58 §3). | `/v1/platform` (3) |
 | [`regional.ts`](../../../services/core-api/src/modules/regional.ts) | Regional (territory) configuration — centrally managed and versioned. | `/v1/territories`, `/v1/platform` (2) |
 | [`reports.ts`](../../../services/core-api/src/modules/reports.ts) | Reports of the charging business: operator, sessions per day, statement for the host of a site, and national totals with small groups withheld. | `/v1/reports` (4) |
 | [`saas.ts`](../../../services/core-api/src/modules/saas.ts) | SaaS commercial structure: plans, bundles, subscriptions, trials, licensed quantities, measured usage. | `/v1/plans`, `/v1/subscription`, `/v1/platform` (3) |
@@ -84,7 +85,12 @@ Folder: `services/core-api/src/services`
 | [`energy-basis.ts`](../../../services/core-api/src/services/energy-basis.ts) | Which readings count, and where each channel of a reading came from: the one place for both (C.11A). |
 | [`energy-connectors.ts`](../../../services/core-api/src/services/energy-connectors.ts) | Polling runner for read-only energy vendor connections (integration_connections, mode live_readonly). |
 | [`energy-report-input.ts`](../../../services/core-api/src/services/energy-report-input.ts) | What a client report of one facility and period says, gathered from the database: the same input for a preview (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. |
+| [`energy-report-input.ts`](../../../services/core-api/src/services/energy-report-input.ts) | What a client report of one facility and period says, gathered from the database: the same input for a preview (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. |
+| [`energy-report-input.ts`](../../../services/core-api/src/services/energy-report-input.ts) | What a client report of one facility and period says, gathered from the database: the same input for a preview (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. |
 | [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |
+| [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |
+| [`energy-report.ts`](../../../services/core-api/src/services/energy-report.ts) | Client reports (HTML for print/PDF, and CSV). REAP-branded, one renderer for the report family: performance (monthly / custom period), annual (adds month-by-month trend), maintenance, inspection. |
+| [`energy-tariff.ts`](../../../services/core-api/src/services/energy-tariff.ts) | From when to when the confirmed rates of a facility hold (migration 0101). |
 | [`engine.ts`](../../../services/core-api/src/services/engine.ts) | Background engine: advances simulated sessions, drains the payment outbox, emits simulator heartbeats and runs durable jobs (monitoring, retention, notifications, scheduled reports, maintenance plans, webhook processing). |
 | [`equipment.ts`](../../../services/core-api/src/services/equipment.ts) | The equipment that a facility had in a period, not the one it has today (C.10.7). |
 | [`evidence-sources.ts`](../../../services/core-api/src/services/evidence-sources.ts) | The sources of evidence that exist, by product (ADR-0013). |
@@ -109,6 +115,7 @@ Folder: `services/core-api/src/services`
 | [`public-data-power.ts`](../../../services/core-api/src/services/public-data-power.ts) | NASA POWER snapshot ingestion (Phase 6.7.3). Same guarantees as the World Bank ingestion (public-data.ts): per-source advisory lock, whole-bundle integrity check, suspension, licence-first storage, immutable versioned rows through … |
 | [`public-data.ts`](../../../services/core-api/src/services/public-data.ts) | Public-data ingestion (Phase 6.7). Reads a snapshot bundle (scripts/public-data/fetch-worldbank.mts) and records it in the public_* tables (migration 0037). |
 | [`public-records.ts`](../../../services/core-api/src/services/public-records.ts) | Storage of one parsed public-data record, shared by every source adapter (Phase 6.7.3). |
+| [`recovery.ts`](../../../services/core-api/src/services/recovery.ts) | Recovery mode: a system that was brought back from a backup lets nobody but platform administrators in, and starts no work, until one of them has said that access was reconciled (docs/58 §3). |
 | [`report-words.ts`](../../../services/core-api/src/services/report-words.ts) | The words of customer reports (B55; wording approved by REAP's owner on 22 December 2026, docs/qa/phase-c10.3b-report.md). |
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
 | [`session-evidence.ts`](../../../services/core-api/src/services/session-evidence.ts) | Tropos Driver as a source of evidence (services/evidence.ts, docs/120): what explains one session of the driver who asks, and what is still open. |
@@ -127,11 +134,12 @@ Folder: `services/core-api/src`
 
 | File | What it is for |
 |---|---|
+| [`auth/entra.ts`](../../../services/core-api/src/auth/entra.ts) | Microsoft Entra ID through the ordinary OIDC integration (docs/94 §6). |
 | [`auth/principal.ts`](../../../services/core-api/src/auth/principal.ts) | Who is calling, and what they may do (the authorisation model; see docs/handbook/06-security.md). |
 | [`auth/sessions.ts`](../../../services/core-api/src/auth/sessions.ts) | Tropos sessions. |
 | [`config.ts`](../../../services/core-api/src/config.ts) | Every setting of Tropos Core, its default, and the combinations that stop a deployment from starting. |
 | [`db/bootstrap.ts`](../../../services/core-api/src/db/bootstrap.ts) | Staging/production bootstrap helpers (no synthetic shortcuts). |
-| [`db/cli.ts`](../../../services/core-api/src/db/cli.ts) | Database commands of a deployment: migrate, seed, first administrator, verify, public statistics. |
+| [`db/cli.ts`](../../../services/core-api/src/db/cli.ts) | Database commands of a deployment: migrate, seed, first administrator, verify, recovery mode, public statistics. |
 | [`db/db.ts`](../../../services/core-api/src/db/db.ts) | Database access: a single interface over node-postgres (staging/prod) and PGlite (embedded Postgres for local dev, Replit demos and tests). |
 | [`db/identity.ts`](../../../services/core-api/src/db/identity.ts) | C.9V VG-04: the API's runtime database identity must not be the schema owner. |
 | [`db/migrate.ts`](../../../services/core-api/src/db/migrate.ts) | Applies the SQL files of database/migrations in order, once, and refuses a file that changed after it was applied. |
@@ -317,6 +325,7 @@ Folder: `apps/operations/src`
 | [`Invitation.tsx`](../../../apps/operations/src/Invitation.tsx) | Accept an organisation invitation in the browser (until C.7 it could only be accepted through the API). |
 | [`OpsApp.tsx`](../../../apps/operations/src/OpsApp.tsx) | Tropos Operations — application logic. Ported from the original Tropos design prototype (DCLogic class in design/claude-design-2026-11-30/Tropos Operations.dc.html) to a React class component. |
 | [`PlatformConsole.tsx`](../../../apps/operations/src/PlatformConsole.tsx) | Tropos platform administration screens and payment reconciliation. |
+| [`Recovery.tsx`](../../../apps/operations/src/Recovery.tsx) | A system that was restored from a backup, waiting for a platform administrator (docs/58 §3). |
 | [`SignIn.tsx`](../../../apps/operations/src/SignIn.tsx) | Sign-in screen for staging/production (managed identity provider). |
 | [`StorageReconciliation.tsx`](../../../apps/operations/src/StorageReconciliation.tsx) | C.9.6 §13 / §15.5: platform console for orphaned-object reconciliation, on Design System 2.0 components. |
 | [`Template.tsx`](../../../apps/operations/src/Template.tsx) | Shell: chrome, navigation, modals and toasts Ported from the original Tropos design prototype (design/claude-design-2026-11-30/Tropos Operations.dc.html) with tools/dc-to-react, then maintained by hand. |
@@ -561,6 +570,7 @@ Folder: `scripts`
 | [`consolidation-rehearsal.sh`](../../../scripts/consolidation-rehearsal.sh) | C.9V §8.1: disposable, LOCAL rehearsal of consolidating the release branch into main. |
 | [`container-smoke.mjs`](../../../scripts/container-smoke.mjs) | Container smoke test: checks the production image running under deploy/compose.staging.yml + deploy/compose.smoke.yml (mock IdP) from the outside, the way a load balancer and a browser would. |
 | [`db-backup.sh`](../../../scripts/db-backup.sh) | Logical backup of a Tropos PostgreSQL database (custom format, compressed), with a manifest of what is in it. |
+| [`db-recovery-mode.sh`](../../../scripts/db-recovery-mode.sh) | Puts a copy that a PROVIDER made (point-in-time recovery, a snapshot) into recovery mode, as scripts/db-restore.sh does by itself (Stage 5.1, docs/58 §3). |
 | [`db-restore.sh`](../../../scripts/db-restore.sh) | Restore a Tropos backup into an EMPTY target database, check it against the backup's manifest, then apply newer migrations. |
 | [`db-runtime-login.mjs`](../../../scripts/db-runtime-login.mjs) | C.9V VG-04: create (or refresh) a RUNTIME login for the API and worker on a disposable or rehearsal database, the way an administrator does on managed PostgreSQL (deploy/managed-db-setup.sql). |
 | [`db-since.sh`](../../../scripts/db-since.sh) | What would be missing if a backup were restored now? |
@@ -578,6 +588,7 @@ Folder: `scripts`
 | [`ds-adoption.mjs`](../../../scripts/ds-adoption.mjs) | C.9.6 §6.4: Design System 2.0 adoption, measured the same way before and after. node scripts/ds-adoption.mjs [baseRef] (default base 53e50c9, the C.9.6 starting commit) For each priority screen file it counts recurring … |
 | [`e2e-prepare.mjs`](../../../scripts/e2e-prepare.mjs) | Npm run e2e:prepare: builds what the browser tests open (playwright.config.ts): the four web applications, the public demonstration, and the Driver twice, once with its built-in demo data (dist-demo) and once against Tropos Core … |
 | [`edge-sizing.mjs`](../../../scripts/edge-sizing.mjs) | Edge sizing (staging gap ST-04): database, backup and request load for a number of gateways, from MEASURED row sizes. node scripts/edge-sizing.mjs --gateways 5 --devices 2 --parameters 4 --poll 60 --retention-days 365 node … |
+| [`energy-history.mjs`](../../../scripts/energy-history.mjs) | Energy readings from before migration 0099 that cannot be amounts of energy: below zero, or not a number. |
 | [`gallery-html.mjs`](../../../scripts/gallery-html.mjs) | Curated before/after gallery from two ui-gallery.mjs captures. node scripts/gallery-html.mjs docs/screenshots/c96 → writes gallery.html next to before/ and after/ |
 | [`gallery-validate.mjs`](../../../scripts/gallery-validate.mjs) | A gallery capture is evidence only if it shows the page it claims to show. |
 | [`gen-api-docs.ts`](../../../scripts/gen-api-docs.ts) | Generates docs/handbook/reference/api.md from docs/api/openapi.yaml (the contract the API is tested against, services/core-api/test/contract.test.ts) plus, for each operation, the source file that implements it. |
@@ -612,10 +623,13 @@ Folder: `scripts`
 | [`restore-check.sh`](../../../scripts/restore-check.sh) | Can the newest copy be restored? |
 | [`review-rehearsal.mjs`](../../../scripts/review-rehearsal.mjs) | Stage 4 (docs/121): a fourteen-day solar review rehearsed from the first file to the corrected report and the follow-up on site, on a REAL running system. |
 | [`rolling-restart.sh`](../../../scripts/rolling-restart.sh) | Planned rolling restart (or rolling update to a new image) of the two API replicas, one at a time. |
+| [`server-watch.mjs`](../../../scripts/server-watch.mjs) | Stage 6A: what Tropos cannot see from inside its containers. |
 | [`staging-acceptance-field-edge.mjs`](../../../scripts/staging-acceptance-field-edge.mjs) | ST-06: staging acceptance for Tropos Field and Tropos Edge, from the outside: people go through the web servers, the gateway through the Edge ingress, exactly as deployed. |
 | [`staging-acceptance.mjs`](../../../scripts/staging-acceptance.mjs) | The staging acceptance tests S1 to S19 (docs/80 §10) in one place, with evidence for each. |
 | [`staging-faults.mjs`](../../../scripts/staging-faults.mjs) | C.10.8, rehearsal only: what happens when a part of private staging fails, and what comes back by itself. |
+| [`staging-preflight.mjs`](../../../scripts/staging-preflight.mjs) | Stage 6A: can private staging be started from this computer with these settings? `npm run preflight:staging -- --env staging.env [--backup backup.env] [--json]` |
 | [`staging-recover.mjs`](../../../scripts/staging-recover.mjs) | C.10.8, rehearsal only: the way back. `node scripts/staging-rehearsal.mjs recover` (docs/58 §3, docs/42). |
+| [`staging-rehearsal-local.mjs`](../../../scripts/staging-rehearsal-local.mjs) | Stage 6A: the staging rehearsal WITHOUT Docker, called by `npm run rehearse:staging -- --without-docker`. |
 | [`staging-rehearsal.mjs`](../../../scripts/staging-rehearsal.mjs) | Rehearse private staging on one machine with the REAL staging files and the REAL staging settings. |
 | [`staging-smoke.mjs`](../../../scripts/staging-smoke.mjs) | Production-like local smoke test of the STAGING profile, against a mock OpenID provider. |
 | [`test-core-api.mjs`](../../../scripts/test-core-api.mjs) | Runs the tests of Core API in several parts at the same time (CI). |

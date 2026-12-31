@@ -17,7 +17,7 @@ import { BackHandler, Platform } from 'react-native';
 import { backTarget, nextStack } from './navigation';
 import { IS_LIVE } from '../data/live';
 import { useLiveDriver, type LiveDriver, type LiveHistoryItem } from './useLiveDriver';
-import { initialsOf, lastChargedLine, liveEvView, liveRetention, liveServices, monthView, vehicleView, type LiveEvView } from './liveMapping';
+import { deliveredText, initialsOf, lastChargedLine, liveEvView, liveRetention, liveServices, monthView, vehicleView, type LiveEvView } from './liveMapping';
 import { ledgerView, reportCall, reportTarget, siteTarget, type LedgerView, type ReportTarget } from './reports';
 import { amount, canStop, currencyLabel as curLabel, estimateMinor, isTerminal, paymentLine, PHASE_LABEL, phaseOf, settlementOf, SETTLEMENT_HEADLINE, taxLabel, type ChargingPhase } from './chargingFlow';
 import { useStationFilters } from './useStationFilters';
@@ -688,7 +688,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const lsVehicle = ls?.vehicleId ? live.vehicles.find((v) => v.id === ls.vehicleId) ?? null : null;
     // Stage 5: the factor of the territory where the car was charged. A territory without one has no estimate; Grenada's is for Grenada.
     const grid = EMISSION_FACTORS.find((f) => f.territory === (ls ? ls.territory : 'GD'));
-    const co2Kg = !grid ? null : ls ? (lsVehicle?.kmPerKwh != null ? avoidedTransportKg(finalKwhNum, lsVehicle.kmPerKwh, 8.1, grid) : null) : avoidedTransportKg(finalKwhNum, 6.1, 8.1, grid);
+    const co2Kg = !grid ? null : ls ? (lsVehicle?.kmPerKwh != null && (ls.price || ls.energyKwh.value != null) ? avoidedTransportKg(finalKwhNum, lsVehicle.kmPerKwh, 8.1, grid) : null) : avoidedTransportKg(finalKwhNum, 6.1, 8.1, grid);
     const phaseLabel = ls ? PHASE_LABEL[phaseOf(ls)] : null;
 
     // Live views: built from the session Tropos Core returned (never the design's sample values).
@@ -711,19 +711,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     })() : null;
     const liveCompleteView: LiveCompleteView | null = ls && isTerminal(phaseOf(ls)) ? (() => {
       const p = ls.price;
-      const st = settlementOf(ls);
+      const st = settlementOf(ls), noPrice = ls.state === 'failed' ? '0.00' : '—'; // nothing is charged for a session that did not start; any other without a price is not free
       const fee = (m: { amountMinor: number } | undefined) => (m && m.amountMinor > 0 ? amount(m.amountMinor) : null);
       const receiptNo = ls.receiptNumber ?? null;
       return {
         headline: SETTLEMENT_HEADLINE[st], ended: true, failed: ls.state === 'failed', failureReason: ls.failureReason,
-        kwh: ls.energyKwh.value == null ? (p ? p.energyKwh.toFixed(1) : '0.0') : (p?.energyKwh ?? ls.energyKwh.value).toFixed(1),
+        kwh: deliveredText(ls),
         elapsed: ls.startedAt ? `${mm}:${ss}` : '—',
         siteName: ls.siteName ?? lsSite?.name ?? ls.siteId,
         window: `${ls.siteName ?? lsSite?.name ?? ls.siteId} · ${ls.chargerOcppId ?? 'charger'} · connector ${ls.connectorNo}\n${at(ls.startedAt ?? ls.endedAt, { day: 'numeric', month: 'short', year: 'numeric' })}, ${at(ls.startedAt, { hour: '2-digit', minute: '2-digit' })} — ${at(ls.endedAt, { hour: '2-digit', minute: '2-digit' })}`,
         tariffLine: ls.tariff ? `${sessCur} ${amount(ls.tariff.energyPriceMinorPerKwh)} / kWh` : '—',
         idle: fee(p?.idle), sessionFee: fee(p?.sessionFee),
-        net: p ? amount(p.net.amountMinor) : '0.00', tax: p ? amount(p.tax.amountMinor) : '0.00',
-        taxLabel: taxLabel(ls.tariff?.taxRate, ls.territory), total: p ? amount(p.gross.amountMinor) : '0.00', currency: sessCur,
+        net: p ? amount(p.net.amountMinor) : noPrice, tax: p ? amount(p.tax.amountMinor) : noPrice,
+        taxLabel: taxLabel(ls.tariff?.taxRate, ls.territory), total: p ? amount(p.gross.amountMinor) : noPrice, currency: sessCur,
         payment: paymentLine(ls),
         receiptLine: receiptNo ? `Sandbox receipt ${receiptNo} · tariff ${p?.tariffVersionId ?? ls.tariff?.id ?? '—'} · not a tax invoice` : st === 'not_charged' ? 'No receipt: nothing was charged.' : st === 'under_review' ? 'No receipt yet: the payment is under review with the provider.' : st === 'pending' ? 'No receipt yet: the payment is being confirmed.' : 'No receipt yet: the payment was not taken.',
         receipt: p ? { id: receiptNo ?? ls.id, site: ls.siteName ?? ls.siteId, date: `${at(ls.endedAt, { day: 'numeric', month: 'short', year: 'numeric' })} · ${at(ls.startedAt, { hour: '2-digit', minute: '2-digit' })}`,
@@ -787,8 +787,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             id: v.id, ownership: v.ownership ?? 'personal',
             name: v.model, plate: v.plate, battery: `${v.batteryKwh} kWh`, connector: v.inlet,
             soc: v.soc.value == null || link === 'lost' ? null : Math.round(v.soc.value),
-            monthKwh: live.spending ? mine.kwh.toFixed(0) : '—', monthCostXcd: (personal[0]?.minor ?? 0) / 100, sessions: live.spending ? String(mine.sessions) : '—',
-            monthSpendLabel: live.spending ? (personal.length ? personal.map((x) => `${x.currency} ${(x.minor / 100).toFixed(2)}`).join(' · ') : mine.spend.length ? 'Fleet-billed' : live.walletCurrency ? `${curLabel(live.walletCurrency)} 0.00` : '0.00') : '—',
+            monthKwh: live.spending && mine.kwh != null ? mine.kwh.toFixed(0) : '—', monthCostXcd: (personal[0]?.minor ?? 0) / 100, sessions: live.spending ? String(mine.sessions) : '—',
+            monthSpendLabel: live.spending ? (personal.length ? personal.map((x) => `${x.currency} ${(x.minor / 100).toFixed(2)}`).join(' · ') : mine.spend.length ? 'Fleet-billed' : mine.sessions ? 'Not priced' : live.walletCurrency ? `${curLabel(live.walletCurrency)} 0.00` : '0.00') : '—',
             active: activeVehicle === i, link,
             linkLabel: link === 'manual' ? `${VEHICLE_LINK_LABEL.manual}${v.ownership === 'fleet' ? ' · FLEET' : ''}` : `${fresh}${simulated ? '' : ' · ' + (v.telematics.provider ?? 'vehicle').toUpperCase()}${v.ownership === 'fleet' ? ' · FLEET' : ''}`,
             assignment: v.assignment ? `Fleet vehicle · ${v.assignment.departureAt ? 'departs ' + hhmm(v.assignment.departureAt) : 'no departure set'}${v.assignment.requiredSocPct != null ? ' · needs ' + v.assignment.requiredSocPct + '%' : ''}` : undefined,
@@ -1068,7 +1068,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       liveSessionView, liveCompleteView, sessionOpen: !!ls && !isTerminal(phaseOf(ls)),
       sessionWindow: ls ? `${lsSite?.name ?? ls.siteId} · connector ${ls.connectorNo}\n${day(ls.startedAt)}, ${hhmm(ls.startedAt)} — ${hhmm(ls.endedAt)}` : '',
       invoiceLine: ls ? `Sandbox receipt ${(ls as { receiptNumber?: string | null }).receiptNumber ?? ls.id} · tariff ${ls.price?.tariffVersionId ?? '—'} · not a tax invoice` : 'Tax invoice INV-90418 · REAP Charge Ltd. · TIN 473-00-1182',
-      co2Line: ls ? (co2Kg == null ? (grid ? 'No CO₂ estimate: the vehicle or its efficiency is not known' : 'No CO₂ estimate: no emission factor is recorded for this territory') : `≈ ${Math.round(co2Kg)} kg CO₂ avoided vs petrol`) : `≈ 18 kg CO₂ avoided vs petrol`,
+      co2Line: ls ? (co2Kg == null ? (grid ? 'No CO₂ estimate: the energy, the vehicle or its efficiency is not known' : 'No CO₂ estimate: no emission factor is recorded for this territory') : `≈ ${Math.round(co2Kg)} kg CO₂ avoided vs petrol`) : `≈ 18 kg CO₂ avoided vs petrol`,
       paidLine: liveCompleteView ? liveCompleteView.payment.text : 'Paid with Visa ···· 4417',
       settledLabel: liveCompleteView ? liveCompleteView.payment.tag : 'SETTLED',
       phase: livePhase,

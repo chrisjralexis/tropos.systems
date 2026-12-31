@@ -9,5 +9,5 @@ export const MONEY_KPIS: ReadonlySet<string> = new Set(['estimated_savings', 'sy
 export const withoutMoney = (k: KpiValue): KpiValue => (MONEY_KPIS.has(k.id) ? { id: k.id, value: null, unit: k.unit, provenance: 'unavailable' } : k);
 /** The summary of a facility without its amounts. */
 export function hideMoney<T extends Pick<EnergySiteSummaryDto, 'estimatedSavings' | 'systemSavings' | 'figureNotes'> & Partial<Pick<EnergySiteSummaryDto, 'partialFigures'>>>(s: T): T {
-  return { ...s, ...(s.partialFigures ? { partialFigures: s.partialFigures.filter((k) => k === 'selfConsumption' || k === 'selfSufficiency') } : {}), estimatedSavings: null, systemSavings: null, figureNotes: { ...s.figureNotes, estimatedSavings: null, systemSavings: null } };
+  return { ...s, ...(s.partialFigures ? { partialFigures: s.partialFigures.filter((k) => k === 'selfConsumption' || k === 'selfSufficiency') } : {}), estimatedSavings: null, systemSavings: null, ...('tariffNote' in s ? { tariffNote: null } : {}), figureNotes: { ...s.figureNotes, estimatedSavings: null, systemSavings: null } };
 }

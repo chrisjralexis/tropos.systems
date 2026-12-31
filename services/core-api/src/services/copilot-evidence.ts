@@ -45,7 +45,7 @@ export function copilotCautions(evidence: Evidence[], basis: DataBasis, service:
   // What the meters could not prove against each other stays beside the figure here as well (domain/solar-use.ts).
   const unsure = items.filter((e) => e.value !== null && /\bnot checked: |could not be compared|only roughly|\baccount for\b/.test(e.note ?? ''));
   if (unsure.length) out.push({ kind: 'assumption', text: `The other meters do not confirm these, or only in part. ${list(unsure)}.`, evidence: unsure.map((e) => e.ref) });
-  const assumed = items.filter((e) => e.value !== null && /placeholders/.test(e.note ?? ''));
+  const assumed = items.filter((e) => e.value !== null && /placeholders|site tariffs are confirmed only/.test(e.note ?? ''));
   if (assumed.length) out.push({ kind: 'assumption', text: `These rest on values that nobody has confirmed. ${list(assumed)}.`, evidence: assumed.map((e) => e.ref) });
   // Alarms recorded as critical or major are the plant's own severity, not a judgement made here.
   const faults = items.find((e) => e.ref === ref('fault_history')), counts = /critical (\d+), major (\d+)/.exec(faults?.note ?? '');

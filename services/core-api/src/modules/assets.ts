@@ -67,24 +67,31 @@ export function registerAssets(app: Hono<Env>, deps: Deps) {
   const SitePatch = z.object({ name: z.string().trim().min(3).max(120).optional(), dcKwp: z.number().positive().max(100_000).optional(), refYieldPerDay: z.number().min(2).max(7).optional(),
     acKw: z.number().positive().max(100_000).optional(), lat: z.number().min(11.9).max(12.6).optional(), lng: z.number().min(-61.85).max(-61.3).optional(), commissionedOn: NO_DIRECT_COMMISSIONING, targetCommissioningOn: z.iso.date().optional(),
     importTariffMinorPerKwh: z.number().int().min(0).max(1000).optional(), exportCreditMinorPerKwh: z.number().int().min(0).max(1000).optional(),
-    /** Somebody has compared both rates with the bill of the utility. A rate that is changed without saying so is a placeholder again (stage 5: no door wrote the mark, and a changed rate kept it). */ tariffsConfirmed: z.boolean().optional() });
+    /** Somebody has compared both rates with the bill of the utility. A rate that is changed without saying so is a placeholder again (stage 5: no door wrote the mark, and a changed rate kept it). */ tariffsConfirmed: z.boolean().optional(),
+    /** Where both rates come from and on which days they hold; null takes an entry back. */ tariffSource: z.string().trim().min(3).max(300).nullable().optional(), tariffEffectiveFrom: z.iso.date().nullable().optional(), tariffEffectiveTo: z.iso.date().nullable().optional() });
   app.post('/v1/energy/sites/:id/update', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, SitePatch);
     const s = await writable(p, c.req.param('id'));
     await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
-      const before = (await q.query<Row>('SELECT *, target_commissioning_on::text AS target_commissioning_on FROM energy_sites WHERE id=$1 FOR UPDATE', [s.id])).rows[0]!;
+      const before = (await q.query<Row>('SELECT *, target_commissioning_on::text AS target_commissioning_on, tariff_effective_from::text AS tariff_effective_from, tariff_effective_to::text AS tariff_effective_to FROM energy_sites WHERE id=$1 FOR UPDATE', [s.id])).rows[0]!;
       const rate = (given: number | undefined, column: string) => given !== undefined && num(before[column]) !== given;
       const otherRate = rate(req.importTariffMinorPerKwh, 'import_tariff_minor_per_kwh') || rate(req.exportCreditMinorPerKwh, 'export_credit_minor_per_kwh');
       const confirmed = req.tariffsConfirmed ?? (otherRate ? false : !!before.tariffs_confirmed);
-      await q.query(`UPDATE energy_sites SET tariffs_confirmed=$11, name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
+      // Source and days belong to the rates: with another rate they are said again, or are not known.
+      const about = <T,>(given: T | null | undefined, column: string) => (given !== undefined ? given : otherRate ? null : (before[column] as T | null));
+      const tariff = { tariffSource: about(req.tariffSource, 'tariff_source'), tariffEffectiveFrom: about(req.tariffEffectiveFrom, 'tariff_effective_from'), tariffEffectiveTo: about(req.tariffEffectiveTo, 'tariff_effective_to') };
+      if (tariff.tariffEffectiveFrom && tariff.tariffEffectiveTo && tariff.tariffEffectiveTo < tariff.tariffEffectiveFrom) throw new ApiError('bad_request', 'the last day of the tariffs is before their first day');
+      const same = confirmed && !!before.tariffs_confirmed && req.tariffsConfirmed === undefined; // an edit of something else confirms nothing anew
+      await q.query(`UPDATE energy_sites SET tariffs_confirmed=$11, tariff_source=$12, tariff_effective_from=$13::date, tariff_effective_to=$14::date, tariffs_confirmed_by=$15, tariffs_confirmed_at=$16, name=coalesce($2,name), dc_kwp=coalesce($3,dc_kwp), ref_yield_kwh_per_kwp_day=coalesce($4,ref_yield_kwh_per_kwp_day),
         import_tariff_minor_per_kwh=coalesce($5,import_tariff_minor_per_kwh), export_credit_minor_per_kwh=coalesce($6,export_credit_minor_per_kwh),
         ac_kw=coalesce($7,ac_kw), target_commissioning_on=coalesce($10::date,target_commissioning_on),
         -- Surveyed coordinates replace approximate ones (both must be given).
         lat=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $8 ELSE lat END, lng=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN $9 ELSE lng END,
         location_precision=CASE WHEN $8::float8 IS NOT NULL AND $9::float8 IS NOT NULL THEN 'surveyed' ELSE location_precision END WHERE id=$1`,
-        [s.id, req.name ?? null, req.dcKwp ?? null, req.refYieldPerDay ?? null, req.importTariffMinorPerKwh ?? null, req.exportCreditMinorPerKwh ?? null, req.acKw ?? null, req.lat ?? null, req.lng ?? null, req.targetCommissioningOn ?? null, confirmed]);
-      const changes = changesOf(before, { ...req, tariffsConfirmed: confirmed }, { tariffsConfirmed: 'tariffs_confirmed', name: 'name', dcKwp: 'dc_kwp', refYieldPerDay: 'ref_yield_kwh_per_kwp_day', acKw: 'ac_kw', lat: 'lat', lng: 'lng', targetCommissioningOn: 'target_commissioning_on',
+        [s.id, req.name ?? null, req.dcKwp ?? null, req.refYieldPerDay ?? null, req.importTariffMinorPerKwh ?? null, req.exportCreditMinorPerKwh ?? null, req.acKw ?? null, req.lat ?? null, req.lng ?? null, req.targetCommissioningOn ?? null, confirmed,
+          tariff.tariffSource, tariff.tariffEffectiveFrom, tariff.tariffEffectiveTo, !confirmed ? null : same ? before.tariffs_confirmed_by : p.userId, !confirmed ? null : same ? before.tariffs_confirmed_at : deps.now().toISOString()]);
+      const changes = changesOf(before, { ...req, tariffsConfirmed: confirmed, ...tariff }, { tariffsConfirmed: 'tariffs_confirmed', tariffSource: 'tariff_source', tariffEffectiveFrom: 'tariff_effective_from', tariffEffectiveTo: 'tariff_effective_to', name: 'name', dcKwp: 'dc_kwp', refYieldPerDay: 'ref_yield_kwh_per_kwp_day', acKw: 'ac_kw', lat: 'lat', lng: 'lng', targetCommissioningOn: 'target_commissioning_on',
         importTariffMinorPerKwh: 'import_tariff_minor_per_kwh', exportCreditMinorPerKwh: 'export_credit_minor_per_kwh' });
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'energy.site.updated', category: 'energy', targetType: 'energy_site', targetId: s.id as string, detail: { changes } });
     });

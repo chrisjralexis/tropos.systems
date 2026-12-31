@@ -42,7 +42,7 @@ describe('regional money (no hard-coded currency)', () => {
     const r = await get(U.host, '/v1/reports/host-statement?format=csv');
     expect(r.status).toBe(200);
     const head = r.text.replace('﻿', '').split('\r\n')[0];
-    expect(head).toBe('site_id,site,agreement,sessions,energy_kwh,currency,gross,net,vat,host_share_pct,host_share');
+    expect(head).toBe('site_id,site,agreement,sessions,energy_kwh,currency,gross,net,vat,host_share_pct,host_share,amounts_complete');
     expect(head).not.toMatch(/xcd/i);
   });
 

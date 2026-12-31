@@ -48,6 +48,7 @@ export async function decideRefund(q: Queryable, actor: Actor, input: { paymentI
 
 /** Execute queued provider operations. Safe to call concurrently and repeatedly. */
 export async function processOutbox(deps: Deps, limit = 20): Promise<{ done: number; failed: number }> {
+  if (await deps.recovery.waiting()) return { done: 0, failed: 0 }; // also when a request asks for it
   const ops = (await deps.db.sys((q) => q.query<Row>(
     `SELECT o.*, p.provider, p.provider_ref, p.currency, p.user_id FROM payment_operations o JOIN payments p ON p.id=o.payment_id
      WHERE o.state='pending' ORDER BY o.created_at LIMIT $1`, [limit]))).rows;

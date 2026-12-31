@@ -22,6 +22,7 @@ import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
 import { territoryFactor } from '../services/aggregate';
+import { tariffRecord, tariffStanding } from '../services/energy-tariff';
 import { batteryDays } from '../services/equipment';
 import { solarDaysOf } from '../services/solar-use-sql';
 import { keepFinding, mayOrderFor, oneAtATime, OutputFindingIn } from './evidence';
@@ -149,7 +150,7 @@ export async function summarise(q: Queryable, sites: Row[], from: Date, to: Date
         selfConsumption: said(use?.selfConsumption), selfSufficiency: said(use?.solarShare), estimatedSavings: said(use?.solarEnergy) ?? noTariff, systemSavings: use?.battery ? said(use.wholeSystem) ?? noTariff : null },
       partialFigures: [...(part(use?.selfConsumption) ? ['selfConsumption' as const] : []), ...(part(use?.solarShare) ? ['selfSufficiency' as const] : []), ...(part(use?.solarEnergy) ? ['estimatedSavings' as const] : []), ...(use?.battery && part(use.wholeSystem) ? ['systemSavings' as const] : [])],
       solarEvidence: use && solar.has(s.id as string) ? { battery: use.battery, ...use.evidence } : null,
-      tariffsConfirmed: !!s.tariffs_confirmed,
+      ...(({ confirmed, note }) => ({ tariffsConfirmed: confirmed, tariffNote: note }))(tariffStanding(s, service[at]!, zoneOf(s))),
       dataCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service) / expectedIntervals) : null,
       daylightCompleteness: expectedIntervals ? Math.min(1, num(a?.n_service_day) / Math.max(1, Math.round(service[at]!.days * DAYLIGHT_INTERVALS))) : null, // C.10.9
       // Telemetry freshness: latest complete 15-min interval. live ≤ 2 h, stale beyond, unavailable if none.
@@ -262,7 +263,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         LEFT JOIN LATERAL (SELECT id, title FROM work_orders WHERE alarm_id=a.id AND state NOT IN ('done','cancelled') ORDER BY created_at LIMIT 1) w ON true
         WHERE a.energy_site_id=$1 ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`, [s.id])).rows;
       const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
-      const tariffs = { importMinorPerKwh: num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null };
+      const tariffs = { importMinorPerKwh: num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null, confirmed: !!s.tariffs_confirmed, ...tariffRecord(s) };
       return { summary, tariffs, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
@@ -333,9 +334,10 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     // Charging sessions are read through the privileged path, aggregated only (no driver or vehicle fields).
     const sessions = chargingSiteId ? (await deps.db.sys((q) => q.query<Row>(`SELECT started_at, ended_at, (meter_stop_wh - meter_start_wh) wh FROM charging_sessions
       WHERE site_id=$1 AND state='completed' AND started_at IS NOT NULL AND ended_at > started_at AND ended_at >= $2 AND started_at < $3`, [chargingSiteId, per.from.toISOString(), per.to.toISOString()]))).rows : [];
-    const Q = 900_000;
+    const Q = 900_000, unmetered = sessions.filter((x) => x.wh == null).length, life = serviceOf(out.s, per.from, per.to);
     const ev = new Map<number, number>(); // kWh per 15-min interval, spread evenly over each session (calculated)
     for (const x of sessions) {
+      if (x.wh == null) continue; // a meter reading is missing: its energy is not known, and it was counted as 0
       const a = new Date(x.started_at as string).getTime(), b = new Date(x.ended_at as string).getTime();
       const kw = num(x.wh) / 1000 / ((b - a) / 3_600_000);
       for (let t = Math.floor(a / Q) * Q; t < b; t += Q) {
@@ -343,18 +345,22 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         if (overlap > 0) ev.set(t, (ev.get(t) ?? 0) + (kw * overlap) / 3_600_000);
       }
     }
-    let gen: number | null = null, load: number | null = null, evKwh = 0, evInSurplus = 0, missing = 0, unknown = 0; // null: nobody knows; never 0 (C.11A)
+    let gen: number | null = null, load: number | null = null, evInSurplus = 0, missing = 0, compared = 0; // null: nobody knows; never 0 (C.11A)
+    // The energy of the charging comes from the chargers. It used to be added up over the readings of the facility: without any, 3 sessions had 0 kWh.
+    // It is compared up to the newest reading of the facility: what was charged after it is not a gap, because no reading is due yet.
+    const newest = out.iv.length ? new Date(out.iv.at(-1)!.interval_start as string).getTime() : -Infinity; let evKwh = 0, evService = 0;
+    for (const [t, e] of ev) { if (t < per.from.getTime() || t >= per.to.getTime()) continue; evKwh += e; if (t >= life.from.getTime() && t < life.to.getTime() && t <= newest) evService += e; }
     for (const r of out.iv) {
       const t = new Date(r.interval_start as string).getTime();
       const e = ev.get(t) ?? 0;
-      evKwh += e;
       if (r.generation_kwh == null) missing++; else gen = (gen ?? 0) + num(r.generation_kwh);
       if (r.consumption_kwh != null) load = (load ?? 0) + num(r.consumption_kwh);
       // A surplus needs both. Without the demand of the site, all of its generation used to count as surplus.
-      if (r.generation_kwh == null || r.consumption_kwh == null) { if (e > 0) unknown += e; continue; }
+      if (r.generation_kwh == null || r.consumption_kwh == null) continue;
+      compared += e;
       evInSurplus += Math.min(e, Math.max(0, num(r.generation_kwh) - num(r.consumption_kwh)));
     }
-    const known = gen != null && load != null && unknown <= evKwh * (1 - MIN_COVERAGE); // the share is said only when (nearly) all of the charging can be compared
+    const known = gen != null && load != null && !unmetered && evService - compared <= evService * (1 - MIN_COVERAGE) + 1e-9; // the share is said only when (nearly) all of the charging can be compared
     const r1 = (x: number) => Math.round(x * 10) / 10;
     const expected = Math.round(per.days * 96);
     const few = !!chargingSiteId && sessions.length > 0 && sessions.length < deps.cfg.HOST_REPORT_MIN_SESSIONS;
@@ -363,13 +369,14 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       generationKwh: { value: gen == null ? null : r1(gen), source: gen == null ? 'unavailable' : out.iv.some((r) => r.quality === 'simulated') ? 'simulated' : 'reported' },
       siteDemandKwh: { value: load == null ? null : r1(load), source: load == null ? 'unavailable' : out.iv.some((r) => r.quality === 'simulated') ? 'simulated' : 'reported' },
       evChargingKwh: !chargingSiteId ? { value: null, source: 'unavailable', note: 'no charging site is linked to this energy site' }
-        : few ? { value: null, source: 'suppressed', note: `fewer than ${deps.cfg.HOST_REPORT_MIN_SESSIONS} sessions in the period` } : { value: r1(evKwh), source: 'measured', sessions: sessions.length },
-      evFromSolarSurplusKwh: few ? { value: null, source: 'suppressed' } : chargingSiteId && !known ? { value: null, source: 'unavailable', note: 'needs generation and site demand for the same intervals' } : chargingSiteId ? { value: r1(evInSurplus), source: 'calculated', note: 'per 15-min interval: min(EV energy, PV surplus over site demand); assumes the charger is metered separately from site demand' } : { value: null, source: 'unavailable' },
-      solarShareOfEv: few ? { value: null, source: 'suppressed' } : chargingSiteId && known && evKwh > 0 ? { value: Math.round((evInSurplus / evKwh) * 1000) / 1000, source: 'calculated' } : { value: null, source: 'unavailable' },
+        : few ? { value: null, source: 'suppressed', note: `fewer than ${deps.cfg.HOST_REPORT_MIN_SESSIONS} sessions in the period` } : unmetered === sessions.length && unmetered ? { value: null, source: 'unavailable', sessions: sessions.length, note: 'no session of the period has both meter readings' }
+        : { value: r1(evKwh), source: 'measured', sessions: sessions.length, ...(unmetered ? { note: `${unmetered} of ${sessions.length} sessions have no meter reading at their start or end; their energy is not in this figure` } : {}) },
+      evFromSolarSurplusKwh: few ? { value: null, source: 'suppressed' } : chargingSiteId && !known ? { value: null, source: 'unavailable', note: unmetered ? 'needs the meter readings of every session' : 'needs generation and site demand for the same intervals' } : chargingSiteId ? { value: r1(evInSurplus), source: 'calculated', note: 'per 15-min interval: min(EV energy, PV surplus over site demand); assumes the charger is metered separately from site demand' } : { value: null, source: 'unavailable' },
+      solarShareOfEv: few ? { value: null, source: 'suppressed' } : chargingSiteId && known && evService > 0 ? { value: Math.round((evInSurplus / evService) * 1000) / 1000, source: 'calculated' } : { value: null, source: 'unavailable' },
       completeness: { intervals: out.iv.length, expected, missing },
       gridImportKwh: { value: null, source: 'unavailable', note: 'no utility meter feed; import is not inferred' },
       mode: 'recommend', controlEnabled: false,
-      advisory: !few && chargingSiteId && known && evKwh > 0 && evInSurplus / evKwh < 0.5
+      advisory: !few && chargingSiteId && known && evService > 0 && evInSurplus / evService < 0.5
         ? 'Less than half of EV charging used solar surplus. Encourage daytime charging (see the charging-window recommendation); no equipment is controlled automatically.'
         : null,
     });

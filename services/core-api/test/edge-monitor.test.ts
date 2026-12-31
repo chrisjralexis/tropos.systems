@@ -67,6 +67,7 @@ describe('signals', () => {
     await runEdgeMonitor(h.deps);
     expect(await open()).toEqual(['data_loss', 'deliveries_rejected', 'equipment_unreachable', 'offline', 'queue_backlog', 'telemetry_stale']);
     expect(sent()).toEqual([`edge.offline.${G}`]);
+    expect(sink.sent.at(-1)!.summary).toMatch(/has not been in contact\. This is about the connection: whether the facility produces is not known$/); // Stage 6A
     await seen(); await batch(4); await runEdgeMonitor(h.deps);
     expect(await open()).toEqual([]);
   });

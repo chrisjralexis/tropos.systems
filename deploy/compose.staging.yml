@@ -37,7 +37,12 @@
 #   TROPOS_IMAGE=ghcr.io/<org>/tropos@sha256:<digest> docker compose -f deploy/compose.staging.yml up -d
 #   (Dokploy: add -f deploy/compose.dokploy.yml; local rehearsal: add -f deploy/compose.staging.local.yml)
 #   Validate first: node scripts/check-deploy.mjs
+# Stage 6A: without a limit Docker keeps every line for ever, and the disk of the server fills up. 5 × 20 MB for each container; older lines belong in the
+# log service, if REAP chooses one. After an incident copy the logs before a container is replaced (docs/58 §9).
+x-logging: &logging
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
 x-image: &image
+  <<: *logging
   image: ${TROPOS_IMAGE:?approved release image by digest, e.g. ghcr.io/<org>/tropos@sha256:<digest> (docs/79)}
   restart: unless-stopped
   stop_grace_period: 20s                    # C.9.2.8: longer than SHUTDOWN_GRACE_MS (10 s) so in-flight requests finish
@@ -58,6 +63,7 @@ x-api-env: &api-env
   OIDC_EMAIL_VERIFIED: required             # invitations need the IdP's email_verified=true
   SESSION_SECRET: ${SESSION_SECRET:?≥32 random characters}
   SESSION_SECRET_PREVIOUS: ${SESSION_SECRET_PREVIOUS:-}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}   # Stage 6A: the longest that a sign-in lasts; who is blocked only at the identity provider keeps an open session that long (docs/94 §6.4)
   RATE_LIMIT_STORE: postgres                # shared across instances
   TRUSTED_PROXY_HOPS: "2"                   # reverse proxy + web server (BFF). Pinned: a routed API needs its own service with 1
   DEPLOYMENT_PROFILE: beta_staging         # docs/52: simulates chargers/payments/telematics. Pinned (C.9.1)
@@ -151,6 +157,7 @@ services:
     # (the request never reached a replica), so no write is ever replayed. X-Forwarded-For is passed through unchanged,
     # so TRUSTED_PROXY_HOPS stays as it is. Not a protection against host failure: both replicas share one VM.
     image: ${API_LB_IMAGE:-haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62}
+    <<: *logging
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -230,6 +237,7 @@ services:
     # 17 Dec 2026 with 0 HIGH/CRITICAL. The previous digest (cc5dfc09…, 7 HIGH) is retired. Staging acceptance of the
     # scanner remains an owner decision (Gate C). check-deploy refuses a tag; override only with a reviewed digest.
     image: ${CLAMAV_IMAGE:-clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd}
+    <<: *logging
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]     # its entrypoint drops from root to the clamav user (allowed)
     mem_limit: 3g                                # signatures load into memory (~1.5 GB, more during updates)

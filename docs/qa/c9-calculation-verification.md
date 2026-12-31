@@ -86,3 +86,53 @@ Already covered by:
 - [c7-disclosure-assurance-matrix.md](c7-disclosure-assurance-matrix.md): disclosure control.
 
 C.9.0 changed neither; both suites still pass.
+
+## 5. Missing information (review of 31 December 2026)
+
+The question for every calculation was: when a value was never recorded, can the reader be shown zero, 100 %, "complete", "in order", a confirmed saving, a verified reduction of emissions or a finished job? The expected values were worked out from what the records mean before the program was asked. All data is synthetic. The work was done by an AI agent and is no independent assurance.
+
+The finances of a fleet (`modules/fleet.ts` and its screens) were corrected in separate work and are not in these tables.
+
+### Found and corrected
+
+| Where | What a person saw | Now | Test |
+|---|---|---|---|
+| Session without the reading at its start: list of sessions, evidence of a support case, receipt | The whole register of the charger as the energy of one session, for example 5,000 kWh | "—"; the receipt says that a reading is missing | `missing-data` |
+| Pricing of such a session (`services/charging.ts`) | Would have been priced and captured for the whole register. No door led there except an empty `meterStart`, which was read as 0 | Held as *interrupted* with an alert; nothing is priced or captured, whatever the way of paying | `missing-data` |
+| Messages of a charger (OCPP): `null` or an empty text as a reading | 0 Wh: a bill for the whole register (start), or a session completed with 0 kWh (end) | No reading | `missing-data` |
+| End of a transaction without a reading after the start, or with one below it | Completed with 0 kWh and a price; or the message failed and the session went on for ever | *Interrupted*, and on the list of transactions for review with the reason | `missing-data` |
+| Reports of the operator, of a day, of a charger, statement for the owner of a site (also CSV) | 0 kWh, EC$ 0.00, a share of EC$ 0.00 and 0 % use for sessions of which nothing was recorded | Empty when no session has the value; otherwise the figure and how many sessions are not in it | `missing-data`, `missing-readings` (Operations) |
+| National report, decarbonisation report, load by hour | 0 MWh, 0 t avoided, 0 kW | Empty, source "unavailable"; `energyComplete` says when a part is missing, without a number | `missing-data` |
+| Spending of a driver, Home, Garage, the page after a session | 0 kWh, 0.00; an unpriced session counted as unpaid; "0.0 kWh delivered", and 0 kg of CO₂ | "—", counted as unpriced | `missing-data`, `missing-readings` (Driver) |
+| Charging beside a facility (`ev-balance`) | 0 kWh "measured" for five sessions when the facility itself had no readings | The energy of the chargers; the solar share only when nearly all of it up to the newest reading can be compared | `missing-data` |
+| Load of a depot | A vehicle that charges with an unknown power counted as 0 kW, so the connection had room | Load and room not known, with the reason | `missing-data` |
+| Cycles of a battery | A second battery without a recorded capacity was left out of the division: too many cycles | "—" with the reason | `missing-data` |
+| Usage per day (input to invoices) | 0 kWh for a day that nobody measured | No figure for that day, and an alert | `missing-data` |
+| Journal for accounting | An amount whose VAT was never recorded stood as revenue without VAT, without a word | The same lines, marked, and listed in `vatNotRecorded`. No rate is guessed | `missing-data` |
+| Emission factor | "To verify" only; nothing said that its validity is over, and a factor marked approved would have counted for ever | Unit, years, validity, days and approval are fields; without a recorded approval inside its validity a figure is an estimate and no report is official | `factor-and-tariff` |
+| Tariff of a facility | A rate confirmed today was "confirmed" for every earlier year | Source, days, who and when; a period outside these days is not confirmed | `factor-and-tariff` |
+| Electricity supplied in a country, exports partly reported | "A lower bound", although it can be too high | Says that it can be too high | |
+| Register of projects | Projects without a stated capacity were counted, and missing from the MW without a word | How many state none | |
+
+### Examined and right
+
+| Where | Why the zero or the default is right |
+|---|---|
+| Energy page, portfolio, indicators, reports, chart by day | Each channel is empty without a reading; coverage, daylight and "only the night" are said; a sum of facilities says how many are in it. A bar without a value is not drawn, and the day is marked |
+| Availability of the plant and of inverters | Needs 95 % of the daylight; empty when nothing reports faults |
+| Savings and change of the bill (`solar-use.ts`, `solar-use-sql.ts`) | The `coalesce(…, 0)` there measure what a missing meter could hide; the figure is withheld when that is too much (stage 1) |
+| Output finding, recovery after a repair | "Not known" with a reason; never "normal" without readings |
+| Import and export of readings | Blank stays blank, in both directions |
+| Transition: shares, totals, twelve months, fiscal years, uncertainty | Undeclared is not zero; a confirmed zero is its own statement; partial totals are named |
+| Contributions between products | Sessions without readings are left out and stated as a band |
+| Intelligence: session, chargers, output, period, Copilot | Unknown energy is "not the same as none"; a silent charger is missing data; empty indicators are listed as such. The Copilot now also gets the remarks about factor and tariff |
+| Home charging entered by hand | Entries without a cost are counted apart |
+| Energy flow and revenue charts in Operations | `?? 0` only sets the height of a bar whose text is "—", or runs behind a check that everything is known |
+| Work orders | Tropos holds no costs of maintenance; none is shown |
+| Counts, versions, refunds of a payment, `num()` of columns that are never NULL | Nothing is missing: no row is zero |
+
+### Not changed, for somebody to decide
+
+- A new facility still gets the placeholder rates of the database (1.00 and 0.40 a kWh). They are called placeholders wherever an amount stands; removing them would leave new facilities without an estimate until somebody enters the rates of the bill.
+- A session that ended without a reading waits for a person. Tropos has no page yet on which an operator enters a reading by hand; the transaction can be marked as resolved.
+- The displaced petrol car (8.1 l for 100 km) and 6.1 km for a kWh are assumptions written in the code and named in each report. They need the ministry's approval like the factor.

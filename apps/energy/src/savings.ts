@@ -3,7 +3,7 @@
 import type { EnergySiteSummaryDto } from '@tropos/shared';
 
 export type Amount = { amountMinor: number; currency: string };
-type Site = Pick<EnergySiteSummaryDto, 'estimatedSavings'> & Partial<Pick<EnergySiteSummaryDto, 'systemSavings' | 'figureNotes' | 'solarEvidence' | 'tariffsConfirmed'>>;
+type Site = Pick<EnergySiteSummaryDto, 'estimatedSavings'> & Partial<Pick<EnergySiteSummaryDto, 'systemSavings' | 'figureNotes' | 'solarEvidence' | 'tariffsConfirmed' | 'tariffNote'>>;
 export const sentence = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`;
 
 /** A sum of a part of the period says so (stage 5). */
@@ -23,7 +23,7 @@ export function worth(s: Site): { amount: Amount | null; detail: string } {
   const battery = !!s.solarEvidence?.battery, amount = battery ? s.systemSavings ?? null : s.estimatedSavings, note = battery ? s.figureNotes?.systemSavings : s.figureNotes?.estimatedSavings;
   // Core says why there is no amount to whoever may see amounts; only from the others it keeps the reason as well.
   if (!amount) return { amount, detail: note ? sentence(note) : 'Not shared with your role' };
-  const tariffs = s.tariffsConfirmed === false ? 'with tariffs that are placeholders until confirmed' : 'from recorded tariffs'; // as in the report (stage 5)
+  const tariffs = s.tariffNote ? `with ${s.tariffNote}` : s.tariffsConfirmed === false ? 'with tariffs that are placeholders until confirmed' : 'from recorded tariffs'; // as in the report (stage 5)
   const what = battery ? `Estimated change of the bill, solar and battery together, ${tariffs}; not invoiced` : `Estimated savings ${tariffs}; not invoiced revenue`;
   return { amount, detail: note ? `${what}. ${sentence(note)}` : what };
 }

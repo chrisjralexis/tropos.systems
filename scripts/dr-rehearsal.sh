@@ -6,6 +6,8 @@
 #   scripts/dr-rehearsal.sh backup  <source-project> <out-dir>
 #   scripts/dr-rehearsal.sh restore <out-dir> <restore-project>
 #   scripts/dr-rehearsal.sh verify  <out-dir> <restore-project>
+# It restores with pg_restore itself and does NOT put the copy into recovery mode, so it is never a way to bring back a system that people use: that is
+# scripts/db-restore.sh (docs/58 §3).
 # Needs TROPOS_IMAGE (the same approved image the source ran) and the rehearsal env file (deploy/smoke.env).
 set -euo pipefail
 mode="${1:?backup|restore|verify}"; shift
