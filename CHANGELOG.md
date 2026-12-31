@@ -15,6 +15,21 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### Two facilities, and the demonstration of a repair (Stage 5)
+
+- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
+- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
+
+### The first day of a developer, and the settings of staging (Stage 5)
+
+- **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.
+- **Fixed (staging):** the documented check of the settings refused a correctly filled-in template because of `ENGINE`. A test now fills in the template and passes it through both checks, the second one with Docker Compose.
+- **Added (staging):** the check names lines that nothing reads, a certificate that cannot be read or has ended, switched-off HSTS and an open `CORS_ORIGINS`; with `--backup <file>` also the settings of the nightly backup, for which there is a template (`deploy/backup.env.example`).
+- **Added (documents):** [the decisions that only the owner can make](docs/122-owner-decisions.md), with a recommendation, a cheaper way and what waiting costs.
+- **Changed (tools):** Node.js 22.13 or later (the packages ask for it; 22.0 was called good). A port that is taken is an error with the name of the application; before, the next one was used, which belonged to another application.
+- **Changed (Core):** `db:migrate` and `db:seed` say when they run in memory and keep nothing. A list in a log says how much of it was cut.
+- **Changed (documents):** one table for "it does not start", first tasks that need no special computer, and one leading page for staging ([110](docs/110-private-staging-one-page.md)).
+
 ### Backup and recovery that notice more (Stages 4 and 5)
 
 - **Added (tools):** `scripts/review-rehearsal.mjs` walks a synthetic solar review of fourteen days through a running system, with a loss and a recovery in the middle ([121](docs/121-pilot-review-rehearsal.md)).
@@ -58,44 +73,6 @@ never moved to another commit (a correction is a new version).
 - **Changed (API):** `figureNotes` has `generation`, `gridImport` and `gridExport`; a facility has `tariffs` for those who may see money; `tariffsConfirmed` can be sent with an update of the facility.
 - **Migrations:** `0099_energy_not_negative.sql` (additive; rows that are there already are not looked at: its head has the question to ask before).
 - **Operational validation required:** an engineer reads the definitions in [53 §4b](docs/53-energy-data.md).
-
-### The first day of a developer, and the settings of staging (Stage 5)
-
-- **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.
-- **Fixed (staging):** the documented check of the settings refused a correctly filled-in template because of `ENGINE`. A test now fills in the template and passes it through both checks, the second one with Docker Compose.
-- **Added (staging):** the check names lines that nothing reads, a certificate that cannot be read or has ended, switched-off HSTS and an open `CORS_ORIGINS`; with `--backup <file>` also the settings of the nightly backup, for which there is a template (`deploy/backup.env.example`).
-- **Added (documents):** [the decisions that only the owner can make](docs/122-owner-decisions.md), with a recommendation, a cheaper way and what waiting costs.
-- **Changed (tools):** Node.js 22.13 or later (the packages ask for it; 22.0 was called good). A port that is taken is an error with the name of the application; before, the next one was used, which belonged to another application.
-- **Changed (Core):** `db:migrate` and `db:seed` say when they run in memory and keep nothing. A list in a log says how much of it was cut.
-- **Changed (documents):** one table for "it does not start", first tasks that need no special computer, and one leading page for staging ([110](docs/110-private-staging-one-page.md)).
-
-### Two facilities, and the demonstration of a repair (Stage 5)
-
-- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
-- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
-
-
-
-### Two facilities, and the demonstration of a repair (Stage 5)
-
-- **Added (documents):** [a kit for a review of two facilities](docs/pilot/two-facility-kit.md): what to agree, what to bring, how a file is read, how the figures are checked and when to stop. With synthetic files whose sums were worked out by hand, and a test that the two facilities stay apart. It connects nothing and approves nothing.
-- **Changed (public demonstration):** the second journey goes from low output through the finding and its limits, the visit and its review, to the recovery, on answers that Tropos calculated. There is no build when they no longer tell that story. The online demonstration shows the earlier one until it is uploaded again.
-
-### Backup and recovery that notice more (Stages 4 and 5)
-
-- **Added (tools):** `scripts/review-rehearsal.mjs` walks a synthetic solar review of fourteen days through a running system, with a loss and a recovery in the middle ([121](docs/121-pilot-review-rehearsal.md)).
-- **Fixed (Core):** the document of an issued report that is lost or altered in the storage is an error with an alert. It was written anew without a word when somebody opened it.
-- **Fixed (Core):** staging and production do not start, and `cli verify` fails, when the roles with which requests or background work run may pass row-level security. Only the login was asked.
-- **Fixed (tools):** a restored copy is compared by content: row-level security and its policies, triggers and whether they are on, constraints, columns, defaults, indexes, views, functions, the rights of every role and of everybody, counters. A backup without its checksum or manifest, or with a manifest that was cut off, is refused; for one made before, say so with `TROPOS_OLD_BACKUP=yes`.
-- **Fixed (tools):** the backup of the files is compared with the files that the database knows, on the same night; an installation without any file can be backed up and restored; the copy of the database goes to the other provider also on a night when the storage of the files is away.
-- **Changed (tools):** `scripts/db-since.sh` begins with what was taken back since the backup, has the records of technicians, and says when its list is cut.
-- **Changed (runbook):** the [restore procedure](docs/58-operations-runbook.md#3--restore-procedure) has another order: old worker off, API alone, take back once more what had been withdrawn, then the new worker.
-- **Operational validation required:** the recovery on a new server, by a person, with the storage of the provider.
-
-### One read-only question for each other product (Stage 3)
-
-- **Added:** Core, Operations, Driver, Transition and Edge each have one question that Tropos answers from its own records, with what is not known ([120](docs/120-intelligence-of-every-product.md)). It only reads; no outside model is active.
-- **Operational validation required:** people who do this work read the answers (OA-S3-01), and the owner confirms the limits for one person (OA-S3-02).
 
 ### One finding from Energy to the site and back (Stage 2)
 
