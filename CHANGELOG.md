@@ -33,6 +33,7 @@ The parts follow, newest first, as they were merged.
 
 ### The first day of a developer, walked again (Stage 6A)
 
+- **Security (tools):** the password of the database is no longer in the command lines of `psql`, `pg_dump` and `pg_restore`, which everybody who is signed in to the server can read. `db:preflight` takes the address from `DATABASE_URL`.
 - **Added (tools):** the prerequisite check, `npm run demo`, `npm run dev` and `npm run e2e:prepare` name a temporary folder that cannot be written and a sandbox without local sockets, with the correction, before `tsx` fails. A browser test without its builds says at once `npm run e2e:prepare`, instead of a time limit after a minute.
 - **Changed (documents):** one starting point for a developer, [the first day](docs/handbook/12-onboarding.md): which environment is which, the command for each product, and every procedure in one table. The older starting pages 29 and 62 lead there. New lines about PostgreSQL programs of another version, Docker and `tsx` in the tables of errors.
 - **Fixed (demonstration):** the step about the recovery names the line that answers it, which stands below the visible part of the page. The packed demonstration no longer counts as a local change that stops the next publication build.

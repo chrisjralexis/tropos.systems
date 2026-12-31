@@ -73,7 +73,7 @@ Routine programming is not on the owner's list. What an earlier list gave to an 
 | What | Why | Blocks | Recommended | Effort | Inside | Free |
 |---|---|---|---|---|---|---|
 | Next version of Node.js (B90) | Maintained until April 2027 | C | After the first staging, before April | 16–24 h | With an agent | Yes |
-| Password not on the command line of backups (B83), account back to its owner (B84), sessions of a blocked person (B85) | Security in operation | C | Before the first customer | 20–32 h | With an agent | Yes |
+| Button to give an account back to its owner (B84), earlier end of the sessions of a blocked person (B85) | Security in operation | C | Before the first customer | 16–24 h | With an agent | Yes |
 | "Looked at", ending access, clock of two summaries, comments sent twice (B81, B86, B87, B89) | Found in the simulated pilot | – | Together with what the first weeks show | 20–28 h | With an agent | Yes |
 | Describe the other 146 answers of the API; older screens (B27) | Easier to maintain | – | One area at a time | 120–200 h | With an agent | Yes |
 | Corrections from staging, test and review | They will come | S, P, C | Keep a reserve | [111 §7](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | With an agent and a person who reviews | – |
