@@ -73,7 +73,7 @@ await sql('UPDATE energy_sites SET tariffs_confirmed=true');
 // Three days after the inverter stopped, the seven days before are below the mark. The job is ordered for that finding; Tropos calculates it again and keeps it.
 at('2026-11-13T14:00:00Z'); tokens.clear();
 const fan = await order({ energySiteId: 'esite_old_mill', alarmId: 'alm_demo_1', deviceId: EVENTS.repaired.device, kind: 'corrective', title: 'Inverter 2 stopped: find the cause and bring it back', dueOn: '2026-11-20', outputFinding: { lastDay: '2026-11-12', shareWith: null } });
-const visit = await done('supervisor', 'POST', '/v1/field/visits', { workOrderId: fan.id, activity: 'corrective_maintenance', assigneeUserId: 'usr_demo_technician' });
+const visit = await done('supervisor', 'POST', '/v1/field/visits', { workOrderId: fan.id, activity: 'corrective_maintenance', assigneeUserId: 'usr_demo_technician', idempotencyKey: `visit-${fan.id}` });
 const step = (who: Who, action: string, note?: string) => done(who, 'POST', `/v1/field/visits/${visit.id}/transition`, { action, ...(note ? { note } : {}) });
 at('2026-11-19T12:30:00Z'); tokens.clear(); await step('technician', 'accept'); at('2026-11-19T13:10:00Z'); await step('technician', 'start');
 let n = 0; const record = (kind: string, payload: Record<string, unknown>) => done('technician', 'POST', '/v1/field/sync', { protocol: 1, operations: [{ opId: `op_demo_${String(++n).padStart(4, '0')}`, kind, visitId: visit.id, payload, createdAt: now.toISOString() }] })

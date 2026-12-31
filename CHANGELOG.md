@@ -17,7 +17,7 @@ never moved to another commit (a correction is a new version).
 
 ### One form, one visit (Stage 5.1)
 
-- **Fixed (Field, Energy):** a double click, a retry or a lost answer made a second visit, and the technician had two on the list. A visit, a work order and a request for access now take an `idempotencyKey`: the same form sent again gets the first answer, also at the same moment and also when Tropos Core stopped in between. The key and what it created are kept in one transaction. An earlier answer is given only to somebody who still may do this now. All applications of Tropos send the key.
+- **Fixed (Field, Energy):** a double click, a retry or a lost answer made a second visit, and the technician had two on the list. A visit, a work order, a request for access, an inspection, a finding, a maintenance plan, a report schedule and an instrument now take an `idempotencyKey`: the same form sent again gets the first answer, also at the same moment and also when Tropos Core stopped in between. The key and what it created are kept in one transaction. An earlier answer is given only to somebody who still may do this now. All applications of Tropos send the key.
 - **Unchanged:** a job may have any number of visits; a second, a follow-up or a replacement visit is a form of its own. The key is optional for older clients, which are not protected without it. No migration.
 
 ### The screens as nine kinds of person (Stage 5)

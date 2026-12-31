@@ -6,7 +6,7 @@
 // • `audit`: append-only audit log (who, what, which organisation, correlation id). Called inside the same
 //   transaction as the change it records wherever possible, so a rolled-back change leaves no audit row.
 // • `idempotent`: claim → execute → record, so a retried money or charger request never runs twice (see below).
-// • `createOnce`: the same promise for what is created in this database alone, in one transaction (visits, work orders, service delegations).
+// • `createOnce`: the same promise for what is created in this database alone, in one transaction (visits, work orders, service delegations, inspections, findings, plans, schedules, instruments).
 // • Local time: reports and "today" are computed in a site's or territory's IANA zone, never the server's; the
 //   default is DEFAULT_TIMEZONE (packages/shared). Values are stored in UTC.
 import type { Context } from 'hono';

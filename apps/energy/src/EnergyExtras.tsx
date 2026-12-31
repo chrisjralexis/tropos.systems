@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, chooseAgain, ConfirmDialog, Field, fileText, Input, Select } from '@tropos/ui-web';
 import { DEFAULT_TIMEZONE, codeFrom, localDate } from '@tropos/shared';
 import { onDay } from './dates';
-import { failureText } from '@tropos/api-client';
+import { failureText, oncePerForm } from '@tropos/api-client';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
 type Act = (key: string, fn: () => Promise<unknown>, ok: string) => Promise<boolean>;
@@ -150,6 +150,7 @@ export function MaintenanceCard({ client, siteId, devices, jobs, canWrite, act }
   const empty = () => ({ kind: 'preventive', everyDays: '90', firstDueOn: localDate(new Date(Date.now() + 14 * 86_400_000), DEFAULT_TIMEZONE) });
   const [f, setF] = useState<Record<string, string>>(empty);
   const [open, setOpen] = useState(false);
+  const [once] = useState(() => oncePerForm('plan'));
   const [stop, setStop] = useState<{ id: string; title: string } | null>(null); // N11: a plan could be made here but not stopped
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
@@ -165,7 +166,7 @@ export function MaintenanceCard({ client, siteId, devices, jobs, canWrite, act }
           </span>
         </li>))}</ul>
       {canWrite ? (open ? (
-        <form className="tp-stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void act('plan', () => client.request('POST', '/v1/maintenance/plans', { energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }), 'Maintenance plan created.').then((done) => { if (done) { setOpen(false); setF(empty()); reload(); } }); }}>
+        <form className="tp-stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void act('plan', () => once.send({ energySiteId: siteId, kind: f.kind, title: f.title, everyDays: Number(f.everyDays), firstDueOn: f.firstDueOn, ...(f.deviceId ? { deviceId: f.deviceId } : {}) }, (body) => client.request('POST', '/v1/maintenance/plans', body)), 'Maintenance plan created.').then((done) => { if (done) { setOpen(false); setF(empty()); reload(); } }); }}>
           <Field label="Title">{({ id }) => <Input id={id} required minLength={3} value={f.title ?? ''} onChange={set('title')} />}</Field>
           <Field label="Type">{({ id }) => <Select id={id} value={f.kind} onChange={set('kind')}>{PLAN_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}</Field>
           <Field label="Equipment">{({ id }) => <Select id={id} value={f.deviceId ?? ''} onChange={set('deviceId')}><option value="">Whole site</option>{devices.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}</Select>}</Field>
@@ -230,6 +231,8 @@ export function ScheduleReport({ client, siteId, canWrite, act, toast }: { clien
   type Sched = { id: string; cadence: string; kind?: string; nextRunOn: string; status?: 'active' | 'paused'; pausedReason?: string | null; preparer?: { id: string | null; name: string | null }; lastReport?: { id: string; reference: string | null } | null };
   const [s, reload, state] = useJson<{ data: Sched[] }>(client, canWrite ? `/v1/reports/schedules?energySiteId=${siteId}` : null, []);
   const [busy, setBusy] = useState('');
+  const [once] = useState(() => oncePerForm('sched'));
+  const schedule = (body: object) => client.request('POST', '/v1/reports/schedules', body);
   // Previews open as print-ready HTML (Print → Save as PDF). They are NOT controlled reports.
   const open = async (kind: string) => {
     setBusy(kind);
@@ -257,8 +260,8 @@ export function ScheduleReport({ client, siteId, canWrite, act, toast }: { clien
             {x.lastReport ? ` · latest ${x.lastReport.reference ?? x.lastReport.id}` : ''}. Drafts are reviewed by a second person; nothing is issued or sent automatically.
             {x.status === 'paused' ? <> <span>{x.pausedReason}</span> <button onClick={() => void act('resume', () => client.request('POST', `/v1/reports/schedules/${x.id}/resume`, {}), 'Schedule resumed; you are now its preparer.').then(reload)} style={{ ...btn, marginLeft: '6px' }}>Resume as preparer</button></> : null}
           </div>))}
-        {!has('monthly') ? <button onClick={() => void act('sched', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'monthly' }), 'Monthly draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px', marginRight: '6px' }}>Schedule monthly draft</button> : null}
-        {!has('annual') ? <button onClick={() => void act('sched-annual', () => client.request('POST', '/v1/reports/schedules', { energySiteId: siteId, cadence: 'annual', kind: 'annual' }), 'Annual review draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px' }}>Schedule annual review draft</button> : null}
+        {!has('monthly') ? <button onClick={() => void act('sched', () => once.send({ energySiteId: siteId, cadence: 'monthly' }, schedule), 'Monthly draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px', marginRight: '6px' }}>Schedule monthly draft</button> : null}
+        {!has('annual') ? <button onClick={() => void act('sched-annual', () => once.send({ energySiteId: siteId, cadence: 'annual', kind: 'annual' }, schedule), 'Annual review draft scheduled in your name.').then(reload)} style={{ ...btn, marginTop: '6px' }}>Schedule annual review draft</button> : null}
       </>) : null}
     </section>
   );

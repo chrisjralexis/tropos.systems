@@ -592,7 +592,8 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     return c.json({ data: rows.map((r) => instrumentDto(r)) });
   });
   const InstrumentIn = z.object({ tenantId: z.string().regex(/^ten_[a-z0-9_]+$/), name: z.string().trim().min(1).max(120), manufacturer: z.string().trim().max(120).optional(),
-    model: z.string().trim().max(120).optional(), serial: z.string().trim().max(120).optional() });
+    model: z.string().trim().max(120).optional(), serial: z.string().trim().max(120).optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional() });
   async function calibrationDoc(tenantId: string, documentId: string) {
     const d = (await deps.db.sys((q) => q.query<Row>('SELECT state FROM documents WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL', [documentId, tenantId]))).rows[0];
     if (!d) throw new ApiError('unprocessable', 'the calibration document must be a document of the same organisation');
@@ -602,15 +603,16 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const req = await body(c, InstrumentIn);
     if (!hasPerm(p, 'field.review', req.tenantId)) throw new ApiError('forbidden', 'field.review required in that organisation');
-    const id = newId('fin');
-    const now = deps.now();
-    await deps.db.tx({ tenantIds: [req.tenantId], userId: p.userId }, async (q) => {
+    const answer = await createOnce(deps, p, { route: 'POST /v1/field/instruments', key: req.idempotencyKey, request: req, ctx: { tenantIds: [req.tenantId], userId: p.userId }, create: async (q) => {
+      const id = newId('fin');
+      const now = deps.now();
       if (req.serial && (await q.query('SELECT 1 FROM field_instruments WHERE tenant_id=$1 AND serial=$2', [req.tenantId, req.serial])).rows.length) throw new ApiError('conflict', 'an instrument with that serial already exists');
       await q.query(`INSERT INTO field_instruments (id, tenant_id, name, manufacturer, model, serial, created_by, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)`,
         [id, req.tenantId, req.name, req.manufacturer ?? null, req.model ?? null, req.serial ?? null, p.userId, now]);
       await audit(q, c, { tenantId: req.tenantId, action: 'field.instrument.registered', category: 'config', targetType: 'field_instrument', targetId: id });
-    });
-    return c.json({ id, calibrationState: 'no_calibration_evidence' }, 201);
+      return { id, calibrationState: 'no_calibration_evidence' };
+    } });
+    return c.json(answer, 201);
   });
   const Calibration = z.object({ documentId: z.string().min(1).max(64), dueOn: z.iso.date() });
   app.post('/v1/field/instruments/:id/calibration', async (c) => {

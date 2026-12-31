@@ -52,7 +52,7 @@ Runs on one replica (`ENGINE=on`) or as a separate worker. On each tick it:
 |---|---|
 | Amounts are integer minor units plus an ISO currency. Different currencies are never added together | `packages/shared` money helpers; Operations `model/finance.ts` |
 | A mutation runs at most once per idempotency key: claim → execute → record | `modules/common.ts` `idempotent`; table `idempotency_keys` |
-| What is created in this database alone (visits, work orders, service delegations) keeps its key in the same transaction, so that no outcome is ever unknown | `modules/common.ts` `createOnce` |
+| What is created in this database alone (visits, work orders, service delegations, inspections, findings, maintenance plans, report schedules, instruments) keeps its key in the same transaction, so that no outcome is ever unknown | `modules/common.ts` `createOnce` |
 | Provider calls happen after the business transaction commits (outbox) and are retried idempotently | `payment_operations`, `services/payments.ts` |
 | One payment per session, one charge debit per session, one top-up credit per payment, one active session per driver | unique indexes (migration 0021) |
 | An unknown external outcome (`outcome_unknown`) is never retried automatically. It is surfaced for reconciliation, resolved only on provider evidence by a second person, and applied once | `modules/recon-cases.ts`, migration 0033 |

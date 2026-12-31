@@ -1,4 +1,4 @@
-// Stage 5.1: a visit, a work order and a request for access are created once for each submitted form, however often it is sent; and a further
+// Stage 5.1: a visit, a work order, a request for access, an inspection and the like are created once for each submitted form, however often it is sent; and a further
 // visit for the same job stays possible at any time. Runs on PGlite and, with TEST_DATABASE_URL, on PostgreSQL, where requests really overlap.
 // All people, organisations and work are synthetic.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -234,5 +234,53 @@ describe('the same for what comes before a visit', () => {
     expect(all.map((r) => r.status)).toEqual([201, 201, 201]); expect(new Set(all.map((r) => r.json.id)).size).toBe(1);
     expect((await sys('SELECT id FROM service_delegations WHERE reference=$1', [reference])).length).toBe(1);
     expect((await post('/v1/service-delegations', OTHER, f)).status).toBe(403);
+  });
+});
+
+describe('inspections, findings, plans, schedules and instruments', () => {
+  const MGR = U.energyMgr;
+  const count = async (table: string, column: string, value: string) => Number((await sys(`SELECT count(*) n FROM ${table} WHERE ${column}=$1`, [value]))[0].n);
+  const audited = async (action: string, id: string) => Number((await sys(`SELECT count(*) n FROM audit_events WHERE action=$1 AND (target_id=$2 OR detail->>'finding'=$2)`, [action, id]))[0].n);
+  const inspection = (title: string) => ({ energySiteId: SITE, kind: 'electrical', title, performedOn: at(-1).slice(0, 10), idempotencyKey: key() });
+  /** Four at once and one later are one; other content is refused; a new key makes another; a stranger gets nothing. */
+  async function once(path: string, as: string, form: { idempotencyKey: string }, other: object, action: string, kept: () => Promise<number>) {
+    const all = [...await Promise.all([1, 2, 3, 4].map(() => post(path, as, form))), await post(path, as, form)];
+    expect(all.map((r) => r.status), JSON.stringify(all[0]!.json)).toEqual([201, 201, 201, 201, 201]);
+    expect(new Set(all.map((r) => r.json.id)).size).toBe(1); expect(all[4]!.json).toEqual(all[0]!.json);
+    expect(await kept()).toBe(1); expect(await audited(action, all[0]!.json.id)).toBe(1);
+    const reused = await post(path, as, { ...form, ...other });
+    expect([reused.status, reused.json.error?.details]).toEqual([409, { reason: 'key_reused' }]);
+    const stranger = await post(path, OTHER, form);
+    expect([403, 404]).toContain(stranger.status); expect(JSON.stringify(stranger.json)).not.toContain(all[0]!.json.id);
+    expect(await kept()).toBe(1);
+    expect((await post(path, as, { ...form, idempotencyKey: key() })).status).toBe(201); expect(await kept()).toBe(2);
+    return all[0]!.json.id as string;
+  }
+
+  it('an inspection; sent again later it is shown as it is by then', async () => {
+    const title = `SYNTHETIC s51 inspection ${++n}`, f = inspection(title);
+    const id = await once('/v1/inspections', MGR, f, { title: 'SYNTHETIC other' }, 'inspection.created', () => count('inspections', 'title', title));
+    expect((await post(`/v1/inspections/${id}/submit`, MGR, {})).status).toBe(200);
+    expect((await post('/v1/inspections', MGR, f)).json).toMatchObject({ id, status: 'submitted' });
+  });
+  it('a finding, which can become only one work order; the same key at another inspection is another finding', async () => {
+    const [a, b] = [(await post('/v1/inspections', MGR, inspection('SYNTHETIC s51 A'))).json.id, (await post('/v1/inspections', MGR, inspection('SYNTHETIC s51 B'))).json.id];
+    const f = { defectClass: 'cabling', severity: 'major', observation: 'SYNTHETIC loose connector', idempotencyKey: key() };
+    const id = await once(`/v1/inspections/${a}/findings`, MGR, f, { severity: 'minor' }, 'inspection.finding.recorded', () => count('inspection_findings', 'inspection_id', a));
+    const elsewhere = await post(`/v1/inspections/${b}/findings`, MGR, f);
+    expect(elsewhere.status).toBe(201); expect(elsewhere.json.id).not.toBe(id); expect(await count('inspection_findings', 'inspection_id', b)).toBe(1);
+    await sys(`UPDATE inspections SET status='closed' WHERE id=$1`, [a]);
+    expect((await post(`/v1/inspections/${a}/findings`, MGR, f)).json).toEqual({ id, status: 'open' }); // the first answer, also after the end
+    expect((await post(`/v1/inspections/${a}/findings`, MGR, { ...f, idempotencyKey: key() })).status).toBe(409);
+  });
+  it('a maintenance plan, which makes work orders for years', async () => {
+    const title = `SYNTHETIC s51 plan ${++n}`;
+    await once('/v1/maintenance/plans', MGR, { energySiteId: SITE, kind: 'preventive', title, everyDays: 90, firstDueOn: at(30).slice(0, 10), idempotencyKey: key() } as { idempotencyKey: string }, { everyDays: 30 }, 'maintenance.plan.created', () => count('maintenance_plans', 'title', title));
+  });
+  it('a report schedule and an instrument without a serial number', async () => {
+    const before = await count('report_schedules', 'energy_site_id', SITE);
+    await once('/v1/reports/schedules', MGR, { energySiteId: SITE, cadence: 'quarterly', idempotencyKey: key() } as { idempotencyKey: string }, { cadence: 'annual' }, 'report.schedule.created', async () => await count('report_schedules', 'energy_site_id', SITE) - before);
+    const name = `SYNTHETIC s51 meter ${++n}`;
+    await once('/v1/field/instruments', SVC, { tenantId: 'ten_reap', name, idempotencyKey: key() } as { idempotencyKey: string }, { model: 'X' }, 'field.instrument.registered', () => count('field_instruments', 'name', name));
   });
 });
