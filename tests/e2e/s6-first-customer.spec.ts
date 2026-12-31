@@ -56,10 +56,12 @@ test('on site the next step stands above the explanation', async ({ page, reques
   const check = await call(request, 'energy.manager', 'GET', `/v1/energy/sites/${id}/output-check`), w = await call(request, 'energy.manager', 'POST', '/v1/work-orders', { energySiteId: id, kind: 'corrective', title: 'SYNTHETIC: low output', outputFinding: { lastDay: check.lastDay, shareWith: 'ten_reap' } });
   const v = await call(request, 'service.manager', 'POST', '/v1/field/visits', { workOrderId: w.id, activity: 'inspection', providerTenantId: 'ten_reap', assigneeUserId: 'usr_field_tech' });
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto(`${FIELD}/?as=field.technician@example.invalid#/visit/${v.id}`);
-  const why = page.getByText('Why this visit, and what to look at'), top = async (x: ReturnType<Page['locator']>) => (await x.boundingBox())!.y;
-  await expect(why).toBeVisible(); expect(await top(why)).toBeLessThan(await top(page.getByRole('button', { name: 'Accept' }))); // the reason, before somebody says yes
+  const why = page.getByText('Why this visit, and what to look at');
+  // Both places at the same moment: the page still scrolls after a button was pressed, and two measurements one after the other are of two different pages.
+  const above = async (first: ReturnType<Page['locator']>, second: ReturnType<Page['locator']>) => first.evaluate((a, b) => a.getBoundingClientRect().top < b!.getBoundingClientRect().top, await second.elementHandle());
+  await expect(why).toBeVisible(); expect(await above(why, page.getByRole('button', { name: 'Accept' }))).toBe(true); // the reason, before somebody says yes
   await page.getByRole('button', { name: 'Accept' }).click(); await page.getByRole('button', { name: 'Start visit' }).click();
-  const submit = page.getByRole('button', { name: 'Submit for review' }); await expect(submit).toBeVisible(); await expect(why).toBeVisible(); expect(await top(submit)).toBeLessThan(await top(why));
+  const submit = page.getByRole('button', { name: 'Submit for review' }); await expect(submit).toBeVisible(); await expect(why).toBeVisible(); expect(await above(submit, why)).toBe(true);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await expect(submit).toBeInViewport();
 });
 
