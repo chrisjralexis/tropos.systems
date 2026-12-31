@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // C.10.8: rehearse private staging on one machine with the REAL staging files and the REAL staging settings.
 //
+//   npm run rehearse:staging [-- --image <image>] [--out <new folder>]    ALL of the following in order, one report, and everything removed (Stage 6A)
+//   npm run rehearse:staging -- --without-docker                         the part that needs no Docker (scripts/staging-rehearsal-local.mjs)
 //   node scripts/staging-rehearsal.mjs up --image <image> [--profiles field,edge,transition]
 //   node scripts/staging-rehearsal.mjs accept            acceptance tests through the reverse proxy (scripts/staging-acceptance.mjs)
 //   node scripts/staging-rehearsal.mjs gateway           the real gateway agent and field work, through TLS and the reverse proxy
@@ -19,7 +21,7 @@
 // password and key is made for one run, kept in a directory that only this user can read, never printed, and removed by `down`.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,6 +31,7 @@ import { exposure, parseVerify } from './staging-acceptance.mjs';
 import { recover, RESTORED, RESTORED_BUCKET } from './staging-recover.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OWN = 'systems.tropos.rehearsal=1';
 export const PROJECT = 'tropos-rehearsal', DOMAIN = 'staging.example.invalid';
 const DIR = process.env.TROPOS_REHEARSAL_DIR ?? path.join(tmpdir(), 'tropos-staging-rehearsal');
 const f = (n) => path.join(DIR, n);
@@ -136,6 +139,7 @@ async function up({ image, profiles }) {
   const [cfg] = JSON.parse(docker(['image', 'inspect', image]).stdout);
   const byDigest = /@sha256:/.test(image) ? image : `${image.split(':')[0]}@${cfg.Id}`;
   if (docker(['run', '--rm', '--network', 'none', byDigest, 'node', '-v'], { allowFail: true }).status !== 0) stop(`${byDigest} cannot be started by its digest (Docker needs the containerd image store)`);
+  if (existsSync(DIR) && readdirSync(DIR).length) stop(`${DIR} holds something that is not of a rehearsal: choose another folder with TROPOS_REHEARSAL_DIR`); // `down` removes it
   mkdirSync(DIR, { recursive: true, mode: 0o700 }); chmodSync(DIR, 0o700);
   const s = { image: byDigest, name: image, build: (cfg.Config.Env ?? []).find((e) => e.startsWith('TROPOS_BUILD_SHA='))?.slice(17) ?? null, profiles, startedAt: new Date().toISOString(),
     secrets: { dbAdmin: secret(), dbOwner: secret(), dbRuntime: secret(), session: secret(32), webhook: secret(32), s3Id: `reh${secret(8)}`, s3Key: secret(20), s3AdminId: `adm${secret(8)}`, s3AdminKey: secret(20), s3Encryption: secret(32) } };
@@ -148,7 +152,7 @@ async function up({ image, profiles }) {
   if (wrong.length) stop(`the staging settings are refused:\n  - ${wrong.join('\n  - ')}`);
 
   say('2 · the outside: database, storage, identity provider, alert receiver, Traefik');
-  docker(['network', 'create', 'dokploy-network'], { allowFail: true });
+  docker(['network', 'create', '--label', OWN, 'dokploy-network'], { allowFail: true }); // on a computer with Dokploy it is there already, and is not ours
   outside(['up', '-d', '--quiet-pull']);
   await until('the database', 60, () => outside(['exec', '-T', 'postgres', 'pg_isready', '-h', '127.0.0.1', '-U', 'provider_root'], { allowFail: true }).status === 0);
 
@@ -265,15 +269,40 @@ const left = () => PROJECTS.flatMap((p) => [['ps', '-aq'], ['volume', 'ls', '-q'
 function down() {
   // By project name and without the files, so that it also works when a start failed half-way or the settings are gone.
   for (const p of PROJECTS) docker(['compose', '-p', p, 'down', '-v', '--remove-orphans', '-t', '5'], { allowFail: true });
-  docker(['network', 'rm', 'dokploy-network'], { allowFail: true });
-  rmSync(DIR, { recursive: true, force: true });
+  // Stage 6A: only what a rehearsal made. Before, the network of a real Dokploy on the same computer went too when nothing used it at that moment.
+  for (const id of docker(['network', 'ls', '-q', '--filter', `label=${OWN}`], { allowFail: true }).stdout.trim().split('\n').filter(Boolean)) docker(['network', 'rm', id], { allowFail: true });
+  if (existsSync(f('state.json'))) rmSync(DIR, { recursive: true, force: true }); else if (existsSync(DIR)) say(`${DIR} is left as it is: it has no record of a rehearsal`);
   const rest = left(); if (rest.length) stop(`something of the rehearsal is still there: ${rest.join(', ')}`);
   say('stopped; volumes, passwords and keys removed');
 }
 
+/** Stage 6A: the steps of the whole rehearsal with Docker, in the order in which each finds what it needs. */
+export const STEPS = [['accept'], ['gateway'], ['faults'], ['recover'], ['roll'], ['accept']];
+/** What is missing for the rehearsal with Docker: all of it at once, before anything is made. */
+export function lacking(ask = (a) => spawnSync('docker', a, { encoding: 'utf8' })) {
+  const out = [], engine = ask(['version', '--format', '{{.Server.Version}}']); if (engine.error) out.push('Docker is not installed'); else if (engine.status !== 0) out.push('the Docker service does not answer: start Docker, and make sure that this user may use it');
+  else if (Number.parseInt(engine.stdout, 10) < 25) out.push(`Docker Engine ${engine.stdout.trim()}: 25 or later is needed`);
+  if (!engine.error && ask(['compose', 'version', '--short']).status !== 0) out.push('the plugin "docker compose" is missing'); if (spawnSync('openssl', ['version']).error) out.push('the program "openssl" is missing'); return out;
+}
+async function all({ image, out: asked }) {
+  const lacks = lacking(); if (lacks.length) { console.error(`The rehearsal with Docker cannot start. Nothing was made.\n${lacks.map((x) => `  - ${x}`).join('\n')}\nThe part that needs no Docker: npm run rehearse:staging -- --without-docker`); process.exit(2); }
+  if (existsSync(f('state.json')) || left().length) stop('a rehearsal exists already: look at it, then `node scripts/staging-rehearsal.mjs down`'); // somebody may be working with it
+  if (asked && existsSync(asked) && readdirSync(asked).length) stop(`${asked} is not empty: choose a new folder for the report`);
+  const out = asked ? path.resolve(asked) : mkdtempSync(path.join(tmpdir(), 'tropos-rehearsal-report-')), rows = [], self = fileURLToPath(import.meta.url), commit = run('git', ['rev-parse', '--short=12', 'HEAD']).stdout.trim(); mkdirSync(out, { recursive: true });
+  const step = (name, cmd, args) => { const t = Date.now(); console.log(`\n══ ${name}`); const r = spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit' }), ok = r.status === 0; rows.push({ name, ok, seconds: Math.round((Date.now() - t) / 1000) }); return ok; };
+  const name = image ?? `tropos-rehearsal:${commit}`; let ending = false; const tidy = () => { if (ending) return; ending = true; for (const n of existsSync(f('evidence')) ? readdirSync(f('evidence')).filter((x) => /\.md$/.test(x)) : []) copyFileSync(path.join(DIR, 'evidence', n), path.join(out, n)); step('remove everything that was made', process.execPath, [self, 'down']); if (!image) docker(['image', 'rm', name], { allowFail: true }); };
+  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { tidy(); process.exit(130); });
+  try { if ((image || step('build the image', 'docker', ['build', '-f', 'deploy/Dockerfile', '--build-arg', `GIT_SHA=${commit}`, '-t', name, '.'])) && step('start', process.execPath, [self, 'up', '--image', name, '--profiles', 'field,edge'])) for (const s of STEPS) step(s.join(' '), process.execPath, [self, ...s]); } finally { tidy(); }
+  const bad = rows.filter((r) => !r.ok).length;
+  writeFileSync(path.join(out, 'report.md'), ['# Rehearsal of private staging, with Docker', '', '**SYNTHETIC. One computer, invented organisations, stand-ins for every rented service. This is not an acceptance of a staging system: hosted acceptance 0 of 19.**', '', `Commit \`${commit}\`, ${new Date().toISOString()}. **${rows.length - bad} of ${rows.length} steps passed.** The details are in the other files of this folder.`, '', '| Step | Result | Seconds |', '|---|---|---:|', ...rows.map((r) => `| ${r.name} | ${r.ok ? 'PASS' : 'FAIL'} | ${r.seconds} |`), ''].join('\n'));
+  console.log(`\n${rows.length - bad} of ${rows.length} steps passed. A rehearsal, never an acceptance.\nreport: ${path.join(out, 'report.md')}`); process.exitCode = bad ? 1 : 0;
+}
+
 if (startedDirectly(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2); const arg = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };
-  if (cmd === 'up') await up({ image: arg('--image'), profiles: (arg('--profiles') ?? '').split(',').filter(Boolean) });
+  if (cmd === 'all' && rest.includes('--without-docker')) process.exit(await (await import('./staging-rehearsal-local.mjs')).rehearseLocally({ out: arg('--out'), build: !rest.includes('--no-build') }));
+  else if (cmd === 'all') await all({ image: arg('--image'), out: arg('--out') });
+  else if (cmd === 'up') await up({ image: arg('--image'), profiles: (arg('--profiles') ?? '').split(',').filter(Boolean) });
   else if (cmd === 'down') down();
   else if (cmd === 'accept') accept();
   else if (cmd === 'gateway') gateway();
@@ -281,5 +310,5 @@ if (startedDirectly(import.meta.url)) {
   else if (cmd === 'faults') faults({ only: arg('--only') });
   else if (cmd === 'roll') await roll({ image: arg('--image') });
   else if (cmd === 'status') console.log(stack(['ps', '--format', 'table {{.Service}}\t{{.Status}}\t{{.Ports}}']).stdout);
-  else { console.error('usage: staging-rehearsal.mjs up --image <image> [--profiles field,edge,transition] | accept | gateway | faults [--only F1,F3] | recover | roll [--image <image>] | status | down'); process.exit(2); }
+  else { console.error('usage: staging-rehearsal.mjs all [--without-docker] [--image <image>] [--out <new folder>] | up --image <image> [--profiles field,edge,transition] | accept | gateway | faults [--only F1,F3] | recover | roll [--image <image>] | status | down'); process.exit(2); }
 }

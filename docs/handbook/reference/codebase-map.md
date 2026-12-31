@@ -126,6 +126,7 @@ Folder: `services/core-api/src`
 
 | File | What it is for |
 |---|---|
+| [`auth/entra.ts`](../../../services/core-api/src/auth/entra.ts) | Microsoft Entra ID through the ordinary OIDC integration (docs/94 §6). |
 | [`auth/principal.ts`](../../../services/core-api/src/auth/principal.ts) | Who is calling, and what they may do (the authorisation model; see docs/handbook/06-security.md). |
 | [`auth/sessions.ts`](../../../services/core-api/src/auth/sessions.ts) | Tropos sessions. |
 | [`config.ts`](../../../services/core-api/src/config.ts) | Every setting of Tropos Core, its default, and the combinations that stop a deployment from starting. |
@@ -609,10 +610,13 @@ Folder: `scripts`
 | [`restore-check.sh`](../../../scripts/restore-check.sh) | Can the newest copy be restored? |
 | [`review-rehearsal.mjs`](../../../scripts/review-rehearsal.mjs) | Stage 4 (docs/121): a fourteen-day solar review rehearsed from the first file to the corrected report and the follow-up on site, on a REAL running system. |
 | [`rolling-restart.sh`](../../../scripts/rolling-restart.sh) | Planned rolling restart (or rolling update to a new image) of the two API replicas, one at a time. |
+| [`server-watch.mjs`](../../../scripts/server-watch.mjs) | Stage 6A: what Tropos cannot see from inside its containers. |
 | [`staging-acceptance-field-edge.mjs`](../../../scripts/staging-acceptance-field-edge.mjs) | ST-06: staging acceptance for Tropos Field and Tropos Edge, from the outside: people go through the web servers, the gateway through the Edge ingress, exactly as deployed. |
 | [`staging-acceptance.mjs`](../../../scripts/staging-acceptance.mjs) | The staging acceptance tests S1 to S19 (docs/80 §10) in one place, with evidence for each. |
 | [`staging-faults.mjs`](../../../scripts/staging-faults.mjs) | C.10.8, rehearsal only: what happens when a part of private staging fails, and what comes back by itself. |
+| [`staging-preflight.mjs`](../../../scripts/staging-preflight.mjs) | Stage 6A: can private staging be started from this computer with these settings? `npm run preflight:staging -- --env staging.env [--backup backup.env] [--json]` |
 | [`staging-recover.mjs`](../../../scripts/staging-recover.mjs) | C.10.8, rehearsal only: the way back. `node scripts/staging-rehearsal.mjs recover` (docs/58 §3, docs/42). |
+| [`staging-rehearsal-local.mjs`](../../../scripts/staging-rehearsal-local.mjs) | Stage 6A: the staging rehearsal WITHOUT Docker, called by `npm run rehearse:staging -- --without-docker`. |
 | [`staging-rehearsal.mjs`](../../../scripts/staging-rehearsal.mjs) | Rehearse private staging on one machine with the REAL staging files and the REAL staging settings. |
 | [`staging-smoke.mjs`](../../../scripts/staging-smoke.mjs) | Production-like local smoke test of the STAGING profile, against a mock OpenID provider. |
 | [`test-core-api.mjs`](../../../scripts/test-core-api.mjs) | Runs the tests of Core API in several parts at the same time (CI). |

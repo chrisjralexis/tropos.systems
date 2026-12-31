@@ -21,7 +21,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
-import { checkEnv, checkEnvReached, checkResolved, parseEnv } from './check-deploy.mjs';
+import { checkEnv, checkEnvReached, checkResolved, parseEnv, standIns } from './check-deploy.mjs';
 import { startedDirectly } from './platform.mjs';
 
 const PRIVATE_PORTS = [2375, 2376, 3000, 3310, 4000, 4001, 5174, 5176, 5177, 5178, 5432, 8080, 8404];
@@ -86,9 +86,10 @@ export const TESTS = [
       const up = (name, type, text) => call(x, x.managerA, 'POST', `/v1/documents/upload?ownerType=energy_site&ownerId=${x.siteA}&kind=commissioning_report`, new TextEncoder().encode(text), { 'content-type': type, 'x-filename': name });
       const clean = await up('clean.pdf', 'application/pdf', '%PDF-1.4\n% SYNTHETIC acceptance document\n%%EOF\n'), cj = await json(clean); x.documentA = cj.id;
       // The harmless anti-malware test text, put together here so that no scanner takes this file away.
+      const storage = (x.inside?.verify ?? []).filter((c) => c.area === 'storage' && c.status === 'fail').map((c) => `storage, ${c.name}: ${c.detail}`); // Stage 6A: private, encrypted, versions: tried by `verify` at the real provider
       const bad = await up('readings.csv', 'text/csv', ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'].join(''));
       const events = (await json(await call(x, x.admin, 'GET', '/v1/platform/security-events'))).data ?? [];
-      return verdict([...(clean.status === 201 && cj.scanStatus === 'clean' ? [] : [`clean file: ${clean.status} ${cj.scanStatus}`]), ...(bad.status === 422 ? [] : [`test file: ${bad.status}`]), ...(events.some((e) => e.kind === 'upload.quarantined') ? [] : ['no security event'])], 'clean file stored, test file refused with 422, security event recorded');
+      return verdict([...storage, ...(clean.status === 201 && cj.scanStatus === 'clean' ? [] : [`clean file: ${clean.status} ${cj.scanStatus}`]), ...(bad.status === 422 ? [] : [`test file: ${bad.status}`]), ...(events.some((e) => e.kind === 'upload.quarantined') ? [] : ['no security event'])], 'clean file stored, test file refused with 422, security event recorded');
     } },
   { id: 'S12', title: 'One customer never sees another', expected: 'a person with the same role in another organisation gets 404 for the facility, its readings, documents and reports', blocked: 'nothing is deployed',
     run: async (x) => {
@@ -155,7 +156,7 @@ export function exposure(rows, project, proxyNetwork) {
 function collect(compose, envFile) {
   const [cmd, ...base] = compose.split(' ').filter(Boolean), sh = (args, c = cmd) => { const r = spawnSync(c, args, { encoding: 'utf8', maxBuffer: 64 << 20 }); if (r.error) throw r.error; return r; };
   const c = sh([...base, 'config', '--format', 'json']); if (c.status) { console.error('the configuration cannot be resolved: a required setting is missing (see `docker compose config`)'); process.exit(1); }
-  const cfg = JSON.parse(c.stdout), env = parseEnv(readFileSync(envFile, 'utf8')), wrong = [...checkEnv(env), ...checkResolved(cfg, 'staging'), ...checkEnvReached(env, cfg)];
+  const cfg = JSON.parse(c.stdout), env = parseEnv(readFileSync(envFile, 'utf8')), wrong = [...checkEnv(env), ...standIns(env), ...checkResolved(cfg, 'staging'), ...checkEnvReached(env, cfg)];
   const rows = sh(['ps', '--filter', `label=com.docker.compose.project=${cfg.name}`, '--format', '{{json .}}']).stdout.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const verify = parseVerify(sh([...base, 'exec', '-T', 'api', 'node', 'services/core-api/dist/cli.mjs', 'verify', '--send-test-alert']).stdout), alert = verify.find((v) => v.name === 'test alert');
   return { at: new Date().toISOString(), settings: { ok: !wrong.length, actual: wrong.join('; ') || 'env file and resolved configuration checked, both alike' }, exposure: exposure(rows, cfg.name, cfg.networks?.edge?.name), verify, ...(alert ? { alerts: { ok: alert.status === 'pass', actual: alert.detail } } : {}) };

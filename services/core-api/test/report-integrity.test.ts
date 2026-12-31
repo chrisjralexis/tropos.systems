@@ -69,7 +69,7 @@ describe('institutional reports exclude synthetic data when REPORTS_INCLUDE_SYNT
 
   it('production refuses REPORTS_INCLUDE_SYNTHETIC=on', async () => {
     const { loadConfig } = await import('../src/config');
-    const prod = { TROPOS_ENV: 'production', DEPLOYMENT_PROFILE: 'energy_production', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks',
+    const prod = { TROPOS_ENV: 'production', DEPLOYMENT_PROFILE: 'energy_production', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos',
       DATABASE_URL: 'postgres://db/tropos?sslmode=verify-full', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', SESSION_SECRET: 'x'.repeat(40), RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', AUTO_SEED: 'off' };
     expect(loadConfig(prod as never).REPORTS_INCLUDE_SYNTHETIC).toBe('off'); // the default outside demo/test
     expect(() => loadConfig({ ...prod, REPORTS_INCLUDE_SYNTHETIC: 'on' } as never)).toThrow(/REPORTS_INCLUDE_SYNTHETIC/);

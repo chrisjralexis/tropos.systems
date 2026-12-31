@@ -5,14 +5,15 @@
 
 | Part | Done | Open |
 |---|---:|---:|
-| [1. Software](#1-software-done) | 17 | 0 |
+| [1. Software](#1-software-done) | 21 | 0 |
 | [2. Decisions of the owner](#2-decisions-of-the-owner) | 2 | 7 |
 | [3. Accounts](#3-accounts-and-access) | 2 | 6 |
 | [4. Infrastructure](#4-infrastructure) | 0 | 10 |
 | [5. Checks on the staging system](#5-checks-on-the-staging-system-itself) | 0 | 9 |
 | [6. Outside validation](#6-validation-by-others) | 0 | 7 |
 
-**Compared with the repository on 30 December 2026 (Stage 5): the numbers stand.** What each of the 39 open points waits for:
+**25 done, 39 open (31 December 2026, Stage 6A). Before: 21 and 39.** The four more are rows 18 to 21 of part 1, which were built now. **None of the 39 open points was closed:** each needs a decision, an account, a server or a person from outside, and no program can take their place.
+So staging is better prepared, and not nearer in time. What each of the 39 waits for:
 
 | Waits for | Points | |
 |---|---:|---|
@@ -48,6 +49,10 @@ Done means: built, and tested with synthetic data by the developer. The evidence
 | 15 | The staging files with their **real settings** on one machine: encrypted database, storage and sign-in, reverse proxy, scanner, gateway | `scripts/staging-rehearsal.mjs`, in CI since C.10.8 |
 | 16 | One command for the acceptance tests S1 to S19 and their evidence | `scripts/staging-acceptance.mjs`, [80 §10](80-dokploy-staging-package.md#10-staging-acceptance-tests) |
 | 17 | Twelve failures, from the database to a half-finished migration: what people notice and what comes back by itself | `scripts/staging-rehearsal.mjs faults`; [58 §7](58-operations-runbook.md) |
+| 18 | Microsoft Entra ID can be the identity provider; it could not before. Tested with invented tokens of its shape, **not with a real directory** | [94 §6](94-identity-and-email-activation.md#6-microsoft-entra-id), `s6a-entra.test.ts` |
+| 19 | One list for the computer and the settings, which refuses whatever belongs to a demonstration or a rehearsal, and never calls a system safe | `npm run preflight:staging`, [110 §3](110-private-staging-one-page.md#3-configuration) |
+| 20 | One command for the whole rehearsal, with a report and removal; also without Docker | `npm run rehearse:staging`, [110 §0](110-private-staging-one-page.md#0-see-it-once-before-any-account-exists) |
+| 21 | Alerts for the file storage, the scanner and late work; the server watched for disk, age of the backup, restarts and certificates; a runbook for a person who is no programmer | [58 §4](58-operations-runbook.md#4--monitoring-and-alert-thresholds-proposal), [§9](58-operations-runbook.md#9--for-reaps-administrator-an-alert-arrived) |
 
 **Off on purpose:** payments, external AI, manufacturer connections, equipment control, reports across customers, deletion of stored files.
 
@@ -145,6 +150,8 @@ Rehearsed on one machine from a fresh copy of the repository, commit `a8c227c`, 
 Evidence: accepted means the record that `staging-acceptance.mjs --class hosted` writes, with the digest of the image, and for S2, S5, S8, S9, S15, S16 and S18 the entry of the person who looked. **Then the owner signs (OA-37).**
 
 **Repeated on 28 December 2026 (C.11H),** image of `09e7e34`: the same 15 passed, recovery after 11.4 s, 12 of 12 failures as expected, 1,313 requests during an update and none failed.
+
+**Repeated on 31 December 2026 without Docker (Stage 6A),** the built Core as programs on two PostgreSQL 16 servers with TLS: 14 of the 19 passed, and S8, S9, S15 and S16 as parts 6 and 7 of the same rehearsal; S2 needs containers. Together @@RESULT@@.
 
 The four that the command does not do by itself were done by the other commands of the rehearsal the same day: 
 
