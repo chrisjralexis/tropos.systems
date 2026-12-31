@@ -16,11 +16,11 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import {
   DELEGATION_ACTIVITIES, FIELD_SYNC_KINDS, FIELD_SYNC_PROTOCOL, FORM_TEMPLATES, LOCATION_SOURCES, MEASUREMENT_PROVENANCE, OBSERVATION_KINDS,
-  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_ORDER_ACTIVITIES, WORK_PACKAGE_OFFLINE_HOURS, DEFAULT_TIMEZONE, calibrationState, formTemplate, localDate, validateFormAnswers,
+  OFFLINE_VISIT_ACTIONS, ROLE_PERMISSIONS, VISIT_ACTIONS, WORK_ORDER_ACTIVITIES, WORK_PACKAGE_OFFLINE_HOURS, DEFAULT_TIMEZONE, calibrationState, formTemplate, idempotencyKey, localDate, validateFormAnswers,
   type FieldSyncResult, type Permission, type Role, type VisitAction,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { stillIs, audit, body, cut, iso, newId, requireAuth, plausibleYear } from './common';
+import { stillIs, audit, body, createOnce, cut, iso, newId, requireAuth, plausibleYear } from './common';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, type Principal } from '../auth/principal';
 import type { DbContext, Queryable } from '../db/db';
@@ -150,6 +150,8 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     title: z.string().trim().min(1).max(200).optional(), instructions: z.string().trim().max(4000).optional(),
     formKey: z.string().max(64).optional(), assigneeUserId: z.string().max(64).optional(),
     scheduledStart: z.iso.datetime({ offset: true }).optional(), scheduledEnd: z.iso.datetime({ offset: true }).optional(),
+    /** One per submitted form; the same for every retry of it. A job may have many visits, so only this tells a retry from a further visit (Stage 5.1). */
+    idempotencyKey: idempotencyKey.optional(),
   });
   app.post('/v1/field/visits', async (c) => {
     const p = requireAuth(c);
@@ -168,31 +170,36 @@ export function registerField(app: Hono<Env>, deps: Deps) {
     } else if (!wo?.energy_site_id || !(siteAllowed(p, 'field.dispatch', s(wo.tenant_id), s(wo.energy_site_id)) || siteAllowed(p, 'workorders.write', s(wo.tenant_id), s(wo.energy_site_id)))) {
       throw notFound('work order');
     }
-    if (['done', 'cancelled'].includes(s(wo.state))) throw new ApiError('conflict', `the work order is ${s(wo.state)}`);
+    // From here on `p` may send a visit there now. Only then is an earlier answer given again.
     let form: { key: string; version: number } | null = null;
-    if (req.formKey) {
-      const t = formTemplate(req.formKey);
-      if (!t || !t.activities.includes(req.activity)) throw new ApiError('unprocessable', 'that form is not available for this activity');
-      form = { key: t.key, version: t.version };
-    }
-    if (req.scheduledStart && req.scheduledEnd && Date.parse(req.scheduledEnd) <= Date.parse(req.scheduledStart)) throw new ApiError('unprocessable', 'scheduledEnd must be after scheduledStart');
-    const draft = { provider_tenant_id: provider, tenant_id: wo.tenant_id, energy_site_id: wo.energy_site_id };
-    if (req.assigneeUserId && !(await eligibleWorker(req.assigneeUserId, draft))) throw new ApiError('unprocessable', 'that person cannot be assigned: field.work is required in the organisation performing the visit');
-    const id = newId('svv');
-    const now = deps.now();
-    const state = req.assigneeUserId ? 'assigned' : 'planned';
-    await deps.db.tx(await requestCtx(p), async (q) => {
-      await q.query(`INSERT INTO service_visits (id, tenant_id, energy_site_id, work_order_id, provider_tenant_id, delegation_id, activity, title, instructions, form_key, form_version,
-          state, assignee_user_id, scheduled_start, scheduled_end, created_by, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
-        [id, wo.tenant_id, wo.energy_site_id, wo.id, provider, delegationId, req.activity, req.title ?? s(wo.title), req.instructions ?? null, form?.key ?? null, form?.version ?? null,
-          state, req.assigneeUserId ?? null, req.scheduledStart ?? null, req.scheduledEnd ?? null, p.userId, now]);
-      await q.query(`INSERT INTO service_visit_events (id, visit_id, tenant_id, energy_site_id, from_state, to_state, action, assignee_user_id, actor_user_id, actor_tenant_id, at)
-        VALUES ($1,$2,$3,$4,NULL,$5,'create',$6,$7,$8,$9)`, [newId('sve'), id, wo.tenant_id, wo.energy_site_id, state, req.assigneeUserId ?? null, p.userId, provider ?? wo.tenant_id, now]);
-      for (const t of new Set([s(wo.tenant_id), ...(provider ? [provider] : [])])) {
-        await audit(q, c, { tenantId: t, action: 'field.visit.created', category: 'energy', targetType: 'service_visit', targetId: id, detail: { workOrderId: wo.id, provider, delegationId, activity: req.activity } });
-      }
-    });
-    return c.json({ id, state, version: 1 }, 201);
+    const answer = await createOnce(deps, p, { route: 'POST /v1/field/visits', key: req.idempotencyKey, request: req, ctx: await requestCtx(p),
+      before: async () => {
+        if (['done', 'cancelled'].includes(s(wo.state))) throw new ApiError('conflict', `the work order is ${s(wo.state)}`);
+        if (req.formKey) {
+          const t = formTemplate(req.formKey);
+          if (!t || !t.activities.includes(req.activity)) throw new ApiError('unprocessable', 'that form is not available for this activity');
+          form = { key: t.key, version: t.version };
+        }
+        if (req.scheduledStart && req.scheduledEnd && Date.parse(req.scheduledEnd) <= Date.parse(req.scheduledStart)) throw new ApiError('unprocessable', 'scheduledEnd must be after scheduledStart');
+        const draft = { provider_tenant_id: provider, tenant_id: wo.tenant_id, energy_site_id: wo.energy_site_id };
+        if (req.assigneeUserId && !(await eligibleWorker(req.assigneeUserId, draft))) throw new ApiError('unprocessable', 'that person cannot be assigned: field.work is required in the organisation performing the visit');
+      },
+      create: async (q) => {
+        const id = newId('svv');
+        const now = deps.now();
+        const state = req.assigneeUserId ? 'assigned' : 'planned';
+        await q.query(`INSERT INTO service_visits (id, tenant_id, energy_site_id, work_order_id, provider_tenant_id, delegation_id, activity, title, instructions, form_key, form_version,
+            state, assignee_user_id, scheduled_start, scheduled_end, created_by, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)`,
+          [id, wo.tenant_id, wo.energy_site_id, wo.id, provider, delegationId, req.activity, req.title ?? s(wo.title), req.instructions ?? null, form?.key ?? null, form?.version ?? null,
+            state, req.assigneeUserId ?? null, req.scheduledStart ?? null, req.scheduledEnd ?? null, p.userId, now]);
+        await q.query(`INSERT INTO service_visit_events (id, visit_id, tenant_id, energy_site_id, from_state, to_state, action, assignee_user_id, actor_user_id, actor_tenant_id, at)
+          VALUES ($1,$2,$3,$4,NULL,$5,'create',$6,$7,$8,$9)`, [newId('sve'), id, wo.tenant_id, wo.energy_site_id, state, req.assigneeUserId ?? null, p.userId, provider ?? wo.tenant_id, now]);
+        for (const t of new Set([s(wo.tenant_id), ...(provider ? [provider] : [])])) {
+          await audit(q, c, { tenantId: t, action: 'field.visit.created', category: 'energy', targetType: 'service_visit', targetId: id, detail: { workOrderId: wo.id, provider, delegationId, activity: req.activity } });
+        }
+        return { id, state, version: 1 };
+      } });
+    return c.json(answer, 201);
   });
 
   // ── Dispatch choices (C.10.1): jobs and people by name, so that nobody has to know an identifier ──

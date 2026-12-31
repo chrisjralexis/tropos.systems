@@ -15,6 +15,11 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### One form, one visit (Stage 5.1)
+
+- **Fixed (Field, Energy):** a double click, a retry or a lost answer made a second visit, and the technician had two on the list. A visit, a work order and a request for access now take an `idempotencyKey`: the same form sent again gets the first answer, also at the same moment and also when Tropos Core stopped in between. The key and what it created are kept in one transaction. An earlier answer is given only to somebody who still may do this now. All applications of Tropos send the key.
+- **Unchanged:** a job may have any number of visits; a second, a follow-up or a replacement visit is a form of its own. The key is optional for older clients, which are not protected without it. No migration.
+
 ### The screens as nine kinds of person (Stage 5)
 
 [Record](docs/qa/stage5-end-user-review.md). No physical device was used.

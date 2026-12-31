@@ -191,3 +191,33 @@ test('an approval that starts later is shown as such in planning, not as a refus
   await axe(page); await fitsPhone(page);
   await call(request, 'host@example.invalid', 'POST', `/v1/service-delegations/${d.id}/revoke`, { reason: 'SYNTHETIC end of test' });
 });
+
+// Stage 5.1: a second press and a lost answer made a second visit, and the technician had two of them on the list.
+test('a visit is planned once for each form: a double click, a lost answer, and a further visit on purpose', async ({ browser, request }) => {
+  const title = `SYNTHETIC planned once ${Date.now()}`;
+  const wo = await call(request, MANAGER, 'POST', '/v1/work-orders', { energySiteId: SITE, kind: 'corrective', title });
+  const planned = async () => (await call(request, MANAGER, 'GET', `/v1/field/visits?scope=team&energySiteId=${SITE}`)).data.filter((v: { workOrderId: string }) => v.workOrderId === wo.id).length;
+  const page = await (await browser.newContext()).newPage(), keys: string[] = []; let lose = false;
+  await page.route('**/v1/field/visits', async (r) => {
+    if (r.request().method() !== 'POST') return r.continue();
+    keys.push(r.request().postDataJSON().idempotencyKey);
+    if (!lose) return r.continue();
+    lose = false; await r.fetch(); await r.abort(); // Tropos Core has recorded it; its answer does not arrive
+  });
+  await page.goto(`${ENERGY}/?as=${MANAGER}#/field?job=${wo.id}`);
+  const create = page.getByRole('button', { name: 'Create visit' }), job = page.getByLabel(/^Job/), made = page.getByText('Visit created. Choose who goes when you know.');
+  await expect(job.locator('option:checked')).toContainText(title);
+  await create.dblclick();
+  await expect(made).toBeVisible(); await expect(job).toHaveValue('');
+  expect(await planned()).toBe(1); expect(new Set(keys).size).toBe(1);
+
+  // The same job once more, on purpose; this time the answer is lost, and the person sends the form again.
+  await job.selectOption(`${wo.id}|`); lose = true; const before = keys.length;
+  await create.click();
+  await expect(page.getByText(/^Tropos Core did not answer\. It may have been recorded\. Send it again/)).toBeVisible();
+  await expect(job).toHaveValue(`${wo.id}|`);
+  await create.click();
+  await expect(job).toHaveValue('');
+  expect(await planned()).toBe(2);
+  expect(keys.length).toBe(before + 2); expect(keys[before + 1]).toBe(keys[before]); expect(keys[before]).not.toBe(keys[0]);
+});
