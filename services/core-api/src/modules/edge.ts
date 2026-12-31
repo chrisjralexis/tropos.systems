@@ -19,6 +19,7 @@ import {
 } from '@tropos/edge-protocol';
 import type { Deps, Env } from './common';
 import { audit, body, iso, newId, requireAuth } from './common';
+import type { Queryable } from '../db/db';
 import { ApiError } from '../http/errors';
 import { siteAllowed, tenantsWith, type Principal } from '../auth/principal';
 import { contactLimitMs } from '../services/edge-monitor';
@@ -46,6 +47,14 @@ export function allowedEquipmentHost(h: string): boolean {
   const [a, b] = [Number(m[1]), Number(m[2])];
   if ([m[1], m[2], m[3], m[4]].some((x) => Number(x) > 255)) return false;
   return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/** Ends what a gateway may deliver, with its keys and its open enrolments. Also used while a restored system is reconciled (modules/recovery.ts). */
+export async function endGateway(q: Queryable, c: Context<Env>, g: Row, status: 'revoked' | 'decommissioned', userId: string, reason: string, now: Date, because: Record<string, unknown> = {}): Promise<void> {
+  await q.query(`UPDATE edge_gateways SET status=$2, revoked_by=$3, revoked_at=$4, revoke_reason=$5 WHERE id=$1`, [g.id, status, userId, now, reason]);
+  await q.query(`UPDATE edge_gateway_keys SET status=CASE WHEN status='pending' THEN 'rejected' ELSE 'revoked' END, decided_at=$2 WHERE gateway_id=$1 AND status IN ('pending','approved')`, [g.id, now]);
+  await q.query('UPDATE edge_enrolments SET withdrawn_at=$2 WHERE gateway_id=$1 AND used_at IS NULL AND withdrawn_at IS NULL', [g.id, now]);
+  await audit(q, c, { tenantId: s(g.tenant_id), action: `edge.gateway.${status}`, category: 'config', targetType: 'edge_gateway', targetId: s(g.id), detail: { reason, ...because } });
 }
 
 export function registerEdge(app: Hono<Env>, deps: Deps) {
@@ -191,12 +200,7 @@ export function registerEdge(app: Hono<Env>, deps: Deps) {
     const status = req.decommission ? 'decommissioned' : 'revoked';
     const now = deps.now();
     const t = s(g.tenant_id);
-    await deps.db.tx({ tenantIds: [t], userId: p.userId }, async (q) => {
-      await q.query(`UPDATE edge_gateways SET status=$2, revoked_by=$3, revoked_at=$4, revoke_reason=$5 WHERE id=$1`, [g.id, status, p.userId, now, req.reason]);
-      await q.query(`UPDATE edge_gateway_keys SET status=CASE WHEN status='pending' THEN 'rejected' ELSE 'revoked' END, decided_at=$2 WHERE gateway_id=$1 AND status IN ('pending','approved')`, [g.id, now]);
-      await q.query('UPDATE edge_enrolments SET withdrawn_at=$2 WHERE gateway_id=$1 AND used_at IS NULL AND withdrawn_at IS NULL', [g.id, now]);
-      await audit(q, c, { tenantId: t, action: `edge.gateway.${status}`, category: 'config', targetType: 'edge_gateway', targetId: s(g.id), detail: { reason: req.reason } });
-    });
+    await deps.db.tx({ tenantIds: [t], userId: p.userId }, (q) => endGateway(q, c, g, status, p.userId, req.reason, now));
     return c.json({ id: g.id, status });
   });
 

@@ -8,7 +8,7 @@
 //    passport ONLY to a caller who may already see that device (organisation access, or a provider field role under a
 //    delegation in force for that installation); everyone else gets 404, so a scanned or guessed label reveals nothing.
 //  • Source precedence: which acquisition source supplies a parameter when several report it.
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
@@ -17,12 +17,23 @@ import {
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, cut, iso, newId, requireAuth } from './common';
+import type { Queryable } from '../db/db';
 import { endConsent } from './evidence';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, siteScope, tenantsWith, type Principal } from '../auth/principal';
 
 type Row = Record<string, unknown>;
 const consentOf = (d: Row) => ({ id: d.id as string, provider: d.provider_tenant_id as string, customer: d.customer_tenant_id as string, sites: d.energy_site_ids as string[] });
+/** Ends the access of a service company, and with it that it may see findings. Also used while a restored system is reconciled (modules/recovery.ts). */
+export async function endDelegation(q: Queryable, c: Context<Env>, d: Row, by: { userId: string; reason: string; side: 'customer' | 'provider' | 'recovery' }, now: Date): Promise<void> {
+  const u = await q.query(`UPDATE service_delegations SET status='revoked', revoked_by=$2, revoked_at=$3, revoke_reason=$4 WHERE id=$1 AND status IN ('proposed','active') RETURNING id`,
+    [d.id, by.userId, now, by.reason]);
+  if (!u.rows.length) throw new ApiError('conflict', 'the delegation changed concurrently');
+  await endConsent(q, c, consentOf(d), now);
+  for (const t of [d.customer_tenant_id as string, d.provider_tenant_id as string]) {
+    await audit(q, c, { tenantId: t, action: 'field.delegation.revoked', category: 'config', targetType: 'service_delegation', targetId: d.id as string, detail: { by: by.side } });
+  }
+}
 const notFound = (what: string) => new ApiError('not_found', `${what} not found`);
 const FIELD_PERMS: readonly Permission[] = ['field.work', 'field.dispatch', 'field.review'];
 
@@ -166,16 +177,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const side = answersFor(p, d) ? 'customer' : hasPerm(p, 'delegations.manage', d.provider_tenant_id as string) ? 'provider' : null;
     if (!side) throw new ApiError('forbidden', 'delegations.approve (customer) or delegations.manage (provider) required');
     if (d.status !== 'proposed' && d.status !== 'active') throw new ApiError('conflict', `the delegation is already ${d.status}`);
-    const now = deps.now();
-    await deps.db.tx({ tenantIds: [d.customer_tenant_id as string, d.provider_tenant_id as string], userId: p.userId }, async (q) => {
-      const u = await q.query(`UPDATE service_delegations SET status='revoked', revoked_by=$2, revoked_at=$3, revoke_reason=$4 WHERE id=$1 AND status IN ('proposed','active') RETURNING id`,
-        [d.id, p.userId, now, req.reason]);
-      if (!u.rows.length) throw new ApiError('conflict', 'the delegation changed concurrently');
-      await endConsent(q, c, consentOf(d), now);
-      for (const t of [d.customer_tenant_id as string, d.provider_tenant_id as string]) {
-        await audit(q, c, { tenantId: t, action: 'field.delegation.revoked', category: 'config', targetType: 'service_delegation', targetId: d.id as string, detail: { by: side } });
-      }
-    });
+    await deps.db.tx({ tenantIds: [d.customer_tenant_id as string, d.provider_tenant_id as string], userId: p.userId }, (q) => endDelegation(q, c, d, { userId: p.userId, reason: req.reason, side }, deps.now()));
     return c.json({ id: d.id, status: 'revoked' });
   });
 

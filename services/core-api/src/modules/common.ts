@@ -31,6 +31,8 @@ export interface Deps {
   payments: PaymentProvider;
   now: () => Date;
   sessions: SessionService;
+  /** Whether this database was restored from a backup and still waits for somebody to accept it. */
+  recovery: import('../services/recovery').Recovery;
   log: Logger;
   errors: ErrorReporter;
   alerts: AlertSink;
@@ -47,7 +49,7 @@ export interface Deps {
   heartbeat: { engineAt: Date | null; draining?: boolean };
 }
 
-export type Env = { Variables: { principal: Principal | null; cid: string; sessionId: string | null } };
+export type Env = { Variables: { principal: Principal | null; cid: string; sessionId: string | null; recovery: import('../services/recovery').RecoveryState | null } };
 
 export function principal(c: Context<Env>): Principal | null { return c.get('principal'); }
 export function requireAuth(c: Context<Env>): Principal {

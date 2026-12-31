@@ -265,6 +265,14 @@
       "count": 1,
       "pattern": "CLI only (documents-verify): id, storage reference and hash of every stored document, read-only"
     },
+    "src/modules/recovery.ts": {
+      "count": 3,
+      "pattern": "platform administrators only, checked first. Numbers of what the restored copy holds, the platform administrators, waiting work by kind; ending an access once more (it only takes away, and only while the system waits); accepting the restoration with its audit entry in one transaction"
+    },
+    "src/services/recovery.ts": {
+      "count": 1,
+      "pattern": "whether the audit log has the entry that accepts this restoration: yes or no, nothing else is read"
+    },
     "src/services/session-evidence.ts": {
       "count": 1,
       "pattern": "docs/120 §4.3: reads one charging session with its payment, approved repayments and the caller's own support cases, after authorise() found the session as the caller's own through row-level security without any organisation. The query repeats user_id = the caller, support cases repeat reporter_user_id = the caller. Privileged because payments and refunds belong to the operator's organisation. Returns states and a meter reading, never an amount, an operator, a reason given by a charger or a text of a report"
