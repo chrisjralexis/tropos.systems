@@ -50,7 +50,7 @@ export function diagnosticReportHtml(r: DiagnosticReportInput): string {
 <tr><th>Intervention</th><td>${s.intervention ? `${t16(s.intervention.at)} · ${esc(s.intervention.note)}` : 'Not marked'}</td></tr></tbody></table>
 <table><thead><tr><th>Equipment</th><th>Parameter</th><th>Whole window</th><th>Readings</th><th>Before → after intervention</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No parameters.</td></tr>'}</tbody></table>`;
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Edge diagnostic summary — ${esc(r.site.name)}</title><style>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edge diagnostic summary — ${esc(r.site.name)}</title><style>
 ${REPORT_CSS}</style></head><body>
 <header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip">${esc(c ? `${c.reference} · REV ${c.revision}` : 'PREVIEW')}</span></header>
 <main>

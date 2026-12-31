@@ -26,7 +26,8 @@
 | Release and versions | [96](96-release-governance-and-procedure.md) procedure, [97](97-versioning-and-release-policy.md) versions; notes in [`release/notes`](../release/notes/v1.0.0-rc.5.md) |
 | Environments and capabilities | [20](20-environments.md), [52](52-capabilities.md) |
 | Deployment | **[110](110-private-staging-one-page.md) private staging on one page**, [67](67-deployment-runbook.md) runbook, [78](78-staging-setup-guide.md) staging step by step, [80](80-dokploy-staging-package.md) Dokploy, [42](42-deployment.md) container and rollback, [103](103-field-edge-staging-package.md) Field and Edge, [107](107-staging-readiness.md) what is missing for staging |
-| Operation: backup, recovery, monitoring, incidents | [58](58-operations-runbook.md) |
+| Operation: backup, recovery, monitoring, incidents | [58](58-operations-runbook.md); [an alert arrived](58-operations-runbook.md#9--for-reaps-administrator-an-alert-arrived): what the administrator of REAP does |
+| Architecture of staging and the pilot | **[59](59-hosting-architecture.md)** one server and four rented services: diagram, and what each part is today |
 | Identity, e-mail, messages | [94](94-identity-and-email-activation.md), [77](77-transactional-communications.md) |
 | Integrations | [82](82-api-guide-and-integration-register.md) register, [95](95-integration-activation-register.md) activation, [06](06-integrations.md) test plan before any live connection; designs: [21](21-payments.md) payments, [22](22-vendor-integrations.md) solar vendors, [23](23-telematics.md) vehicles, [24](24-ocpp-csms.md) and [48](48-csms-integration.md) charging, [45](45-huawei-fusionsolar.md) and [56](56-huawei-pilot-plan.md) Huawei, [46](46-energy-vendor-roadmap.md) other brands |
 | Energy data | [53](53-energy-data.md), [73](73-energy-pilot-onboarding.md) onboarding by file, [samples](samples/energy/README.md) |
@@ -67,10 +68,10 @@
 | **From rc.4 to the next candidate, and back:** what was compared, readings whose origin cannot be proved, when not to go back | [114](114-upgrade-from-rc4.md) |
 | **The first customer from the contract to the farewell:** seventeen steps, who does each and where, what stood in the way | [113](113-first-customer-journey.md) |
 | **What only the owner can decide**, on one page | [122](122-owner-decisions.md) |
-| **First pilot: scope, decisions, agreement, forms** (draft, not approved) | [108](108-first-pilot-review-package.md), [kit for two facilities](pilot/two-facility-kit.md) (checklists, mapping of a file, lessons), [first steps for a customer and a technician](pilot/first-steps.md), [121](121-pilot-review-rehearsal.md) fourteen days rehearsed, with a loss and a recovery |
+| **First pilot: scope, decisions, agreement, forms** (draft, not approved) | [108](108-first-pilot-review-package.md), [kit for two facilities](pilot/two-facility-kit.md) (checklists, mapping of a file, lessons), [three simulated months of it](pilot/simulation-outcome.md), [first steps for a customer and a technician](pilot/first-steps.md), [121](121-pilot-review-rehearsal.md) fourteen days rehearsed, with a loss and a recovery |
 | **Independent assessments: what to hand over** (none has taken place) | [109](109-independent-assessment-packages.md) |
 | Pilots | [91](91-pilot-packages.md) all products, [87](87-live-energy-pilot-package.md), [68](68-energy-pilot-programme.md) and [74](74-energy-pilot-acceptance.md) Energy, [76](76-pilot-pathways.md) pathways, [60](60-beta-programme.md) beta programme |
-| Hosting and cost | [59](59-hosting-architecture.md), [43](43-infrastructure-costs.md), [93](93-infrastructure-schedule-and-budget.md), [90](90-owner-domain-and-hosting-guide.md) guide for the owner |
+| Cost of hosting | [43](43-infrastructure-costs.md), [93](93-infrastructure-schedule-and-budget.md), [90](90-owner-domain-and-hosting-guide.md) guide for the owner |
 | Commercial | [88](88-commercial-guide-and-cost-model.md) (assumptions, no prices) |
 | Field trial, Edge laboratory, gateway specification | [99](99-c9h-field-employee-trial.md), [100](100-c9h-edge-laboratory-plan.md), [101](101-c9h-edge-procurement-specification.md) |
 | Drones and digital twin | [86](86-uav-and-digital-twin-roadmap.md) |

@@ -172,3 +172,5 @@ After the issue: the customer accepts or disputes in Tropos. When readings arriv
 
 `services/core-api/test/s5-two-facilities.test.ts` runs both synthetic facilities as two customers: figures as worked out by hand, a report each, a service company let in by each. Neither customer opens any of eleven addresses of the other, nor imports, orders or decides there. When one takes the
 access of the service company back, its visit ends and the other's goes on. **No real facility, portal or customer took part.**
+
+Three months of both were simulated in Stage 6A, with a fault, a repair, late readings and the end of an access: [what it showed](simulation-outcome.md).

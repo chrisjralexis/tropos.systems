@@ -12,7 +12,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import { createSessionHolder, createTroposClient, type KeyValueStore } from '@tropos/api-client';
+import { createSessionHolder, createTroposClient, hasOwnAudience, type KeyValueStore } from '@tropos/api-client';
 import { API_URL, IS_LIVE } from './config';
 import { setTokenProvider } from './live';
 
@@ -75,11 +75,11 @@ export async function oidcSignIn(): Promise<'signed-in' | 'cancelled'> {
   if (!cfg.issuer || !cfg.clientId) throw new Error('Sign-in is not configured for this environment (missing issuer or client id).');
   const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer);
   const redirectUri = AuthSession.makeRedirectUri({ scheme: 'tropos', path: 'auth' });
-  const request = new AuthSession.AuthRequest({ clientId: cfg.clientId, redirectUri, scopes: ['openid', 'profile', 'email'], usePKCE: true, extraParams: cfg.audience ? { audience: cfg.audience } : {} });
+  const request = new AuthSession.AuthRequest({ clientId: cfg.clientId, redirectUri, scopes: ['openid', 'profile', 'email'], usePKCE: true, extraParams: hasOwnAudience(cfg) ? { audience: cfg.audience! } : {} });
   const result = await request.promptAsync(discovery);
   if (result.type !== 'success') return 'cancelled';
   const tokens = await AuthSession.exchangeCodeAsync({ clientId: cfg.clientId, code: result.params.code!, redirectUri, extraParams: { code_verifier: request.codeVerifier ?? '' } }, discovery);
-  const idpToken = cfg.audience ? tokens.accessToken : tokens.idToken ?? tokens.accessToken;
+  const idpToken = hasOwnAudience(cfg) ? tokens.accessToken : tokens.idToken ?? tokens.accessToken;
   await session.set(await plain().exchangeSession(idpToken));
   return 'signed-in';
 }

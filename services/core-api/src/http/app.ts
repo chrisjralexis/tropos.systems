@@ -6,6 +6,7 @@
 //      `capability_disabled` before authentication, docs/52)
 //   3. CORS for the configured origins → body-size limits (64 KB JSON; 8 MB energy CSV; 15 MB uploads)
 //   4. rate limits (per IP for credential endpoints, per account for everything signed in)
+//      then, only in a system that was restored and not yet accepted: nobody but platform administrators (services/recovery.ts)
 //   5. authentication: Tropos session token, else identity-provider/dev token → `principal` (or null)
 //   6. `Cache-Control: no-store` on every API response
 // Then the modules register their routes. Order matters where paths overlap: a literal path must be registered
@@ -53,6 +54,7 @@ import { registerPayments } from '../modules/payments';
 import { registerReconCases } from '../modules/recon-cases';
 import { registerIntegrations } from '../modules/integrations';
 import { registerPlatform } from '../modules/platform';
+import { registerRecovery } from '../modules/recovery';
 import { registerIntelligence } from '../modules/intelligence';
 import { registerEnergyServices } from '../modules/energy-services';
 import { registerEnergyOnboarding } from '../modules/energy-onboarding';
@@ -74,7 +76,10 @@ import { CAPABILITY_LABELS, capabilityFor } from '@tropos/shared';
 import { createCsmsIngest } from '../services/csms';
 import { clientIp } from './client-ip';
 import { recordSecurityEvent } from '../services/security';
+import { refusal } from '../services/recovery';
 export { clientIp };
+
+const UNLINKED_OK = ['/v1/invitations/accept', '/v1/transition/invitations/accept'];
 
 export function createApp(deps: Deps, svc: ChargingService = createChargingService(deps)) {
   const app = new Hono<Env>();
@@ -133,12 +138,20 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
     }
     await next();
   });
+  // What says where one is, and the sign-in, which itself lets only platform administrators through while the system waits (modules/auth.ts).
+  const WHILE_IN_RECOVERY = ['/v1/meta', '/v1/capabilities'], SIGN_IN = ['/v1/auth/session', '/v1/auth/dev-login', '/v1/auth/refresh'];
+  app.use('/v1/*', async (c, next) => {
+    const waiting = WHILE_IN_RECOVERY.includes(c.req.path) ? null : await deps.recovery.waiting();
+    c.set('recovery', waiting);
+    if (waiting && (waiting.phase === 'restoring' || (!SIGN_IN.includes(c.req.path) && (!c.req.header('authorization')?.startsWith('Bearer ') || UNLINKED_OK.includes(c.req.path))))) throw refusal(waiting);
+    await next();
+  });
   app.use('/v1/*', async (c, next) => {
     const h = c.req.header('authorization');
     c.set('sessionId', null);
     // Invitation acceptance verifies the (not yet linked) identity-provider token itself. C.7.2 (C7-02): the Transition
     // route was missing here, so with a managed IdP a new institutional user was refused before reaching it.
-    const unlinkedOk = c.req.path === '/v1/invitations/accept' || c.req.path === '/v1/transition/invitations/accept';
+    const unlinkedOk = UNLINKED_OK.includes(c.req.path);
     if (h?.startsWith('Bearer ') && !unlinkedOk) {
       const raw = h.slice(7);
       let p;
@@ -165,6 +178,11 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
         if (tok.kind === 'oidc' && p.memberships.some((m) => PRIVILEGED_ROLES.includes(m.role)) && !hasMfa(tok.amr)) {
           throw new ApiError('forbidden', 'mfa_required: privileged accounts must sign in with multi-factor authentication');
         }
+      }
+      const waiting = c.get('recovery');
+      if (waiting) {
+        if (!p.memberships.some((m) => m.role === 'platform_admin')) throw refusal(waiting);
+        p = { ...p, grants: [] }; // a support access that was ended after the backup would be in force again
       }
       const tenant = c.req.header('x-tropos-tenant');
       if (tenant) {
@@ -225,6 +243,7 @@ export function createApp(deps: Deps, svc: ChargingService = createChargingServi
   registerReconCases(app, deps);
   registerIntegrations(app, deps);
   registerPlatform(app, deps);
+  registerRecovery(app, deps);
   registerIntelligence(app, deps);
   registerEnergyServices(app, deps);
   registerRegional(app, deps);

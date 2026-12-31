@@ -14,6 +14,7 @@ import { lockSyntheticAccounts } from './db/bootstrap';
 import { profileOf } from './config';
 import { createAuthProvider } from './auth/principal';
 import { createSessionService } from './auth/sessions';
+import { createRecovery } from './services/recovery';
 import { createAlertSink, createErrorReporter, createLogger } from './obs/log';
 import { createJobQueue } from './services/jobs';
 import { createObjectStore } from './storage/objects';
@@ -52,9 +53,10 @@ export async function buildDeps(env: NodeJS.ProcessEnv = process.env, overrides:
   const now = overrides.now ?? (() => new Date());
   const log = overrides.log ?? createLogger(cfg.TROPOS_ENV === 'test' ? 'error' : cfg.LOG_LEVEL);
   const alerts = overrides.alerts ?? createAlertSink(cfg, log, now);
+  const recovery = createRecovery(db);
   const deps: Deps = {
     cfg, db, auth: createAuthProvider(cfg), charging: chargingAdapter(cfg, db, now), payments: cfg.CAPS.payments === 'simulated' ? createPaymentSandbox({ now }) : disabledPayments(), now,
-    sessions: createSessionService(cfg, db, now), log, errors: createErrorReporter(cfg, log), alerts,
+    sessions: createSessionService(cfg, db, now, recovery), recovery, log, errors: createErrorReporter(cfg, log), alerts,
     jobs: createJobQueue(db, now, (j) => alerts.alert(`job.dead.${j.kind}`, `Background job ${j.kind} #${j.id} failed permanently`, { error: j.error })),
     objects: createObjectStore(cfg), mail: createMessageProvider(cfg, log), scanner: cfg.UPLOAD_SCANNER === 'clamav' ? createClamAvScanner(cfg.CLAMAV_HOST, cfg.CLAMAV_PORT) : createNoScanner(), heartbeat: { engineAt: null },
     aiProvider: createAiProvider(cfg, (c) => createAnthropicProvider({ apiKey: c.ANTHROPIC_API_KEY!, model: c.AI_MODEL, timeoutMs: c.AI_TIMEOUT_MS })), ai: null as never, ...overrides,

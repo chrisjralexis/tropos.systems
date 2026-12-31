@@ -93,4 +93,4 @@ const handler = async (req, res) => {
 };
 // C.10.8: https when it is given a certificate, for the rehearsal with the real staging settings (scripts/staging-rehearsal.mjs).
 const tls = process.env.TLS_CERT_FILE && process.env.TLS_KEY_FILE ? { cert: readFileSync(process.env.TLS_CERT_FILE), key: readFileSync(process.env.TLS_KEY_FILE) } : null;
-(tls ? createHttps(tls, handler) : createHttp(handler)).listen(port, '0.0.0.0', () => console.log(`mock IdP on ${port} (issuer ${issuer}) — TEST ONLY`));
+(tls ? createHttps(tls, handler) : createHttp(handler)).listen(port, process.env.HOST ?? '0.0.0.0', () => console.log(`mock IdP on ${port} (issuer ${issuer}) — TEST ONLY`));

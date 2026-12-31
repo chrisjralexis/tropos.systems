@@ -38,6 +38,9 @@ const STATUS_201: Record<string, ConnectorState> = { Available: 'available', Occ
 
 type Sampled = { value: string | number; measurand?: string | null; unit?: string | null; unitOfMeasure?: { unit?: string | null; multiplier?: number | null } | null; context?: string | null; phase?: string | null };
 
+/** A register of the meter in Wh, as 1.6 sends it: a whole number. Anything else is no reading. `Number(null)` and `Number('')` are 0, and a missing reading must not be one. */
+const register = (v: unknown): number | null => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? (Number.isFinite(Number(v)) ? Math.round(Number(v)) : null) : null);
+
 /** Energy register (Wh), active import power (W) and SoC (%) from OCPP sampled values. Unknown units → null. */
 export function readSamples(meterValue: { timestamp: string; sampledValue: Sampled[] }[] | null | undefined) {
   let energyWh: number | null = null, powerW: number | null = null, socPct: number | null = null, at: string | null = null;
@@ -47,6 +50,7 @@ export function readSamples(meterValue: { timestamp: string; sampledValue: Sampl
       const measurand = sv.measurand ?? 'Energy.Active.Import.Register';
       const unit = sv.unitOfMeasure?.unit ?? sv.unit ?? (measurand === 'SoC' ? 'Percent' : measurand.startsWith('Power') ? 'W' : 'Wh');
       const mult = 10 ** (sv.unitOfMeasure?.multiplier ?? 0);
+      if (sv.value == null || String(sv.value).trim() === '') continue; // no value is no reading, and not 0
       const v = Number(sv.value) * mult;
       if (!Number.isFinite(v)) continue;
       if (measurand === 'Energy.Active.Import.Register') {
@@ -88,14 +92,14 @@ export function normalise(version: OcppVersion, f: Frame, pendingAction?: string
       return st ? [{ type: 'status', at: p.timestamp, connectorNo: Number(p.evseId), state: st, errorCode: null, vendorErrorCode: null, info: null }] : [];
     }
     case 'StartTransaction': // 1.6 — transaction id arrives in the CSMS's CallResult
-      return [{ type: 'tx_started', at: p.timestamp, txId: null, pendingCallId: f.id, connectorNo: Number(p.connectorId), meterStartWh: Number.isFinite(Number(p.meterStart)) ? Math.round(Number(p.meterStart)) : null, idTag: p.idTag ?? null, offline: false, seqNo: null }];
+      return [{ type: 'tx_started', at: p.timestamp, txId: null, pendingCallId: f.id, connectorNo: Number(p.connectorId), meterStartWh: register(p.meterStart), idTag: p.idTag ?? null, offline: false, seqNo: null }];
     case 'MeterValues': { // 1.6 (2.0.1 MeterValues are outside transactions)
       if (version !== '1.6' || p.transactionId == null) return [];
       const s = readSamples(p.meterValue);
       return [{ type: 'tx_meter', at: s.at ?? p.meterValue?.[0]?.timestamp ?? '', txId: String(p.transactionId), connectorNo: Number(p.connectorId), energyWh: s.energyWh, powerW: s.powerW, socPct: s.socPct, offline: false, seqNo: null }];
     }
     case 'StopTransaction':
-      return [{ type: 'tx_ended', at: p.timestamp, txId: String(p.transactionId), meterStopWh: Number.isFinite(Number(p.meterStop)) ? Math.round(Number(p.meterStop)) : null, reason: p.reason ?? null, offline: false, seqNo: null }];
+      return [{ type: 'tx_ended', at: p.timestamp, txId: String(p.transactionId), meterStopWh: register(p.meterStop), reason: p.reason ?? null, offline: false, seqNo: null }];
     case 'TransactionEvent': { // 2.0.1
       const txId = String(p.transactionInfo?.transactionId ?? '');
       if (!txId) return [];

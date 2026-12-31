@@ -129,9 +129,9 @@ export function ReportsWorkspace({ siteId, fetcher, toast, backHref }: { siteId:
             <DataTable rows={rows} rowKey={(r) => r.id} caption="Reports for this facility" onRowClick={(r) => setOpen(open === r.id ? null : r.id)} selected={open ?? undefined}
               columns={[
                 { id: 'ref', header: 'Reference', cell: (r) => <span className="tp-mono">{r.reference}</span>, sort: (r) => r.reference },
-                { id: 'state', header: 'Status', cell: (r) => <><Badge tone={STATE[latest(r).state].tone} dot>{STATE[latest(r).state].label}</Badge>{r.readingsChangedAt && latest(r).state !== 'withdrawn' ? <> <Badge tone="warn" title={`Readings of this period changed on ${when(r.readingsChangedAt)}, after the revision was prepared`}>Readings changed</Badge></> : null}</>, sort: (r) => latest(r).state },
-                { id: 'kind', header: 'Report', cell: (r) => KIND[r.kind] ?? r.kind, sort: (r) => r.kind },
                 { id: 'period', header: 'Period', cell: (r) => period(r), sort: (r) => r.from ?? '' },
+                { id: 'kind', header: 'Report', cell: (r) => KIND[r.kind] ?? r.kind, sort: (r) => r.kind },
+                { id: 'state', header: 'Status', cell: (r) => <><Badge tone={STATE[latest(r).state].tone} dot>{STATE[latest(r).state].label}</Badge>{r.readingsChangedAt && latest(r).state !== 'withdrawn' ? <> <Badge tone="warn" title={`Readings of this period changed on ${when(r.readingsChangedAt)}, after the revision was prepared`}>Readings changed</Badge></> : null}</>, sort: (r) => latest(r).state },
                 { id: 'rev', header: 'Revision', cell: (r) => `Rev ${latest(r).revision}`, numeric: true },
                 { id: 'ack', header: 'Customer', cell: (r) => { const a = r.revisions.flatMap((v) => v.acknowledgements.map((x) => ({ ...x, rev: v.revision }))).at(-1); return a ? <Badge tone={a.status === 'accepted' ? 'ok' : 'warn'}>{a.status === 'accepted' ? 'Accepted' : 'Disputed'} (rev {a.rev})</Badge> : '—'; } },
               ]} />

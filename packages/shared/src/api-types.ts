@@ -6,7 +6,7 @@ import type { SolarEvidence } from './domain/solar-use';
 import type { Role } from './rbac';
 
 export interface ApiError { error: { code: ErrorCode; message: string; correlationId: string; details?: unknown } }
-export type ErrorCode = 'bad_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'rate_limited' | 'unprocessable' | 'upstream_unavailable' | 'outcome_unknown' | 'internal';
+export type ErrorCode = 'bad_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'rate_limited' | 'unprocessable' | 'upstream_unavailable' | 'outcome_unknown' | 'recovery_mode' | 'internal';
 
 export interface Me {
   user: { id: string; email: string; displayName: string };
@@ -99,12 +99,17 @@ export interface EnergySiteSummaryDto {
   timezone: string;
   selfConsumption: number | null; selfSufficiency: number | null; specificYield: number | null; performanceRatio: number | null;
   expectedKwh: number; underperformance: { ratio: number; severity: string; basis: string } | null;
+  /** The last seven whole days that were read, when they are below the mark of the output check (docs/119 §4). A period of a month can look good while the
+   *  last week does not. null: not below, or nobody can tell. Present on the list of facilities and on the page of one. */
+  recentLow?: { ratio: number; basis: string; severity: 'watch' | 'investigate'; firstDay: string; lastDay: string } | null;
   avoidedKgCo2: number | null; emissionFactorId: string | null;
   /** Savings from the solar energy alone. null when the readings cannot prove them (figureNotes says why), when no tariff is recorded, and when the
    *  caller's role may not see financial figures (e.g. O&M technician). */
   estimatedSavings: Money | null;
   /** false: nobody has compared the rates with a bill, and every amount made with them is said to rest on placeholders. */
   tariffsConfirmed: boolean;
+  /** The rates were compared with a bill, and hold only for a part of this period: then `tariffsConfirmed` is false for it. */
+  tariffNote?: string | null;
   /** What the bill of the whole installation changed by, solar and battery together; negative when it went up. Only for a facility with a battery. */
   systemSavings: Money | null;
   /** For a person: why a figure is null, or what part of the energy it rests on. null: nothing to say. (Stage 1, domain/solar-use.ts.) */

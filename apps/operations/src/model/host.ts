@@ -7,6 +7,7 @@ import { kwhS, pct } from './format';
 type Amount = { amountMinor: number; currency?: string } | null;
 export type HostSite = {
   name: string; agreementRef: string | null; hostSharePct: number; sessions: number | null; energyKwh: number | null; utilisation: number | null;
+  missing?: { energy: number; price: number; duration: number } | null; /** false: a session has no price and is in no amount. */ amountsComplete?: boolean;
   suppressed?: boolean; suppressionThreshold?: number; currency: string | null; mixedCurrency?: boolean; gross: Amount; net: Amount; tax: Amount; hostShare: Amount;
 };
 type Fmt = { money: (v: number, dp?: number) => string; symbol: (currency: string) => string; fallbackSymbol: string };
@@ -17,7 +18,7 @@ const VALUE = "500 14px 'JetBrains Mono',monospace", VALUE_BOLD = "600 15px 'Jet
 export function hostView(sites: HostSite[], f: Fmt) {
   const plain = (a: Amount) => (a ? f.money(a.amountMinor / 100, 2) : '—');
   const amount = (s: HostSite, a: Amount, sign = '') => (a ? `${sign}${s.currency ? f.symbol(s.currency) : f.fallbackSymbol} ${f.money(a.amountMinor / 100)}` : '—');
-  const mixed = (s: HostSite) => (s.mixedCurrency ? ' · billed in more than one currency, so not totalled' : '');
+  const mixed = (s: HostSite) => (s.mixedCurrency ? ' · billed in more than one currency, so not totalled' : s.amountsComplete === false ? ' · a session has no price, and is not in the amounts' : '');
   const row = { bg: 'transparent', font: '600 13.5px Archivo,sans-serif' };
   const rows = sites.map((s) => ({ name: s.name, meta: `${s.agreementRef ?? '—'} · ${s.hostSharePct}% of net${mixed(s)}`, util: pct(s.utilisation), net: plain(s.net), vat: plain(s.tax), gross: plain(s.gross), ...row }));
   // A total only when every site has an amount in the same currency.
@@ -32,9 +33,9 @@ export function hostView(sites: HostSite[], f: Fmt) {
     sub: sites.length === 1 ? `Agreement ${s!.agreementRef ?? '—'} · ${s!.hostSharePct}% of net revenue` : sites.length ? 'The figures below are for the first site; the table lists every site' : 'No site agreement is recorded for your organisation',
     rows,
     kpis: !s ? [] : [
-      { label: 'ENERGY DELIVERED', value: kwhS(s.energyKwh), note: withheld ?? 'this period, this site' },
+      { label: 'ENERGY DELIVERED', value: kwhS(s.energyKwh), note: withheld ?? (s.missing?.energy ? `without ${s.missing.energy} session${s.missing.energy === 1 ? '' : 's'} that ha${s.missing.energy === 1 ? 's' : 've'} no meter reading` : 'this period, this site') },
       { label: 'SESSIONS', value: s.sessions == null ? '—' : String(s.sessions), note: withheld ?? s.name },
-      { label: 'UTILISATION', value: pct(s.utilisation), note: withheld ?? (s.utilisation == null ? 'no connector recorded' : 'connector-hours in use') },
+      { label: 'UTILISATION', value: pct(s.utilisation), note: withheld ?? (s.utilisation == null ? (s.missing?.duration ? 'no session has a start and an end' : 'no connector recorded') : 'connector-hours in use') },
       { label: 'UPTIME', value: '—', note: 'not reported to site owners yet' },
       { label: 'YOUR SHARE', value: amount(s, s.hostShare), note: `${s.hostSharePct}% of net revenue${mixed(s)}` },
     ],

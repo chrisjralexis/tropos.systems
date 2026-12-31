@@ -290,7 +290,7 @@ function VisitsScreen({ client, store, online, tick }: { client: ReturnType<type
             <a className="fd-visit" href={`#/visit/${v.id}`}>
               <span className="fd-visit__top"><strong>{v.title}</strong><Badge tone={STATE_TONE[v.state] ?? 'neutral'}>{words(v.state)}</Badge></span>
               <span className="fd-muted">{dash(v.siteName)}{v.organisation ? ` · ${v.organisation}` : ''} · {words(v.activity ?? '')}</span>
-              <span className="fd-muted">Scheduled {v.scheduledStart ? fmtDate(v.scheduledStart, { time: true }) : '—'}{copy(v.id) ? ` · offline copy until ${fmtDate(copy(v.id)!.expiresAt, { time: true })}` : ''}</span>
+              <span className="fd-muted">{v.scheduledStart ? `Planned for ${fmtDate(v.scheduledStart, { time: true })}` : 'No time planned yet'}{copy(v.id) ? ` · offline copy until ${fmtDate(copy(v.id)!.expiresAt, { time: true })}` : ''}</span>
             </a>
           </li>
         ))}
@@ -380,6 +380,9 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
   if (!visit) return err ? <ErrorState detail={failureText(err)} onRetry={() => void load()} /> : online ? <Skeleton height={160} /> : <EmptyState title="Not on this device">Download the visit while online to work on it offline.</EmptyState>;
   const state = shownState ?? visit.state;
   const working = state === 'in_progress';
+  // Before the visit begins the reason for it comes first. On site the steps and the forms do, and the reason stands below them (stage 5.1: on a telephone it
+  // took three screens of scrolling to reach "Submit").
+  const begun = working || state === 'paused', brief = <VisitBrief key={`brief-${id}`} id={id} client={client} online={online} copy={pkg?.brief ?? null} tick={tick} onGone={() => void store.forgetBrief(id).catch(() => { /* it expires with the copy */ })} />;
   return (
     <>
       <a className="fd-back" href="#/">← My visits</a>
@@ -389,7 +392,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
         {visit.delegationInForce === false ? 'You cannot record or change anything on this visit. Anything queued will go to your supervisor, not into the customer\'s records.' : 'You have access to this installation only, for this activity, while the delegation is in force. Records belong to the customer.'}
       </Notice> : null}
       {visit.instructions ? <Card title="Instructions from your dispatcher"><p style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{visit.instructions}</p></Card> : null}
-      <VisitBrief key={`brief-${id}`} id={id} client={client} online={online} copy={pkg?.brief ?? null} tick={tick} onGone={() => void store.forgetBrief(id).catch(() => { /* it expires with the copy */ })} />
+      {begun ? null : brief}
       {visit.reviewNote && state === 'changes_requested' ? <Notice tone="warn" title="Changes requested">{visit.reviewNote}</Notice> : null}
       {detail && !detail.recordsVisible ? <Notice tone="warn">Records of this visit are no longer visible to your organisation.</Notice> : null}
 
@@ -428,6 +431,7 @@ function VisitScreen({ id, client, store, online, tick, bump, sync, setToast }: 
       {draft && ['accepted', 'in_progress', 'paused', 'changes_requested', 'submitted'].includes(state) ? <TimeCard visitId={id} client={client} online={online} tick={tick} canSave={online || !!pkg} queued={queued.filter((o) => o.kind === 'time.record').length} draft={draft} remember={remember}
         onSave={(p) => queue('time.record', p, 'Time recorded.')} /> : null}
 
+      {begun ? brief : null}
       <Card title="Recorded on this visit">
         {queued.length ? <ul className="fd-list">{queued.map((o) => <li key={o.opId} className="fd-item"><Badge tone="pending">waiting to send</Badge> {o.kind === 'evidence' ? `Evidence: ${o.filename}` : describe(o)}</li>)}</ul> : null}
         {detail?.observations.map((o) => <div key={o.id} className="fd-item"><Badge tone={o.kind === 'defect' || o.kind === 'safety' ? 'warn' : 'neutral'}>{o.kind}</Badge> {o.text}{o.documentId ? ' · evidence attached' : ''} <span className="fd-muted">{fmtDate(o.recordedAt, { time: true })}</span></div>)}

@@ -16,7 +16,7 @@ import type { Deps, Env } from './common';
 import { cut, audit, body, iso, newId, num, requireAuth } from './common';
 import { ApiError, notFound } from '../http/errors';
 import { recordSecurityEvent, sealAudit, verifyAuditChain } from '../services/security';
-import { healthChecks } from '../services/monitor';
+import { healthChecks, partChecks } from '../services/monitor';
 import { redactAddress } from '../services/messages';
 import { clientIp } from '../http/client-ip';
 import { snapshotTerritory, territoryReadiness } from './regional';
@@ -65,7 +65,7 @@ export function registerPlatform(app: Hono<Env>, deps: Deps) {
       pendingApprovals: Number((await q.query<Row>(`SELECT count(*) n FROM approval_requests WHERE state='pending' AND expires_at > $1`, [deps.now().toISOString()])).rows[0]!.n),
       securityHigh24h: Number((await q.query<Row>(`SELECT count(*) n FROM security_events WHERE severity='high' AND at > $1`, [new Date(deps.now().getTime() - 86_400_000).toISOString()])).rows[0]!.n),
     }));
-    const checks = await healthChecks(deps);
+    const checks = (await Promise.all([healthChecks(deps), partChecks(deps, 5_000)])).flat();
     return c.json({
       health: { status: checks.every((x) => x.ok) ? 'ok' : 'degraded', checks }, jobs: await deps.jobs.stats(),
       openIncidents: r.openIncidents, pendingApprovals: r.pendingApprovals, securityHigh24h: r.securityHigh24h,

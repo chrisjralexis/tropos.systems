@@ -77,7 +77,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push:
      supported**: use step 2. **Never** route on `/healthz` to bypass a failing readiness check when compatibility is
      unknown. Images built before C.9.2 do not consult `schema_compat`: check compatibility by hand or use step 2.
      Rehearsed: [C.9.2 evidence §3](qa/c9.2-deployment-and-recovery-evidence.md).
-  2. If a migration must be reverted, restore the pre-deploy backup (`scripts/db-restore.sh` → `db-verify.sh`) into a new database and switch `DATABASE_URL`.
+  2. If a migration must be reverted, restore the pre-deploy backup (`scripts/db-restore.sh` → `db-verify.sh`) into a new database, accept it ([58 §3](58-operations-runbook.md#3--restore-procedure): until then only platform administrators are let in) and switch `DATABASE_URL`.
   3. Never hand-edit production schemas.
 * **Before every production migration:** take a backup, and record the backup id with the release.
 

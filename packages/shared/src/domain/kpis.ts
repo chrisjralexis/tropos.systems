@@ -66,8 +66,8 @@ export interface PerformanceInput {
   /** Where the alarms came from. 'simulated' for a synthetic demo site (DATA-01): fault counts and availability
    *  derived from simulated alarms are labelled simulated, not measured. Default 'measured'. */
   alarmSource?: 'measured' | 'simulated';
-  tariffs: { importMinorPerKwh: number | null; exportMinorPerKwh: number | null; confirmed: boolean };
-  emissionFactorKgPerKwh: number | null;
+  tariffs: { importMinorPerKwh: number | null; exportMinorPerKwh: number | null; confirmed: boolean; /** Why confirmed rates do not count as such for this period. */ note?: string | null };
+  emissionFactorKgPerKwh: number | null; /** What a reader has to know about the factor (factorNote). */ emissionFactorNote?: string | null;
   periodEnd: number;
   /** The present: what is later than this in a period that is still running is not missing. */ now?: number;
 }
@@ -205,16 +205,16 @@ export function computePerformance(i: PerformanceInput): KpiValue[] {
   const trip = use.roundTrip, B = both('bch', 'bdis'), backMore = !withheld(trip) && trip.value > 1;
   if (withheld(trip)) add('battery_round_trip', null, 'calculated', trip.text, trip.reason);
   else add('battery_round_trip', i.days >= 7 && !backMore ? pct(trip.value) : null, weakest(B, ['bch', 'bdis'], 'calculated'), i.days < 7 ? 'period shorter than 7 days: state-of-charge change distorts the ratio' : backMore ? 'more came out of the battery than went into it: a reading of the charge is missing, or the energy was stored before the period' : trip.note);
-  add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, ['bdis'], 'calculated'), coverNote(BD));
+  add('battery_cycles', BD.length && i.batteryUsableKwh ? Math.round((val(BD, 'bdis') / i.batteryUsableKwh) * 10) / 10 : null, weakest(BD, ['bdis'], 'calculated'), BD.length && !i.batteryUsableKwh ? 'the capacity of a battery is not recorded' : coverNote(BD));
   const { importMinorPerKwh: tariff, exportMinorPerKwh: credit, confirmed } = i.tariffs, money = tariff != null && credit != null;
-  const moneyNote = (note?: string) => ['minor currency units', note, confirmed ? '' : 'site tariffs are placeholders until confirmed'].filter(Boolean).join('; ');
+  const moneyNote = (note?: string) => ['minor currency units', note, confirmed ? '' : i.tariffs.note ?? 'site tariffs are placeholders until confirmed'].filter(Boolean).join('; ');
   const solar = use.solarEnergy, system = use.wholeSystem;
   if (withheld(solar)) add('estimated_savings', null, 'estimated', solar.text, solar.reason);
   else add('estimated_savings', money ? energyValueMinor(solar.value.usedKwh, solar.value.exportedKwh, tariff, credit) : null, weakest(GE, ['gen', 'exp', 'bch', 'bdis'], 'estimated'), money ? moneyNote(solar.note) : 'no tariff is recorded for this facility', money && solar.partial ? 'partial' : undefined);
   // With a battery the bill changes for other reasons than the sun, too. Without one the two would be the same figure twice.
   if (use.battery && withheld(system)) add('system_savings', null, 'estimated', system.text, system.reason);
   else if (use.battery && !withheld(system)) add('system_savings', money ? energyValueMinor(system.value.avoidedImportKwh, system.value.exportedKwh, tariff, credit) : null, weakest(ok, ['cons', 'imp', 'exp'], 'estimated'), money ? moneyNote(system.note) : 'no tariff is recorded for this facility');
-  add('avoided_emissions', i.emissionFactorKgPerKwh != null && known ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'), !known ? unknown : i.emissionFactorKgPerKwh == null ? NO_FACTOR : part);
+  add('avoided_emissions', i.emissionFactorKgPerKwh != null && known ? Math.round(gen * i.emissionFactorKgPerKwh) : null, weakest(G, ['gen'], 'estimated'), !known ? unknown : i.emissionFactorKgPerKwh == null ? NO_FACTOR : [part, i.emissionFactorNote].filter(Boolean).join('; ') || undefined);
   const anyData = ok.filter((x) => x.gen != null || x.cons != null || x.imp != null || x.exp != null || x.bch != null || x.bdis != null);
   const byDay = inService(inDaylight(anyData)).length / daylightExpected;
   add('data_completeness', i.days > 0 ? pct(Math.min(1, cover(anyData))) : null, 'calculated', i.days > 0 && onlyNightsMissing(cover(anyData), byDay) ? NIGHTS_MISSING : undefined);

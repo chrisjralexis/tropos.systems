@@ -88,7 +88,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
                 <option value="">Decide later</option>
                 {(people ?? []).map((x) => <option key={x.userId} value={x.userId}>{x.name} · {words(x.role)}</option>)}
               </Select>)}</Field>
-            <Field label="When (optional)">{(i) => <Input id={i.id} type="datetime-local" value={f.scheduledStart} disabled={!job} onChange={(e) => setF({ ...f, scheduledStart: e.target.value })} />}</Field>
+            <Field label="When (optional)" hint="On the clock of this computer">{(i) => <Input id={i.id} type="datetime-local" value={f.scheduledStart} disabled={!job} onChange={(e) => setF({ ...f, scheduledStart: e.target.value })} />}</Field>
             <Field label="Form to fill in (optional)" hint="Draft forms, not yet approved by REAP engineering">{(i) => <Select id={i.id} value={f.formKey} disabled={!job || !forms.length} onChange={(e) => setF({ ...f, formKey: e.target.value })}><option value="">{job && !forms.length ? 'No form for this activity' : 'No form'}</option>{forms.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}</Select>}</Field>
           </div>
           <Field label="Instructions (optional)" hint="The technician sees this on the phone, also without a connection. The customer can read it too.">{(i) => <TextArea id={i.id} rows={2} maxLength={4000} value={f.instructions} disabled={!job} onChange={(e) => setF({ ...f, instructions: e.target.value })} />}</Field>
@@ -193,8 +193,8 @@ export function SiteVisits({ fetcher, siteId }: { fetcher: Fetcher; siteId: stri
           columns={[
             { id: 'title', header: 'Visit', cell: (v) => <><strong>{v.title}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{Words(v.activity)}{v.workOrder.title && v.workOrder.title !== v.title ? ` · for: ${v.workOrder.title}` : ''}</span></> },
             { id: 'state', header: 'Status', cell: (v) => <Badge tone={STATE_TONE[v.state] ?? 'neutral'}>{v.state === 'verified' ? 'checked' : words(v.state)}</Badge> },
-            { id: 'who', header: 'Who', cell: (v) => personOf(v, r.people) ?? '—' },
             { id: 'when', header: 'When', cell: (v) => (v.submittedAt ? `submitted ${fmtDate(v.submittedAt, { time: true })}` : v.scheduledStart ? `planned ${fmtDate(v.scheduledStart, { time: true })}` : '—') },
+            { id: 'who', header: 'Who', cell: (v) => personOf(v, r.people) ?? '—' },
           ]} />
       </>)}
     </Card></div>

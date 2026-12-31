@@ -4,7 +4,7 @@
 import { serviceWindow, type BatterySpan } from '@tropos/shared';
 
 type Row = Record<string, unknown>;
-export interface InPeriod { id: string; kind: string; capacityKwh: number; since: number; until: number; /** Part of the period, 0 to 1. */ share: number }
+export interface InPeriod { id: string; kind: string; /** null: not recorded, and not 0. */ capacityKwh: number | null; since: number; until: number; /** Part of the period, 0 to 1. */ share: number }
 /** Columns that equipmentIn() needs, for `energy_devices d`. A device begins on the day it was installed, a replacement not
  *  before the last day of what it replaced; without a date it was always there. */
 export const EQUIPMENT_SQL = `d.id, d.kind, d.capacity_kwh, d.decommissioned_on::text AS last_day, d.installed_on::text AS first_day, (SELECT max(o.decommissioned_on)::text FROM energy_devices o WHERE o.replaced_by = d.id) AS replaced_on`;
@@ -17,6 +17,6 @@ const dayBefore = (d: string) => new Date(Date.parse(d) - 86_400_000).toISOStrin
 export function equipmentIn(devices: Row[], service: { from: Date; to: Date; days: number }, timeZone: string): InPeriod[] {
   return devices.map((d) => {
     const w = serviceWindow(service.from, service.to, timeZone, began(d), d.last_day ? dayBefore(d.last_day as string) : null);
-    return { id: d.id as string, kind: d.kind as string, capacityKwh: Number(d.capacity_kwh ?? 0), since: w.from.getTime(), until: w.to.getTime(), share: service.days ? w.days / service.days : 0 };
+    return { id: d.id as string, kind: d.kind as string, capacityKwh: d.capacity_kwh == null ? null : Number(d.capacity_kwh), since: w.from.getTime(), until: w.to.getTime(), share: service.days ? w.days / service.days : 0 };
   }).filter((d) => d.share > 0);
 }

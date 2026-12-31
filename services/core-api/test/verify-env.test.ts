@@ -2,7 +2,7 @@
 // External services are faked here; the real run is `node dist/cli.mjs verify` inside the deployed image.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { harness } from './helpers';
-import { verifyEnvironment, type VerifyDeps } from '../src/ops/verify-env';
+import { connectionsNeeded, verifyEnvironment, type VerifyDeps } from '../src/ops/verify-env';
 import type { MalwareScanner } from '../src/storage/scanner';
 
 let h: Awaited<ReturnType<typeof harness>>;
@@ -86,4 +86,16 @@ describe('verifyEnvironment', () => {
     expect(r.ok).toBe(true);
     expect(r.checks.every((c) => c.status !== 'fail')).toBe(true);
   });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('connections (Stage 6A, PostgreSQL)', () => {
+  /** The same database, saying that it allows so many connections. */
+  const allows = (most: number, login = -1) => ({ ...h.deps.db, query: (async (text: string, params?: unknown[]) => (/rolconnlimit/.test(text) ? { rows: [{ most, kept: 3, login }] } : h.deps.db.query(text, params))) as typeof h.deps.db.query });
+  it('two API copies and a worker with six each need 18, with a migration and a backup 27', async () => {
+    expect(connectionsNeeded(6)).toEqual({ running: 18, most: 27 });
+    const at = async (most: number, login?: number) => st(await verifyEnvironment(deps({ cfg: { ...staging(), DB_POOL_MAX: 6 }, db: allows(most, login) }), { now }), 'connections');
+    expect(await at(47)).toBe('pass'); expect(await at(30)).toBe('pass'); expect(await at(29)).toBe('warn'); expect(await at(21)).toBe('warn'); expect(await at(20)).toBe('fail');
+    expect(await at(100, 40)).toBe('pass'); expect(await at(100, 20)).toBe('warn'); expect(await at(100, 17)).toBe('fail');
+  });
+  it('asks a real server', async () => { const c = (await verifyEnvironment(deps(), { now })).checks.find((x) => x.name === 'connections')!; expect(c.detail).toMatch(/^the server allows \d+ \(\d+ less \d+ that it keeps/); });
 });

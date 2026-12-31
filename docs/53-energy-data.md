@@ -26,6 +26,20 @@ Tests: `services/core-api/test/energy-import.test.ts`, `s1-units-and-forecasts.t
 | **Corrections are visible** | An import that changes an earlier one counts each replaced interval as `corrected` and writes an audit entry with the file's SHA-256. If a report was prepared for that time, the people who prepare reports see that its readings have changed since; the issued document stays what was issued. |
 | **Read-only** | No import, export or connector can change equipment settings (`ENERGY_CONTROL_ENABLED = false`). |
 
+## 1a · Readings from before the rule "never negative"
+
+Migration 0099 refuses every new amount below zero. It is `NOT VALID`: rows that were there before are left exactly as they are, and applying it needs no long lock. Figures leave such a value out or refuse to judge the days; nothing repairs it by itself. Values that are "not a number" pass the rule of the database, so the check looks for them as well.
+
+**Who.** A qualified engineer reads, and a second person agrees. Both have accounts in Tropos. The commands run with the login that owns the tables, on a computer that may reach the database, with the address in `DATABASE_URL` (or `--database-url-file`), never on the command line. A login that sees only some rows is refused, because "nothing found" would then mean nothing.
+
+1. **Look.** `npm run db:energy-preflight`, before a production migration and again after it. It only reads (a `READ ONLY` transaction) and names for each organisation, facility and channel how many intervals, from when to when, and from which source; no value of a reading. Exit 0: clean. 1: something to review. 2: it could not be run. Findings do not prevent the migration.
+2. **Find the reason.** Compare the days with the export (§3), the kept file or the portal: a reversed counter, import and export in one column, a register that began again. A copy of the database is needed before anything is corrected.
+3. **Decide, for each facility and time.** `npm run db:energy-mark-suspect -- --site esite_… --from 2026-03-01T04:00:00Z --to 2026-03-02T04:00:00Z --by usr_… --approved-by usr_… --reason "…"` says how many intervals it would mark and changes nothing. With `--expect <that number> --confirm` it takes away only the impossible value and marks its channel `suspect`; the other channels stay. **The whole row as it was** goes into the audit log in the same transaction (`energy.reading.marked_suspect`: reason, both people, original). If the number has changed meanwhile, nothing happens.
+4. **Bring the right values, if there are any,** as a corrected file (§2). Never turn the sign around in the database: whether −1.5 was meant as 1.5 or belongs to another channel is a statement about the meter.
+5. **Validate.** Only when the check is clean: `npm run db:energy-validate -- --by usr_… --approved-by usr_… --confirm VALIDATE`. It runs the check once more in the same transaction and refuses if anything is left. It changes no reading, and reading and writing go on meanwhile. The audit log has `energy.rule.validated`. It is no part of a migration on purpose.
+
+Issued reports are not touched. A draft whose figures change is refused as always (§4). What a developer may not do: a migration that corrects or deletes readings. Tests: `services/core-api/test/energy-history.test.ts`.
+
 ## 2 · Import: `POST /v1/energy/sites/{id}/import`
 
 Requires `energy.write` on the site. The body is `text/csv`, at most 100 000 rows; split larger files.
@@ -134,7 +148,7 @@ The rule is now one function, `solarUse()` in `packages/shared/src/domain/solar-
 |---|---|---|
 | Self-consumption (`self_consumption`) | the share of the generation that the building used directly | solar energy also charged the battery, or was exported in the same quarter hours as the battery (each above 1 % of it); the battery or the export was not read; readings contradict each other; no more was generated than the counting steps of a meter make up |
 | Solar share of the consumption (`selfSufficiency` in the API) | the share of the consumption that the generation of the period supplied. What a battery gave from the grid, or from before the period, is not solar | as above, or consumption or import are missing |
-| Savings from solar energy (`estimated_savings`) | that energy × import tariff + solar energy exported × export credit. The tariffs count as placeholders until somebody confirms them on the page of the facility ("Edit site details"), and again after each change; a tariff has no date and applies to every period | as above |
+| Savings from solar energy (`estimated_savings`) | that energy × import tariff + solar energy exported × export credit. The tariffs count as placeholders until somebody confirms them on the page of the facility ("Edit site details"), and again after each change; there is one pair of rates for every period, with the days on which they hold (§4c) | as above |
 | Change of the bill, solar and battery (`system_savings`), only with a battery | (generation + discharge − charge − export) × import tariff + export × export credit, and consumption − import where one of the first four was not read. The two are the same energy, but the second is a small difference of two large readings: with meters of class 1 at a large consumer it was off by 16 %, up to 57 %. It needs no answer to the question where the energy in the battery came from, and is negative when the bill went up | more than 5 % of the energy that makes it up could be missing |
 | Efficiency of the battery (`battery_round_trip`) | discharge ÷ charge | more than 5 % of the energy into it, or out of it, could be missing; fewer than 7 days |
 
@@ -210,6 +224,12 @@ The way on is in the message: regenerate a draft, return a revision that is in r
 A customer acknowledges or disputes a report against that digest (docs/49 and §5). If the data
 changes after review, the acknowledgement is refused.
 
+**How a report reads (renderer 3.2, stage 6A).** It begins with a summary in three parts: what the readings show, what is estimated, what needs review. Every figure in it stands in the tables below. It says whether the tariff was compared with a bill, for how long nothing was
+generated, and on which days work was ordered and completed; after a finished repair it asks for the recovery and does not advise to send somebody. Times are on the clock of the facility, with its distance from UTC. A corrected report names the revision that it replaces and what the customer was told;
+the edition without amounts of money leaves that message out, because it may name one. A report that was approved in the earlier form and not issued goes back for review. Issued documents stay as they were, byte for byte.
+
+**The first pages and the last seven days (stage 6A).** The list of facilities and the page of one carry `recentLow`: the last seven whole days that were read, when the output check calls them low. The page of a month can say 91 % while the last week gave 65 %.
+
 ## 4a · Availability of inverters, and faults (C.11I)
 
 Tropos works out the availability of inverters from their major and critical alarms between 06:00 and 18:00. Alarms of one inverter that overlap are one stop and count once; two inverters that stop together are two.
@@ -226,6 +246,23 @@ What counts as an outage, and whether 06:00 to 18:00 is the right measure, is fo
 
 These are descriptions of what Tropos does. An engineer has to confirm that they are what a customer should read (OA-S1-01).
 
+## 4c · What an emission factor and a tariff rest on
+
+| | Emission factor of a territory (`packages/shared/src/domain/emissions.ts`) | Tariff of a facility (`energy_sites`, migration 0101) | Price at a charger (`tariff_versions`) | Factor and method of Transition |
+|---|---|---|---|---|
+| Geography | `territory`; never used for another one | the territory of the facility | the site | the jurisdiction of the decision |
+| Value and unit | `gridKgCo2PerKwh`, `unit` | two rates, minor units of the territory's currency for a kWh | minor units with currency, tax rate | value and unit |
+| Source, method | `source`, `method`, `vintage` | `tariff_source` | the operator's own decision | `source`, register of methods |
+| Years of the data | `dataPeriod` | not applicable | not applicable | in the source |
+| In force | `validity`, `effectiveFrom`, `effectiveTo` | `tariff_effective_from`, `tariff_effective_to` | `effective_from`, `effective_to` | `effective_from`, `effective_to` of the decision |
+| Confirmed, approved | `status` and `approval` (institution, reference, day) | `tariffs_confirmed`, by whom and when | `created_by`, audit log | decision and confirmation by two people |
+| Kept in what was issued | in the snapshot of the report | in the snapshot of the report | the session names its version, which never changes | in the manifest of the release |
+
+- **A factor stands only** with a recorded approval, inside its validity (`factorStands`). Otherwise every report, indicator and answer says that the figure is an estimate and no verified reduction, and no institutional report is official. The factor of Grenada stands for neither: its source calls the validity lapsed, and nobody has approved it for Tropos. No other factor is entered or proposed here.
+- **To enter a factor or its approval:** a change of `emissions.ts` as a pull request, with the document of the authority named in it; a new factor gets a new identifier, and the old one stays for the reports that name it.
+- **A tariff is confirmed for a period** only when somebody compared both rates with a bill and the period lies within the days that were given (`tariffStanding`). Without days it counts for every period, as before 0101. Another rate forgets source, days and confirmation unless they are given again; the audit log keeps what stood there.
+- **An empty field means "not recorded".** Migration 0101 fills nothing in.
+
 ## 5 · Maintenance workflow (alarm → work order → customer acknowledgement)
 
 1. An alarm (from a connector, or raised manually) is linked to a corrective work order, either "Raise work order" on the alarm or `alarmId` on `POST /v1/work-orders`.
@@ -239,4 +276,4 @@ Evidence:
 ## 6 · What is not claimed
 
 - No vendor connector has been verified against real equipment. See docs/54 and docs/56.
-- Emissions figures use the territory's configured factor. The report gives its value, method, source and years (renderer 3.1). They are estimates of avoided emissions, not measured savings. A territory without a factor has no such figure, and the factor of another one is never used (docs/47).
+- Emissions figures use the territory's configured factor. The report gives its value, method, source and years, and says when it is not confirmed or its validity is over (renderer 3.2, §4c). They are estimates of avoided emissions, not measured savings. A territory without a factor has no such figure, and the factor of another one is never used (docs/47).

@@ -3,7 +3,7 @@
 // Every figure carries its provenance and method; the data basis (synthetic / mixed / received) is stated
 // on the cover, never assumed. Recommendations are advisory and say why, what data, assumptions and limits.
 import { ENERGY_METHODOLOGY, formatMoney, hideMoney, KPI_METHODS, MONEY_KPIS, NIGHTS_MISSING, shareText, withoutMoney, type EnergySiteSummaryDto, type KpiValue, DEFAULT_TIMEZONE, csvCell, localDate } from '@tropos/shared';
-import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, NO_IRRADIANCE, stamp, words } from './report-words';
+import { alarmTimes, day as sayDay, integration, methodText, month as sayMonth, NO_IRRADIANCE, stampAt, words } from './report-words';
 import { escapeHtml as esc } from './html';
 
 export type ReportKind = 'performance' | 'annual' | 'maintenance' | 'inspection';
@@ -20,8 +20,13 @@ export interface ReportControl {
   reference: string; revision: number; state: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'issued' | 'superseded' | 'withdrawn';
   preparedBy: string; preparedAt: string; approvedBy: string | null; approvedAt: string | null; issuedBy: string | null; issuedAt: string | null;
   contentSha256: string; synthetic: boolean;
+  /** 3.2: the issued revision that this one takes the place of, and what the customer was told about it. */
+  replaces?: { revision: number; issuedAt: string } | null; notice?: string | null;
 }
-/** 3.1 (Stage 5): the emission factor with its value, source and years, and no sentence about a factor where the territory has none; losses, deviation and
+/** 3.2 (Stage 5.1): whether the emission factor and the tariffs are confirmed, for which time and from where. 3.3 (Stage 6A): begins with a summary: what the readings show, what is estimated, what needs review. Says whether the tariff was confirmed; the days on
+ *  which work was ordered and completed; which revision this one replaces, and why; times on the clock of the facility. No battery rows without a battery.
+ *  Tariffs, data quality and document control stand in the order in which they are read. Readable on a phone.
+ *  3.1 (Stage 5): the emission factor with its value, source and years, and no sentence about a factor where the territory has none; losses, deviation and
  *  specific yield say when they cover a part of the period only; a day of which only the night was read has no yield and no avoided emissions.
  *  3.0 (Stage 1, methodology tropos.energy.v2): self-consumption and savings only where the meters prove them, with the reason where they do not;
  *  the bill of solar and battery together beside the savings from the sun; what each figure rests on, with its denominator; "received" is no longer
@@ -38,10 +43,10 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/3.1';
+export const RENDERER_VERSION = 'tropos.energy.report/3.3';
 
 /** What the avoided emissions were calculated with, so that a reader can work them out again (docs/53 §6). */
-export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved' }
+export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved'; /** What to know about a factor that does not stand (factorNote). Absent in a snapshot from before 3.2. */ note?: string | null }
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -56,7 +61,7 @@ export interface ReportInput {
   /** C.9.6.2: present for a controlled report revision; absent for an ad-hoc preview. */
   control?: ReportControl;
   /** C.9.6.2: tariff assumptions behind estimated savings (financial; removed from restricted variants). */
-  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null } | null;
+  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null; source?: string; effectiveFrom?: string; effectiveTo?: string; confirmedAt?: string } | null;
   /** C.9.6.2: methodology and renderer identifiers captured in the snapshot. */
   methodology?: string;
   /** Stage 5: the factor of the territory. null: it has none, and no other is used. */
@@ -71,7 +76,7 @@ export interface ReportInput {
   alarms: { severity: string; message: string; raisedAt: string; clearedAt: string | null }[];
   /** C.11I: false when nothing reports faults to Tropos for this facility. Absent in reports from before. */
   faultsWatched?: boolean;
-  workOrders: { kind: string; title: string; state: string; dueOn: string | null; findings: string | null }[];
+  workOrders: { kind: string; title: string; state: string; dueOn: string | null; findings: string | null; /** Days at the facility. Absent in reports from before 3.2. */ orderedOn?: string; completedOn?: string | null }[];
   inspections?: ReportInspection[];
   warranty?: { deviceId: string; status: string; manufacturerRef: string | null; faultDescription: string }[];
   recommendation: string | null;
@@ -84,6 +89,8 @@ export interface ReportInput {
 export const restricted = <T extends Pick<ReportInput, 'site' | 'kpis'>>(r: T) => ({ showMoney: false as const, financial: null, site: hideMoney(r.site), kpis: r.kpis?.map(withoutMoney) });
 
 const TITLES: Record<ReportKind, string> = { performance: 'Performance report', annual: 'Annual performance review', maintenance: 'Maintenance and reliability report', inspection: 'Inspection report' };
+/** A review by months of less than eleven months is not called annual. */
+const titleOf = (r: Pick<ReportInput, 'kind' | 'site'>) => (r.kind === 'annual' && Date.parse(r.site.period.to) - Date.parse(r.site.period.from) < 330 * 86_400_000 ? 'Performance review by month' : TITLES[r.kind ?? 'performance']);
 const BASIS_CHIP: Record<DataBasis, string> = { none: 'NO TELEMETRY IN PERIOD', synthetic: 'SYNTHETIC DATA · SANDBOX REPORT', mixed: 'PARTLY SYNTHETIC DATA', reported: 'READINGS FROM A FILE OR PORTAL', measured: 'RECEIVED TELEMETRY' };
 const PROV: Record<string, string> = { measured: 'Measured', simulated: 'Simulated', reported: 'Reported', calculated: 'Calculated', estimated: 'Estimated', unavailable: 'Not available' };
 
@@ -116,7 +123,7 @@ function chart(daily: { label: string; a: number | null; b: number | null; compl
   }
   // About five dates below the bars: without them a gap cannot be placed.
   const step = Math.max(1, Math.ceil(daily.length / 5)), shown = daily.map((_, i) => i).filter((i) => i % step === 0 && i <= daily.length - 1 - step / 2).concat(daily.length - 1);
-  const dates = shown.map((i) => `<text x="${(P + (i + 0.5) * per).toFixed(1)}" y="${H + 26}" font-size="9" text-anchor="${i === daily.length - 1 && i ? 'end' : i ? 'middle' : 'start'}" fill="#5F6270">${esc(daily[i]!.label)}</text>`).join('');
+  const dates = shown.map((i, k) => `<text${k !== 0 && k !== 2 && i !== daily.length - 1 ? ' class="mid"' : ''} x="${(P + (i + 0.5) * per).toFixed(1)}" y="${H + 26}" font-size="9" text-anchor="${i === daily.length - 1 && i ? 'end' : i ? 'middle' : 'start'}" fill="#5F6270">${esc(daily[i]!.label)}</text>`).join('');
   return `<svg viewBox="0 0 ${W} ${H + 30}" width="100%" role="img" aria-label="${esc(aria)}"><line x1="${P}" x2="${W}" y1="${H}" y2="${H}" stroke="#D8D5CF"/>${bands}${bars}<text x="0" y="12" font-size="9" fill="#5F6270">${Math.round(max).toLocaleString('en-GB')} kWh</text>${dates}</svg>`;
 }
 
@@ -193,7 +200,9 @@ function kpiRows(r: ReportInput): [string, string, string, string][] {
   }
   const noExpectation = daysWithData(r) === 0;
   if (r.kpis?.length) {
-    return r.kpis.map((k) => {
+    // A facility without a battery has no battery figures that could be missing.
+    const battery = s.devices.some((d) => d.kind === 'battery') || r.kpis.some((k) => /^battery_/.test(k.id) && (k.value != null || (k.note && !/no battery data/.test(k.note) && k.id === 'battery_round_trip')));
+    return r.kpis.filter((k) => battery || !/^battery_/.test(k.id)).map((k) => {
       const m = KPI_METHODS.find((x) => x.id === k.id)!;
       const money = MONEY_KPIS.has(k.id) && !r.showMoney;
       if (noExpectation && /expected|deviation/.test(k.id)) return [m.name, '—', 'Not assessed', 'Not assessed — no days with generation data in the period, so there is no basis for an expectation'];
@@ -211,11 +220,17 @@ function kpiRows(r: ReportInput): [string, string, string, string][] {
 }
 
 /** Advisory recommendations derived from the report's own data. Never control actions. */
-export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections' | 'site' | 'recommendation'>): Recommendation[] {
+export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections' | 'site' | 'recommendation'> & Partial<Pick<ReportInput, 'workOrders'>>): Recommendation[] {
   const out: Recommendation[] = [];
   const k = (id: string) => r.kpis?.find((x) => x.id === id);
   const dev = k('performance_deviation');
-  if (dev?.value != null && dev.value < -10) out.push({ priority: 'high', title: 'Investigate generation shortfall',
+  // Work that was finished in the period may have removed the reason, and may not have: only the readings after it can say.
+  const repaired = (r.workOrders ?? []).filter((w) => w.kind === 'corrective' && w.state === 'done');
+  if (dev?.value != null && dev.value < -10 && repaired.length) out.push({ priority: 'medium', title: 'Confirm that the output has recovered',
+    why: `Generation was ${Math.abs(dev.value).toFixed(1)}% below the expected-yield model over the whole period. Corrective work was completed: ${repaired.map((w) => `${w.title}${w.completedOn ? ` (${sayDay(w.completedOn)})` : ''}`).join('; ')}.`, data: 'Interval generation versus DC capacity × reference yield for days with data, and the work orders of this report.',
+    assumptions: 'The reference yield represents typical irradiance for the period.', limitations: 'The figure covers the days before and after the work together. A completed order does not show that the output has recovered.',
+    implications: 'Compare whole days after the work with the expected output. If they are still low, the cause has not been found.', control: false });
+  else if (dev?.value != null && dev.value < -10) out.push({ priority: 'high', title: 'Investigate generation shortfall',
     why: `Generation was ${Math.abs(dev.value).toFixed(1)}% below the expected-yield model.`, data: 'Interval generation versus DC capacity × reference yield for days with data.',
     assumptions: 'The reference yield represents typical irradiance for the period.', limitations: 'Expected generation is a model estimate; a cloudy month can explain part of the gap. Confirm with irradiance data or an on-site check.',
     implications: 'If confirmed, lost energy is billed by the utility instead of supplied by the plant; a site visit or thermal inspection is the next step.', control: false });
@@ -249,6 +264,7 @@ export function deriveRecommendations(r: Pick<ReportInput, 'kpis' | 'inspections
 /** Printing (C.10.3A): colours that carry meaning are printed (the chart's key, REAP's header), and a long table may
  *  continue on the next page, between rows, instead of leaving the rest of a page empty. */
 export const REPORT_CSS = `@page{size:A4;margin:16mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
+td{overflow-wrap:break-word}.ctl{break-inside:avoid-page}.ctl td{overflow-wrap:anywhere}
 header{background:#0E2E30;color:#F6F5F2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
 .brand{font-weight:700;letter-spacing:.06em}.brand i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E3E52C;margin-right:8px}
 .chip{font:500 10px 'JetBrains Mono',monospace;background:#2E2410;color:#D8C79C;border:1px solid #55400F;padding:3px 7px;border-radius:5px}
@@ -263,17 +279,23 @@ th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6
 .note{background:#FDF6E7;border:1px solid #EBD9B4;color:#7A4E06;padding:8px 10px;border-radius:8px;margin-top:8px}
 .rec{border-left:3px solid #00918A;padding:4px 10px;margin:8px 0}.rec.high{border-color:#B3261E}.rec.medium{border-color:#B5650A}.rec dl{margin:4px 0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}.rec dt{color:#6B6E7A}.rec dd{margin:0}
 footer{color:#6B6E7A;font-size:10px;padding:10px 22px;border-top:1px solid #EFEDE8}
-@media screen and (max-width:400px){header,main,footer{padding-left:12px;padding-right:12px}th,td{padding:5px 3px}}
+table.sum th{width:150px;font:600 12px Archivo,'Helvetica Neue',Arial,sans-serif;text-transform:none;color:#174C4F}
+@media screen and (max-width:600px){header,main,footer{padding-left:14px;padding-right:14px}header{gap:10px}body{font-size:14px}h2{font-size:14px}th,td{padding:6px 4px}.sub{font-size:13px}
+.tiles{grid-template-columns:repeat(2,1fr)}.tile span,th{font-size:10.5px}svg text{font-size:18px}svg .mid{display:none}
+table.sum tr,table.ind tr{display:block;border-bottom:1px solid #EFEDE8;padding:6px 0}table.sum th,table.sum td{display:block;width:auto;border:0;padding:2px 0}
+table.ind thead{display:none}table.ind tr{display:grid;grid-template-columns:1fr auto;column-gap:12px}table.ind td{border:0;padding:1px 0}table.ind td:first-child{font-weight:600}table.ind td:nth-child(3){grid-column:1/-1;color:#54576A}table.ind td:nth-child(4){grid-column:1/-1;font-size:13px;color:#54576A}
+.rec dl{display:block}.rec dt{margin-top:4px}footer{font-size:12px}}
 `;
 
 export const STATE_TEXT: Record<ReportControl['state'], string> = {
   draft: 'Draft — not reviewed, approved or issued', in_review: 'In review — not approved or issued', changes_requested: 'Returned for changes — not approved or issued',
   approved: 'Approved — not yet issued', issued: 'Issued', superseded: 'Superseded by a later revision', withdrawn: 'Withdrawn',
 };
-function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt'>): string {
-  const c = r.control;
+function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt' | 'timezone'>): string {
+  const c = r.control, stamp = (at: string | null) => stampAt(at, r.timezone ?? DEFAULT_TIMEZONE);
   const rows: [string, string][] = c ? [
     ['Reference', `${c.reference} · revision ${c.revision}`],
+    ...(c.replaces ? [['Replaces', `Revision ${c.replaces.revision}, issued ${stamp(c.replaces.issuedAt)}, which is kept unchanged as a record.${c.notice ? ` ${c.notice}` : ''}`] as [string, string]] : []),
     ['Status', STATE_TEXT[c.state] + (c.synthetic ? ' (synthetic demonstration record)' : '')],
     ['Prepared', `${c.preparedBy} · ${stamp(c.preparedAt)}`],
     ['Reviewed and approved', c.approvedBy ? `${c.approvedBy} · ${stamp(c.approvedAt)}` : 'Not yet'],
@@ -286,7 +308,27 @@ function controlRows(r: Pick<ReportInput, 'control' | 'generatedAt'>): string {
     ['Revision', `Generated ${stamp(r.generatedAt)} from the data held at that time; regenerating may change figures as data arrives`],
     ['Review and approval', 'Controlled reports are prepared, reviewed by a second person, approved and issued in the Reports workspace. Tropos adds no signature, stamp or professional certification and does not send reports.'],
   ];
-  return `<table><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${k === 'Status' && !c ? v : esc(v)}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="ctl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${k === 'Status' && !c ? v : esc(v)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/** What a reader wants to know first, in three parts that are not to be confused: what was read, what is worked out from an assumption, and what only a person can
+ *  settle. Every figure is one of the tables below, and nothing is concluded that they do not say. */
+function summary(r: ReportInput, days: Day[]): string {
+  const s = r.site, k = (id: string) => r.kpis?.find((x) => x.id === id), gen = k('generation')?.value ?? s.generationKwh, dev = k('performance_deviation')?.value, exp = k('expected_generation')?.value;
+  const performance = !r.kind || r.kind === 'performance' || r.kind === 'annual', open = r.workOrders.filter((w) => !['done', 'cancelled'].includes(w.state)).length, done = r.workOrders.filter((w) => w.state === 'done').length;
+  const findings = (r.inspections ?? []).flatMap((i) => i.findings), left = findings.filter((f) => f.status === 'open' || f.status === 'work_ordered').length, n = (x: number, one: string, more: string) => `${x} ${x === 1 ? one : more}`;
+  const still = k('plant_availability')?.value, hours = still == null || !s.solarEvidence ? 0 : ((1 - still / 100) * s.solarEvidence.daylightGeneration) / 4;
+  const known = [gen == null ? 'No generation was read in this period.' : `The facility generated ${kwh(gen)}${r.dataBasis === 'reported' ? ', according to the file or portal that supplied the readings' : ''}.`,
+    gen != null && hours >= 0.25 ? `In about ${n(Number(hours.toFixed(1)), 'hour', 'hours')} of daylight the readings show no generation.` : '',
+    r.daily.length ? coverage(days).replace(/ Totals include.*$/, '') : '',
+    performance ? '' : `${n(done, 'work order was', 'work orders were')} completed${open ? `; ${open} ${open === 1 ? 'is' : 'are'} still open` : ''}.${findings.length ? ` Inspections recorded ${n(findings.length, 'finding', 'findings')}, ${left ? `${left} of them not settled` : findings.length === 1 ? 'which is settled' : 'all of them settled'}.` : ''}`];
+  const saving = k('estimated_savings'), money = r.showMoney && performance ? (saving?.value != null ? `Savings from solar energy: ${kpiValue(saving, r)}${saving.partial ? ', for a part of the period only' : ''}, ${s.tariffsConfirmed ? 'at the confirmed tariff' : 'at a tariff that nobody has confirmed yet'}.` : saving ? 'Savings from solar energy are not stated, because the readings do not prove them; the table below says what is missing.' : '') : '';
+  const compared = performance && dev != null && exp != null && daysWithData(r) ? `Generation was ${Math.abs(dev) < 0.05 ? 'equal to' : `${Math.abs(dev).toFixed(1)}% ${dev < 0 ? 'below' : 'above'}`} the ${kwh(exp)} expected for the days with readings. The expectation comes from the reference yield of the facility and does not know the weather.` : '';
+  const ask = [dev != null && dev < -10 && daysWithData(r) ? (done ? 'Whether the output has recovered since the work was completed.' : 'Why the output was low. The readings do not show the cause.') : '',
+    r.showMoney && performance && !s.tariffsConfirmed && saving?.value != null ? 'Whether the tariff is the one on the bill.' : '',
+    open ? `${n(open, 'work order is', 'work orders are')} open.` : '', left ? `${n(left, 'inspection finding needs', 'inspection findings need')} a decision or a repair.` : ''].filter(Boolean);
+  const rows = [['What the readings show', known], ['What is estimated', [compared, money]], ['What needs review', ask.length ? ask : ['Nothing in this report is waiting for a decision. This says nothing about the condition of the installation.']]] as [string, string[]][];
+  return `<section><h2>Summary</h2><table class="sum"><tbody>${rows.map(([a, b]) => [a, b.filter(Boolean).join(' ')]).filter(([, b]) => b).map(([a, b]) => `<tr><th scope="row">${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 /** A report of a month that is not over: its figures end on the day it was prepared, whatever the title of the period says (stage 1). */
@@ -315,23 +357,25 @@ export function reportHtml(r: ReportInput): string {
     : basis === 'none' ? 'No alarms were received, but no telemetry arrived in this period either: faults may not have been detected.'
     : basis === 'reported' || r.faultsWatched === false ? 'No alarms or maintenance recorded in this period. ' + (basis === 'reported' ? 'A file or a portal brings no faults of the equipment into Tropos' : 'Nothing reports the faults of the equipment to Tropos') + ': only those that somebody recorded are known.'
     : 'No alarms or maintenance recorded in this period.';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(TITLES[kind])} — ${esc(s.name)}</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titleOf(r))} — ${esc(s.name)}</title>
 <style>
 ${REPORT_CSS}</style></head><body>
-<header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip${basis === 'measured' ? ' ok' : ''}">${esc(BASIS_CHIP[basis])}</span></header>
+<header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip${basis === 'measured' ? ' ok' : ''}">${esc(s.recordKind === 'synthetic' && (basis === 'reported' || basis === 'measured') ? 'SYNTHETIC DATA · SANDBOX REPORT' : BASIS_CHIP[basis])}</span></header>
 <main>
-<p class="sub" style="margin:0">${esc(TITLES[kind])}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
+<p class="sub" style="margin:0">${esc(titleOf(r))}${r.clientName ? ` · prepared for ${esc(r.clientName)}` : ''}${r.control ? ` · <strong>${esc(r.control.reference)} rev. ${r.control.revision}</strong> · ${esc(STATE_TEXT[r.control.state])}` : ' · preview'}</p>
 <h1>${esc(s.name)}</h1>
 <p class="sub">${esc(s.portfolio)} · ${esc(words(s.segment))} · ${esc(s.parish)} · ${s.dcKwp.toFixed(1)} kWp DC${s.commissionedOn ? ` · commissioned ${esc(sayDay(s.commissionedOn))}` : ''}${s.closedOn && s.closedOn <= periodDays(s.period, tz).last ? ` · closed after ${esc(sayDay(s.closedOn))}` : ''}<br>
-Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(periodDays(s.period, tz).last))} inclusive (${esc(tz)}) · generated ${esc(stamp(r.generatedAt))}</p>
+Reporting period ${esc(sayDay(periodDays(s.period, tz).first))} to ${esc(sayDay(periodDays(s.period, tz).last))} inclusive (${esc(tz)}) · generated ${esc(stampAt(r.generatedAt, tz))}</p>
 <div class="tiles">
 <div class="tile"><span>Generation</span><b>${isPlanned ? '—' : kwh(s.generationKwh)}</b></div>
 <div class="tile"><span>Readings received</span><b>${isPlanned ? '—' : received(r)}</b></div>
 <div class="tile"><span>Alarms in period</span><b>${isPlanned || ((basis === 'none' || r.faultsWatched === false) && !r.alarms.length) ? '—' : r.alarms.length}</b></div>
 <div class="tile"><span>Avoided CO₂ (est.)</span><b>${isPlanned || avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t`}</b></div>
 </div>
+${basis === 'synthetic' || basis === 'mixed' || s.recordKind === 'synthetic' ? '<div class="note"><strong>Synthetic.</strong> This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.</div>' : ''}
 ${isPlanned ? `<div class="note"><strong>Planned facility.</strong> ${esc(s.name)} is recorded as a planned installation and is not in service. This report attributes no generation, expected generation, savings, emissions or fault monitoring to it; “—” means not applicable, not zero.</div>` : `${runningNote(r)}${serviceNote(s, tz)}`}
-${showPerf ? section('Performance indicators', `<table><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
+${isPlanned ? '' : summary(r, days)}
+${showPerf ? section('Performance indicators', `<table class="ind" role="table"><thead><tr><th>Indicator</th><th style="text-align:right">Value</th><th>Source</th><th>Method</th></tr></thead><tbody>
 ${kpiRows(r).map(([a, b, c, d]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td><td>${esc(c)}</td><td>${esc(d)}</td></tr>`).join('')}
 </tbody></table>`) : ''}
 ${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${chart(reportMonths(r).map((m) => ({ label: sayMonth(m.month), a: m.generationKwh, b: null, complete: m.completeness >= 0.95 })), 'Monthly generation')}
@@ -339,14 +383,11 @@ ${kind === 'annual' && r.monthly?.length ? section('Month-by-month trend', `${ch
 ${reportMonths(r).map((m) => `<tr><td>${esc(sayMonth(m.month))}</td><td class="n">${kwh(m.generationKwh)}</td><td class="n">${pct(m.completeness)}</td></tr>`).join('')}</tbody></table>`) : ''}
 ${showPerf && !isPlanned ? section('Daily generation and consumption', `<div class="legend"><span><i style="background:#00918A"></i>Generation</span><span><i style="background:#B5650A"></i>Consumption</span><span>◌ incomplete day</span><span><i style="background:#EFEDE8;border:1px solid #D8D5CF"></i>no data</span></div>
 ${chart(!daysWithData(r) ? [] : days.map((d) => ({ label: sayDay(d.day), a: d.generationKwh, b: d.consumptionKwh, complete: d.complete })), 'Daily generation and consumption')}`) : ''}
-${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>${factorText(r)}</p>`) : ''}
-${section('Plant and equipment', `<table><thead><tr><th>Device</th><th>Make / model</th><th>Integration</th></tr></thead><tbody>
-${s.devices.map((d) => `<tr><td>${esc(words(d.kind))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(integration(d.integrationStatus))}</td></tr>`).join('')}
-</tbody></table>`)}
+${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. ${tariffText(r)} The savings are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
 ${showMaint ? section(kind === 'maintenance' ? 'Reliability and maintenance' : 'Faults and maintenance', `<p class="sub">Alarms by severity: ${esc(alarmsBy)}</p>
 <table><thead><tr><th>Item</th><th>Detail</th><th>Status</th></tr></thead><tbody>
 ${r.alarms.map((a) => `<tr><td>Alarm · ${esc(words(a.severity))}</td><td>${esc(a.message)}</td><td>${esc(alarmTimes(a, tz))}</td></tr>`).join('')}
-${r.workOrders.map((w) => `<tr><td>Work order · ${esc(words(w.kind))}</td><td>${esc(w.title)}${w.findings ? `<br><em>Findings:</em> ${esc(w.findings)}` : ''}</td><td>${esc(words(w.state))}${w.dueOn ? ` · due ${esc(sayDay(w.dueOn))}` : ''}</td></tr>`).join('')}
+${r.workOrders.map((w) => `<tr><td>Work order · ${esc(words(w.kind))}${w.orderedOn ? `<br><span class="sub">ordered ${esc(sayDay(w.orderedOn))}</span>` : ''}</td><td>${esc(w.title)}${w.findings ? `<br><em>Findings:</em> ${esc(w.findings)}` : ''}</td><td>${esc(words(w.state))}${w.completedOn ? ` · ${esc(sayDay(w.completedOn))}` : ''}${w.dueOn && !['done', 'cancelled'].includes(w.state) ? ` · due ${esc(sayDay(w.dueOn))}` : ''}</td></tr>`).join('')}
 ${!r.alarms.length && !r.workOrders.length ? `<tr><td colspan="3">${esc(noFaultsText)}</td></tr>` : ''}
 </tbody></table>`) : ''}
 ${showInsp ? section('Inspections and findings', (r.inspections ?? []).length ? (r.inspections ?? []).map((i) => `<h3>${esc(i.title)} · ${esc(words(i.kind))} · ${esc(sayDay(i.performedOn))} · ${esc(words(i.status))}</h3>
@@ -359,8 +400,10 @@ ${(r.warranty ?? []).map((w) => `<tr><td>${esc(equipment(w.deviceId))}</td><td>$
 ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec ${x.priority}"><strong>${esc(x.title)}</strong> <span class="sub">(${x.priority} priority)</span><dl>
 <dt>Why</dt><dd>${esc(x.why)}</dd><dt>Data</dt><dd>${esc(x.data)}</dd><dt>Assumptions</dt><dd>${esc(x.assumptions)}</dd><dt>Limitations</dt><dd>${esc(x.limitations)}</dd><dt>Implications</dt><dd>${esc(x.implications)}</dd></dl></div>`).join('')}
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p>`) : ''}
-${section('Document control', controlRows(r))}
-${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
+${showPerf && !isPlanned ? section('Environmental benefits', `<p>Estimated avoided emissions: <strong>${avoided == null ? '—' : `${(avoided / 1000).toFixed(2)} t CO₂`}</strong>${factorText(r)}</p>`) : ''}
+${section('Plant and equipment', `<table><thead><tr><th>Device</th><th>Make / model</th><th>Data connection</th></tr></thead><tbody>
+${s.devices.map((d) => `<tr><td>${esc(words(d.kind))}</td><td>${esc(d.manufacturer)} — ${esc(d.model)}</td><td>${esc(integration(d.integrationStatus))}</td></tr>`).join('')}
+</tbody></table>`)}
 ${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${r.daily.length ? coverage(days) : 'No interval data was received in this period.'}
 Figures marked <strong>measured</strong> were read from a meter or device; <strong>reported</strong> figures were supplied by a file, a manufacturer's portal or a person; <strong>calculated</strong> figures are derived deterministically (methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)}); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
@@ -368,10 +411,17 @@ ${!isPlanned && evidence.length ? `<h3>What the figures rest on</h3><table><thea
 ${evidence.map((x) => `<tr><td>${esc(x.label)}</td><td class="n">${x.unit === 'kWh' ? kwh(x.have) : x.have.toLocaleString('en-GB')}</td><td class="n">${x.unit === 'kWh' ? kwh(x.of) : x.of.toLocaleString('en-GB')}</td><td class="n">${shareText(x.have, x.of).replace(' %', '%')}</td></tr>`).join('')}</tbody></table>
 <p class="sub">In quarter hours, where no other unit stands. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>` : ''}
 ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site integration. Estimated values remain estimates.</p>'
-  : basis === 'reported' ? '<p class="sub">The readings, or a part of them, were supplied by a file or by a manufacturer\'s portal. Tropos did not read them from the meter itself. Estimated values remain estimates.</p>' : `<div class="note">${basis === 'none' ? 'No telemetry was received for this period.' : 'This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.'}</div>`}`)}
+  : basis === 'reported' ? '<p class="sub">The readings, or a part of them, were supplied by a file or by a manufacturer\'s portal. Tropos did not read them from the meter itself. Estimated values remain estimates.</p>' : basis === 'none' ? '<div class="note">No telemetry was received for this period.</div>' : ''}`)}
+${section('Document control', controlRows(r))}
 </main>
-<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)} · ${s.emissionFactorId ? `emission factor ${esc(s.emissionFactorId)}` : 'no emission factor'} · delivery: download only (email delivery disabled)</footer>
+<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)} · ${s.emissionFactorId ? `emission factor ${esc(s.emissionFactorId)}` : 'no emission factor'}</footer>
 </body></html>`;
+}
+
+/** Where the tariffs come from and whether somebody compared them with a bill, for this period. */
+function tariffText(r: ReportInput): string {
+  const f = r.financial!, days = [f.effectiveFrom && `from ${sayDay(f.effectiveFrom)}`, f.effectiveTo && `until ${sayDay(f.effectiveTo)}`].filter(Boolean).join(' ');
+  return `${esc(f.source ? `Source: ${f.source}.` : 'Where they come from is not recorded.')} ${days ? `They hold ${esc(days)}.` : 'From when they hold is not recorded.'} ${r.site.tariffsConfirmed ? `Somebody compared them with a bill${f.confirmedAt ? ` (on ${esc(sayDay(localDate(new Date(f.confirmedAt), r.timezone ?? DEFAULT_TIMEZONE)))})` : ''}.` : `<strong>${r.site.tariffNote ? `${esc(r.site.tariffNote.charAt(0).toUpperCase() + r.site.tariffNote.slice(1))}.` : 'Nobody has confirmed these rates against a bill yet: they are placeholders, and the amount is provisional.'}</strong>`}`;
 }
 
 /** How the avoided emissions were worked out, or why there are none. A preview of a snapshot from before has the identifier only. */
@@ -379,7 +429,7 @@ function factorText(r: ReportInput): string {
   const f = r.emissionFactor, id = r.site.emissionFactorId;
   if (!id) return '. No emission factor is registered for this territory, and Tropos does not use the one of another.';
   return `, calculated as generation × grid emission factor <code>${esc(id)}</code>${f ? `: ${f.kgPerKwh} kg of CO₂ for each kWh. Method: ${esc(f.method)}. Source: ${esc(f.source)}. Data: ${esc(f.vintage)}` : ''}.
-The factor is versioned and ${f?.status === 'approved' ? 'approved' : '<strong>under verification</strong>'}; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
+The factor is versioned and ${f?.status === 'approved' && !f.note ? 'approved' : '<strong>under verification</strong>'}.${f?.note ? ` ${esc(f.note)}` : ''} This is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
 }
 
 export function reportCsv(r: ReportInput): string {
@@ -389,7 +439,7 @@ export function reportCsv(r: ReportInput): string {
   const q = csvCell; // shared formula-safe encoder (Phase 6.6)
   const lines: unknown[][] = [
     [`# Tropos Energy ${TITLES[r.kind ?? 'performance'].toLowerCase()} (data basis: ${r.dataBasis ?? 'synthetic'})`],
-    ...(r.control ? [['reference', r.control.reference], ['revision', r.control.revision], ['status', r.control.state], ['content_sha256', r.control.contentSha256]] : [['status', 'preview (not a controlled report)']]),
+    ...(r.control ? [['reference', r.control.reference], ['revision', r.control.revision], ...(r.control.replaces ? [['replaces_revision', r.control.replaces.revision]] : []), ['status', r.control.state], ['content_sha256', r.control.contentSha256]] : [['status', 'preview (not a controlled report)']]),
     ...(s.lifecycle !== 'planned' && new Date(r.generatedAt) < new Date(s.period.to) ? [['period_not_over_figures_end_on', localDate(new Date(r.generatedAt), r.timezone ?? DEFAULT_TIMEZONE)]] : []), ['site_id', s.id], ['site', s.name], ['lifecycle', s.lifecycle], ['period_from', s.period.from], ['period_to', s.period.to], ['period_first_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).first], ['period_last_day', periodDays(s.period, r.timezone ?? DEFAULT_TIMEZONE).last], ['timezone', r.timezone ?? DEFAULT_TIMEZONE], ['dc_kwp', s.dcKwp],
     ['generation_kwh', v3(s.generationKwh)], ['generation_provenance', s.provenance.generation], ['consumption_kwh', v3(s.consumptionKwh)], ['grid_import_kwh', v3(s.gridImportKwh)], ['grid_export_kwh', v3(s.gridExportKwh)], ['grid_export_provenance', s.provenance.gridExport],
     ['performance_ratio', s.performanceRatio == null ? '' : s.performanceRatio.toFixed(4)], ['self_consumption', s.selfConsumption?.toFixed(4) ?? ''], ['self_sufficiency', s.selfSufficiency?.toFixed(4) ?? ''],

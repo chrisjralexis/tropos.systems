@@ -14,7 +14,7 @@ What has been tried on Windows, macOS and Linux: [4 · Local setup](04-local-set
 | **Local demonstration** | `npm run demo`: every product, built as for a server | Invented; anybody is any account, without a password. For your computer only, **never on the internet** | Yours |
 | **Development** | `npm run dev:api` and one application ([§4.3](04-local-setup.md#43--run-one-application-at-a-time)) | The same; the page changes while you type | Yours |
 | **Public demonstration** | `npm run preview:public-demo` shows it here ([115](../115-public-demonstration.md)) | Recorded answers inside static files; no server, no sign-in | Online at <https://demo.tropos.systems>; the owner uploads it by hand |
-| **Staging** | `scripts/staging-rehearsal.mjs` rehearses it here, with Docker ([110](../110-private-staging-one-page.md)) | Invented data; real sign-in with a second factor; PostgreSQL 16 | **Does not exist yet** |
+| **Staging** | `npm run rehearse:staging` rehearses it here, with Docker or in parts without ([110](../110-private-staging-one-page.md)) | Invented data; real sign-in with a second factor; PostgreSQL 16 | **Does not exist yet** |
 | **Production** | — | Real | **Does not exist.** The software refuses simulation, seed and development sign-in there ([20](../20-environments.md)) |
 
 The [corporate website](products/website.md) is a sixth thing: static pages, without a connection to any product (`npm run preview -w @tropos/website`, http://localhost:4600).
@@ -125,7 +125,9 @@ Choose something from [Priority 1 of the pathway](15-developer-pathway.md#priori
 | Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npm run test:e2e` · [levels of tests](05-development.md#5--testing-strategy) |
 | Change the database | A new file in `database/migrations`, never an applied one · [§7.6](07-database.md#76--migrations) |
 | Release a version | [96](../96-release-governance-and-procedure.md); versions [97](../97-versioning-and-release-policy.md). Tag and publication need the owner |
-| See a whole staging on one computer | [110 §0](../110-private-staging-one-page.md): build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
+| See a whole staging on one computer | [110 §0](../110-private-staging-one-page.md): `npm run rehearse:staging`, with `-- --without-docker` where Docker does not run; or step by step: build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
+| Check the settings of a real staging before it starts | `npm run preflight:staging -- --env staging.env` ([110](../110-private-staging-one-page.md)); it names what a person still has to prove |
+| Walk two invented facilities through three months | `node scripts/pilot-simulation.mjs`, on an empty database of its own ([outcome](../pilot/simulation-outcome.md)) |
 | Deploy the first time, update, go back | [110](../110-private-staging-one-page.md); from rc.4, and when not to go back: [114](../114-upgrade-from-rc4.md); older versions: [42](../42-deployment.md) |
 | Back up and restore | Try it here: [the drill of §4.7](04-local-setup.md#47--postgresql-locally-as-ci-runs-it). On a server: `scripts/backup-nightly.sh`, `scripts/restore-check.sh` · [58 §3](../58-operations-runbook.md#3--restore-procedure) |
 | Something fails while it runs | [58 §7](../58-operations-runbook.md#7--when-a-part-fails) |

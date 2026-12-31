@@ -13,6 +13,13 @@ export const day = (d: string | null | undefined): string => {
 export const month = (m: string): string => { const x = /^(\d{4})-(\d\d)/.exec(m); return x ? `${MONTHS[Number(x[2]) - 1]} ${x[1]}` : m; };
 /** An instant, in UTC: 22 Dec 2026, 04:36 UTC. */
 export const stamp = (iso: string | null | undefined): string => (iso ? `${day(iso)}, ${iso.slice(11, 16)} UTC` : '—');
+/** An instant on the clock of the facility, with that clock: 22 Dec 2026, 00:36 (UTC−4). A report prepared at 21:00 in Grenada belongs to that day. */
+export const stampAt = (iso: string | null | undefined, timeZone: string): string => {
+  if (!iso) return '—';
+  const at = new Date(iso), part = (o: Intl.DateTimeFormatOptions, type: string) => new Intl.DateTimeFormat('en-GB', { timeZone, ...o }).formatToParts(at).find((x) => x.type === type)!.value;
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+  return `${day(localDate(at, timeZone))}, ${clock} (${part({ timeZoneName: 'shortOffset' }, 'timeZoneName').replace('GMT', 'UTC').replace(/\+0$/, '').replace('-', '−')})`;
+};
 /** The day of an instant at the facility. An alarm at 21:00 in Grenada belongs to that day, not to the next one in UTC. */
 export const dayAt = (iso: string, timeZone: string): string => day(localDate(new Date(iso), timeZone));
 

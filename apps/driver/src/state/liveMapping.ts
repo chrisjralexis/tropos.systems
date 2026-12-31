@@ -111,6 +111,12 @@ import { CURRENCY_SYMBOL, isCurrency } from '@tropos/shared';
 const sym = (c: string) => (isCurrency(c) ? CURRENCY_SYMBOL[c] : c);
 const amt = (minor: number) => (minor / 100).toFixed(2);
 
+/** The sum of what is known; null when there is something and nothing of it is known. */
+const sumKnown = (xs: (number | null)[]): number | null => (xs.length && xs.every((x) => x == null) ? null : xs.reduce<number>((a, x) => a + (x ?? 0), 0));
+/** What the meter counted, for the page after a session. A session that never began took nothing; of any other without a reading the energy is not known. */
+export const deliveredText = (s: { state: string; startedAt: string | null; energyKwh: { value: number | null }; price?: { energyKwh: number } | null }): string =>
+  (s.price ? s.price.energyKwh.toFixed(1) : s.energyKwh.value != null ? s.energyKwh.value.toFixed(1) : s.state === 'failed' && !s.startedAt ? '0.0' : '—');
+
 export interface MonthView {
   label: string;
   /** Personal spend (captured, net of refunds) in the main currency; null when no figure is available. */
@@ -128,29 +134,30 @@ export function monthView(s: Spending | null, preferredCurrency: string | null, 
   const label = s ? new Date(s.period.from).toLocaleDateString('en-GB', { month: 'long', timeZone }).toUpperCase() : new Date().toLocaleDateString('en-GB', { month: 'long', timeZone }).toUpperCase();
   if (!s) return { label, spend: null, currency: preferredCurrency ? sym(preferredCurrency) : '—', other: null, kwh: '—', sessions: '—', fleetNote: null, unpaidNote: null };
   const rows = [...s.currencies].sort((a, b) => (a.currency === preferredCurrency ? -1 : b.currency === preferredCurrency ? 1 : b.personal.grossMinor - a.personal.grossMinor));
-  const main = rows[0];
-  const kwh = s.currencies.reduce((a, c) => a + c.personal.energyKwh + c.fleet.energyKwh, 0); // energy is unit-safe to add
+  const main = rows.find((c) => isCurrency(c.currency)) ?? rows[0], priced = !main || main.personal.sessions === 0 || (main.personal.unpricedSessions ?? 0) < main.personal.sessions; // sessions without any price are not free ones
+  const buckets = s.currencies.flatMap((c) => [c.personal, c.fleet]).filter((b) => b.sessions > 0);
+  const kwh = sumKnown(buckets.map((b) => b.energyKwh)); // energy is unit-safe to add; without any reading it is not 0
   const sessions = s.currencies.reduce((a, c) => a + c.personal.sessions + c.fleet.sessions, 0);
   const fleet = s.currencies.reduce((a, c) => a + c.fleet.sessions, 0);
   const unpaid = s.currencies.filter((c) => c.personal.unpaidSessions > 0);
   return {
     label,
-    spend: main ? amt(main.personal.netMinor) : amt(0),
+    spend: !priced ? null : main ? amt(main.personal.netMinor) : amt(0),
     currency: sym(main?.currency ?? preferredCurrency ?? 'XCD'),
-    other: rows.slice(1).filter((c) => c.personal.netMinor > 0).map((c) => `+ ${sym(c.currency)} ${amt(c.personal.netMinor)}`).join(' · ') || null,
-    kwh: kwh.toFixed(0), sessions: String(sessions),
+    other: rows.filter((c) => c !== main).filter((c) => c.personal.netMinor > 0).map((c) => `+ ${sym(c.currency)} ${amt(c.personal.netMinor)}`).join(' · ') || null,
+    kwh: kwh == null ? '—' : kwh.toFixed(0), sessions: String(sessions),
     fleetNote: fleet ? `${fleet} session${fleet === 1 ? '' : 's'} billed to your fleet (not included in your spend)` : null,
     unpaidNote: unpaid.length ? unpaid.map((c) => `${c.personal.unpaidSessions} unpaid (${sym(c.currency)} ${amt(c.personal.unpaidMinor)})`).join(' · ') : null,
   };
 }
 
 /** One vehicle's month from the summary: energy and sessions, and spend per currency (never summed). */
-export function vehicleView(s: Spending | null, vehicleId: string): { kwh: number; sessions: number; spend: { currency: string; minor: number; paidBy: 'personal' | 'fleet' }[] } {
+export function vehicleView(s: Spending | null, vehicleId: string): { kwh: number | null; sessions: number; spend: { currency: string; minor: number; paidBy: 'personal' | 'fleet' }[] } {
   const rows = (s?.vehicles ?? []).filter((v) => v.vehicleId === vehicleId);
   return {
-    kwh: rows.reduce((a, v) => a + v.energyKwh, 0),
+    kwh: sumKnown(rows.map((v) => v.energyKwh)),
     sessions: rows.reduce((a, v) => a + v.sessions, 0),
-    spend: rows.map((v) => ({ currency: sym(v.currency), minor: v.grossMinor, paidBy: v.paidBy })),
+    spend: rows.filter((v) => (v.unpricedSessions ?? 0) < v.sessions).map((v) => ({ currency: sym(v.currency), minor: v.grossMinor, paidBy: v.paidBy })),
   };
 }
 
@@ -285,9 +292,9 @@ export function liveEvView(v: Pick<VehicleDto, 'id' | 'telematics'> | null, d: {
   const consent = consentId ? (d.privacy?.consents ?? []).find((c) => c.id === consentId) : undefined;
   const given = consentId ? v!.telematics.scopes : [];
   return {
-    monthKwh: month ? month.kwh.toFixed(0) : '—', monthSessions: month ? String(month.sessions) : '—',
+    monthKwh: month?.kwh != null ? month.kwh.toFixed(0) : '—', monthSessions: month ? String(month.sessions) : '—',
     // One currency: the figure alone, with the currency in its label. More than one: each amount with its own.
-    monthSpend: !month ? '—' : personal.length === 1 ? amt(personal[0]!.minor) : personal.length ? personal.map((x) => `${x.currency} ${amt(x.minor)}`).join(' · ') : month.spend.length ? 'Fleet' : '0.00',
+    monthSpend: !month ? '—' : personal.length === 1 ? amt(personal[0]!.minor) : personal.length ? personal.map((x) => `${x.currency} ${amt(x.minor)}`).join(' · ') : month.spend.length ? 'Fleet' : month.sessions ? '—' : '0.00',
     monthSpendLabel: personal.length === 1 ? `${personal[0]!.currency} this month` : !personal.length && month?.spend.length ? 'billed to your fleet' : 'spent this month',
     lastSession: last ? `${last.date.split(',')[0]} · ${last.kwh === '—' ? 'energy not known' : `${last.kwh} kWh`}` : null,
     consentId, sharedSince: consent?.grantedAt ? new Date(consent.grantedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Grenada' }) : null,

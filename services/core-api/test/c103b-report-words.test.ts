@@ -83,11 +83,11 @@ describe('a whole report', () => {
         findings: [{ defectClass: 'pq_voltage', severity: 'major', equipmentRef: 'INV-1', location: null, observation: 'High', deltaTC: null, recommendation: 'Check', status: 'work_ordered', workOrderId: null, evidence: false }] }] });
     const text = reportHtml(r).replace(/<style>.*?<\/style>/s, '').replace(/<[^>]+>/g, ' ');
     expect(text).not.toMatch(/\b20\d\d-\d\d|edev_|[a-z]+_[a-z]+|pq voltage/);
-    for (const s of ['Reporting period 1 Nov 2026 to 1 Nov 2026 inclusive', 'generated 22 Dec 2026, 04:36 UTC', 'commissioned 2 Aug 2023', 'Industrial', 'Nov 2026', 'PV array', 'No data connection', 'Waiting for authorisation', 'In progress · due 20 Nov 2026', 'Inverter · Example INV-50', 'Thermal drone · 3 Nov 2026 · Closed', 'Voltage quality at INV-1', 'Work order raised'])
+    for (const s of ['Reporting period 1 Nov 2026 to 1 Nov 2026 inclusive', 'generated 22 Dec 2026, 00:36 (UTC−4)', 'commissioned 2 Aug 2023', 'Industrial', 'Nov 2026', 'PV array', 'No data connection', 'Waiting for authorisation', 'In progress · due 20 Nov 2026', 'Inverter · Example INV-50', 'Thermal drone · 3 Nov 2026 · Closed', 'Voltage quality at INV-1', 'Work order raised'])
       expect(text, s).toContain(s);
     expect(text).toMatch(/not available\s+means there was not enough data, and nothing was substituted/);
     const csv = reportCsv(r);
     expect(csv).toContain('2026-11-01,96.000,96.000,yes'); expect(csv).toContain('minor currency units; site tariffs are placeholders until confirmed'); expect(csv).toContain('period_first_day,2026-11-01');
   });
-  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/3.1'));
+  it('comes from a new renderer version: a report approved in the earlier wording goes back for review', () => expect(RENDERER_VERSION).toBe('tropos.energy.report/3.3'));
 });

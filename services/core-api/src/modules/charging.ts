@@ -15,7 +15,7 @@ import type { Hono, Context } from 'hono';
 import { z } from 'zod';
 import { isValidZone, localMonthOf, localPeriod, ChargerCommandRequest, isCompatible, idempotencyKey, RefundRequest, StartSessionRequest, freshness, STALE_AFTER_S, type SessionState, type CommandDto, formatMoney, money, type CurrencyCode, DEFAULT_TIMEZONE } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { actorOf, audit, body, cut, idempotent, iso, lockVehicle, newId, num, requireAuth } from './common';
+import { actorOf, audit, body, cut, idempotent, iso, lockVehicle, newId, num, requireAuth, sessionWh } from './common';
 import { ctxFor, hasPerm, siteAllowed, siteCondition, tenantsWith, wholeOrg } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { ACTIVE_STATES, DRIVER_BUSY_STATES, chargerRef, sessionDto, tariffOf, type ChargingService } from '../services/charging';
@@ -212,7 +212,7 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
       id: s.id, siteId: s.site_id, siteName: s.site_name, chargerOcppId: s.ocpp_id, connectorNo: num(s.connector_no), state: s.state, vehicleId: s.vehicle_id,
       vehiclePlate: scope === 'tenant' && !p.permissions.has('vehicles.read') ? null : s.plate ?? null,
       requestedAt: iso(s.requested_at), startedAt: iso(s.started_at), endedAt: iso(s.ended_at),
-      energyKwh: s.meter_stop_wh != null ? (num(s.meter_stop_wh) - num(s.meter_start_wh)) / 1000 : s.last_meter_wh != null && s.meter_start_wh != null ? (num(s.last_meter_wh) - num(s.meter_start_wh)) / 1000 : null,
+      energyKwh: ((wh) => (wh == null ? null : wh / 1000))(sessionWh(s.meter_start_wh, s.meter_stop_wh ?? s.last_meter_wh)),
       gross: s.gross_minor != null ? { amountMinor: num(s.gross_minor), currency: s.currency } : null,
       net: s.net_minor != null ? { amountMinor: num(s.net_minor), currency: s.currency } : null,
       tax: s.tax_minor != null ? { amountMinor: num(s.tax_minor), currency: s.currency } : null,
@@ -236,41 +236,43 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     if (!period) throw new ApiError('bad_request', 'period must be YYYY, YYYY-MM or YYYY-MM-DD and timeZone a valid IANA zone');
     const rows = (await deps.db.tx(ctxFor(p), (q) => q.query<Row>(
       `SELECT s.currency, (s.payment_method = 'fleet_account') AS fleet, s.vehicle_id, coalesce(pay.status, 'none') AS status,
-              count(*)::int AS sessions, coalesce(sum(s.meter_stop_wh - s.meter_start_wh), 0)::bigint AS wh,
-              coalesce(sum(s.gross_minor), 0)::bigint AS gross, coalesce(sum(pay.refunded), 0)::bigint AS refunded
+              count(*)::int AS sessions, sum(s.meter_stop_wh - s.meter_start_wh)::bigint AS wh, count(s.meter_stop_wh - s.meter_start_wh)::int AS metered,
+              coalesce(sum(s.gross_minor), 0)::bigint AS gross, count(s.gross_minor)::int AS priced, coalesce(sum(pay.refunded), 0)::bigint AS refunded
        FROM charging_sessions s
        LEFT JOIN LATERAL (SELECT p.status, coalesce((SELECT sum(r.amount_minor) FROM refunds r WHERE r.payment_id=p.id AND r.state='processed'), 0) AS refunded
                           FROM payments p WHERE p.session_id=s.id ORDER BY p.created_at DESC LIMIT 1) pay ON true
        WHERE s.user_id=$1 AND s.state='completed' AND s.ended_at >= $2 AND s.ended_at < $3
        GROUP BY 1, 2, 3, 4`, [p.userId, period.from, period.to]))).rows;
-    type Bucket = { sessions: number; energyKwh: number; grossMinor: number; capturedMinor: number; refundedMinor: number; unpaidMinor: number; unpaidSessions: number };
-    const empty = (): Bucket => ({ sessions: 0, energyKwh: 0, grossMinor: 0, capturedMinor: 0, refundedMinor: 0, unpaidMinor: 0, unpaidSessions: 0 });
+    // What is missing is counted and never added as zero: a session without both readings of the meter has no energy, one without a price is not unpaid.
+    type Bucket = { sessions: number; energyKwh: number; sessionsMissingEnergy: number; unpricedSessions: number; grossMinor: number; capturedMinor: number; refundedMinor: number; unpaidMinor: number; unpaidSessions: number };
+    const empty = (): Bucket => ({ sessions: 0, energyKwh: 0, sessionsMissingEnergy: 0, unpricedSessions: 0, grossMinor: 0, capturedMinor: 0, refundedMinor: 0, unpaidMinor: 0, unpaidSessions: 0 });
     const byCur = new Map<string, { personal: Bucket; fleet: Bucket }>();
-    const byVehicle = new Map<string, { vehicleId: string | null; currency: string; paidBy: 'personal' | 'fleet'; sessions: number; energyKwh: number; grossMinor: number }>();
+    const byVehicle = new Map<string, { vehicleId: string | null; currency: string; paidBy: 'personal' | 'fleet'; sessions: number; energyKwh: number; sessionsMissingEnergy: number; unpricedSessions: number; grossMinor: number }>();
     for (const r of rows) {
       const cur = (r.currency as string) ?? 'unknown';
       const g = byCur.get(cur) ?? { personal: empty(), fleet: empty() };
       const b = r.fleet ? g.fleet : g.personal;
-      const gross = num(r.gross), n = num(r.sessions), kwh = num(r.wh) / 1000;
-      b.sessions += n; b.energyKwh += kwh; b.grossMinor += gross; b.refundedMinor += num(r.refunded);
+      const gross = num(r.gross), n = num(r.sessions), kwh = num(r.wh) / 1000, silent = n - num(r.metered), unpriced = n - num(r.priced);
+      b.sessions += n; b.energyKwh += kwh; b.sessionsMissingEnergy += silent; b.unpricedSessions += unpriced; b.grossMinor += gross; b.refundedMinor += num(r.refunded);
       if (['captured', 'partially_refunded', 'refunded'].includes(r.status as string)) b.capturedMinor += gross;
-      else { b.unpaidMinor += gross; b.unpaidSessions += n; }
+      else { b.unpaidMinor += gross; b.unpaidSessions += n - unpriced; }
       byCur.set(cur, g);
       const vk = `${r.vehicle_id ?? '-'}|${cur}|${r.fleet ? 'f' : 'p'}`;
-      const v = byVehicle.get(vk) ?? { vehicleId: (r.vehicle_id as string) ?? null, currency: cur, paidBy: r.fleet ? 'fleet' as const : 'personal' as const, sessions: 0, energyKwh: 0, grossMinor: 0 };
-      v.sessions += n; v.energyKwh += kwh; v.grossMinor += gross;
+      const v = byVehicle.get(vk) ?? { vehicleId: (r.vehicle_id as string) ?? null, currency: cur, paidBy: r.fleet ? 'fleet' as const : 'personal' as const, sessions: 0, energyKwh: 0, sessionsMissingEnergy: 0, unpricedSessions: 0, grossMinor: 0 };
+      v.sessions += n; v.energyKwh += kwh; v.sessionsMissingEnergy += silent; v.unpricedSessions += unpriced; v.grossMinor += gross;
       byVehicle.set(vk, v);
     }
-    const round = (x: number) => Math.round(x * 1000) / 1000;
+    /** null: there were sessions, and not one of them has both readings. */
+    const energyOf = (x: { sessions: number; energyKwh: number; sessionsMissingEnergy: number }) => (x.sessions > 0 && x.sessionsMissingEnergy === x.sessions ? null : Math.round(x.energyKwh * 1000) / 1000);
     return c.json({
       period,
       currencies: [...byCur.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, g]) => ({
         currency,
-        personal: { ...g.personal, energyKwh: round(g.personal.energyKwh), netMinor: g.personal.capturedMinor - g.personal.refundedMinor },
-        fleet: { ...g.fleet, energyKwh: round(g.fleet.energyKwh) },
+        personal: { ...g.personal, energyKwh: energyOf(g.personal), netMinor: g.personal.capturedMinor - g.personal.refundedMinor },
+        fleet: { ...g.fleet, energyKwh: energyOf(g.fleet) },
       })),
-      vehicles: [...byVehicle.values()].map((v) => ({ ...v, energyKwh: round(v.energyKwh) })),
-      basis: 'Completed sessions that ended in the period (local time). Personal = wallet or card; fleet = billed to a fleet account. Currencies are never combined.',
+      vehicles: [...byVehicle.values()].map((v) => ({ ...v, energyKwh: energyOf(v) })),
+      basis: 'Completed sessions that ended in the period (local time). Personal = wallet or card; fleet = billed to a fleet account. Currencies are never combined. A session without both meter readings (sessionsMissingEnergy) or without a price (unpricedSessions) is counted and adds nothing.',
     });
   });
 
@@ -409,12 +411,14 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
     const rows = (await deps.db.tx(ctxFor(p, 'chargers.read'), (q) => q.query<Row>(
       `SELECT c.*, s.name AS site_name, s.parish, s.network,
         (SELECT json_agg(json_build_object('connectorNo',k.connector_no,'standard',k.standard,'powerKw',k.power_kw,'mode',k.mode,'status',k.status,'note',k.note,'statusObservedAt',k.status_observed_at) ORDER BY k.connector_no) FROM connectors k WHERE k.charger_id=c.id) AS connectors,
-        coalesce(u.active, 0) AS active_sessions, coalesce(u.wh, 0) AS wh_30d, coalesce(u.secs, 0) AS secs_30d
+        coalesce(u.active, 0) AS active_sessions, u.wh AS wh_30d, u.secs AS secs_30d, coalesce(u.done, 0) AS done_30d, coalesce(u.metered, 0) AS metered_30d, coalesce(u.timed, 0) AS timed_30d
        FROM chargers c JOIN sites s ON s.id=c.site_id
        -- The sessions are read once and added up per charger; before, all of them were read three times for every charger (C.10.7).
        LEFT JOIN (SELECT cs.charger_id, count(*) FILTER (WHERE cs.state = ANY($3)) AS active,
            sum(cs.meter_stop_wh - cs.meter_start_wh) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS wh,
-           sum(extract(epoch FROM cs.ended_at - cs.started_at)) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS secs
+           sum(extract(epoch FROM cs.ended_at - cs.started_at)) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS secs,
+           count(*) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS done, count(cs.meter_stop_wh - cs.meter_start_wh) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS metered,
+           count(cs.started_at) FILTER (WHERE cs.state='completed' AND cs.ended_at > $4) AS timed
          FROM charging_sessions cs WHERE cs.state = ANY($3) OR (cs.state='completed' AND cs.ended_at > $4) GROUP BY cs.charger_id) u ON u.charger_id=c.id
        WHERE c.tenant_id = ANY($1) OR $2 ORDER BY c.id`,
       [t === '*' ? [] : t, t === '*', ACTIVE_STATES, new Date(deps.now().getTime() - 30 * 86_400_000).toISOString()]))).rows
@@ -428,8 +432,9 @@ export function registerCharging(app: Hono<Env>, deps: Deps, svc: ChargingServic
       return { id: r.id, ocppId: r.ocpp_id, siteId: r.site_id, siteName: r.site_name, parish: r.parish, network: r.network, protocol: r.protocol, adapter: r.adapter,
         vendor: r.vendor, model: r.model, lifecycle: r.lifecycle, commissionedAt: iso(r.commissioned_at),
         lastSeenAt: iso(r.last_seen_at), freshness: fr, connectors: conns, activeSessions: num(r.active_sessions),
-        energyKwh30d: num(r.wh_30d) / 1000,
-        utilisation30d: conns.length ? Math.round((num(r.secs_30d) / (conns.length * 30 * 86400)) * 1000) / 1000 : null };
+        // null: it had sessions, and none of them has the readings (or the times) that the figure needs. Without any session it is a true zero.
+        energyKwh30d: num(r.done_30d) && !num(r.metered_30d) ? null : num(r.wh_30d) / 1000, sessionsMissingEnergy30d: num(r.done_30d) - num(r.metered_30d),
+        utilisation30d: conns.length && !(num(r.done_30d) && !num(r.timed_30d)) ? Math.round((num(r.secs_30d) / (conns.length * 30 * 86400)) * 1000) / 1000 : null };
     }) });
   });
 

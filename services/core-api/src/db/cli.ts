@@ -1,4 +1,4 @@
-// Database commands of a deployment: migrate, seed, first administrator, verify, public statistics. What production and staging refuse is decided here.
+// Database commands of a deployment: migrate, seed, first administrator, verify, recovery mode, public statistics. What production and staging refuse is decided here.
 import { loadConfig } from '../config';
 import { openDb } from './db';
 import { migrate } from './migrate';
@@ -9,7 +9,7 @@ import { profileOf } from '../config';
 const cmd = process.argv[2];
 const cfg = loadConfig();
 const profile = profileOf(cfg);
-if (profile === 'production' && !['migrate', 'bootstrap-admin', 'verify', 'documents-verify', 'public-data-ingest'].includes(cmd ?? '')) throw new Error(`refusing to ${cmd} a production database`);
+if (profile === 'production' && !['migrate', 'bootstrap-admin', 'verify', 'documents-verify', 'public-data-ingest', 'recovery'].includes(cmd ?? '')) throw new Error(`refusing to ${cmd} a production database`);
 if (profile === 'staging' && cmd === 'reset') throw new Error('refusing to reset a staging database (restore from backup instead: scripts/db-restore.sh)');
 const db = await openDb(cfg);
 if (cmd === 'verify') {
@@ -25,6 +25,13 @@ if (cmd === 'verify') {
   console.log(r.ok ? 'verify: all required checks passed' : 'verify: FAILED (see FAIL lines)');
   await db.close();
   process.exit(r.ok ? 0 : 1);
+}
+if (cmd === 'recovery') {
+  // Read-only. scripts/db-restore.sh asks this of the release that will run on the copy: one that does not know recovery mode does not answer like this.
+  const s = await (await import('../services/recovery')).createRecovery(db).last();
+  console.log(`recovery mode: ${!s ? 'off (this database was not restored from a backup)' : s.accepted ? `off (restoration ${s.id} was accepted)` : s.phase === 'restoring' ? `ON, and the restoration has not come to its end (${s.id}): nobody is let in` : `ON (${s.id}): only platform administrators, no background work, until one of them has accepted it (docs/58 §3)`}`);
+  await db.close();
+  process.exit(0);
 }
 if (cmd === 'documents-verify') {
   const { verifyDocuments, formatDocuments } = await import('../ops/documents-verify');

@@ -22,7 +22,7 @@ import { ownGroup, startedDirectly, stopTree, tsxCommand } from './platform.mjs'
 
 const pg = createRequire(import.meta.url)('pg');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const sql = async (url, text, params) => {
+export const sql = async (url, text, params) => {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   try {
@@ -32,7 +32,7 @@ const sql = async (url, text, params) => {
   }
 };
 /** Tables, views, sequences: counted in the catalogue, so that one which this login may not read counts as well. */
-const tablesIn = async (url) =>
+export const tablesIn = async (url) =>
   (
     await sql(
       url,
@@ -627,6 +627,16 @@ async function rehearse(args) {
     const letters = async (u) =>
       (await sql(u, `SELECT state, attempts FROM outbound_messages WHERE recipient=$1`, [mail('s4.colleague')])).map((x) => `${x.state} ${x.attempts}`);
     check('one piece of work waits when the backup is made, and others are finished', [['queued 0'], true], [await letters(first), finished.length >= 10]);
+    // Somebody is signed in when the backup is made, with a session that is stored, as with a real identity provider.
+    const signIn = async (who) => {
+        const { token } = await must(null, 'POST', '/v1/auth/dev-login', { email: mail(who) });
+        return fetch(`${base}/v1/auth/session`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }) }).then((r) => r.json());
+      },
+      withToken = async (t) => (await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${t}` } })).status,
+      renew = async (t) => (await fetch(`${base}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: t }) })).status,
+      signedIn = await signIn(OWN);
+    check('somebody is signed in when the backup is made', 200, await withToken(signedIn.accessToken));
+    await pause(1_100); // the backup knows its time to the second; a sign-in of the same second would count as later
     mkdirSync(backups, { recursive: true });
     const lastEntry = (await sql(first, 'SELECT max(id)::int AS id FROM audit_events'))[0].id;
     let t0 = Date.now();
@@ -716,21 +726,47 @@ async function rehearse(args) {
     does('operator', 'enter', 'the restore of the database');
     does('operator', 'enter', 'the restore of the files');
     does('operator', 'read', 'the result of both checks');
-    // A fault on purpose for the next step: a right that the gateway monitor needs is missing when the worker starts.
-    await sql(second, 'REVOKE UPDATE ON edge_gateway_signals FROM tropos_system');
     t1 = Date.now();
     url = await runtime(second);
     api = await start('api', url, restored, false);
     base = `http://127.0.0.1:${api.port}`;
     times.startApi = Date.now() - t1;
     times.recovery = Date.now() - lostAt;
-    does('operator', 'decide', 'the system is opened again', NOWHERE);
+    // ── Recovery mode (Stage 5.1): the copy stands, and is not open. ──
+    const ready = await (await fetch(`${base}/readyz`)).json(),
+      doors = async (people) => {
+        const seen = [];
+        for (const who of people) seen.push((await call(who, 'GET', '/v1/me')).status);
+        return seen;
+      },
+      late_ = async (who) => (await fetch(`${base}/v1/auth/dev-login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: mail(who) }) })).status;
+    check('the restored system says that it waits for somebody who accepts it', ['ready', true], [ready.status, ready.recovery]);
+    check(
+      'nobody is let in but a platform administrator: not who was signed in, not who signs in now, not who had left',
+      [[503, 503, 503, 503, 503], 503, 200],
+      [await doors([MGR, OWN, TECH, 's4.admin', LEAVER]), await late_('s4.admin'), (await call(ADMIN, 'GET', '/v1/platform/recovery')).status],
+    );
+    const all_ = async () => (await sql(second, 'SELECT count(*)::int AS n FROM jobs'))[0].n,
+      waits = [await letters(second), await all_()];
+    const early = await start('worker', url, restored, true);
+    await pause(11_000); // the worker looks for work every five seconds
+    check('a worker that is started too early does nothing: no message goes out, no work is added', [['queued 0'], waits[1]], [await letters(second), await all_()]);
+    early.kill();
     // The lost database is still there, because this is a rehearsal: what it has and the restored one has not is what was lost.
     const held = async (u) => (await sql(u, 'SELECT op_id, kind FROM field_sync_operations ORDER BY op_id')).map((x) => `${x.op_id} ${x.kind}`),
       kept = await held(second);
     step.lost = (await held(first)).filter((x) => !kept.includes(x)).map((x) => x.split(' ')[1]);
     const since = sh('scripts/db-since.sh', [newest('.dump.manifest')], { DATABASE_URL: first });
     does('operator', 'read', 'what the runbook lists as missing');
+    const listRef = /^Reference of this list: ([0-9a-f]{64})$/m.exec(since)?.[1],
+      points = Object.fromEntries([...since.matchAll(/^ {2}([a-z_]+) +(\d+) (?:×|records|files|sign-ins|entries)/gm)].map((m) => [m[1], Number(m[2])]));
+    check('made a second time, the list is the same, and so is its listRef', [since, true], [sh('scripts/db-since.sh', [newest('.dump.manifest')], { DATABASE_URL: first }), Boolean(listRef)]);
+    const newer = (await sql(first, 'SELECT count(*)::int AS n FROM audit_events WHERE id > $1', [lastEntry]))[0].n;
+    check(
+      'it counts every point of the acceptance',
+      { withdrawn_consent: 0, deactivated_accounts: 1, provider_relationships: 0, revoked_invitations: 0, technician_work: 2, lost_evidence: 0, sessions_after_backup: 0, audit_history: newer },
+      points,
+    );
     // Every entry of the log from after the backup, read in the lost database itself, has to be in the list, and the tables that have more than before.
     const missed = (await sql(first, `SELECT action, target_id FROM audit_events WHERE id > $1 AND category <> 'data_access' ORDER BY id`, [lastEntry])).filter(
       (x) => !since.split('\n').some((l) => l.includes(x.action) && (!x.target_id || l.includes(x.target_id))),
@@ -742,10 +778,43 @@ async function rehearse(args) {
     );
     // What was taken back after the backup is in force again. The runbook puts it first, before anybody can sign in and before the worker starts.
     check('it puts first what was taken back meanwhile', true, new RegExp(`FIRST[^]*membership\\.revoked +user +${leaver}[^]*Recorded since then`).test(since));
-    check('the person who had left is let in again by the copy', 1, await facilities(LEAVER));
-    await goes();
-    does('customer administrator', 'decide', 'the access of that person ends once more', [['membership.revoked', 's4.admin']]);
-    check('until their access is ended once more', 0, await facilities(LEAVER));
+    const roles = async () => (await sql(second, 'SELECT count(*)::int AS n FROM memberships WHERE user_id=$1', [leaver]))[0].n;
+    check('the person who had left has their role again in the copy', 1, await roles());
+    // The administrator of the customer is not let in yet; a platform administrator takes it back for them, by the list.
+    await post(ADMIN, '/v1/memberships/revoke', { userId: leaver, tenantId: T, role: 'energy_manager' });
+    does('platform administrator', 'decide', 'the access of that person ends once more', [['membership.revoked', ADMIN]]);
+    check('until it is ended once more', 0, await roles());
+    const view = await get(ADMIN, '/v1/platform/recovery'),
+      accept = (items, more = { oldDatabase: 'read', listSha256: listRef }) =>
+        call(ADMIN, 'POST', '/v1/platform/recovery/accept', { recoveryId: view.restoration.id, ...more, items, understood: true }),
+      answer_ = (k) => (points[k] ? { outcome: 'reconciled', note: `SYNTHETIC: ${points[k]} on the list, looked at one by one` } : { outcome: 'none_found' }),
+      answers = Object.fromEntries(view.items.map((x) => [x.key, answer_(x.key)]));
+    does('platform administrator', 'read', 'the eight points of the acceptance');
+    const without = Object.fromEntries(Object.entries(answers).filter(([k]) => k !== 'lost_evidence'));
+    check(
+      'it does not open with a point left out, without the list, or with "nothing found" where the old database could not be read',
+      [400, 422, 422, 503],
+      [
+        (await accept(without)).status,
+        (await accept(answers, { oldDatabase: 'read' })).status,
+        (await accept(answers, { oldDatabase: 'unavailable' })).status,
+        (await call(MGR, 'GET', '/v1/me')).status,
+      ],
+    );
+    const opened_ = await accept(answers);
+    does('platform administrator', 'decide', 'the system is opened again', [['system.recovery.accepted', ADMIN]]);
+    check('accepted, it is open, and does not say that everything was brought back', [200, true], [opened_.status, /does not say that it is complete/.test(opened_.json?.notRecovered)]);
+    check(
+      'the decision stands in the audit log with the list and all eight answers',
+      [1, listRef, 8],
+      (await sql(second, `SELECT count(*) OVER ()::int AS n, detail->>'listSha256' AS list, (SELECT count(*)::int FROM jsonb_object_keys(detail->'items')) AS points FROM audit_events WHERE action='system.recovery.accepted'`)).flatMap((x) => [x.n, x.list, x.points]),
+    );
+    check('the session of before the loss is worth nothing, and cannot be renewed', [401, 401], [await withToken(signedIn.accessToken), await renew(signedIn.refreshToken)]);
+    tokens.clear();
+    check('the others sign in again', 200, await withToken((await signIn(OWN)).accessToken));
+    check('who had left sees nothing', 0, await facilities(LEAVER));
+    // A fault on purpose for the next step: a right that the gateway monitor needs is missing when the worker starts.
+    await sql(second, 'REVOKE UPDATE ON edge_gateway_signals FROM tropos_system');
     check('exactly the two records from after the backup are lost', ['visit.transition', 'observation.create'], step.lost);
     times.workLost = lostAt - taken;
     const back = (await get(MGR, `/v1/energy/sites/${S}/reports`)).data;
@@ -1112,8 +1181,8 @@ async function rehearse(args) {
     const inLog = effort.filter((e) => Array.isArray(e.proof)).length;
     check(`${inLog} decisions stand in the audit log, each with the person who took it`, sorted(wanted), sorted(found));
     check(
-      'the others: two stand in the record of the comparison, and two nowhere: an access that ended just before the loss, and the opening of the restored system',
-      [2, ['somebody leaves: their access ends', 'the system is opened again']],
+      'the others: two stand in the record of the comparison, and one nowhere: an access that ended just before the loss',
+      [2, ['somebody leaves: their access ends']],
       [
         effort.filter((e) => e.kind === 'decide' && e.proof === COMPARISON).length,
         effort.filter((e) => e.kind === 'decide' && !Array.isArray(e.proof) && e.proof !== COMPARISON).map((e) => e.what),

@@ -59,3 +59,22 @@ test('an identity provider that does not answer is not "sign in again"', async (
   for (const how of ['away', 'broken']) { idp = how; const r = await go(); assert.equal(r.status, 502, how); assert.match((await r.json()).error.message, /identity provider does not answer.*few minutes/); }
   idp = 'refuses'; const r = await go(); assert.equal(r.status, 401); assert.match((await r.json()).error.message, /please sign in again/);
 });
+test('the token that was made for Tropos goes to Core: the ID token when the audience is the application itself (Microsoft Entra ID), else the access token', async () => {
+  for (const [audience, token, asked] of [['web', 'id-token-for-the-application', null], ['tropos', 'access-token-for-the-api', 'tropos'], [undefined, 'id-token-for-the-application', null]]) {
+    let own, given; const s = createServer(async (req, res) => {
+      const { pathname } = new URL(req.url, 'http://x'); let text = ''; for await (const c of req) text += c;
+      if (pathname === '/v1/meta') return json(res, 200, { authMode: 'oidc', auth: { issuer: own, clientId: 'web', audience } });
+      if (pathname === '/.well-known/openid-configuration') return json(res, 200, { authorization_endpoint: `${own}/authorize`, token_endpoint: `${own}/token` });
+      if (pathname === '/token') return json(res, 200, { id_token: 'id-token-for-the-application', access_token: 'access-token-for-the-api' });
+      if (pathname === '/v1/auth/session') { given = JSON.parse(text).idToken; return good(res, 'x'); }
+      json(res, 404, {});
+    }); own = await listen(s);
+    const w = createServer((req, res) => void handleBff(req, res, new URL(req.url, 'http://x').pathname, { apiBase: own, secureCookies: false })), at = await listen(w);
+    try {
+      const go = await fetch(`${at}/bff/oidc/login?${new URLSearchParams({ redirect_uri: `${at}/`, state: 's'.repeat(22), code_challenge: 'c'.repeat(43) })}`, { redirect: 'manual' });
+      assert.equal(go.status, 302); assert.equal(new URL(go.headers.get('location')).searchParams.get('audience'), asked);
+      const r = await fetch(`${at}/bff/oidc/callback`, { method: 'POST', headers: { 'x-tropos-csrf': '1', 'content-type': 'application/json' }, body: JSON.stringify({ code: 'c'.repeat(20), codeVerifier: 'v'.repeat(48), redirectUri: `${at}/` }) });
+      assert.equal(r.status, 200); assert.equal(given, token);
+    } finally { for (const x of [s, w]) { x.closeAllConnections(); x.close(); } }
+  }
+});

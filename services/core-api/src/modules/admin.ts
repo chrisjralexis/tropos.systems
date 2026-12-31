@@ -3,7 +3,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';
 import { planById } from '@tropos/shared';
-import { healthChecks } from '../services/monitor';
+import { healthChecks, partChecks } from '../services/monitor';
 import { profileOf } from '../config';
 import type { Deps, Env } from './common';
 import { audit, body, cut, iso, newId, num, requireAuth } from './common';
@@ -72,7 +72,7 @@ export function registerAdmin(app: Hono<Env>, deps: Deps) {
         FROM (SELECT ch.last_seen_at, EXISTS (SELECT 1 FROM connectors k WHERE k.charger_id=ch.id) AND NOT EXISTS (SELECT 1 FROM connectors k WHERE k.charger_id=ch.id AND k.status<>'planned') planned FROM chargers ch) x`)).rows[0]!,
       lastEnergy: (await q.query<Row>(`SELECT max(interval_start) t FROM energy_intervals`)).rows[0]!,
     }));
-    const checks = await healthChecks(deps);
+    const checks = (await Promise.all([healthChecks(deps), partChecks(deps, 5_000)])).flat();
     return c.json({
       status: checks.every((x) => x.ok) ? 'ok' : 'degraded', checks, jobs: await deps.jobs.stats(),
       rateLimitStore: deps.cfg.RATE_LIMIT_STORE, profile: profileOf(deps.cfg),
