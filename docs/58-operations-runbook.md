@@ -20,6 +20,11 @@ checked against the `documents` table twice: when the copy is made, and on resto
 **"INCOMPLETE" from the backup of the files:** everything that is there was copied, and at night it was also taken to the other provider. A file that the database knows is gone or altered. Do not remove older copies: one of
 them may be the only one that has it. Look for the key in the manifests of earlier nights and in the versions of the bucket, put the file back, and run the backup again. An installation that never stored a file is copied without an error.
 
+**"CANNOT START":** before it writes anything, a backup or a restoration checks the version of the server, `psql`, `pg_dump` and `pg_restore`, the other programs, the rights of the login, the folder and its free room, and for a restoration the
+version that wrote the backup. Tropos supports **PostgreSQL 16**, server and programs alike. A `pg_dump` of 17 used on a server of 16 writes a backup that cannot be restored there. Every problem is named at once, with why and what to do. The usual
+remedy is `postgresql-client-16` first in `PATH`, or `PG_DOCKER_IMAGE=postgres:16`. Addresses, passwords and the words of PostgreSQL that may repeat them are not shown. At night a check that fails is a failed backup and tells somebody.
+Whether the storage at the other provider answers is not asked beforehand: when it does not, the copy on the server is made all the same, and the night counts as failed.
+
 ## 2 · Recovery objectives (proposal; REAP to approve)
 
 | Deployment | RPO | RTO | Basis |
@@ -43,19 +48,42 @@ Never restore over the live database. The live one stays as it is until the copy
 4. **Files:** `S3_ENDPOINT=… scripts/objects-restore.sh <file>.tar.gz s3://<the empty bucket>`.
 5. **Start the API of the same release, without the worker and without public hosts,** with the new `DATABASE_URL` and `S3_BUCKET`. Then in its container: `cli.mjs verify`, and `cli.mjs documents-verify`, which reads every stored
    file and compares it with the hash recorded at its upload.
-6. **What is missing, and what came back:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id.
-   **First what was taken back.** Access, consent, a role or an invitation that somebody ended after the backup is in force again in the copy. The list begins with it. End each of them once more before anybody can sign in.
-   When the old database cannot be read, ask every customer whether they ended anybody's access since the time of the backup.
-   **Then the work that starts by itself.** Step 2 ended with what waits in the copy; it begins with the first worker. A message (`message.send`, `notify.push`) that was sent between the backup and the loss is sent a second time;
-   the link of an invitation works once all the same. Cancel what is not wanted (Operations → *Platform console* → *Messages*). The other jobs are made to be run twice, and a job that was under way when the system was lost is
-   taken up after five minutes. **Now start the worker.**
-   **Then what was lost.** The incident owner decides who enters it again. Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
+
+   **The copy is in recovery mode.** Step 2 did that before it restored the first row, and has no switch that leaves it out. Until somebody accepts the copy (step 7), Core lets only platform administrators in. Everybody else reads that
+   Tropos was restored and is being checked (503, `recovery_mode`); phones and gateways keep what they hold. A worker that runs already does nothing. Sessions of the backup never work again. `/readyz` says `"recovery": true`, the health
+   page shows it, and `cli.mjs recovery` prints it. A restoration that stopped half-way lets nobody in at all: begin again with a new, empty database.
+6. **What is missing, and what came back:** `DATABASE_URL=<the old one> scripts/db-since.sh <file>.dump.manifest` lists what people and the system recorded after the backup, by time and id. Keep the output: its last lines have the number of
+   entries for each point of step 7, and a reference.
+   **First what was taken back.** Access, consent, a role or an invitation that somebody ended after the backup is in force again in the copy. The list begins with it. A platform administrator ends each of them once more, in Operations →
+   *Incidents & security*: first of all a platform administrator who should not be one any more, then other accounts (suspend), and with their id accesses of service companies, consents and gateways. Roles and invitations: `/v1/memberships/revoke`,
+   `/v1/invitations/{id}/revoke`. What has no way of its own there, for example a single finding that was shared: suspend the account that could use it, until the customer has ended it.
+   **Then what was lost.** The incident owner decides who enters it again, after the opening. Payments and charging sessions are never entered by hand: they are settled with the provider's record (§8).
+7. **Accept, or do not.** In the same place a platform administrator answers for eight points, each by itself. Core opens the system with a complete answer only, writes it with the name into the audit log, and ends every session of the backup and
+   every support access. Where the old database could not be read, "nothing found" is not an answer: nobody can see that.
+
+   | Point | With the old database | Without it: who has to confirm |
+   |---|---|---|
+   | Withdrawn consent | The list names it | Every customer: did anybody withdraw a consent since the time of the backup? |
+   | Deactivated accounts, ended roles | The list names them | REAP for its own people first, then the administrator of each customer |
+   | Changed service providers | The list names them | The customer, and the service company |
+   | Revoked invitations | The list names them | Whoever invites at each customer; or revoke every open one and invite again |
+   | Outstanding work of technicians | The list names each record | Every technician who worked since the backup |
+   | Lost evidence | The list counts files; `documents-verify` checks the others | Whoever uploaded since the backup |
+   | Sessions since the backup | Counted; they ended with the old system | Nobody: nothing of them can be established, and none works |
+   | Audit history | Counted; keep the list | Nobody: write down that it is lost |
+
+   What nobody can say is accepted as **"cannot be established"**, with a reason, and stands so in the audit log. Accepting never says that everything after the backup was recovered.
+8. **Start the worker, then switch the public hosts to the copy.** Step 2 ended with what waits in the copy; it begins with the first worker after the acceptance. A message (`message.send`, `notify.push`) that was sent between the backup and the
+   loss is sent a second time; the link of an invitation works once all the same. Cancel what is not wanted before step 7 (Operations → *Platform console* → *Messages*). The other jobs are made to be run twice, and a job that was under way when
+   the system was lost is taken up after five minutes. Everybody signs in again.
    **Phones, technicians on site first:** a phone does not send again what the lost server had confirmed. What it still holds it sends by itself when it is opened, and Core refuses it while the start of its visit is lost.
    Have the lost records entered again, the start first. Then look at what waits for a decision (Energy → *Field work* → *Work not saved*), and have each refused record entered again before it is closed there.
    When the old database cannot be read, ask everybody who recorded something since the time of the backup ([121 §2](121-pilot-review-rehearsal.md#2--loss-and-recovery)).
-7. Switch the public hosts to the copy. Write down the restore point, the output of steps 2, 5 and 6, and who decided.
+9. Write down the restore point, the output of steps 2, 5 and 6, and who decided.
 
-With provider tools (point-in-time recovery) steps 1 and 2 are the provider's; the rest is the same. `scripts/db-verify.sh <manifest>` works on any copy, before new migrations and before anybody uses it.
+**With provider tools** (point-in-time recovery, a snapshot) steps 1 and 2 are the provider's, and **recovery mode is not set by itself**: nothing in such a copy says that it is one. Before Tropos is started on it:
+`TARGET_DATABASE_URL=<schema owner> scripts/db-recovery-mode.sh --this-is-a-restored-copy <the moment that was restored>`. The rest is the same. A release before Stage 5.1 does not know recovery mode; step 2 then warns, and the public
+hosts stay closed until everything was reconciled by hand. `scripts/db-verify.sh <manifest>` works on any copy, before new migrations and before anybody uses it.
 
 **Measured on one machine, synthetic data, 23 December 2026:** backup 2 s, restored on a new server and ready 10 s after the start; 149 tables the same by content. That says that the way works. How long it takes with real data
 on the real provider is measured in the staging drill; the targets of §2 are still proposals.
@@ -69,6 +97,7 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 | Signal | Source | Warn | Page (act now) |
 |---|---|---|---|
 | API liveness | `/healthz` | — | 3 consecutive failures (1 min) |
+| Restored and not accepted | `/readyz` → `"recovery": true`; `/v1/system/health` → `recovery` | Longer than planned for the reconciliation | — |
 | Readiness | `/readyz` (returns 503 while draining) | 503 for 2 min outside a deploy | 503 for 5 min |
 | Error rate | Access logs (5xx / all) | > 1 % over 5 min | > 5 % over 5 min |
 | Latency | Access logs p95 | > 800 ms over 10 min | > 2 s over 10 min |

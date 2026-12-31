@@ -1,6 +1,6 @@
 # 121 · Fourteen days of a solar review, rehearsed
 
-**30 December 2026 (Stage 4; examined again and extended in Stage 5). Everything is invented: customer, people, facility, weather, meter and faults. This accepts nothing, and it is not a pilot.**
+**30 December 2026 (Stage 4; examined again and extended in Stage 5; repeated with recovery mode in Stage 5.1, 31 December 2026). Everything is invented: customer, people, facility, weather, meter and faults. This accepts nothing, and it is not a pilot.**
 
 The review that REAP would sell was walked through on a running system, from the first file to the corrected report and the closed order. In the middle the system was lost and brought
 back from its backup. `scripts/review-rehearsal.mjs` does it on real PostgreSQL, with the API and the worker as separate programs and a login without special rights. It writes a record, and counts what
@@ -26,7 +26,9 @@ It leaves both databases and the folder. Nothing runs it by itself: what follows
 | First report | Prepared by one person, approved by another; says that it knows 99.4 % of the quarter hours, and that day five is not whole | as expected; disputed by the customer |
 | Equipment | An inverter is exchanged under warranty; the facility remembers which one replaced which, also after the recovery | as expected |
 | **Loss** | Nothing of the old system runs any more. Every row of the backup is there again, with the triggers, rules, columns, indexes, functions and rights; the issued report is the same to the last character, in every edition | as expected; two records from after the backup were lost, and both are on the list of what is missing |
-| **What came back** | Somebody whose access ended between the backup and the loss is let in again by the copy. The list names it first, and the access is ended once more | as expected |
+| **Closed at first** (Stage 5.1) | The copy lets nobody in but a platform administrator: not who was signed in, not who signs in now, not who had left. A worker that is started too early sends nothing and adds no work | as expected |
+| **What came back** | Somebody whose access ended between the backup and the loss has it again in the copy. The list names it first, and the platform administrator ends it once more | as expected |
+| **The acceptance** (Stage 5.1) | The list made twice is the same, with the same reference. The copy does not open with a point left out, without the list, or with "nothing found" where the old database could not be read. Opened, the decision stands in the audit log with all eight answers; the session of before the loss gets 401 and cannot be renewed | as expected |
 | Waiting work | An invitation that waited at the backup is sent once by the copy; what was finished is not done again; a worker that is killed in the middle of a job is followed by another one when its time is over | as expected; the invitation had been sent before the loss as well, so it went out twice |
 | Failed job | Broken on purpose. Listed, named without the text of the error, run again after the cause was removed | as expected |
 | On site | Sent twice, stored once; what the phone still held is refused until the visit has begun again; a record, a measurement and a step of the visit from after the end of the access change nothing; a new access does not revive the old visit | as expected |
@@ -35,18 +37,21 @@ It leaves both databases and the folder. Nothing runs it by itself: what follows
 | Strangers | 84 requests of six people of other organisations and of a platform administrator, for 12 addresses that the energy manager can open | 84 refused |
 | Trail | Report, access and finding step by step in the audit log, across the loss; its seals hold, and an altered entry breaks them | as expected |
 
-94 checks as expected, 0 not. The expected values were worked out in the script from the invented weather, not read from Tropos. What is stored, and who decided, is read in the database and not from the answer of the product.
+106 checks as expected, 0 not (94 before Stage 5.1), with server and programs of PostgreSQL 16.16. The expected values were worked out in the script from the invented weather, not read from Tropos. What is stored, and who decided, is read in the database and not from the answer of the product.
 
 ## 2 · Loss and recovery
 
 | | Measured | What it does not say |
 |---|---|---|
-| Backup of database and files | 0.6 s | Nothing about real amounts of data |
-| From the loss to the first answer | 3.8 s: database 2.7 s, files 0.1 s, start 1.1 s | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
-| A job that had failed | done 5.0 s after it was started again | |
+| Backup of database and files | 0.7 s | Nothing about real amounts of data |
+| From the loss to the first answer | 6.0 s: database 4.5 s, files 0.1 s, start 1.3 s. That answer is for platform administrators only; how long the reconciliation takes, only people can show | A program did it, without a person who notices, decides and looks up the way. The server was the same one, so its roles were still there: a new server needs [58 §3](58-operations-runbook.md#3--restore-procedure) step 1 first |
+| A job that had failed | done 4.9 s after it was started again | |
 | Lost | 2 records of a technician | In operation: all since the last backup. **How often one is made is the decision D10** ([108](108-first-pilot-review-package.md)) |
 
 One machine. The targets of [58 §2](58-operations-runbook.md) are still proposals; the drill on staging measures them.
+
+**An empty evidence storage, and the drill** (Stage 5.1, same day, same versions). A new installation without a customer and without a file: backup, a copy of 0 files, restored into another database, 151 tables the same, in recovery mode, 0 files restored.
+`scripts/backup-drill.mjs`: 3 documents with their files, 151 tables and 16,774 rows the same, 14 differences found, one of each kind; a damaged backup that stopped half-way left a database into which nobody is let.
 
 **Two records were lost, and three need a person.** A phone does not send again what the lost server had confirmed. What it still holds it sends by itself as soon as it is opened, before anybody has entered the lost start of
 the visit again, so Core refuses it and a supervisor has to decide. Nothing disappears, but the order matters. The [procedure](58-operations-runbook.md#3--restore-procedure) says so now.
@@ -63,14 +68,14 @@ Counted once for one facility and one review with every trouble above. A program
 | Service manager, field supervisor | 4 | – | 3 | 5 |
 | Second reviewer | 2 | – | 2 | 2 |
 | Engineer | 1 | – | – | 2 |
-| REAP and customer administrators | 8 | – | – | 2 |
-| Operator, platform administrator | 3 | – | 3 | 2 |
-| **All** | **42** | **10** | **19** | **26** |
+| REAP and customer administrators | 8 | – | – | 1 |
+| Operator, platform administrator | 3 | – | 4 | 3 |
+| **All** | **42** | **10** | **20** | **26** |
 
 **Minutes are not known.** They are the basis of a price, and only real people can show them; the pilot asks for them ([108 §12](108-first-pilot-review-package.md#12--feedback-and-evaluation)).
 
-- **48 of the 97 would not be there without the troubles:** 13 from the access that ended by mistake, 11 from the loss, 10 from the two missing hours, 4 each from the exchanged inverter and from older and corrected readings, 2 each from the failed job and the program that was killed, 1 each from the forecast file and the day without a value of the meter.
-- **Of the 26 decisions, 22 stand in the audit log and 2 in the record of the comparison, each with a name.** Two stand nowhere: an access that was ended just before the loss, and that the restored system was opened again. Step 7 of the [procedure](58-operations-runbook.md#3--restore-procedure) has it written down by hand.
+- **49 of the 98 would not be there without the troubles:** 13 from the access that ended by mistake, 12 from the loss, 10 from the two missing hours, 4 each from the exchanged inverter and from older and corrected readings, 2 each from the failed job and the program that was killed, 1 each from the forecast file and the day without a value of the meter.
+- **Of the 26 decisions, 23 stand in the audit log and 2 in the record of the comparison, each with a name.** One stands nowhere in the restored system: an access that was ended just before the loss. That the system was opened again stood nowhere either until Stage 5.1.
 - Four people are the least, by reading and not by trying: who prepares, who approves, who goes to the site, and who decides at the customer. REAP needs the first three. The rehearsal used more.
 - An access that ended is not revived. A new one needs a new visit, and the old one has to be called off by a person. That is intended, and it surprises.
 
@@ -117,6 +122,9 @@ Accessibility is tested in the browser suite. **No outside developer has yet tri
 | A file that was gone already on the day of the backup was noticed only at the restore | corrected: the copy is compared with the files that the database knows, and somebody is told the same night |
 | An installation where no file was ever stored could be backed up only with an error, and an empty copy could not be restored | corrected: both work, and it is said that there was nothing |
 | When the storage of the files was away at night, the copy of the database did not reach the other provider either | corrected; the night still counts as failed |
+| **A restored copy let everybody in as soon as it was started**, with every access that had been withdrawn since; only the text of the procedure stood against it | corrected in Stage 5.1: recovery mode ([58 §3](58-operations-runbook.md#3--restore-procedure)) |
+| The list of what is missing did not put deactivated accounts, ended gateways and an account recovery among what was taken back | corrected in Stage 5.1 |
+| A `pg_dump` of PostgreSQL 17 made a backup of a server of 16 without a word, and the restore failed | corrected in Stage 5.1: refused before anything is written |
 | A question about background work answers with an error when one of its tables cannot be read | Unchanged: an honest error is better than half a list |
 
 ## 7 · How far the rehearsal can be believed
@@ -135,6 +143,8 @@ gone or weaker, triggers that were switched off, counters that start at 1 again.
 
 - *A job is worked on twice by its handler.* The rehearsal looks at what comes out, and the outbox lets one message through. A test of the product finds it (`services/core-api/test/c11h-jobs.test.ts`).
 - *A policy is opened after the comparison was made.* Nothing compares a second time by itself. `scripts/db-verify.sh` can be run again whenever there is a doubt; `cli verify` asks only whether row-level security is on and has a policy, not what the policy says.
+
+The checks of Stage 5.1 were written together with recovery mode, by the same role, and nobody has put defects into them yet.
 
 **Not verified by either role:** a new server, storage in S3, an older backup in a newer version, amounts of data as in operation, a loss during a payment or a charging session. 80 of the 151 tables were empty, so for them only their structure was compared.
 

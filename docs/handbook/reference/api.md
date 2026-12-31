@@ -9,6 +9,8 @@
 > minor units + ISO-4217 currency. All timestamps ISO-8601 UTC.
 > Every error body is `{ error: { code, message, correlationId, details? } }`.
 > Mutations that move money or command equipment require `idempotencyKey`.
+> While a system that was restored from a backup has not been accepted, every operation except `/v1/meta`,
+> `/v1/capabilities` and the sign-in of platform administrators may answer 503 with the code `recovery_mode`.
 
 - **Authentication:** `Authorization: Bearer <token>` — a Tropos session token, an identity-provider token, or (demo/test only) a dev token from `POST /v1/auth/dev-login`. Operations marked *public* need none.
 - **Organisation scope:** `x-tropos-tenant: <tenantId>` narrows a multi-organisation user to one organisation. Authorisation is checked in the handler (`hasPerm`, `siteAllowed`) and again by row-level security.
@@ -23,7 +25,7 @@ TOKEN=$(curl -s -X POST localhost:4000/v1/auth/dev-login -H "content-type: appli
 curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {id, name}'
 ```
 
-**Operations:** 381.
+**Operations:** 384.
 
 ## System and identity (21)
 
@@ -275,7 +277,7 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/work-orders/{id}/customer-acknowledgement` | Customer accepts or disputes completed maintenance (once). A dispute needs a note, alerts REAP and does not alter the technician record |  | 200 403 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 | POST | `/v1/work-orders/{id}/state` | Work order lifecycle; closing requires findings; closing clears the linked alarm and returns the device to service |  | 200 404 409 422 | [assets.ts](../../../services/core-api/src/modules/assets.ts) |
 
-## Platform, organisations and reporting (156)
+## Platform, organisations and reporting (159)
 
 | Method | Path | Purpose | Query | Responses | Implemented in |
 |---|---|---|---|---|---|
@@ -380,6 +382,9 @@ curl -s localhost:4000/v1/sites -H "authorization: Bearer $TOKEN" | jq '.[0] | {
 | POST | `/v1/platform/messages/{id}/cancel` | C.7.3: cancel a queued message (platform admin); its secret is erased. Audited |  | 200 401 403 404 409 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | GET | `/v1/platform/organisations/{id}/offboarding` | C.11B What is still open at an organisation that leaves, how each thing is ended, and what is kept and why. Numbers only; nothing is changed and nothing can be deleted (platform admin; audited) |  | 200 400 401 403 404 | [organisation-export.ts](../../../services/core-api/src/modules/organisation-export.ts) |
 | GET | `/v1/platform/overview` | Platform admin: organisations with counts and states, health, jobs, open incidents, pending approvals (no customer records) |  | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
+| GET | `/v1/platform/recovery` | Platform admin: whether this system was restored from a backup, what has to be reconciled, and what the copy holds |  | 200 401 403 | [recovery.ts](../../../services/core-api/src/modules/recovery.ts) |
+| POST | `/v1/platform/recovery/accept` | Platform admin: accept the restored system with an answer to every point, and open it to everybody. Audited; ends every session of the backup and every support access |  | 200 400 401 403 409 422 | [recovery.ts](../../../services/core-api/src/modules/recovery.ts) |
+| POST | `/v1/platform/recovery/end-again` | Platform admin, only in recovery mode: end once more an access that was ended after the backup. It only takes away |  | 200 400 401 403 404 409 | [recovery.ts](../../../services/core-api/src/modules/recovery.ts) |
 | GET | `/v1/platform/security-events` | Platform admin: security events (hashed client addresses) | severity? | 200 401 403 | [platform.ts](../../../services/core-api/src/modules/platform.ts) |
 | GET | `/v1/platform/subscriptions` | Platform admin: subscriptions and usage across organisations |  | 200 401 403 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |
 | POST | `/v1/platform/subscriptions` | Platform admin: set the current subscription (plan, bundle, billing period, trial, agreement/price references, licensed quantities); previous one cancelled and kept |  | 201 400 401 403 422 | [saas.ts](../../../services/core-api/src/modules/saas.ts) |

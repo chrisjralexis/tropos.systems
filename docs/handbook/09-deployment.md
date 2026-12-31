@@ -49,14 +49,14 @@ The full table, with how each service fails safely, is in [docs/67 §3](../67-de
 **Rollback:**
 - **From rc.5 to rc.4** nothing is lost, and errors come back ([114](../114-upgrade-from-rc4.md#5--back-or-forward)). **From rc.4 to rc.3** nothing is lost, and errors come back ([42](../42-deployment.md#from-100-rc4-back-to-100-rc3)). **To rc.2 only after a decision:** rc.2 runs, and shows a closed facility as operating ([42](../42-deployment.md#from-100-rc3-back-to-100-rc2-only-after-a-decision)). "Ready" says that a version runs, not that what it says is right.
 - Otherwise redeploy the previous image. Migrations are additive and the previous code runs on the new schema; which application may run on which schema is recorded per migration ([matrix](../qa/c9.3-schema-compatibility-matrix.md)); the readiness check refuses an unknown combination.
-- Restore data only when the data itself must be reverted: restore into a **new** database, run `scripts/db-verify.sh`, then switch `DATABASE_URL`.
+- Restore data only when the data itself must be reverted: restore into a **new** database, run `scripts/db-verify.sh`, accept it ([58 §3](../58-operations-runbook.md#3--restore-procedure)), then switch `DATABASE_URL`.
 
 ## 9.3 · Backup and recovery
 
 | Item | Tool | Evidence |
 |---|---|---|
 | Database dump (custom format) | `scripts/db-backup.sh` | CI backup → restore → verify |
-| Restore into a new database | `scripts/db-restore.sh` | — |
+| Restore into a new database, closed until somebody has reconciled and accepted it ([58 §3](../58-operations-runbook.md#3--restore-procedure)) | `scripts/db-restore.sh`; for a copy of the provider `scripts/db-recovery-mode.sh` | Backup drill; `s51-recovery-mode.test.ts` |
 | Verify a restored copy (every table by its content; row-level security, policies, triggers, rules, columns, indexes, functions, rights) | `scripts/db-verify.sh` | — |
 | End-to-end drill (database **and** documents) | `node scripts/backup-drill.mjs <src> <dst>` | CI on every push. Must also be run on the chosen provider before the first production use |
 

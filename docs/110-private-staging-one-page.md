@@ -138,6 +138,8 @@ It copies the database and the files, sends both to the other provider, reads th
 `backup.env` begins as a copy of [`deploy/backup.env.example`](../deploy/backup.env.example). It has (chmod 600, or it refuses), each value **in quotes** (an address contains `&`), `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) `BACKUP_PING_URL` (a backup that never ran is noticed) and the settings of the second storage, `OFFSITE_…`, as described at the top of `scripts/backup-nightly.sh`. Old copies on the server are removed only when `KEEP_LOCAL_DAYS` says so, and at the other provider by a rule of its bucket: how long, REAP decides.
 Here `sslrootcert=` is the place of the certificate **on the server**, not the one inside the containers. Without the programs `psql`, `pg_dump` and `aws`: `PG_DOCKER_IMAGE=postgres:16`, `AWS_DOCKER_IMAGE=amazon/aws-cli` and `TOOL_DOCKER_ARGS="--network host -v /etc/tropos/pg-ca.crt:/etc/tropos/pg-ca.crt:ro"` in the same file.
 
+These programs have to be those of PostgreSQL 16, like the server; the scripts refuse others before they write anything.
+
 **A backup counts only after a restore**, and there are two kinds:
 
 - **Every week, by itself:** `TROPOS_IMAGE=<digest> scripts/restore-check.sh /var/backups/tropos` restores the newest copy into a throwaway database, compares every table and file, and removes it. Best on another machine. It shows that the copy is complete.

@@ -253,9 +253,11 @@ function inApi(project, token, p, { method = 'GET', type, name, body } = {}) {
   try { return JSON.parse(r.stdout); } catch { return { status: 0 }; }
 }
 const restored = (args, o = {}) => docker(['compose', '-p', RESTORED, '--env-file', f('restored.env'), ...REAL, ...REACH, ...args], { ...o, env: { EDGE_NETWORK: 'dokploy-network', ...o.extra } });
+/** A fresh proof of the identity provider for one person, with a second factor: what the restored system accepts instead of a session of the lost one. */
+const identity = (email) => JSON.parse(run('curl', ['-s', '--noproxy', '*', '-m', '10', '--cacert', f('ca.crt'), '--connect-to', `::127.0.0.1:${process.env.REHEARSAL_IDP_PORT ?? 8444}`, '-d', JSON.stringify({ sub: `mock|${createHash('sha256').update(email).digest('hex').slice(0, 20)}`, amr: ['pwd', 'mfa'], email }), `${ISSUER}/test/token`]).stdout).id_token;
 async function recoverNow() {
   mkdirSync(f('evidence'), { recursive: true, mode: 0o700 });
-  const r = await recover({ state: state(), dir: DIR, say, stop, shell, outside, bucket, until, peopleNow, inApi, restored }); remember({ inside: r.inside }); if (!r.good) process.exitCode = 1;
+  const r = await recover({ state: state(), dir: DIR, say, stop, shell, outside, bucket, until, peopleNow, identity, adminEmail: 'rehearsal.admin@example.invalid', inApi, restored }); remember({ inside: r.inside }); if (!r.good) process.exitCode = 1;
 }
 
 const PROJECTS = [RESTORED, PROJECT, 'tropos-rehearsal-outside'];

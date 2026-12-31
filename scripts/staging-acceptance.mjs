@@ -203,7 +203,7 @@ const hostsOf = (domain) => Object.fromEntries(['operations', 'energy', 'transit
 /** Rehearsal only: two synthetic customers and their people, made through the public hosts as an administrator would. */
 export async function rehearsalPeople(domain, issuer, invitation) {
   const x = { domain, hosts: hostsOf(domain), mock: mockProvider(issuer, invitation) }; await people(x);
-  return { admin: x.admin, people: [{ token: x.managerA, site: x.siteA }, { token: x.managerB, site: x.siteB }] };
+  return { admin: x.admin, people: [{ token: x.managerA, site: x.siteA, email: x.mailA }, { token: x.managerB, site: x.siteB, email: x.mailB }] };
 }
 const mockProvider = (issuer, invitation) => ({ issuer, clientId: 'tropos-web', adminEmail: 'rehearsal.admin@example.invalid', invitation });
 async function people(x) {
@@ -218,7 +218,7 @@ async function people(x) {
     const inv = await ok(await call(x, adm, 'POST', '/v1/invitations', { tenantId: id, email: mail('manager'), role: 'energy_manager' }), 201, 'invitation');
     x[`manager${k}`] = await token(x, 'energy', mail('manager'), { invitation: { kind: 'organisation', token: inv.token, displayName: 'SYNTHETIC energy manager' } });
     await ok(await call(x, x[`manager${k}`], 'POST', '/v1/energy/sites', { tenantId: id, portfolio: 'Acceptance', id: site, name: `SYNTHETIC acceptance rooftop ${k}`, segment: 'commercial', parish: 'St. George', lat: 12.05, lng: -61.75, dcKwp: 10 }), 201, 'facility');
-    x[`site${k}`] = site;
+    x[`site${k}`] = site; x[`mail${k}`] = mail('manager');
   }
 }
 

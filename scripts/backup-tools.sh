@@ -42,7 +42,7 @@ look_at_database() { # look_at_database "<SQL that gives one row>" <program of P
   done < <(grep $'^program\t' <<< "$said" || true)
   if grep -q $'^refused\t' <<< "$said"; then
     # What PostgreSQL said may repeat the address. It is recognised, and not shown.
-    local why="the reason is not repeated, because it may contain the password" do="try the address by hand with psql, at a place where nobody else reads"
+    local why="the reason is not repeated, because it may contain the password" do="check that it is postgres://login:password@server:port/database, and that in the password every character such as / @ : # % is percent-encoded; then try it by hand with psql, where nobody else reads"
     case "$(grep $'^refused\t' <<< "$said")" in
       *"password authentication failed"* | *"no password supplied"*) why="the server refused the login or its password"; do="take login and password from the secret store once more" ;;
       *"could not translate host name"*) why="the name of the server is not known here"; do="check the name in the address, and that this computer may reach it" ;;

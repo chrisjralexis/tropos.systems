@@ -15,6 +15,15 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### A restored system stays closed until it was reconciled (Stage 5.1)
+
+- **Security (Core):** a database that was restored from a backup is in recovery mode: only platform administrators are let in, no background work runs, and sessions of the backup never work again. Before, whoever had lost their access after the backup was let in at once.
+- **Added (API, Operations):** `/v1/platform/recovery` with `/end-again` and `/accept`, and a panel in *Incidents & security*. A platform administrator answers for eight points; the answers stand in the audit log. What cannot be established without the old database is said so. New error code `recovery_mode` (503); `/readyz` has `recovery` while it lasts. No migration.
+- **Added (tools):** backups and restorations check versions (PostgreSQL 16 only), programs, rights and room before they write anything, and show no address or password. `scripts/db-recovery-mode.sh` is for a copy that a provider made.
+- **Changed (tools):** `scripts/db-since.sh` counts each point of the acceptance and ends with a reference. **Fixed:** deactivated accounts, ended gateways and account recoveries were not among what it puts first.
+- **Changed (runbook):** the [restore procedure](docs/58-operations-runbook.md#3--restore-procedure): the worker starts and the hosts open after the acceptance.
+- **Operational validation required:** the same by a person, on staging, with the identity provider and the storage of the provider.
+
 ### The screens as nine kinds of person (Stage 5)
 
 [Record](docs/qa/stage5-end-user-review.md). No physical device was used.
