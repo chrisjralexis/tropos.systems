@@ -47,7 +47,7 @@ export function commissioningReportHtml(r: CommissioningReportInput): string {
   if (r.legacy?.evidenceLevel === 'incomplete') exceptions.push('The attestation has no supporting document on file (evidence level: incomplete).');
   if (s.recordKind === 'synthetic') exceptions.push('Synthetic demonstration facility: every name, date and result is fictional.');
   const section = (h: string, body: string) => `<section><h2>${esc(h)}</h2>${body}</section>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Commissioning acceptance summary — ${esc(s.name)}</title><style>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commissioning acceptance summary — ${esc(s.name)}</title><style>
 ${REPORT_CSS}</style></head><body>
 <header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip">${esc(c ? `${c.reference} · REV ${c.revision}` : 'PREVIEW')}</span></header>
 <main>

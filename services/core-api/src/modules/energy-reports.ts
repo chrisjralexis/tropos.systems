@@ -33,6 +33,9 @@ import { visitDiagnostics } from './field-diagnostics';
 import type { Queryable } from '../db/db';
 
 type Row = Record<string, unknown>;
+/** The issued revision before this one, and what the customer was told about the correction: a corrected document says so itself (renderer 3.2). */
+const REPLACES = `, (SELECT jsonb_build_object('revision', x.revision, 'issuedAt', x.issued_at) FROM energy_report_revisions x WHERE x.report_id = v.report_id AND x.revision < v.revision AND x.issued_at IS NOT NULL ORDER BY x.revision DESC LIMIT 1) AS replaces,
+      (SELECT n.body FROM energy_report_notices n WHERE n.revision_id = v.id AND n.kind = 'correction' ORDER BY n.created_at LIMIT 1) AS correction_notice`;
 type Snapshot = (ReportInput & { kind: ReportKind }) | CommissioningReportInput | DiagnosticReportInput;
 export const REPORT_KINDS = ['performance', 'annual', 'maintenance', 'inspection', 'commissioning', 'diagnostic'] as const;
 const KIND_CODE: Record<string, string> = { performance: 'PERF', annual: 'ANN', maintenance: 'OM', inspection: 'INSP', commissioning: 'COMM', diagnostic: 'DIAG' };
@@ -285,7 +288,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
 
   // A revision and its report, with the site; 404 for anyone who may not view it (cross-tenant included).
   const loadRevision = async (p: Principal, vid: string) => {
-    const r = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, e.energy_site_id, e.kind, e.reference, e.period_from, e.period_to, e.commissioning_record_id, e.legacy_attestation_id, e.service_visit_id
+    const r = (await deps.db.sys((q) => q.query<Row>(`SELECT v.*, e.energy_site_id, e.kind, e.reference, e.period_from, e.period_to, e.commissioning_record_id, e.legacy_attestation_id, e.service_visit_id${REPLACES}
       FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1`, [vid]))).rows[0];
     if (!r) throw notFound('report revision');
     const s = await site(r.energy_site_id as string);
@@ -300,7 +303,10 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     return { reference: r.reference as string, revision: Number(r.revision), state: r.state as ReportControl['state'],
       preparedBy: nm(r.prepared_by)!, preparedAt: iso(r.prepared_at)!, approvedBy: nm(r.approved_by), approvedAt: iso(r.approved_at),
       issuedBy: nm(r.issued_by), issuedAt: iso(r.issued_at),
-      contentSha256: (restricted ? r.content_sha256_restricted : r.content_sha256) as string, synthetic: s.record_kind === 'synthetic', ...overrides };
+      contentSha256: (restricted ? r.content_sha256_restricted : r.content_sha256) as string, synthetic: s.record_kind === 'synthetic',
+      replaces: r.replaces ? { revision: Number((r.replaces as Row).revision), issuedAt: new Date((r.replaces as Row).issuedAt as string).toISOString() } : null,
+      notice: restricted ? null : (r.correction_notice as string | null) ?? null, // as in the list of revisions: a word to the customer may name amounts
+      ...overrides };
   };
   const peopleOf = (r: Row, extra: string[] = []) => deps.db.sys((q) => names(q, [r.prepared_by, r.approved_by, r.issued_by, ...extra] as string[]));
   // C.9R RC-04: the current status of a revision, in words, for anyone holding or opening an earlier issued document.
@@ -455,7 +461,7 @@ export function registerEnergyReports(app: Hono<Env>, deps: Deps) {
     const action = await guarded(() => deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
       const rid = (await q.query<Row>('SELECT report_id FROM energy_report_revisions WHERE id=$1', [vid])).rows[0]!.report_id as string;
       await lockReport(q, rid);
-      const r = (await q.query<Row>(`SELECT v.*, e.reference, e.kind, e.energy_site_id, e.period_from, e.period_to FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1 FOR UPDATE OF v`, [vid])).rows[0]!;
+      const r = (await q.query<Row>(`SELECT v.*, e.reference, e.kind, e.energy_site_id, e.period_from, e.period_to${REPLACES} FROM energy_report_revisions v JOIN energy_reports e ON e.id = v.report_id WHERE v.id=$1 FOR UPDATE OF v`, [vid])).rows[0]!;
       const a = await fn(q, r, p, s, who);
       // After the step's own refusals ("only a draft is submitted"), and before anything is kept: an error takes the whole step back.
       if (now?.why) stop(now.why, r.state);
