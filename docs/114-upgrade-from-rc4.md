@@ -21,11 +21,25 @@ a warranty case, a person's acknowledgement and a copy of personal data. Then 71
 | Back to rc.4, on the updated database | It starts, reports `schemaAhead`, and gives all 71 answers as before |
 | Again on 26 December 2026, both images, two copies of the API, requests all the time | Update 1,292 requests, back 1,290: none failed while the API changed. About 70 failed each time in the five seconds in which the web servers are exchanged (B62) |
 
+### 1a · Again with the whole candidate, 31 December 2026
+
+The same with the code as it is after Stage 5.1 and 6A: 16,416 readings, among them 2,976 from a file, an issued and an approved report, a delegation, a work order with an open visit. PostgreSQL 16, 57 questions.
+
+| | Result |
+|---|---|
+| Migrations | Five, `0097` to `0101`, in about one second. They add tables, columns and one rule (no negative energy) that holds for new readings only |
+| Every table that was there | The same by content, except the two in which the migrations are counted (149 compared) |
+| The issued report, as CSV and as a document | The same, byte for byte |
+| Before the update | `npm run db:preflight` and `npm run db:energy-preflight` (address in `DATABASE_URL`): both only read, both clean |
+| Answers | 42 of 57 the same in everything that rc.4 said. The others are corrections: "reported" instead of "measured"; **a dash instead of 0** for days without readings; no self-consumption and no savings from solar energy where the sun also charges a battery; new names of figures |
+| Back to rc.4 | It starts, reports `schemaAhead`, gives all 57 answers as before, imports a file and writes a work order |
+
 ## 2 · What people notice
 
 - A facility whose readings come from a file says **reported**, not "measured".
 - Each figure names the origin of its own channel. In rc.4 a facility with calculated consumption could call its generation "calculated".
 - The list of facilities says how much of the daylight has readings.
+- **Where nothing is known there is a dash, not a 0:** energy, costs of a fleet, kilometres, shares. Whoever reads the API has to expect `null`.
 - **A report that was approved and not yet issued cannot be issued.** The page that the approver saw has changed. Withdraw it, begin a corrected revision, and have it approved again. Do this before an update, or tell the people.
 
 ## 3 · Readings whose origin cannot be proved
@@ -46,8 +60,8 @@ wrong, nor what they were. The value in kilowatt-hours is right in every case; w
 
 1. Issue or withdraw reports that are approved.
 2. A copy of database and files, and a restore that was compared: `scripts/backup-nightly.sh`, `scripts/restore-check.sh`. **Without it, do not begin.**
-3. `node scripts/upgrade-preflight.mjs <database>`. Keep what it says.
-4. New digest in `staging.env`; migration; `scripts/rolling-restart.sh`; the rest. [110 §4](110-private-staging-one-page.md#4-first-deployment)
+3. `npm run db:preflight` and `npm run db:energy-preflight`, with the address in `DATABASE_URL` ([53 §1a](53-energy-data.md#1a--readings-from-before-the-rule-never-negative)). Keep what they say.
+4. `OIDC_AUDIENCE` is set (staging and production do not start without it). New digest in `staging.env`; migration; `scripts/rolling-restart.sh`; the rest. [110 §4](110-private-staging-one-page.md#4-first-deployment)
 5. `cli.mjs verify`, `cli.mjs documents-verify`, and the acceptance tests.
 
 ## 5 · Back, or forward
@@ -62,6 +76,9 @@ Going back to rc.4 works and loses nothing: the new table stays and is not read.
 | M03 | A person's copy of their own data leaves records out |
 | Web servers | One can stop when a browser breaks off a request, and is started again |
 | Photographs | A photograph from Tropos Field carries the place again |
+| **Recovery** | **rc.4 does not know the recovery mode. Never start it on a restored copy that was not accepted:** it would let in people who lost their access after the backup |
+| Sign-in | Entra ID cannot be used. An account that Tropos suspended can be reactivated by its organisation |
+| Forms and costs | A lost answer can make a second visit. Sessions without a price count as 0 |
 | *Waiting for you*, the privacy notice, the copy of an organisation's records | Not there |
 
 **So: go back only when nobody can work,** and then for hours. Import no file and issue no report while rc.4 runs. For a wrong figure or a screen that does not work, go forward with a correction. Issued reports are safe either way: they are kept as they were

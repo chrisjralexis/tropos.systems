@@ -32,7 +32,7 @@
 | What each source file is for, with the routes of each module | [Codebase map](handbook/reference/codebase-map.md), generated and checked |
 | Which screen calls which path | [Client → API map](handbook/reference/client-api-map.md) |
 | Every table and column; every setting, role and capability | [Data dictionary](handbook/reference/schema.md), [reference](57-reference.md) |
-| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 230 of 381 operations altogether |
+| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 238 of 384 operations altogether |
 | **Only the first offering: what belongs to it, where the rules are, which test protects what** | [Part 2a](#2a-the-first-offering-from-the-inside) |
 | One guide for each product | [Handbook, products](handbook/README.md#products) |
 
@@ -244,7 +244,7 @@ If an account is missing on day 11, the developer goes on with [work that waits 
 | Every year | Penetration test; contracts; the way back to a restore with another person at the keyboard | Owner, independent | — |
 | When it happens | An incident: [58 §7](58-operations-runbook.md#7--when-a-part-fails), and the owner speaks with customers | Both | — |
 
-Dates to know: Node.js 22 is maintained until April 2027 and PostgreSQL 16 until November 2028, according to their projects; Expo 57 is one version behind.
+Dates to know: **Node.js 22 is maintained until April 2027** (B90 in the [register](qa/remaining-developer-work.md)) and PostgreSQL 16 until November 2028, according to their projects; Expo 57 is one version behind.
 
 ## 12. Security: who is responsible for what
 

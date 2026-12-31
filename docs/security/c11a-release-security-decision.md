@@ -1,11 +1,15 @@
-# Decision needed: known weaknesses in the images (24 December 2026, C.11A)
+# Decision needed: known weaknesses in the images (24 December 2026, C.11A; looked at again on 31 December 2026)
 
 **DRAFT for REAP. Nothing is accepted, suppressed or published.** `deploy/trivyignore.yaml` is empty and the publication refuses the image. Only REAP can
 change that. This page gives what is needed to decide; the history is in [c10.8-container-review](c10.8-container-review.md).
 
 ## 1. Fresh evidence
 
-Trivy 0.76.2 with the list of 24 December 2026, 01:36 UTC, on the pinned images; `npm audit` on the lock file; `scripts/base-image-digests.mjs` against upstream.
+**Again on 31 December 2026: nothing has changed for the decision.** CI built the image from `main` (`daf0d5e`) and scanned it: `CVE-2026-146838` in `libc6` 2.41-12+deb13u6 is there, "affected", without a corrected version, and it is the only high finding. No critical one.
+The build asked Debian for updates newer than the base and found none. Debian's tracker calls it minor and plans no security update of its own for Debian 13. So the finding is **not resolved and still applies**. The images of HAProxy, ClamAV and Traefik still have
+BusyBox 1.38.0-r9; HAProxy has a newer image with the same finding. New: `npm audit` names 14 moderate findings (3 before) in the tools that build the Driver, all from `minimatch` and `glob` in Expo; none in the server's packages, none high.
+
+The table is from 24 December. Trivy 0.76.2 with the list of 24 December 2026, 01:36 UTC, on the pinned images; `npm audit` on the lock file; `scripts/base-image-digests.mjs` against upstream.
 
 | What | Finding | Correction available |
 |---|---|---|
