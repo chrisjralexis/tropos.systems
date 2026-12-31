@@ -193,8 +193,8 @@ export function SiteVisits({ fetcher, siteId }: { fetcher: Fetcher; siteId: stri
           columns={[
             { id: 'title', header: 'Visit', cell: (v) => <><strong>{v.title}</strong><br /><span style={{ color: 'var(--tp-color-text-muted)' }}>{Words(v.activity)}{v.workOrder.title && v.workOrder.title !== v.title ? ` · for: ${v.workOrder.title}` : ''}</span></> },
             { id: 'state', header: 'Status', cell: (v) => <Badge tone={STATE_TONE[v.state] ?? 'neutral'}>{v.state === 'verified' ? 'checked' : words(v.state)}</Badge> },
-            { id: 'who', header: 'Who', cell: (v) => personOf(v, r.people) ?? '—' },
             { id: 'when', header: 'When', cell: (v) => (v.submittedAt ? `submitted ${fmtDate(v.submittedAt, { time: true })}` : v.scheduledStart ? `planned ${fmtDate(v.scheduledStart, { time: true })}` : '—') },
+            { id: 'who', header: 'Who', cell: (v) => personOf(v, r.people) ?? '—' },
           ]} />
       </>)}
     </Card></div>
