@@ -78,7 +78,7 @@ export function judge(g: GatewayFacts, now: Date, watchedSince: Date | null = nu
 }
 
 const SUMMARY: Record<EdgeSignal, string> = {
-  offline: 'has not been in contact', telemetry_stale: 'is in contact but has delivered no reading', equipment_unreachable: 'cannot read some of its equipment',
+  offline: 'has not been in contact. This is about the connection: whether the facility produces is not known', telemetry_stale: 'is in contact but has delivered no reading', equipment_unreachable: 'cannot read some of its equipment',
   deliveries_rejected: 'sent readings that were rejected', queue_backlog: 'is not clearing its backlog', data_loss: 'reported lost readings',
   health_refused: 'sends health reports that Tropos Core refuses', health_missing: 'is in contact but no health report arrives',
 };

@@ -29,7 +29,7 @@
     "major": "v1",
     "contractVersion": "1.0.0-rc.5",
     "openapi": "docs/api/openapi.yaml",
-    "openapiSha256": "19d8f8d590b1808f5d2cb9fffce2e43ca36fd776e38929a71de05f031a3da39f",
+    "openapiSha256": "38175cf132c0f27c5b54ae5b20741f63602d8bb22b0cf652fecd409b8c8ed5b6",
     "supportedMajors": ["v1"]
   },
   "protocols": {

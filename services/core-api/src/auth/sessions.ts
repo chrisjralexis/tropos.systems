@@ -8,6 +8,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Config } from '../config';
 import type { Db } from '../db/db';
+import type { Recovery } from '../services/recovery';
 
 export interface SessionClaims { userId: string; sessionId: string; epoch: number; mfa: boolean; method: 'oidc' | 'dev' }
 export interface IssuedSession { accessToken: string; refreshToken: string; expiresIn: number; sessionId: string; refreshExpiresAt: string }
@@ -17,7 +18,9 @@ const AUD = 'tropos-api';
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const opaque = (prefix: string) => `${prefix}_${randomBytes(32).toString('base64url')}`;
 
-export function createSessionService(cfg: Config, db: Db, now: () => Date) {
+export function createSessionService(cfg: Config, db: Db, now: () => Date, recovery?: Pick<Recovery, 'last'>) {
+  /** A session that came with a backup: whoever had ended it, or lost the account since, would be signed in again. It never works, accepted or not. */
+  const restoredAt = async () => (await recovery?.last())?.since.getTime() ?? null;
   // Rotation without signing anyone out: new tokens are signed with SESSION_SECRET (key id = hash
   // prefix); tokens signed with SESSION_SECRET_PREVIOUS stay valid until they expire (≤ access TTL).
   const keyring = [cfg.SESSION_SECRET, cfg.SESSION_SECRET_PREVIOUS].filter((x): x is string => !!x)
@@ -50,8 +53,9 @@ export function createSessionService(cfg: Config, db: Db, now: () => Date) {
     /** Rotate a refresh token. Reuse of a rotated token revokes the family. */
     async refresh(refreshToken: string): Promise<IssuedSession | { error: 'invalid' | 'reused' | 'expired' }> {
       const h = sha256(refreshToken);
+      const restored = await restoredAt();
       return db.sys(async (q) => {
-        const s = (await q.query<{ id: string; user_id: string; family_id: string; method: 'oidc' | 'dev'; mfa: boolean; expires_at: Date | string; revoked_at: unknown; disabled_at: unknown }>(
+        const s = (await q.query<{ id: string; user_id: string; family_id: string; method: 'oidc' | 'dev'; mfa: boolean; expires_at: Date | string; created_at: Date | string; revoked_at: unknown; disabled_at: unknown }>(
           `SELECT s.*, u.disabled_at FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.refresh_hash=$1 FOR UPDATE OF s`, [h])).rows[0];
         if (!s) {
           const old = (await q.query<{ family_id: string }>('SELECT family_id FROM auth_refresh_history WHERE refresh_hash=$1', [h])).rows[0];
@@ -61,7 +65,7 @@ export function createSessionService(cfg: Config, db: Db, now: () => Date) {
           }
           return { error: 'invalid' as const };
         }
-        if (s.revoked_at || s.disabled_at) return { error: 'invalid' as const };
+        if (s.revoked_at || s.disabled_at || (restored !== null && new Date(s.created_at).getTime() < restored)) return { error: 'invalid' as const };
         if (new Date(s.expires_at).getTime() <= now().getTime()) return { error: 'expired' as const };
         const next = opaque('rt');
         await q.query('INSERT INTO auth_refresh_history (refresh_hash, family_id, rotated_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [h, s.family_id, now().toISOString()]);
@@ -80,8 +84,10 @@ export function createSessionService(cfg: Config, db: Db, now: () => Date) {
       }
       if (!payload) return null;
       const sid = String(payload.sid ?? '');
-      const row = (await db.sys((q) => q.query<{ revoked_at: unknown; expires_at: Date | string }>('SELECT revoked_at, expires_at FROM auth_sessions WHERE id=$1', [sid]))).rows[0];
-      if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= now().getTime()) return 'revoked';
+      const row = (await db.sys((q) => q.query<{ revoked_at: unknown; expires_at: Date | string; created_at: Date | string }>('SELECT revoked_at, expires_at, created_at FROM auth_sessions WHERE id=$1', [sid]))).rows[0];
+      if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= now().getTime() ) return 'revoked';
+      const restored = await restoredAt();
+      if (restored !== null && new Date(row.created_at).getTime() < restored) return 'revoked';
       return { userId: payload.sub!, sessionId: sid, epoch: Number(payload.ep ?? 0), mfa: payload.mfa === true, method: payload.m === 'oidc' ? 'oidc' : 'dev' };
     },
 

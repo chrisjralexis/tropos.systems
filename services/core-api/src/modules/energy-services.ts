@@ -11,9 +11,9 @@
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { tariffStanding } from '../services/energy-tariff';
-import { computePerformance, emissionFactor, factorNote, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, isCopilotQuestion, localDate } from '@tropos/shared';
+import { computePerformance, emissionFactor, factorNote, type PerformanceInput, KPI_METHODS, MONEY_KPIS, EMISSION_FACTORS, DEFAULT_TIMEZONE, idempotencyKey, isCopilotQuestion, localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { stillIs, audit, body, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
+import { stillIs, audit, body, createOnce, iso, newId, num, queryParams, requireAuth, localStart, localEndOfToday } from './common';
 import { ctxFor, siteAllowed, type Principal } from '../auth/principal';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Queryable } from '../db/db';
@@ -191,6 +191,7 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), kind: z.enum(['thermal_drone', 'electrical', 'power_quality', 'commissioning', 'performance_diagnostic', 'preventive', 'warranty_assessment']),
     title: z.string().trim().min(3).max(200), performedOn: z.iso.date(), standard: z.string().max(120).optional(), irradianceWm2: z.number().min(0).max(1500).optional(),
     ambientC: z.number().min(-10).max(60).optional(), conditions: z.string().max(300).optional(), summary: z.string().max(4000).optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional(),
   });
   app.post('/v1/inspections', async (c) => {
     const p = requireAuth(c);
@@ -199,13 +200,14 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     if (!can(p, s, 'workorders.write')) throw new ApiError('forbidden', 'workorders.write required on this site');
     const validity = req.kind === 'thermal_drone' && (req.irradianceWm2 == null || req.irradianceWm2 < THERMOGRAPHY_MIN_WM2)
       ? `Irradiance ${req.irradianceWm2 ?? 'not recorded'} W/m² — below the ${THERMOGRAPHY_MIN_WM2} W/m² minimum for PV thermography (IEC TS 62446-3); ΔT findings may be understated.` : null;
-    const id = newId('ins');
-    await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
+    const made = await createOnce(deps, p, { route: 'POST /v1/inspections', key: req.idempotencyKey, request: req, ctx: { tenantIds: [s.tenant_id as string], userId: p.userId }, create: async (q) => {
+      const id = newId('ins');
       await q.query(`INSERT INTO inspections (id,tenant_id,energy_site_id,kind,title,standard,performed_on,inspector_user_id,irradiance_wm2,ambient_c,conditions,summary,validity_note,created_by,created_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$8,$14)`, [id, s.tenant_id, s.id, req.kind, req.title, req.standard ?? null, req.performedOn, p.userId, req.irradianceWm2 ?? null, req.ambientC ?? null, req.conditions ?? null, req.summary ?? null, validity, deps.now().toISOString()]);
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'inspection.created', category: 'energy', targetType: 'inspection', targetId: id, detail: { kind: req.kind } });
-    });
-    return c.json(await inspectionView(p, id), 201);
+      return { id };
+    } });
+    return c.json(await inspectionView(p, made.id), 201); // as it is now, also when the form is sent again
   });
 
   async function inspectionView(p: Principal, id: string) {
@@ -243,23 +245,25 @@ export function registerEnergyServices(app: Hono<Env>, deps: Deps) {
     deviceId: z.string().max(64).optional(), equipmentRef: z.string().max(80).optional(), location: z.string().max(200).optional(), lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(),
     defectClass: z.enum(['hotspot', 'bypass_diode', 'cell_crack', 'soiling', 'shading', 'string_offline', 'connector_overheating', 'inverter_fault', 'cabling', 'earthing', 'protection', 'labelling', 'vegetation', 'structural', 'pq_voltage', 'pq_harmonics', 'pq_flicker', 'documentation', 'other']),
     severity: z.enum(['critical', 'major', 'minor', 'observation']), observation: z.string().trim().min(5).max(2000), deltaTC: z.number().min(-50).max(200).optional(), recommendation: z.string().max(2000).optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional(),
   });
   app.post('/v1/inspections/:id/findings', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, FindingIn);
     const i = await loadInspection(p, c.req.param('id'));
     if (!can(p, i, 'workorders.write')) throw new ApiError('forbidden', 'workorders.write required on this site');
-    if (i.status === 'closed') throw new ApiError('conflict', 'inspection is closed');
-    const id = newId('fnd');
-    await deps.db.tx({ tenantIds: [i.tenant_id as string], userId: p.userId }, async (q) => {
+    const answer = await createOnce(deps, p, { route: `POST /v1/inspections/${i.id as string}/findings`, key: req.idempotencyKey, request: req, ctx: { tenantIds: [i.tenant_id as string], userId: p.userId },
+      before: async () => { if (i.status === 'closed') throw new ApiError('conflict', 'inspection is closed'); }, create: async (q) => {
+      const id = newId('fnd');
       await stillIs(q, 'inspections.status', i.id as string, i.status);
       if (req.deviceId && !(await q.query<Row>('SELECT 1 FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, i.energy_site_id])).rows[0]) throw new ApiError('unprocessable', 'device is not part of this site');
       await q.query(`INSERT INTO inspection_findings (id,inspection_id,tenant_id,energy_site_id,device_id,equipment_ref,location,lat,lng,defect_class,severity,observation,delta_t_c,recommendation,created_by,created_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, [id, i.id, i.tenant_id, i.energy_site_id, req.deviceId ?? null, req.equipmentRef ?? null, req.location ?? null, req.lat ?? null, req.lng ?? null,
         req.defectClass, req.severity, req.observation, req.deltaTC ?? null, req.recommendation ?? null, p.userId, deps.now().toISOString()]);
       await audit(q, c, { tenantId: i.tenant_id as string, action: 'inspection.finding.recorded', category: 'energy', targetType: 'inspection', targetId: i.id as string, detail: { finding: id, defectClass: req.defectClass, severity: req.severity } });
-    });
-    return c.json({ id, status: 'open' }, 201);
+      return { id, status: 'open' };
+    } });
+    return c.json(answer, 201);
   });
 
   app.post('/v1/inspections/:id/submit', async (c) => {

@@ -1,8 +1,9 @@
 // A driver’s vehicles, the consent to read them, and the last reading with its source and age.
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { ConsentGrantRequest, VehicleCreateRequest, freshness, STALE_AFTER_S, type DataPoint, type VehicleDto } from '@tropos/shared';
 import type { Deps, Env } from './common';
 import { audit, body, iso, lockVehicle, newId, num, requireAuth } from './common';
+import type { Queryable } from '../db/db';
 import { ctxFor, hasPerm } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 
@@ -117,14 +118,17 @@ export function registerVehicles(app: Hono<Env>, deps: Deps) {
     const k = (await deps.db.tx({ tenantIds: [], userId: p.userId }, (q) => q.query<Row>('SELECT * FROM consents WHERE id=$1 AND subject_user_id=$2', [c.req.param('id'), p.userId]))).rows[0];
     if (!k) throw notFound('consent');
     if (k.revoked_at) return c.json({ id: k.id, revokedAt: iso(k.revoked_at) });
-    const deleted = await deps.db.sys(async (q) => {
-      await q.query('UPDATE consents SET revoked_at=now() WHERE id=$1', [k.id]);
-      // Data minimisation: whoever takes the consent back gets rid of what was collected of this vehicle under it and under each earlier consent of
-      // the same person. (A renewed consent ends the one before; its readings used to stay behind, and the answer said that there were none.)
-      const r = await q.query<Row>('DELETE FROM vehicle_telemetry t USING consents x WHERE x.id=t.consent_id AND x.vehicle_id=$1 AND x.subject_user_id=$2 RETURNING 1', [k.vehicle_id, p.userId]);
-      await audit(q, c, { tenantId: k.tenant_id as string, action: 'consent.revoked', category: 'consent', targetType: 'vehicle', targetId: k.vehicle_id as string, detail: { consentId: k.id, telemetryRowsErased: r.rows.length } });
-      return r.rows.length;
-    });
+    const deleted = await deps.db.sys((q) => endVehicleConsent(q, c, k));
     return c.json({ id: k.id, revokedAt: deps.now().toISOString(), telemetryRowsErased: deleted });
   });
+}
+
+/** Ends the consent to the data of a vehicle and erases what was collected under it; answers how many readings those were. Also used while a restored system is reconciled. */
+export async function endVehicleConsent(q: Queryable, c: Context<Env>, k: Row, because: Record<string, unknown> = {}): Promise<number> {
+  await q.query('UPDATE consents SET revoked_at=now() WHERE id=$1', [k.id]);
+  // Data minimisation: whoever takes the consent back gets rid of what was collected of this vehicle under it and under each earlier consent of
+  // the same person. (A renewed consent ends the one before; its readings used to stay behind, and the answer said that there were none.)
+  const r = await q.query<Row>('DELETE FROM vehicle_telemetry t USING consents x WHERE x.id=t.consent_id AND x.vehicle_id=$1 AND x.subject_user_id=$2 RETURNING 1', [k.vehicle_id, k.subject_user_id]);
+  await audit(q, c, { tenantId: k.tenant_id as string, action: 'consent.revoked', category: 'consent', targetType: 'vehicle', targetId: k.vehicle_id as string, detail: { consentId: k.id, telemetryRowsErased: r.rows.length, ...because } });
+  return r.rows.length;
 }

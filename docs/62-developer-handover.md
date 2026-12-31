@@ -65,7 +65,7 @@ tests/e2e/         Playwright (Operations, Energy, Driver demo and live)
 |---|---|---|
 | Environment variables and flags | [57-reference.md](57-reference.md) §4 (generated from `config.ts`) | Every setting with its type and default |
 | Deployment profiles and capabilities | [52-capabilities.md](52-capabilities.md), [57-reference.md](57-reference.md) §2 | `energy_production` runs Energy live with charging, payments and wallets **off**. Start-up guards refuse unsafe combinations (`config.test.ts`, `profile-smoke.mjs`) |
-| Hosting | [59-hosting-architecture.md](59-hosting-architecture.md), [43-infrastructure-costs.md](43-infrastructure-costs.md) | Recommended: one managed PaaS in US East with managed PostgreSQL (point-in-time recovery) and **ClamAV** (required by production start-up). **Nothing is provisioned** |
+| Hosting | [59-hosting-architecture.md](59-hosting-architecture.md), [43-infrastructure-costs.md](43-infrastructure-costs.md) | Recommended: one server with containers, managed PostgreSQL 16 (point-in-time recovery), private storage and a second provider for the copies. **Nothing is provisioned** |
 | Deployment and rollback | [42-deployment.md](42-deployment.md), `deploy/` | One image for API, worker and web. Migrations run before traffic switches. Rollback means the previous image plus additive migrations |
 | Backup and restore | [58-operations-runbook.md](58-operations-runbook.md) §1–3 | `db-backup.sh`/`db-restore.sh`/`db-verify.sh` and object backups. The drill passed on 3 Dec 2026 (database and files) |
 | Incident response | [58-operations-runbook.md](58-operations-runbook.md) §5, [19-privacy.md](19-privacy.md) | Severity levels, first actions and breach notification. Alert destinations are not provisioned |

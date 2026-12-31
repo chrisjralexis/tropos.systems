@@ -32,7 +32,8 @@ export function startEngine(deps: Deps, svc: ChargingService, opts: { sessionMs?
   const guard = (name: string, fn: () => Promise<unknown>) => async () => {
     if (running.has(name)) return;
     running.add(name);
-    try { await fn(); deps.heartbeat.engineAt = deps.now(); } catch (e) { deps.errors.capture(e, { component: `engine.${name}` }); } finally { running.delete(name); }
+    // Restored from a backup and not yet accepted: nothing is sent, paid, read or written by itself (services/recovery.ts). The worker lives and waits.
+    try { if (!(await deps.recovery.waiting())) await fn(); deps.heartbeat.engineAt = deps.now(); } catch (e) { deps.errors.capture(e, { component: `engine.${name}` }); } finally { running.delete(name); }
   };
   const handlers = opts.handlers ?? {}, due = (kind: string) => handlers[kind] != null && RECURRING[kind]!.on(deps.cfg);
   // C.11H: every day is reconciled, also those on which no worker ran. Looked at once after a start; the key of a day keeps it from running twice.

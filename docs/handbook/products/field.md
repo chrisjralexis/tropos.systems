@@ -53,6 +53,7 @@ Endpoints: [API reference](../reference/api.md) (`/v1/field/…`, `/v1/service-d
 ## Rules that must stay
 
 - **The work order is the authority.** No visit action changes it. "Verified" means that a supervisor checked the record. It is not commissioning acceptance or professional approval.
+- **One form, one visit.** A job may have many visits, so Core does not guess from the content whether a request is a retry. The form sends one `idempotencyKey` for every attempt (`oncePerForm` in `packages/api-client`), and Core keeps the key in the transaction that creates the visit (`createOnce` in `modules/common.ts`). A replay asks first whether the person may still send a visit there. A visit cannot be planned on the phone, so the offline queue never creates one.
 - **Nothing is last-write-wins.** Each change is an operation with its own id. Sent twice, it is applied once. Based on an old version, it becomes a conflict.
 - **An operation leaves the phone only** when Core has answered for exactly that operation. A busy server or an expired sign-in decides nothing.
 - **Authority is checked when the work arrives,** not when it was typed: membership, delegation, assignment, installation. Work from someone who lost access is quarantined, never applied and never dropped; also when the person has no field role left. A file that comes too late stays on the telephone, and its note reaches the supervisor.

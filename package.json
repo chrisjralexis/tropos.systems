@@ -33,6 +33,8 @@
     "verify:native": "node scripts/verify-native-config.mjs",
     "demo": "node scripts/demo.mjs",
     "preflight": "node scripts/preflight.mjs",
+    "preflight:staging": "node scripts/staging-preflight.mjs",
+    "rehearse:staging": "node scripts/staging-rehearsal.mjs all",
     "demo:smoke": "node scripts/demo.mjs --smoke",
     "build:public-demo": "node tools/public-demo/build.mjs",
     "preview:public-demo": "npm run build:public-demo && node tools/public-demo/serve.mjs 4700",

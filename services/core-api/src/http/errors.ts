@@ -6,6 +6,8 @@ const STATUS: Record<ErrorCode, number> = {
   unprocessable: 422, rate_limited: 429, upstream_unavailable: 503, internal: 500,
   // An external side effect may have happened but was not confirmed: never retry automatically (Phase 6 WS3).
   outcome_unknown: 502,
+  // Restored from a backup and not yet accepted (docs/58 §3).
+  recovery_mode: 503,
 };
 
 export class ApiError extends Error {

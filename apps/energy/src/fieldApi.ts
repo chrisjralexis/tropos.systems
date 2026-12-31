@@ -2,6 +2,7 @@
 import type { DelegationActivity } from '@tropos/shared';
 import type { Tone } from '@tropos/ui-web';
 import { failureText, TroposApiError } from '@tropos/api-client';
+import { REPEAT_IT, UNANSWERED } from './unanswered';
 
 export type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 export type Toast = (m: string, tone?: string) => void;
@@ -28,3 +29,5 @@ export async function api<T>(fetcher: Fetcher, method: 'GET' | 'POST', path: str
   return j as T;
 }
 export const failure = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** The same for a form that is sent with `oncePerForm`. */
+export const failureOfForm = (e: unknown) => (failure(e) === UNANSWERED ? REPEAT_IT : failure(e));

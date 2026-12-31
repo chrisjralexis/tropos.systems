@@ -81,7 +81,7 @@ for (const [who, name, path, tenant = T] of ASK) {
   }, (j) => j.accepted === MAX);
   const tech = { authorization: `Bearer ${await token('technician')}` };
   const job = await need(await send('POST', '/v1/work-orders', { energySiteId: S, kind: 'preventive', title: 'SYNTHETIC measured visit' }, me), 'work order');
-  const visit = await need(await send('POST', '/v1/field/visits', { workOrderId: job.id, activity: 'preventive_maintenance', assigneeUserId: 'usr_tech' }, me), 'visit');
+  const visit = await need(await send('POST', '/v1/field/visits', { workOrderId: job.id, activity: 'preventive_maintenance', assigneeUserId: 'usr_tech', idempotencyKey: `visit-${job.id}` }, me), 'visit');
   for (const action of ['accept', 'start']) await need(await send('POST', `/v1/field/visits/${visit.id}/transition`, { action }, tech), action);
   await times('Field: a queue of 200 observations', 10, (i) => { const at = new Date().toISOString(), body = { protocol: 1, operations: Array.from({ length: 200 }, (_, k) => ({ opId: `op_perf_${run}_${i}_${k}`, kind: 'observation.create', visitId: visit.id, payload: { kind: 'defect', severity: 'low', text: `SYNTHETIC ${k}`, recordedAt: at }, createdAt: at })) }; return () => send('POST', '/v1/field/sync', body, tech); }, (j) => j.results.every((x) => x.result === 'applied'));
 }

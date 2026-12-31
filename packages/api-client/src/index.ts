@@ -31,6 +31,7 @@ export function failureText(e: unknown): string {
     case e.status === 409: return `This changed while you were working. Try again to load the latest${ref}.`;
     case e.status === 429: return `Too many requests. ${wait}`;
     case (e.code as string) === 'capability_disabled': return 'This function is not enabled in this deployment.'; // a decision, not a fault: waiting does not help
+    case e.code === 'recovery_mode': return e.message; // restored from a backup: Core says it in words for people
     case e.status >= 500: return `Tropos Core is temporarily unavailable. ${wait}${ref}`;
     default: return `${e.message}${ref}`;
   }
@@ -52,6 +53,24 @@ export interface SessionTokens { tokenType: 'Bearer'; accessToken: string; refre
 export function idempotencyKey(prefix = 'k'): string {
   const rnd = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
   return `${prefix}-${Date.now().toString(36)}-${rnd}`;
+}
+
+/**
+ * The key of a form that creates something (a visit, a work order). A person who presses twice, or again because no answer came, sends the same
+ * content and with it the same key: Tropos creates one. Other content is another request with a key of its own. After a success the form starts
+ * anew, so that the same content entered once more is a further one on purpose. One of these belongs to one form, for as long as it is shown.
+ */
+export function oncePerForm(prefix: string) {
+  const keys = new Map<string, string>();
+  return {
+    async send<B extends object, T>(content: B, post: (body: B & { idempotencyKey: string }) => Promise<T>): Promise<T> {
+      const what = JSON.stringify(content), key = keys.get(what) ?? idempotencyKey(prefix);
+      keys.set(what, key);
+      const answer = await post({ ...content, idempotencyKey: key });
+      keys.clear();
+      return answer;
+    },
+  };
 }
 
 export type SessionListItem = {

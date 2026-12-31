@@ -172,6 +172,30 @@ export function checkResolved(cfg, target = 'staging', keys = configKeys()) {
   return out;
 }
 
+/** Stage 6A: what stands in for the real thing in a demonstration, a test or a rehearsal, and is no staging. `checkEnv` cannot refuse it, because the rehearsal
+ *  uses the same settings on purpose; the preflight and the hosted acceptance do. Names the variable and the reason, never the value. */
+const NOWHERE = /(^|\.)(invalid|test|example|localhost|local|localdomain)$|(^|\.)example\.(com|org|net)$|^(\d+\.){3}\d+$|^\[?[0-9a-f]*:[0-9a-f:]*\]?$|^[^.]+$/i;
+const INVENTED = /smoke|rehears|devpass|dev-only|change-?me|synthetic|placeholder|profile-smoke|password|secret|(^|[^a-z])(test|demo|dummy|example|mock)([^a-z]|$)/i;
+export function standIns(env) {
+  const out = [], host = (v) => { try { return new URL(v).hostname; } catch { return null; } }, has = (k) => env[k] && !/<[^<>]*>|REPLACE_WITH/.test(env[k]);
+  const address = (k, h, what) => { if (h && NOWHERE.test(h)) out.push(`${k}: ${what} at an address that no real service has (an example name, this computer, or a number)`); };
+  for (const [k, what] of Object.entries({ DATABASE_URL: 'a database', MIGRATION_DATABASE_URL: 'a database', OIDC_ISSUER: 'a mock identity provider', OIDC_JWKS_URL: 'a mock identity provider', S3_ENDPOINT: 'a stand-in for the storage', ALERT_WEBHOOK_URL: 'a receiver of alerts', ERROR_REPORT_URL: 'a receiver of errors', OFFSITE_S3_ENDPOINT: 'a stand-in for the second storage', BACKUP_PING_URL: 'an uptime service' })) if (has(k)) address(k, host(env[k]), what);
+  for (const p of ['OPERATIONS', 'ENERGY', 'TRANSITION', 'FIELD', 'EDGE']) if (has(`HOST_${p}`)) address(`HOST_${p}`, env[`HOST_${p}`], 'a host');
+  if (has('SMTP_HOST')) address('SMTP_HOST', env.SMTP_HOST, 'a mail server');
+  if (['tropos-staging-api'].includes(env.OIDC_AUDIENCE) || /^tropos-web(-smoke)?$/.test(env.OIDC_CLIENT_ID ?? '')) out.push('OIDC_CLIENT_ID, OIDC_AUDIENCE: the names of the mock identity provider of this repository, which signs anybody in');
+  const password = (k) => { try { return decodeURIComponent(new URL(env[k]).password); } catch { return ''; } };
+  for (const [k, v] of [...['SESSION_SECRET', 'SESSION_SECRET_PREVIOUS', 'PAYMENT_WEBHOOK_SECRET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'OIDC_CLIENT_SECRET', 'SMTP_PASSWORD', 'OFFSITE_AWS_SECRET_ACCESS_KEY'].map((x) => [x, has(x) ? env[x] : '']), ...['DATABASE_URL', 'MIGRATION_DATABASE_URL'].map((x) => [x, has(x) ? password(x) : ''])])
+    if (v && (INVENTED.test(v) || new Set(v).size < 8)) out.push(`${k}: a password or key of a test, or one that somebody thought of; make it with openssl rand`);
+  if (env.TROPOS_REHEARSAL) out.push('TROPOS_REHEARSAL: marks a rehearsal on one machine and relaxes safeguards');
+  if (env.NODE_EXTRA_CA_CERTS || env.NODE_TLS_REJECT_UNAUTHORIZED === '0') out.push('NODE_EXTRA_CA_CERTS, NODE_TLS_REJECT_UNAUTHORIZED: trust in certificates that no public authority made');
+  if (env.AUTH_MODE === 'dev' || has('DEV_AUTH_SECRET')) out.push('AUTH_MODE, DEV_AUTH_SECRET: the sign-in of the demonstration, without a password');
+  if (env.AI_PROVIDER === 'mock') out.push('AI_PROVIDER: mock is the invented assistant of the tests');
+  if (env.REPORTS_INCLUDE_SYNTHETIC === 'on') out.push('REPORTS_INCLUDE_SYNTHETIC: reports would contain invented readings');
+  const pem = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec((env.PG_CA_CERT ?? '').replace(/\\n/g, '\n'))?.[0];
+  if (pem) try { if (/rehears|throwaway|localhost|test/i.test(new X509Certificate(pem).subject)) out.push('PG_CA_CERT: the authority of a rehearsal or a test, not of a provider'); } catch { /* checkEnv says that it cannot be read */ }
+  return out;
+}
+
 /** Parse KEY=VALUE lines (comments and blanks ignored). */
 export function parseEnv(text) {
   const env = {};
@@ -225,6 +249,14 @@ export function checkEnv(env) {
   for (const k of ['SESSION_SECRET', 'PAYMENT_WEBHOOK_SECRET']) if (!env[k] || isPlaceholder(env[k]) || env[k].length < 32) out.push(`${k}: missing or shorter than 32 characters`);
   if ((env.AUTH_MODE ?? 'oidc') !== 'oidc') out.push('AUTH_MODE: must be oidc');
   for (const k of ['OIDC_ISSUER', 'OIDC_JWKS_URL']) if (env[k] && !isPlaceholder(env[k]) && !env[k].startsWith('https://')) out.push(`${k}: must be https`);
+  // Stage 6A: the same three rules with which Core refuses to start (services/core-api/src/auth/entra.ts; docs/94 §6).
+  if (/^https:\/\/login\.microsoftonline\.com(\/|$)/i.test(env.OIDC_ISSUER ?? '')) {
+    const dir = /^https:\/\/login\.microsoftonline\.com\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/v2\.0$/.exec(env.OIDC_ISSUER)?.[1];
+    if (!dir || dir === '9188040d-6c67-4c5b-b112-36a304b66dad') out.push('OIDC_ISSUER: with Microsoft Entra ID the address of ONE directory, ending in /v2.0 without a slash; common, organizations and consumers let in everybody with a Microsoft account');
+    else if (env.OIDC_JWKS_URL !== `https://login.microsoftonline.com/${dir}/discovery/v2.0/keys`) out.push('OIDC_JWKS_URL: is not the address of the keys of the directory in OIDC_ISSUER');
+    if (env.OIDC_AUDIENCE !== env.OIDC_CLIENT_ID) out.push('OIDC_AUDIENCE: with Microsoft Entra ID it has to be the application (client) ID, as OIDC_CLIENT_ID');
+    if (!env.OIDC_CLIENT_SECRET) out.push('OIDC_CLIENT_SECRET: missing; Entra asks a web application for it');
+  }
   if (env.MAIL_PROVIDER === 'log') out.push('MAIL_PROVIDER: log is for development only');
   for (const [k, v] of Object.entries({ CROSS_PRODUCT_REPORTING: 'on', ALLOW_UNVERIFIED_CONNECTORS: 'on', ALLOW_UNVERIFIED_CSMS: 'on', AUTO_SEED: 'on' })) if (env[k] === v) out.push(`${k}: must stay off in staging`);
   if (env.TROPOS_IMAGE && !isPlaceholder(env.TROPOS_IMAGE) && !DIGEST.test(env.TROPOS_IMAGE)) out.push('TROPOS_IMAGE: must reference the approved image by digest (…@sha256:<64 hex>), never a mutable tag');

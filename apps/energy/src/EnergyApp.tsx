@@ -9,7 +9,7 @@ import { useLoad } from './load';
 import { Button, ErrorState, PrivacyPage, saveFile, Skeleton, useAsk, useScreen } from '@tropos/ui-web';
 import { OrganisationCopy } from './OrganisationCopy';
 import { WaitingForYou } from './Waiting';
-import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, ownDataCopy, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
+import { beginBffSignIn, completeBffSignIn, createBffSessionHolder, createTroposClient, oncePerForm, ownDataCopy, TroposApiError, type EnergySiteDetail, type KeyValueStore, type OidcSettings, type Recommendations } from '@tropos/api-client';
 import { ReportsWorkspace } from './Reports';
 import { MaintenanceWorkspace } from './Maintenance';
 import { FieldWorkspace } from './FieldWork';
@@ -219,6 +219,8 @@ export function EnergyApp() {
     setUi((u) => ({ ...u, toast: { msg, tone } })); setTimeout(() => setUi((u) => (u.toast?.msg === msg ? { ...u, toast: null } : u)), 5000);
   }, []);
   // The answer says whether it was done: a form closes and empties itself only then (C.10.9). Two clicks are one change: the client sees to it.
+  const [jobOnce] = useState(() => oncePerForm('job')), [alarmOnce] = useState(() => oncePerForm('job')); // one for each form
+  const order = (body: object) => client.request('POST', '/v1/work-orders', body);
   const act = async (key: string, fn: () => Promise<unknown>, ok: string): Promise<boolean> => {
     setUi((u) => ({ ...u, busy: key }));
     try { await fn(); toast(ok); site.reload(); devices.reload(); raw.reload(); portfolio.reload(); setUi((u) => ({ ...u, form: null })); setDraft({}); return true; }
@@ -375,7 +377,7 @@ export function EnergyApp() {
     return { id: a.id, severity: a.severity, message: a.message, open: !a.clearedAt, job: a.workOrder, acknowledged: a.acknowledgedAt ? onDay(a.acknowledgedAt, d?.timezone) : null, busy: ui.busy === 'ack-' + a.id || ui.busy === 'wo-' + a.id,
       meta: `${onDay(a.raisedAt, d?.timezone)} · ${a.clearedAt ? 'cleared ' + onDay(a.clearedAt, d?.timezone) : 'open'} · ${a.source}`,
       acknowledge: works && !a.acknowledgedAt ? () => void act('ack-' + a.id, () => client.request('POST', `/v1/alarms/${a.id}/acknowledge`, {}), 'Alarm acknowledged.') : undefined,
-      raise: works && !a.workOrder ? () => void act('wo-' + a.id, () => client.request('POST', '/v1/work-orders', { energySiteId: d!.id, kind: 'corrective', title: `Investigate: ${a.message}`.slice(0, 200), alarmId: a.id, ...(a.deviceId ? { deviceId: a.deviceId } : {}) }), 'Work order raised from the alarm.') : undefined };
+      raise: works && !a.workOrder ? () => void act('wo-' + a.id, () => alarmOnce.send({ energySiteId: d!.id, kind: 'corrective', title: `Investigate: ${a.message}`.slice(0, 200), alarmId: a.id, ...(a.deviceId ? { deviceId: a.deviceId } : {}) }, order), 'Work order raised from the alarm.') : undefined };
   });
   const workOrders: JobRow[] = (d?.workOrders ?? []).map((w) => {
     const mayAnswer = can('reports.acknowledge') && w.state === 'done' && !w.customerAck; // the customer; not everybody who only reads
@@ -407,9 +409,9 @@ export function EnergyApp() {
     form: ui.form, draft, canWrite: writeWo && !!d, busy: ui.busy === 'wo' || ui.busy === 'wo-' + draft.findingsFor, closing: workOrders.find((w) => w.id === draft.findingsFor)?.title ?? '',
     set: (k) => (e) => setDraft((x) => ({ ...x, [k]: e.target.value })), open: () => { setDraft({ woKind: 'inspection' }); setUi((u) => ({ ...u, form: 'wo' })); }, close: closeForm,
     kinds: Object.entries(WO_KIND).map(([value, label]) => ({ value, label })), devices: devList.map((x) => ({ id: x.id, label: `${x.kind} · ${x.make} ${x.model}` })),
-    submit: onSite(() => act('wo', () => client.request('POST', '/v1/work-orders', {
+    submit: onSite(() => act('wo', () => jobOnce.send({
       energySiteId: d!.id, kind: draft.woKind ?? 'inspection', title: (draft.woTitle ?? '').trim(), ...(draft.woDue ? { dueOn: draft.woDue } : {}), ...(draft.woDevice ? { deviceId: draft.woDevice } : {}),
-    }), 'Work order raised.')),
+    }, order), 'Work order raised.')),
     submitFindings: () => act('wo-' + draft.findingsFor, () => client.request('POST', `/v1/work-orders/${draft.findingsFor}/state`, { state: 'done', findings: (draft.findings ?? '').trim() }), 'Work order closed with findings. Linked alarm cleared and equipment returned to service.'),
   }} />;
   const recData = rec.data && rec.data.recommendations.length ? rec.data : null;

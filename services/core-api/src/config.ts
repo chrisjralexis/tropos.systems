@@ -1,5 +1,6 @@
 // Every setting of Tropos Core, its default, and the combinations that stop a deployment from starting.
 import { z } from 'zod';
+import { entraProblem } from './auth/entra';
 import { CAPABILITIES, DEPLOYMENT_PROFILES, PROFILE_DEFAULTS, type Capability, type CapabilityMode, type DeploymentProfile } from '@tropos/shared';
 
 // Environments (docs/20-environments.md):
@@ -249,6 +250,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     if (c.CAPS.payments !== 'off' && weak(c.PAYMENT_WEBHOOK_SECRET)) throw new Error('Set PAYMENT_WEBHOOK_SECRET in production');
   }
   if (c.AUTH_MODE === 'oidc' && (!c.OIDC_ISSUER || !c.OIDC_JWKS_URL)) throw new Error('OIDC_ISSUER and OIDC_JWKS_URL required for AUTH_MODE=oidc');
+  // Without an audience a token that the provider made for any other application would be accepted here (Stage 6A).
+  if (c.AUTH_MODE === 'oidc' && profile !== 'demo' && !c.OIDC_AUDIENCE) throw new Error(`OIDC_AUDIENCE is required in ${c.TROPOS_ENV}: only tokens that were made for Tropos may be accepted`);
+  const entra = c.AUTH_MODE === 'oidc' ? entraProblem(c) : null; if (entra) throw new Error(entra);
   // C.9.0.9B: staging and production talk to managed PostgreSQL over TLS. Only an explicit local rehearsal may skip it, so the
   // rehearsal override (a local database container) cannot be deployed as real staging by accident.
   if (c.MAIL_PROVIDER === 'smtp' && (!c.SMTP_HOST || !c.SMTP_USER || !c.SMTP_PASSWORD)) throw new Error('MAIL_PROVIDER=smtp needs SMTP_HOST, SMTP_USER and SMTP_PASSWORD');

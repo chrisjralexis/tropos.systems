@@ -14,6 +14,9 @@ export interface KeyValueStore { get(key: string): string | null | Promise<strin
 export interface OidcSettings { issuer: string; clientId: string; redirectUri: string; scope?: string; audience?: string | null }
 interface Discovery { authorization_endpoint: string; token_endpoint: string; end_session_endpoint?: string }
 
+/** Has the API an audience of its own at the provider? Then the access token carries it. When the audience is the application itself (Microsoft Entra ID,
+ *  docs/94 §6), the ID token is the one that was made for it, and the access token belongs to somebody else. */
+export const hasOwnAudience = (o: { audience?: string | null; clientId?: string | null }): boolean => !!o.audience && o.audience !== o.clientId;
 const b64url = (bytes: Uint8Array) => {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
@@ -41,7 +44,7 @@ export async function beginSignIn(o: OidcSettings, store: KeyValueStore, f: type
   const state = randomString(16);
   await store.set('tropos.oidc.pkce', JSON.stringify({ verifier, state, redirectUri: o.redirectUri }));
   const p = new URLSearchParams({ response_type: 'code', client_id: o.clientId, redirect_uri: o.redirectUri, scope: o.scope ?? 'openid profile email', state, code_challenge: await pkceChallenge(verifier), code_challenge_method: 'S256' });
-  if (o.audience) p.set('audience', o.audience);
+  if (hasOwnAudience(o)) p.set('audience', o.audience!);
   return `${d.authorization_endpoint}?${p.toString()}`;
 }
 
@@ -60,7 +63,7 @@ export async function completeSignIn(o: OidcSettings, callbackUrl: string, store
   if (!r.ok) throw new Error(`Token exchange failed (${r.status})`);
   const t = (await r.json()) as { id_token?: string; access_token?: string };
   // When an API audience is configured the access token carries it; otherwise use the ID token (aud = client id).
-  const tok = o.audience ? t.access_token : t.id_token ?? t.access_token;
+  const tok = hasOwnAudience(o) ? t.access_token : t.id_token ?? t.access_token;
   if (!tok) throw new Error('The identity provider returned no token.');
   return tok;
 }

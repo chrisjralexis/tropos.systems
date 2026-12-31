@@ -6,9 +6,9 @@
 //   • scheduled client reports → draft revisions of controlled reports (daily job; never issued automatically)
 import type { Hono } from 'hono';
 import { z } from 'zod';
-import { permissionsFor, type Role } from '@tropos/shared';
+import { idempotencyKey, permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { dateOnly, cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE, plausibleYear } from './common';
+import { dateOnly, cut, stillIs, audit, body, createOnce, iso, newId, num, requireAuth, systemActor, REPORT_ZONE, plausibleYear } from './common';
 import { localDate } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -159,25 +159,28 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
 
   // ── Preventive maintenance plans ──
   const PlanIn = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), deviceId: z.string().max(64).optional(), kind: z.enum(['preventive', 'inspection', 'thermal_drone', 'power_quality']),
-    title: z.string().trim().min(3).max(200), everyDays: z.number().int().min(7).max(1825), firstDueOn: z.iso.date(), assigneeUserId: z.string().regex(/^usr_[a-z0-9_]+$/).optional() });
+    title: z.string().trim().min(3).max(200), everyDays: z.number().int().min(7).max(1825), firstDueOn: z.iso.date(), assigneeUserId: z.string().regex(/^usr_[a-z0-9_]+$/).optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional() });
   app.post('/v1/maintenance/plans', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, PlanIn);
     plausibleYear(req.firstDueOn, 'the first date');
     const s = await energySiteFor(p, req.energySiteId, 'workorders.write');
-    if (req.deviceId) {
-      const d = (await deps.db.sys((q) => q.query<Row>('SELECT status FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, s.id]))).rows[0];
-      if (!d) throw notFound('device');
-      if (d.status === 'decommissioned') throw new ApiError('conflict', 'this equipment is no longer in service. Choose the equipment that stands there now');
-    }
-    await assigneeOk(s.tenantId, s.id, req.assigneeUserId);
-    const id = newId('mpl');
-    await deps.db.tx({ tenantIds: [s.tenantId], userId: p.userId }, async (q) => {
+    const answer = await createOnce(deps, p, { route: 'POST /v1/maintenance/plans', key: req.idempotencyKey, request: req, ctx: { tenantIds: [s.tenantId], userId: p.userId }, before: async () => {
+      if (req.deviceId) {
+        const d = (await deps.db.sys((q) => q.query<Row>('SELECT status FROM energy_devices WHERE id=$1 AND energy_site_id=$2', [req.deviceId, s.id]))).rows[0];
+        if (!d) throw notFound('device');
+        if (d.status === 'decommissioned') throw new ApiError('conflict', 'this equipment is no longer in service. Choose the equipment that stands there now');
+      }
+      await assigneeOk(s.tenantId, s.id, req.assigneeUserId);
+    }, create: async (q) => {
+      const id = newId('mpl');
       await q.query(`INSERT INTO maintenance_plans (id,tenant_id,energy_site_id,device_id,kind,title,every_days,next_due_on,assignee_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [id, s.tenantId, s.id, req.deviceId ?? null, req.kind, req.title, req.everyDays, req.firstDueOn, req.assigneeUserId ?? null]);
       await audit(q, c, { tenantId: s.tenantId, action: 'maintenance.plan.created', category: 'energy', targetType: 'maintenance_plan', targetId: id });
-    });
-    return c.json({ id, nextDueOn: req.firstDueOn }, 201);
+      return { id, nextDueOn: req.firstDueOn };
+    } });
+    return c.json(answer, 201);
   });
   app.get('/v1/maintenance/plans', async (c) => {
     const p = requireAuth(c);
@@ -270,7 +273,8 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
   });
 
   // ── Scheduled client reports (drafts only; C.9.6.3: the creator is the preparer and must hold that authority) ──
-  const SchedIn = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), cadence: z.enum(['monthly', 'quarterly', 'annual']), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance') });
+  const SchedIn = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/), cadence: z.enum(['monthly', 'quarterly', 'annual']), kind: z.enum(['performance', 'annual', 'maintenance', 'inspection']).default('performance'),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional() });
   const schedSite = async (p: Principal, id: string) => {
     const s = (await deps.db.sys((q) => q.query<Row>('SELECT id, tenant_id, timezone FROM energy_sites WHERE id=$1', [id]))).rows[0];
     if (!s || !reportAuthority(p, s).view) throw notFound('energy site');
@@ -282,13 +286,14 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     const req = await body(c, SchedIn);
     const s = await schedSite(p, req.energySiteId);
     if (!reportAuthority(p, s).prepare) throw new ApiError('forbidden', 'a report schedule prepares drafts in your name; it needs report preparation authority on this facility');
-    const id = newId('rsc');
-    const next = firstOfNextMonth(String(s.timezone ?? REPORT_ZONE));
-    await deps.db.tx({ tenantIds: [s.tenant_id as string], userId: p.userId }, async (q) => {
+    const made = await createOnce(deps, p, { route: 'POST /v1/reports/schedules', key: req.idempotencyKey, request: req, ctx: { tenantIds: [s.tenant_id as string], userId: p.userId }, create: async (q) => {
+      const id = newId('rsc');
+      const next = firstOfNextMonth(String(s.timezone ?? REPORT_ZONE));
       await q.query(`INSERT INTO report_schedules (id,tenant_id,energy_site_id,cadence,report_kind,next_run_on,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, s.tenant_id, s.id, req.cadence, req.kind, next, p.userId]);
       await audit(q, c, { tenantId: s.tenant_id as string, action: 'report.schedule.created', category: 'energy', targetType: 'report_schedule', targetId: id });
-    });
-    return c.json({ id, cadence: req.cadence, kind: req.kind, delivery: 'none', nextRunOn: next, note: 'Each run prepares a DRAFT report in your name for review by a second person. Nothing is approved, issued or sent automatically.' }, 201);
+      return { id, nextRunOn: next };
+    } });
+    return c.json({ ...made, cadence: req.cadence, kind: req.kind, delivery: 'none', note: 'Each run prepares a DRAFT report in your name for review by a second person. Nothing is approved, issued or sent automatically.' }, 201);
   });
   app.get('/v1/reports/schedules', async (c) => {
     const p = requireAuth(c);

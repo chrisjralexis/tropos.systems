@@ -107,7 +107,7 @@
     },
     "src/modules/fleet.ts": {
       "count": 7,
-      "pattern": "display names of assigned drivers in the caller's fleet; vehicle/membership lookup before vehicles.write check on its tenant"
+      "pattern": "names and eligibility of assigned drivers in the caller's fleet; vehicle lookup before the vehicles.write check on its tenant; the assignment itself, because the account and the membership of the driver are read and locked in the same transaction (tenant from the vehicle, after vehicles.write)"
     },
     "src/modules/identity.ts": {
       "count": 12,
@@ -246,8 +246,8 @@
       "pattern": "Phase C.7.3 transactional message outbox (0050; no app-role grant), fenced in C.8.2B (0051). queueMessage runs in the caller's transaction (no db.sys of its own; advisory locks serialise rate limits). deliverMessage locks one message FOR UPDATE, claims it under a lease token, decrypts its secret (AES-256-GCM, key from SESSION_SECRET) only to render it; record() writes the outcome only while the lease token matches and erases the ciphertext on every final outcome; purgeExpiredSecrets erases secrets of expired messages; the job carries only the message id."
     },
     "src/services/monitor.ts": {
-      "count": 3,
-      "pattern": "health checks (counts, and the age of the oldest file waiting for the scanner; no names) and worker liveness from the jobs table"
+      "count": 4,
+      "pattern": "health checks (counts, and the age of the oldest late job and of the oldest file waiting for the scanner; no names) and worker liveness from the jobs table"
     },
     "src/services/payments.ts": {
       "count": 2,
@@ -264,6 +264,14 @@
     "src/ops/documents-verify.ts": {
       "count": 1,
       "pattern": "CLI only (documents-verify): id, storage reference and hash of every stored document, read-only"
+    },
+    "src/modules/recovery.ts": {
+      "count": 3,
+      "pattern": "platform administrators only, checked first. Numbers of what the restored copy holds, the platform administrators, waiting work by kind; ending an access once more (it only takes away, and only while the system waits); accepting the restoration with its audit entry in one transaction"
+    },
+    "src/services/recovery.ts": {
+      "count": 1,
+      "pattern": "whether the audit log has the entry that accepts this restoration: yes or no, nothing else is read"
     },
     "src/services/session-evidence.ts": {
       "count": 1,

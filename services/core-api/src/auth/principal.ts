@@ -17,6 +17,7 @@ import { SignJWT, jwtVerify, createRemoteJWKSet, type JWTPayload } from 'jose';
 import { permissionsFor, PLATFORM_SCOPE_PERMISSIONS, type Permission, type Role } from '@tropos/shared';
 import type { Config } from '../config';
 import type { Db, DbContext } from '../db/db';
+import { entraClaims, speaksLikeEntra } from './entra';
 
 export interface Membership { tenantId: string; tenantName: string; role: Role; siteIds: string[] | null; /** Phase 6.6: the organisation's time zone (display and local periods). */ timezone?: string }
 
@@ -56,7 +57,8 @@ export function createAuthProvider(cfg: Config): AuthProvider {
         const { payload } = await jwtVerify(token, jwks, { issuer: cfg.OIDC_ISSUER, audience: cfg.OIDC_AUDIENCE, algorithms: ['RS256', 'ES256', 'EdDSA'] });
         if (!payload.sub) throw new Error('token without sub');
         const amr = Array.isArray(payload.amr) ? (payload.amr as string[]) : undefined;
-        return { sub: payload.sub, kind: 'oidc', amr, email: typeof payload.email === 'string' ? payload.email : undefined, emailVerified: typeof payload.email_verified === 'boolean' ? payload.email_verified : undefined };
+        const said = speaksLikeEntra(cfg.OIDC_ISSUER) ? entraClaims(payload) : { amr, emailVerified: typeof payload.email_verified === 'boolean' ? payload.email_verified : undefined };
+        return { sub: payload.sub, kind: 'oidc', email: typeof payload.email === 'string' ? payload.email : undefined, ...said };
       },
     };
   }

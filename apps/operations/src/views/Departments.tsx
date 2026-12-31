@@ -27,20 +27,21 @@ export function Departments({ v }: { v: V }) {
                     {d.name}
                   </div>
                   <div style={{ "font": "500 12px 'JetBrains Mono',monospace", "color": "#5F6270", "whiteSpace": "nowrap", "flex": "none" }}>
-                    {d.spend}{" of "}{d.budget}
+                    {d.known ? 'known: ' : ''}{d.spend}{" of "}{d.budget}
                   </div>
                 </div>
                 <div style={{ "marginTop": "8px", "height": "20px", "background": "#F6F5F2", "borderRadius": "4px", "overflow": "hidden", "position": "relative" }}>
                   <div style={{ "width": `${d.w}`, "height": "20px", "background": `${d.c}` }}></div>
                   <div style={{ "position": "absolute", "top": "-3px", "bottom": "-3px", "left": `${d.budgetMark}`, "width": "2px", "background": "#14151A" }}></div>
                 </div>
-                <div style={{ "marginTop": "6px", "display": "flex", "gap": "16px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
+                <div style={{ "marginTop": "6px", "display": "flex", "flexWrap": "wrap", "gap": "4px 16px", "font": "400 11.5px Archivo,sans-serif", "color": "#5F6270" }}>
                   <span>
                     {d.kwh}{" kWh"}
                   </span>
                   <span>
                     {d.vehicles}{" vehicles"}
                   </span>
+                  {d.note ? <span style={{ "color": "#7A4E06" }}>{d.note}</span> : null}
                   {d.perKm === '—' ? null : <span>
                     {d.perKm}{" / km"}
                   </span>}

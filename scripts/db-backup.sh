@@ -12,9 +12,19 @@ set -Eeuo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 : "${DATABASE_URL:?set DATABASE_URL (the schema owner; the running login may not read everything)}"
 trap 'say_failed "The database backup"' ERR
-out_dir="${1:-backups}"; mkdir -p "$out_dir"; out_dir="$(cd "$out_dir" && pwd)"
+export DATABASE_URL; out_dir="${1:-backups}"
+need_programs awk sha256sum
+look_at_database "SELECT to_regclass('public.schema_migrations') IS NOT NULL, (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND NOT has_table_privilege(format('%I.%I', schemaname, tablename), 'SELECT')), pg_database_size(current_database())" psql pg_dump
+IFS='|' read -r tropos hidden size <<< "$ROW"
+[ "${tropos:-t}" = t ] || problem "this database is not one of Tropos: it has no schema_migrations" "a backup of the wrong database would pass for one of Tropos" "check the name of the database in DATABASE_URL"
+[ "${hidden:-0}" = 0 ] || problem "this login may not read $hidden of the tables" "they would be missing in the copy" "use the login that owns the schema (tropos_owner), not the running one"
+# The last copy says best how large the next one is; without one, no copy is larger than the database.
+last="$(find "$out_dir" -maxdepth 1 -type f -name 'tropos-2*.dump' -printf '%f %s\n' 2> /dev/null | sort | tail -1 | cut -d' ' -f2 || true)"
+can_write_to "$out_dir" "$([ -n "$last" ] && echo $((last * 3 / 2)) || echo "${size:-0}")"
+checked
+out_dir="$(cd "$out_dir" && pwd)"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-export DATABASE_URL FILE="$out_dir/tropos-$stamp.dump"
+export FILE="$out_dir/tropos-$stamp.dump"
 pgtool sh -c 'psql -X -q -v ON_ERROR_STOP=1 "$DATABASE_URL"' > "$FILE.manifest" <<SQL
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() AS snap \\gset

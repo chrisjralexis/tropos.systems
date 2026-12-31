@@ -35,6 +35,9 @@ function secret(env: NodeJS.ProcessEnv, ref: string | null): { primary: string |
 const KEEP_OTHERS = `(energy_intervals.channel_provenance - 'generation')${CHANNELS.filter(([c]) => c !== 'generation').map(([c, col]) => ` || CASE WHEN energy_intervals.${col} IS NOT NULL AND NOT energy_intervals.channel_provenance ? '${c}'
                 THEN jsonb_build_object('${c}', jsonb_build_object('source', energy_intervals.source, 'quality', energy_intervals.quality, 'provider', energy_intervals.provider)) ELSE '{}'::jsonb END`).join('')}`;
 
+/** A missing connection must never be read as a facility that stands still. */
+export const NOT_THE_PLANT = 'This is about the connection: whether the facility produces is not known';
+
 export async function pollConnections(deps: Deps, opts: PollOptions = {}): Promise<PollResult[]> {
   if (deps.cfg.ENERGY_CONNECTORS !== 'on' && !opts.force) return [];
   const env = opts.env ?? process.env;
@@ -49,7 +52,7 @@ export async function pollConnections(deps: Deps, opts: PollOptions = {}): Promi
   const stale = (await deps.db.sys((q) => q.query<Row>(
     `UPDATE integration_connections SET poll_state='stale' WHERE mode='live_readonly' AND enabled AND poll_state='ok'
      AND last_success_at < $1::timestamptz - make_interval(secs => poll_interval_s * 3) RETURNING id, adapter, energy_site_id`, [now.toISOString()]))).rows;
-  for (const s of stale) deps.alerts.alert(`energy.connection.stale.${s.id}`, `No data from ${s.adapter} for site ${s.energy_site_id} for 3 polling intervals`);
+  for (const s of stale) deps.alerts.alert(`energy.connection.stale.${s.id}`, `No data from ${s.adapter} for site ${s.energy_site_id} for 3 polling intervals. ${NOT_THE_PLANT}`);
   return out;
 }
 
@@ -105,7 +108,7 @@ async function pollOne(deps: Deps, c: Row, env: NodeJS.ProcessEnv, fetchImpl: ty
     const backoff = Math.min(interval * 2 ** Math.min(failures, 10), MAX_BACKOFF_S);
     await set(`poll_state=$2, last_error=$3, last_attempt_at=$4, next_attempt_at=$5, consecutive_failures=$6, enabled=$7, requests_day=$8, requests_count=$9`,
       [auth ? 'auth_failed' : err.kind === 'rate_limited' ? 'rate_limited' : 'failing', err.message, now.toISOString(), new Date(now.getTime() + backoff * 1000).toISOString(), failures, !auth, today, used + requests]);
-    if (auth || failures === 3) deps.alerts.alert(`energy.connection.${auth ? 'auth' : 'failing'}.${id}`, `${conn.vendor} connection ${id}: ${err.message}`);
+    if (auth || failures === 3) deps.alerts.alert(`energy.connection.${auth ? 'auth' : 'failing'}.${id}`, `${conn.vendor} connection ${id}: ${err.message}. ${NOT_THE_PLANT}`);
     deps.log.warn('energy connector poll failed', { connection: id, adapter: conn.key, kind: err.kind, failures });
     return { id, outcome: auth ? 'auth_failed' : 'failed', error: err.message };
   }

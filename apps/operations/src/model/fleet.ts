@@ -3,7 +3,7 @@
 // A vehicle that is charging but, by Core's calculation, cannot reach its required charge before departure needs a person.
 // It is counted under ACTION REQUIRED, not CHARGING; before, the board could show "0 action required" while the list next
 // to it said a vehicle would miss its departure.
-export type FleetVehicle = { plate: string; readiness: string; reason: string; charging?: unknown };
+export type FleetVehicle = { plate: string; readiness: string; reason: string; charging?: unknown; assignment?: { driverActive?: boolean } | null };
 export type Bucket = 'ACTION REQUIRED' | 'READY' | 'CHARGING' | 'WAITING' | 'NO CURRENT DATA';
 export const BUCKETS: Bucket[] = ['ACTION REQUIRED', 'READY', 'CHARGING', 'WAITING', 'NO CURRENT DATA'];
 
@@ -16,7 +16,7 @@ export function bucketOf(v: FleetVehicle): Bucket {
 }
 
 const NOTE: Record<Bucket, string> = {
-  'ACTION REQUIRED': 'Will miss a departure', READY: 'At or above the charge needed', CHARGING: 'Session in progress',
+  'ACTION REQUIRED': 'Will miss a departure, or needs another driver', READY: 'At or above the charge needed', CHARGING: 'Session in progress',
   WAITING: 'Below the charge needed, or no departure set', 'NO CURRENT DATA': 'No reading, or an old one',
 };
 /** Every vehicle in exactly one status; the counts add up to the fleet. */
@@ -27,7 +27,7 @@ export function fleetAttention(vs: FleetVehicle[]) {
   const rank = (v: FleetVehicle) => (v.readiness === 'ACTION REQUIRED' ? 0 : 1);
   return vs.filter((v) => v.readiness === 'ACTION REQUIRED' || v.readiness === 'DATA STALE').sort((a, b) => rank(a) - rank(b))
     .map((v) => (v.readiness === 'ACTION REQUIRED'
-      ? { title: `${v.plate} will miss its departure`, body: v.reason, dot: '#C13B2E', tag: 'ACTION' }
+      ? { title: v.assignment?.driverActive === false ? `${v.plate} needs another driver` : `${v.plate} will miss its departure`, body: v.reason, dot: '#C13B2E', tag: 'ACTION' }
       : { title: `${v.plate} has not reported recently`, body: v.reason, dot: '#B4700A', tag: 'STALE' }));
 }
 

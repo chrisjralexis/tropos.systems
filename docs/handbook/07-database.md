@@ -32,7 +32,7 @@ The **data dictionary** (every table, column, key, check, RLS policy and trigger
 
 | Constraint | Prevents |
 |---|---|
-| `idempotency_keys` primary key (user, route, key), claimed first | Running a mutation twice on retry |
+| `idempotency_keys` primary key (user, route, key), claimed first | Running a mutation twice on retry. Two visits from one form (the key is kept in the transaction of the visit) |
 | Unique: one active session per driver; one payment per session; one charge debit per session; one top-up credit per payment (migration 0021) | Double charging, double crediting, parallel sessions |
 | `payment_recon_one_open_case` (partial unique index) | Two reconciliation cases for one payment |
 | `tariff_versions` immutable once a session references it | Re-pricing history |

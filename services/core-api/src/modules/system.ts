@@ -65,12 +65,16 @@ export function registerSystem(app: Hono<Env>, deps: Deps) {
       if (missing.length) return c.json({ status: 'not_ready', reason: 'database is missing migrations this build requires', applied, expected, missing }, 503);
       const altered = files.filter((f) => have.get(f.name) != null && have.get(f.name) !== f.sum).map((f) => f.name);
       if (altered.length) return c.json({ status: 'not_ready', reason: 'applied migrations differ from the ones this build ships (checksum mismatch)', altered }, 503);
+      // Ready means that the platform administrators can work in it: with 503 a balancer would keep them out as well. Whether it is open to all is said beside it.
+      deps.recovery.forget();
+      const waiting = await deps.recovery.waiting();
+      if (waiting?.phase === 'restoring') return c.json({ status: 'not_ready', reason: 'the restoration of this database has not come to its end', recovery: true }, 503);
       const schemaAhead = Boolean(expected && applied && applied > expected);
       if (schemaAhead) {
         const blocking = await incompatibleNewer(deps, expected!);
         if (blocking.length) return c.json({ status: 'not_ready', reason: 'database schema is newer than this build and not declared compatible with it', applied, expected, blocking }, 503);
       }
-      return c.json({ status: 'ready', db: deps.db.kind, schema: applied, build: BUILD, ...(schemaAhead ? { schemaAhead, expected } : {}) });
+      return c.json({ status: 'ready', db: deps.db.kind, schema: applied, build: BUILD, ...(waiting ? { recovery: true } : {}), ...(schemaAhead ? { schemaAhead, expected } : {}) });
     }
     catch { return c.json({ status: 'not_ready' }, 503); }
   });

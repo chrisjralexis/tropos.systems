@@ -53,8 +53,9 @@ export function todayTotals(d: DailySessions) {
 }
 
 /** Completed-session amounts per day, for ONE currency (the console's). Sessions in another currency are counted in
- *  `otherCurrency`, never converted or added; sessions without a price in `unpriced`. */
+ *  `otherCurrency`, never converted or added; sessions without a price in `unpriced`. A day on which no session has a price
+ *  yet is null, not 0. */
 export function amountByDay(d: DailySessions, currency: string) {
-  return { keys: d.days.map((x) => x.day), values: d.days.map((x) => x.amounts.filter((a) => a.gross.currency === currency).reduce((n, a) => n + a.gross.amountMinor / 100, 0)),
+  return { keys: d.days.map((x) => x.day), values: d.days.map((x) => x.unpriced && !x.amounts.length ? null : x.amounts.filter((a) => a.gross.currency === currency).reduce((n, a) => n + a.gross.amountMinor / 100, 0)),
     otherCurrency: d.days.flatMap((x) => x.amounts).filter((a) => a.gross.currency !== currency).reduce((n, a) => n + a.sessions, 0), unpriced: d.days.reduce((n, x) => n + x.unpriced, 0) };
 }

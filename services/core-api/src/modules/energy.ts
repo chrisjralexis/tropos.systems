@@ -15,9 +15,9 @@ import {
   isCurrency,
   avoidedSolarKg, energyValueMinor, expectedBy, expectedGenerationKwh, hideMoney, money, performanceRatio, solarUse, withheld, type Figure,
   DAYLIGHT_HOURS, DAYLIGHT_INTERVALS, specificYield, underperformance, vendor, type EnergySiteSummaryDto, type EnergyTotals,
-  MIN_COVERAGE, DEFAULT_TIMEZONE, expectedIntervals, localDate, serviceWindow, daylightWasRead, ONLY_NIGHT, totalNotes } from '@tropos/shared';
+  MIN_COVERAGE, DEFAULT_TIMEZONE, expectedIntervals, idempotencyKey, localDate, serviceWindow, daylightWasRead, ONLY_NIGHT, totalNotes } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, localRange, audit, body, iso, newId, num, queryParams, requireAuth, plausibleYear } from './common';
+import { cut, createOnce, localRange, audit, body, iso, newId, num, queryParams, requireAuth, plausibleYear } from './common';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import type { Queryable } from '../db/db';
@@ -395,7 +395,8 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
   });
 
   const WorkOrder = z.object({ energySiteId: z.string().regex(/^esite_[a-z0-9_]+$/).optional(), chargerId: z.string().max(64).optional(), deviceId: z.string().max(64).optional(), kind: z.enum(['corrective', 'preventive', 'inspection', 'thermal_drone', 'power_quality', 'commissioning']), title: z.string().trim().min(3).max(200), dueOn: z.iso.date().optional(), alarmId: z.string().max(64).optional(),
-    /** The job is ordered because of the output check (ADR-0013): Tropos calculates the finding again and keeps it with the order. */ outputFinding: OutputFindingIn.optional() });
+    /** The job is ordered because of the output check (ADR-0013): Tropos calculates the finding again and keeps it with the order. */ outputFinding: OutputFindingIn.optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional() });
   app.post('/v1/work-orders', async (c) => {
     const p = requireAuth(c);
     const req = await body(c, WorkOrder);
@@ -425,8 +426,8 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       if (!sameAsset) throw notFound('alarm');
     }
     if (req.outputFinding) await mayOrderFor(deps, p, { siteId: energySiteId!, tenantId, shareWith: req.outputFinding.shareWith });
-    const id = newId('wo'); let finding: string | null = null;
-    await deps.db.tx({ tenantIds: [tenantId], userId: p.userId }, async (q) => {
+    const answer = await createOnce(deps, p, { route: 'POST /v1/work-orders', key: req.idempotencyKey, request: req, ctx: { tenantIds: [tenantId], userId: p.userId }, create: async (q) => {
+      const id = newId('wo'); let finding: string | null = null;
       // One open job for an alarm (C.10.7): two people who answer the same alarm do not send two technicians. Locked, so that both cannot be first.
       if (req.alarmId) {
         await q.query('SELECT 1 FROM alarms WHERE id=$1 FOR UPDATE', [req.alarmId]);
@@ -439,8 +440,9 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       if (req.outputFinding) finding = await keepFinding(deps, q, p, { siteId: energySiteId!, tenantId, workOrderId: id, asked: req.outputFinding });
       await audit(q, c, { tenantId, action: 'workorder.created', category: req.chargerId ? 'charger' : 'energy', targetType: 'work_order', targetId: id, detail: { chargerId: req.chargerId ?? null, deviceId: req.deviceId ?? null, ...(finding ? { finding } : {}) } });
       if (finding && req.outputFinding?.shareWith) await audit(q, c, { tenantId, action: 'energy.finding.shared', category: 'energy', targetType: 'work_order_evidence', targetId: finding, detail: { providerTenantId: req.outputFinding.shareWith } });
-    });
-    return c.json({ id, state: 'open', tenantId, ...(finding ? { findingId: finding } : {}) }, 201);
+      return { id, state: 'open', tenantId, ...(finding ? { findingId: finding } : {}) };
+    } });
+    return c.json(answer, 201);
   });
 
   // Explicit refusal so clients can't assume control exists.

@@ -37,6 +37,10 @@ export interface VerifyDeps {
 export interface VerifyOptions { url?: string; sendTestAlert?: boolean; now?: Date }
 
 /** The EICAR anti-virus test string: every scanner reports it as infected; it is not malware. */
+/** Connections that a deployment of two API copies and one worker needs at the most: a pool each, one more for `migrate`, `verify` or another command, two for
+ *  the backup (psql and pg_dump in one snapshot) and one for a person who looks. No copy of the API is started before the one it replaces has ended. */
+export const connectionsNeeded = (pool: number) => ({ running: 3 * pool, most: 4 * pool + 3 });
+
 const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
 
 export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): Promise<{ ok: boolean; checks: Check[] }> {
@@ -62,6 +66,11 @@ export async function verifyEnvironment(d: VerifyDeps, o: VerifyOptions = {}): P
       const id = await inspectRuntimeIdentity(d.db);
       if (id) add('database', 'runtime identity separated from owner', id.problems.length ? (strict ? 'fail' : 'warn') : 'pass',
         id.problems.length ? `login ${id.login}: ${id.problems.join('; ')}` : `login ${id.login}: owns nothing, cannot create objects, member of tropos_system and tropos_app, not a custodian`);
+      // Stage 6A: small plans of managed databases allow few connections, and it was noticed under load for the first time.
+      const c = (await d.db.query<{ most: number; kept: number; login: number }>(`SELECT current_setting('max_connections')::int AS most, current_setting('superuser_reserved_connections')::int + coalesce(current_setting('reserved_connections', true)::int, 0) AS kept,
+        (SELECT rolconnlimit FROM pg_roles WHERE rolname = current_user) AS login`)).rows[0]!, need = connectionsNeeded(d.cfg.DB_POOL_MAX), free = c.most - c.kept;
+      add('database', 'connections', free < need.running || (c.login >= 0 && c.login < need.running) ? (strict ? 'fail' : 'warn') : free < need.most || (c.login >= 0 && c.login < need.running + d.cfg.DB_POOL_MAX) ? 'warn' : 'pass',
+        `the server allows ${free} (${c.most} less ${c.kept} that it keeps for itself)${c.login >= 0 ? `, this login ${c.login}` : ''}; two API copies and the worker use up to ${need.running}, with a migration and a backup ${need.most} (DB_POOL_MAX=${d.cfg.DB_POOL_MAX})`);
       const ssl = (await d.db.query<{ ssl: boolean | null }>(`SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`)).rows[0]?.ssl;
       add('database', 'TLS to database', ssl ? 'pass' : strict ? 'fail' : 'warn', ssl ? 'connection encrypted' : 'connection NOT encrypted (use sslmode=require)');
     }

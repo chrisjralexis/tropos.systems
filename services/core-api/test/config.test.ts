@@ -7,7 +7,7 @@ import { loadConfig, profileOf, SETTINGS } from '../src/config';
 const readAll = (p: string): string => (statSync(p).isDirectory() ? readdirSync(p).filter((n) => n !== 'node_modules' && !n.startsWith('.')).map((n) => readAll(path.join(p, n))).join('\n') : readFileSync(p, 'utf8'));
 
 const strong = 'x'.repeat(40);
-const oidc = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks' };
+const oidc = { AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos' };
 
 describe('environment profiles', () => {
   it('demo allows dev sign-in and embedded PGlite', () => {
@@ -42,7 +42,7 @@ describe('environment profiles', () => {
 });
 
 describe('C.9.0.9B: staging and production databases use TLS; only a local rehearsal may skip it', () => {
-  const base = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', SESSION_SECRET: 'q'.repeat(48), RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', AUTO_SEED: 'off' };
+  const base = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos', SESSION_SECRET: 'q'.repeat(48), RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', AUTO_SEED: 'off' };
   it('refuses a staging database URL without verified TLS; accepts only sslmode=verify-full', () => {
     expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos' } as never)).toThrow(/sslmode=verify-full/);
     expect(() => loadConfig({ ...base, DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=disable' } as never)).toThrow(/sslmode=verify-full/);
@@ -60,8 +60,9 @@ describe('C.9.0.9B: staging and production databases use TLS; only a local rehea
 });
 
 describe('C.9.1 (DEP-04): genuine staging cannot run with security controls switched off by an override', () => {
-  const staging = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', SESSION_SECRET: 'q'.repeat(48),
+  const staging = { TROPOS_ENV: 'staging', AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.invalid', OIDC_JWKS_URL: 'https://idp.example.invalid/jwks', OIDC_AUDIENCE: 'tropos', SESSION_SECRET: 'q'.repeat(48),
     RATE_LIMIT_STORE: 'postgres', UPLOAD_SCANNER: 'clamav', OBJECT_STORAGE: 's3', S3_BUCKET: 'tropos-test-bucket', AUTO_SEED: 'off', DATABASE_URL: 'postgres://u@pg.example.invalid/tropos?sslmode=verify-full' };
+  it('refuses staging without an audience: a token made for any other application would be accepted (Stage 6A)', () => { expect(() => loadConfig({ ...staging, OIDC_AUDIENCE: undefined } as unknown as NodeJS.ProcessEnv)).toThrow(/OIDC_AUDIENCE is required in staging/); });
   it('the compliant staging configuration starts, with entitlements enforced', () => {
     expect(loadConfig(staging as never).ENTITLEMENT_MODE).toBe('enforce');
   });

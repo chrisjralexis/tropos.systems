@@ -58,16 +58,27 @@ export async function recover(c) { // c: what scripts/staging-rehearsal.mjs lend
   const files = c.restored(['exec', '-T', 'api', 'node', 'services/core-api/dist/cli.mjs', 'documents-verify'], { allowFail: true }); say(`    ${files.stdout.trim().split('\n')[0]}`); if (files.status) problems.push(files.stdout.trim());
   problems.push(...failed);
 
+  say('4b · closed to everybody but the platform administrator, until the restored system is accepted (Stage 5.1)');
+  const since = script('db-since.sh', [`${dump}.manifest`], { DATABASE_URL: url('tropos_owner', s.secrets.dbOwner, 'pg') }), reference = since.match(/^Reference of this list: ([0-9a-f]{64})$/m)?.[1];
+  const admin_ = c.identity(c.adminEmail), says = (what, want, got) => { if (JSON.stringify(want) !== JSON.stringify(got)) problems.push(`${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`); };
+  for (const who of [A, B]) { who.fresh = c.identity(who.email); says('a customer before the acceptance', [503, 'recovery_mode'], (({ status, json }) => [status, json?.error?.code])(ask('restored', who.fresh, '/v1/energy/sites'))); }
+  says('readiness', true, ask('restored', null, '/readyz').json?.recovery);
+  const view = ask('restored', admin_, '/v1/platform/recovery').json;
+  const accept = (items) => ask('restored', admin_, '/v1/platform/recovery/accept', { method: 'POST', type: 'application/json', body: JSON.stringify({ recoveryId: view?.restoration?.id ?? '', oldDatabase: 'read', listSha256: reference, items, understood: true }) }).status;
+  const answers = Object.fromEntries((view?.items ?? []).map((i) => [i.key, { outcome: 'reconciled', note: 'SYNTHETIC: looked at by the list of the old database' }]));
+  says('an acceptance without its points', 400, accept({})); says('the acceptance', 200, accept(answers));
+  for (const who of [A, B]) says('a session of the lost system', 401, ask('restored', who.token, '/v1/me').status);
+
   say('5 · what people get from it');
   let same = 0; const keep = (j) => JSON.stringify(j, (k, v) => (['generatedAt', 'asOf', 'now', 'correlationId'].includes(k) ? undefined : v));
   for (const who of [A, B]) for (const p of [`/v1/energy/sites?from=2025-06-01&to=2025-06-30`, `/v1/energy/sites/${who.site}?bucket=hour`, `/v1/energy/sites/${who.site}/performance?from=2025-06-09&to=2025-06-12`, `/v1/energy/sites/${who.site}/report?from=2025-06-01&to=2025-06-30&format=csv`, `/v1/energy/devices?energySiteId=${who.site}`]) {
-    const x = ask('live', who.token, p), y = ask('restored', who.token, p); if (x.status === 200 && y.status === 200 && keep(x.json ?? x.text) === keep(y.json ?? y.text)) same++; else problems.push(`${p.replace(who.site, '…')}: ${x.status} and ${y.status}${x.status === y.status ? ', different answers' : ''}`);
+    const x = ask('live', who.token, p), y = ask('restored', who.fresh, p); if (x.status === 200 && y.status === 200 && keep(x.json ?? x.text) === keep(y.json ?? y.text)) same++; else problems.push(`${p.replace(who.site, '…')}: ${x.status} and ${y.status}${x.status === y.status ? ', different answers' : ''}`);
   }
-  for (const who of [A, B]) if (ask('restored', who.token, `/v1/documents/${who.doc}/content`).status !== 200) problems.push('a file cannot be opened');
-  const stranger = [`/v1/energy/sites/${A.site}`, `/v1/documents/${A.doc}/content`].map((p) => ask('restored', B.token, p).status); if (stranger.some((x) => x !== 404)) problems.push(`the other customer gets ${stranger.join(' and ')}`);
-  const lost = ask('restored', A.token, `/v1/documents/${later}/content`).status; if (lost !== 404) problems.push(`a file of after the backup is there: ${lost}`);
-  const audit = ask('restored', people.admin, '/v1/platform/audit/verify').json; if (!audit || audit.ok === false || audit.brokenSealId) problems.push('the audit chain is broken');
-  const since = script('db-since.sh', [`${dump}.manifest`], { DATABASE_URL: url('tropos_owner', s.secrets.dbOwner, 'pg') }); if (!since.includes(later)) problems.push('the list of what is missing does not name the later file');
+  for (const who of [A, B]) if (ask('restored', who.fresh, `/v1/documents/${who.doc}/content`).status !== 200) problems.push('a file cannot be opened');
+  const stranger = [`/v1/energy/sites/${A.site}`, `/v1/documents/${A.doc}/content`].map((p) => ask('restored', B.fresh, p).status); if (stranger.some((x) => x !== 404)) problems.push(`the other customer gets ${stranger.join(' and ')}`);
+  const lost = ask('restored', A.fresh, `/v1/documents/${later}/content`).status; if (lost !== 404) problems.push(`a file of after the backup is there: ${lost}`);
+  const audit = ask('restored', admin_, '/v1/platform/audit/verify').json; if (!audit || audit.ok === false || audit.brokenSealId) problems.push('the audit chain is broken');
+  if (!since.includes(later)) problems.push('the list of what is missing does not name the later file');
   writeFileSync(path.join(dir, 'evidence', 'since-the-backup.txt'), since + '\n');
 
   const size = statSync(dump).size, rows = restored.match(/VERIFIED.*?(\d+) tables, (\d+) rows/);
@@ -75,5 +86,5 @@ export async function recover(c) { // c: what scripts/staging-rehearsal.mjs lend
   const good = !problems.length, copy = `${rows[1]} tables and ${rows[2]} rows the same by content, ${files.stdout.match(/(\d+) files read/)?.[1]} files with the hash of their upload; backup in ${backup} (${(size / 1024).toFixed(0)} KB)`;
   say(good ? `recovered on a new server in ${back} (backup ${backup}, whole rehearsal ${secs(t0)})` : `NOT as expected:\n  - ${problems.join('\n  - ')}`);
   return { good, inside: { backup: { ok: good, actual: `${copy}${good ? '' : `; ${problems.join('; ')}`}` },
-    recovery: { ok: good, actual: `restored on a new database server and into an empty bucket, and the same release ready on it ${back} after the start; ${same} answers for two customers are the same, the other customer gets 404, the audit chain is whole; what was recorded after the backup is missing and is listed${good ? '' : `; ${problems.join('; ')}`}` } } };
+    recovery: { ok: good, actual: `restored on a new database server and into an empty bucket, and the same release ready on it ${back} after the start; closed to the customers until a platform administrator had accepted it, and the sessions of before are worth nothing; ${same} answers for two customers are the same, the other customer gets 404, the audit chain is whole; what was recorded after the backup is missing and is listed${good ? '' : `; ${problems.join('; ')}`}` } } };
 }
