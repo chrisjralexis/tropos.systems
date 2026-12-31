@@ -1,5 +1,6 @@
 // Stage 5.1C: a database that was restored from a backup lets only platform administrators in, starts no work by itself, and opens only when one of them has
 // answered for every point. A database that was never restored notices nothing.
+import { describedAnswers, operationsOf } from './openapi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { harness, U } from './helpers';
@@ -10,6 +11,7 @@ import { processOutbox } from '../src/services/payments';
 import { acceptanceProblems } from '../src/modules/recovery';
 import { readMark, RECOVERY_ITEM_KEYS } from '../src/services/recovery';
 
+const RECOVERY = '/v1/platform/recovery';
 let h: Awaited<ReturnType<typeof harness>>;
 const mark = async (m: Record<string, unknown> | string | null) => {
   const o = await h.owner(), name = (await o.query<{ d: string }>('SELECT current_database() AS d')).rows[0]!.d;
@@ -24,7 +26,8 @@ const bearer = (t: string) => ({ headers: { authorization: `Bearer ${t}` } });
 const answers = (outcome = 'reconciled', note: string | undefined = 'SYNTHETIC: looked through and ended once more') => Object.fromEntries(RECOVERY_ITEM_KEYS.map((k) => [k, { outcome, ...(note ? { note } : {}) }]));
 const LIST = 'a'.repeat(64);
 
-beforeAll(async () => { h = await harness(); await mark(null); for (const u of [U.admin, U.energyMgr, U.harbour, U.driver]) await h.token(u); });
+let seen: Set<string>;
+beforeAll(async () => { h = await harness(); seen = describedAnswers(h, RECOVERY); await mark(null); for (const u of [U.admin, U.energyMgr, U.harbour, U.driver]) await h.token(u); });
 afterAll(async () => { await mark(null); await h.close(); });
 beforeEach(async () => { h.advance(60_000); await mark(null); });
 
@@ -191,3 +194,5 @@ describe('ending once more what was ended after the backup', () => {
     expect((await h.req('POST', `/v1/platform/users/${usr}/suspend`, { as: U.admin, body: { reason: 'SYNTHETIC: left after the backup' } })).status).toBe(200);
   });
 });
+
+it('every operation of recovery mode answered and was held against the document', () => { expect(operationsOf(RECOVERY)).toHaveLength(3); expect(operationsOf(RECOVERY).filter((o) => !seen.has(o))).toEqual([]); });
