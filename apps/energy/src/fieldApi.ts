@@ -1,6 +1,7 @@
 // Field work in Energy: what the dispatch, review, exception and delegation panels share.
 import type { DelegationActivity } from '@tropos/shared';
 import type { Tone } from '@tropos/ui-web';
+import { failureText, TroposApiError } from '@tropos/api-client';
 
 export type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 export type Toast = (m: string, tone?: string) => void;
@@ -17,10 +18,13 @@ export const STATE_TONE: Record<string, Tone> = { planned: 'neutral', assigned: 
 /** A colleague's name; for another organisation's person, the organisation they work for (the API gives no name). */
 export const personOf = (v: Pick<Visit, 'assigneeUserId' | 'provider'>, people: People) => (v.assigneeUserId ? people[v.assigneeUserId] ?? (v.provider ? `${v.provider} staff` : 'A person outside your organisation') : null);
 
+/** What Tropos Core refused is said in its own words; that it is away is said as everywhere else (stage 5). */
+export const refused = (status: number, body: any): Error => (status < 500 && body?.error?.message ? new Error(body.error.message) : new Error(failureText(new TroposApiError(status, body?.error?.code ?? 'internal', `Not accepted (${status}).`, body?.error?.correlationId))));
+
 export async function api<T>(fetcher: Fetcher, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const r = await fetcher(path, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j?.error?.message ?? `request failed (${r.status})`);
+  if (!r.ok) throw refused(r.status, j);
   return j as T;
 }
 export const failure = (e: unknown) => (e instanceof Error ? e.message : String(e));

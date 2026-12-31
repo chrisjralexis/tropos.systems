@@ -93,3 +93,7 @@ export function comparisonPeriods(periods: readonly PeriodOption[], countries: r
   const with_ = periods.map((p) => ({ ...p, n: p.countries.filter((x) => countries.includes(x)).length })).filter((p) => p.n > 0).sort((a, b) => a.period.length - b.period.length || b.period.localeCompare(a.period));
   return with_.map((p) => ({ value: p.period, label: `${p.period} (${p.granularity === 'annual' ? 'year' : 'month'}) · ${p.n} of ${countries.length} countries` }));
 }
+
+/** How far a declared target is. A share is so many percentage points away, not so many per cent. Tropos never declares a target met. */
+export const toGo = (p: { gap: number; unit: string; progressPct: number | null }): string =>
+  p.progressPct != null && p.progressPct >= 100 ? 'at or beyond the target value' : `${Math.abs(p.gap).toLocaleString('en-GB')} ${p.unit === '%' ? 'percentage points' : p.unit} to go`;

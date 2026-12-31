@@ -21,6 +21,13 @@ export type AccessPath =
   | 'aggregator_api'
   | 'hosted_checkout';
 
+/** The same for a person who owns the equipment. */
+export const ACCESS_PATH_WORDS: Record<AccessPath, string> = {
+  cloud_api_open: 'the manufacturer’s cloud service', cloud_api_partner: 'the manufacturer’s cloud service (needs their approval)', cloud_api_unclear: 'the manufacturer’s cloud service (not known whether they offer one)',
+  local_modbus_sunspec: 'a gateway at the site (Modbus, SunSpec)', local_modbus_proprietary: 'a gateway at the site (Modbus)', local_http_api: 'a gateway at the site (HTTP)', local_mqtt: 'a gateway at the site (MQTT)',
+  ocpp: 'the charging protocol OCPP', oem_api: 'the manufacturer’s service', aggregator_api: 'a service that collects several makes', hosted_checkout: 'the payment page of the provider',
+};
+
 export interface VendorCapability {
   key: string;
   vendor: string;

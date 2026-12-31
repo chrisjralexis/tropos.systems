@@ -261,13 +261,14 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         WHERE a.energy_site_id=$1 ORDER BY (a.cleared_at IS NOT NULL), a.raised_at DESC, a.id LIMIT 201`, [s.id])).rows;
       const workOrders = (await q.query<Row>(`SELECT * FROM work_orders WHERE energy_site_id=$1 ORDER BY (state IN ('done','cancelled')), created_at DESC, id LIMIT 201`, [s.id])).rows;
       const tariffs = { importMinorPerKwh: num(s.import_tariff_minor_per_kwh), exportCreditMinorPerKwh: num(s.export_credit_minor_per_kwh), currency: (s.territory_currency as string | null) ?? null };
-      return { summary, tariffs, series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
+      return { summary, tariffs, refYieldPerDay: num(s.ref_yield_kwh_per_kwp_day), series, outside, bucket: bucket as 'hour' | 'day' | 'month' | 'year', zone: String(s.timezone ?? 'UTC'), life: serviceOf(s, new Date(0), new Date(8.64e14)), alarms: cut(alarms), workOrders: cut(workOrders) };
     });
     if (!out) throw notFound('energy site');
     if (!canSeeMoney(p)) out.summary = hideMoney(out.summary!);
     const assigns = siteAllowed(p, 'workorders.write', out.summary!.tenantId, out.summary!.id); // who does the job is said to those who may assign it
     return c.json({
       ...out.summary, tariffs: canSeeMoney(p) ? out.tariffs : null, // whoever confirms a rate has to see it (stage 5)
+      refYieldPerDay: out.refYieldPerDay, // whoever changes it has to see it too
       bucket: ((b) => (b === 'hour' || b === 'month' || b === 'year' ? b : 'day'))(c.req.query('bucket')),
       reportPeriod: { from: per.fromDate, to: per.toDate, timeZone: per.timeZone, basis: 'Local calendar days in the site time zone; "to" is exclusive. Series buckets start at local midnight.' },
       series: out.series.map((r) => ({ t: String(r.t instanceof Date ? r.t.toISOString().slice(0, 19) : r.t), generationKwh: r.gen == null ? null : num(r.gen), consumptionKwh: r.cons == null ? null : num(r.cons), gridImportKwh: r.imp == null ? null : num(r.imp), gridExportKwh: r.exp == null ? null : num(r.exp),

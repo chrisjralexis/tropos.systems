@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { codeFrom } from '@tropos/shared';
 import { useAsk } from '@tropos/ui-web';
+import { orgKind } from './model/format';
 
 const card = { marginTop: '14px', background: '#fff', border: '1px solid #D8D5CF', borderRadius: '12px', padding: '18px' } as const;
 const h = { font: '600 15px Archivo,sans-serif' } as const;
@@ -117,7 +118,7 @@ export function OnboardOrg(o: OnboardProps) {
         style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: '10px', alignItems: 'end' }}>
         <label style={lbl}>Name<input required minLength={3} value={f.name} onChange={set('name')} style={input} /></label>
         <label style={lbl}>Organisation id<input required pattern="ten_[a-z0-9_]{3,40}" title="ten_ and at least three small letters, numbers or _" value={id} onChange={(e) => { setOwnId(true); set('id')(e); }} style={input} /></label>
-        <label style={lbl}>Type<select value={f.kind} onChange={set('kind')} style={input}>{['fleet', 'cpo', 'government', 'site_host', 'energy_client'].map((k) => <option key={k} value={k}>{k.replace('_', ' ')}</option>)}</select></label>
+        <label style={lbl}>Type<select value={f.kind} onChange={set('kind')} style={input}>{['fleet', 'cpo', 'government', 'site_host', 'energy_client'].map((k) => <option key={k} value={k}>{orgKind(k)}</option>)}</select></label>
         <label style={lbl}>Plan<select value={f.planId} onChange={set('planId')} style={input}>{o.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label style={lbl}>First administrator email<input type="email" required value={f.adminEmail} onChange={set('adminEmail')} style={input} /></label>
         <button type="submit" style={dark}>Create organisation</button>

@@ -82,7 +82,7 @@ export function MaintenanceWorkspace({ fetcher, sites, sitesFailed }: { fetcher:
         <MetricCard label="Overdue" value={s.overdue} note="active work past its recorded due date" />
         <MetricCard label={`Due in 7 days`} value={s.dueSoon} />
         <MetricCard label="Open · scheduled · in progress" value={`${s.open} · ${s.scheduled} · ${s.inProgress}`} note={`${s.corrective} corrective, ${s.preventive} planned or inspection`} />
-        <MetricCard label="Done on time" value={s.completedOnTimePct == null ? null : `${n(s.completedOnTimePct)}%`} note={s.completedWithDueDate ? `of ${s.completedWithDueDate} completed with a due date and a recorded completion time${s.completedDateUnknown ? `; ${s.completedDateUnknown} without a recorded completion time not counted` : ''}` : 'no completed work with a due date and completion time yet'} />
+        <MetricCard label="Done on time" value={s.completedOnTimePct == null ? null : `${n(s.completedOnTimePct)}\u00A0%`} note={s.completedWithDueDate ? `of ${s.completedWithDueDate} completed with a due date and a recorded completion time${s.completedDateUnknown ? `; ${s.completedDateUnknown} without a recorded completion time not counted` : ''}` : 'no completed work with a due date and completion time yet'} />
         <MetricCard label="Median days outstanding" value={n(s.medianDaysOutstanding)} note="active work, since it was raised" />
         <MetricCard label="Median days to resolve" value={n(s.medianDaysToResolve)} note="completed work, raised to completed" />
       </MetricGrid>

@@ -95,7 +95,7 @@ export function SiteForm({ mode, initial, onSave, onCancel, tenants }: { mode: '
       {mode === 'edit' ? <label style={{ ...lbl, gridColumn: '1 / -1' }}>Site name<input required minLength={3} value={f.name ?? ''} onChange={set('name')} style={input} /></label> : null}
       <label style={lbl}>DC capacity (kWp)<input required type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.dcKwp ?? ''} onChange={set('dcKwp')} style={input} /></label>
       <label style={lbl}>AC capacity (kW)<input type="number" min="0.000001" max="100000" step="any" inputMode="decimal" value={f.acKw ?? ''} onChange={set('acKw')} style={input} /></label>
-      <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" placeholder={mode === 'edit' ? 'Unchanged' : undefined} value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
+      <label style={lbl}>Reference yield (kWh/kWp/day)<input type="number" min="2" max="7" step="any" inputMode="decimal" value={f.refYieldPerDay ?? ''} onChange={set('refYieldPerDay')} style={input} /></label>
       {mode === 'edit' ? <p style={{ ...note, gridColumn: '1 / -1', margin: 0 }}>Capacity and reference yield apply to every period. If you change them, the yield, performance and expected output of past periods are calculated again with the new values. Reports already issued keep their figures.</p> : null}
       {mode === 'edit' && f.currency ? <>
         <label style={lbl}>Price of a kWh from the grid ({f.currency})<input type="number" min="0" max="10" step="0.01" inputMode="decimal" value={f.importTariff ?? ''} onChange={price('importTariff')} style={input} /></label>

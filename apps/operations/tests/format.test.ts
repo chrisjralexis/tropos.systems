@@ -1,7 +1,7 @@
 // Phase 6 WS6: view-model helpers extracted from live.ts, tested without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, dur, isoCurrency, kwhS, monthToDate, pct, sumMoney } from '../src/model/format';
+import { ago, dur, isoCurrency, kwhS, monthToDate, orgKind, pct, sumMoney } from '../src/model/format';
 import { amountByDay } from '../src/model/sessions';
 
 test('sumMoney never adds across currencies and never counts a missing amount as zero', () => {
@@ -28,4 +28,8 @@ test('C.9.6.1: the console currency label maps to the ISO code sessions carry, s
   const d = { days: [{ day: '2026-12-03', sessions: 1, energyKwh: 5, amounts: [{ sessions: 1, gross: { amountMinor: 1250, currency: 'XCD' } }], unpriced: 0 }] } as any;
   assert.deepEqual([amountByDay(d, isoCurrency('EC$')).values.at(-1), amountByDay(d, isoCurrency('EC$')).otherCurrency], [12.5, 0]);
   assert.equal(amountByDay(d, 'EC$').otherCurrency, 1); // the C.9.6 defect: the label never matched
+});
+
+test('what an organisation is, in words (stage 5)', () => {
+  assert.deepEqual(['cpo', 'site_host', 'energy_client', 'fleet'].map(orgKind), ['charging operator', 'site host', 'energy client', 'fleet']);
 });

@@ -771,7 +771,7 @@ function SyncScreen({ store, tick, syncing, onSync, online, changed }: { store: 
         {!online ? <p className="fd-muted">You are offline. Changes are sent automatically when you reconnect.</p> : null}
         <ul className="fd-list">{queue.map((o) => <li key={o.opId} className="fd-item">{describe(o)} <span className="fd-muted">{fmtDate(o.queuedAt, { time: true })}</span></li>)}</ul>
       </Card>
-      <Card title="Needs attention" subtitle="These were not applied. They are never re-sent automatically.">
+      <Card title="Needs attention" subtitle={attention.length ? 'These were not applied. They are never re-sent automatically.' : undefined}>
         {!attention.length ? <p className="fd-muted">Nothing needs attention.</p> : null}
         <ul className="fd-list">{attention.map((o) => (
           <li key={o.opId} className="fd-item"><Badge tone={o.result === 'quarantined' ? 'danger' : 'warn'}>{words(o.result)}</Badge> {words(o.kind)} · {meaning[o.result] ?? ''}{o.reason ? ` (${o.reason})` : ''}

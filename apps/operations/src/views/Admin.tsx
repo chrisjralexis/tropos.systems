@@ -13,7 +13,7 @@ export function Admin({ v }: { v: V }) {
       <div style={{ "padding": "14px 16px", "background": "#FDF6E7", "border": "1px solid #E8D9B0", "borderRadius": "11px", "display": "flex", "alignItems": "center", "gap": "11px" }}>
         <span style={{ "width": "8px", "height": "8px", "borderRadius": "4px", "background": "#B4700A", "flex": "none" }}></span>
         <div style={{ "font": "500 13px/1.45 Archivo,sans-serif", "color": "#7A4E06" }}>
-          {"You are viewing customer tenants as a Tropos administrator. Access is "}
+          {"You are viewing the organisations of customers as a Tropos administrator. Access is "}
           <strong>
             read-only
           </strong>

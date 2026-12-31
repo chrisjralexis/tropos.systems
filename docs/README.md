@@ -5,7 +5,7 @@
 | Question | Page |
 |---|---|
 | How is it built, and how do I change it? | [Developer handbook](handbook/README.md) |
-| Where does it stand today? | [00 · Current status](00-current-status.md) |
+| Where does it stand today? | [00 · Current status](00-current-status.md) (how it got there: [history](00-history.md)) |
 
 **Four kinds of document:**
 

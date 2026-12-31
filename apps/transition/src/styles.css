@@ -44,6 +44,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-weight:600;color:var(--muted);font-size:12px}
+table.wide{min-width:960px} /* seven columns on a phone made rows as tall as the screen */
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}

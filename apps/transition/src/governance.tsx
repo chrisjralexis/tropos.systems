@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { TroposApiError } from '@tropos/api-client';
 import { endOfList, PERIOD_QUESTIONS, technologyLabel, todayHere } from '@tropos/shared';
-import { AskEvidence, chooseAgain, fileText, useAsk, type EvidenceAnswer } from '@tropos/ui-web';
-import { PERIOD_RE } from './state';
+import { AskEvidence, chooseAgain, fileText, fmtDate, useAsk, type EvidenceAnswer } from '@tropos/ui-web';
+import { PERIOD_RE, toGo } from './state';
 import { ROWS_AT_ONCE, submissionColumns } from './submission-rows';
 import { API, errText, n, useLoad, Pending, type Client, Status, Coverage, MethodLink, Basis } from './ui';
 
@@ -171,31 +171,31 @@ export function Ndc({ client, code }: { client: Client; code: string }) {
     <section className="card">
       <h2>NDC tracker</h2><Basis b={d.data.dataBasis} />
       <p className="sub">Energy-sector indicators are shown against energy targets only. Economy-wide progress requires the national greenhouse-gas inventory and is never inferred here.</p>
-      <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Code</th><th>Target</th><th>Scope</th><th>Baseline → target</th><th>Latest comparable value (calculated)</th><th>Gap · progress</th><th>Implementation (declared by the institution)</th></tr></thead>
+      <div className="table-scroll" tabIndex={0}><table className="wide"><thead><tr><th>Code</th><th>Target</th><th>Scope</th><th>Baseline → target</th><th>Latest comparable value (calculated)</th><th>Gap · progress</th><th>Implementation (declared by the institution)</th></tr></thead>
         <tbody>{d.data.targets.map((t: any) => (
           <tr key={t.code}><td className="mono">{t.code}</td><td>{t.description}<div className="sub">{t.ndcVersion} · {t.conditionality} · {t.responsibleAgency ?? '—'}{t.evidenceRef ? ` · evidence: ${t.evidenceRef}` : ''}</div></td><td>{t.scope.replace(/_/g, ' ')}</td>
-            <td>{t.baselineYear ?? '—'}{t.baselineValue != null ? ` (${t.baselineValue}${t.target?.unit === '%' ? ' %' : ''})` : ''} → {t.targetYear}{t.target ? `: ${t.target.value} ${t.target.unit}` : ''}{t.direction ? <div className="sub">{t.direction}</div> : null}</td>
+            <td>{t.baselineYear ?? '—'}{t.baselineValue != null ? ` (${n(t.baselineValue)}${t.target?.unit === '%' ? ' %' : ''})` : ''} → {t.targetYear}{t.target ? `: ${n(t.target.value)} ${t.target.unit}` : ''}{t.direction ? <div className="sub">{t.direction}</div> : null}</td>
             <td>{t.progress.assessed ? <><b>{n(t.progress.value)} {t.progress.unit}</b> <span className="sub">({t.progress.period})</span> <Status s={t.progress.inputStatus} /> <Coverage c={t.progress.coverage} /><div><MethodLink m={t.progress.method} /></div>
               {t.progress.laterUnavailable ? <div className="sub">{t.progress.laterUnavailable.period}: unavailable ({t.progress.laterUnavailable.reason})</div> : null}</> : <span className="sub">{t.progress.reason ?? t.progress.note}</span>}</td>
-            <td>{t.progress.gap != null ? <>{n(t.progress.gap)} {t.progress.unit} to go{t.progress.progressPct != null ? <div className="sub">{n(t.progress.progressPct)} % of the way from the {t.progress.baseline?.source === "observed" ? "observed" : "declared"} baseline{t.progress.baseline?.note ? ` (${t.progress.baseline.note})` : ""}</div> : null}</> : '—'}</td>
+            <td>{t.progress.gap != null ? <>{toGo(t.progress)}{t.progress.progressPct != null ? <div className="sub">{n(t.progress.progressPct)} % of the way from the {t.progress.baseline?.source === "observed" ? "observed" : "declared"} baseline{t.progress.baseline?.note ? ` (${t.progress.baseline.note})` : ""}</div> : null}</> : '—'}</td>
             <td>{t.implementationStatus.replace(/_/g, ' ')}<div className="sub">declared, not calculated</div>
               {t.actions?.length ? <div className="sub">Actions: {t.actions.map((a: any) => `${a.title} (${a.status.replace(/_/g, ' ')}, declared)`).join('; ')}</div> : null}</td></tr>))}</tbody></table></div>
       <h3 style={{ fontSize: 14 }}>Trajectories, interim milestones and projections</h3>
-      <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Target</th><th>Observed (complete years)</th><th>Year to date (not comparable)</th><th>Interim milestones (declared)</th><th>Projections (scenarios, not observations)</th><th>Contributions</th></tr></thead>
+      <div className="table-scroll" tabIndex={0}><table className="wide"><thead><tr><th>Target</th><th>Observed (complete years)</th><th>Year to date (not comparable)</th><th>Interim milestones (declared)</th><th>Projections (scenarios, not observations)</th><th>Contributions</th></tr></thead>
         <tbody>{d.data.targets.filter((t: any) => t.group === 'energy_and_transport').map((t: any) => { const tr = t.progress?.trajectory ?? [];
           return <tr key={t.code}><td className="mono">{t.code}</td>
-            <td>{tr.filter((x: any) => x.kind === 'observed_complete_year').map((x: any) => `${x.period}: ${x.value == null ? '—' : x.value}`).join(' · ') || '—'}</td>
-            <td>{tr.filter((x: any) => x.kind === 'observed_year_to_date').map((x: any) => `${x.period}: ${x.value == null ? '—' : x.value}`).join(' · ') || '—'}</td>
-            <td>{(t.milestones ?? []).map((m: any) => `${m.period}: ${m.value} ${m.unit}`).join(' · ') || '—'}</td>
-            <td>{(t.projections ?? []).map((m: any) => `${m.period}: ${m.value} ${m.unit} (${m.scenario})`).join(' · ') || '—'}</td>
-            <td>{(t.contributions ?? []).map((m: any) => `${m.title}: ${m.value ?? '—'} ${m.unit ?? ''} (${m.status})`).join(' · ') || '—'}</td></tr>; })}</tbody></table></div>
+            <td>{tr.filter((x: any) => x.kind === 'observed_complete_year').map((x: any) => `${x.period}: ${n(x.value)}`).join(' · ') || '—'}</td>
+            <td>{tr.filter((x: any) => x.kind === 'observed_year_to_date').map((x: any) => `${x.period}: ${n(x.value)}`).join(' · ') || '—'}</td>
+            <td>{(t.milestones ?? []).map((m: any) => `${m.period}: ${n(m.value)} ${m.unit}`).join(' · ') || '—'}</td>
+            <td>{(t.projections ?? []).map((m: any) => `${m.period}: ${n(m.value)} ${m.unit} (${m.scenario})`).join(' · ') || '—'}</td>
+            <td>{(t.contributions ?? []).map((m: any) => `${m.title}: ${n(m.value)} ${m.unit ?? ''} (${m.status.replace(/_/g, ' ')})`).join(' · ') || '—'}</td></tr>; })}</tbody></table></div>
       <p className="sub">Economy-wide and other-sector commitments are listed above but tracked separately: they need the national greenhouse-gas inventory.</p>
       {d.data.policy ? (<>
         <h3 style={{ fontSize: 14 }}>Policies, deadlines and actions {d.data.policy.dataset.synthetic ? <span className="pill warn">SYNTHETIC</span> : null}</h3>
         <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Type</th><th>Title</th><th>Version or date</th><th>Status (declared)</th><th>Responsible</th></tr></thead>
-          <tbody>{[...d.data.policy.policies, ...d.data.policy.deadlines, ...d.data.policy.actions].map((x: any) => <tr key={`${x.type}${x.ref}`}><td>{x.type}</td><td>{x.title}</td><td>{x.policyVersion ? `v${x.policyVersion}` : ''} {x.date ?? ''}</td>
+          <tbody>{[...d.data.policy.policies, ...d.data.policy.deadlines, ...d.data.policy.actions].map((x: any) => <tr key={`${x.type}${x.ref}`}><td>{x.type}</td><td>{x.title}</td><td>{[x.policyVersion ? `v${x.policyVersion}` : '', x.date ? fmtDate(x.date, { timeZone: 'UTC' }) : ''].filter(Boolean).join(', ')}</td>
             <td>{x.status.replace(/_/g, ' ')}{x.overdue ? <> <span className="pill warn">OVERDUE</span></> : null}</td><td>{x.responsible ?? '—'}</td></tr>)}</tbody></table></div>
-        <p className="sub">{d.data.policy.distinctions.observations}; projections are {d.data.policy.distinctions.projections}; {d.data.policy.distinctions.declaredStatus}.</p>
+        <p className="sub">Observations are {d.data.policy.distinctions.observations}; projections are {d.data.policy.distinctions.projections}; {d.data.policy.distinctions.declaredStatus}.</p>
       </>) : null}
     </section>
   );

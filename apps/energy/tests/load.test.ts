@@ -26,3 +26,11 @@ test('after sign-out or an account switch nothing from before is shown', () => {
   assert.deepEqual(visible(st, loadKey(false, ['token-1'])), { key: null, loading: false });  // signed out
   assert.equal(visible(st, loadKey(true, ['token-2'])).data, undefined);                    // another account
 });
+
+test('a service that is away is said in the same words on every page; a refusal keeps the words of Tropos Core (stage 5)', async () => {
+  const { refused } = await import('../src/fieldApi');
+  assert.equal(refused(503, {}).message, 'Tropos Core is temporarily unavailable. Wait a moment, then try again.');
+  assert.match(refused(502, { error: { message: 'upstream connect error' } }).message, /^Tropos Core is temporarily unavailable/);
+  assert.equal(refused(409, { error: { message: 'This visit was submitted already.' } }).message, 'This visit was submitted already.');
+  assert.equal(refused(403, {}).message, 'Your account does not have access to this.');
+});

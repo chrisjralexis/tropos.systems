@@ -104,6 +104,8 @@ export type ResolvedCharger = { siteId: string; siteName: string; chargerId: str
   status: string; statusObservedAt?: string | null; access: 'public' | 'restricted'; startable: boolean; tariff: TariffSummary | null };
 export interface EnergySiteDetail extends EnergySiteSummaryDto {
   /** What a kWh from the grid costs and one delivered to it is worth, in minor units. null for a role that may not see money. */
+  /** The energy a kilowatt-peak is expected to give on an average day: what "expected" rests on. */
+  refYieldPerDay: number;
   tariffs: { importMinorPerKwh: number; exportCreditMinorPerKwh: number; currency: string | null } | null;
   bucket: 'day' | 'hour'; timezone: string;
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */

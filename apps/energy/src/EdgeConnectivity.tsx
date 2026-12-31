@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { GATEWAY_QUESTIONS } from '@tropos/shared';
 import { AskEvidence, Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, ProvenanceTag, Select, Skeleton, fmtAge, fmtDate, type EvidenceAnswer, type Tone } from '@tropos/ui-web';
+import { refused } from './fieldApi';
 import { healthState, lossFigure, outOfDate, refusal, type HealthReport, type HealthState } from './edge-health';
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -43,7 +44,7 @@ const asOf = (s: HealthState) => (s === 'refused' || s === 'overdue' ? 'in the l
 async function api<T>(f: Fetcher, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const r = await f(path, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j?.error?.message ?? `request failed (${r.status})`);
+  if (!r.ok) throw refused(r.status, j);
   return j as T;
 }
 
