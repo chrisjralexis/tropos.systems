@@ -3,9 +3,10 @@
 // Verification here is supervisor verification of recorded activity only — commissioning acceptance and report approval
 // keep their existing Energy controls. Resolving a sync exception records a decision; it never applies the operation.
 import { useCallback, useEffect, useState } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { DEFAULT_TIMEZONE, DELEGATION_ACTIVITIES, endOfList, FORM_TEMPLATES, MAX_DELEGATION_DAYS, delegationPeriod, suggestedDelegationDays } from '@tropos/shared';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, Skeleton, TabPanel, Tabs, fmtDate } from '@tropos/ui-web';
-import { api, failure, STATE_TONE, Words, words, type Fetcher, type People, type Tenant, type Toast } from './fieldApi';
+import { api, failure, failureOfForm, STATE_TONE, Words, words, type Fetcher, type People, type Tenant, type Toast } from './fieldApi';
 import { Dispatch } from './FieldDispatch';
 import { Review } from './FieldReview';
 import { Instruments } from './FieldInstruments';
@@ -150,16 +151,17 @@ function Delegations({ fetcher, tenants, sites, toast }: { fetcher: Fetcher; ten
 function AskCustomer({ fetcher, providers, toast, onDone }: { fetcher: Fetcher; providers: Tenant[]; toast: Toast; onDone: () => Promise<void> }) {
   const [f, setF] = useState({ customer: '', sites: '', activities: ['service_visit'] as string[], ...suggestedDelegationDays(new Date()), reference: '' });
   const [busy, setBusy] = useState(false);
+  const [once] = useState(() => oncePerForm('access'));
   const sites = f.sites.split(/[\s,;]+/).filter(Boolean);
   const period = delegationPeriod(f.from, f.to), later = f.from > suggestedDelegationDays(new Date()).from;
   const ready = f.customer.trim() && sites.length && f.activities.length && period;
   const send = async () => {
     setBusy(true);
     try {
-      await api(fetcher, 'POST', '/v1/service-delegations', { providerTenantId: providers[0]!.id, customerTenantId: f.customer.trim(), energySiteIds: sites, activities: f.activities,
-        ...period, ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) });
+      await once.send({ providerTenantId: providers[0]!.id, customerTenantId: f.customer.trim(), energySiteIds: sites, activities: f.activities,
+        ...period, ...(f.reference.trim() ? { reference: f.reference.trim() } : {}) }, (body) => api(fetcher, 'POST', '/v1/service-delegations', body));
       toast(later ? `Request sent. Once the customer has approved it, work can start on ${fmtDate(f.from)}.` : 'Request sent. Work can start once the customer has approved it in Tropos.'); setF({ ...f, customer: '', sites: '', reference: '' }); await onDone();
-    } catch (e) { toast(failure(e), 'warn'); } finally { setBusy(false); }
+    } catch (e) { toast(failureOfForm(e), 'warn'); } finally { setBusy(false); }
   };
   return (
     <Card title="Ask a customer for approval" subtitle={`Asked by ${providers[0]!.name}. The customer finds both codes under Field work · Service delegations.`}>

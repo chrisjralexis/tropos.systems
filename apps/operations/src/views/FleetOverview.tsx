@@ -4,11 +4,11 @@
 // Each fact appears once: the status board used to be repeated by four of the eight figures above it. A status with no
 // vehicle is not coloured, so red always means that something is wrong. The cost chart has real dates, a zero-based axis
 // and a table; when sessions are missing from it, it says so.
-import { Card, ChartFrame, DataTable, Notice, ProvenanceTag, fmtNumber } from '@tropos/ui-web';
+import { Card, ChartFrame, DataTable, Notice, ProvenanceTag } from '@tropos/ui-web';
 import type { V } from '../types';
 import { Attention, type Alert } from './Attention';
 import { Kpis, SOURCE, type Kpi } from './Kpis';
-import { DayBars, daysTotal, dayLabel, dayName, leftOut, type DaySeries } from './DayBars';
+import { DayBars, daysTotal, dayLabel, dayName, dayValue, leftOut, noBars, type DaySeries } from './DayBars';
 import type { Bucket } from '../model/fleet';
 
 const TONE: Record<Bucket, string> = { 'ACTION REQUIRED': 'danger', READY: 'ok', CHARGING: 'info', WAITING: 'neutral', 'NO CURRENT DATA': 'neutral' };
@@ -18,7 +18,7 @@ export function FleetOverview({ v }: { v: V }) {
   const kpis = (v.fleetKpis ?? []) as Kpi[];
   const board = (v.fleetBoard ?? []) as { label: Bucket; count: number; note: string }[];
   const cost = (v.fleetCost ?? null) as DaySeries | null;
-  const total = cost ? cost.values.reduce((a, x) => a + x, 0) : 0;
+  const total = cost ? cost.values.reduce<number>((a, x) => a + (x ?? 0), 0) : 0;
   const readings = SOURCE[kpis.find((k) => k.label === 'CHARGING NOW')?.src ?? ''];
   const period = cost?.keys.length ? `${dayLabel(cost.keys[0]!)} – ${dayLabel(cost.keys.at(-1)!, true)}` : 'Last 14 days';
   return (
@@ -43,9 +43,9 @@ export function FleetOverview({ v }: { v: V }) {
       {cost?.keys.length ? (
         <ChartFrame title="Charging cost per day" unit={`${cost.currency}, incl. VAT`} period={period} source={cost.sample ? 'simulated' : 'calculated'}
           missing={leftOut(cost)}
-          table={<DataTable caption={`Charging cost per day, ${cost.currency}`} rows={cost.keys.map((k, i) => ({ k, value: cost.values[i]! }))} rowKey={(r) => r.k}
-            columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Cost (${cost.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
-          {total ? <DayBars s={cost} what="Charging cost" /> : <Notice tone="info" title="No charging cost in this period.">No completed, priced sessions in {cost.currency} ended in the last {cost.keys.length} days. This is zero recorded cost, not missing data.</Notice>}
+          table={<DataTable caption={`Charging cost per day, ${cost.currency}`} rows={cost.keys.map((k, i) => ({ k, value: cost.values[i] ?? null }))} rowKey={(r) => r.k}
+            columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Cost (${cost.currency})`, numeric: true, cell: (r) => dayValue(r.value) }]} />}>
+          {total ? <DayBars s={cost} what="Charging cost" /> : <Notice tone={cost.unpriced ? 'warn' : 'info'} title={noBars(cost, 'Charging cost').title}>{noBars(cost, 'Charging cost').text}</Notice>}
           {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>{daysTotal(cost)}</p> : null}
         </ChartFrame>
       ) : <Card title="Charging cost per day"><Notice tone="warn" title="Cost could not be shown.">The session data for this period is not available, so no chart is drawn. This is not zero cost.</Notice></Card>}

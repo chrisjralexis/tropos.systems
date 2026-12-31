@@ -4,6 +4,7 @@
 // show, what was done, and whether the output has recovered since. The assistant only chooses which statements answer a question; without it Core
 // returns all of them. Ordering a job goes through the usual work order, by a person who may do that.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { Badge, Button, Card, ErrorState, Explanation, Field, Input, Notice, Select, Skeleton, fmtDate, type ExplainedStatement, type Tone } from '@tropos/ui-web';
 
 type Client = { request: <T = any>(m: 'GET' | 'POST', p: string, b?: unknown) => Promise<T> };
@@ -89,12 +90,12 @@ function Ask({ client, siteId, findingId, questions, label, above }: { client: C
 }
 
 function OrderForm({ client, siteId, lastDay, companies, onCancel, onDone }: { client: Client; siteId: string; lastDay: string; companies: Company[]; onCancel: () => void; onDone: (title: string) => Promise<void> }) {
-  const [title, setTitle] = useState('Low output: check on site'), [dueOn, setDueOn] = useState(''), [share, setShare] = useState(''), [st, setSt] = useState({ busy: false, error: '' }), first = useRef<HTMLFormElement>(null);
+  const [title, setTitle] = useState('Low output: check on site'), [dueOn, setDueOn] = useState(''), [share, setShare] = useState(''), [st, setSt] = useState({ busy: false, error: '' }), first = useRef<HTMLFormElement>(null), [once] = useState(() => oncePerForm('job'));
   useEffect(() => { first.current?.querySelector('input')?.focus(); }, []);
   const send = async () => {
     if (title.trim().length < 3) { setSt({ busy: false, error: 'Give the job a title of at least three characters.' }); return; }
     setSt({ busy: true, error: '' });
-    try { await client.request('POST', '/v1/work-orders', { energySiteId: siteId, kind: 'corrective', title: title.trim(), ...(dueOn ? { dueOn } : {}), outputFinding: { lastDay, shareWith: share || null } }); await onDone(title.trim()); }
+    try { await once.send({ energySiteId: siteId, kind: 'corrective', title: title.trim(), ...(dueOn ? { dueOn } : {}), outputFinding: { lastDay, shareWith: share || null } }, (body) => client.request('POST', '/v1/work-orders', body)); await onDone(title.trim()); }
     catch (e) { setSt({ busy: false, error: (e as Error)?.message || 'Tropos Core could not be reached. Nothing was ordered.' }); }
   };
   return (

@@ -28,6 +28,6 @@ export async function seedJourneys(now = Date.now()) {
   });
   await as('facilities@example.invalid', 'POST', `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' });
   const wo = await as('energy.manager@example.invalid', 'POST', '/v1/work-orders', { energySiteId: 'esite_harbour_cold', kind: 'corrective', title: 'SYNTHETIC inverter 1 output below expectation' });
-  const v = await as('service.manager@example.invalid', 'POST', '/v1/field/visits', { workOrderId: wo.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: 'usr_field_tech', title: 'SYNTHETIC inverter 1 check with Edge diagnostics' });
+  const v = await as('service.manager@example.invalid', 'POST', '/v1/field/visits', { workOrderId: wo.id, activity: 'corrective_maintenance', providerTenantId: 'ten_reap', assigneeUserId: 'usr_field_tech', title: 'SYNTHETIC inverter 1 check with Edge diagnostics', idempotencyKey: `visit-${wo.id}` });
   return { delegationId: d.id, workOrderId: wo.id, visitId: v.id };
 }

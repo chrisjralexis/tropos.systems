@@ -123,6 +123,7 @@ export function Readiness({ v }: { v: V }) {
               {v.fv.depot}
             </span>
           </div>
+          {v.fvDriver ? <div style={{ "marginTop": "6px", "font": "400 13px Archivo,sans-serif", "color": "#F1F5F3" }}>Driver: {v.fvDriver}</div> : null}
           <div style={{ "marginTop": "16px", "display": "grid", "gridTemplateColumns": "repeat(auto-fit,minmax(96px,1fr))", "gap": "14px" }}>
             <div>
               <div style={{ "font": "600 22px/1 'JetBrains Mono',monospace", "color": "#F1F5F3" }}>
@@ -172,6 +173,9 @@ export function Readiness({ v }: { v: V }) {
             <button onClick={v.fvPrioritise} style={{ "height": "40px", "padding": "0 14px", "background": "transparent", "border": "1px solid #2A6467", "borderRadius": "9px", "font": "600 13px Archivo,sans-serif", "color": "#F1F5F3", "cursor": "pointer" }}>
               {v.fvPrioLabel}
             </button>
+            {v.fvEditDriver ? <button onClick={v.fvEditDriver} aria-expanded={v.fvDriverOpen} style={{ "height": "40px", "padding": "0 14px", "background": "transparent", "border": "1px solid #2A6467", "borderRadius": "9px", "font": "600 13px Archivo,sans-serif", "color": "#F1F5F3", "cursor": "pointer" }}>
+              Change driver
+            </button> : null}
             <button onClick={v.fvEditDeparts} aria-expanded={v.fvDepartsOpen} style={{ "height": "40px", "padding": "0 14px", "background": "transparent", "border": "1px solid #2A6467", "borderRadius": "9px", "font": "600 13px Archivo,sans-serif", "color": "#F1F5F3", "cursor": "pointer" }}>
               Change departure
             </button>
@@ -196,6 +200,7 @@ export function Readiness({ v }: { v: V }) {
                       </button>
                     </Fragment>
                   ))}
+                  {v.fvChoicesNote ? <div style={{ "font": "400 13px/1.6 Archivo,sans-serif", "color": "#F1F5F3" }}>{v.fvChoicesNote}</div> : null}
                 </div>
               </div>
             </>

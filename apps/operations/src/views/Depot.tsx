@@ -73,6 +73,7 @@ export function Depot({ v }: { v: V }) {
               </div>
               <div style={{ "marginTop": "9px", "font": "600 24px/1 'JetBrains Mono',monospace" }}>
                 {v.depotCost}
+                {v.depotCostNote ? <div style={{ "marginTop": "6px", "font": "400 11.5px/1.4 Archivo,sans-serif", "color": "#7A4E06" }}>{v.depotCostNote}</div> : null}
               </div>
             </div>
             <div>

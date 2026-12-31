@@ -54,6 +54,24 @@ export function idempotencyKey(prefix = 'k'): string {
   return `${prefix}-${Date.now().toString(36)}-${rnd}`;
 }
 
+/**
+ * The key of a form that creates something (a visit, a work order). A person who presses twice, or again because no answer came, sends the same
+ * content and with it the same key: Tropos creates one. Other content is another request with a key of its own. After a success the form starts
+ * anew, so that the same content entered once more is a further one on purpose. One of these belongs to one form, for as long as it is shown.
+ */
+export function oncePerForm(prefix: string) {
+  const keys = new Map<string, string>();
+  return {
+    async send<B extends object, T>(content: B, post: (body: B & { idempotencyKey: string }) => Promise<T>): Promise<T> {
+      const what = JSON.stringify(content), key = keys.get(what) ?? idempotencyKey(prefix);
+      keys.set(what, key);
+      const answer = await post({ ...content, idempotencyKey: key });
+      keys.clear();
+      return answer;
+    },
+  };
+}
+
 export type SessionListItem = {
   id: string; siteId: string; siteName: string; chargerOcppId?: string; connectorNo?: number; state: string; vehicleId: string | null; vehiclePlate?: string | null;
   requestedAt: string; startedAt?: string | null; endedAt: string | null; energyKwh: number | null; gross: Money | null; net?: Money | null; tax?: Money | null;

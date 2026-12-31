@@ -112,6 +112,7 @@ Folder: `services/core-api/src/services`
 | [`report-words.ts`](../../../services/core-api/src/services/report-words.ts) | The words of customer reports (B55; wording approved by REAP's owner on 22 December 2026, docs/qa/phase-c10.3b-report.md). |
 | [`security.ts`](../../../services/core-api/src/services/security.ts) | Security event recording, threshold monitoring and audit-log sealing. |
 | [`session-evidence.ts`](../../../services/core-api/src/services/session-evidence.ts) | Tropos Driver as a source of evidence (services/evidence.ts, docs/120): what explains one session of the driver who asks, and what is still open. |
+| [`session-money.ts`](../../../services/core-api/src/services/session-money.ts) | What charging sessions cost, and how much of that is known (B79). |
 | [`solar-use-sql.ts`](../../../services/core-api/src/services/solar-use-sql.ts) | The sums behind solar use and savings, added up by the database for the site page and the portfolio (packages/shared/src/domain/solar-use.ts has the rules, and the same sums for the indicators; test/s1-solar-parity.test.ts … |
 | [`transition-data.ts`](../../../services/core-api/src/services/transition-data.ts) | Tropos Transition data access shared by the API and the seed (Phase 6.2): observations, period inputs (no double counting between granularities), and release manifests with database-verified hashes. |
 | [`transition-quality.ts`](../../../services/core-api/src/services/transition-quality.ts) | The quality of the published data of a jurisdiction: which datasets were expected and are there, what they cover, and which years can be compared. |
@@ -327,6 +328,7 @@ Folder: `apps/operations/src`
 | [`model/datasets.ts`](../../../apps/operations/src/model/datasets.ts) | Phase 6.4 §4: availability of every dataset Operations loads, so that "could not be loaded" is never shown as "none" or "zero". |
 | [`model/energy-flow.ts`](../../../apps/operations/src/model/energy-flow.ts) | The energy-flow screen's figures for one site (C.10.3C), from GET /v1/energy/sites/{id}?bucket=hour. |
 | [`model/finance.ts`](../../../apps/operations/src/model/finance.ts) | Finance view model for the operator console (Phase 6.2 §11), extracted from live.ts and PlatformConsole.tsx. |
+| [`model/fleet-cost.ts`](../../../apps/operations/src/model/fleet-cost.ts) | What a fleet's charging cost, in words (Stage 5.1, B79). |
 | [`model/fleet.ts`](../../../apps/operations/src/model/fleet.ts) | Fleet overview view model (C.10.1): one status per vehicle and the list of vehicles that need a person. |
 | [`model/format.ts`](../../../apps/operations/src/model/format.ts) | Pure presentation helpers extracted from live.ts (Phase 6 WS6) so they can be unit-tested without a browser. |
 | [`model/host.ts`](../../../apps/operations/src/model/host.ts) | Site-owner page view model (C.10.1), from GET /v1/reports/host-statement. |

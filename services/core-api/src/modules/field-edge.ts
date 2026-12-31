@@ -13,10 +13,10 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
   ACQUISITION_SOURCES, ASSET_REF_PATTERN, DEFAULT_SOURCE_PRECEDENCE, DELEGATION_ACTIVITIES, MAX_DELEGATION_DAYS, PRECEDENCE_PARAMETERS,
-  delegationState, type DelegationStatus, type Permission, type PrecedenceParameter,
+  delegationState, idempotencyKey, type DelegationStatus, type Permission, type PrecedenceParameter,
 } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, cut, iso, newId, requireAuth } from './common';
+import { audit, body, createOnce, cut, iso, newId, requireAuth } from './common';
 import { endConsent } from './evidence';
 import { ApiError } from '../http/errors';
 import { hasPerm, siteAllowed, siteScope, tenantsWith, type Principal } from '../auth/principal';
@@ -76,6 +76,7 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     providerTenantId: z.string().regex(/^ten_[a-z0-9_]+$/), customerTenantId: z.string().regex(/^ten_[a-z0-9_]+$/),
     energySiteIds: z.array(z.string().min(1).max(64)).min(1).max(200), activities: z.array(z.enum(DELEGATION_ACTIVITIES)).min(1).max(DELEGATION_ACTIVITIES.length),
     effectiveFrom: z.iso.datetime({ offset: true }), expiresAt: z.iso.datetime({ offset: true }), reference: z.string().trim().min(1).max(120).optional(),
+    /** One per submitted form, the same for every retry of it (Stage 5.1). */ idempotencyKey: idempotencyKey.optional(),
   });
   app.post('/v1/service-delegations', async (c) => {
     const p = requireAuth(c);
@@ -92,17 +93,18 @@ export function registerFieldEdge(app: Hono<Env>, deps: Deps) {
     const found = (await deps.db.sys((q) => q.query<{ id: string }>(`SELECT e.id FROM energy_sites e JOIN tenants t ON t.id=e.tenant_id
       WHERE e.tenant_id=$1 AND t.status='active' AND e.id = ANY($2::text[])`, [req.customerTenantId, sites]))).rows.map((r) => r.id);
     if (found.length !== sites.length) throw new ApiError('unprocessable', 'every installation must belong to the customer organisation');
-    const id = newId('sdl');
-    const now = deps.now();
-    await deps.db.tx({ tenantIds: [req.providerTenantId, req.customerTenantId], userId: p.userId }, async (q) => {
+    const answer = await createOnce(deps, p, { route: 'POST /v1/service-delegations', key: req.idempotencyKey, request: req, ctx: { tenantIds: [req.providerTenantId, req.customerTenantId], userId: p.userId }, create: async (q) => {
+      const id = newId('sdl');
+      const now = deps.now();
       await q.query(`INSERT INTO service_delegations (id, provider_tenant_id, customer_tenant_id, energy_site_ids, activities, reference, effective_from, expires_at, requested_by, requested_at)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id, req.providerTenantId, req.customerTenantId, sites, [...new Set(req.activities)], req.reference ?? null, req.effectiveFrom, req.expiresAt, p.userId, now]);
       for (const t of [req.providerTenantId, req.customerTenantId]) {
         await audit(q, c, { tenantId: t, action: 'field.delegation.proposed', category: 'config', targetType: 'service_delegation', targetId: id,
           detail: { providerTenantId: req.providerTenantId, customerTenantId: req.customerTenantId, sites: sites.length, activities: req.activities } });
       }
-    });
-    return c.json({ id, status: 'proposed' }, 201);
+      return { id, status: 'proposed' };
+    } });
+    return c.json(answer, 201);
   });
 
   app.get('/v1/service-delegations', async (c) => {

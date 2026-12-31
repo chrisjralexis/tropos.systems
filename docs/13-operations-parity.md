@@ -56,8 +56,8 @@ saying why.
 | Operator · Tariffs | `/v1/tariffs` (versions, current flag) | **Publish new version** → `POST /v1/sites/:id/tariffs`. VAT comes from the territory, no back-dating is allowed, and published versions can't be changed. Drivers see the new price at once (e2e-tested). |
 | Operator · Revenue | Operator report and payments | Gross, VAT and refunds come from records. Energy cost, card fees and host share are not yet in Core and are shown as "—". |
 | Fleet · Overview, Vehicles | `/v1/fleet/readiness`, `/v1/fleet/costs` | Depot, needs-charge and priority filters |
-| Fleet · Vehicle readiness | `/v1/fleet/readiness` (stale telemetry first, flagged) | Departure time and required charge → `POST /v1/fleet/assignments`. The driver sees the change. |
-| Fleet · Cost analytics | `/v1/fleet/costs` | CSV export |
+| Fleet · Vehicle readiness | `/v1/fleet/readiness` (stale telemetry first, flagged) | Departure time, required charge and the driver → `POST /v1/fleet/assignments`. The driver sees the change. A driver whose account is deactivated, or who is no longer a fleet driver of the organisation, cannot be given a vehicle; what they already have stays on record and the vehicle is ACTION REQUIRED until another driver has it. |
+| Fleet · Cost analytics | `/v1/fleet/costs`: complete, known part, not known, several currencies or a genuine zero, in words | CSV export of every vehicle, with the number of sessions without a price |
 | Organisation · Portfolio, Departments, Users | `/v1/sites`, `/v1/departments`, `/v1/users` | — (invitations and roles are API-complete; their UI is in the backlog) |
 | Ministry · National overview | `/v1/reports/national` (small counts suppressed below 5) | — |
 | Site owner · Site performance | `/v1/reports/host-statement` (share of net, per agreement) | Statement export (CSV, audited) |

@@ -39,6 +39,7 @@ import { fleetAttention, fleetSummary, statusBoard } from './model/fleet';
 import { portfolioKpis, portfolioRows } from './model/portfolio';
 import { hostView, type HostSite } from './model/host';
 import { noticeRetention, noticeStates } from './model/notice';
+import { costWords, energyWords, perKmWords, together } from './model/fleet-cost';
 import { amountByDay, sessionRow, todayTotals, type DailySessions, type OperatorSession } from './model/sessions';
 import { parseTariffMinor, revenueSummary, type SiteRevenue } from './model/finance';
 import { blank, partialNotice, track, type Availability } from './model/datasets';
@@ -238,12 +239,18 @@ const ALWAYS_COLLECTED = [
 const NOT_HELD = ['UTILISATION', 'SPEND MTD', 'UPTIME 30D', 'CO₂ AVOIDED', 'REFUND RATE', 'MEDIAN RESOLUTION'];
 const held = (tiles: any[]) => tiles.filter((k) => !(k.value === '—' && NOT_HELD.includes(k.label)));
 /** A total is not shown when the records are in different currencies (never "0"). */
-const MIXED = 'charged in more than one currency: not added together';
 /** Replace design fixtures with Core data for connected views. Returns the patched values. */
 /** Core counts cases open longer than a day. That is not a breach of a service level: none is set (C.10.1). */
 const OVER_24H = { label: 'OPEN OVER 24 H', note: 'no response time is set' };
+/** The spend of a department and what is missing from it (Stage 5.1). Without a note every session has a price in the department's currency. */
+function departmentWords(x: any): { spend: string; known: boolean; note: string | null } {
+  const gaps = [x.unpricedSessions ? `${x.unpricedSessions} without a price` : '', x.otherCurrencySessions ? `${x.otherCurrencySessions} in another currency` : ''].filter(Boolean).join(', ');
+  if (!gaps) return { spend: amount(x.spend), known: false, note: null };
+  return { spend: amount(x.spend ?? x.knownSpend), known: !!(x.spend ?? x.knownSpend), note: `Incomplete: of ${x.sessions ?? '—'} sessions, ${gaps}.${x.overBudget ? ' Already over the budget.' : ' Whether it is within the budget is not known.'}` };
+}
+
 /** What each readiness figure counts here; the prototype's notes described a 09:00 window and a deferral plan. */
-const READY_NOTE: Record<string, string> = { 'IN THIS WINDOW': 'vehicles with a departure set', 'READY TO GO': 'at or above the charge needed', CHARGING: 'session in progress', 'WAITING BY PLAN': 'not plugged in, can still reach the charge needed', 'ACTION REQUIRED': 'will miss a departure', 'STALE TELEMETRY': 'last reading is old' };
+const READY_NOTE: Record<string, string> = { 'IN THIS WINDOW': 'vehicles with a departure set', 'READY TO GO': 'at or above the charge needed', CHARGING: 'session in progress', 'WAITING BY PLAN': 'not plugged in, can still reach the charge needed', 'ACTION REQUIRED': 'will miss a departure, or needs another driver', 'STALE TELEMETRY': 'last reading is old' };
 
 export function applyLive(out: any, live: Live, h: Helpers): any {
   const d = live.data;
@@ -535,18 +542,17 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.vehClear = () => h.setState({ vFilter: 'all', depotLive: 'all' });
 
     const counts = (st: string) => ready.filter((r) => status(r) === st).length;
+    const mtd = costWords(d.costsMtd.totals), used = energyWords(d.costsMtd.totals), perKm = perKmWords(d.costsMtd.totals), KNOWN = 'KNOWN ';
     const fleetKpiLive: Record<string, { label?: string; value: string; note: string }> = {
       VEHICLES: { value: String(ready.length), note: `${depots.length} depots` },
       'CHARGING NOW': { value: String(counts('charging')), note: 'sessions in progress' },
       'READY TO DEPART': { value: String(counts('ready')), note: 'at or above required SoC' },
-      'ACTION REQUIRED': { value: String(ready.filter((r) => r.readiness === 'ACTION REQUIRED').length), note: 'will miss a departure' },
+      'ACTION REQUIRED': { value: String(ready.filter((r) => r.readiness === 'ACTION REQUIRED').length), note: 'will miss a departure, or needs another driver' },
       // Core reports month-to-date fleet costs; the tiles are relabelled rather than showing a monthly figure as "today".
-      'ENERGY TODAY': { label: 'ENERGY · MONTH', value: kwhS(d.costsMtd.totals.energyKwh), note: 'month to date' },
-      'COST TODAY': { label: 'COST · MONTH', value: amount(d.costsMtd.totals.cost), note: d.costsMtd.totals.cost ? 'month to date' : MIXED },
+      'ENERGY TODAY': { label: `${used.known ? KNOWN : ''}ENERGY · MONTH`, value: used.value == null ? '—' : kwhS(used.value), note: used.note ?? 'month to date' },
+      'COST TODAY': { label: `${mtd.known ? KNOWN : ''}COST · MONTH`, value: mtd.value, note: `month to date · ${mtd.note}` },
     };
-    const km = (d.costsMtd.data as any[]).reduce((a, r) => a + r.estKm, 0), spentMtd = d.costsMtd.totals.cost;
-    const perKm = { value: spentMtd && km ? amount({ ...spentMtd, amountMinor: spentMtd.amountMinor / km }, 2) : '—', note: spentMtd ? 'month to date · km estimated from energy' : MIXED };
-    fleetKpiLive['COST / KM'] = perKm;
+    fleetKpiLive['COST / KM'] = { ...perKm, note: `month to date · ${perKm.note}` };
     o.fleetKpis = held(out.fleetKpis.map((k: any) => (fleetKpiLive[k.label] ? { ...k, ...fleetKpiLive[k.label] } : { ...k, value: '—', note: 'not yet calculated from records' })));
     // Status board and attention list: one rule for both (model/fleet.ts, C.10.1), so they cannot contradict each other.
     o.fleetBoard = statusBoard(ready);
@@ -569,17 +575,33 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
       o.fv = { id: fv.plate, model: fv.model, depot: fv.depot, soc: fv.soc.value == null ? '—' : fv.soc.value + '%', needs: fv.assignment?.requiredSocPct != null ? fv.assignment.requiredSocPct + '%' : '—',
         power: fv.charging?.powerKw != null ? fv.charging.powerKw + ' kW' : '—', readyBy: fv.readiness, why: fv.reason, readyLight: fv.readiness === 'ACTION REQUIRED' ? '#E58A7D' : '#E3E52C' };
       const save = async (patch: { departureAt?: string; requiredSocPct?: number }) => {
-        if (!fv.assignment) { h.toast(`${fv.plate} has no assigned driver. Assign one before setting a requirement.`, 'warn'); return; }
+        if (!fv.assignment) { h.toast(`${fv.plate} has no assigned driver. Choose one with "Change driver" first.`, 'warn'); return; }
+        if (fv.assignment.driverActive === false) { h.toast(`${fv.assignment.driver} can no longer be given a vehicle. Choose another driver for ${fv.plate} with "Change driver" first.`, 'warn'); return; }
         try {
           await h.client.assign({ vehicleId: fv.id, userId: fv.assignment.userId, departureAt: patch.departureAt ?? fv.assignment.departureAt ?? undefined, requiredSocPct: patch.requiredSocPct ?? fv.assignment.requiredSocPct ?? undefined, note: fv.assignment.note ?? undefined });
           h.toast(`${fv.plate} updated. The driver sees the new requirement in Tropos Driver.`); h.setState({ fvEdit: null }); h.reload();
         } catch (e) { fail(e); }
       };
+      // The people Core would accept: fleet drivers of the organisation whose account is active. A new driver takes over the departure and the charge.
+      const people = d.drivers == null ? null : (d.drivers as any[]).filter((x) => !fv.tenantId || x.tenantId === fv.tenantId);
+      const give = async (who: { id: string; displayName: string }) => {
+        if (who.id === fv.assignment?.userId) { h.toast(`${fv.plate} is already assigned to ${who.displayName}.`, 'info'); return; }
+        const departs = fv.assignment?.departureAt, ahead = departs && Date.parse(departs) > Date.now() ? departs : undefined;
+        try {
+          await h.client.assign({ vehicleId: fv.id, userId: who.id, departureAt: ahead, requiredSocPct: fv.assignment?.requiredSocPct ?? undefined, note: fv.assignment?.note ?? undefined });
+          h.toast(`${fv.plate} assigned to ${who.displayName}. They see it in Tropos Driver.`); h.setState({ fvEdit: null }); h.reload();
+        } catch (e) { fail(e); }
+      };
+      o.fvDriver = fv.assignment ? `${fv.assignment.driver}${fv.assignment.driverActive === false ? ' · can no longer drive' : ''}` : 'Nobody assigned';
+      o.fvEditDriver = () => h.setState({ fvEdit: s.fvEdit === 'driver' ? null : 'driver' });
+      o.fvDriverOpen = s.fvEdit === 'driver' ? 'true' : 'false';
       const nextAt = (t: string) => { let x = zonedDayTime(0, t); for (let i = 1; x <= Date.now(); i++) x = zonedDayTime(i, t); return new Date(x).toISOString(); }; // the depot's own clock
       const choice = (on: boolean) => ({ bg: on ? '#E3E52C' : 'transparent', fg: on ? '#174C4F' : '#F1F5F3', border: on ? '#E3E52C' : '#2A6467', pressed: on ? 'true' : 'false' });
       o.fvChoices = s.fvEdit === 'departs' ? ['05:30', '06:00', '06:30', '07:00', '07:30', '08:00', '09:00'].map((t) => ({ label: t, pick: () => save({ departureAt: nextAt(t) }), ...choice(hm(fv.assignment?.departureAt ?? null) === t) }))
-        : s.fvEdit === 'needs' ? [50, 60, 70, 80, 90, 100].map((n) => ({ label: n + '%', pick: () => save({ requiredSocPct: n }), ...choice(fv.assignment?.requiredSocPct === n) })) : [];
-      o.fvEditTitle = s.fvEdit === 'departs' ? 'NEW DEPARTURE TIME FOR ' + fv.plate : 'REQUIRED CHARGE AT DEPARTURE FOR ' + fv.plate;
+        : s.fvEdit === 'needs' ? [50, 60, 70, 80, 90, 100].map((n) => ({ label: n + '%', pick: () => save({ requiredSocPct: n }), ...choice(fv.assignment?.requiredSocPct === n) }))
+        : s.fvEdit === 'driver' ? (people ?? []).map((x) => ({ label: x.displayName, pick: () => give(x), ...choice(x.id === fv.assignment?.userId) })) : [];
+      o.fvChoicesNote = s.fvEdit !== 'driver' ? null : people == null ? 'The list of drivers could not be loaded. Try again in a moment.' : !people.length ? 'No active fleet driver. An administrator of your organisation invites drivers and reactivates accounts under Users & access.' : null;
+      o.fvEditTitle = s.fvEdit === 'driver' ? 'NEW DRIVER FOR ' + fv.plate : s.fvEdit === 'departs' ? 'NEW DEPARTURE TIME FOR ' + fv.plate : 'REQUIRED CHARGE AT DEPARTURE FOR ' + fv.plate;
       // C.9.0 (C9-OPS-02): this used to claim the plan was "recorded locally"; nothing was recorded anywhere.
       o.fvAccept = () => h.toast('Nothing was changed: automatic charging plans need the depot scheduler, which is not connected. The departure time and required charge you set are saved to Tropos Core.', 'info');
       o.fvPrioritise = () => h.toast('Priority changes need the depot scheduler (not connected yet). Departure and required charge are saved to Tropos Core.', 'info');
@@ -592,21 +614,24 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.readyScope = `${ready.length} vehicles · ${ready.filter((r) => r.soc.value == null).length} have no telematics integration and show no battery figure.`;
 
     // Costs
-    // A vehicle charged in more than one currency has no single cost (cost = null): shown as "—", never summed.
-    const rows = (d.costs.data as any[]).filter((r) => r.sessions > 0).sort((a, b) => (b.cost?.amountMinor ?? 0) - (a.cost?.amountMinor ?? 0));
-    const maxC = Math.max(1, ...rows.map((r) => r.cost?.amountMinor ?? 0));
+    // What is not known is said in words beside the figure (model/fleet-cost.ts). A vehicle whose cost is not known at all comes first: it cannot
+    // be "the lowest" of the list.
+    const knownOf = (r: any): number | null => (r.cost ?? r.knownCost)?.amountMinor ?? null;
+    const rows = (d.costs.data as any[]).filter((r) => r.sessions > 0).sort((a, b) => (knownOf(b) ?? Infinity) === (knownOf(a) ?? Infinity) ? 0 : (knownOf(b) ?? Infinity) - (knownOf(a) ?? Infinity));
+    const maxC = Math.max(1, ...rows.map((r) => knownOf(r) ?? 0));
     // Core's default period: the last 30 days. The heading said "this month" (C.10.1).
-    o.costRowsTitle = `Cost by vehicle · last 30 days${rows.length > 10 ? ` · the 10 highest of ${rows.length}` : ''}`;
-    o.costRows = rows.slice(0, 10).map((r) => ({ name: `${r.plate} · ${r.model}`, w: Math.round(((r.cost?.amountMinor ?? 0) / maxC) * 100) + '%', value: r.cost ? amount(r.cost) : '— (more than one currency)', perKm: r.costPerKm ? amount(r.costPerKm, 2) : '—' }));
+    o.costRowsTitle = `Cost by vehicle · last 30 days${rows.length > 10 ? ` · 10 of ${rows.length}, the highest first` : ''}`;
+    const costRow = (r: any) => { const w = costWords(r), k = perKmWords(r); return { name: `${r.plate} · ${r.model}`, w: Math.round(((knownOf(r) ?? 0) / maxC) * 100) + '%', value: w.value, known: w.known, plain: w.note === 'every session has a price', note: w.note, perKm: k.value, sessions: String(r.sessions), unpriced: String(r.unpricedSessions ?? '—') }; };
+    o.costRows = rows.slice(0, 10).map(costRow); o.costRowsAll = rows.map(costRow);
     const t = d.costsMtd.totals;
-    o.costKpis = out.costKpis.map((k: any) => ({ ...k, ...({ 'ENERGY MTD': { value: Math.round(t.energyKwh).toLocaleString('en-GB'), note: 'kWh' }, 'COST MTD': { value: amount(t.cost), note: t.cost ? 'priced sessions' : MIXED }, 'COST / VEHICLE': { value: t.cost && ready.length ? amount({ ...t.cost, amountMinor: t.cost.amountMinor / ready.length }) : '—', note: `average over ${ready.length} vehicles` }, 'COST / KM': perKm } as any)[k.label] }));
+    o.costKpis = out.costKpis.map((k: any) => ({ ...k, ...({ 'ENERGY MTD': { label: `${used.known ? KNOWN : ''}ENERGY MTD`, value: used.value == null ? '—' : Math.round(used.value).toLocaleString('en-GB'), note: used.note ? `kWh · ${used.note}` : 'kWh' }, 'COST MTD': { label: `${mtd.known ? KNOWN : ''}COST MTD`, value: mtd.value, note: mtd.note }, 'COST / VEHICLE': { value: t.cost && ready.length ? amount({ ...t.cost, amountMinor: t.cost.amountMinor / ready.length }) : '—', note: t.cost ? `average over ${ready.length} vehicles` : `not calculated: ${mtd.note}` }, 'COST / KM': perKm } as any)[k.label] }));
   }
 
   // ── Organisation ──
   if (live.role === 'orgrole') {
     const deps = d.departments as any[];
-    const maxS = Math.max(1, ...deps.map((x) => Math.max(x.spend.amountMinor, x.budget.amountMinor)));
-    o.departments = deps.map((x) => ({ name: x.name, spend: amount(x.spend), budget: amount(x.budget), w: Math.round((x.spend.amountMinor / maxS) * 100) + '%', budgetMark: Math.round((x.budget.amountMinor / maxS) * 100) + '%', c: x.overBudget ? '#C13B2E' : '#174C4F', kwh: Math.round(x.energyKwh).toLocaleString('en-GB'), vehicles: String(x.vehicles), perKm: '—' }));
+    const maxS = Math.max(1, ...deps.map((x) => Math.max((x.spend ?? x.knownSpend)?.amountMinor ?? 0, x.budget.amountMinor)));
+    o.departments = deps.map((x) => ({ name: x.name, ...departmentWords(x), budget: amount(x.budget), w: Math.round((((x.spend ?? x.knownSpend)?.amountMinor ?? 0) / maxS) * 100) + '%', budgetMark: Math.round((x.budget.amountMinor / maxS) * 100) + '%', c: x.overBudget ? '#C13B2E' : '#174C4F', kwh: (x.energyKwh ?? x.knownEnergyKwh) == null ? '—' : Math.round(x.energyKwh ?? x.knownEnergyKwh).toLocaleString('en-GB') + (x.energyKwh == null ? ' (known part)' : ''), vehicles: String(x.vehicles), perKm: '—' }));
     const users = d.users as any[];
     o.usersLastLabel = 'TWO-STEP SIGN-IN'; // the prototype's column said when a person was last active; Core does not say that (C.10.6)
     o.orgUsers = users.map((u) => ({ name: u.display_name, email: '', role: String(u.role).replace(/_/g, ' '), scope: u.site_ids ? `${u.site_ids.length} sites` : 'Whole organisation', spend: u.role === 'org_admin' ? 'TO BUDGET' : u.role === 'fleet_driver' ? 'FLEET ACCOUNT' : '—', last: u.mfa_enrolled ? 'Set up' : 'Not set up', pBg: u.role === 'org_admin' ? '#E7F0EE' : '#EEF1FE', pFg: u.role === 'org_admin' ? '#0E3336' : '#2B54D8' }));
@@ -743,12 +768,12 @@ export function applyLive(out: any, live: Live, h: Helpers): any {
     o.bays = (dep.vehicles as any[]).map((v) => { const [dot, bg, border, fg] = sty(v); return { id: v.plate, vehicle: v.model, detail: v.charging ? `${v.charging.powerKw ?? '—'} kW · ${v.socPct ?? '—'}%` : v.socPct == null ? 'No battery data' : `${v.socPct}% · ${String(v.readiness).toLowerCase()}`, dot, bg, border, fg }; });
     // This depot's vehicles, not the whole fleet: the fleet's total used to stand on every depot's page (C.10.3C).
     const plates = new Set((dep.vehicles as any[]).map((v) => v.plate)); const mine = ((d.costsMtd?.data ?? []) as any[]).filter((r) => plates.has(r.plate));
-    const spent = sumMoney(mine.filter((r) => r.sessions > 0).map((r) => r.cost));
-    o.depotCost = spent.missing || spent.mixed ? '—' : amount({ amountMinor: Math.round((spent.total ?? 0) * 100), currency: spent.currency ?? code });
+    const all = together(mine), spent = costWords(all), drawn = energyWords(all);
+    o.depotCost = spent.value; o.depotCostNote = spent.known || spent.value === '—' ? spent.note : null;
     o.depotTitle = `${dep.name} · vehicles at this depot`;
     const dv = dep.vehicles as any[];
-    o.depotEnergyLabel = 'THESE VEHICLES, ENERGY MTD'; o.depotEnergy = kwhS(mine.reduce((a, r) => a + r.energyKwh, 0));
-    o.depotCostLabel = 'THESE VEHICLES, COST MTD';
+    o.depotEnergyLabel = `THESE VEHICLES, ${drawn.known ? 'KNOWN ' : ''}ENERGY MTD`; o.depotEnergy = drawn.value == null ? '—' : kwhS(drawn.value);
+    o.depotCostLabel = `THESE VEHICLES, ${spent.known ? 'KNOWN ' : ''}COST MTD`;
     // What charges at this depot. A vehicle that charges somewhere else is said separately; without a recorded site the load is not known.
     o.depotAvailLabel = 'CHARGING HERE NOW'; o.depotAvail = `${dep.chargingNow ?? '—'} / ${dv.length}`;
     o.depotFaultsLabel = 'NO BATTERY DATA'; o.depotFaults = String(dv.filter((v) => v.socPct == null).length);
