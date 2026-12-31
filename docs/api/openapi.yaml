@@ -10,6 +10,8 @@ info:
     Mutations that move money or command equipment require `idempotencyKey`.
     Creating a visit, a work order, a service delegation, an inspection, a finding, a maintenance plan, a report
     schedule or an instrument accepts one, so that a retry does not create it twice.
+    While a system that was restored from a backup has not been accepted, every operation except `/v1/meta`,
+    `/v1/capabilities` and the sign-in of platform administrators may answer 503 with the code `recovery_mode`.
 servers:
   - url: http://localhost:4000
 security:
@@ -122,7 +124,7 @@ components:
         error:
           type: object
           properties:
-            code: { type: string, enum: [bad_request, unauthenticated, forbidden, not_found, conflict, unprocessable, rate_limited, upstream_unavailable, outcome_unknown, internal] }
+            code: { type: string, enum: [bad_request, unauthenticated, forbidden, not_found, conflict, unprocessable, rate_limited, upstream_unavailable, outcome_unknown, recovery_mode, internal] }
             message: { type: string }
             correlationId: { type: string }
             details: {}
@@ -2513,15 +2515,42 @@ components:
         status: { type: string, enum: [ready] }
         db: { type: string, enum: [pg, pglite] }
         schema: { type: [string, 'null'], description: newest migration in the database }
+        recovery: { type: boolean, description: 'restored from a backup and not yet accepted: only platform administrators are let in, and no background work runs' }
         build: { type: string }
         schemaAhead: { type: boolean, enum: [true], description: the database is newer than this build and declared compatible with it }
         expected: { type: string }
+    RecoveryItemKey: { type: string, enum: [withdrawn_consent, deactivated_accounts, provider_relationships, revoked_invitations, technician_work, lost_evidence, sessions_after_backup, audit_history] }
+    RecoveryView:
+      type: object
+      required: [mode, restoration, accepted, items, administrators, waitingWork, notRecovered]
+      properties:
+        mode: { type: string, enum: [normal, recovery] }
+        restoration: { type: [object, 'null'], description: null when this database was never restored, required: [id, restoredAt, backup, backupTakenAt], properties: { id: { type: string }, restoredAt: { type: string, format: date-time }, backup: { type: [string, 'null'] }, backupTakenAt: { type: [string, 'null'] } } }
+        accepted: { type: [object, 'null'], required: [at, by], properties: { at: { type: string, format: date-time }, by: { type: [string, 'null'] } } }
+        items: { type: array, items: { type: object, required: [key, title, ask, inCopy], properties: { key: { $ref: '#/components/schemas/RecoveryItemKey' }, title: { type: string }, ask: { type: string }, inCopy: { type: string, description: 'what the copy holds; what is missing in it, it cannot know' } } } }
+        administrators: { type: array, description: whom this copy lets in, items: { type: object, required: [id, email], properties: { id: { type: string }, email: { type: string } } } }
+        waitingWork: { type: array, description: starts by itself after the acceptance, items: { type: object, required: [kind, count], properties: { kind: { type: string }, count: { type: integer } } } }
+        notRecovered: { type: [string, 'null'] }
+    RecoveryAccepted:
+      type: object
+      required: [mode, recoveryId, acceptedAt, sessionsEnded, supportAccessEnded, notEstablished, notRecovered]
+      properties:
+        mode: { type: string, enum: [normal] }
+        recoveryId: { type: string }
+        acceptedAt: { type: string, format: date-time }
+        sessionsEnded: { type: integer }
+        supportAccessEnded: { type: integer }
+        notEstablished: { type: array, items: { $ref: '#/components/schemas/RecoveryItemKey' } }
+        notRecovered: { type: string, description: what the acceptance does not say }
+    RecoveryItemAnswer: { type: object, required: [outcome], properties: { outcome: { type: string, enum: [reconciled, none_found, confirmed_by_person, not_established], description: 'none_found needs the old database; every other answer needs a note of 10 characters or more' }, note: { type: string, maxLength: 500 } } }
+    RecoveryEndedAgain: { type: object, required: [kind, id, ended], properties: { kind: { type: string, enum: [service_delegation, vehicle_consent, reporting_consent, edge_gateway] }, id: { type: string }, ended: { type: boolean } } }
     NotReady:
       type: object
       required: [status]
       properties:
         status: { type: string, enum: [not_ready] }
         reason: { type: string }
+        recovery: { type: boolean, description: the restoration of this database has not come to its end }
         applied: { type: [string, 'null'] }
         expected: { type: string }
         missing: { type: array, items: { type: string } }
@@ -3795,6 +3824,12 @@ paths:
     post: { summary: 'Platform admin: add a note, change status or severity', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: updated, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentChanged' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/platform/security-events:
     get: { summary: 'Platform admin: security events (hashed client addresses)', parameters: [{ name: severity, in: query, schema: { type: string } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/SecurityEventList' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
+  /v1/platform/recovery:
+    get: { summary: 'Platform admin: whether this system was restored from a backup, what has to be reconciled, and what the copy holds', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/RecoveryView' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
+  /v1/platform/recovery/end-again:
+    post: { summary: 'Platform admin, only in recovery mode: end once more an access that was ended after the backup. It only takes away', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind, id, reason], properties: { kind: { type: string, enum: [service_delegation, vehicle_consent, reporting_consent, edge_gateway] }, id: { type: string, minLength: 1, maxLength: 80 }, reason: { type: string, minLength: 10, maxLength: 300 } } } } } }, responses: { '200': { description: ended, content: { application/json: { schema: { $ref: '#/components/schemas/RecoveryEndedAgain' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
+  /v1/platform/recovery/accept:
+    post: { summary: 'Platform admin: accept the restored system with an answer to every point, and open it to everybody. Audited; ends every session of the backup and every support access', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [recoveryId, oldDatabase, items, understood], properties: { recoveryId: { type: string, maxLength: 60 }, oldDatabase: { type: string, enum: [read, unavailable] }, listSha256: { type: string, pattern: '^[0-9a-f]{64}$', description: 'the reference at the end of the list of scripts/db-since.sh; required when the old database was read' }, items: { type: object, additionalProperties: false, required: [withdrawn_consent, deactivated_accounts, provider_relationships, revoked_invitations, technician_work, lost_evidence, sessions_after_backup, audit_history], properties: { withdrawn_consent: { $ref: '#/components/schemas/RecoveryItemAnswer' }, deactivated_accounts: { $ref: '#/components/schemas/RecoveryItemAnswer' }, provider_relationships: { $ref: '#/components/schemas/RecoveryItemAnswer' }, revoked_invitations: { $ref: '#/components/schemas/RecoveryItemAnswer' }, technician_work: { $ref: '#/components/schemas/RecoveryItemAnswer' }, lost_evidence: { $ref: '#/components/schemas/RecoveryItemAnswer' }, sessions_after_backup: { $ref: '#/components/schemas/RecoveryItemAnswer' }, audit_history: { $ref: '#/components/schemas/RecoveryItemAnswer' } } }, understood: { type: boolean, const: true, description: that what was done after the backup was not recovered } } } } } }, responses: { '200': { description: open to everybody, content: { application/json: { schema: { $ref: '#/components/schemas/RecoveryAccepted' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' }, '422': { $ref: '#/components/responses/Error' } } }
   /v1/platform/audit/seal:
     post: { summary: 'Platform admin: seal new audit events into the hash chain (also hourly job)', responses: { '200': { description: sealed, content: { application/json: { schema: { $ref: '#/components/schemas/AuditSealed' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/platform/audit/verify:

@@ -28,6 +28,13 @@ describe('authorization code + PKCE', () => {
     expect(seen.body!.get('code_verifier')).toBe(saved.verifier);
     expect(store.m.has('tropos.oidc.pkce')).toBe(false); // single use
   });
+  it('sends Core the token that was made for Tropos: the ID token when the audience is the application itself (Entra), else the access token', async () => {
+    for (const [audience, token, asked] of [[settings.clientId, 'idtok.x.y', null], ['tropos', 'acc.x.y', 'tropos']] as const) {
+      const store = mem(), { f } = mockIdp(), o = { ...settings, audience };
+      expect(new URL(await beginSignIn(o, store, f)).searchParams.get('audience')).toBe(asked);
+      expect(await completeSignIn(o, `${o.redirectUri}?code=abc&state=${JSON.parse(store.m.get('tropos.oidc.pkce')!).state}`, store, f)).toBe(token);
+    }
+  });
   it('rejects a mismatched state (login CSRF) and IdP errors', async () => {
     const store = mem(); const { f } = mockIdp();
     await beginSignIn(settings, store, f);

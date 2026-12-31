@@ -1,5 +1,6 @@
 // Sign-in: exchange of an identity-provider token for a Tropos session, renewal, sign-out, the caller’s sessions and /v1/me. Development sign-in in demo and test only.
 import { recordSecurityEvent } from '../services/security';
+import { refuseUnlessAdministrator } from '../services/recovery';
 import { clientIp } from '../http/client-ip';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -20,6 +21,7 @@ export function registerAuth(app: Hono<Env>, deps: Deps) {
       await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'auth.dev_login.failed', category: 'auth' }));
       throw new ApiError('unauthenticated', 'unknown development account');
     }
+    await refuseUnlessAdministrator(deps.recovery, (await loadPrincipal(deps.db, u.id, 'dev', 'any', deps.now()))?.memberships.map((m) => m.role) ?? []);
     const token = await deps.auth.issueDevToken(u.id, Number(u.session_epoch));
     await deps.db.sys(async (q) => {
       await q.query('UPDATE users SET last_login_at=$2 WHERE id=$1', [u.id, deps.now().toISOString()]);
@@ -40,6 +42,7 @@ export function registerAuth(app: Hono<Env>, deps: Deps) {
       await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'auth.session.denied', category: 'auth', detail: { reason: 'no_linked_account' } }));
       throw new ApiError('unauthenticated', 'no Tropos account is linked to this identity — accept your invitation first');
     }
+    await refuseUnlessAdministrator(deps.recovery, p.memberships.map((m) => m.role));
     const mfa = tok.kind === 'oidc' ? hasMfa(tok.amr) : false;
     if (tok.kind === 'oidc' && p.memberships.some((m) => PRIVILEGED_ROLES.includes(m.role)) && !mfa) {
       throw new ApiError('forbidden', 'mfa_required: privileged accounts must sign in with multi-factor authentication');

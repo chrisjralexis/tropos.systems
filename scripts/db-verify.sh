@@ -9,6 +9,10 @@
 set -euo pipefail
 . "$(dirname "$0")/backup-tools.sh"
 : "${TARGET_DATABASE_URL:?}"
+need_programs awk sha256sum diff grep
+DATABASE_URL="$TARGET_DATABASE_URL" look_at_database "SELECT 1" psql
+[ -n "${1:-}" ] || [ -z "${SOURCE_DATABASE_URL:-}" ] || DATABASE_URL="$SOURCE_DATABASE_URL" look_at_database "SELECT 1" psql
+checked
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 manifest() { DATABASE_URL="$1" pgtool sh -c 'psql -X -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$0"' "$HERE/db-manifest.sql"; }
 compared="triggers, rules, columns, indexes, views, functions and rights"

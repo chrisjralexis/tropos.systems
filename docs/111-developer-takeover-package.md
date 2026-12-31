@@ -115,7 +115,7 @@ All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-regist
 | Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npx playwright test --trace off` · [workflow](handbook/05-development.md) |
 | Change the database | A new file in `database/migrations`, never an applied one · [§7.6](handbook/07-database.md#76--migrations) |
 | Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
-| See a whole staging on one computer | [110 §0](110-private-staging-one-page.md): build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
+| See a whole staging on one computer | [110 §0](110-private-staging-one-page.md): `npm run rehearse:staging`, with `-- --without-docker` where Docker does not run; or step by step: build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
 | Deploy the first time, update, go back | [110](110-private-staging-one-page.md); from rc.4, and when not to go back: [114](114-upgrade-from-rc4.md); older versions: [42](42-deployment.md) |
 | Back up and restore | `scripts/backup-nightly.sh` (both, to a second provider, read back), `scripts/restore-check.sh`; single parts: `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
 | Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |

@@ -6,7 +6,7 @@ import type { SolarEvidence } from './domain/solar-use';
 import type { Role } from './rbac';
 
 export interface ApiError { error: { code: ErrorCode; message: string; correlationId: string; details?: unknown } }
-export type ErrorCode = 'bad_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'rate_limited' | 'unprocessable' | 'upstream_unavailable' | 'outcome_unknown' | 'internal';
+export type ErrorCode = 'bad_request' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'rate_limited' | 'unprocessable' | 'upstream_unavailable' | 'outcome_unknown' | 'recovery_mode' | 'internal';
 
 export interface Me {
   user: { id: string; email: string; displayName: string };

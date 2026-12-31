@@ -14,4 +14,4 @@ createServer({ cert: readFileSync(process.env.TLS_CERT_FILE), key: readFileSync(
   let body; try { body = JSON.parse(text); } catch { return send(400, {}); }
   kept.push({ to: req.url, at: new Date().toISOString(), body }); if (kept.length > 500) kept.shift();
   send(202, {});
-}).listen(Number(process.env.PORT ?? 443), '0.0.0.0');
+}).listen(Number(process.env.PORT ?? 443), process.env.HOST ?? '0.0.0.0');
