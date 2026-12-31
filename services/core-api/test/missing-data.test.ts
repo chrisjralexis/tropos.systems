@@ -200,6 +200,16 @@ describe('Energy', () => {
     const r = await ask(); expect(r.evChargingKwh).toMatchObject({ value: 40, sessions: 6 }); expect(r.evChargingKwh.note).toMatch(/^1 of 6 sessions have no meter reading/);
   });
 
+  it('a gap in the readings of the facility is a gap; what was charged after its newest reading is not', async () => {
+    const [w] = await sys(`SELECT c.tenant_id, c.site_id, c.id AS charger_id, t.id AS tariff_version_id FROM sites s JOIN chargers c ON c.site_id=s.id JOIN tariff_versions t ON t.site_id=s.id WHERE s.energy_site_id=$1 AND t.effective_to IS NULL LIMIT 1`, [SITE]);
+    // The site was in service in May. Five sessions of 4 kWh from 14:00 to 15:00, each beside four readings of 3 kWh generated and 1 used: 2 left over, 1 taken, in every quarter hour. All of the charging is from the sun.
+    for (let i = 0; i < 5; i++) { await add({ start: 0, stop: 4000, from: `2026-05-0${i + 1}T14:00:00Z`, to: `2026-05-0${i + 1}T15:00:00Z`, at: w });
+      await sys(`INSERT INTO energy_intervals (tenant_id, energy_site_id, interval_start, generation_kwh, consumption_kwh, source, quality, provider) SELECT tenant_id, id, t, 3, 1, 'reported', 'good', 'csv_import' FROM energy_sites, generate_series($2::timestamptz, $2::timestamptz + interval '45 min', '15 min') t WHERE id=$1`, [SITE, `2026-05-0${i + 1}T14:00:00Z`]); }
+    const ask = () => get(`/v1/energy/sites/${SITE}/ev-balance?from=2026-05-01&to=2026-05-20`, U.host); expect(await ask()).toMatchObject({ evChargingKwh: { value: 20 }, evFromSolarSurplusKwh: { value: 20 }, solarShareOfEv: { value: 1 } });
+    await add({ start: 0, stop: 40_000, from: '2026-05-10T14:00:00Z', to: '2026-05-10T15:00:00Z', at: w }); expect(await ask()).toMatchObject({ evChargingKwh: { value: 60 }, solarShareOfEv: { value: 1 } }); // after the newest reading
+    await sys(`DELETE FROM energy_intervals WHERE energy_site_id=$1 AND interval_start BETWEEN '2026-05-03T00:00Z' AND '2026-05-03T23:00Z'`, [SITE]); expect(await ask()).toMatchObject({ evChargingKwh: { value: 60 }, solarShareOfEv: { value: null } }); // 4 of 20 kWh cannot be compared
+  });
+
   it('a battery whose capacity nobody recorded is not a battery of 0 kWh', () => {
     const day = { from: new Date('2026-11-01T04:00:00Z'), to: new Date('2026-11-02T04:00:00Z'), days: 1 };
     expect(equipmentIn([{ id: 'a', kind: 'battery', capacity_kwh: '10.00' }, { id: 'b', kind: 'battery', capacity_kwh: null }], day, 'America/Grenada').map((d) => d.capacityKwh)).toEqual([10, null]);

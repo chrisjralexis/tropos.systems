@@ -345,8 +345,9 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
     }
     let gen: number | null = null, load: number | null = null, evInSurplus = 0, missing = 0, compared = 0; // null: nobody knows; never 0 (C.11A)
     // The energy of the charging comes from the chargers. It used to be added up over the readings of the facility: without any, 3 sessions had 0 kWh.
-    let evKwh = 0, evService = 0;
-    for (const [t, e] of ev) { if (t < per.from.getTime() || t >= per.to.getTime()) continue; evKwh += e; if (t >= life.from.getTime() && t < life.to.getTime()) evService += e; }
+    // It is compared up to the newest reading of the facility: what was charged after it is not a gap, because no reading is due yet.
+    const newest = out.iv.length ? new Date(out.iv.at(-1)!.interval_start as string).getTime() : -Infinity; let evKwh = 0, evService = 0;
+    for (const [t, e] of ev) { if (t < per.from.getTime() || t >= per.to.getTime()) continue; evKwh += e; if (t >= life.from.getTime() && t < life.to.getTime() && t <= newest) evService += e; }
     for (const r of out.iv) {
       const t = new Date(r.interval_start as string).getTime();
       const e = ev.get(t) ?? 0;

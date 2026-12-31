@@ -214,8 +214,8 @@
       "pattern": "territoryScope(): the caller's own tenants' territories and the territory row (no customer data); aggregate reports only"
     },
     "src/services/charging.ts": {
-      "count": 5,
-      "pattern": "engine: fail start reservations never confirmed by a charger (no data returned); engine (system actor): session finalisation, pricing, payments; card capture intent recorded before the provider call, outside the settlement transaction (Phase 6)"
+      "count": 6,
+      "pattern": "engine: fail start reservations never confirmed by a charger (no data returned); engine (system actor): session finalisation, pricing, payments; card capture intent recorded before the provider call, outside the settlement transaction (Phase 6); hold a session without a meter reading at its start, one row by its id (Stage 5.1)"
     },
     "src/services/csms.ts": {
       "count": 5,
