@@ -1,6 +1,6 @@
 # Domains, DNS and corporate website (C.8.3)
 
-Status: **plan**. The website is online on `tropos.systems` since 24 December 2026; no address of the platform exists. The owner uses **`tropos.systems`** (C.10.6). The owner said on 24 December 2026 that it is held within the owner's group; the owner set the two DNS entries of the website (OA-09). `<domain>` below stands for it. Examples use `example.invalid`.
+Status: **plan**. The website is online on `tropos.systems` since 24 December 2026; no address of the platform exists. The owner uses **`tropos.systems`** (C.10.6). The owner set the two DNS entries of the website (OA-09). `<domain>` below stands for it. Examples use `example.invalid`.
 
 The website is published on its own, by [docs/106](106-website-publication-runbook.md).
 
@@ -45,4 +45,4 @@ _dmarc               TXT    "v=DMARC1; p=reject; rua=mailto:<reports-address>"
 
 ## 4. Corporate website
 
-Built in `apps/website` and ready for a host: [guide](handbook/products/website.md), [publication](106-website-publication-runbook.md). It is static, separate from the applications, and has no cookies, scripts, forms or API calls. It describes the seven products with a status for each capability. Legal texts wait for counsel (OA-15).
+Online since 24 December 2026, built in `apps/website`: [guide](handbook/products/website.md), [publication](106-website-publication-runbook.md). It is static, separate from the applications, and has no cookies, scripts, forms or API calls. It describes the seven products with a status for each capability. Legal texts wait for counsel (OA-15).

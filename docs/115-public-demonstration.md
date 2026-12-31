@@ -76,7 +76,7 @@ Read in December 2026; prices change, look before you decide.
 
 | | Carries | Cost | For the demonstration |
 |---|---|---|---|
-| **Cloudflare Pages, free** (recommended) | Requests for static files are free and not limited; 1,000 files for each upload by hand; 100 header rules | 0 | We have 98 files and 84 rules. A subdomain works with one CNAME; the DNS stays where it is |
+| **Cloudflare Pages, free** (recommended) | Requests for static files are free and not limited; 1,000 files for each upload by hand; 100 header rules | 0 | We have about 100 files and 88 rules. A subdomain works with one CNAME; the DNS stays where it is |
 | Netlify, a second free account | 300 credits a month, a publication 15, a gigabyte about 20 | 0 | Enough, but when the credits are used up the demonstration pauses until the next month |
 | Netlify, the account of the website | The same 300 credits **for both** | 0 | **Not recommended:** a busy demonstration would pause tropos.systems |
 | Netlify Personal | 1,000 credits | about 9 US dollars a month | Possible; one place for both |
@@ -89,6 +89,8 @@ Sources: [custom domains](https://developers.cloudflare.com/pages/configuration/
 
 ## 7 · Publishing it, and every new version (after the owner's approval)
 
+What the owner ticks, together with the website: [checklist](qa/c9.3-website-publication-checklist.md). Here are the steps in detail.
+
 **Build**, from a commit on `main` whose checks have passed. The build refuses a changed working copy:
 
 ```bash
@@ -98,7 +100,9 @@ cd public-demo && zip -qr ../tropos-demo.zip . && cd ..
 
 `NAME` is the project at Cloudflare. It lets the demonstration run at the address of the host before the DNS is set. `version.json` and the foot of every page name the commit.
 
-**Upload** (free account at Cloudflare, no card needed for this; wording as in their documentation, December 2026):
+**A new version** goes into the project that exists, `tropos-demo`: *Workers & Pages → tropos-demo → Create deployment*, drop the zip, then the check of step 4. Its address and the DNS stay as they are.
+
+**The first time** (done on 25 December 2026; free account at Cloudflare, no card needed; wording as in their documentation, December 2026):
 
 1. *Workers & Pages → Create application → Get started → Drag and drop your files*.
 2. Project name: `NAME`, the one of the build, for example `tropos-demo`. If the name is taken, choose another one and build again.
@@ -144,7 +148,7 @@ A change of content is a new build from `main` and a new upload. Nothing is publ
 | Role | One recorded viewer who may see the four countries. Submissions, decisions, invitations and administration are not recorded; a change is refused as in Energy |
 | Recording | About ten read addresses for each country (`dashboard`, `series`, `report`, `quality`, `methods`, `register`, `ndc`, `releases`, …) and period. Comparison: 11 choices of two to four countries for each period. The reference country is applied in the browser. The size has to be measured |
 | Shared parts | `answers.ts`, `notice.tsx` and `demo.css` move from `apps/energy/demo` to a place that both use; journeys and enquiry links become parameters |
-| Fonts | **The limit that decides:** Energy publishes 60 font files, and Cloudflare Pages reads 100 header rules (87 are used). Two applications need one common font folder with the Latin files only |
+| Fonts | **The limit that decides:** Energy publishes 60 font files, and Cloudflare Pages reads 100 header rules (88 are used). Two applications need one common font folder with the Latin files only |
 | Security policy | `script-src` gets the second folder and nothing else |
 | Words | The warning about fictional figures beside the name of a real country on **every** screen, also on a picture that somebody takes of it. Public statistics of the World Bank are left out, so that real and fictional figures never stand side by side |
 | Tests | Every page of every country and period without an unanswered question; every choice of countries; no request leaves the browser; 320 to 1920 px |

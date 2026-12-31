@@ -34,7 +34,7 @@
 | Engineering review of the Copilot (not done) | [worksheet](c10-engineering-review-worksheet.md) |
 | Bringing in a country | [checklist](c4-jurisdiction-onboarding-checklist.md) |
 | Manual accessibility review (not done) | [test package](c9.1-accessibility-test-package.md) |
-| Website before publication | [checklist](c9.3-website-publication-checklist.md) |
+| Website and public demonstration: every upload | [checklist for the owner](c9.3-website-publication-checklist.md) |
 | Owner's own acceptance (not done) | [latest package](c9.6-owner-acceptance-package.md), [set-up and testing guide](c9.6-owner-setup-and-testing-guide.md) |
 
 ## Historical: reports and evidence
