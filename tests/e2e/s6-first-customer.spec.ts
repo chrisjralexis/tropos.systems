@@ -62,3 +62,17 @@ test('on site the next step stands above the explanation', async ({ page, reques
   const submit = page.getByRole('button', { name: 'Submit for review' }); await expect(submit).toBeVisible(); await expect(why).toBeVisible(); expect(await top(submit)).toBeLessThan(await top(why));
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await expect(submit).toBeInViewport();
 });
+
+test('both sides read on the first page that the access of a service company ends soon', async ({ page, request }) => {
+  const HOUR = 3_600_000, now = Date.now();
+  const d = await call(request, 'service.manager', 'POST', '/v1/service-delegations', { providerTenantId: 'ten_reap', customerTenantId: 'ten_harbour', energySiteIds: ['esite_harbour_cold'], activities: ['uav_inspection'], effectiveFrom: new Date(now - 7 * HOUR).toISOString(), expiresAt: new Date(now + HOUR).toISOString() });
+  await call(request, 'facilities', 'POST', `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [who, where] of [['facilities', /cold/i], ['service.manager', /Harbour Foods/]] as const) {
+    await page.goto(`${ENERGY}/?as=${who}@example.invalid`);
+    const item = page.getByRole('listitem').filter({ hasText: /The access of .*REAP.* ends on / }).last();
+    await expect(item).toContainText(where); await expect(item).toContainText('After that visits are refused'); await fits(page, who);
+    if (process.env.SHOT) await item.screenshot({ path: `${process.env.SHOT}-${who}.png` });
+    await item.getByRole('link', { name: /See the access/ }).click(); await expect(page).toHaveURL(/#\/field\/delegations/);
+  }
+});

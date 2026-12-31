@@ -374,11 +374,11 @@ first Energy pilot about 15–30 after Gates C and P.
 | B84 | Giving an account back to its owner has no button in Operations | The interface of the API exists (`POST /v1/users/{id}/recover`, for an administrator of every organisation the person belongs to); a developer has to send the request. **Before the first customer** | 1 |
 | B85 | Somebody who is blocked only at the sign-in service keeps a session of Tropos until it ends | At most 30 days, 7 where the setting for staff is followed ([94 §6](../94-identity-and-email-activation.md#6-microsoft-entra-id)). **Until then: deactivate the person in Tropos too; that works at once.** Ask the provider again when a session is renewed | 1–2 |
 | B86 | "Looked at, nobody was sent" can be written down nowhere | Found in the three simulated months: a finding that was judged harmless looks like one that nobody saw ([outcome](../pilot/simulation-outcome.md)) | 1 |
-| B87 | Nobody is told before the access of a service company or a technician ends | The visit is refused on the day. A line in *Waiting for you* fourteen days before | 0.5 |
+| B87 | Nobody was told before the access of a service company ends | **Closed** in Stage 6A: *Waiting for you* names it to both sides, fourteen days before (or in the last quarter of a shorter access), until a longer one is asked for. **Not** by e-mail | — |
 | B88 | A missing meter reading of a charging session cannot be entered | Since Stage 5.1 nothing is charged then and a person decides, but only by a refund or outside Tropos. Needs a rule who may enter it. Before real charging | 1–2 |
 | B89 | Times in the commissioning and the diagnostic summary are in UTC | They say so. The report of a facility uses its own clock | 0.5 |
 | B90 | Node.js 22 is maintained until April 2027 | The image, CI, the first day and the gateway agent have to move to the next version with long support. **Before production, and in any case before April 2027.** Everything has to be tested again | 2–3 |
-| — | Hours | **234–454, with a reserve 293–590** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). B84 to B90 (56 to 80 hours) are new since then and stand beside it. Removing an organisation (24–40) stands beside it | — |
+| — | Hours | **234–454, with a reserve 293–590** ([111 §7](../111-developer-takeover-package.md#7-remaining-work-in-engineer-hours)). B84 to B90 (52 to 76 hours) are new since then and stand beside it. Removing an organisation (24–40) stands beside it | — |
 
 ## D · Technical debt (known)
 
