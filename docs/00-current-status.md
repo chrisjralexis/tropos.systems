@@ -2,12 +2,12 @@
 
 **This is the one place that states where the ecosystem stands.** Phase reports and older readiness documents record history; where they disagree with this page, this page wins.
 
-**Last updated:** 30 December 2026, after Stage 5.
+**Last updated:** 31 December 2026, after Stage 5.1 and 6A.
 
 **Today in five sentences.** Tropos works from end to end with synthetic data, on one computer and in the automatic checks. No server exists, no customer has an account, and no file of a real portal has been read. No person outside the development
 has examined it: every review so far was made by an AI. The next step is a private staging, and the first three decisions for it are the owner's ([122](122-owner-decisions.md)). No tag was made since `v1.0.0-rc.4`, and no platform was deployed.
 
-**The last five stages, all on `main`:**
+**The last stages, all on `main`:**
 
 | Stage | What it did | Record |
 |---|---|---|
@@ -15,6 +15,8 @@ has examined it: every review so far was made by an AI. The next step is a priva
 | 2, 3 | Tropos answers questions from its own records, in Energy and Field together, then one in each other product. It only reads; no outside AI is active | [119](119-shared-intelligence.md), [120](120-intelligence-of-every-product.md) |
 | 4 | Fourteen days of a solar review were rehearsed on a running system, with a loss and a recovery in the middle. The rehearsal of the software is complete; acceptance on a server and a pilot are not begun | [121](121-pilot-review-rehearsal.md) |
 | 5 | All of it was examined again by roles that had not built it: recovery, every product, the first day of a developer, the screens. What they found is corrected | [121 §7](121-pilot-review-rehearsal.md#7--how-far-the-rehearsal-can-be-believed), [products](qa/stage5-regression.md), [screens](qa/stage5-end-user-review.md), [staging](107-staging-readiness.md) |
+| 5.1 | What is not known no longer counts as zero, in charging, fleets, reports and tariffs. One form makes one visit. A restored system stays closed until a person has accepted it | [missing data](qa/c9-calculation-verification.md#5-missing-information-review-of-31-december-2026), [recovery](58-operations-runbook.md#3--restore-procedure) |
+| 6A | Private staging prepared: two commands that check and rehearse it, a guide for Microsoft Entra ID, a watch over the server. Three months of two invented customers. The candidate `1.0.0-rc.5` put together for the owner's approval | [staging](107-staging-readiness.md), [simulation](pilot/simulation-outcome.md), [approval package](../release/approval-v1.0.0-rc.5.md) |
 
 What happened before, phase by phase: [history](00-history.md).
 
@@ -35,7 +37,7 @@ What happened before, phase by phase: [history](00-history.md).
 | 3 · Demonstration of all applications (`npm run demo`) | On a developer's own computer only, never on the internet | The revision checked out | Runs in every release check |
 | 4 · Private staging | **Not deployed:** no server, no account ([107](107-staging-readiness.md)) | | |
 | 5 · Production, for customers | **Does not exist** | | |
-| Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | | [release readiness §17](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5) |
+| Version `1.0.0-rc.5` | Prepared on `main`; **no tag**, no published image | | [approval package](../release/approval-v1.0.0-rc.5.md), [release readiness §17](qa/c10.2-release-readiness.md#17-nomination-of-100-rc5) |
 
 The computers on which Tropos is developed by Claude cannot open these addresses. Whoever looks next, runs both checks and writes the date, the revision and the result into this table:
 
@@ -65,7 +67,7 @@ node tools/public-demo/check.mjs https://demo.tropos.systems
 
 A yes to one of them is not a yes to the next. No percentages: they would hide what nobody has tried.
 
-| Question | Answer on 30 December 2026 | What it rests on |
+| Question | Answer on 31 December 2026 | What it rests on |
 |---|---|---|
 | **Is the software correct?** | No known serious error is open. It is not proven free of errors | Tests, reference cases worked out by hand, and reviews by AI in different roles. **Each review so far found errors that the ones before had missed:** the last one 31, one of them serious in access ([record](qa/stage5-regression.md)). No engineer has checked the figures |
 | **Can it be demonstrated?** | Yes, with synthetic data. Energy also publicly, on <https://demo.tropos.systems> ([115](115-public-demonstration.md)) | `npm run demo`; journey A shows the first offering from end to end; every screen at five widths |
@@ -94,7 +96,7 @@ A yes to one of them is not a yes to the next. No percentages: they would hide w
 |---|---|
 | Start developing | [handbook/README.md](handbook/README.md) |
 | Run a demonstration | [demo-guide.md](demo-guide.md) |
-| What only the owner can decide | [122](122-owner-decisions.md) |
+| What only the owner can decide; what remains, by who can do it | [122](122-owner-decisions.md), [part 5](122-owner-decisions.md#5--everything-that-remains-by-who-can-do-it) |
 | Set up private staging | [110](110-private-staging-one-page.md); what is missing: [107](107-staging-readiness.md) |
 | Take Tropos over as a developer | [111](111-developer-takeover-package.md) |
 | Prepare a pilot with two facilities | [kit](pilot/two-facility-kit.md), [108](108-first-pilot-review-package.md) |

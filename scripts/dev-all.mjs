@@ -2,6 +2,9 @@
 // The Driver mobile app runs separately with Expo (docs/handbook/04-local-setup.md §4.3).
 import { spawn, spawnSync } from 'node:child_process';
 import { listenHost, npmCommand, portFree, stopTree, whoHoldsPort } from './platform.mjs';
+import { stopUnlessReady } from './preflight.mjs';
+
+await stopUnlessReady();
 
 // A taken port moved an application to the address of another one, or ended the API between the lines of the others (stage 5).
 const busy = []; for (const [name, port] of [['Core API', 4000], ['Energy', 5174], ['Transition', 5176], ['Operations', 3000]]) if (!(await portFree(port))) busy.push(`  :${port}  (needed for ${name})`);

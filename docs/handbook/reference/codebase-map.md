@@ -633,6 +633,6 @@ Folder: `scripts`
 | [`third-party-images.mjs`](../../../scripts/third-party-images.mjs) | C.9.6 §15.7: the third-party container images Tropos deploys or rehearses with, read from the compose files (the pinned digests are the source of truth), plus the upstream tags to compare against. |
 | [`ui-a11y.cjs`](../../../scripts/ui-a11y.cjs) | C.9.5/C.9.6 accessibility sweep (optional argument. |
 | [`ui-gallery.mjs`](../../../scripts/ui-gallery.mjs) | Deterministic screenshot capture of the real Tropos interfaces against the synthetic demo (`npm run demo`). |
-| [`upgrade-preflight.mjs`](../../../scripts/upgrade-preflight.mjs) | Read-only pre-upgrade checks. Run against a database BEFORE applying new migrations to it. node scripts/upgrade-preflight.mjs &lt;postgres-url&gt; Exit 0: safe to migrate. |
+| [`upgrade-preflight.mjs`](../../../scripts/upgrade-preflight.mjs) | Read-only pre-upgrade checks. Run against a database BEFORE applying new migrations to it. |
 | [`verify-image.mjs`](../../../scripts/verify-image.mjs) | Verify a built Tropos runtime image (used by CI and scripts/release-dry-run.sh). |
 | [`verify-native-config.mjs`](../../../scripts/verify-native-config.mjs) | Native configuration gate for Tropos Driver (no binary is produced). |

@@ -12,7 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { demoEnv, ignoredSettings } from './demo-env.mjs';
-import { checkNode } from './preflight.mjs';
+import { stopUnlessReady } from './preflight.mjs';
 import { EDGE_PORTS, startEdgeLab } from './demo-edge.mjs';
 import { seedJourneys } from './demo-journeys.mjs';
 import { listenHost, npmCommand, ownGroup, portFree, stopTree, whoHoldsPort } from './platform.mjs';
@@ -20,9 +20,7 @@ import { listenHost, npmCommand, ownGroup, portFree, stopTree, whoHoldsPort } fr
 const args = new Set(process.argv.slice(2));
 const SMOKE = args.has('--smoke');
 const EDGE = !args.has('--no-edge');
-// C.9.6: the tested baseline is Node 22; stop early with the fix instead of failing later in a build.
-{ const n = checkNode(); if (n.level === 'fail') { console.error(`${n.title}. ${n.fix}`); process.exit(2); } }
-if (!existsSync('node_modules/.package-lock.json')) { console.error('Dependencies are not installed. Run `npm ci` in the repository root first (or `node scripts/preflight.mjs` for a full check).'); process.exit(2); }
+await stopUnlessReady(); // the fix now instead of a failure later in a build
 const env0 = process.env.TROPOS_ENV ?? 'development';
 if (!['development', 'test'].includes(env0) || process.env.NODE_ENV === 'production') {
   console.error(`npm run demo is development-only (TROPOS_ENV=${env0}). Use the deployment guide (docs/42) for anything else.`);

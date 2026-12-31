@@ -128,6 +128,7 @@ test('the repair journey shows what Tropos calculated: the finding, its limits, 
   await expect(job).toContainText('Closing an order says nothing about the output.'); await expect(job).toContainText('A supervisor checked the record on 20 Nov 2026; that is no professional approval.');
   await expect(job).toContainText('From 21 Nov 2026 to 27 Nov 2026 the performance ratio was 0.80'); await expect(job).toContainText('This does not show that the work was the cause.');
   await expect(card).toContainText('The cause. The readings show how much was generated, not why.');
+  await expect(job.getByText('Output since', { exact: true })).toBeVisible(); // the guide sends the visitor to this line for the recovery (Stage 6A)
   await job.getByRole('button', { name: 'Has the output recovered since the work?' }).click(); await expect(job.getByText(/The work order was closed on 20 Nov 2026/)).toHaveCount(2);
   // The job that is still open: nothing is claimed for it, and the visitor cannot order another.
   await page.goto(`${base}/energy/#/site/esite_cinnamon_hill/performance`); await settled(page);

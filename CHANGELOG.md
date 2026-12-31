@@ -11,10 +11,39 @@ never moved to another commit (a correction is a new version).
 
 ## [Unreleased]
 
+Nothing.
+
+## [1.0.0-rc.5] — release candidate for private staging
+
+Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
+separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.4, which should not be deployed.
+Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md). For the approval: [release/approval-v1.0.0-rc.5.md](release/approval-v1.0.0-rc.5.md).
+
+The number was set on 24 December 2026 and never tagged. Everything until 31 December 2026 (Stages 1 to 5.1 and 6A) belongs to it.
+
+- **Added, changed, fixed and security:** the parts below.
+- **Breaking:** no operation, parameter or described field was removed. Three changes need attention: **figures that are not known are `null`** where some were 0; **staging and production do not start without
+  `OIDC_AUDIENCE`**; a report that was approved and not issued goes back for review. Fifteen API operations are new.
+- **Migrations:** `0097` to `0101`, additive. 1.0.0-rc.4 runs on them. Before an update from rc.4: [114](docs/114-upgrade-from-rc4.md).
+- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
+  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
+- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
+
+The parts follow, newest first, as they were merged.
+
+### The first day of a developer, walked again (Stage 6A)
+
+- **Security (tools):** the password of the database is no longer in the command lines of `psql`, `pg_dump` and `pg_restore`, which everybody who is signed in to the server can read. `db:preflight` takes the address from `DATABASE_URL`.
+- **Added (Energy, API):** *Waiting for you* names the access of a service company fourteen days before it ends, to the customer and to the company (`access_ending` in `/v1/energy/waiting`).
+- **Added (tools):** the prerequisite check, `npm run demo`, `npm run dev` and `npm run e2e:prepare` name a temporary folder that cannot be written and a sandbox without local sockets, with the correction, before `tsx` fails. A browser test without its builds says at once `npm run e2e:prepare`, instead of a time limit after a minute.
+- **Changed (documents):** one starting point for a developer, [the first day](docs/handbook/12-onboarding.md): which environment is which, the command for each product, and every procedure in one table. The older starting pages 29 and 62 lead there. New lines about PostgreSQL programs of another version, Docker and `tsx` in the tables of errors.
+- **Fixed (demonstration):** the step about the recovery names the line that answers it, which stands below the visible part of the page. The packed demonstration no longer counts as a local change that stops the next publication build.
+- **Changed (documents):** [one checklist for the owner](docs/qa/c9.3-website-publication-checklist.md) for each upload of the website and the demonstration: package, files, version, address, way back, checks afterwards. Nothing was uploaded.
+
 ### Three simulated months, and a report that can be read (Stage 6A)
 
 - **Fixed (Energy):** a facility whose last seven days were low stood under "Nothing needs attention" and "No action needed" as long as its last thirty days were not. The first page, the page of the facility and Maintenance now name the week and its figure.
-- **Changed (Energy):** report renderer 3.2: a summary of what was read, what is estimated and what needs review; whether the tariff was compared with a bill; days of work; times on the clock of the facility; which revision a corrected report replaces and why; document control at the end; no battery rows without a battery. Reports, commissioning and diagnostic summaries fit a telephone; before, a phone showed them as wide as a desk. Approved reports that are not issued go back for review; issued ones stay as they are.
+- **Changed (Energy):** report renderer 3.3: a summary of what was read, what is estimated and what needs review; whether the tariff was compared with a bill; days of work; times on the clock of the facility; which revision a corrected report replaces and why; document control at the end; no battery rows without a battery. Reports, commissioning and diagnostic summaries fit a telephone; before, a phone showed them as wide as a desk. Approved reports that are not issued go back for review; issued ones stay as they are.
 - **Changed (Field):** once a visit has begun, its buttons and forms stand above the reason for it.
 - **Added (API):** `recentLow` in the list of facilities and in the page of one.
 - **Added (tools):** `scripts/pilot-simulation.mjs`: two synthetic customers from the onboarding to the review at the end, compared with figures that are worked out beside the product ([outcome](docs/pilot/simulation-outcome.md)). No migration.
@@ -27,10 +56,6 @@ never moved to another commit (a correction is a new version).
 - **Added (staging):** `npm run preflight:staging` and `npm run rehearse:staging` (`-- --without-docker` needs only PostgreSQL 16). `cli.mjs verify` compares the connections that the database allows with those that are needed; the acceptance test S11 fails when the bucket is not as it must be.
 - **Fixed (staging):** Docker kept the logs without a limit; now 100 MB for each container. `staging-rehearsal.mjs down` removed the network of a real Dokploy on the same computer, and any folder named in `TROPOS_REHEARSAL_DIR`; now only what a rehearsal made.
 - **Changed (documents):** [59](docs/59-hosting-architecture.md) is the architecture for staging and the pilot; [58 §9](docs/58-operations-runbook.md#9--for-reaps-administrator-an-alert-arrived) says what the administrator does when an alert arrives.
-
-- **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
-- **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
-- **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
 ### What is not known is not zero (Stage 5.1)
 
@@ -64,6 +89,12 @@ never moved to another commit (a correction is a new version).
 
 - **Fixed (Field, Energy):** a double click, a retry or a lost answer made a second visit, and the technician had two on the list. A visit, a work order, a request for access, an inspection, a finding, a maintenance plan, a report schedule and an instrument now take an `idempotencyKey`: the same form sent again gets the first answer, also at the same moment and also when Tropos Core stopped in between. The key and what it created are kept in one transaction. An earlier answer is given only to somebody who still may do this now. All applications of Tropos send the key.
 - **Unchanged:** a job may have any number of visits; a second, a follow-up or a replacement visit is a form of its own. The key is optional for older clients, which are not protected without it. No migration.
+
+### Small corrections (Stage 5)
+
+- **Fixed (demonstration):** somebody who follows a guided journey with the keyboard keeps their place. The page that a step opened took the focus from "Next", and the next key press went nowhere.
+- **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
+- **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
 ### The screens as nine kinds of person (Stage 5)
 
@@ -257,21 +288,6 @@ never moved to another commit (a correction is a new version).
 
 - **Added (Website):** links to the public demonstration on the start page, the product pages, the solutions, the pilot and contact pages and the REAP service. They are off until the build is given the address ([106 §12](docs/106-website-publication-runbook.md)). Two real pictures of Field work without a connection.
 - [Report of C.11D](docs/qa/phase-c11d-report.md).
-
-## [1.0.0-rc.5] — release candidate for private staging
-
-Channel: release candidate. It is released only when the annotated tag `v1.0.0-rc.5` exists on `main`, and that needs REAP's
-separate approval of the exact commit. Not published and not deployed. It replaces 1.0.0-rc.4, which should not be deployed.
-Notes: [release/notes/v1.0.0-rc.5.md](release/notes/v1.0.0-rc.5.md).
-
-- **Added, changed, fixed and security:** the parts below.
-- **Breaking:** none. Five API operations are new, none was removed, no described field or parameter is gone, and nothing became required.
-- **Migrations:** `0097`, additive (one table). 1.0.0-rc.4 runs on it. Before an update from rc.4: [114](docs/114-upgrade-from-rc4.md).
-- **Known limitations:** see the notes. No image can be published while `CVE-2026-146838` in Debian's `libc6` has neither a
-  correction nor an approved exception. Field and Edge are alpha; no real device, equipment or customer data has been used.
-- **Operational validation required:** private staging acceptance; the engineering check of the calculations; real phones; screen readers; an independent human review.
-
-The parts follow, newest first, as they were merged.
 
 ### The website is online
 

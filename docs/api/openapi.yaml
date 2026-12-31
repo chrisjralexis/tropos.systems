@@ -2430,12 +2430,12 @@ components:
             type: object
             required: [kind, id, siteId, siteName, title, since]
             properties:
-              kind: { type: string, enum: [approval, report, work, review, service_date] }
+              kind: { type: string, enum: [approval, report, work, review, service_date, access_ending] }
               id: { type: string }
               siteId: { type: string }
               siteName: { type: string }
               title: { type: [string, 'null'], description: 'service company, reference of the report, title of the job, or the date of service' }
-              since: { type: string, format: date-time }
+              since: { type: string, format: date-time, description: 'since when it waits; for access_ending, when the access of the service company ends. A client leaves out a kind that it does not know' }
     OrganisationExportInfo:
       type: object
       required: [available, reason, copiesPerDay, schema, schemaVersion, status, organisations, contents, notIncluded]

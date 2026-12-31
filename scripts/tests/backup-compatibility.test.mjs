@@ -88,3 +88,15 @@ test('recovery mode is written before the first row, no switch leaves it out, an
   assert.ok(at('\nmark_recovery begin') < at("\npgtool sh -c 'pg_restore --no-owner")); assert.ok(at('\nrelease migrate') < at('\nmark_recovery open'));
   const r = run('db-recovery-mode.sh', [], { env: { TARGET_DATABASE_URL: URL_ } }); assert.equal(r.status, 2); assert.match(r.all, /--this-is-a-restored-copy/); assert.equal(r.calls, '');
 });
+test('the password is in no command line: the programs get it in the environment, decoded', linux, () => {
+  const given = (url, more = {}) => {
+    const r = spawnSync('bash', ['-c', '. scripts/backup-tools.sh; pgtool sh -c \'printf "%s\\n%s" "$DATABASE_URL" "${PGPASSWORD-none}"\'; printf "\\n%s" "$DATABASE_URL"'], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH, DATABASE_URL: url, ...more } });
+    assert.equal(r.status, 0, r.stderr); const [address, password, after] = r.stdout.split('\n'); assert.equal(after, url, 'the setting of the script itself is not changed'); return [address, password];
+  };
+  const at = '127.0.0.1:5432/tropos?sslmode=verify-full';
+  assert.deepEqual(given(`postgres://tropos_owner:plain-1@${at}`), [`postgres://tropos_owner@${at}`, 'plain-1']);
+  assert.deepEqual(given(`postgresql://tropos_owner:a%2Fb%40c%25d%5Cn%3a@${at}`), [`postgresql://tropos_owner@${at}`, 'a/b@c%d\\n:']);
+  assert.deepEqual(given(`postgres://tropos_owner:back\\x41@${at}`), [`postgres://tropos_owner@${at}`, 'back\\x41']);
+  for (const wrong of ['50%', '%zz', '%4', 'a%00b']) assert.deepEqual(given(`postgres://tropos_owner:${wrong}@${at}`), [`postgres://tropos_owner:${wrong}@${at}`, 'none'], 'psql refuses it and says why');
+  assert.deepEqual(given(`postgres://tropos_owner@${at}`, { PGPASSWORD: 'from outside' }), [`postgres://tropos_owner@${at}`, 'from outside']);
+});

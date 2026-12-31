@@ -4,6 +4,9 @@
 // A script instead of one long command, because Windows has no `NAME=value command` (B51).
 import { spawnSync } from 'node:child_process';
 import { npmCommand } from './platform.mjs';
+import { stopUnlessReady } from './preflight.mjs';
+
+await stopUnlessReady();
 
 const npm = (args, env = {}) => {
   console.log(`\n> npm ${args.join(' ')}${Object.entries(env).map(([k, v]) => ` (${k}=${v})`).join('')}`);

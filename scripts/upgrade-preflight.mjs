@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Read-only pre-upgrade checks. Run against a database BEFORE applying new migrations to it.
-//   node scripts/upgrade-preflight.mjs <postgres-url>
+//   DATABASE_URL=<address> node scripts/upgrade-preflight.mjs     (an argument works too, but others on the computer can read it)
 // Exit 0: safe to migrate. Exit 1: a check found rows that would make a migration fail (it would roll back
 // safely, but the release would stop). Each finding needs a finance or support decision; nothing is changed here.
 import pg from 'pg';
 
-const url = process.argv[2];
-if (!url) { console.error('usage: upgrade-preflight.mjs <postgres-url>'); process.exit(2); }
+const url = process.argv[2] ?? process.env.DATABASE_URL;
+if (!url) { console.error('usage: DATABASE_URL=<address> upgrade-preflight.mjs'); process.exit(2); }
 
 // Checks keyed by the migration that adds the constraint. A check is skipped once its migration is applied
 // (the constraint then guarantees it) or when the table does not exist yet.

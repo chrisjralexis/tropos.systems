@@ -12,7 +12,8 @@
 //                       (old Node.js, missing npm, wrong folder, busy ports, production profile) is `blocked`, and
 //                       the launcher then offers nothing to install.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statfsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statfsSync } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,27 @@ export function explainGitFailure(stderr = '', platform = process.platform) {
 export function freeBytes(dir) { try { const s = statfsSync(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; } }
 
 export { portFree };
+
+/** Everything here starts TypeScript with tsx, which puts files and a local socket into the temporary folder. Some restricted computers and sandboxes
+ *  allow one or the other not, and tsx then ends with "EPERM … tsx-1000/123.pipe" without a word about the reason. Tried here, in a folder of its own. */
+export async function checkTemp(dir = os.tmpdir(), createServer = net.createServer) {
+  let own;
+  try { own = mkdtempSync(path.join(dir, 'tropos-check-')); }
+  catch (e) { return { level: 'fail', title: `The temporary folder ${dir} cannot be written (${e.code})`, fix: 'Set TMPDIR (on Windows TEMP) to a folder that exists and is yours, for example `export TMPDIR="$HOME/tmp"` after `mkdir -p "$HOME/tmp"`. Close the terminal to undo it.' }; }
+  try {
+    const at = process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(own)}` : path.join(own, 's');
+    const code = await new Promise((resolve) => { const s = createServer().once('error', (e) => resolve(e.code ?? e.message)).once('listening', () => s.close(() => resolve(null))); s.listen(at); });
+    if (code) return { level: 'fail', title: `Local sockets are not allowed here (${code}), and \`tsx\` needs one`, fix: 'This comes from a sandbox, a container profile or a security program, not from Tropos: use an ordinary terminal, or allow Unix sockets. To run one TypeScript file all the same: `node --import tsx <file>` (Core: `cd services/core-api`, then `node --import tsx src/server.ts`).' };
+    return { level: 'ok', title: `Temporary folder ${dir}` };
+  } finally { rmSync(own, { recursive: true, force: true }); }
+}
+
+/** What has to be there before anything is built or started. The launchers ask first and stop with the correction, not in the middle of a build. */
+export async function stopUnlessReady() {
+  const bad = [checkNode(), await checkTemp()].find((r) => r.level === 'fail');
+  if (bad) { console.error(`${bad.title}. ${bad.fix}`); process.exit(2); }
+  if (!existsSync('node_modules/.package-lock.json')) { console.error('Dependencies are not installed. Run `npm ci` in the repository root first (or `node scripts/preflight.mjs` for a full check).'); process.exit(2); }
+}
 
 const sh = (cmd, args, cwd) => {
   try { return { ok: true, out: execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 }).trim() }; }
@@ -109,6 +131,8 @@ export async function runPreflight({ root, expect, afterInstall = false, env = p
   add('Tools', npm.ok ? { level: 'ok', title: `npm ${npm.out}` } : { level: 'fail', title: 'npm is not available', fix: 'npm comes with Node.js: reinstall Node.js 22 LTS from https://nodejs.org and open a new terminal.' });
   const git = sh('git', ['--version']);
   add('Tools', git.ok ? { level: 'ok', title: git.out } : explainGitFailure(git.err));
+
+  add('Tools', await checkTemp());
 
   // Repository
   const pkgPath = path.join(root, 'package.json');

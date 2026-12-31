@@ -1,9 +1,23 @@
 # 12 · Onboarding: first day and first week
 
+**This is the starting point for a developer.** Every other page that a newcomer can land on leads here.
+
 Goal: at the end of the first day you can run every product and find the code of any screen. At the end of the first week you
 have made a small, reviewed change. You do not need the history of the earlier development sessions.
 
-What has been tried on Windows, macOS and Linux: [4 · Local setup](04-local-setup.md#what-has-been-tried-on-which-system).
+What has been tried on Windows, macOS and Linux: [4 · Local setup](04-local-setup.md#what-has-been-tried-on-which-system). On Windows use PowerShell and one command at a time ([why](04-local-setup.md#windows-powershell)).
+
+**Where am I?** Five things that are easily taken for each other:
+
+| | Started with | Data and sign-in | State |
+|---|---|---|---|
+| **Local demonstration** | `npm run demo`: every product, built as for a server | Invented; anybody is any account, without a password. For your computer only, **never on the internet** | Yours |
+| **Development** | `npm run dev:api` and one application ([§4.3](04-local-setup.md#43--run-one-application-at-a-time)) | The same; the page changes while you type | Yours |
+| **Public demonstration** | `npm run preview:public-demo` shows it here ([115](../115-public-demonstration.md)) | Recorded answers inside static files; no server, no sign-in | Online at <https://demo.tropos.systems>; the owner uploads it by hand |
+| **Staging** | `npm run rehearse:staging` rehearses it here, with Docker or in parts without ([110](../110-private-staging-one-page.md)) | Invented data; real sign-in with a second factor; PostgreSQL 16 | **Does not exist yet** |
+| **Production** | — | Real | **Does not exist.** The software refuses simulation, seed and development sign-in there ([20](../20-environments.md)) |
+
+The [corporate website](products/website.md) is a sixth thing: static pages, without a connection to any product (`npm run preview -w @tropos/website`, http://localhost:4600).
 
 ## 12.1 · First day
 
@@ -13,7 +27,7 @@ What has been tried on Windows, macOS and Linux: [4 · Local setup](04-local-set
 
 ```sh
 git clone https://github.com/chrisjralexis/tropos.systems.git
-cd tropos.systems
+cd tropos.systems               # every command here is for this folder; in another one npm says ENOENT
 node scripts/preflight.mjs      # says what is missing: Node 22, Git, disk space, busy ports
 npm ci                          # exact versions from the lockfile; never `npm install` for a first set-up
 ```
@@ -101,9 +115,28 @@ Choose something from [Priority 1 of the pathway](15-developer-pathway.md#priori
 
 **Before you ask for review,** go through the list in [6 · Security §6.6](06-security.md#66--invariants-to-keep-checklist-for-reviewers).
 
-## 12.4 · People and decisions
+## 12.4 · Procedures, one table
 
-- **Product and commercial decisions** (providers, pilots, prices, who holds which role) belong to REAP: [owner action register](../qa/owner-action-register.md). If a decision blocks you, record it and work on something else.
+| To do this | Command or page |
+|---|---|
+| Begin on macOS, Windows or Linux | `node scripts/preflight.mjs`, `npm ci`, `npm run demo` · [setup](04-local-setup.md) |
+| It does not start | [Table of messages](04-local-setup.md#if-tropos-does-not-start), then [troubleshooting](10-troubleshooting.md) |
+| Start one product: Energy, Operations, Transition, Field, Driver, gateway, website | [§4.3](04-local-setup.md#43--run-one-application-at-a-time). The Driver on a telephone: [70](../70-driver-native-testing.md) |
+| Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npm run test:e2e` · [levels of tests](05-development.md#5--testing-strategy) |
+| Change the database | A new file in `database/migrations`, never an applied one · [§7.6](07-database.md#76--migrations) |
+| Release a version | [96](../96-release-governance-and-procedure.md); versions [97](../97-versioning-and-release-policy.md). Tag and publication need the owner |
+| See a whole staging on one computer | [110 §0](../110-private-staging-one-page.md): `npm run rehearse:staging`, with `-- --without-docker` where Docker does not run; or step by step: build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
+| Check the settings of a real staging before it starts | `npm run preflight:staging -- --env staging.env` ([110](../110-private-staging-one-page.md)); it names what a person still has to prove |
+| Walk two invented facilities through three months | `node scripts/pilot-simulation.mjs`, on an empty database of its own ([outcome](../pilot/simulation-outcome.md)) |
+| Deploy the first time, update, go back | [110](../110-private-staging-one-page.md); from rc.4, and when not to go back: [114](../114-upgrade-from-rc4.md); older versions: [42](../42-deployment.md) |
+| Back up and restore | Try it here: [the drill of §4.7](04-local-setup.md#47--postgresql-locally-as-ci-runs-it). On a server: `scripts/backup-nightly.sh`, `scripts/restore-check.sh` · [58 §3](../58-operations-runbook.md#3--restore-procedure) |
+| Something fails while it runs | [58 §7](../58-operations-runbook.md#7--when-a-part-fails) |
+| Publish the website or the public demonstration | The owner does, by hand: [checklist](../qa/c9.3-website-publication-checklist.md) |
+| Work with people and access | [Technical ownership](16-technical-ownership.md) |
+
+## 12.5 · People and decisions
+
+- **Product and commercial decisions** (providers, pilots, prices, who holds which role) belong to REAP: [on one page](../122-owner-decisions.md), all of them in the [register](../qa/owner-action-register.md). If a decision blocks you, record it and work on something else.
 - **Never yours to decide alone:** connecting real equipment or money, real data, deployment, publishing, spending, release tags, weakening a check.
 - **Design.** Keep the established Tropos design ([14](14-design-language.md)). Discuss visual changes before you make them.
 - **Institutions.** No government or regional body has agreed to anything. Do not imply it in code, data or text.

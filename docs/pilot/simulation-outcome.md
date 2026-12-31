@@ -53,7 +53,7 @@ It refuses a database on another computer, one that holds anything, and one with
 - **Seven days are a long time.** The fault of A began on a Monday and was visible the next Monday, because the files came weekly. How often a file comes decides how soon a fault is seen.
 - **One silent meter costs more than its days:** 18 days without export leave the savings of October and of the whole three months unknown. That is right, and the customer will ask. Look at *What the figures rest on* after each import.
 - **A repaired facility can look unrepaired.** After the week of cloud the page says that the recovery "is not so any more". The words are correct; somebody has to explain them.
-- **An access that runs out stops the next visit without a warning beforehand.** B's yearly inspection could not be sent. Put the last day into a calendar.
+- **An access that ran out stopped the next visit without a warning beforehand.** B's yearly inspection could not be sent. Since then *Waiting for you* names it fourteen days before, to both sides; no e-mail is sent.
 
 ## 4 · Exceptions, and who noticed
 

@@ -8,7 +8,7 @@
 | I am… | Read |
 |---|---|
 | the owner | [1](#1-tropos-in-one-page), [6](#6-the-way-to-private-staging-in-order), [7](#7-remaining-work-in-engineer-hours), [8](#8-what-a-contract-can-ask-for), [9](#9-who-can-do-this), [11](#11-who-maintains-what) |
-| the new developer | [2](#2-architecture-and-map), [3](#3-how-far-each-product-is), [4](#4-known-limits), [5](#5-procedures-one-table), [10](#10-the-first-30-days) |
+| the new developer | **First the [starting page](handbook/12-onboarding.md)**, with everything running. Then [2](#2-architecture-and-map), [3](#3-how-far-each-product-is), [4](#4-known-limits), [10](#10-the-first-30-days) |
 | an assessor | [3](#3-how-far-each-product-is), [12](#12-security-who-is-responsible-for-what), [109](109-independent-assessment-packages.md) |
 
 ## 1. Tropos in one page
@@ -32,7 +32,7 @@
 | What each source file is for, with the routes of each module | [Codebase map](handbook/reference/codebase-map.md), generated and checked |
 | Which screen calls which path | [Client → API map](handbook/reference/client-api-map.md) |
 | Every table and column; every setting, role and capability | [Data dictionary](handbook/reference/schema.md), [reference](57-reference.md) |
-| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 230 of 381 operations altogether |
+| What the API answers | [`openapi.yaml`](api/openapi.yaml): for Energy, Field and what belongs to them, every request and answer that carries data is described, and every test holds the code against it; 238 of 384 operations altogether |
 | **Only the first offering: what belongs to it, where the rules are, which test protects what** | [Part 2a](#2a-the-first-offering-from-the-inside) |
 | One guide for each product | [Handbook, products](handbook/README.md#products) |
 
@@ -106,20 +106,9 @@ One page to read before touching Energy or Field. Everything else in the reposit
 
 All of them: [open work](qa/remaining-developer-work.md), [risks](64-risk-register.md).
 
-## 5. Procedures, one table
+## 5. Procedures
 
-| To do this | Command or page |
-|---|---|
-| Begin on macOS, Windows or Linux | `node scripts/preflight.mjs`, `npm ci`, `npm run demo` · [setup](handbook/04-local-setup.md), what was tried where: [table](handbook/04-local-setup.md#what-has-been-tried-on-which-system) |
-| It does not start | [Setup, table of messages](handbook/04-local-setup.md#if-tropos-does-not-start), then [troubleshooting](handbook/10-troubleshooting.md) |
-| Everything that a change must pass | `npm run check`; browser: `npm run e2e:prepare && npx playwright test --trace off` · [workflow](handbook/05-development.md) |
-| Change the database | A new file in `database/migrations`, never an applied one · [§7.6](handbook/07-database.md#76--migrations) |
-| Release a version | [96](96-release-governance-and-procedure.md); versions [97](97-versioning-and-release-policy.md). Tag and publication need the owner |
-| See a whole staging on one computer | [110 §0](110-private-staging-one-page.md): `npm run rehearse:staging`, with `-- --without-docker` where Docker does not run; or step by step: build the image, then `node scripts/staging-rehearsal.mjs up --image <it>`, `accept`, `recover`, `faults`, `down` |
-| Deploy the first time, update, go back | [110](110-private-staging-one-page.md); from rc.4, and when not to go back: [114](114-upgrade-from-rc4.md); older versions: [42](42-deployment.md) |
-| Back up and restore | `scripts/backup-nightly.sh` (both, to a second provider, read back), `scripts/restore-check.sh`; single parts: `scripts/db-backup.sh`, `scripts/objects-backup.sh`, `scripts/db-restore.sh`, `scripts/objects-restore.sh` · [58 §3](58-operations-runbook.md#3--restore-procedure) |
-| Something fails while it runs | [58 §7](58-operations-runbook.md#7--when-a-part-fails) |
-| Work with people and access | [Technical ownership](handbook/16-technical-ownership.md) |
+Every command, from the first start to backup and release: [Onboarding §12.4](handbook/12-onboarding.md#124--procedures-one-table).
 
 **A local rehearsal is not an acceptance.** `staging-rehearsal.mjs` uses stand-ins for the identity provider, the storage and the certificates. It shows that the software and the instructions are right. That the hosted system is right is shown only there, with the same S1 to S19 against the real address.
 
@@ -255,7 +244,7 @@ If an account is missing on day 11, the developer goes on with [work that waits 
 | Every year | Penetration test; contracts; the way back to a restore with another person at the keyboard | Owner, independent | — |
 | When it happens | An incident: [58 §7](58-operations-runbook.md#7--when-a-part-fails), and the owner speaks with customers | Both | — |
 
-Dates to know: Node.js 22 is maintained until April 2027 and PostgreSQL 16 until November 2028, according to their projects; Expo 57 is one version behind.
+Dates to know: **Node.js 22 is maintained until April 2027** (B90 in the [register](qa/remaining-developer-work.md)) and PostgreSQL 16 until November 2028, according to their projects; Expo 57 is one version behind.
 
 ## 12. Security: who is responsible for what
 

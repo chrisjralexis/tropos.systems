@@ -1,8 +1,8 @@
 # 106 · Publishing the website on tropos.systems (C.10.6, C.10.8)
 
-For the person who publishes `apps/website`. **Nothing here has been done.** No domain was registered or changed, no host was rented and nothing is online.
+For the person who publishes `apps/website`. **The next upload, with the demonstration: [checklist for the owner](qa/c9.3-website-publication-checklist.md).** This page explains its steps.
 
-**Decided by the owner on 24 December 2026:** publish on `tropos.systems`, which is held within the owner's group (stated by the owner, not checked from this project); host **Netlify**; no contact shown; **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. 
+**Decided by the owner on 24 December 2026:** publish on `tropos.systems`; host **Netlify**; no contact shown (since 26 December four addresses, §11); **without a review by counsel**, which the privacy page says. Open: a written permission for REAP to use the domain and the name, and who approves the exact version. 
 
 **Online since 24 December 2026** at <https://tropos.systems>, approved and done by the owner. Version: `a80b1dc` (the files uploaded are the same, byte by byte, as a build of that commit). Host: Netlify, by hand (a folder is uploaded; nothing is published by itself when `main` changes). DNS stays at the registrar: `A @` and `CNAME www`; the entries that refuse e-mail in the name of the domain were kept, and have to change first when e-mail is set up. The check of §6 was run from outside by an independent auditor on 24 December 2026: **33 of 36 checks passed.** The three others are explained and corrected in §10; two of the corrections reach the visitor only with the next upload. (This page said for some hours that every check had passed. That was wrong.) **Before it, by decision, not done:** a review by counsel (OA-15). **To change it:** correct, merge, build as in §2, upload to the same project at Netlify, run §6, write the new commit here. **To go back:** Netlify keeps the earlier uploads.
 
@@ -10,24 +10,11 @@ What the website is and how to change it: [website guide](handbook/products/webs
 
 ## 0 · For the owner: one page
 
-Six answers are needed (OA-26). Without a domain or a reviewed text, nothing can start.
-
-| # | Question | Choose | If you do not know |
-|---|---|---|---|
-| 1 | Does REAP hold `tropos.systems`, with a login that two people can use? | yes / no | Sign in at the registrar. Do not buy or transfer anything before that |
-| 2 | Has counsel read the privacy page, "Tropos Systems" as a name, and the description of REAP? | yes, on: ____ / no | Send the pages as a PDF; no access to the software is needed |
-| 3 | Which contact is shown? | (a) none, as now · (b) one address of REAP's mail that somebody reads every working day · (c) telephone and address too | (a). A form is a project of its own |
-| 4 | Where is it hosted? | (a) a static host; ask for the price before choosing, the site is about 2 MB and has no program · (b) a small server of REAP | (a) |
-| 5 | Which version? | the number of the commit that you have looked at | Ask the developer for a preview, then name what you saw |
-| 6 | Who publishes, on which day, and who looks at it afterwards? | two names, one date | Not on a Friday |
+The six questions that stood here (domain, counsel, contact, host, version, day) were answered on 24 and 26 December 2026: the decisions are above, and what has to be ticked for each upload is in the [checklist](qa/c9.3-website-publication-checklist.md).
 
 Read every page once, on a telephone too, and ask at each label: *is this true today?* **Implemented**: built and tested, no customer yet. **Laboratory-tested**: tried with a simulator, no real equipment. **Synthetic demonstration**: invented data. **Awaiting real-world validation**: built, never tried with the real thing. **Planned**: does not exist.
 
 **The start page names a service of REAP** (C.11A): *REAP Solar Asset Performance Service, powered by Tropos Energy and Tropos Field*, marked as "in preparation". Read it as a promise to customers: is this the service REAP will offer, under this name? If not, say so before the text goes to counsel.
-
-You do not have to decide now: sign-in links, analytics, a form, a second language. The site has none of them, and needs none.
-
-On the day itself, look at three things: the padlock in the address bar, `www.tropos.systems` jumping to `tropos.systems`, and whether REAP's e-mail still arrives.
 
 ## 1 · Before the day
 

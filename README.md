@@ -1,6 +1,6 @@
 # Tropos — Caribbean energy & mobility platform (REAP Ltd.)
 
-Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.5**, a release candidate for private staging ([CHANGELOG](CHANGELOG.md)). It is released only when its annotated tag exists; `v1.0.0-rc.4` is the earlier tag. Nothing is deployed. The products share one backend, identity model and data standard:
+Monorepo for the Tropos ecosystem. `main` carries version **1.0.0-rc.5**, a release candidate for private staging ([CHANGELOG](CHANGELOG.md)). It is released only when its annotated tag exists; `v1.0.0-rc.4` is the earlier tag. No product is deployed; online are only the [website](https://tropos.systems) and a [static demonstration](https://demo.tropos.systems) with invented data. The products share one backend, identity model and data standard:
 
 Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards the old address. In a copy you already have: `git remote set-url origin https://github.com/chrisjralexis/tropos.systems.git`; the name of the folder does not matter.
 
@@ -20,7 +20,7 @@ Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards 
 > 3. **Authorised live operational data.** Future, and disabled: nothing is connected to real equipment or money, and no environment is deployed.
 > **Current status, readiness gates and outstanding external dependencies: [docs/00-current-status.md](docs/00-current-status.md)** (authoritative).
 
-**New here? Start with the [developer handbook](docs/handbook/README.md)** and its [first-day checklist](docs/handbook/12-onboarding.md).
+**New here? Begin with [the first day](docs/handbook/12-onboarding.md):** what to read, install and run, which environment is which, tests, backup, release, and what only the owner decides.
 
 | Path | What | Run (port) |
 |---|---|---|
@@ -36,7 +36,7 @@ Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards 
 | `packages/api-client` | Typed client and sign-in helpers used by every app | — |
 | `packages/design-tokens` | Colours, sizes and spaces shared by mobile and web | — |
 | `packages/ui-web` | Components of the design system for the web applications | `/design-system.html` in Operations |
-| `apps/website` | Corporate website, <https://tropos.systems>: static, built not for publication by default | `npm run build -w @tropos/website` |
+| `apps/website` | Corporate website, <https://tropos.systems>: static; [published by the owner by hand](docs/qa/c9.3-website-publication-checklist.md), never by a merge | `npm run build -w @tropos/website` |
 | `database/migrations` | PostgreSQL schema with row-level security ([data dictionary](docs/handbook/reference/schema.md)) | `npm run db:migrate` |
 | `docs/` | [Handbook](docs/handbook/README.md), ADRs, OpenAPI, runbooks, historical phase reports | [docs/README.md](docs/README.md) |
 
@@ -44,7 +44,7 @@ Until 24 December 2026 the repository was called `troposEVapp`. GitHub forwards 
 
 ```sh
 git clone https://github.com/chrisjralexis/tropos.systems.git && cd tropos.systems
-nvm use               # Node 22.13 or later
+node scripts/preflight.mjs            # looks only: Node 22.13 or later, Git, temporary folder, disk, busy ports
 npm ci
 npm run demo          # everything incl. Field Mobile and the Edge laboratory; open http://localhost:3000/start.html; Ctrl+C stops it
 npm run demo:edge -- offline|online   # rehearse an Edge connectivity outage while the demo runs

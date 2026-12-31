@@ -10,9 +10,20 @@ tool() { # tool <image or ""> <command> <args…>
   local net="--network host"; case " ${TOOL_DOCKER_ARGS:-} " in *" --network "*) net="" ;; esac
   # As the person who runs the script, not as root: what the tools write has to belong to that person.
   # shellcheck disable=SC2086
-  docker run --rm -i $net --user "$(id -u):$(id -g)" -e HOME=/tmp ${TOOL_DOCKER_ARGS:-} -v "${TMPDIR:-/tmp}":"${TMPDIR:-/tmp}" -v "$PWD":"$PWD" ${FILE:+-v "$(dirname "$FILE")":"$(dirname "$FILE")"} -v "$HERE":"$HERE":ro -w "$PWD" -e DATABASE_URL -e FILE -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION -e AWS_REQUEST_CHECKSUM_CALCULATION -e AWS_RESPONSE_CHECKSUM_VALIDATION --entrypoint "$1" "$image" "${@:2}"
+  docker run --rm -i $net --user "$(id -u):$(id -g)" -e HOME=/tmp ${TOOL_DOCKER_ARGS:-} -v "${TMPDIR:-/tmp}":"${TMPDIR:-/tmp}" -v "$PWD":"$PWD" ${FILE:+-v "$(dirname "$FILE")":"$(dirname "$FILE")"} -v "$HERE":"$HERE":ro -w "$PWD" -e DATABASE_URL -e PGPASSWORD -e FILE -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION -e AWS_REQUEST_CHECKSUM_CALCULATION -e AWS_RESPONSE_CHECKSUM_VALIDATION --entrypoint "$1" "$image" "${@:2}"
 }
-pgtool() { tool "${PG_DOCKER_IMAGE:-}" "$@"; }
+# The programs of PostgreSQL are given the address on their command line, which everybody on the computer can read (ps). So the password is taken out of it and
+# handed over in the environment, for that one program only. An address that is not understood here stays as it is: psql says what is wrong with it.
+pgtool() {
+  local -x DATABASE_URL="${DATABASE_URL:-}"; local password
+  if [[ "$DATABASE_URL" =~ ^(postgres(ql)?://[^:@/]*):([^@/]+)@(.*)$ ]]; then
+    local start="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[4]}"; password="${BASH_REMATCH[3]}"
+    if ! [[ "$password" =~ %([^0-9A-Fa-f]|.[^0-9A-Fa-f]|.?$|00) ]]; then
+      local -x PGPASSWORD; password="${password//\\/\\\\}"; printf -v PGPASSWORD '%b' "${password//%/\\x}"; DATABASE_URL="$start@$rest"
+    fi
+  fi
+  tool "${PG_DOCKER_IMAGE:-}" "$@"
+}
 # Since version 2.23 the aws program adds checksums that several S3-compatible providers refuse; ours are SHA-256, in the manifest.
 awstool() { AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required AWS_REGION="${S3_REGION:-us-east-1}" tool "${AWS_DOCKER_IMAGE:-}" aws ${S3_ENDPOINT:+--endpoint-url "$S3_ENDPOINT"} "$@"; } # a provider other than AWS needs its address
 # ── Can it be done at all? (Stage 5.1) ──

@@ -3,7 +3,7 @@
 **Purpose:** explain Tropos Systems to visitors: the products, the sectors they serve and, for each capability, how far it is.
 
 **Status:** built, tested, and **online on <https://tropos.systems>** since 24 December 2026. Every build tells search engines to stay away unless it is a publication build.
-A merge changes nothing online: a person builds and uploads. How to publish, check and go back: [docs/106](../../106-website-publication-runbook.md). What has to be decided first: [checklist](../../qa/c9.3-website-publication-checklist.md).
+A merge changes nothing online: a person builds and uploads. What to do for each upload: [checklist](../../qa/c9.3-website-publication-checklist.md); the steps in detail: [docs/106](../../106-website-publication-runbook.md).
 
 ## What it is
 

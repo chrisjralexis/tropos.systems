@@ -1,8 +1,8 @@
 # 122 · What only the owner can decide
 
-**30 December 2026 (Stage 5). Nothing on this page has been decided, bought, published or approved by the software work.** It holds the decisions that need REAP and nobody else, in the order in which they
+**31 December 2026 (Stage 6A). Nothing on this page has been decided, bought, published or approved by the software work.** It holds the decisions that need REAP and nobody else, in the order in which they
 are needed. Everything technical is done or is work for a developer ([register](qa/remaining-developer-work.md)). The history with all its numbers is in the [full register](qa/owner-action-register.md);
-the numbers in the last column lead there.
+the numbers in the last column lead there. **Everything else that remains, by the person who can do it: [part 5](#5--everything-that-remains-by-who-can-do-it).**
 
 Three gates: **S** private staging with invented data, **P** the first pilot with a real facility, **C** customers who pay. A letter means that this gate stays closed until the decision is made.
 
@@ -13,12 +13,12 @@ Three gates: **S** private staging with invented data, **P** the first pilot wit
 | # | Decision | Why it matters | Recommended | Lower cost | If it waits | Gate | Read |
 |---|---|---|---|---|---|---|---|
 | 1 | **Is private staging started, and with which monthly budget?** | 19 acceptance tests can only be done there. 0 are done | Yes, about **93 US dollars a month** for server, database, storage and copies (list prices of 9 December, to be checked before ordering) | Order it for the weeks of the acceptance and give it back afterwards. A smaller server saves about 24 dollars, but the virus scanner may stop it: not advised | Every statement about running Tropos stays a rehearsal on one machine | S | [93 §4](93-infrastructure-schedule-and-budget.md), OA-14 |
-| 2 | **Who sets it up and looks after it?** A developer and a deputy | Accounts, servers and secrets belong to REAP and to a person it trusts, not to the software work | One experienced engineer for 74 to 142 hours, with a contract that names results and how each is checked | The same person for the first week only (32 to 40 hours): takes over and does one restore, and REAP decides then | The accounts cannot be used by anybody | S | [111 §7, §8](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours), OA-C109-01 |
+| 2 | **Who sets it up and looks after it?** A developer and a deputy | Accounts, servers and secrets belong to REAP and to a person it trusts, not to the software work | One experienced engineer for **106 to 182 hours**: 32 to 40 to take over, 74 to 142 for the staging. With a contract that names results and how each is checked | The same person for the first week only (32 to 40 hours): takes over and does one restore, and REAP decides then | The accounts cannot be used by anybody | S | [111 §7, §8](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours), OA-C109-01 |
 | 3 | **At which providers?** Server, PostgreSQL 16, storage, and a second provider for the copies | The accounts take the longest, and every later step needs them | One provider for the first three, another for the copies; every account in REAP's name with two-step sign-in and a second person who can get in | – | As 1 | S | [110](110-private-staging-one-page.md), OA-10 to 12, OA-33 |
 | 4 | **With which service do people sign in?** | Staging refuses the sign-in of the demonstration | For REAP's own people the service that REAP uses already, if it has two-step sign-in and OIDC. For customers a managed service, later | The first alone is enough for staging | Nobody can sign in | S | [94 §2](94-identity-and-email-activation.md#2-recommendation); Microsoft Entra ID, step by step: [94 §6](94-identity-and-email-activation.md#6-microsoft-entra-id), OA-13 |
 | 5 | **Who is called when it stops, and who is the deputy?** | An alert that reaches nobody is none | Two names with telephone numbers. In the pilot: working hours | One name, and the pilot says so | Acceptance test S18 cannot pass | S | [90](90-owner-domain-and-hosting-guide.md#incident-response-minimum-before-any-pilot), OA-27 |
 | 6 | **Who can reach staging at all?** | It is private | A list of REAP's internet addresses, in front of the sign-in | – (a sign-in of its own in front costs more) | It would be open to everybody who knows the name | S | [plan §5](qa/c9.3-deployment-execution-plan.md#5-c93-additions-two-replicas-patched-image-access-control), OA-39 |
-| 7 | **The tag of the next version, and `libc6`:** wait for Debian, or an exception with an end date | No image is published while a finding is open. You decided to wait with the tag until the server is ordered | Keep it so. When everything else is ready: the exception for at most 90 days, after a security professional has confirmed the assessment | Waiting costs nothing | Nothing today. When 1 to 6 are done, this is the last lock | S | [one page](security/c11a-release-security-decision.md), OA-C11A-01, OA-C105-01, OA-42 |
+| 7 | **The tag of the next version, and `libc6`:** wait for Debian, or an exception with an end date | No image is published while a finding is open. You decided to wait with the tag until the server is ordered. Looked at again on 31 December: still open, no correction. Everything for the approval is on [one page](../release/approval-v1.0.0-rc.5.md) | Keep it so. When everything else is ready: the exception for at most 90 days, after a security professional has confirmed the assessment | Waiting costs nothing | Nothing today. When 1 to 6 are done, this is the last lock | S | [one page](security/c11a-release-security-decision.md), OA-C11A-01, OA-C105-01, OA-42 |
 | 8 | **May the image be stored in a private package?** | The server fetches it from there | Yes, private, with one person who approves each publication | – | As 7 | S | [79 §7](79-release-manifest-and-consolidation.md), OA-24, OA-40 |
 | 9 | **What is on the first staging?** | More parts, more to accept | Energy and Field. Transition, gateways, Operations for drivers: later | Energy alone | The first acceptance becomes longer than it has to be | S | [103](103-field-edge-staging-package.md), OA-C9I-03 |
 
@@ -50,3 +50,82 @@ Three gates: **S** private staging with invented data, **P** the first pilot wit
 Off on purpose, and nothing above needs them: external AI (OA-16, 17, 31), payments and real chargers, connections to manufacturers (OA-20, OA-29), e-mail (OA-19, OA-34), gateways and laboratory (OA-C9H-01 to 03), the application for drivers in
 the stores (OA-35), national reporting (OA-22), drones (OA-23). Each has its place in the [full register](qa/owner-action-register.md).
 Settings that a developer proposes and REAP only confirms are there as well, for example the limit after which a gateway counts as silent.
+
+## 5 · Everything that remains, by who can do it
+
+**S** blocks private staging, **P** the pilot, **C** customers who pay, – nothing. "Inside" says whether REAP can reasonably do it with its own people; "Free" whether it can be done before money is spent. Hours are judgements, not offers, without waiting for others.
+Routine programming is not on the owner's list. What an earlier list gave to an outside developer and could be done safely in the repository was done in Stage 5.1 and 6A ([what](../CHANGELOG.md)).
+
+### A · Christopher / REAP
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Decisions 1 to 9 of part 1 | No server, account or image exists without them | S | Take 1 to 3 first, in one sitting | 2–4 h | Yes | Yes |
+| Open the accounts in REAP's name, a second administrator for each | Accounts take the longest | S | In the order of [107 §3](107-staging-readiness.md#3-accounts-and-access) | 4–8 h | Yes | The opening, yes; servers cost |
+| Decisions 10 to 17: two facilities, permission, people, periods | A pilot cannot be described without them | P | With the [kit](pilot/two-facility-kit.md) | 4–8 h | Yes | Yes |
+| Export one real file from a portal, with permission, and keep it outside the repository | No real file was ever read | P | One month of one facility | 1–2 h | Yes | Yes |
+| Read the sentences of the reports (OA-S1-02) | They carry REAP's name | P | Take the [sample reports](samples/energy/README.md) | 2–3 h | Yes | Yes |
+| Walk through the demonstration as an owner and sign the list (OA-38) | Nobody but AI has used it from end to end | – | Before the server is ordered | 2–4 h | Yes | Yes |
+| Upload website and demonstration again | The public demonstration shows older figures | – | With the [checklist](qa/c9.3-website-publication-checklist.md) | 1 h | Yes | Yes |
+
+### B · Claude Code or another software agent
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Next version of Node.js (B90) | Maintained until April 2027 | C | After the first staging, before April | 16–24 h | With an agent | Yes |
+| Button to give an account back to its owner (B84), earlier end of the sessions of a blocked person (B85) | Security in operation | C | Before the first customer | 16–24 h | With an agent | Yes |
+| "Looked at", clock of two summaries, comments sent twice (B81, B86, B89) | Found in the simulated pilot | – | Together with what the first weeks show | 16–20 h | With an agent | Yes |
+| Describe the other 146 answers of the API; older screens (B27) | Easier to maintain | – | One area at a time | 120–200 h | With an agent | Yes |
+| Corrections from staging, test and review | They will come | S, P, C | Keep a reserve | [111 §7](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | With an agent and a person who reviews | – |
+
+An agent cannot open accounts, hold secrets, accept a risk or confirm its own work.
+
+### C · Independent software developer
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Take over: first day, one change, one rehearsal, one restore | The first person who is not an AI and knows Tropos | S | First contract, with result R1 | 32–40 h | Only with an engineer of its own | No |
+| Read what the AI has written where money, rights and figures are decided | Every review so far was an AI's | P | [Where to begin](111-developer-takeover-package.md#13-what-must-be-examined-by-others) | 24–40 h | No | No |
+| Be there when it stops; deputy | Nobody else can repair it | P | 1 to 2 days a month | monthly | No | No |
+
+### D · DevOps specialist
+
+May be the same person as C.
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Server, names, certificates, access (S1) | [111 §7](111-developer-takeover-package.md#7-remaining-work-in-engineer-hours) | S | After decisions 1 to 3 | 18–34 h | No | No |
+| Database, storage, second copy, restore (S2) | Rehearsed with stand-ins only | S | `npm run preflight:staging` first | 16–32 h | No | No |
+| Sign-in with the real service (S3) | Tested with invented tokens only | S | [94](94-identity-and-email-activation.md) | 16–32 h | Partly, with REAP's administrator | The settings, yes |
+| Image, watching, S1 to S19 (S4, S5) | Acceptance | S | [110](110-private-staging-one-page.md) | 24–44 h | No | No |
+
+### E · Renewable energy engineer
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Confirm the rules and limits behind the figures (OA-S1-01, OA-C108A-01, OA-C10-01) | They came from software work | P | [109 §5](109-independent-assessment-packages.md#5--energy-calculations-and-reports); start with the cases worked out by hand | 16–24 h | Yes, if the person did not build it | Yes, inside |
+| Confirm the sentences that a technician reads on site (OA-S2-01) | Somebody acts on them | P | With the first | 2–4 h | Yes | Yes |
+| Tariffs with bills, reference yields, an emission factor with its source | None is approved; Tropos then says so and shows no verified reduction | P | From bills of the two facilities; the factor from the authority | 4–8 h | Yes | Yes |
+| Compare 14 days with the portal | The only proof on real data | P | [108](108-first-pilot-review-package.md) | 8–16 h | Yes | In the pilot |
+
+### F · Cybersecurity specialist
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Confirm or reject the assessment of `libc6` | An AI wrote it | S, only if REAP wants the exception | [Page](security/c11a-release-security-decision.md) | 2–4 h | No | No |
+| Penetration test and second test | Nobody from outside has tried | C; P unless decision 17 accepts the risk | On staging, before real data | [109 §2](109-independent-assessment-packages.md#2--penetration-test); by offer | No | No |
+
+### G · Legal and privacy professional
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Privacy notice, pilot agreement, liability, what a service company may see (OA-15, OA-S2-02) | Real names and places | P | One package, [108 §2](108-first-pilot-review-package.md) | By offer | No | No. The questions are ready |
+| Periods, erasing, what a customer takes along; mark and ownership of the code (OA-04, 05, OA-C108-02, OA-C11B-01) | Contracts | C | After the first package | By offer | No | No |
+
+### H · Physical device testers
+
+| What | Why | Blocks | Recommended | Effort | Inside | Free |
+|---|---|---|---|---|---|---|
+| Field on two real telephones, outside and without a connection | Only emulated so far | P, if Field is in the pilot | [109 §4](109-independent-assessment-packages.md#4--driver-and-field-on-real-telephones); needs staging | 8–16 h | Yes | Yes, with telephones that are there |
+| Energy with a screen reader and by keyboard | No person has tried | C | [109 §3](109-independent-assessment-packages.md#3--accessibility-review) | 8–16 h | Only a first look | A first look, on the public demonstration |
+| Driver on telephones; gateway on a bench | Not in the first pilot | – | Later | [109](109-independent-assessment-packages.md) | Partly | No |
