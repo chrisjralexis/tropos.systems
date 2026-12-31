@@ -10,14 +10,17 @@
 const HOST = /^https:\/\/login\.microsoftonline\.com(\/|$)/i, SINGLE = /^https:\/\/login\.microsoftonline\.com\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/v2\.0$/, PERSONAL = '9188040d-6c67-4c5b-b112-36a304b66dad';
 
 export const isEntra = (issuer: string | undefined): boolean => HOST.test(issuer ?? '');
+/** Other sign-in services of Microsoft (older tokens, other clouds, the one for customers). Tropos has no guide for them, but their claims mean the same. */
+export const speaksLikeEntra = (issuer: string | undefined): boolean => /^https:\/\/([a-z0-9-]+\.)*(microsoftonline\.(com|us|cn)|sts\.windows\.net|ciamlogin\.com)(\/|$)/i.test(issuer ?? '');
 
 /** Why these settings cannot be used with Entra, or null. No value is repeated. */
-export function entraProblem(c: { OIDC_ISSUER?: string; OIDC_JWKS_URL?: string; OIDC_AUDIENCE?: string; OIDC_CLIENT_ID?: string }): string | null {
+export function entraProblem(c: { OIDC_ISSUER?: string; OIDC_JWKS_URL?: string; OIDC_AUDIENCE?: string; OIDC_CLIENT_ID?: string; OIDC_EMAIL_VERIFIED?: string }): string | null {
   if (!isEntra(c.OIDC_ISSUER)) return null;
   const dir = SINGLE.exec(c.OIDC_ISSUER!)?.[1];
   if (!dir || dir === PERSONAL) return 'OIDC_ISSUER must be https://login.microsoftonline.com/<directory (tenant) ID>/v2.0, without a slash at the end: one directory, never common, organizations, consumers or personal accounts (docs/94 §6)';
   if (c.OIDC_JWKS_URL !== `https://login.microsoftonline.com/${dir}/discovery/v2.0/keys`) return 'OIDC_JWKS_URL must be https://login.microsoftonline.com/<the same directory ID>/discovery/v2.0/keys (docs/94 §6)';
   if (!c.OIDC_CLIENT_ID || c.OIDC_AUDIENCE !== c.OIDC_CLIENT_ID) return 'OIDC_AUDIENCE must be the application (client) ID, the same as OIDC_CLIENT_ID: Tropos uses the ID token of Entra, because the access token belongs to Microsoft Graph (docs/94 §6)';
+  if (c.OIDC_EMAIL_VERIFIED === 'implied') return 'OIDC_EMAIL_VERIFIED must stay on required: an address of Entra is confirmed by its claim xms_edov, not by itself (docs/94 §6)';
   return null;
 }
 

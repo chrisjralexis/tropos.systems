@@ -55,6 +55,12 @@ describe('an address counts only when its domain was verified', () => {
   });
 });
 
+it('the other sign-in services of Microsoft are read as strictly, a service that only has such a name is not one of them', async () => {
+  const claims = async (iss: string) => createAuthProvider({ ...deps.cfg, OIDC_ISSUER: iss, OIDC_AUDIENCE: APP }).verify(await entra('x', { email: 'x@staff.example.invalid', amr: ['pwd', 'otp'], email_verified: true }, { iss }));
+  for (const iss of ['https://customers.ciamlogin.com/x/v2.0', 'https://sts.windows.net/x/', 'https://login.microsoftonline.us/x/v2.0']) expect(await claims(iss), iss).toMatchObject({ amr: [], emailVerified: undefined });
+  for (const iss of ['https://ciamlogin.com.example.invalid', 'https://notciamlogin.com/x']) expect(await claims(iss), iss).toMatchObject({ amr: ['pwd', 'otp'], emailVerified: true });
+});
+
 describe('who gets in', () => {
   it('nobody without an invitation, whatever the directory, the domain or a role in the token says', async () => {
     const r = await session(await entra('pair-stranger', { email: 'dora@staff.example.invalid', xms_edov: true, amr: ['pwd', 'mfa'], roles: ['platform_admin'], groups: ['admins'] })); expect(r.status).toBe(401);
@@ -86,6 +92,7 @@ describe('the settings', () => {
     for (const x of ['common', 'organizations', 'consumers', '9188040d-6c67-4c5b-b112-36a304b66dad']) expect(load({ OIDC_ISSUER: `https://login.microsoftonline.com/${x}/v2.0` }), x).toThrow(/OIDC_ISSUER must be/);
     expect(load({ OIDC_ISSUER: `${ISSUER}/` })).toThrow(/without a slash/);
     expect(load({ OIDC_JWKS_URL: 'https://login.microsoftonline.com/common/discovery/v2.0/keys' })).toThrow(/OIDC_JWKS_URL/);
+    expect(load({ OIDC_EMAIL_VERIFIED: 'implied' })).toThrow(/must stay on required/);
     expect(load({ OIDC_AUDIENCE: 'tropos' })).toThrow(/OIDC_AUDIENCE must be the application/);
     expect(load({ OIDC_AUDIENCE: undefined })).toThrow(/OIDC_AUDIENCE is required in staging/);
   });
