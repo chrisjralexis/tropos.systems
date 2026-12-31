@@ -1,6 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Maintenance and reliability report — Harbour Foods — cold store PV</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maintenance and reliability report — Harbour Foods — cold store PV</title>
 <style>
 @page{size:A4;margin:16mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Archivo,'Helvetica Neue',Arial,sans-serif;color:#14151A;margin:0;font-size:12px;line-height:1.45}
+td{overflow-wrap:break-word}.ctl{break-inside:avoid-page}.ctl td{overflow-wrap:anywhere}
 header{background:#0E2E30;color:#F6F5F2;padding:18px 22px;display:flex;justify-content:space-between;align-items:center}
 .brand{font-weight:700;letter-spacing:.06em}.brand i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#E3E52C;margin-right:8px}
 .chip{font:500 10px 'JetBrains Mono',monospace;background:#2E2410;color:#D8C79C;border:1px solid #55400F;padding:3px 7px;border-radius:5px}
@@ -15,27 +16,32 @@ th{font:500 9.5px 'JetBrains Mono',monospace;text-transform:uppercase;color:#6B6
 .note{background:#FDF6E7;border:1px solid #EBD9B4;color:#7A4E06;padding:8px 10px;border-radius:8px;margin-top:8px}
 .rec{border-left:3px solid #00918A;padding:4px 10px;margin:8px 0}.rec.high{border-color:#B3261E}.rec.medium{border-color:#B5650A}.rec dl{margin:4px 0;display:grid;grid-template-columns:90px 1fr;gap:2px 8px}.rec dt{color:#6B6E7A}.rec dd{margin:0}
 footer{color:#6B6E7A;font-size:10px;padding:10px 22px;border-top:1px solid #EFEDE8}
+table.sum th{width:150px;font:600 12px Archivo,'Helvetica Neue',Arial,sans-serif;text-transform:none;color:#174C4F}
+@media screen and (max-width:600px){header,main,footer{padding-left:14px;padding-right:14px}header{gap:10px}body{font-size:14px}h2{font-size:14px}th,td{padding:6px 4px}.sub{font-size:13px}
+.tiles{grid-template-columns:repeat(2,1fr)}.tile span,th{font-size:10.5px}svg text{font-size:18px}svg .mid{display:none}
+table.sum tr,table.ind tr{display:block;border-bottom:1px solid #EFEDE8;padding:6px 0}table.sum th,table.sum td{display:block;width:auto;border:0;padding:2px 0}
+table.ind thead{display:none}table.ind tr{display:grid;grid-template-columns:1fr auto;column-gap:12px}table.ind td{border:0;padding:1px 0}table.ind td:first-child{font-weight:600}table.ind td:nth-child(3){grid-column:1/-1;color:#54576A}table.ind td:nth-child(4){grid-column:1/-1;font-size:13px;color:#54576A}
+.rec dl{display:block}.rec dt{margin-top:4px}footer{font-size:12px}}
 </style></head><body>
 <header><div class="brand"><i></i>REAP · TROPOS ENERGY</div><span class="chip">SYNTHETIC DATA · SANDBOX REPORT</span></header>
 <main>
-<p class="sub" style="margin:0">Maintenance and reliability report · prepared for Harbour Foods Ltd. (fictional C&amp;I) · <strong>TRP-OM-202611-7B04A0 rev. 1</strong> · Draft — not reviewed, approved or issued</p>
+<p class="sub" style="margin:0">Maintenance and reliability report · prepared for Harbour Foods Ltd. (fictional C&amp;I) · <strong>TRP-OM-202611-3F7849 rev. 1</strong> · Draft — not reviewed, approved or issued</p>
 <h1>Harbour Foods — cold store PV</h1>
 <p class="sub">Harbour Foods · Industrial · St. George · 250.0 kWp DC · commissioned 2 Aug 2023<br>
-Reporting period 1 Nov 2026 to 30 Nov 2026 inclusive (America/Grenada) · generated 22 Dec 2026, 11:57 UTC</p>
+Reporting period 1 Nov 2026 to 30 Nov 2026 inclusive (America/Grenada) · generated 31 Dec 2026, 13:56 (UTC−4)</p>
 <div class="tiles">
-<div class="tile"><span>Generation</span><b>15.7 MWh</b></div>
-<div class="tile"><span>Data completeness</span><b>45.6%</b></div>
+<div class="tile"><span>Generation</span><b>4,734 kWh</b></div>
+<div class="tile"><span>Readings received</span><b>14.8%</b></div>
 <div class="tile"><span>Alarms in period</span><b>0</b></div>
-<div class="tile"><span>Avoided CO₂ (est.)</span><b>9.96 t</b></div>
+<div class="tile"><span>Avoided CO₂ (est.)</span><b>3.00 t</b></div>
 </div>
+<div class="note"><strong>Synthetic.</strong> This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.</div>
+
+<section><h2>Summary</h2><table class="sum"><tbody><tr><th scope="row">What the readings show</th><td>The facility generated 4,734 kWh. 4 of 30 days were complete; 1 had gaps or was partial and 25 had no data. 0 work orders were completed.</td></tr><tr><th scope="row">What needs review</th><td>Nothing in this report is waiting for a decision. This says nothing about the condition of the installation.</td></tr></tbody></table></section>
 
 
 
-
-
-<section><h2>Plant and equipment</h2><table><thead><tr><th>Device</th><th>Make / model</th><th>Integration</th></tr></thead><tbody>
-<tr><td>Inverter</td><td>Huawei — SUN2000-100KTL</td><td>Simulated</td></tr><tr><td>Inverter</td><td>Huawei — SUN2000-100KTL</td><td>Simulated</td></tr><tr><td>Inverter</td><td>Sungrow — SG50CX</td><td>Simulated</td></tr><tr><td>Meter</td><td>Generic — Utility interface meter</td><td>Simulated</td></tr><tr><td>PV array</td><td>Generic — Bifacial 580 W ×431</td><td>No data connection</td></tr>
-</tbody></table></section>
+<section><h2>Financial assumptions</h2><p>Estimated savings use the tariffs recorded for this facility: import 1.00 and export credit 0.40 XCD per kWh. Where they come from is not recorded. From when they hold is not recorded. <strong>Nobody has confirmed these rates against a bill yet: they are placeholders, and the amount is provisional.</strong> The savings are estimates from recorded tariffs, not invoiced amounts.</p></section>
 <section><h2>Reliability and maintenance</h2><p class="sub">Alarms by severity: Critical 0 · Major 0 · Minor 0 · Info 0</p>
 <table><thead><tr><th>Item</th><th>Detail</th><th>Status</th></tr></thead><tbody>
 
@@ -45,14 +51,20 @@ Reporting period 1 Nov 2026 to 30 Nov 2026 inclusive (America/Grenada) · genera
 <section><h2>Inspections and findings</h2><p>No inspections in this period.</p></section>
 
 <section><h2>Recommendations</h2><div class="rec medium"><strong>Restore data completeness</strong> <span class="sub">(medium priority)</span><dl>
-<dt>Why</dt><dd>Only 45.6% of expected 15-minute intervals were received.</dd><dt>Data</dt><dd>Count of received versus expected intervals (96 per day).</dd><dt>Assumptions</dt><dd>Missing intervals are communication gaps, not plant downtime.</dd><dt>Limitations</dt><dd>Totals in this report exclude gaps; they are not filled or estimated.</dd><dt>Implications</dt><dd>Performance, savings and emissions figures understate the period until the data path is fixed.</dd></dl></div>
+<dt>Why</dt><dd>Only 14.8% of expected 15-minute intervals were received.</dd><dt>Data</dt><dd>Count of received versus expected intervals (96 per day).</dd><dt>Assumptions</dt><dd>Missing intervals are communication gaps, not plant downtime.</dd><dt>Limitations</dt><dd>Totals in this report exclude gaps; they are not filled or estimated.</dd><dt>Implications</dt><dd>Performance, savings and emissions figures understate the period until the data path is fixed.</dd></dl></div>
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p></section>
-<section><h2>Document control</h2><table><tbody><tr><th>Reference</th><td>TRP-OM-202611-7B04A0 · revision 1</td></tr><tr><th>Status</th><td>Draft — not reviewed, approved or issued (synthetic demonstration record)</td></tr><tr><th>Prepared</th><td>REAP Asset Manager · 22 Dec 2026, 11:57 UTC</td></tr><tr><th>Reviewed and approved</th><td>Not yet</td></tr><tr><th>Issued</th><td>Not issued</td></tr><tr><th>Content digest</th><td>SHA-256 1699bdf30f20444ff25e63d3d6ca68f3411c847e8e24cef6b3a2b7e8c1810c53 of the report&#39;s material content (an integrity check, not a digital signature)</td></tr><tr><th>Approval boundary</th><td>Approval is recorded in Tropos by the named reviewer. Tropos adds no signature, stamp or professional certification; any professional sign-off required by contract or regulation happens outside Tropos. Issuing does not send the report anywhere.</td></tr><tr><th>Data</th><td>Material content captured 22 Dec 2026, 11:57 UTC; later changes to the data appear only in a new revision.</td></tr></tbody></table></section>
-<section><h2>Financial assumptions</h2><p>Estimated savings use the tariffs recorded for this facility: import 1.00 and export credit 0.40 XCD per kWh. They are estimates from recorded tariffs, not invoiced amounts.</p></section>
-<section><h2>Data quality and methodology</h2><p>13 of 30 days were complete; 1 had gaps or was partial and 16 had no data. Totals include only data received; gaps are not filled.
-Figures marked <strong>measured</strong> come from interval data; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v1); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
+
+<section><h2>Plant and equipment</h2><table><thead><tr><th>Device</th><th>Make / model</th><th>Data connection</th></tr></thead><tbody>
+<tr><td>Inverter</td><td>Huawei — SUN2000-100KTL</td><td>Simulated</td></tr><tr><td>Inverter</td><td>Huawei — SUN2000-100KTL</td><td>Simulated</td></tr><tr><td>Inverter</td><td>Sungrow — SG50CX</td><td>Simulated</td></tr><tr><td>Meter</td><td>Generic — Utility interface meter</td><td>Simulated</td></tr><tr><td>PV array</td><td>Generic — Bifacial 580 W ×431</td><td>No data connection</td></tr>
+</tbody></table></section>
+<section><h2>Data quality and methodology</h2><p>4 of 30 days were complete; 1 had gaps or was partial and 25 had no data. Totals include only data received; gaps are not filled.
+Figures marked <strong>measured</strong> were read from a meter or device; <strong>reported</strong> figures were supplied by a file, a manufacturer's portal or a person; <strong>calculated</strong> figures are derived deterministically (methodology tropos.energy.v2); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
-<div class="note">This report uses synthetic (simulated) data in whole or in part. It is not a statement of actual plant performance and must not be relied on for financial or warranty decisions.</div></section>
+<h3>What the figures rest on</h3><table><thead><tr><th>Usable readings</th><th style="text-align:right">Received</th><th style="text-align:right">Expected</th><th style="text-align:right">Share</th></tr></thead><tbody>
+<tr><td>Generation</td><td class="n">425</td><td class="n">2,880</td><td class="n">14.7%</td></tr><tr><td>Generation, 06:00 to 18:00</td><td class="n">209</td><td class="n">1,440</td><td class="n">14.5%</td></tr><tr><td>Consumption</td><td class="n">425</td><td class="n">2,880</td><td class="n">14.7%</td></tr><tr><td>Grid import</td><td class="n">425</td><td class="n">2,880</td><td class="n">14.7%</td></tr><tr><td>Grid export</td><td class="n">425</td><td class="n">2,880</td><td class="n">14.7%</td></tr><tr><td>Solar energy with a reading of the export beside it</td><td class="n">4,734 kWh</td><td class="n">4,734 kWh</td><td class="n">100%</td></tr><tr><td>Of it, compared with consumption and grid import</td><td class="n">4,734 kWh</td><td class="n">4,734 kWh</td><td class="n">100%</td></tr></tbody></table>
+<p class="sub">In quarter hours, where no other unit stands. Self-consumption and savings are shown when at least 95% of the solar energy has the readings that they need; otherwise the table of indicators says what is missing.</p>
+</section>
+<section><h2>Document control</h2><table class="ctl"><tbody><tr><th>Reference</th><td>TRP-OM-202611-3F7849 · revision 1</td></tr><tr><th>Status</th><td>Draft — not reviewed, approved or issued (synthetic demonstration record)</td></tr><tr><th>Prepared</th><td>REAP Asset Manager · 31 Dec 2026, 13:56 (UTC−4)</td></tr><tr><th>Reviewed and approved</th><td>Not yet</td></tr><tr><th>Issued</th><td>Not issued</td></tr><tr><th>Content digest</th><td>SHA-256 c4bf3c568486ce7a8a14c6d03916d89d8368278af8782c3196057e489e69393d of the report&#39;s material content (an integrity check, not a digital signature)</td></tr><tr><th>Approval boundary</th><td>Approval is recorded in Tropos by the named reviewer. Tropos adds no signature, stamp or professional certification; any professional sign-off required by contract or regulation happens outside Tropos. Issuing does not send the report anywhere.</td></tr><tr><th>Data</th><td>Material content captured 31 Dec 2026, 13:56 (UTC−4); later changes to the data appear only in a new revision.</td></tr></tbody></table></section>
 </main>
-<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology tropos.energy.v1 · emission factor gd-grid-cm-2014 · delivery: download only (email delivery disabled)</footer>
+<footer>Renewable Energy Asset Performance Ltd. (REAP) · Tropos Energy · methodology tropos.energy.v2 · emission factor gd-grid-cm-2014</footer>
 </body></html>
