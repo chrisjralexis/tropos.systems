@@ -15,6 +15,16 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### The first day of a developer, and the settings of staging (Stage 5)
+
+- **Security (demonstration):** `npm run demo`, `npm run dev` and `npm run dev:*` can be opened from your own computer only. They listened to the whole network, where anybody could sign in as any demonstration account. `HOST=0.0.0.0` opens them on purpose, for a phone. Containers and Replit are as before.
+- **Fixed (staging):** the documented check of the settings refused a correctly filled-in template because of `ENGINE`. A test now fills in the template and passes it through both checks, the second one with Docker Compose.
+- **Added (staging):** the check names lines that nothing reads, a certificate that cannot be read or has ended, switched-off HSTS and an open `CORS_ORIGINS`; with `--backup <file>` also the settings of the nightly backup, for which there is a template (`deploy/backup.env.example`).
+- **Added (documents):** [the decisions that only the owner can make](docs/122-owner-decisions.md), with a recommendation, a cheaper way and what waiting costs.
+- **Changed (tools):** Node.js 22.13 or later (the packages ask for it; 22.0 was called good). A port that is taken is an error with the name of the application; before, the next one was used, which belonged to another application.
+- **Changed (Core):** `db:migrate` and `db:seed` say when they run in memory and keep nothing. A list in a log says how much of it was cut.
+- **Changed (documents):** one table for "it does not start", first tasks that need no special computer, and one leading page for staging ([110](docs/110-private-staging-one-page.md)).
+
 ### Backup and recovery that notice more (Stages 4 and 5)
 
 - **Added (tools):** `scripts/review-rehearsal.mjs` walks a synthetic solar review of fourteen days through a running system, with a loss and a recovery in the middle ([121](docs/121-pilot-review-rehearsal.md)).

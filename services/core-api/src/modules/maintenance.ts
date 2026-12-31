@@ -8,7 +8,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE, plausibleYear } from './common';
+import { dateOnly, cut, stillIs, audit, body, iso, newId, num, requireAuth, systemActor, REPORT_ZONE, plausibleYear } from './common';
 import { localDate } from '@tropos/shared';
 import { ctxFor, hasPerm, siteAllowed, type Principal, siteScope } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
@@ -18,7 +18,6 @@ import { notify } from './driver';
 
 type Row = Record<string, unknown>;
 const GENERATE_AHEAD_DAYS = 7;
-const day = (d: Date | string | null) => (d == null ? null : d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 
 /** Users who may be assigned a work order at this site: a workorders.write membership covering it. */
 export async function eligibleAssignees(deps: Deps, tenantId: string, siteId: string) {
@@ -61,7 +60,7 @@ export async function generateMaintenance(deps: Deps): Promise<number> {
             device = now;
           }
         }
-        const dueOn = day(p.next_due_on as string)!, assignee = mayWork && p.assignee_user_id === wanted ? wanted : null;
+        const dueOn = dateOnly(p.next_due_on as string)!, assignee = mayWork && p.assignee_user_id === wanted ? wanted : null;
         if (!(await q.query<Row>(`SELECT 1 FROM work_orders WHERE plan_id=$1 AND due_on=$2`, [p.id, dueOn])).rows[0]) {
           const id = newId('wo');
           await q.query(`INSERT INTO work_orders (id,tenant_id,energy_site_id,site_id,device_id,kind,title,due_on,plan_id,assignee_user_id,created_by,state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULL,$11)`,
@@ -96,7 +95,7 @@ export async function runScheduledReports(deps: Deps): Promise<number> {
   for (const r of due) {
     const today = localDate(deps.now(), String(r.timezone ?? REPORT_ZONE));
     // One period after the other until the schedule is up to date; it ends, because each step is at least a month long.
-    for (let runOn: string | null = day(r.next_run_on as string)!; runOn && runOn <= today;) {
+    for (let runOn: string | null = dateOnly(r.next_run_on as string)!; runOn && runOn <= today;) {
       try { const step = await prepareScheduled(deps, r, runOn, today); if (step.made) made++; runOn = step.next; } catch (e) {
         // The period stays due and is tried again. It is not left out in silence, and the other schedules go on.
         deps.log.error('scheduled report failed', { schedule: r.id as string, due: runOn, err: e instanceof Error ? e.message : String(e) });
@@ -184,7 +183,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     const p = requireAuth(c);
     const s = await energySiteFor(p, c.req.query('energySiteId') ?? '', 'workorders.read');
     const rows = (await deps.db.tx(ctxFor(p, 'workorders.read'), (q) => q.query<Row>('SELECT * FROM maintenance_plans WHERE energy_site_id=$1 ORDER BY next_due_on', [s.id]))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, everyDays: num(r.every_days), nextDueOn: day(r.next_due_on as string), deviceId: r.device_id ?? null, assigneeUserId: r.assignee_user_id ?? null, active: !!r.active })) });
+    return c.json({ data: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, everyDays: num(r.every_days), nextDueOn: dateOnly(r.next_due_on as string), deviceId: r.device_id ?? null, assigneeUserId: r.assignee_user_id ?? null, active: !!r.active })) });
   });
   app.post('/v1/maintenance/plans/:id/deactivate', async (c) => {
     const p = requireAuth(c);
@@ -267,7 +266,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
       ...r.al.map((a) => ({ at: iso(a.raised_at), type: 'alarm', id: a.id, title: a.message, detail: `${a.severity}${a.cleared_at ? ' · cleared' : ' · open'}${a.acknowledged_at ? ' · acknowledged' : ''}` })),
       ...r.docs.map((x) => ({ at: iso(x.created_at), type: 'document', id: x.id, title: x.filename ?? x.kind, detail: String(x.kind) })),
     ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    return c.json({ device: { id: d.id, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status, warrantyUntil: day(d.warranty_until as string), installedOn: day(d.installed_on as string) }, events });
+    return c.json({ device: { id: d.id, kind: d.kind, manufacturer: d.manufacturer, model: d.model, serial: d.serial, status: d.status, warrantyUntil: dateOnly(d.warranty_until as string), installedOn: dateOnly(d.installed_on as string) }, events });
   });
 
   // ── Scheduled client reports (drafts only; C.9.6.3: the creator is the preparer and must hold that authority) ──
@@ -297,7 +296,7 @@ export function registerMaintenance(app: Hono<Env>, deps: Deps) {
     if (!reportAuthority(p, s).staff) throw new ApiError('forbidden', 'report schedules are visible to report staff');
     const rows = (await deps.db.sys((q) => q.query<Row>(`SELECT r.*, e.reference AS last_reference, u.display_name AS preparer_name FROM report_schedules r
       LEFT JOIN energy_reports e ON e.id = r.last_report_id LEFT JOIN users u ON u.id = r.created_by WHERE r.energy_site_id=$1 AND r.active ORDER BY r.id`, [s.id]))).rows;
-    return c.json({ data: rows.map((r) => ({ id: r.id, cadence: r.cadence, kind: r.report_kind, delivery: 'none', nextRunOn: day(r.next_run_on as string),
+    return c.json({ data: rows.map((r) => ({ id: r.id, cadence: r.cadence, kind: r.report_kind, delivery: 'none', nextRunOn: dateOnly(r.next_run_on as string),
       preparer: { id: r.created_by ?? null, name: r.preparer_name ?? null }, status: r.paused_at ? 'paused' : 'active', pausedAt: iso(r.paused_at), pausedReason: r.paused_reason ?? null,
       lastReport: r.last_report_id ? { id: r.last_report_id, reference: r.last_reference ?? null } : null,
       /** @deprecated C.9.6.2 schedules no longer store documents; kept for earlier runs. */ lastDocumentId: r.last_document_id ?? null })) });

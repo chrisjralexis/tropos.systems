@@ -71,4 +71,6 @@ test('the storage of the files is away: the copy of the database reaches the oth
 });
 test('settings that others can read are refused before anything is done', linux, () => {
   const r = night((w) => chmodSync(path.join(w, 'env'), 0o644)); assert.equal(r.status, 2); assert.equal(r.remote.length, 0); assert.match(r.stderr, /chmod 600/);
+  // A path that does not exist said "chmod 600", which sent people the wrong way.
+  const gone = night((w) => rmSync(path.join(w, 'env'))); assert.equal(gone.status, 2); assert.equal(gone.remote.length, 0); assert.match(gone.stderr, /not there/); assert.doesNotMatch(gone.stderr, /chmod/);
 });

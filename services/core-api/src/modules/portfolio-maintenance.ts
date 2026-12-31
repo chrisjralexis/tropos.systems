@@ -8,7 +8,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { localDate, permissionsFor, type Role } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { iso, queryParams, requireAuth, REPORT_ZONE } from './common';
+import { dateOnly, iso, queryParams, requireAuth, REPORT_ZONE } from './common';
 import { ApiError } from '../http/errors';
 import { ctxFor, hasPerm, siteAllowed } from '../auth/principal';
 
@@ -16,7 +16,6 @@ type Row = Record<string, unknown>;
 export const DUE_SOON_DAYS = 7;
 export const RECURRING_WINDOW_DAYS = 180;
 const DAY = 86_400_000;
-const d10 = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 const SEV_RANK: Record<string, number> = { critical: 4, major: 3, minor: 2, observation: 1, info: 1 };
@@ -91,7 +90,7 @@ export function registerPortfolioMaintenance(app: Hono<Env>, deps: Deps) {
       const site = siteById.get(w.energy_site_id as string)!;
       const today = todayFor(site.id as string);
       const tz = String(site.timezone ?? REPORT_ZONE);
-      const dueOn = d10(w.due_on);
+      const dueOn = dateOnly(w.due_on);
       const completedOn = w.completed_at ? localDate(new Date(w.completed_at as string), tz) : null;
       const createdOn = localDate(new Date(w.created_at as string), tz);
       const f = findingByWo.get(w.id as string);

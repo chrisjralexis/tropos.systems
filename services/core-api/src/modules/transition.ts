@@ -822,9 +822,9 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
     await deps.db.sys(async (q) => { for (const j of new Set(ds.map((d) => d.jurisdiction as string))) perJ.set(j, await periodInputs(q, ds.filter((d) => d.jurisdiction === j), period)); });
     const versions = new Set(ds.map((d) => d.methodology_version as string));
     const rows = r.js.map((j) => {
-      if (!j.regional_opt_in) return { jurisdiction: j.code, name: j.name, included: false, reason: 'Not shared: the country has not opted in to regional sharing.' };
+      if (!j.regional_opt_in) return { jurisdiction: j.code, name: j.name, included: false as const, reason: 'Not shared: the country has not opted in to regional sharing.' };
       const mine = ds.filter((d) => d.jurisdiction === j.code);
-      if (!mine.length) return { jurisdiction: j.code, name: j.name, included: false, reason: `No published data for ${period}.` };
+      if (!mine.length) return { jurisdiction: j.code, name: j.name, included: false as const, reason: `No published data for ${period}.` };
       const jsys = r.sys.filter((s) => s.jurisdiction === j.code);
       const systems = activeIn(new Map(jsys.map((s) => [s.id as string, { commissioned: (s.commissioned_on as string | null) ?? null, retired: (s.retired_on as string | null) ?? null }])), jsys.map((s) => s.id as string), period);
       const input = perJ.get(j.code as string)!;
@@ -840,20 +840,20 @@ export function registerTransition(app: Hono<Env>, deps: Deps) {
       const built = (kind: string) => { const used = input.datasets.filter((d) => d.kind === kind).map((d) => d.period_label as string);
         return used.includes(period) ? (period.length === 4 ? 'annual dataset' : 'monthly dataset') : used.length ? `${used.length} monthly datasets` : 'none'; };
       const basisOf = Object.fromEntries([['re_capacity_share', 'capacity'], ['re_capacity', 'capacity'], ['storage_capacity', 'capacity'], ['ev_stock', 'ev']].map(([k, kind]) => [k!, built(kind!)]));
-      return { jurisdiction: j.code, name: j.name, included: true, measures, reporting, systems: jsys.filter((s) => systems.includes(s.id as string)).map((s) => s.name), synthetic: mine.some((d) => d.synthetic), methodologyVersions: [...new Set(mine.map((d) => d.methodology_version))],
+      return { jurisdiction: j.code as string, name: j.name, included: true as const, measures, reporting, systems: jsys.filter((s) => systems.includes(s.id as string)).map((s) => s.name), synthetic: mine.some((d) => d.synthetic), methodologyVersions: [...new Set(mine.map((d) => d.methodology_version))],
         compatibility: { periodBasis: ['generation', 'capacity', 'ev'].map(built).find((x) => x !== 'none') ?? 'none', basisOf, boundary: systems,
           methods: Object.fromEntries(['re_generation_share', 're_capacity_share'].map((k) => [k, ind.find((i) => i.indicator === k)?.method ?? null])) },
         reGenerationShare: pick('re_generation_share'), reSupplyShare: pick('re_supply_share'), reCapacityShare: pick('re_capacity_share'), fossilGenerationShare: pick('fossil_generation_share'), evStock: pick('ev_stock') };
     });
     // MRV-03: comparability is assessed per indicator over the countries with usable values (shared, unit-tested).
     const REGIONAL_KEYS = ['re_generation_share', 're_supply_share', 're_capacity_share', 'fossil_generation_share', 'ev_stock'] as const;
-    const FIELD: Record<(typeof REGIONAL_KEYS)[number], string> = { re_generation_share: 'reGenerationShare', re_supply_share: 'reSupplyShare', re_capacity_share: 'reCapacityShare', fossil_generation_share: 'fossilGenerationShare', ev_stock: 'evStock' };
-    const entries: RegionalEntry[] = rows.filter((x) => x.included).map((x: any) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis, basisOf: x.compatibility.basisOf,
-      registerVersions: x.methodologyVersions, indicators: Object.fromEntries(REGIONAL_KEYS.map((k) => [k, x[FIELD[k]]])) }));
+    const FIELD = { re_generation_share: 'reGenerationShare', re_supply_share: 'reSupplyShare', re_capacity_share: 'reCapacityShare', fossil_generation_share: 'fossilGenerationShare', ev_stock: 'evStock' } as const;
+    const included = rows.filter((x) => x.included), entriesOf = (indicators: (x: (typeof included)[number]) => RegionalEntry['indicators']): RegionalEntry[] =>
+      included.map((x) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis, basisOf: x.compatibility.basisOf, registerVersions: x.methodologyVersions as string[], indicators: indicators(x) }));
+    const entries = entriesOf((x) => Object.fromEntries(REGIONAL_KEYS.map((k) => [k, x[FIELD[k]]])));
     const ended = periodEnded(period, today()), assessed = assessComparability(entries, REGIONAL_KEYS, ended);
     // C.10.3C: the same assessment for every comparison measure, over exactly the countries asked for.
-    const comparability = assessComparability(rows.filter((x) => x.included).map((x: any) => ({ jurisdiction: x.jurisdiction, synthetic: x.synthetic, periodBasis: x.compatibility.periodBasis, basisOf: x.compatibility.basisOf,
-      registerVersions: x.methodologyVersions, indicators: x.measures })), COMPARISON_MEASURES.map((m) => m.key), ended);
+    const comparability = assessComparability(entriesOf((x) => x.measures), COMPARISON_MEASURES.map((m) => m.key), ended);
     const issues = [...assessed.issues, ...(entries.length === 0 ? ['No country has published, shared data for this period.'] : [])];
     await deps.db.sys((q) => audit(q, c, { tenantId: null, action: 'transition.regional.viewed', category: 'data_access', targetType: 'region', targetId: 'CARICOM', detail: { period, jurisdictions: only ?? 'all' } }));
     return c.json({

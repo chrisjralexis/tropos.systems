@@ -10,18 +10,18 @@
 // It never stops processes it did not start: occupied ports are reported, not taken over.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { demoEnv, ignoredSettings } from './demo-env.mjs';
+import { checkNode } from './preflight.mjs';
 import { EDGE_PORTS, startEdgeLab } from './demo-edge.mjs';
 import { seedJourneys } from './demo-journeys.mjs';
-import { npmCommand, ownGroup, stopTree, whoHoldsPort } from './platform.mjs';
+import { listenHost, npmCommand, ownGroup, portFree, stopTree, whoHoldsPort } from './platform.mjs';
 
 const args = new Set(process.argv.slice(2));
 const SMOKE = args.has('--smoke');
 const EDGE = !args.has('--no-edge');
 // C.9.6: the tested baseline is Node 22; stop early with the fix instead of failing later in a build.
-if (Number(process.versions.node.split('.')[0]) < 22) { console.error(`Tropos needs Node.js 22 or newer (found ${process.version}). Run \`node scripts/preflight.mjs\` for guidance.`); process.exit(2); }
+{ const n = checkNode(); if (n.level === 'fail') { console.error(`${n.title}. ${n.fix}`); process.exit(2); } }
 if (!existsSync('node_modules/.package-lock.json')) { console.error('Dependencies are not installed. Run `npm ci` in the repository root first (or `node scripts/preflight.mjs` for a full check).'); process.exit(2); }
 const env0 = process.env.TROPOS_ENV ?? 'development';
 if (!['development', 'test'].includes(env0) || process.env.NODE_ENV === 'production') {
@@ -43,12 +43,8 @@ const EDGE_NEEDS = EDGE ? [
 ] : [];
 
 // 1 · Ports: report what is in the way and stop; never kill anything.
-const free = (port) => new Promise((resolve) => {
-  const s = net.createServer().once('error', () => resolve(false)).once('listening', () => s.close(() => resolve(true)));
-  s.listen(port, '0.0.0.0');
-});
 const busy = [];
-for (const a of [...APPS, ...EDGE_NEEDS]) if (!(await free(a.port))) busy.push(a);
+for (const a of [...APPS, ...EDGE_NEEDS]) if (!(await portFree(a.port))) busy.push(a);
 if (busy.length) {
   console.error('\nThese ports are already in use, so the demo cannot start:');
   for (const a of busy) console.error(`  :${a.port}  (needed for ${a.name})`);
@@ -85,7 +81,8 @@ if (!revision) { const g = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { 
 // C.9.3.7: an isolated, synthetic environment (scripts/demo-env.mjs): shell settings such as DATABASE_URL, cloud, mail,
 // OIDC or AI keys are NOT inherited, and integrations are forced off/simulated. The in-process MOCK AI model is on so the
 // Energy Copilot can be demonstrated (free, no network).
-const env = demoEnv(process.env, revision ? { TROPOS_BUILD_SHA: revision } : {});
+const HOST = listenHost(), env = demoEnv(process.env, { HOST, ...(revision ? { TROPOS_BUILD_SHA: revision } : {}) });
+if (HOST !== '127.0.0.1') console.log(`• Listening on ${HOST}: whoever reaches this computer over the network can open the demonstration as any of its accounts, without a password. Use it in a network that you trust.`);
 const ignored = ignoredSettings();
 if (ignored.length) console.log(`• Ignoring ${ignored.length} setting(s) from your shell so the demo stays synthetic: ${ignored.join(', ')}`);
 if (revision) console.log(`Tropos demonstration: code revision ${revision} (also shown at http://localhost:4000/v1/meta as "build")`);

@@ -50,7 +50,7 @@ The API refuses unsafe settings at start-up:
 The web app needs `TROPOS_API_URL` (set in the compose file) and `HSTS` behind TLS.
 - `scripts/staging-smoke.mjs` checks these guards end to end (CI runs it on PostgreSQL).
 
-Full procedure: `docs/20-environments.md`. The compose file runs a one-shot `migrate` service before
+Procedure: [`docs/110`](../docs/110-private-staging-one-page.md), one page in the order of the work; the environments and their guards: `docs/20-environments.md`. The compose file runs a one-shot `migrate` service before
 the API. CI builds the image and rehearses this topology on every change.
 
 Secrets (`POSTGRES_PASSWORD`, `SESSION_SECRET`, `PAYMENT_WEBHOOK_SECRET`, S3 keys, vendor keys) belong in the host's secret store,

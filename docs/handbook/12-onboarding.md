@@ -82,7 +82,7 @@ Five tasks, in this order. They follow the first offering, Energy and Field, bec
 | 2 | **Be the first customer.** `npm run demo`, journey A in the Experience Centre. Then the [seventeen steps](../113-first-customer-journey.md) with an organisation of your own, by hand. Import a file you made yourself, with one mistake in it | You have an issued report whose sum you added up yourself, and a list of what you had to look up |
 | 3 | **Follow a reading.** From the file to the report: `modules/energy-import.ts` → `services/energy-basis.ts` → page, chart, report. Change one number in a [reference case](../samples/energy/reference/README.md) and see which tests fail. Then [6 · Security](06-security.md), [7 · Database](07-database.md) and `isolation-matrix.test.ts`, on PostgreSQL 16 ([§4.7](04-local-setup.md#47--postgresql-locally-as-ci-runs-it)) | You can say which reading counts and why, and how a request becomes a transaction that sees one customer only |
 | 4 | **Change something small,** from test to pull request (§12.3). Good first ones: what you had to look up on day 2 | All eight checks are green |
-| 5 | **Break it and bring it back.** `node scripts/staging-rehearsal.mjs up`, `accept`, `recover`, `down`; `scripts/backup-nightly.sh` against it, then damage a copy and let `restore-check.sh` find it. Read [9 · Deployment](09-deployment.md), [96](../96-release-governance-and-procedure.md), [114](../114-upgrade-from-rc4.md), the [open work](../qa/remaining-developer-work.md) | You restored a copy, and you can say what would stop a release today |
+| 5 | **Break it and bring it back.** Build the image and start the rehearsal as in [110 §0](../110-private-staging-one-page.md) (`up` needs `--image`), then `accept`, `recover`, `down`; `scripts/backup-nightly.sh` against it, then damage a copy and let `restore-check.sh` find it. Read [9 · Deployment](09-deployment.md), [96](../96-release-governance-and-procedure.md), [114](../114-upgrade-from-rc4.md), the [open work](../qa/remaining-developer-work.md) | You restored a copy, and you can say what would stop a release today |
 
 At the end of the week, give REAP one page: what works, what the documents did not answer, what you would do first.
 
@@ -90,13 +90,14 @@ At the end of the week, give REAP one page: what works, what the documents did n
 
 Choose something from [Priority 1 of the pathway](15-developer-pathway.md#priority-1--can-start-today-small-useful), or correct a text that confused you today. Then:
 
-1. `git switch -c fix/<topic> origin/main`
+1. `git fetch origin && git switch -c fix/<topic> origin/main`. Without `fetch` you begin on the `main` of your last visit, and nothing says so.
 2. Write the test that fails without your change.
 3. Make the change in the right layer ([5 · Development §1](05-development.md#1--workflow)).
-4. Run the test, then `npm run check`; for a screen, its browser test at phone and desktop width.
-5. Look at the screen yourself. Unknown values must show "—".
-6. Commit with your own name and a prefix such as `fix(energy): …`.
-7. Open a pull request against `main`. Say what was wrong, what you changed and how you tested it.
+4. Do you change words that a person reads? `git grep -n "<old words>"` first: browser tests and the Experience Centre repeat them, and `npm run check` does not run the browser tests.
+5. Run the test, then `npm run check` (it says little for a quarter of an hour; `node scripts/test-core-api.mjs --parts 3` runs the longest part faster); for a screen, its browser test at phone and desktop width.
+6. Look at the screen yourself. Unknown values must show "—".
+7. Commit with your own name and a prefix such as `fix(energy): …`.
+8. Open a pull request against `main`. Say what was wrong, what you changed and how you tested it.
 
 **Before you ask for review,** go through the list in [6 · Security §6.6](06-security.md#66--invariants-to-keep-checklist-for-reviewers).
 

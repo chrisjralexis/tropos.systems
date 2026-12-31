@@ -13,14 +13,13 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { localDate } from '@tropos/shared';
 import type { Deps, Env } from './common';
-import { audit, body, iso, newId, requireAuth } from './common';
+import { dateOnly, audit, body, iso, newId, requireAuth } from './common';
 import { siteAllowed, type Principal } from '../auth/principal';
 import { ApiError, notFound } from '../http/errors';
 import { ACCEPTOR_ROLES, COMMISSIONING_ITEMS, evidenceProblems, evidenceRefs, guarded, merged, Save, STANDARD_REFERENCE, type Q } from './energy-commissioning';
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => v as string;
-const day = (v: unknown) => (v == null ? null : String(v instanceof Date ? v.toISOString() : v).slice(0, 10));
 
 /** What is still going on at a facility. Each must be finished by the people whose work it is; closing never ends it for them. */
 const OPEN_WORK: { key: string; label: string; sql: string }[] = [
@@ -43,13 +42,13 @@ const lastReadingOn = async (q: Q, x: Row) => {
   return r?.t ? localDate(new Date(s(r.t)), s(x.timezone)) : null;
 };
 const closureDto = (k: Row) => ({
-  id: s(k.id), kind: s(k.kind), closedOn: day(k.closed_on), reason: s(k.reason), evidenceDocumentId: (k.evidence_document_id as string | null) ?? null, status: s(k.status),
+  id: s(k.id), kind: s(k.kind), closedOn: dateOnly(k.closed_on), reason: s(k.reason), evidenceDocumentId: (k.evidence_document_id as string | null) ?? null, status: s(k.status),
   requestedBy: s(k.requested_by), requestedAt: iso(k.requested_at), decidedBy: (k.decided_by as string | null) ?? null, decidedAt: iso(k.decided_at), decisionNote: (k.decision_note as string | null) ?? null,
 });
 const recordDto = (r: Row) => ({
   id: s(r.id), siteId: s(r.energy_site_id), deviceId: s(r.device_id), replacedDeviceId: s(r.replaced_device_id), status: s(r.status), items: merged(r.checklist), standardReference: s(r.standard_reference),
   preparedBy: s(r.prepared_by), preparedAt: iso(r.prepared_at), submittedAt: iso(r.submitted_at), decidedBy: (r.decided_by as string | null) ?? null, decidedAt: iso(r.decided_at),
-  decisionNote: (r.decision_note as string | null) ?? null, acceptedOn: day(r.accepted_on),
+  decisionNote: (r.decision_note as string | null) ?? null, acceptedOn: dateOnly(r.accepted_on),
 });
 
 export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
@@ -126,7 +125,7 @@ export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
       const id = newId('esc');
       const k = (await q.query<Row>(`INSERT INTO energy_site_closures (id, tenant_id, energy_site_id, kind, closed_on, reason, evidence_document_id, status, requested_by, requested_at) VALUES ($1,$2,$3,$4,$5,$6,$7,'requested',$8,$9) RETURNING *`,
         [id, x.tenant_id, x.id, req.kind, req.kind === 'close' ? req.closedOn : cur.closed_on, req.reason, req.evidenceDocumentId ?? null, p.userId, deps.now().toISOString()])).rows[0]!;
-      await log(q, c, x, `energy.site.${req.kind}_requested`, { requestId: id, closedOn: day(k.closed_on), evidenceDocumentId: req.evidenceDocumentId ?? null });
+      await log(q, c, x, `energy.site.${req.kind}_requested`, { requestId: id, closedOn: dateOnly(k.closed_on), evidenceDocumentId: req.evidenceDocumentId ?? null });
       return k;
     });
     return c.json(closureDto(out), 201);
@@ -144,7 +143,7 @@ export function registerEnergyLifecycle(app: Hono<Env>, deps: Deps) {
       const cur = (await q.query<Row>(`${SITE} FOR UPDATE`, [x.id])).rows[0]!;
       const k = (await q.query<Row>('SELECT * FROM energy_site_closures WHERE id=$1 FOR UPDATE', [row.request_id])).rows[0]!;
       if (k.status !== 'requested') throw new ApiError('conflict', `this request is ${s(k.status)}`);
-      const on = day(k.closed_on)!;
+      const on = dateOnly(k.closed_on)!;
       if (d.decision === 'applied' && k.kind === 'close') await checkClosing(q, cur, on);
       if (d.decision === 'applied' && k.kind === 'reopen' && cur.closed_on !== on) throw new ApiError('conflict', 'the facility is not closed as it was when this was asked for');
       const done = (await q.query<Row>(`UPDATE energy_site_closures SET status=$2, decided_by=$3, decided_at=$4, decision_note=$5, applied_txid=CASE WHEN $2='applied' THEN txid_current() END WHERE id=$1 RETURNING *`,

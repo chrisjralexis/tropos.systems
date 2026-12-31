@@ -7,7 +7,9 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { npmCommand, ownGroup, stopTree, tsxCommand, whoHoldsPort } from '../platform.mjs';
+import net from 'node:net';
+import { listenHost, npmCommand, ownGroup, portFree, stopTree, tsxCommand, whoHoldsPort } from '../platform.mjs';
+import { listenHost as webListenHost } from '../../tools/bff.mjs';
 import { DEMO_PORTS, runPreflight } from '../preflight.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -104,4 +106,17 @@ test('a copy on the old release branch is told how to get the current build; mai
   git('checkout', '-q', '-b', 'release/1.0');
   const old = await branch();
   assert.equal(old.level, 'warn'); assert.match(old.fix, /git checkout main/); assert.match(old.fix, /no Field or Edge/);
+});
+
+test('Stage 5: what a developer starts is open to this computer only, unless somebody says otherwise; a container listens everywhere', () => {
+  assert.equal(listenHost({}), '127.0.0.1'); assert.equal(listenHost({ HOST: '0.0.0.0' }), '0.0.0.0'); assert.equal(listenHost({ REPL_ID: 'x' }), '0.0.0.0');
+  assert.equal(listenHost({ HOST: 'my-computer.local' }), '127.0.0.1', 'some shells put the name of the computer there');
+  assert.equal(webListenHost(undefined, {}), '0.0.0.0'); assert.equal(webListenHost(undefined, { HOST: '127.0.0.1' }), '127.0.0.1');
+  for (const a of ['energy', 'field', 'operations', 'transition']) {
+    assert.match(read(`apps/${a}/vite.config.ts`), /strictPort: true, host/, a); assert.doesNotMatch(read(`apps/${a}/package.json`), /0\.0\.0\.0/, a); assert.match(read(`apps/${a}/server.mjs`), /listen\(port, listenHost\(\)/, a);
+  }
+});
+test('Stage 5: a port that is taken for this computer only is taken', async () => {
+  const s = net.createServer(); await new Promise((r) => s.listen(0, '127.0.0.1', r)); const { port } = s.address();
+  assert.equal(await portFree(port), false); await new Promise((r) => s.close(r)); assert.equal(await portFree(port), true);
 });
