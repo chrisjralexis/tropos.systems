@@ -148,9 +148,9 @@ try {
   const d = await must(service, 'POST', '/v1/service-delegations', { providerTenantId: PROV, customerTenantId: CUST, energySiteIds: [SITE], activities: ['corrective_maintenance', 'diagnostic_session'], effectiveFrom: at(-1), expiresAt: at(240) }, 201, 'the provider proposes a delegation');
   check((await call(service, 'POST', `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' })).status >= 400, 'the provider cannot approve its own delegation');
   await must(manager, 'POST', `/v1/service-delegations/${d.id}/decision`, { decision: 'approve' }, 200, 'the customer approves it');
-  const first = { ...visitIn, assigneeUserId: techId, idempotencyKey: `visit-${n}-first` };
-  const v = (await must(service, 'POST', '/v1/field/visits', first, 201, 'a visit is dispatched')).id;
-  check((await call(service, 'POST', '/v1/field/visits', first)).json?.id === v, 'the same request sent again is the same visit, not a second one');
+  const asked = { ...visitIn, assigneeUserId: techId, idempotencyKey: `visit-${n}-first` };
+  const v = (await must(service, 'POST', '/v1/field/visits', asked, 201, 'a visit is dispatched')).id;
+  check((await call(service, 'POST', '/v1/field/visits', asked)).json?.id === v, 'the same request sent again is the same visit, not a second one');
   await must(tech, 'POST', `/v1/field/visits/${v}/transition`, { action: 'accept' }, 200, 'the technician accepts it in Field Mobile');
   const pkg = await must(tech, 'GET', `/v1/field/work-packages/${v}`, undefined, 200, 'the offline work package downloads');
   const op = (kind, payload, baseVersion) => ({ opId: `op_acc_${n}_${Math.random().toString(36).slice(2, 12)}`, kind, visitId: v, payload, baseVersion, createdAt: new Date().toISOString() });
