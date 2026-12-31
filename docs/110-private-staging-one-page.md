@@ -150,6 +150,11 @@ It copies the database and the files, sends both to the other provider, reads th
 `backup.env` begins as a copy of [`deploy/backup.env.example`](../deploy/backup.env.example). It has (chmod 600, or it refuses), each value **in quotes** (an address contains `&`), `DATABASE_URL` with the **owner** login, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, the two `AWS_…` keys, `ALERT_WEBHOOK_URL` (a failure is told) `BACKUP_PING_URL` (a backup that never ran is noticed) and the settings of the second storage, `OFFSITE_…`, as described at the top of `scripts/backup-nightly.sh`. Old copies on the server are removed only when `KEEP_LOCAL_DAYS` says so, and at the other provider by a rule of its bucket: how long, REAP decides.
 Here `sslrootcert=` is the place of the certificate **on the server**, not the one inside the containers. Without the programs `psql`, `pg_dump` and `aws`: `PG_DOCKER_IMAGE=postgres:16`, `AWS_DOCKER_IMAGE=amazon/aws-cli` and `TOOL_DOCKER_ARGS="--network host -v /etc/tropos/pg-ca.crt:/etc/tropos/pg-ca.crt:ro"` in the same file.
 
+**A backup counts only after a restore**, and there are two kinds:
+
+- **Every week, by itself:** `TROPOS_IMAGE=<digest> scripts/restore-check.sh /var/backups/tropos` restores the newest copy into a throwaway database, compares every table and file, and removes it. Best on another machine. It shows that the copy is complete.
+- **Once before anybody is invited, then every month, by a person:** [58 §3](58-operations-runbook.md#3--restore-procedure) with the real provider, into a new database and an empty bucket. Only this shows that the service can be brought back, and how long it takes.
+
 **How much room it takes:** every night copies *all* files again, not only the new ones. Files × nights kept is what both places need, with twice the files free while it runs.
 
 **Watch the server as well,** in the same file for cron. It tells the address of the alerts about a full disk, an old or incomplete backup, parts that ended by themselves, certificates, and an API that does not answer ([58 §4](58-operations-runbook.md#4--monitoring-and-alert-thresholds-proposal)):
@@ -157,11 +162,6 @@ Here `sslrootcert=` is the place of the certificate **on the server**, not the o
 ```
 */10 * * * * tropos /usr/bin/node /opt/tropos/scripts/server-watch.mjs --settings /etc/tropos/backup.env --backups /var/backups/tropos --project tropos-staging --hosts operations.staging.<domain>,energy.staging.<domain> >> /var/log/tropos-watch.log 2>&1
 ```
-
-**A backup counts only after a restore**, and there are two kinds:
-
-- **Every week, by itself:** `TROPOS_IMAGE=<digest> scripts/restore-check.sh /var/backups/tropos` restores the newest copy into a throwaway database, compares every table and file, and removes it. Best on another machine. It shows that the copy is complete.
-- **Once before anybody is invited, then every month, by a person:** [58 §3](58-operations-runbook.md#3--restore-procedure) with the real provider, into a new database and an empty bucket. Only this shows that the service can be brought back, and how long it takes.
 
 ## 7. The way back
 

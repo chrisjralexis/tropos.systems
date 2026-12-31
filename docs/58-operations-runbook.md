@@ -78,7 +78,7 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 
 | Signal | Source | Warn | Page (act now) |
 |---|---|---|---|
-| API liveness | Uptime service; `server.api` | — | 3 consecutive failures (1 min) |
+| API liveness | `/healthz` | — | 3 consecutive failures (1 min) |
 | Readiness | `/readyz` (returns 503 while draining) | 503 for 2 min outside a deploy | 503 for 5 min |
 | Error rate | Access logs (5xx / all) | > 1 % over 5 min | > 5 % over 5 min |
 | Latency | Access logs p95 | > 800 ms over 10 min | > 2 s over 10 min |
@@ -98,6 +98,7 @@ on the real provider is measured in the staging drill; the targets of §2 are st
 | Security | Security-event thresholds (failed logins, refused cross-tenant access) | Threshold alert | Repeated alerts from one source |
 | Audit chain | `GET /v1/platform/audit/verify` (weekly) | — | Any break |
 | Backups | `backup.failed`; `server.backup` (age, and whether it is whole) | Newest whole copy > 26 h | Last dump > 48 h, or a failed drill |
+| The API through its public name | Uptime service; `server.api` | — | Any |
 | Disk of the server | `server.disk.*` | > 70 % | > 85 % |
 | Size of the database | Provider metrics | > 70 % | > 85 % |
 | Containers that ended by themselves | `server.restart.*`, `server.stopped.*` | One restart | Three in an hour, or one that stays away |
@@ -204,6 +205,7 @@ For the person who is called, who need not be a programmer. **Three rules:** loo
 | `health.worker` | People can work; reports, checks and other alerts stand still | `$COMPOSE logs worker --tail 50` | `$COMPOSE up -d worker` | It stops again |
 | `health.jobs`, `job.dead.*` | A piece of background work failed at every try and was put aside | Operations → *Integrations & jobs*: which kind, and its error | When the cause is gone: "Retry" there. Each may be repeated safely | You do not know the cause, or it fails again |
 | `health.jobs.late` | Work is queued for more than 15 minutes: the worker is too slow or stuck | Is one kind waiting many times? Is the server busy (`docker stats --no-stream`)? | Wait 15 minutes; then `$COMPOSE restart worker` | It grows |
+| "recovery" on the health page, `"recovery": true` in the address above | The database was restored from a copy, and nobody has accepted it. Only platform administrators get in and no work starts by itself: **that is as it must be** | §3: which copy, and what ended after it was made? | Nothing by hand in the database. Accept it only as §3 says | The incident owner decides, not the person on call |
 | `health.storage` | Files cannot be stored or opened. **Readings, figures and pages are not affected** | The storage provider's page; has a key ended? | Nothing; uploads work again by themselves | An hour, or the message says 403 (the key) |
 | `health.scanner` | New files stay locked. That is the safe state | `$COMPOSE logs clamav --tail 30`; is memory short? | `$COMPOSE up -d clamav`, then wait five minutes. **Never open the lock by hand** | It does not load its list |
 | `backup.failed`, `server.backup`, the uptime service misses the backup | **There is no fresh copy.** Everything works, and a loss now would cost more than a day | `/var/log/tropos-backup.log`, last lines; the disk | Run the backup by hand the same day ([110 §6](110-private-staging-one-page.md#6-backup)) | "INCOMPLETE", or it fails twice |
