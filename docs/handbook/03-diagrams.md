@@ -114,6 +114,8 @@ stateDiagram-v2
   suspended --> charging
   charging --> finishing: POST /v1/sessions/{id}/stop or charger ends
   charging --> interrupted: charger offline (final values may arrive later from the CSMS)
+  authorising --> interrupted: ended without a meter reading at the start
+  finishing --> interrupted: no reading at the start; nothing charged
   interrupted --> completed: CSMS transaction completes at its meter values
   finishing --> completed: priced from the tariff version in force
   completed --> [*]

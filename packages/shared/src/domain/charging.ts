@@ -23,8 +23,8 @@ export type SessionState = (typeof SESSION_STATES)[number];
 
 const SESSION_TRANSITIONS: Record<SessionState, readonly SessionState[]> = {
   requested: ['authorising', 'failed'],
-  authorising: ['handshake', 'failed'],
-  handshake: ['charging', 'failed'],
+  authorising: ['handshake', 'failed', 'interrupted'], // interrupted: the charger ended a charge whose first meter reading never came
+  handshake: ['charging', 'failed', 'interrupted'],
   charging: ['suspended', 'finishing', 'interrupted'],
   suspended: ['charging', 'finishing', 'interrupted'],
   finishing: ['completed', 'interrupted'],

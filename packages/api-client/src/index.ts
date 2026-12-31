@@ -93,11 +93,12 @@ export type HomeChargingLog = { data: HomeChargingEntry[]; nextCursor: string | 
   totals: { entries: number; energyKwh: number | null; uncostedEntries: number; costByCurrency: HomeChargingCost[]; complete: true };
   months: { month: string; entries: number; energyKwh: number; uncostedEntries: number; costByCurrency: HomeChargingCost[] }[] };
 export type HomeChargingQuery = { from?: string; to?: string; limit?: number; cursor?: string };
-export type SpendingBucket = { sessions: number; energyKwh: number; grossMinor: number; capturedMinor: number; refundedMinor: number; unpaidMinor: number; unpaidSessions: number };
+/** energyKwh null: there were sessions, and none has both meter readings. */
+export type SpendingBucket = { sessions: number; energyKwh: number | null; sessionsMissingEnergy: number; unpricedSessions: number; grossMinor: number; capturedMinor: number; refundedMinor: number; unpaidMinor: number; unpaidSessions: number };
 export type Spending = {
   period: { kind: 'day' | 'month' | 'year'; label: string; timeZone: string; from: string; to: string };
   currencies: { currency: string; personal: SpendingBucket & { netMinor: number }; fleet: SpendingBucket }[];
-  vehicles: { vehicleId: string | null; currency: string; paidBy: 'personal' | 'fleet'; sessions: number; energyKwh: number; grossMinor: number }[];
+  vehicles: { vehicleId: string | null; currency: string; paidBy: 'personal' | 'fleet'; sessions: number; energyKwh: number | null; sessionsMissingEnergy: number; unpricedSessions: number; grossMinor: number }[];
   basis: string;
 };
 export type ResolvedCharger = { siteId: string; siteName: string; chargerId: string; ocppId: string; connectorNo: number; standard: string; powerKw: number | null;
@@ -106,7 +107,7 @@ export interface EnergySiteDetail extends EnergySiteSummaryDto {
   /** What a kWh from the grid costs and one delivered to it is worth, in minor units. null for a role that may not see money. */
   /** The energy a kilowatt-peak is expected to give on an average day: what "expected" rests on. */
   refYieldPerDay: number;
-  tariffs: { importMinorPerKwh: number; exportCreditMinorPerKwh: number; currency: string | null } | null;
+  tariffs: { importMinorPerKwh: number; exportCreditMinorPerKwh: number; currency: string | null; confirmed: boolean; source: string | null; effectiveFrom: string | null; effectiveTo: string | null; confirmedAt: string | null } | null;
   bucket: 'day' | 'hour'; timezone: string;
   /** null = the channel sent nothing in that hour, day, month or year (never 0). Periods without any record are not listed. */
   series: { t: string; generationKwh: number | null; consumptionKwh: number | null; gridImportKwh: number | null; gridExportKwh: number | null; batterySocPct: number | null; complete: boolean }[];

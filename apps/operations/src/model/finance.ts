@@ -3,7 +3,7 @@
 // never subtracted from an ex-VAT figure: the VAT share of a refund is not recorded per refund.
 import { sumMoney, type MoneyLike } from './format';
 
-export interface SiteRevenue { gross: MoneyLike | null; net: MoneyLike | null; tax: MoneyLike | null; energyKwh: number }
+export interface SiteRevenue { gross: MoneyLike | null; net: MoneyLike | null; tax: MoneyLike | null; energyKwh: number | null; missing?: { energy: number; price: number } }
 export interface PaymentRecord { refunded: MoneyLike | null }
 
 /** Decimal XCD input, not parseFloat's permissive prefix parsing or silent cent rounding. */
@@ -19,11 +19,13 @@ export function revenueSummary(sites: SiteRevenue[], payments: PaymentRecord[]) 
   const complete = !gross.mixed && !gross.missing && gross.total != null &&
     !net.mixed && !net.missing && net.total != null && !tax.mixed && !tax.missing && tax.total != null &&
     gross.currency === net.currency && gross.currency === tax.currency;
+  const missing = (k: 'energy' | 'price') => sites.reduce((a, r) => a + (r.missing?.[k] ?? 0), 0);
   // Refunds: only those actually made (amount > 0), per currency; VAT-inclusive.
   const refunds = sumMoney(payments.map((p) => p.refunded).filter((m): m is MoneyLike => !!m && m.amountMinor > 0));
   return {
     complete, currency: complete ? gross.currency : null, gross: complete ? gross.total : null, net: complete ? net.total : null, tax: complete ? tax.total : null,
-    energyKwh: sites.reduce((a, r) => a + r.energyKwh, 0),
+    /** null: there were sessions, and none has a meter reading. The two counts say what the figures do not contain. */
+    energyKwh: sites.length && sites.every((r) => r.energyKwh == null) ? null : sites.reduce((a, r) => a + (r.energyKwh ?? 0), 0), sessionsWithoutEnergy: missing('energy'), sessionsWithoutPrice: missing('price'),
     refunds: refunds.mixed ? null : refunds.total ?? 0, refundsCurrency: refunds.currency, refundsMixed: refunds.mixed,
     /** Gross after refunds, only in one currency; both figures are VAT-inclusive, so the subtraction is like for like. */
     grossAfterRefunds: complete && !refunds.mixed && (refunds.total == null || refunds.currency === gross.currency) ? Math.round(((gross.total ?? 0) - (refunds.total ?? 0)) * 100) / 100 : null,

@@ -4,7 +4,7 @@
 //  • Small groups: a group with fewer than MIN_AGGREGATE_GROUP sessions is withheld (primary suppression).
 //    If exactly one group in a dimension is withheld while the total is published, the smallest other group
 //    is withheld too (secondary suppression), so the hidden value cannot be recovered by subtraction.
-import { EMISSION_FACTORS, MIN_AGGREGATE_GROUP, type EmissionFactor } from '@tropos/shared';
+import { EMISSION_FACTORS, factorNote, MIN_AGGREGATE_GROUP, type EmissionFactor } from '@tropos/shared';
 import type { Principal } from '../auth/principal';
 import type { Deps } from '../modules/common';
 import { ApiError } from '../http/errors';
@@ -69,7 +69,7 @@ export function dataBasis(b: ReportBasis, o: { containsSynthetic: boolean; exclu
   const reasons: string[] = [];
   if (o.containsSynthetic) reasons.push('Contains synthetic (simulated) data.');
   if (o.factor === null) reasons.push('No emission factor is configured for this territory: avoided emissions are unavailable.');
-  else if (o.factor && o.factor.status !== 'approved') reasons.push(`The emission factor ${o.factor.id} is not approved (status: ${o.factor.status}).`);
+  else if (o.factor && factorNote(o.factor)) reasons.push(`The emission factor ${o.factor.id} is not approved (status: ${o.factor.status}). ${factorNote(o.factor)}`);
   if (!o.methodologyApproved) reasons.push('The reporting methodology is a draft awaiting the responsible ministry\'s sign-off (GOV-01).');
   return {
     synthetic: b.includeSynthetic ? 'included' as const : 'excluded' as const,

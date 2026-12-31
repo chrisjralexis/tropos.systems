@@ -42,7 +42,7 @@ export function sessionRow(x: OperatorSession, money: (major: number, dp?: numbe
  *  going on now. (The console used to add up the latest 500 sessions, so a busy network's older days were too low: B47.) */
 export interface DailySessions {
   period: { from: string; to: string; timeZone: string };
-  days: { day: string; sessions: number; energyKwh: number; amounts: { sessions: number; gross: MoneyLike }[]; unpriced: number }[];
+  days: { day: string; sessions: number; energyKwh: number | null; missingEnergy?: number; amounts: { sessions: number; gross: MoneyLike }[]; unpriced: number }[];
   now: { active: number; activeSites: number; interrupted: number };
 }
 

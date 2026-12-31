@@ -1,7 +1,7 @@
 // What a client report of one facility and period says, gathered from the database: the same input for a preview
 // (modules/assets.ts), a controlled report (modules/energy-reports.ts) and a scheduled one. The words and the layout are
 // in energy-report.ts. C.10.4: moved out of modules/assets.ts, which it tied to energy-reports.ts in a circle.
-import { DEFAULT_TIMEZONE, expectedIntervals, hideMoney, serviceWindow, withoutMoney } from '@tropos/shared';
+import { DEFAULT_TIMEZONE, expectedIntervals, factorNote, hideMoney, serviceWindow, withoutMoney } from '@tropos/shared';
 import type { DbContext, Queryable } from '../db/db';
 import { dateOnly, iso, num, type Deps } from '../modules/common';
 import { SITE_SQL, summarise } from '../modules/energy';
@@ -45,7 +45,7 @@ export async function buildReportInput(deps: Deps, ctx: DbContext | null, siteId
     kind, clientName: (out.tenant?.name as string) ?? null, timezone: out.tz, dataBasis: out.perf.dataBasis, faultsWatched: out.perf.faultsWatched,
     site: { ...out.summary, commissionedOn: dateOnly(out.s.commissioned_on) },
     kpis: out.perf.kpis,
-    emissionFactor: out.perf.factor ? { id: out.perf.factor.id, kgPerKwh: out.perf.factor.gridKgCo2PerKwh, method: out.perf.factor.method, source: out.perf.factor.source, vintage: out.perf.factor.vintage, status: out.perf.factor.status } : null,
+    emissionFactor: out.perf.factor ? { id: out.perf.factor.id, kgPerKwh: out.perf.factor.gridKgCo2PerKwh, method: out.perf.factor.method, source: out.perf.factor.source, vintage: out.perf.factor.vintage, status: out.perf.factor.status, note: factorNote(out.perf.factor) } : null,
     daily: out.daily.map((d) => ({ day: dateOnly(d.d)!, generationKwh: d.g == null ? null : num(d.g), consumptionKwh: d.c == null ? null : num(d.c), complete: num(d.whole) > 0 && num(d.whole) === expectedIntervals(dateOnly(d.d)!, 'day', out.tz) })),
     monthly: out.monthly.map((m) => ({ month: String(m.m), generationKwh: m.g == null ? null : num(m.g), completeness: expectedIn(String(m.m)) ? Math.min(1, num(m.ok) / expectedIn(String(m.m))) : 0 })),
     alarms: out.alarms.map((a) => ({ severity: a.severity as string, message: a.message as string, raisedAt: iso(a.raised_at)!, clearedAt: iso(a.cleared_at) })),

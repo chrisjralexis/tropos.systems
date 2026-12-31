@@ -206,7 +206,10 @@ export async function idempotent<T>(deps: Deps, p: Principal, route: string, key
  */
 export const lockVehicle = (q: Queryable, vehicleId: string) => q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tropos.vehicle:${vehicleId}`]);
 
+/** For counts and for columns that are never NULL. NULL becomes 0, so it is not for a reading or an amount that can be missing (docs/qa/c9-calculation-verification.md §5). */
 export const num = (v: unknown): number => (v == null ? 0 : Number(v));
+/** The energy of a charging session in Wh, from its two meter readings. null when one is missing: with the last reading alone, the register of the charger since it was built became the energy of one session. */
+export const sessionWh = (start: unknown, stop: unknown): number | null => (start == null || stop == null ? null : Number(stop) - Number(start));
 export const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
 /** A date without a time, as the database holds it: 2026-12-30. Not for an instant: the day of an instant depends on a place (`localDate`). */
 export const dateOnly = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));

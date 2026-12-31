@@ -30,3 +30,10 @@ test('the reference yield is shown and goes back only when somebody changed it (
   assert.deepEqual(siteChanges(now, { ...now, refYieldPerDay: '4.50' }), {});
   assert.deepEqual(siteChanges(now, { ...now, refYieldPerDay: '4.7' }), { refYieldPerDay: 4.7 });
 });
+test('where the prices come from and when they hold: sent when changed, taken back when emptied, sent again beside another price', () => {
+  const now = { ...shown, currency: 'XCD', importTariff: '1.00', exportCredit: '0.40', tariffsConfirmed: 'yes', tariffSource: 'SYNTHETIC schedule', tariffEffectiveFrom: '2026-01-01', tariffEffectiveTo: '' };
+  assert.deepEqual(siteChanges(now, now), {});
+  assert.deepEqual(siteChanges(now, { ...now, tariffEffectiveTo: '2026-12-31' }), { tariffEffectiveTo: '2026-12-31' });
+  assert.deepEqual(siteChanges(now, { ...now, tariffSource: ' ' }), { tariffSource: null });
+  assert.deepEqual(siteChanges(now, { ...now, importTariff: '1.10' }), { importTariffMinorPerKwh: 110, tariffsConfirmed: true, tariffSource: 'SYNTHETIC schedule', tariffEffectiveFrom: '2026-01-01' });
+});

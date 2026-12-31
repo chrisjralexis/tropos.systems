@@ -120,8 +120,8 @@ function Projects({ client, code }: { client: Client; code: string }) {
     <Card title="Renewable energy projects" subtitle="Installed and planned capacity are never added together." actions={<a href={`#/register/${code}`}>Project register</a>}>
       {!d.data ? <Pending s={d} what="the project register" /> : !d.data.projects?.length ? <EmptyState title="No projects are published" /> : (
         <MetricGrid label="Projects">
-          <MetricCard label="In operation" value={mw(t.commissioned.acMw)} unit="MW AC" note={`${count('installed')} registered project${count('installed') === 1 ? '' : 's'}${t.commissioned.storageMw != null ? `, with ${fmt(t.commissioned.storageMw, 1)} MW of battery storage` : ''}. Rooftop systems may not be registered.`} />
-          <MetricCard label="Planned or being built" value={mw(t.pipeline.acMw)} unit="MW AC" note={`${count('pipeline')} project${count('pipeline') === 1 ? '' : 's'}. Not capacity until it operates.`} />
+          <MetricCard label="In operation" value={mw(t.commissioned.acMw)} unit="MW AC" note={`${count('installed')} registered project${count('installed') === 1 ? '' : 's'}${t.commissioned.storageMw != null ? `, with ${fmt(t.commissioned.storageMw, 1)} MW of battery storage` : ''}${t.commissioned.withoutAcMw ? `; ${t.commissioned.withoutAcMw} without a stated capacity` : ''}. Rooftop systems may not be registered.`} />
+          <MetricCard label="Planned or being built" value={mw(t.pipeline.acMw)} unit="MW AC" note={`${count('pipeline')} project${count('pipeline') === 1 ? '' : 's'}${t.pipeline.withoutAcMw ? `; ${t.pipeline.withoutAcMw} without a stated capacity` : ''}. Not capacity until it operates.`} />
         </MetricGrid>)}
     </Card>
   );

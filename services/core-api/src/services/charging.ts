@@ -6,7 +6,7 @@ import { effectivePaymentStatusSql } from './payments';
 import { assertTransition, freshness, priceSession, STALE_AFTER_S, type SessionDto, type SessionState, type TariffVersion, formatMoney, money, type CurrencyCode } from '@tropos/shared';
 import type { Queryable } from '../db/db';
 import type { Actor, Deps } from '../modules/common';
-import { audit, iso, newId, num, systemActor } from '../modules/common';
+import { audit, iso, newId, num, sessionWh, systemActor } from '../modules/common';
 import type { ChargerRef, ChargingEvent } from '../integrations/charging/types';
 import { notFound } from '../http/errors';
 import { allocateReceipt } from './payments';
@@ -34,9 +34,9 @@ export function tariffOf(r: Row): TariffVersion {
 }
 
 export function sessionDto(s: Row, tariff: TariffVersion | null, now: Date): SessionDto & { failureReason: string | null; paymentId: string | null; receiptNumber: string | null; paymentStatus: string | null } {
-  const kwh = s.meter_start_wh != null && s.last_meter_wh != null ? (num(s.last_meter_wh) - num(s.meter_start_wh)) / 1000 : null;
+  const wh = sessionWh(s.meter_start_wh, s.last_meter_wh), kwh = wh == null ? null : wh / 1000;
   const meterAt = iso(s.last_meter_at);
-  const price = s.state === 'completed' && tariff && s.meter_stop_wh != null ? priceSession(tariff, num(s.meter_start_wh), num(s.meter_stop_wh)) : null;
+  const price = s.state === 'completed' && tariff && sessionWh(s.meter_start_wh, s.meter_stop_wh) != null ? priceSession(tariff, num(s.meter_start_wh), num(s.meter_stop_wh)) : null;
   return {
     id: s.id as string, siteId: s.site_id as string, chargerId: s.charger_id as string, connectorNo: num(s.connector_no), vehicleId: (s.vehicle_id as string) ?? null,
     state: s.state as SessionState, startedAt: iso(s.started_at), endedAt: iso(s.ended_at),
@@ -72,9 +72,22 @@ export function createChargingService(deps: Deps) {
     return next;
   }
 
+  async function heldWithoutStart(s: Row, actor: Actor): Promise<Row> {
+    const held = await deps.db.sys(async (q) => {
+      const r = (await q.query<Row>(`UPDATE charging_sessions SET state='interrupted', failure_reason='no meter reading at the start: the energy is not known, and nothing was charged' WHERE id=$1 AND state='finishing' AND meter_start_wh IS NULL RETURNING *`, [s.id])).rows[0];
+      if (r) await audit(q, actor, { tenantId: r.tenant_id as string, action: 'session.held.no_start_reading', category: 'money', targetType: 'session', targetId: r.id as string, detail: { meterStopWh: num(r.meter_stop_wh) } });
+      return r;
+    });
+    if (held) deps.alerts.alert(`charging.no_start_reading.${s.id}`, `Session ${s.id} ended without a meter reading at its start: the energy is not known, nothing was charged; review required`, { session: s.id });
+    return held ?? s;
+  }
+
   /** Price, capture and close a session. Exactly-once: guarded by state='finishing' under row lock. */
   async function finalise(s: Row, actor: Actor): Promise<Row> {
     if (s.meter_stop_wh == null) return s;
+    // Without the reading at the start nobody knows the energy, and no price can be worked out. It was taken for 0: the whole register of the charger was the
+    // energy of one session. Nothing is captured; a person settles it.
+    if (s.meter_start_wh == null) return heldWithoutStart(s, actor);
     // Card payments (Phase 6 WS3): the provider is never called inside the database transaction. An intent row is
     // recorded first (one per session: payments_one_per_session), the capture runs outside any transaction, and its
     // outcome is settled below. An intent found with no outcome is never captured again: it is settled as unknown

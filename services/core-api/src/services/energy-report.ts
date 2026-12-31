@@ -38,10 +38,10 @@ export interface ReportControl {
  *  2.3 (C.10.3B): an alarm shows the days it was raised and cleared at the facility; codes, dates and methods in words.
  *  2.2 (C.10.3A): days of the period without any data are listed and counted; 2.1 left them out and could call a period
  *  with silent days complete. */
-export const RENDERER_VERSION = 'tropos.energy.report/3.1';
+export const RENDERER_VERSION = 'tropos.energy.report/3.2'; // 3.2: whether the emission factor and the tariffs are confirmed, for which time, and from where
 
 /** What the avoided emissions were calculated with, so that a reader can work them out again (docs/53 §6). */
-export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved' }
+export interface ReportFactor { id: string; kgPerKwh: number; method: string; source: string; vintage: string; status: 'verify' | 'approved'; /** What to know about a factor that does not stand (factorNote). Absent in a snapshot from before 3.2. */ note?: string | null }
 
 /** C.9.6.3 (C963-10): a period is [from, to) in the site's time zone; it is shown as its first and last LOCAL day,
  *  inclusive, so the printed dates are exactly the days whose intervals are included. */
@@ -56,7 +56,7 @@ export interface ReportInput {
   /** C.9.6.2: present for a controlled report revision; absent for an ad-hoc preview. */
   control?: ReportControl;
   /** C.9.6.2: tariff assumptions behind estimated savings (financial; removed from restricted variants). */
-  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null } | null;
+  financial?: { importTariffMinorPerKwh: number | null; exportCreditMinorPerKwh: number | null; currency: string | null; source?: string; effectiveFrom?: string; effectiveTo?: string; confirmedAt?: string } | null;
   /** C.9.6.2: methodology and renderer identifiers captured in the snapshot. */
   methodology?: string;
   /** Stage 5: the factor of the territory. null: it has none, and no other is used. */
@@ -360,7 +360,7 @@ ${recs.length ? section('Recommendations', `${recs.map((x) => `<div class="rec $
 <dt>Why</dt><dd>${esc(x.why)}</dd><dt>Data</dt><dd>${esc(x.data)}</dd><dt>Assumptions</dt><dd>${esc(x.assumptions)}</dd><dt>Limitations</dt><dd>${esc(x.limitations)}</dd><dt>Implications</dt><dd>${esc(x.implications)}</dd></dl></div>`).join('')}
 <p class="sub">Decision support only. Tropos does not control inverters, batteries or chargers.</p>`) : ''}
 ${section('Document control', controlRows(r))}
-${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. They are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
+${r.showMoney && r.financial ? section('Financial assumptions', `<p>Estimated savings use the tariffs recorded for this facility: import ${r.financial.importTariffMinorPerKwh == null ? '—' : esc((r.financial.importTariffMinorPerKwh / 100).toFixed(2))} and export credit ${r.financial.exportCreditMinorPerKwh == null ? '—' : esc((r.financial.exportCreditMinorPerKwh / 100).toFixed(2))} ${esc(r.financial.currency ?? '')} per kWh. ${tariffText(r)} They are estimates from recorded tariffs, not invoiced amounts.${s.solarEvidence?.battery ? ' The savings from solar energy count only what the sun supplied. The change of the bill counts the whole installation: also what the battery took from the grid and what it exported. The two are different figures and are not added.' : ''}</p>`) : ''}
 ${section('Data quality and methodology', `<p>${isPlanned ? 'The facility is planned; no interval data is expected and none is reported. ' : ''}${r.daily.length ? coverage(days) : 'No interval data was received in this period.'}
 Figures marked <strong>measured</strong> were read from a meter or device; <strong>reported</strong> figures were supplied by a file, a manufacturer's portal or a person; <strong>calculated</strong> figures are derived deterministically (methodology ${esc(r.methodology ?? ENERGY_METHODOLOGY)}); <strong>estimated</strong> figures rely on models or assumptions; <strong>not available</strong> means there was not enough data, and nothing was substituted.
 Performance ratio is only reported where plane-of-array irradiance is measured.</p>
@@ -374,12 +374,18 @@ ${basis === 'measured' ? '<p class="sub">Telemetry was received from the site in
 </body></html>`;
 }
 
+/** Where the tariffs come from and whether somebody compared them with a bill, for this period. */
+function tariffText(r: ReportInput): string {
+  const f = r.financial!, days = [f.effectiveFrom && `from ${sayDay(f.effectiveFrom)}`, f.effectiveTo && `until ${sayDay(f.effectiveTo)}`].filter(Boolean).join(' ');
+  return `${esc(f.source ? `Source: ${f.source}.` : 'Where they come from is not recorded.')} ${days ? `They hold ${esc(days)}.` : 'From when they hold is not recorded.'} ${r.site.tariffsConfirmed ? `Somebody compared them with a bill${f.confirmedAt ? ` (${esc(stamp(f.confirmedAt))})` : ''}.` : `<strong>${r.site.tariffNote ? `${esc(r.site.tariffNote.charAt(0).toUpperCase() + r.site.tariffNote.slice(1))}.` : 'Nobody has confirmed them: they are placeholders.'}</strong>`}`;
+}
+
 /** How the avoided emissions were worked out, or why there are none. A preview of a snapshot from before has the identifier only. */
 function factorText(r: ReportInput): string {
   const f = r.emissionFactor, id = r.site.emissionFactorId;
   if (!id) return '. No emission factor is registered for this territory, and Tropos does not use the one of another.';
   return `, calculated as generation × grid emission factor <code>${esc(id)}</code>${f ? `: ${f.kgPerKwh} kg of CO₂ for each kWh. Method: ${esc(f.method)}. Source: ${esc(f.source)}. Data: ${esc(f.vintage)}` : ''}.
-The factor is versioned and ${f?.status === 'approved' ? 'approved' : '<strong>under verification</strong>'}; this is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
+The factor is versioned and ${f?.status === 'approved' && !f.note ? 'approved' : '<strong>under verification</strong>'}.${f?.note ? ` ${esc(f.note)}` : ''} This is an estimate, not a certified emission reduction, and must not be used for carbon-credit claims.`;
 }
 
 export function reportCsv(r: ReportInput): string {

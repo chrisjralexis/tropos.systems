@@ -156,6 +156,10 @@ Each row was broken on purpose and watched from outside (`scripts/staging-rehear
 2. Obtain the provider's own record (settlement report or portal). Record it as evidence.
 3. If the customer was charged: refund through the provider, or resolve with a second person, as finance decides. Never mark it paid on a statement.
 
+**Alert `charging.no_start_reading.<sessionId>`, or a transaction "ended without a meter reading".** Nobody knows the energy, so nothing was priced or charged. Look for the reading with the operator of the charger. Resolve the transaction with a note of what was found; do not charge an estimate.
+
+**Before a production migration of a database with readings:** `npm run db:energy-preflight` ([53 §1a](53-energy-data.md#1a--readings-from-before-the-rule-never-negative)). It only reads.
+
 **Operations shows "Not current: last updated HH:MM".** The last reload failed. Refunds, charger commands, tariff publishing and support replies are paused until a reload succeeds. Check `/readyz` and the API logs.
 
 **Operations shows "Your access has ended".** The session expired or the membership was removed (401/403). Sign in again. If it persists, check the membership.
