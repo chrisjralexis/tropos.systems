@@ -1,9 +1,10 @@
 // C.10.1 Dispatch: a visit is made by choosing a job, an activity and a person by name. The API decides which jobs and
 // people a dispatcher may choose (own organisation, or a customer's delegation in force); nothing here widens that.
 import { useCallback, useEffect, useState } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { DEFAULT_TIMEZONE, FORM_TEMPLATES } from '@tropos/shared';
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Input, Notice, replaceAddress, Select, Skeleton, TextArea, fmtDate } from '@tropos/ui-web';
-import { api, failure, personOf, STATE_TONE, Words, words, type Fetcher, type People, type Toast, type Visit } from './fieldApi';
+import { api, failure, failureOfForm, personOf, STATE_TONE, Words, words, type Fetcher, type People, type Toast, type Visit } from './fieldApi';
 
 type Job = { workOrderId: string; title: string; kind: string; dueOn: string | null; siteName: string; organisation: string; provider: { tenantId: string; name: string } | null; activities: string[]; openVisits: number };
 type Later = { id: string; provider: string; organisation: string; siteNames: string[]; activities: string[]; effectiveFrom: string };
@@ -31,6 +32,7 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
   const [job, setJob] = useState<Job | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [f, setF] = useState(EMPTY);
+  const [once] = useState(() => oncePerForm('visit'));
   const [busy, setBusy] = useState(false);
   const choose = useCallback((j: Job | null) => { setJob(j); setF({ ...EMPTY, activity: j?.activities[0] ?? '' }); }, []);
   const load = useCallback(async () => {
@@ -53,11 +55,12 @@ function NewVisit({ fetcher, toast, onCreated }: { fetcher: Fetcher; toast: Toas
     if (!job) return;
     setBusy(true);
     try {
-      await api(fetcher, 'POST', '/v1/field/visits', { workOrderId: job.workOrderId, activity: f.activity, ...(job.provider ? { providerTenantId: job.provider.tenantId } : {}),
-        ...(f.assigneeUserId ? { assigneeUserId: f.assigneeUserId } : {}), ...(f.formKey ? { formKey: f.formKey } : {}), ...(f.instructions.trim() ? { instructions: f.instructions.trim() } : {}), ...(f.scheduledStart ? { scheduledStart: new Date(f.scheduledStart).toISOString() } : {}) });
+      await once.send({ workOrderId: job.workOrderId, activity: f.activity, ...(job.provider ? { providerTenantId: job.provider.tenantId } : {}),
+        ...(f.assigneeUserId ? { assigneeUserId: f.assigneeUserId } : {}), ...(f.formKey ? { formKey: f.formKey } : {}), ...(f.instructions.trim() ? { instructions: f.instructions.trim() } : {}), ...(f.scheduledStart ? { scheduledStart: new Date(f.scheduledStart).toISOString() } : {}) },
+        (body) => api(fetcher, 'POST', '/v1/field/visits', body));
       toast(f.assigneeUserId ? 'Visit created. It is on the technician\'s list now.' : 'Visit created. Choose who goes when you know.');
       choose(null); if (location.hash.includes('?')) replaceAddress('#/field'); await load(); await onCreated();
-    } catch (e) { toast(failure(e), 'warn'); } finally { setBusy(false); }
+    } catch (e) { toast(failureOfForm(e), 'warn'); } finally { setBusy(false); }
   };
   const groups = [...new Map((jobs ?? []).map((j) => [`${j.siteName}|${j.provider?.tenantId ?? ''}`, j])).values()];
   const forms = FORM_TEMPLATES.filter((t) => (t.activities as readonly string[]).includes(f.activity));

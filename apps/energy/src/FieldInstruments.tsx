@@ -1,6 +1,7 @@
 // C.10.6 (N12): the measuring instruments of the field team. Tropos Core could keep them and their calibration, but there was no page
 // for it, so a technician could never choose one. "Calibrated" is said only for an instrument with a stored certificate that is in date.
 import { useCallback, useEffect, useState } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { Badge, Button, Card, DataTable, Dialog, EmptyState, ErrorState, Field, Input, Select, Skeleton, chooseAgain, fmtDate, type Tone } from '@tropos/ui-web';
 import { ROLE_PERMISSIONS, type Role } from '@tropos/shared';
 import { api, failure, type Fetcher, type Tenant, type Toast } from './fieldApi';
@@ -15,6 +16,7 @@ export function Instruments({ fetcher, tenants, toast }: { fetcher: Fetcher; ten
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState(EMPTY);
+  const [once] = useState(() => oncePerForm('instrument'));
   const [cal, setCal] = useState<{ i: Instrument; file: File | null; dueOn: string; documentId: string } | null>(null);
   const [out, setOut] = useState<{ i: Instrument; reason: string } | null>(null);
   const load = useCallback(async () => { try { setErr(''); setRows((await api<{ data: Instrument[] }>(fetcher, 'GET', '/v1/field/instruments')).data); } catch (e) { setErr(failure(e)); } }, [fetcher]);
@@ -57,7 +59,7 @@ export function Instruments({ fetcher, tenants, toast }: { fetcher: Fetcher; ten
       </Card>
       {orgs.length ? (
         <Card title="Register an instrument">
-          <form onSubmit={(e) => { e.preventDefault(); void run(() => api(fetcher, 'POST', '/v1/field/instruments', { tenantId: org, name: f.name.trim(), ...(f.manufacturer.trim() ? { manufacturer: f.manufacturer.trim() } : {}), ...(f.model.trim() ? { model: f.model.trim() } : {}), ...(f.serial.trim() ? { serial: f.serial.trim() } : {}) }), 'Instrument registered. Add its calibration certificate next.').then((ok) => { if (ok) setF(EMPTY); }); }} style={{ display: 'grid', gap: 12 }}>
+          <form onSubmit={(e) => { e.preventDefault(); void run(() => once.send({ tenantId: org, name: f.name.trim(), ...(f.manufacturer.trim() ? { manufacturer: f.manufacturer.trim() } : {}), ...(f.model.trim() ? { model: f.model.trim() } : {}), ...(f.serial.trim() ? { serial: f.serial.trim() } : {}) }, (body) => api(fetcher, 'POST', '/v1/field/instruments', body)), 'Instrument registered. Add its calibration certificate next.').then((ok) => { if (ok) setF(EMPTY); }); }} style={{ display: 'grid', gap: 12 }}>
             <div className="tp-form-grid">
               {orgs.length > 1 ? <Field label="Organisation">{(x) => <Select id={x.id} value={org} onChange={(e) => setF({ ...f, tenantId: e.target.value })}>{orgs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>}</Field> : null}
               <Field label="Name" required hint="As the technicians call it.">{(x) => <Input id={x.id} aria-describedby={x.describedBy} required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>

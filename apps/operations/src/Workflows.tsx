@@ -3,6 +3,7 @@
 // screens present the rules and the outcomes. A 409 means someone else changed the record: the screen reloads and
 // says so instead of overwriting.
 import { useState, type ReactNode } from 'react';
+import { oncePerForm } from '@tropos/api-client';
 import { AskEvidence, useAsk, type EvidenceAnswer } from '@tropos/ui-web';
 import { CHARGER_QUESTIONS, endOfList, todayHere, WORK_QUESTIONS } from '@tropos/shared';
 import { btn, card, dark, errText, h, input, lbl, Loading, mono, Pill, sub, t16, Table, useLoad, type ConsoleProps } from './PlatformConsole';
@@ -149,6 +150,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
   const [alarms, reloadAlarms, aErr] = useLoad<{ data: { id: string; chargerId: string; chargerOcppId: string; severity: string; message: string; raisedAt: string; clearedAt: string | null; workOrderId: string | null }[]; truncated: boolean }>(client, '/v1/chargers/alarms');
   const [wos, reloadWos, wErr] = useLoad<{ data: WO[]; truncated: boolean }>(client, '/v1/work-orders');
   const [open, setOpen] = useState<string | null>(null);
+  const [once] = useState(() => oncePerForm('job'));
   const reload = () => { reloadAlarms(); reloadWos(); };
   const { busy, run } = useRun(toast, reload);
   const chargerWos = (wos?.data ?? []).filter((w) => w.chargerId);
@@ -162,7 +164,7 @@ export function ChargerMaintenance({ client, toast }: ConsoleProps) {
           rows={alarms.data.map((a) => [<span style={mono}>{t16(a.raisedAt)}</span>, a.chargerOcppId, <Pill k={a.severity === 'major' || a.severity === 'critical' ? 'high' : 'warning'}>{a.severity.toUpperCase()}</Pill>,
             <span>{a.message}{a.clearedAt ? <span style={mono}> · cleared</span> : null}</span>,
             a.workOrderId ? <span style={mono}>{a.workOrderId}</span> : a.clearedAt ? '—'
-              : <button type="button" style={btn} disabled={busy} onClick={() => void run(() => client.request('POST', '/v1/work-orders', { chargerId: a.chargerId, alarmId: a.id, kind: 'corrective', title: a.message.slice(0, 200) }), 'Work order created from the alarm.')}>Create work order</button>])} />
+              : <button type="button" style={btn} disabled={busy} onClick={() => void run(() => once.send({ chargerId: a.chargerId, alarmId: a.id, kind: 'corrective', title: a.message.slice(0, 200) }, (body) => client.request('POST', '/v1/work-orders', body)), 'Work order created from the alarm.')}>Create work order</button>])} />
       )}
       <div style={{ ...h, fontSize: '13px', marginTop: '16px' }}>Work orders</div>
       {!wos ? <Loading err={wErr} retry={reloadWos} /> : (
