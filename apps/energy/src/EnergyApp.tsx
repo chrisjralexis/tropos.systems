@@ -100,6 +100,7 @@ export function status(s: EnergySiteSummaryDto) {
   if (s.lifecycle === 'planned') return { status: 'PLANNED · NO TELEMETRY', stBg: '#EEF1FE', stFg: '#2B54D8' };
   const u = s.underperformance;
   if (!u) return { status: 'NO DATA', stBg: '#F3F1EC', stFg: '#5F6270' };
+  if (s.recentLow && u.severity !== 'investigate') { const bad = s.recentLow.severity === 'investigate'; return { status: `${bad ? 'INVESTIGATE' : 'WATCH'} · LAST 7 DAYS ${pct(s.recentLow.ratio)}`, stBg: bad ? '#FDF1EF' : '#FDF6E7', stFg: bad ? '#8E2B20' : '#7A4E06' }; }
   const label = u.severity === 'none' ? 'ON TRACK' : u.severity === 'watch' ? 'WATCH' : 'INVESTIGATE';
   const c = u.severity === 'none' ? ['#E6F4F0', '#0A6E55'] : u.severity === 'watch' ? ['#FDF6E7', '#7A4E06'] : ['#FDF1EF', '#8E2B20'];
   return { status: `${label} · ${pct(u.ratio)}`, stBg: c[0]!, stFg: c[1]! };

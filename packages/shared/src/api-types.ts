@@ -99,6 +99,9 @@ export interface EnergySiteSummaryDto {
   timezone: string;
   selfConsumption: number | null; selfSufficiency: number | null; specificYield: number | null; performanceRatio: number | null;
   expectedKwh: number; underperformance: { ratio: number; severity: string; basis: string } | null;
+  /** The last seven whole days that were read, when they are below the mark of the output check (docs/119 §4). A period of a month can look good while the
+   *  last week does not. null: not below, or nobody can tell. Present on the list of facilities and on the page of one. */
+  recentLow?: { ratio: number; basis: string; severity: 'watch' | 'investigate'; firstDay: string; lastDay: string } | null;
   avoidedKgCo2: number | null; emissionFactorId: string | null;
   /** Savings from the solar energy alone. null when the readings cannot prove them (figureNotes says why), when no tariff is recorded, and when the
    *  caller's role may not see financial figures (e.g. O&M technician). */

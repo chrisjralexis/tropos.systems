@@ -153,3 +153,12 @@ test('C.11A: readings from outside the time of operation are named, and only whe
 test('C.11E: only readings of a meter or device are called telemetry', () => {
   assert.deepEqual(['measured', 'simulated', 'reported', null].map((p) => readingsFrom(p)), ['telemetry', 'simulated readings', 'reported readings', 'telemetry']);
 });
+test('stage 6A: when the last seven days were low, the page says so with their figure, beside the one of the whole period', () => {
+  const recentLow = { ratio: 0.6551, basis: 'expected-yield', severity: 'investigate' as const, firstDay: '2026-10-05', lastDay: '2026-10-11' };
+  const a = by(siteAnswers({ ...base, recentLow }, NOW));
+  assert.equal(a['Is it performing?']!.a, 'Last 7 days: 65 % of expected'); assert.equal(a['Is it performing?']!.tone, 'danger');
+  assert.match(a['Is it performing?']!.detail, /5 Oct 2026 to 11 Oct 2026\. Over the whole period: 90 % of expected/);
+  assert.equal(a['What should I do?']!.a, 'Investigate performance'); assert.equal(a['What should I do?']!.tab, 'performance');
+  const customer = by(siteAnswers({ ...base, recentLow }, NOW, { overdue: 0, open: 0, awaiting: 0, mine: false })); assert.equal(customer['What should I do?']!.a, 'See why the output is low');
+  assert.equal(by(siteAnswers({ ...base, lifecycle: 'planned', recentLow }, NOW))['What should I do?']!.a, 'Complete commissioning');
+});

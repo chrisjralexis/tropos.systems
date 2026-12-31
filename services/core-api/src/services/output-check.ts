@@ -98,6 +98,26 @@ export async function currentOutput(q: Queryable, s: Row, now: Date): Promise<Cu
   return { finding: await outputOf(q, s, daysBefore(end, OUTPUT_DAYS, zone), end, now), behind: Math.round((startOf(localDate(now, zone), zone).getTime() - end.getTime()) / DAY) };
 }
 
+export type RecentLow = { ratio: number; basis: string; severity: 'watch' | 'investigate'; firstDay: string; lastDay: string };
+/** Which of these facilities were low in the last days that were read (stage 6A). The page of a month said 91 % and "nothing needs attention" in a week that
+ *  gave 66 %. One sum for all facilities whose readings end on the same day; only where that is below the mark is the rule of the output check asked. */
+export async function recentlyLow(q: Queryable, sites: { row: Row; latest: string | null | undefined }[], now: Date): Promise<Map<string, RecentLow>> {
+  const out = new Map<string, RecentLow>(), windows = new Map<string, { from: Date; to: Date; rows: Row[] }>();
+  for (const { row, latest } of sites) {
+    if (!latest || !row.commissioned_on || lifecycleAt(row, now, now) !== 'operating') continue;
+    const zone = String(row.timezone ?? 'UTC'), t = new Date(latest).getTime(), today = startOf(localDate(now, zone), zone), date = localDate(new Date(t), zone);
+    // As lastWholeDay(), from the time that is known already.
+    const end = new Date(Math.min(today.getTime(), (localHour(t + QUARTER, zone) >= DAYLIGHT_HOURS.to || localDate(new Date(t + QUARTER), zone) !== date ? after(date, zone) : startOf(date, zone)).getTime())), key = `${zone} ${end.getTime()}`;
+    const w = windows.get(key) ?? { from: daysBefore(end, OUTPUT_DAYS, zone), to: end, rows: [] }; w.rows.push(row); windows.set(key, w);
+  }
+  for (const w of windows.values()) for (const s of await summarise(q, w.rows, w.from, w.to, now)) {
+    if (!s.underperformance || s.underperformance.severity === 'none') continue;
+    const f = await outputOf(q, w.rows.find((r) => r.id === s.id)!, w.from, w.to, now);
+    if (f.status === 'below') out.set(s.id, { ratio: f.ratio!, basis: f.basis!, severity: f.severity!, firstDay: f.firstDay, lastDay: f.lastDay });
+  }
+  return out;
+}
+
 export interface Recovery { state: RecoveryState; reason: 'work_open' | 'days_missing' | 'not_proven' | 'other_basis' | 'finding_superseded' | null; daysSince: number;
   /** The days that the answer rests on. */ finding: OutputFinding | null;
   /** The last whole days that were read, where they are others, also when they cannot be judged or are judged by another measure. */ latest: OutputFinding | null;

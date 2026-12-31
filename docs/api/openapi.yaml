@@ -1374,6 +1374,7 @@ components:
         performanceRatio: { type: [number, 'null'], description: 'null without measured irradiation' }
         expectedKwh: { type: number, description: a model for the days that have readings }
         underperformance: { type: [object, 'null'], required: [ratio, severity, basis], properties: { ratio: { type: number }, severity: { type: string, enum: [none, watch, investigate] }, basis: { type: string, enum: [irradiance-adjusted, expected-yield] } } }
+        recentLow: { type: [object, 'null'], description: 'the last seven whole days that were read, when they are below the mark of the output check, whatever the period asked for; null: not below, or it cannot be told', required: [ratio, basis, severity, firstDay, lastDay], properties: { ratio: { type: number }, basis: { type: string, enum: [irradiance-adjusted, expected-yield] }, severity: { type: string, enum: [watch, investigate] }, firstDay: { type: string, format: date }, lastDay: { type: string, format: date } } }
         avoidedKgCo2: { type: [number, 'null'] }
         emissionFactorId: { type: [string, 'null'], description: 'null: no factor for this territory, and then no avoided emissions' }
         estimatedSavings: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'from the solar energy alone; an estimate, never a bill; null without permission to see money, and when the readings do not prove it (figureNotes)' }

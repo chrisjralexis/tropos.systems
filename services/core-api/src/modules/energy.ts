@@ -25,6 +25,7 @@ import { territoryFactor } from '../services/aggregate';
 import { batteryDays } from '../services/equipment';
 import { solarDaysOf } from '../services/solar-use-sql';
 import { keepFinding, mayOrderFor, oneAtATime, OutputFindingIn } from './evidence';
+import { recentlyLow } from '../services/output-check';
 import { channelsOf, countable, inService, originOf, qualityOf, RECEIVED, silentMeter, usable, WHOLE } from '../services/energy-basis';
 
 type Row = Record<string, unknown>;
@@ -210,7 +211,8 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
         const zp = period(deps, { from: per.fromDate, to: per.toDate }, false, zone);
         out.push(...await summarise(q, group, zp.from, zp.to, deps.now()));
       }
-      return out.sort((x, y) => x.id.localeCompare(y.id));
+      const row = new Map(sites.map((s) => [s.id as string, s])), low = await recentlyLow(q, out.map((s) => ({ row: row.get(s.id)!, latest: s.latestIntervalAt })), deps.now());
+      return out.map((s) => ({ ...s, recentLow: low.get(s.id) ?? null })).sort((x, y) => x.id.localeCompare(y.id));
     });
     const money0 = canSeeMoney(p), data = money0 ? all : all.map(hideMoney);
     // Outside demo/test, synthetic (fictional) facilities are listed but never added to a real portfolio's totals
@@ -244,7 +246,7 @@ export function registerEnergy(app: Hono<Env>, deps: Deps) {
       const s = (await q.query<Row>(`${SITE_SQL} WHERE e.id=$1`, [c.req.param('id')])).rows[0];
       if (!s || !visibleSite(p, s)) return null;
       per = period(deps, pq, long, String(s.timezone ?? DEFAULT_REPORT_ZONE)); // the site's own calendar
-      const [summary] = await summarise(q, [s], per.from, per.to, deps.now());
+      const [summary] = await summarise(q, [s], per.from, per.to, deps.now()); summary!.recentLow = (await recentlyLow(q, [{ row: s, latest: summary!.latestIntervalAt }], deps.now())).get(summary!.id) ?? null;
       const bq = c.req.query('bucket');
       const bucket = bq === 'hour' || bq === 'month' || bq === 'year' ? bq : 'day'; // whitelisted before interpolation
       // Buckets follow the site's own time zone (parameter, never interpolated). They hold what the headline adds up: the same readings, by the same rule (C.11A).

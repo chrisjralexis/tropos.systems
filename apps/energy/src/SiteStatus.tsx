@@ -4,12 +4,12 @@
 // planned facility is "not applicable", never zero (ADR-0008). Each answer links to the tab where it can be acted on.
 import { Badge, Card, fmtMoney, fmtNumber, type Tone } from '@tropos/ui-web';
 import type { EnergySiteSummaryDto } from '@tropos/shared';
-import { nightsOnly, received } from './attention';
+import { days7, nightsOnly, received, share7 } from './attention';
 import { onDay } from './dates';
 import { worth } from './savings';
 
 type Site = Pick<EnergySiteSummaryDto, 'id' | 'lifecycle' | 'generationKwh' | 'expectedKwh' | 'underperformance' | 'dataCompleteness' | 'openAlarms' | 'estimatedSavings' | 'provenance' | 'commissionedOn'
-  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile' | 'daylightCompleteness'> & Partial<Pick<EnergySiteSummaryDto, 'period' | 'systemSavings' | 'figureNotes' | 'solarEvidence'>> & { timezone?: string };
+  | 'latestIntervalAt' | 'telemetryFreshness' | 'latestGenerationKwh' | 'latestProvenance' | 'dataByFile' | 'daylightCompleteness'> & Partial<Pick<EnergySiteSummaryDto, 'period' | 'systemSavings' | 'figureNotes' | 'solarEvidence' | 'recentLow'>> & { timezone?: string };
 /** Work on the site that somebody still has to act on (C.10.3A). `mine`: this person does the work; otherwise a customer. */
 export type Work = { overdue: number; open: number; awaiting: number; mine: boolean };
 export function workToDo(orders: { state: string; dueOn: string | null; customerAck?: unknown }[], today: string, mine: boolean): Work {
@@ -68,7 +68,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   // Irradiance-adjusted findings carry the performance ratio; otherwise generation against the expected-yield model.
   const ratio = up ? up.ratio : null;
   const label = (r: number) => (up?.basis === 'irradiance-adjusted' ? `PR ${Math.round(r * 100)} %` : `${Math.round(r * 100)} % of expected`);
-  const flagged = up != null && up.severity !== 'none';
+  const low = !planned ? s.recentLow ?? null : null, flagged = (up != null && up.severity !== 'none') || low != null;
   const now0 = currentOperation(s, now);
   const fresh = s.telemetryFreshness ?? 'unavailable', byFile = !!s.dataByFile, share = received(s) ?? 0, nights = nightsOnly(s);
   const out: Answer[] = [];
@@ -77,6 +77,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
   out.push(now0);
   out.push(planned ? na('Is it performing?') : s.generationKwh == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: 'No generation data in this period — not zero; not assessed', tab: 'data' }
     : ratio == null ? { q: 'Is it performing?', a: '—', tone: 'neutral', detail: `${fmtNumber(s.generationKwh, 0)} kWh generated in the period; no expectation to compare with`, tab: 'performance' }
+    : low && up!.severity !== 'investigate' ? { q: 'Is it performing?', a: `Last 7 days: ${share7(low)}`, tone: low.severity === 'investigate' ? 'danger' : 'warn', detail: `Below the mark from ${days7(low)}. Over the whole period: ${label(ratio)}, ${fmtNumber(s.generationKwh, 0)} kWh (an estimate that does not know the weather)`, tab: 'performance' }
     : flagged ? { q: 'Is it performing?', a: label(ratio), tone: up!.severity === 'investigate' ? 'danger' : 'warn', detail: `${fmtNumber(s.generationKwh, 0)} kWh in the period · ${up!.basis === 'irradiance-adjusted' ? 'below the performance-ratio threshold' : 'below the expected-yield model (an estimate)'}`, tab: 'performance' }
     : { q: 'Is it performing?', a: label(ratio), tone: 'ok', detail: `${fmtNumber(s.generationKwh, 0)} kWh in the period · ${up!.basis === 'irradiance-adjusted' ? 'performance ratio within threshold' : 'within the expected-yield model (an estimate)'}`, tab: 'performance' });
   out.push(s.openAlarms > 0 ? { q: 'Does it need attention?', a: `${s.openAlarms} open alarm${s.openAlarms === 1 ? '' : 's'}`, tone: 'danger', detail: 'Review and raise a work order', tab: 'maintenance' }
@@ -100,7 +101,7 @@ export function siteAnswers(s: Site, now = Date.now(), work: Work = { overdue: 0
     : byFile && s.generationKwh == null ? nextFile
     : !byFile && (fresh !== 'live' || s.generationKwh == null || ((s.dataCompleteness ?? 0) < 0.8 && !nights)) ? { a: 'Check the data connection', tab: 'data', tone: 'warn', detail: first }
     : w.mine && w.overdue ? { a: 'See to overdue work', tab: 'maintenance', tone: 'danger', detail: `${jobs(w.overdue)} past the due date` }
-    : flagged ? { a: 'Investigate performance', tab: 'performance', tone: 'warn', detail: first }
+    : flagged ? { a: w.mine ? 'Investigate performance' : 'See why the output is low', tab: 'performance', tone: 'warn', detail: low ? 'The output check says what is known, and what is not' : first }
     : !w.mine && w.awaiting ? { a: 'Confirm finished work', tab: 'maintenance', tone: 'warn', detail: `${jobs(w.awaiting, 'finished ')} ${w.awaiting === 1 ? 'waits' : 'wait'} for you to confirm or dispute` }
     : w.mine && w.open ? { a: `See to ${jobs(w.open, 'open ')}`, tab: 'maintenance', tone: 'info', detail: 'Work is recorded here and not finished' }
     : byFile && fresh !== 'live' && w.mine ? nextFile
