@@ -38,7 +38,7 @@
 #   (Dokploy: add -f deploy/compose.dokploy.yml; local rehearsal: add -f deploy/compose.staging.local.yml)
 #   Validate first: node scripts/check-deploy.mjs
 # Stage 6A: without a limit Docker keeps every line for ever, and the disk of the server fills up. 5 × 20 MB for each container; older lines belong in the
-# log service, if REAP chooses one. After an incident copy the logs before a container is replaced (docs/58 §5).
+# log service, if REAP chooses one. After an incident copy the logs before a container is replaced (docs/58 §9).
 x-logging: &logging
   logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
 x-image: &image

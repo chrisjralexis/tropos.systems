@@ -151,7 +151,7 @@ Evidence: accepted means the record that `staging-acceptance.mjs --class hosted`
 
 **Repeated on 28 December 2026 (C.11H),** image of `09e7e34`: the same 15 passed, recovery after 11.4 s, 12 of 12 failures as expected, 1,313 requests during an update and none failed.
 
-**Repeated on 31 December 2026 without Docker (Stage 6A),** the built Core as programs on two PostgreSQL 16 servers with TLS: 14 of the 19 passed, and S8, S9, S15 and S16 as parts 6 and 7 of the same rehearsal; S2 needs containers. Together @@RESULT@@.
+**Repeated on 31 December 2026 without Docker (Stage 6A),** the built Core as programs on two PostgreSQL 16 servers with TLS: 14 of the 19 passed, and S8, S9, S15 and S16 as parts 6 and 7 of the same rehearsal; S2 needs containers. Together 50 checks passed, none failed, 6 were not run (the containers, and what another part of it covers), in about 9 minutes.
 
 The four that the command does not do by itself were done by the other commands of the rehearsal the same day: 
 

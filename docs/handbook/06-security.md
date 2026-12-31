@@ -6,8 +6,8 @@
 
 | Control | Where | Notes |
 |---|---|---|
-| Managed OIDC provider, authorization code + PKCE; no passwords stored | `auth/principal.ts` `createAuthProvider`; `packages/api-client/src/auth.ts` | `AUTH_MODE=oidc` in staging and production (dev sign-in refused) |
-| MFA required for `platform_admin`, `org_admin` and `charge_operator` | `PRIVILEGED_ROLES`, `hasMfa` (amr claim) | Enforced when an identity provider is used |
+| Managed OIDC provider, authorization code + PKCE; no passwords stored | `auth/principal.ts` `createAuthProvider`; `packages/api-client/src/auth.ts` | `AUTH_MODE=oidc` and `OIDC_AUDIENCE` in staging and production (dev sign-in refused) |
+| MFA required for `platform_admin`, `org_admin` and `charge_operator` | `PRIVILEGED_ROLES`, `hasMfa` (amr claim); `auth/entra.ts` | Enforced when an identity provider is used; a missing claim is no second factor. With Microsoft Entra ID only `mfa` counts ([docs/94 §6](../94-identity-and-email-activation.md#6-microsoft-entra-id)) |
 | Tropos session: 15-minute access token and a rotating refresh token; reuse of a rotated token revokes the session | `modules/auth.ts`, `auth_sessions`, `auth_refresh_history` | `SESSION_SECRET` of at least 32 characters, rotation via `SESSION_SECRET_PREVIOUS` |
 | Sign out everywhere and deactivation | `users.session_epoch`; deactivation takes effect on the next request | Dev tokens carry the epoch |
 | Web: the refresh token only in an HttpOnly, SameSite=Strict, `__Host-` cookie; CSRF header on `/bff`; access token in memory | `tools/bff.mjs`, `apps/*/server.mjs` | Strict CSP and security headers on every page |

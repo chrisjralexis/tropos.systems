@@ -17,7 +17,7 @@ npm run rehearse:staging -- --without-docker    # the part that needs no Docker:
 ```
 
 Both invent everything, touch no database or file of yours, say at once what is missing and end with a report beside the repository. **Neither is an acceptance.** What the second one leaves out stands in its report: containers, HAProxy, Traefik, ClamAV, the gateway.
-Measured on 31 December 2026 without Docker: @@RESULT@@. The whole command with Docker has not been run since it was put together: its single steps run in CI with every change.
+Measured on 31 December 2026 without Docker: 50 checks passed, none failed, 6 were not run (the containers, and what another part of it covers), in about 9 minutes. The whole command with Docker has not been run since it was put together: its single steps run in CI with every change.
 
 Step by step, to look around between the steps:
 
