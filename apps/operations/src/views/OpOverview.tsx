@@ -4,16 +4,16 @@
 // network is doing (KPIs with their source), and how revenue is trending. The revenue chart has a labelled, zero-based
 // value axis and the real dates of the period; when there is no series it says so instead of showing invented labels
 // (the C.9.6 view fell back to "30 Aug"–"12 Sep"). One currency per chart; other currencies are counted, never added.
-import { Card, ChartFrame, DataTable, Notice, fmtNumber } from '@tropos/ui-web';
+import { Card, ChartFrame, DataTable, Notice } from '@tropos/ui-web';
 import type { V } from '../types';
 import { Attention, type Alert } from './Attention';
-import { DayBars, daysTotal, dayLabel, dayName, leftOut, type DaySeries } from './DayBars';
+import { DayBars, daysTotal, dayLabel, dayName, dayValue, leftOut, noBars, type DaySeries } from './DayBars';
 import { Kpis, type Kpi } from './Kpis';
 
 export function OpOverview({ v }: { v: V }) {
   const kpis = (v.opKpis ?? []) as Kpi[];
   const rev = (v.revSeries ?? null) as DaySeries | null;
-  const total = rev ? rev.values.reduce((a, x) => a + x, 0) : null;
+  const total = rev ? rev.values.reduce<number>((a, x) => a + (x ?? 0), 0) : null;
   const period = rev?.keys.length ? `${dayLabel(rev.keys[0]!)} – ${dayLabel(rev.keys.at(-1)!, true)}` : 'Last 14 days';
 
   return (
@@ -25,9 +25,9 @@ export function OpOverview({ v }: { v: V }) {
       {rev && rev.keys.length ? (
         <ChartFrame title="Revenue per day" unit={`${rev.currency}, gross incl. VAT`} period={period} source={rev.sample ? 'simulated' : 'calculated'}
           missing={leftOut(rev)}
-          table={<DataTable caption={`Revenue per day, ${rev.currency}`} rows={rev.keys.map((k, i) => ({ k, value: rev.values[i]! }))} rowKey={(r) => r.k}
-            columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Revenue (${rev.currency})`, numeric: true, cell: (r) => fmtNumber(r.value, 2) }]} />}>
-          {total ? <DayBars s={rev} what="Revenue" /> : <Notice tone="info" title="No revenue in this period.">No completed, priced sessions in {rev.currency} ended in the last {rev.keys.length} days. This is zero recorded revenue, not missing data.</Notice>}
+          table={<DataTable caption={`Revenue per day, ${rev.currency}`} rows={rev.keys.map((k, i) => ({ k, value: rev.values[i] ?? null }))} rowKey={(r) => r.k}
+            columns={[{ id: 'd', header: 'Day', cell: (r) => dayName(r.k) }, { id: 'v', header: `Revenue (${rev.currency})`, numeric: true, cell: (r) => dayValue(r.value) }]} />}>
+          {total ? <DayBars s={rev} what="Revenue" /> : <Notice tone={rev.unpriced ? 'warn' : 'info'} title={noBars(rev, 'Revenue').title}>{noBars(rev, 'Revenue').text}</Notice>}
           {total ? <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--tp-color-text-muted)' }}>{daysTotal(rev)}</p> : null}
         </ChartFrame>
       ) : (

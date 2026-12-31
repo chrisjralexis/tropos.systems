@@ -107,7 +107,7 @@
     },
     "src/modules/fleet.ts": {
       "count": 7,
-      "pattern": "display names of assigned drivers in the caller's fleet; vehicle/membership lookup before vehicles.write check on its tenant"
+      "pattern": "names and eligibility of assigned drivers in the caller's fleet; vehicle lookup before the vehicles.write check on its tenant; the assignment itself, because the account and the membership of the driver are read and locked in the same transaction (tenant from the vehicle, after vehicles.write)"
     },
     "src/modules/identity.ts": {
       "count": 12,

@@ -15,6 +15,13 @@ never moved to another commit (a correction is a new version).
 - **Removed (documents):** illustrative prices, a margin target and revenue scenarios from [88](docs/88-commercial-guide-and-cost-model.md). They are REAP's and do not belong in a public repository. Hosting costs, which are providers' public prices, stay.
 - **Security (tools):** `ws` 7.5.16 and 8.23.4, `js-yaml` 4.3.3 and `ua-parser-js` 0.7.42 and 1.0.42, against advisories published on 30 December 2026 (two of high severity). They belong to the tools that build and test the Driver; none of them is in the image of the server.
 
+### What a fleet's charging cost, and who can be given a vehicle (Stage 5.1)
+
+- **Fixed (Core, Operations):** completed sessions without a price were added up as EC$ 0.00, in the costs of a vehicle, the spend of a department, the statement and the cost per kilometre. A sum is now complete, partly known, not known, in more than one currency, or a genuine zero, and says which; the known part is shown under its own name. The same for the energy of a session without a meter reading, and for the kilometres of a vehicle without an efficiency.
+- **Changed (API):** in `/v1/fleet/costs`, `/v1/departments` and `/v1/billing/statements`, `cost`, `spend`, `energyKwh`, `estKm`, `costPerKm`, `usedPct` and `overBudget` are null when they are not known. New: `costState`, `knownCost`, `knownEnergyKwh`, `amounts` and the numbers of priced, free and unpriced sessions. Amounts that are complete are as before.
+- **Fixed (Core):** a deactivated or erased driver cannot be given a vehicle, also when the account is deactivated at the same moment. An assignment the driver already has stays on record; the vehicle is marked ACTION REQUIRED until another driver has it.
+- **Added (Operations):** "Change driver" under Vehicle readiness, with the drivers who can be chosen.
+
 ### The screens as nine kinds of person (Stage 5)
 
 [Record](docs/qa/stage5-end-user-review.md). No physical device was used.

@@ -18,7 +18,91 @@ components:
   responses:
     Error: { description: 'Error body: { error: { code, message, correlationId, details? } }', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   schemas:
-    Money: { type: object, required: [amountMinor, currency], properties: { amountMinor: { type: integer }, currency: { type: string, enum: [XCD, USD] } } }
+    CostState: { type: string, enum: [complete, partial, unavailable, mixed_currency, no_sessions], description: 'complete: every session has a price in one currency, and the sum may be a genuine zero; partial: some sessions have no price; unavailable: none has one; mixed_currency: priced in more than one currency, never added together; no_sessions: nothing was charged' }
+    SessionSums:
+      type: object
+      description: 'What completed charging sessions add up to, and how much of it is known (Stage 5.1). A session without a price is not free; its cost is not known.'
+      required: [sessions, pricedSessions, freeSessions, unpricedSessions, sessionsWithoutEnergy, energyKwh, knownEnergyKwh, cost, knownCost, amounts, costState, mixedCurrency, estKm, costPerKm]
+      properties:
+        sessions: { type: integer }
+        pricedSessions: { type: integer, description: 'including those with a price of 0' }
+        freeSessions: { type: integer, description: 'priced at 0' }
+        unpricedSessions: { type: integer }
+        sessionsWithoutEnergy: { type: integer, description: 'without both meter readings' }
+        energyKwh: { type: [number, 'null'], description: 'null while one session has no reading' }
+        knownEnergyKwh: { type: [number, 'null'] }
+        cost: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'only when it is complete' }
+        knownCost: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'the sessions with a price; null when none has one or they are in several currencies' }
+        amounts: { type: array, items: { type: object, required: [sessions, gross], properties: { sessions: { type: integer }, gross: { $ref: '#/components/schemas/Money' } } } }
+        costState: { $ref: '#/components/schemas/CostState' }
+        mixedCurrency: { type: boolean }
+        estKm: { type: [integer, 'null'], description: 'estimated from the energy and the efficiency of the vehicle; null when one of them is not known' }
+        costPerKm: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'only from a complete cost and a complete energy' }
+    FleetCosts:
+      type: object
+      required: [period, data, totals, methodology]
+      properties:
+        period: { type: object, required: [from, to], properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+        data: { type: array, items: { allOf: [{ $ref: '#/components/schemas/SessionSums' }, { type: object, required: [vehicleId, plate, model, department], properties: { vehicleId: { type: string }, plate: { type: string }, model: { type: string }, department: { type: [string, 'null'] } } }] } }
+        totals: { $ref: '#/components/schemas/SessionSums' }
+        methodology: { type: string }
+    DepartmentSpendList:
+      type: object
+      required: [period, data]
+      properties:
+        period: { type: object, required: [from, to], properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, tenantId, name, vehicles, budget, sessions, pricedSessions, freeSessions, unpricedSessions, otherCurrencySessions, sessionsWithoutEnergy, spend, knownSpend, spendState, amounts, energyKwh, knownEnergyKwh, usedPct, overBudget]
+            properties:
+              id: { type: string }
+              tenantId: { type: string }
+              name: { type: string }
+              vehicles: { type: integer }
+              budget: { $ref: '#/components/schemas/Money' }
+              sessions: { type: integer }
+              pricedSessions: { type: integer }
+              freeSessions: { type: integer }
+              unpricedSessions: { type: integer }
+              otherCurrencySessions: { type: integer }
+              sessionsWithoutEnergy: { type: integer }
+              spend: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }], description: 'only when every session has a price in the currency of the department' }
+              knownSpend: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+              spendState: { $ref: '#/components/schemas/CostState' }
+              amounts: { type: array, items: { type: object, required: [sessions, gross], properties: { sessions: { type: integer }, gross: { $ref: '#/components/schemas/Money' } } } }
+              energyKwh: { type: [number, 'null'] }
+              knownEnergyKwh: { type: [number, 'null'] }
+              usedPct: { type: [number, 'null'], description: 'null without a budget or while the spend is incomplete' }
+              overBudget: { type: [boolean, 'null'], description: 'true as soon as the known part is over the budget; null when it is not and the spend is incomplete' }
+    BillingStatement:
+      type: object
+      required: [data, note]
+      properties:
+        note: { type: string }
+        data:
+          type: array
+          items:
+            type: object
+            required: [month, department, operatorTenantId, sessions, freeSessions, unpricedSessions, sessionsWithoutEnergy, energyKwh, knownEnergyKwh, gross, net, tax, costState]
+            properties:
+              month: { type: string }
+              department: { type: string }
+              operatorTenantId: { type: string }
+              sessions: { type: integer }
+              freeSessions: { type: integer }
+              unpricedSessions: { type: integer, description: 'of this month, department and operator, on every line of them' }
+              sessionsWithoutEnergy: { type: integer }
+              energyKwh: { type: [number, 'null'] }
+              knownEnergyKwh: { type: [number, 'null'] }
+              gross: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+              net: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+              tax: { oneOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }] }
+              costState: { type: string, enum: [complete, partial, unavailable] }
+    FleetAssignment: { type: object, required: [vehicleId, userId, departureAt, requiredSocPct], properties: { vehicleId: { type: string }, userId: { type: string }, departureAt: { type: [string, 'null'], format: date-time }, requiredSocPct: { type: [number, 'null'] } } }
+    FleetDriverList: { type: object, required: [data], properties: { data: { type: array, items: { type: object, required: [id, displayName, tenantId], properties: { id: { type: string }, displayName: { type: string }, tenantId: { type: string } } } } } }
+    Money: { type: object, required: [amountMinor, currency], properties: { amountMinor: { type: integer }, currency: { type: string, enum: [XCD, USD, BBD, TTD, JMD, BSD, KYD, BZD, GYD] } } }
     DataPoint:
       type: object
       description: Every reading carries provenance. `value` is null when unavailable — clients must not substitute a default.
@@ -3023,20 +3107,20 @@ paths:
   /v1/fleet/vehicles/import:
     post: { summary: 'CSV fleet import: every row validated (schema, duplicates in file and organisation, department names, licence headroom); dryRun reports only; otherwise all rows or none, in one transaction; max 500 rows', responses: { '200': { description: dry-run report (includes licence headroom and warnings) }, '201': { description: imported }, '403': { description: not permitted or product not licensed }, '409': { description: licence limit reached (nothing imported) }, '422': { description: line-numbered problems (nothing imported) } } }
   /v1/fleet/assignments:
-    post: { summary: 'Assign a vehicle to a fleet driver with departure time and required SoC (vehicles.write); the driver sees it in Tropos Driver', responses: { '201': { description: assigned } } }
+    post: { summary: 'Assign a vehicle to a fleet driver with departure time and required SoC (vehicles.write); the driver sees it in Tropos Driver. The person must be a fleet driver of the organisation of the vehicle with an active account; asked inside the transaction that assigns', requestBody: { required: true, content: { application/json: { schema: { type: object, required: [vehicleId, userId], properties: { vehicleId: { type: string, pattern: '^veh_[a-z0-9_]+$' }, userId: { type: string, pattern: '^usr_[a-z0-9_]+$' }, departureAt: { type: string, format: date-time }, requiredSocPct: { type: number, minimum: 10, maximum: 100 }, note: { type: string, maxLength: 200 } } } } } }, responses: { '201': { description: assigned, content: { application/json: { schema: { $ref: '#/components/schemas/FleetAssignment' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '422': { description: 'this person cannot be given a vehicle: details.reason is driver_inactive, not_a_driver or organisation_inactive', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } } } }
   /v1/fleet/assignments/{vehicleId}/end:
     post: { summary: 'End the current assignment', parameters: [{ name: vehicleId, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ended } } }
   /v1/fleet/drivers:
-    get: { summary: 'Fleet drivers available for assignment', responses: { '200': { description: ok } } }
+    get: { summary: 'Fleet drivers available for assignment: active accounts in active organisations', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FleetDriverList' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/fleet/costs:
-    get: { summary: 'Energy, cost and cost per km by fleet vehicle for a period', responses: { '200': { description: ok } } }
+    get: { summary: 'Energy, cost and cost per km by fleet vehicle for a period (payer view). A sum that lacks the price or the reading of a session is null; costState says why, and knownCost and knownEnergyKwh are the known part', parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/FleetCosts' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/departments:
-    get: { summary: 'Departments with budget, spend and over-budget flag (spend via vehicle department)', responses: { '200': { description: ok } } }
+    get: { summary: 'Departments with budget, spend and over-budget flag (spend via vehicle department). spend is null while a session has no price or is in another currency; knownSpend is the known part', parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentSpendList' } } } }, '400': { $ref: '#/components/responses/Error' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
     post: { summary: 'Create a department (organisation administrators of that organisation)', responses: { '201': { description: created } } }
   /v1/departments/{id}/budget:
     post: { summary: 'Set a department budget (users.manage; audited as money)', parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: ok } } }
   /v1/billing/statements:
-    get: { summary: 'Enterprise statement of fleet-account charging by month and department (not a tax invoice)', responses: { '200': { description: ok } } }
+    get: { summary: 'Enterprise statement of fleet-account charging by month and department (not a tax invoice). Sessions without a price have a line of their own, without an amount', responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/BillingStatement' } } } }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } } }
   /v1/reports/host-statement:
     get: { summary: 'Site-owner statement — hosted-site revenue and host share under the site agreement (json or csv)', parameters: [{ name: format, in: query, schema: { type: string, enum: [json, csv] } }], responses: { '200': { description: ok } } }
   /v1/energy/sites/{id}/update:
